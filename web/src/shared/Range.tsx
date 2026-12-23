@@ -30,8 +30,8 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
   const deployed = r.state === "deployed"
   const queued = r.state === "queued"
   const failed = r.state === "failed"
-  // A Range Unit's log prints its grading secrets, so only staff see it.
-  const logged = !r.course || !!me?.isAdmin || !!me?.isInstructor
+  // A deploy log prints flags and logins, so the server's readsLog lets few read it.
+  const logged = !!me?.isAdmin || !!me?.isInstructor || (!!me?.isAuthor && !r.course)
   // Read from Ludus, which tells of no change: again with each state of the Range, often while VMs come up or a power
   // change is on its way, and now and then for one made elsewhere.
   const [wanted, setWanted] = useState<boolean>()
