@@ -1,0 +1,35 @@
+# Secrets and per-developer state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+wireguard*.conf
+*.wg.conf
+
+# Agent local state
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+.opencode/node_modules/
+
+# Tooling
+node_modules/
+.DS_Store
+
+# Build output
+/guildhall
+/dist/
+web/dist/*
+!web/dist/.keep
+*.tsbuildinfo
+coverage/
+*.coverprofile
+coverage.out
+playwright-report/
+test-results/
+
+# Certificates and backups of an install run from a checkout
+/certs/*
+!/certs/.keep
+*.tar.gz

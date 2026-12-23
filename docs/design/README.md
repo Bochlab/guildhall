@@ -1,0 +1,50 @@
+# Guildhall's look
+
+One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Admin. The menu at the left has the pages of the one you are in. The parts are the same everywhere; a site differs in its menu, its color and what its home shows first. Everything is in [`web/src/index.css`](../../web/src/index.css) (tokens and classes) and `web/src/components` (the parts).
+
+| | |
+|---|---|
+| ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](learn.webp) Learn's home |
+| ![Learn's home, Modern light](learn-light.webp) Modern light | ![Learn's home, Modern dark](learn-dark.webp) Modern dark |
+| ![A Course](course.webp) A Course | ![A Range Unit](range-unit.webp) A Range Unit |
+| ![A CTF in the Arena](arena.webp) A CTF in the Arena | ![A Class in Teach](class.webp) A Class in Teach |
+| ![The Forge's editor](editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
+
+## Themes
+
+- **Guildhall** (a new install's), **Modern light** and **Modern dark**. A theme is a block of tokens and nothing else: a page never asks which one it is in. Only the head of `index.css` holds colors. `web/src/look.test.ts` fails on a color or a text size in any other file, and on a pair of tokens with too little contrast.
+- **Guildhall** is a night with a neon grid: thin lines with cyan corner marks (`.panel`), the lit window (`.window`) for sign-in, setup and dialogs, and the gradient button with its cut corners (`.btn.primary`). The modern themes are the same parts, flat.
+- **Sites**: Learn blue, Arena pink, Teach green, Forge orange, Admin violet, on the tabs only.
+- **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art and XP in Guildhall, and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
+- **Art**: pixel art on its own night in every theme, made with the `guildhall-art` skill: the hall fills one half of sign-in and setup, a banner heads every Course, Range design and Range Unit, and an avatar stands for a person. Pictures and fonts are files, and a page loads only those it shows.
+- Nothing moves by itself but the mark of something at work, and with reduced motion nothing at all.
+
+## A page
+
+- One job, one `h1`, one plain line on what it is for (`PageHeader`), and **one primary button: the next step**. It follows the state: Launch, then Open in browser, then Submit. What destroys is quiet, in the danger color, at the end of the page, and asks first (`ConfirmWindow`), naming what is lost.
+- **One way back**: the breadcrumb, which `useTrail` fills. No back buttons. Chips above the title switch only between related pages.
+- **A list** reads the soonest or newest first and shows a thing once, with its versions inside. Use `Listing` with a `Table`, or `.rows` with `.way` for things to act on. The row opens the thing; its actions are on the page or in the window it opens. Only a state that differs gets a `Badge`; the usual one is not said.
+- **On a phone** a table is a card for each row: the thing first, then a label and a value on each line (`Cell`), without what is empty (`NoCell`). A row's badge and button (`.acts`) go under its text. Nothing scrolls sideways at 320 px but a code block or a table in a lesson.
+- **Loading, failed and empty** are three states: `Loading`, `ReadError` with its one Retry, `EmptyState`. A failed read never looks empty, and locks what would rest on it. An empty part of a page is `small`; art is for a page with nothing at all.
+- **What few need is folded**: hashes, raw records, logs, other ways in. It is read when it is opened.
+- Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
+- What costs something says so before it runs: VMs, RAM, the network, how long it lives.
+
+## Windows
+
+A window or drawer is a native `dialog` (`Window`, `FormWindow`, `ConfirmWindow`). The focus stays in it and goes back to what opened it. Escape closes it, but not while it is busy, and a refusal stays in it with what was typed. The action names the outcome: "Destroy", not "OK".
+
+## Words
+
+The words of [`GLOSSARY.md`](../../GLOSSARY.md), capitalized. "1 Check", "2 VMs". Dates are "26 Dec" and "26 Dec 14:05" in the reader's time, with the year only when it is another one, through `lib/format.ts`; where a closing time counts, it is 2026-12-26 00:00 with the zone; waits are "about 25 min". A unit that counts toward nothing is "Optional", a quiz "Practice". Plain hyphens.
+
+## Access
+
+WCAG AA in every theme. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
+
+## Adding or changing a page
+
+1. Add it to `PAGES` in its site's `index.tsx`, and to `MENU` if people go there first.
+2. Add it to `web/e2e/pages.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
+3. Look at it at 390, 1440 and 2560 px in the three themes. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
+4. When one of the ten pictures above is no longer true, take it again.

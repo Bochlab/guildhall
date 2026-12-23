@@ -1,0 +1,74 @@
+<section class="hero">
+  <img class="hall" src="banner.webp" width="1728" height="576" alt="A guild hall at night in pixel art. People walk up to its open door, and four flags hang between the lit windows.">
+  <h1>A cyber university in a box</h1>
+  <p class="lead">Host it yourself. People learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each of them, and Guildhall grades what they did there.</p>
+  <p class="actions"><a class="btn primary" href="#install">Get started</a> <a class="btn" href="#features">See what it does</a></p>
+  <ul class="facts">
+    <li><b>One program</b> in one container</li>
+    <li><b>Under 64 MB</b> of memory at rest</li>
+    <li><b>No special privileges</b></li>
+    <li><b>Open source</b>, Apache-2.0</li>
+  </ul>
+</section>
+
+<section id="features" class="doors">
+  <h2>One hall, a door for each job</h2>
+  <div class="door learn">
+    <div>
+      <h3>Learn</h3>
+      <p>Read a lesson, launch its Range, and work on the machines in the browser or over remote desktop. Press Submit, and every Check says whether it passed. One that did not can give a hint.</p>
+      <p>Checks can ask for an answer, look at the state of a machine, or read its logs for what really happened.</p>
+    </div>
+    <a href="range-unit.webp"><img loading="lazy" src="range-unit.webp" width="2880" height="1800" alt="A lesson: numbered steps, four Checks with three of them passed, and the learner's running Kali machine with its login beside them"><span>Enlarge</span></a>
+  </div>
+  <div class="door arena">
+    <div>
+      <h3>Arena</h3>
+      <p>Play a CTF, alone or as a class, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.</p>
+    </div>
+    <a href="scoreboard.webp"><img loading="lazy" src="scoreboard.webp" width="2880" height="1800" alt="The CTF Harbor lights with its challenges and a Scoreboard of four people"><span>Enlarge</span></a>
+  </div>
+  <div class="door teach">
+    <div>
+      <h3>Teach</h3>
+      <p>Put people into Classes, give them Courses and Campaigns with dates, and see where everyone stands.</p>
+      <p>An Exam is open on set days, with a set number of Submits. An Instructor reads the evidence and signs it off.</p>
+    </div>
+    <a href="class.webp"><img loading="lazy" src="class.webp" width="2880" height="1343" alt="A Class of four people, with each person's progress on six Courses"><span>Enlarge</span></a>
+  </div>
+  <div class="door forge">
+    <div>
+      <h3>Forge</h3>
+      <p>Write Courses and Range designs in the web editor, or link a Git repository. Either way they stay plain files.</p>
+      <p>A Test run proves on a real Range that every Check fails before the work and passes after it. Then a second person approves the release.</p>
+    </div>
+    <a href="editor.webp"><img loading="lazy" src="editor.webp" width="2880" height="1800" alt="A Check of a Range Unit in the editor, and beside it the instructions as the learner reads them"><span>Enlarge</span></a>
+  </div>
+</section>
+
+<section class="more">
+  <h2>And for whoever runs it</h2>
+  <ul>
+    <li class="panel"><img loading="lazy" src="art/banner-generic.png" width="384" height="128" alt=""><h3>Bring your own AI agent</h3><p>Claude Code, Codex, opencode and others write content with you over MCP. Their key makes drafts and Test runs, and can never publish. <a href="docs/ai-agents/">Connect an agent</a></p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-network.png" width="384" height="128" alt=""><h3>Any Ludus server</h3><p>Guildhall needs its URL and an admin key, runs on another machine, and works with the free Community tier. <a href="docs/ludus/">Connect Ludus</a></p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-blue.png" width="384" height="128" alt=""><h3>Limits, health and an audit</h3><p>Cap the Ranges, their memory and how long they live. See what needs attention, and who did what. <a href="docs/records/">Audit and records</a></p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-ad.png" width="384" height="128" alt=""><h3>Sign in your way</h3><p>With a password, or through your own OpenID Connect provider, whose groups can say who gets in and who is an Admin.</p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-web.png" width="384" height="128" alt=""><h3>Open standards</h3><p>A cmi5 LMS with its own xAPI record store. It plays other publishers' packages, and another LMS can launch its Range Units. <a href="docs/packages/">Publisher packages</a></p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-windows.png" width="384" height="128" alt=""><h3>Small enough for a homelab</h3><p>SQLite in one file, or your own Postgres. A backup is one file too, and moves you from one to the other. <a href="docs/database/">The database</a></p></li>
+  </ul>
+</section>
+
+<section id="install" class="install">
+  <h2>Get started</h2>
+  <p>You need Docker with Compose, and a <a href="https://docs.ludus.cloud">Ludus</a> server for Ranges. You can look around without one.</p>
+  {{quick}}
+  <p>Open <a href="http://localhost:8080">localhost:8080</a> on the same machine and enter the token. The <a href="docs/">quick start</a> has the next steps.</p>
+  <p class="note"><b>Not released yet.</b> The first version will be v0.1.0. Until then you build it from a checkout, as above.</p>
+  <h3>Where it runs</h3>
+  <ul class="ways">
+    <li><a href="docs/install-docker/"><b>Docker</b><span>One container with Compose</span></a></li>
+    <li><a href="docs/install-kubernetes/"><b>Kubernetes</b><span>A Helm chart</span></a></li>
+    <li><a href="docs/install-linux/"><b>Linux</b><span>One program and a systemd service</span></a></li>
+    <li><a href="docs/install-proxmox/"><b>Proxmox VE</b><span>A script that makes a container</span></a></li>
+  </ul>
+</section>

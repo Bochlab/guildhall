@@ -1,0 +1,24 @@
+# A sample Course.
+title: "Network fundamentals"
+description: "VLANs, a router between them, and firewall rules you can see working."
+objectives:
+  - "What VLANs are and why labs use them"
+  - "How a router's default rule isolates segments"
+  - "Test reachability with ping"
+style: course
+units:
+  - page: intro.md
+    title: Before you start
+  - key: segments
+    title: Three segments
+    blueprint: network-segments
+    instructions: segments.md
+    summary: "Ping three servers on three VLANs and learn what the router does between them."
+    minutes: 15
+    checks:
+      - key: default-action
+        kind: flag
+        description: "What the router does by default with traffic between VLANs."
+        points: 10
+        answer: "REJECT"
+        hint: "The Network section of your Range shows it."

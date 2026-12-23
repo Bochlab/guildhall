@@ -1,0 +1,284 @@
+package server
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/ranges"
+)
+
+// invite makes an invite link for a new person, who starts as a Trainee. Guildhall sends no email.
+func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.Person, req api.InviteRequest) {
+	token, p, err := s.id.Invite(r.Context(), req.Email)
+	switch {
+	case errors.Is(err, identity.ErrBadEmail):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, identity.ErrHasAccount):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.invite", actor.Email, "person", p.Email)
+		// The token rides in the fragment, so it never reaches a proxy's access log.
+		reply(w, http.StatusCreated, api.Invite{Email: p.Email, URL: strings.TrimSuffix(s.url, "/") + "/invite#" + token, ExpiresAt: p.InviteExpiresAt.Time})
+	}
+}
+
+// resetLink makes a link with which a person sets a new password. The Admin hands it over, as an invite.
+func (s *Server) resetLink(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	token, p, err := s.id.ResetLink(r.Context(), actor, id)
+	switch {
+	case errors.Is(err, identity.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, identity.ErrResetSelf), errors.Is(err, identity.ErrResetSSO), errors.Is(err, identity.ErrResetInvited), errors.Is(err, identity.ErrOfLMS),
+		errors.Is(err, identity.ErrDisabled), errors.Is(err, identity.ErrDeleting):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, identity.ErrNotAdmin):
+		s.forbid(w, r, actor, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.reset_link", actor.Email, "person", p.Email)
+		reply(w, http.StatusCreated, api.Invite{Email: p.Email, URL: identity.ResetURL(s.url, token), ExpiresAt: p.ResetExpiresAt.Time})
+	}
+}
+
+// acceptInvite and resetPassword set the password of whoever has the link, and sign them in.
+func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
+	s.useLink(w, r, s.id.AcceptInvite, "person.accept_invite")
+}
+
+func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
+	s.useLink(w, r, s.id.ResetPassword, "person.reset_password")
+}
+
+func (s *Server) useLink(w http.ResponseWriter, r *http.Request, use func(ctx context.Context, client, token, password string) (string, identity.Person, error), action string) {
+	var req api.AcceptInviteRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	token, p, err := use(r.Context(), client(r), req.Token, req.Password)
+	switch {
+	case errors.Is(err, identity.ErrBadPassword):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, identity.ErrBadInvite), errors.Is(err, identity.ErrBadReset):
+		s.audit(r, action+"_refused", "")
+		fail(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, identity.ErrBusy):
+		busy(w, err)
+	case err != nil:
+		s.internal(w, err)
+	default:
+		setCookie(w, token, int(identity.SessionTTL/time.Second))
+		setThemeCookie(w, p.Theme)
+		s.audit(r, action, p.Email)
+		reply(w, http.StatusOK, me(p))
+	}
+}
+
+func (s *Server) people(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	list, err := s.id.People(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	xp, err := s.ranges.XP(r.Context(), 0)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	receipts, err := s.ranges.Receipts(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	out := make([]api.Person, 0, len(list))
+	for _, p := range list {
+		ap := s.personOf(p)
+		ap.XP = xp[p.ID]
+		if rc, ok := receipts[p.ID]; ok {
+			ap.WindowsGrader = &rc
+		}
+		out = append(out, ap)
+	}
+	reply(w, http.StatusOK, out)
+}
+
+func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	var req api.PersonUpdate
+	if !decode(w, r, &req) {
+		return
+	}
+	p, err := s.id.Update(r.Context(), actor, id, identity.Roles{Admin: req.IsAdmin, Instructor: req.IsInstructor, Author: req.IsAuthor}, req.Disabled)
+	switch {
+	case errors.Is(err, identity.ErrSelf), errors.Is(err, identity.ErrInvited), errors.Is(err, identity.ErrOfLMS), errors.Is(err, identity.ErrDeleting):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, identity.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, identity.ErrNotAdmin):
+		s.forbid(w, r, actor, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		if !catalog.Author(p) || p.Disabled {
+			s.previews.Forget(p.ID) // their Previews end with the role, so a role given back opens none of them again
+		}
+		s.audit(r, "person.update", actor.Email, "person", p.Email, "admin", p.IsAdmin, "instructor", p.IsInstructor, "author", p.IsAuthor, "disabled", p.Disabled)
+		reply(w, http.StatusOK, s.personOf(p))
+	}
+}
+
+// ssoLink lets a person's next verified single sign-on link them, or stops it.
+func (s *Server) ssoLink(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	var req api.SSOLink
+	if !decode(w, r, &req) {
+		return
+	}
+	p, err := s.id.SetSSOLink(r.Context(), id, req.Open)
+	switch {
+	case errors.Is(err, identity.ErrNoPerson), errors.Is(err, identity.ErrNoOIDC):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, identity.ErrDeleting), errors.Is(err, identity.ErrOfLMS):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.sso_link", actor.Email, "person", p.Email, "open", req.Open)
+		reply(w, http.StatusOK, s.personOf(p))
+	}
+}
+
+func (s *Server) linkLudusUser(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	var req api.LinkRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	req.LudusUserID = strings.TrimSpace(req.LudusUserID)
+	err := s.ranges.Link(r.Context(), id, req.LudusUserID)
+	switch {
+	case errors.Is(err, ranges.ErrNoPerson), errors.Is(err, ranges.ErrNoLudusUser):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrHasLudusUser), errors.Is(err, ranges.ErrLudusTaken), errors.Is(err, ranges.ErrPersonGoing), errors.Is(err, ranges.ErrLudusAdmin), errors.Is(err, ranges.ErrOurLudusUser):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.link_ludus_user", actor.Email, "person_id", id, "user_id", req.LudusUserID)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// deleteLudusUser destroys a disabled person's Ranges, then deletes their Ludus user, in the background.
+func (s *Server) deleteLudusUser(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	p, err := s.ranges.DeletePerson(r.Context(), id, false, ranges.Cause{Principal: bounded(actor.Email), Correlation: requestID(r)})
+	switch {
+	case errors.Is(err, ranges.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrNotDisabled):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.delete_ludus_user", actor.Email, "person_id", id, "person", p.Email)
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+// deletePerson removes a disabled or invited person for good, once a job has destroyed their Ranges and
+// deleted their Ludus user (or unlinked a linked one). Their email can be invited again.
+func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	p, err := s.ranges.DeletePerson(r.Context(), id, true, ranges.Cause{Principal: bounded(actor.Email), Correlation: requestID(r)})
+	switch {
+	case errors.Is(err, ranges.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrNotDisabled):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ranges.ErrRecordsRetained):
+		s.audit(r, "person.delete_refused", actor.Email, "person_id", id)
+		reply(w, http.StatusConflict, api.Error{Error: err.Error(), Code: "records_retained"})
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.delete", actor.Email, "person_id", id, "person", p.Email)
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, p identity.Person, req api.PasswordRequest) {
+	c, _ := r.Cookie(sessionCookie) // present: person() found the session
+	err := s.id.ChangePassword(r.Context(), p, c.Value, req.Current, req.Password)
+	switch {
+	case errors.Is(err, identity.ErrBadLogin):
+		s.audit(r, "person.change_password_refused", p.Email)
+		fail(w, http.StatusForbidden, "the current password is wrong")
+	case errors.Is(err, identity.ErrBadPassword):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, identity.ErrBusy):
+		busy(w, err)
+	case errors.Is(err, identity.ErrStale):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.change_password", p.Email)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setAvatar records the avatar the person picked for themself.
+func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, p identity.Person, req api.AvatarRequest) {
+	switch err := s.id.SetAvatar(r.Context(), p, req.Avatar); {
+	case errors.Is(err, identity.ErrBadAvatar):
+		fail(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setTheme records the look the person chose for themself, and says which one shows now.
+func (s *Server) setTheme(w http.ResponseWriter, r *http.Request, p identity.Person, req api.Theme) {
+	if req.Theme != "" && !slices.Contains(api.Themes, req.Theme) {
+		fail(w, http.StatusBadRequest, "no such theme")
+		return
+	}
+	if err := s.id.SetTheme(r.Context(), p, req.Theme); err != nil {
+		s.internal(w, err)
+		return
+	}
+	setThemeCookie(w, req.Theme)
+	reply(w, http.StatusOK, api.Theme{Theme: cmp.Or(req.Theme, s.defaultTheme(r.Context()))})
+}
+
+// ludusKey resets the staff member's own Ludus user key and shows it once. Guildhall keeps no copy.
+func (s *Server) ludusKey(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	userID, key, err := s.ranges.LudusKey(r.Context(), p)
+	switch {
+	case errors.Is(err, ranges.ErrLudusAdmin), errors.Is(err, ranges.ErrLinkedKey), errors.Is(err, ranges.ErrExamKey), errors.Is(err, ranges.ErrLudusUserChanged), errors.Is(err, ranges.ErrLudusUserMaking):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ranges.ErrNoKey):
+		s.forbid(w, r, p, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.show_ludus_key", p.Email, "user_id", userID)
+		w.Header().Set("Cache-Control", "no-store")
+		reply(w, http.StatusOK, api.LudusKey{URL: s.ludus.URL(), UserID: userID, APIKey: key})
+	}
+}
+
+func (s *Server) personOf(p identity.Person) api.Person {
+	return api.Person{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Disabled: p.Disabled, Avatar: p.Avatar,
+		Invited: p.InviteHash != nil, SSOLinked: s.id.SSOLinked(p), SSOLinkOpen: s.id.SSOLinkOpen(p), LudusUserID: p.LudusUserID.String, LudusUserLinked: p.LudusUserLinked,
+		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, ClassID: p.ClassID.Int64,
+		LMS: p.LmsID.Int64, Actor: p.LmsName.String}
+}

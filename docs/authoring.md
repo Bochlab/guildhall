@@ -1,0 +1,76 @@
+# Write, test and publish content
+
+How an Author makes a Range design or a Course in the Forge. This page is the summary. The full recipe, with the templates, roles and networks of your own server, is the text the Forge gives an [AI agent](ai-agents.md), at `<GUILDHALL_URL>/api/forge/instructions`.
+
+## The files
+
+One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own.
+
+- **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page shows beside it what the learner reads, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
+- **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
+- **Link** a Git repository over HTTPS or SSH, by branch or tag, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.
+
+## Recordings
+
+The editor adds pictures to a page. Audio, video and captions come in through **Files**, **Upload files**, and the page names them in `course.yml`:
+
+```yaml
+    media:
+      - {file: media/demo.mp4, alt: What it shows, captions: media/demo.vtt, transcript: media/demo.md}
+```
+
+A video needs captions or a transcript, and audio a transcript.
+
+## The path
+
+1. **Draft.** Every save is a revision; compare and restore them. **Clear old revisions** removes those that nothing needs, for good, when they take too much room. Unsaved work stays in the browser tab until you save it, close the tab or sign out. If someone else changed the same file meanwhile, you see both versions and choose. An upload from an old revision is refused, so read the newer one first.
+2. **Check** runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
+3. **Test run.** Press **Make a release**: it fixes the newest revision, so what is tested is what is reviewed. **Start a test run** deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin.
+4. **Review.** Press **Send to review**. Another Author or an Admin approves exactly what the page shows; code for the Ludus host always takes an Admin. Working alone, turn the second person off in Settings.
+5. **Published.** Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
+
+**With an AI agent, or from CI**: see [AI agents and CI](ai-agents.md).
+
+## Trying things on Ludus yourself
+
+Use the `ludus` CLI on your own Ludus account, one scratch Range per experiment, and name it in every command (`-r`). Create one at a time, with a number from 1 to 154 outside the reserved networks, and fetch your WireGuard profile again afterwards. Give an agent the go-ahead for each change; it never reads deploy logs or a WireGuard profile, which hold credentials. A role in your own scope with the name of a published one blocks your launches, as Ludus runs yours first. Remove only what the experiment made.
+
+Keep keys, WireGuard configs, Range passwords and raw logs out of the content, Git and the agent's context.
+
+## Writing lessons and reference pages
+
+Use a short heading for each decision. The player supplies the activity title. Put file names, flags and short commands in backticks. Put a diagram on its own line, for example `![Owner and group fields in a listing](images/fields.png)`. Use a local PNG, JPEG, GIF or WebP, then explain the takeaway beside it.
+
+Use a fenced `console` session for commands with output. Start commands at column one with `$` followed by a space. **Copy commands** takes these lines in order, strips the prompt and preserves backslash continuations, including indentation. If any line starts with a dollar prompt, lines beginning with `#` are output. Only a block without dollar prompts treats `#` followed by a space as a command prompt. Keep the two prompt styles in separate blocks.
+
+Put output that resembles the active prompt in a separate `text` fence. For `PS C:\>` or `user@host` prompts, remove the prompt and use a `powershell` or `bash` fence for the commands. Split examples at a decision or when commands are alternatives. Use `bash` without prompts for scripts. Other highlighted fences are `python`, `json` and `yaml`.
+
+```console
+$ whoami
+sam
+```
+
+Use a top-level quote with a marker alone on the first line for an exception or a prerequisite. Choose NOTE, TIP, IMPORTANT, WARNING or CAUTION. Keep ordinary explanations in paragraphs.
+
+```md
+> [!TIP]
+> Read the owner column first.
+```
+
+Give an optional reference page (`move_on: NotApplicable`) a short glossary, a lookup table and a checklist. Use a header, a separator row and one answer per row. Escape a literal pipe as `\|`. Use numbered steps when order matters. Task boxes are static reminders and record no progress.
+
+```md
+## Quick reference
+
+| Question | Command |
+| --- | --- |
+| Who am I? | `whoami` |
+| Where am I? | `pwd` |
+
+## Checklist
+
+- [ ] Confirm the account.
+- [ ] Check the working directory.
+```
+
+Preview the draft at phone width. Tab to wide tables and code, scroll them with the arrow keys, open diagrams at full size and paste copied commands into a text editor to verify them.

@@ -1,0 +1,115 @@
+// Checks the README, the docs and the built site: node site/build.mjs && node site/check.mjs
+// Every link, anchor and picture exists, no id is there twice, every file names the same version, and axe finds nothing at
+// 390, 1024 and 1440 px. The site is opened under a path of a made-up host, where a request to anywhere else fails.
+import { execFileSync } from "node:child_process"
+import { existsSync, globSync, readFileSync, statSync } from "node:fs"
+import { createRequire } from "node:module"
+import { dirname, join } from "node:path"
+import { slug } from "./slug.mjs"
+
+process.chdir(join(import.meta.dirname, ".."))
+const read = (path) => readFileSync(path, "utf8")
+const problems = []
+const wrong = (where, what) => problems.push(where + ": " + what)
+
+// The Markdown, as GitHub shows it.
+const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.md"], { encoding: "utf8" }).split("\n")
+  .filter((f) => existsSync(f) && !/^(internal|\.agents|\.claude|web|starter\/\.agents)\/|(^|\/)courses\//.test(f)) // a Course's pages are Check's
+const anchors = new Map()
+const prose = (path) => read(path).replace(/^( *)(```+)[^\n]*\n[\s\S]*?^\1\2 *$/gm, "").replace(/`[^`\n]+`/g, (code) => code.replace(/[[\]()<>]/g, " "))
+function anchorsOf(path) {
+  if (!anchors.has(path)) {
+    const seen = {}
+    const text = read(path).replace(/^( *)(```+)[^\n]*\n[\s\S]*?^\1\2 *$/gm, "")
+    const headings = [...text.matchAll(/^#{1,6} (.+)$/gm)].map(([, title]) => {
+      const id = slug(title.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))
+      const n = seen[id] = (seen[id] ?? -1) + 1
+      return n ? id + "-" + n : id
+    })
+    anchors.set(path, new Set([...headings, ...[...text.matchAll(/<a id="([^"]+)"/g)].map((m) => m[1])]))
+  }
+  return anchors.get(path)
+}
+const key = (name) => name.trim().toLowerCase().replace(/\s+/g, " ")
+for (const file of files) {
+  const text = prose(file)
+  // [words](target), and [words][name] with its line [name]: target
+  const named = new Map([...text.matchAll(/^ {0,3}\[(?!\^)([^\]]+)\]: *<?([^\s>]+)/gm)].map(([, name, target]) => [key(name), target]))
+  for (const [, words, name] of text.matchAll(/\[([^\]]+)\]\[([^\]]*)\]/g)) if (!named.has(key(name || words))) wrong(file, "no link is named " + (name || words))
+  for (const target of [...[...text.matchAll(/(?:\]\(|(?:href|src)=")([^)"\s]+)/g)].map((m) => m[1]), ...named.values()]) {
+    if (/^(https?|mailto):/.test(target)) continue
+    const [path, anchor] = target.split("#")
+    const to = path ? join(dirname(file), path) : file
+    if (!existsSync(to)) wrong(file, "no file " + target)
+    else if (anchor && !(statSync(to).isFile() && anchorsOf(to).has(anchor))) wrong(file, "no heading " + target)
+  }
+}
+
+// The site.
+const site = "dist/site/"
+const pages = new Map(globSync("**/*.html", { cwd: site }).map((path) => [path, read(site + path)]))
+const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+const base = "https://example.org/guildhall/"
+for (const [path, html] of pages) {
+  const own = ids(html)
+  for (const id of new Set(own.filter((id, i) => own.indexOf(id) !== i))) wrong(path, "two elements have the id " + id)
+  for (const [, tag, href] of html.matchAll(/<(\w+)[^>]*?\s(?:href|src)="([^"]*)"/g)) {
+    const url = new URL(href, base + path)
+    if (!url.href.startsWith(base)) {
+      if (tag !== "a") wrong(path, "loads " + href + " from elsewhere")
+      const repo = url.href.match(/^https:\/\/github\.com\/Bochlab\/guildhall\/blob\/main\/([^#]+)/)
+      if (repo && !existsSync(repo[1])) wrong(path, "no file " + href)
+      continue
+    }
+    const to = url.href.slice(base.length).split("#")[0].replace(/(^|\/)$/, "$1index.html")
+    if (!existsSync(site + to)) wrong(path, "no page " + href)
+    else if (url.hash && !ids(pages.get(to) ?? "").includes(url.hash.slice(1))) wrong(path, "no heading " + href)
+  }
+}
+
+// One version: what compose.yaml pulls.
+const version = read("compose.yaml").match(/image: ghcr\.io\/bochlab\/guildhall:v(\S+)/)[1]
+const chart = read("charts/guildhall/Chart.yaml")
+if (!chart.includes("\nversion: " + version + "\n") || !chart.includes("\nappVersion: v" + version + "\n")) wrong("charts/guildhall/Chart.yaml", "is not " + version)
+for (const file of ["README.md", "site/home.html", ...globSync("docs/*.md").filter((f) => !/architecture|development/.test(f))]) {
+  for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+)/g)) {
+    if (named !== version) wrong(file, "names " + named + ", and compose.yaml " + version)
+  }
+}
+
+// What only a browser sees.
+const web = createRequire(join(process.cwd(), "web/package.json"))
+const { chromium } = web("@playwright/test")
+const { default: Axe } = web("@axe-core/playwright")
+const browser = await chromium.launch()
+const context = await browser.newContext()
+await context.route("**/*", (route) => {
+  const url = route.request().url().split("#")[0]
+  if (url.startsWith(base)) return route.fulfill({ path: site + url.slice(base.length).replace(/(^|\/)$/, "$1index.html") })
+  wrong("the site", "asks for " + url)
+  return route.abort()
+})
+await Promise.all([390, 1024, 1440].map(async (width) => {
+  const page = await context.newPage()
+  page.on("console", (m) => m.type() === "error" && wrong(page.url(), m.text()))
+  await page.setViewportSize({ width, height: 900 })
+  for (const path of pages.keys()) {
+    const where = path + " at " + width + " px"
+    await page.goto(base + path.replace("index.html", ""))
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    if (wide > 0) wrong(where, "is " + wide + " px too wide")
+    // axe cannot measure text over a gradient, so it goes and the page's own color below it stays. A folded menu is
+    // measured open.
+    await page.addStyleTag({ content: "html, .panel, .btn.primary, a[aria-current] { background-image: none !important }" })
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true }))
+    const { violations } = await new Axe({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()
+    for (const v of violations) wrong(where, v.help + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", "))
+  }
+}))
+await browser.close()
+
+if (problems.length) {
+  console.error(problems.join("\n"))
+  process.exit(1)
+}
+console.log("Checked " + files.length + " Markdown files and " + pages.size + " pages, all at " + version)

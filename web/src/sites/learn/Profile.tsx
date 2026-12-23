@@ -1,0 +1,218 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { KeyRound, Lock, LogOut, Plus, SquareTerminal } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { useLocation } from "react-router"
+import { api } from "@/api/client"
+import { Avatar, avatarOf, AVATARS, Badge, Button, CopyButton, Input, Label, Loading, nameOf, Note, ReadError, roleOf, useLogout } from "@/components/ui"
+import { levelProgress } from "@/lib/level"
+import { day, minute } from "@/lib/format"
+import type { AvatarRequest, Key, LudusKey, Me, PasswordRequest } from "@/api/types"
+import { isAuthor } from "@/shared/ForgeLink"
+import { ConfirmWindow } from "@/components/Window"
+import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
+import { ThemePicker } from "@/shared/ThemePicker"
+
+export function Profile() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const [changing, setChanging] = useState(false)
+  const change = useMutation({
+    mutationFn: (r: PasswordRequest) => api("/api/me/password", r),
+    onSuccess: () => setChanging(false), // closing the form clears it
+  })
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const v = new FormData(e.currentTarget)
+    change.mutate({ current: String(v.get("current")), password: String(v.get("password")) })
+  }
+  const logout = useLogout()
+  if (!me) return <></>
+  const lp = levelProgress(me.xp)
+  return (
+    <>
+      <div className="mb-4.5 flex flex-wrap items-center gap-4">
+        <Avatar email={me.email} avatar={me.avatar} size={64} />
+        <div className="min-w-0 flex-1">
+          <h1 className="[overflow-wrap:anywhere]">{nameOf(me.email)}</h1>
+          <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOf(me)}. Only you and your Instructors see your Level and XP.</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="panel" aria-labelledby="progress-title">
+          <h2 id="progress-title" className="section-title mb-3">Progress</h2>
+          <div className="flex items-baseline justify-between">
+            <b className="text-title">Level {lp.level}</b>
+            <span className="text-muted">{me.xp} XP</span>
+          </div>
+          <div className="prog hot mt-2" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
+            aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
+          <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
+        </section>
+        <section className="panel" aria-labelledby="theme-title">
+          <h2 id="theme-title" className="section-title mb-3">Theme</h2>
+          <ThemePicker chosen={me.theme} />
+        </section>
+        <AvatarPicker me={me} />
+        <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-3" aria-labelledby="access-title">
+          <h2 id="access-title" className="section-title mb-3">Access</h2>
+          <ul className="grid gap-2">
+            {(me.isAdmin || me.isInstructor) && <LudusKeyCard />}
+            {isAuthor(me) && <KeysCard />}
+            <li className="way flex-wrap">
+              <span className="ic"><Lock aria-hidden /></span>
+              <div className="min-w-[min(100%,12rem)] flex-1">
+                <b id="password-title">Password</b>
+                <p className="text-small text-muted">Changing it signs you out everywhere else.</p>
+              </div>
+              {!changing && <Button type="button" variant="normal" onClick={() => { change.reset(); setChanging(true) }}>Change password</Button>}
+              {change.isSuccess && !changing && <p role="status" className="w-full text-small text-green">Password changed.</p>}
+              {changing && (
+                <form onSubmit={submit} className="grid w-full gap-1.5 pt-1 sm:grid-cols-2" aria-labelledby="password-title">
+                  <div>
+                    <Label htmlFor="current" className="mb-1.5 text-small font-semibold">Current password</Label>
+                    <Input id="current" name="current" type="password" required autoComplete="current-password" />
+                  </div>
+                  <div>
+                    <Label htmlFor="password" className="mb-1.5 text-small font-semibold">New password</Label>
+                    <Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" aria-describedby="password-hint" />
+                    <p id="password-hint" className="mt-1 text-small text-muted">At least 12 characters.</p>
+                  </div>
+                  {change.isError && <Note tone="bad" role="alert" className="sm:col-span-2">{change.error.message}</Note>}
+                  <div className="flex gap-2 sm:col-span-2">
+                    <Button type="submit" disabled={change.isPending}>Change password</Button>
+                    <Button type="button" variant="plain" onClick={() => setChanging(false)}>Cancel</Button>
+                  </div>
+                </form>
+              )}
+            </li>
+            <li className="way">
+              <span className="ic"><LogOut aria-hidden /></span>
+              <div className="min-w-[min(100%,12rem)] flex-1">
+                <b>Sign out</b>
+                <p className="text-small text-muted">Ends your session in this browser.</p>
+              </div>
+              <Button type="button" variant="normal" onClick={logout.start} disabled={logout.busy}>Sign out</Button>
+              {logout.asks}
+            </li>
+          </ul>
+        </section>
+      </div>
+      <p className="mt-6 text-small text-muted"><a href="/licenses.txt" className="underline">Open source notices</a></p>
+    </>
+  )
+}
+
+/** A staff member's own Ludus key, for testing content with the ludus CLI. Guildhall keeps no copy. */
+function LudusKeyCard() {
+  const key = useMutation({ mutationFn: () => api<LudusKey>("/api/me/ludus-key", {}) })
+  const k = key.data
+  const env = k && `export LUDUS_URL=${k.url} LUDUS_API_KEY='${k.apiKey}'`
+  return (
+    <li className="way flex-wrap">
+        <span className="ic"><KeyRound aria-hidden /></span>
+        <div className="min-w-[min(100%,12rem)] flex-1">
+          <b id="ludus-key-title">Ludus key</b>
+          <p id="ludus-key-about" className="text-small text-muted">
+            Your own Ludus user, for the <span className="font-mono">ludus</span> CLI or the Ludus MCP server. Showing it makes a new key; the old one stops working.
+            With your own key you can change what Guildhall's grader runs on Windows, so once you ask for a key, this account can no longer sit a graded Exam on a Windows VM, even if no key appears.
+          </p>
+        </div>
+        {!k && <Button type="button" variant="normal" disabled={key.isPending} onClick={() => key.mutate()} aria-describedby="ludus-key-about">Show my Ludus key</Button>}
+      {key.isError && <Note tone="bad" role="alert" className="w-full">{key.error.message}</Note>}
+      {k && env && (
+        <div className="w-full">
+          <p role="status" className="mb-2 text-green">A new key for the Ludus user <span className="font-mono">{k.userID}</span>. It is shown only now; Guildhall keeps no copy.</p>
+          <Label htmlFor="ludus-key" className="mb-1.5 text-small font-semibold">Run this in your shell</Label>
+          <textarea id="ludus-key" readOnly rows={4} value={env} onFocus={(e) => e.currentTarget.select()}
+            className="input resize-none font-mono text-small break-all" />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <CopyButton text={env} />
+            <span className="text-small text-muted">
+              Then, for example, <span className="font-mono">ludus range list</span>. Create a Range with <span className="font-mono">ludus range create --range-number &lt;N&gt;</span>, choosing N as the Forge's authoring instructions say.
+            </span>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** A person's API keys, which #keys in the address shows: for an AI agent or a script that works on drafts and test runs for them. */
+function KeysCard() {
+  const { hash } = useLocation()
+  const qc = useQueryClient()
+  const keys = useQuery({ queryKey: ["keys"], queryFn: () => api<Key[]>("/api/me/keys") })
+  const [ending, setEnding] = useState<Key>()
+  const make = useMakeKey()
+  const revoke = useMutation({
+    mutationFn: (k: Key) => api(`/api/me/keys/${k.id}/delete`, {}),
+    onSuccess: (_, k) => { setEnding(undefined); if (make.data?.id === k.id) make.reset() },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["keys"] }),
+  })
+  const made = make.data
+  return (
+    <li id="keys" ref={(li) => { if (hash === "#keys") li?.scrollIntoView() }} className="way scroll-mt-16 flex-wrap">
+      <span className="ic"><SquareTerminal aria-hidden /></span>
+      <div className="min-w-[min(100%,12rem)] flex-1">
+        <b id="keys-title">API keys</b>
+        <p className="text-small text-muted">For an AI agent or a script that makes content for you. A key can read and change drafts, make a release and start a Test run on real machines: it can never approve or publish. It shows only once, when you make it.</p>
+      </div>
+      <div className="w-full">
+        {keys.isError && <ReadError what="Your API keys" error={keys.error} onRetry={() => keys.refetch()} retrying={keys.isFetching} stale={!!keys.data} className="mb-2" />}
+        {keys.isPending && <Loading what="your API keys" />}
+        {made && <div className="mb-2"><MadeKey made={made} onHide={() => make.reset()} /></div>}
+        {!!keys.data?.length && (
+          <ul aria-label="API keys">
+            {keys.data.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2">
+                <div className="min-w-[min(100%,10rem)] flex-1">
+                  <b className="[overflow-wrap:anywhere]">{k.name}</b> {Date.parse(k.expiresAt) < Date.now() && <Badge tone="bad">Expired</Badge>}
+                  <p className="text-small text-muted">Until {day(k.expiresAt)} · {k.usedAt ? <>last used {minute(k.usedAt)}</> : "never used"}</p>
+                </div>
+                <Button type="button" size="sm" variant="plain" onClick={() => { revoke.reset(); setEnding(k) }}>Revoke<span className="sr-only"> {k.name}</span></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form key={made?.id} className="flex flex-wrap items-end gap-2.5 border-t border-line pt-2.5" aria-labelledby="keys-title" onSubmit={(e) => { e.preventDefault(); make.mutate(Object.fromEntries(new FormData(e.currentTarget))) }}>
+          <KeyFields />
+          <Button type="submit" variant="normal" disabled={make.isPending}><Plus aria-hidden /> Make a key</Button>
+        </form>
+        {make.isError && <Note tone="bad" role="alert" className="mt-2">{make.error.message}</Note>}
+      </div>
+      {ending && (
+        <ConfirmWindow title={`Revoke ${ending.name}?`} action="Revoke key" busy={revoke.isPending} onConfirm={() => revoke.mutate(ending)} onCancel={() => setEnding(undefined)}>
+          <p>What uses it is refused from now on. What it made stays.</p>
+          {revoke.isError && <p role="alert" className="mt-2 text-danger">{revoke.error.message}</p>}
+        </ConfirmWindow>
+      )}
+    </li>
+  )
+}
+
+/** The avatar the person shows everywhere: one of the pixel avatars, picked here. */
+function AvatarPicker({ me }: { me: Me }) {
+  const qc = useQueryClient()
+  const current = avatarOf(me.email, me.avatar)
+  const pick = useMutation({
+    mutationFn: (avatar: string) => api("/api/me/avatar", { avatar } satisfies AvatarRequest),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["me"] }); qc.invalidateQueries({ queryKey: ["people"] }) },
+  })
+  return (
+    <section className="panel" aria-labelledby="avatar-title">
+      <h2 id="avatar-title" className="section-title mb-3">Avatar</h2>
+      <div role="group" aria-label="Your avatar" className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2">
+        {AVATARS.map((a) => (
+          <button key={a} type="button" aria-pressed={current === a} disabled={pick.isPending} onClick={() => pick.mutate(a)} title={label(a)}
+            className="grid justify-items-center gap-1 rounded-md border p-1.5 text-count text-muted hover:border-border aria-pressed:border-accent aria-pressed:bg-active aria-pressed:text-ink">
+            <img src={`/art/avatars/${a}.png`} alt="" width={32} height={32} className="pixelated size-10" />
+            <span className="w-full truncate text-center">{label(a)}</span>
+          </button>
+        ))}
+      </div>
+      {pick.isError && <Note tone="bad" role="alert" className="mt-2">{pick.error.message}</Note>}
+    </section>
+  )
+}
+
+/** grim-reaper reads Grim reaper. */
+const label = (a: string) => a[0].toUpperCase() + a.slice(1).replace(/-/g, " ")

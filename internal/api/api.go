@@ -1,0 +1,2485 @@
+// Package api holds the JSON types of the HTTP API. The UI's TypeScript types
+// are generated from them with tygo.
+package api
+
+import (
+	"encoding/json"
+	"time"
+)
+
+//go:generate go tool tygo generate
+
+type SetupStatus struct {
+	Needed bool `json:"needed"`
+	// SSO is true when OIDC is set, and the login shows its button.
+	SSO bool `json:"sso"`
+	// PlainHTTP is true when GUILDHALL_URL is http:// and not localhost: every page shows a warning banner.
+	PlainHTTP bool `json:"plainHTTP"`
+	// Theme is the install's look, for whoever chose none.
+	Theme string `json:"theme"`
+}
+
+type SetupRequest struct {
+	Token    string `json:"token"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type Me struct {
+	Email string `json:"email"`
+	// Roles are the roles the person has, of learner, instructor, author and admin. Everyone is a learner, and an
+	// Admin has all four.
+	Roles []string `json:"roles"`
+	// ViewAs is the one of Roles they work in now, and empty for all their rights together. IsAdmin, IsInstructor, IsAuthor
+	// and Sites say what holds in it.
+	ViewAs  string `json:"viewAs"`
+	IsAdmin bool   `json:"isAdmin"`
+	// IsInstructor is the all-content Instructor role.
+	IsInstructor bool `json:"isInstructor"`
+	// IsAuthor: works in the Forge.
+	IsAuthor bool `json:"isAuthor"`
+	// Avatar is the avatar the person picked, a name under the UI's art/avatars; empty until they pick one.
+	Avatar string `json:"avatar"`
+	// Theme is the look the person chose, of Themes; empty is the install's.
+	Theme string `json:"theme"`
+	// XP is what the person earned; their Level is computed from it.
+	XP int `json:"xp"`
+	// Sites are the sites the person may enter, of learn, arena, teach, forge and admin; none for a Launched login.
+	Sites []string `json:"sites"`
+	// Launched is true for a login another LMS's launch opened: it reaches one Range Unit.
+	Launched bool `json:"launched,omitempty"`
+}
+
+// ViewAs has this login work in one of the person's roles (POST /api/view-as), empty for all; the answer is Me.
+type ViewAs struct {
+	Role string `json:"role"`
+}
+
+// AvatarRequest picks the person's own avatar; empty goes back to the default.
+type AvatarRequest struct {
+	Avatar string `json:"avatar"`
+}
+
+// Themes are the looks of the UI: the blocks of web/src/index.css.
+var Themes = []string{"guildhall", "light", "dark"}
+
+// Theme picks the person's own look, empty for the install's; the answer names the one that shows.
+type Theme struct {
+	Theme string `json:"theme"`
+}
+
+// LudusKey is a staff member's own Ludus user key, shown once and never kept by Guildhall.
+type LudusKey struct {
+	URL    string `json:"url"` // LUDUS_URL
+	UserID string `json:"userID"`
+	APIKey string `json:"apiKey"`
+}
+
+type Error struct {
+	Error string `json:"error"`
+	// Code names a refusal the UI acts on: ambiguous_template asks an Admin to confirm which version a template on Ludus
+	// is (InstallRequest.Adopt); au_closed says an activity's launch is closed or replaced, so the page opens it again;
+	// busy says that a write did not get its turn, so nothing of it was kept and it may be sent again;
+	// submit_waits asks a Range's owner whether an Exam's Submit may count as used (DestroyRequest.UseSubmit).
+	// moved says that someone saved since the revision a change was made from: Moved names each project an upload would run over.
+	Code  string  `json:"code,omitempty"`
+	Moved []Moved `json:"moved,omitempty"`
+}
+
+// Moved is a project, named by its folder, whose newest revision is not the one an upload was made from.
+type Moved struct {
+	Project  string `json:"project"`
+	Revision int32  `json:"revision"`
+	By       string `json:"by"`
+}
+
+// Status is how Ludus is and what is left of the limits. Empty values mean unknown.
+type Status struct {
+	LudusVersion string `json:"ludusVersion"`
+	// LudusProblem is why Guildhall may not call Ludus until an Admin acts, such as before setup; empty otherwise.
+	// Only an Admin reads what is wrong with it.
+	LudusProblem string `json:"ludusProblem"`
+	Usage        Usage  `json:"usage"`
+}
+
+// Waiting is how much waits for a person on the sites where they do something for others, counted only where they may
+// enter.
+type Waiting struct {
+	Teach int `json:"teach"` // Exams to sign off
+	Forge int `json:"forge"` // releases to review, and their own sent back or not live yet
+}
+
+// TeachHome is what Teach's first page shows: the Exams that wait longest for a sign-off, and the Assignments that are
+// open or about to open, have someone past due, or give an older release than the newest. Each list is short, with how
+// many there are in all.
+type TeachHome struct {
+	Reviews      []Review    `json:"reviews"`
+	ReviewsAll   int         `json:"reviewsAll"`
+	Running      []TeachItem `json:"running"`
+	RunningAll   int         `json:"runningAll"`
+	Late         []TeachItem `json:"late"`
+	LateAll      int         `json:"lateAll"`
+	NewerRelease []TeachItem `json:"newerRelease"`
+	NewerAll     int         `json:"newerAll"`
+	Today        string      `json:"today"`
+}
+
+// TeachItem is an Assignment with its people counted.
+type TeachItem struct {
+	ID       int64  `json:"id"`
+	Kind     string `json:"kind"`
+	Style    string `json:"style"`
+	Title    string `json:"title"`
+	To       string `json:"to"`
+	OpensOn  string `json:"opensOn"`
+	ClosesOn string `json:"closesOn"`
+	DueOn    string `json:"dueOn"`
+	People   int    `json:"people"`
+	Done     int    `json:"done"`
+	PastDue  int    `json:"pastDue"`
+	// Version is the Course release it gives, and Newer the newest one when that is another.
+	Version int32 `json:"version,omitempty"`
+	Newer   int32 `json:"newer,omitempty"`
+}
+
+// Usage is the server's RAM in use out of the Server Budget, the person's Ranges out of their Range Limit,
+// and whether a Range may be extended.
+type Usage struct {
+	RAMUsedGB float64 `json:"ramUsedGB"`
+	// ServerBudgetGB is 0 until an Admin sets it.
+	ServerBudgetGB int  `json:"serverBudgetGB"`
+	RangesUsed     int  `json:"rangesUsed"`
+	RangeLimit     int  `json:"rangeLimit"`
+	RangeExtension bool `json:"rangeExtension"`
+	// RangeLifetimeHours is how long a new Range lives; 0 while Range Lifetime is off.
+	RangeLifetimeHours int `json:"rangeLifetimeHours"`
+	// OutsideTracked: Ranges made outside Guildhall are shown (Settings.TrackOutsideRanges).
+	OutsideTracked bool `json:"outsideTracked"`
+}
+
+// Settings are the limits an Admin sets.
+type Settings struct {
+	// RangeLimit is how many Ranges each person may hold.
+	RangeLimit int `json:"rangeLimit"`
+	// ServerBudgetGB is the RAM all Ranges together may use; 0 until set, and no launch is possible until then.
+	ServerBudgetGB int `json:"serverBudgetGB"`
+	// MaxDeploys is how many Ranges start at once; later launches wait in the Launch Queue.
+	MaxDeploys int `json:"maxDeploys"`
+	// RangeLifetimeHours is how long a new Range lives, and how much its one extension adds.
+	RangeLifetimeHours int `json:"rangeLifetimeHours"`
+	// RangeExtension lets an owner extend a Range once; off, no Range is extended.
+	RangeExtension bool `json:"rangeExtension"`
+	// Each limit applies only while its switch is on; off, its number is kept for later.
+	RangeLimitOn    bool `json:"rangeLimitOn"`
+	ServerBudgetOn  bool `json:"serverBudgetOn"`
+	MaxDeploysOn    bool `json:"maxDeploysOn"`
+	RangeLifetimeOn bool `json:"rangeLifetimeOn"`
+	// TrackOutsideRanges reads the Ranges made outside Guildhall from Ludus at each sweep, to show them read-only and
+	// count their RAM. Off, Guildhall asks Ludus nothing about them and counts only its own Ranges.
+	TrackOutsideRanges bool `json:"trackOutsideRanges"`
+	// SecondPerson: a release needs the approval of someone who did not make it, and an Exam the sign-off of someone who
+	// did not sit it. A change without it leaves it as it is.
+	SecondPerson *bool `json:"secondPerson,omitempty"`
+	// Theme is the look of whoever chose none, of Themes. A change without it leaves it as it is.
+	Theme string `json:"theme,omitempty"`
+	// ForgeLimitGB is what the Forge may keep: past it a save, an upload, a pull and a new release are refused. A change
+	// without its switch leaves both as they are.
+	ForgeLimitGB int   `json:"forgeLimitGB"`
+	ForgeLimitOn *bool `json:"forgeLimitOn,omitempty"`
+}
+
+// RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
+type RecordStore struct {
+	// Endpoint is the xAPI address the readers use.
+	Endpoint string      `json:"endpoint"`
+	Readers  []LRSReader `json:"readers"`
+	Copy     LRSCopy     `json:"copy"`
+}
+
+// LRSReader is a read-only credential of one system: the statements of Course (a slug), or of all when it is empty.
+type LRSReader struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Course string `json:"course"`
+	Key    string `json:"key"`
+	// Secret is there only in the answer that makes the reader.
+	Secret string     `json:"secret,omitempty"`
+	Used   *time.Time `json:"used,omitempty"`
+}
+
+// LRSCopy is the other record store every statement is also sent to, while Enabled. The rest is how it goes.
+type LRSCopy struct {
+	Enabled bool   `json:"enabled"`
+	URL     string `json:"url"`
+	Key     string `json:"key"`
+	// Secret is only ever sent to Guildhall; empty keeps the one there. HasSecret is whether there is one.
+	Secret    string     `json:"secret,omitempty"`
+	HasSecret bool       `json:"hasSecret"`
+	Waiting   int        `json:"waiting"`
+	Refused   int        `json:"refused"`
+	Problem   string     `json:"problem"`
+	Sent      *time.Time `json:"sent,omitempty"`
+	// KeepWaiting is only ever sent to Guildhall: with a changed URL, what waits goes to the new address; else it is dropped.
+	KeepWaiting bool `json:"keepWaiting,omitempty"`
+}
+
+// LudusLink is the Admin page Ludus. The admin key itself is never sent.
+type LudusLink struct {
+	URL        string `json:"url"`
+	KeyPresent bool   `json:"keyPresent"`
+	Version    string `json:"version"`
+	Tier       string `json:"tier"`
+	// URLFromEnv, KeyFromEnv and EndpointFromEnv: the environment sets it, which wins over what the page holds.
+	URLFromEnv      bool `json:"urlFromEnv"`
+	KeyFromEnv      bool `json:"keyFromEnv"`
+	EndpointFromEnv bool `json:"endpointFromEnv"`
+	// Endpoint is the WireGuard host:port used in place of the one Ludus names; empty uses that one.
+	Endpoint string `json:"endpoint"`
+	// TrustMode is confirmed, ca-file, or fingerprint.
+	TrustMode   string `json:"trustMode"`
+	Fingerprint string `json:"fingerprint"`
+	// NewFingerprint is set when calls are stopped until an Admin trusts it: the certificate changed, or none was
+	// confirmed yet (Fingerprint is empty).
+	NewFingerprint string `json:"newFingerprint"`
+	// OtherServer: this is another Ludus server than the one Guildhall's Ranges are on, so it is not called.
+	OtherServer bool          `json:"otherServer"`
+	Checks      []HealthCheck `json:"checks"`
+}
+
+// HealthCheck is one line of a health checklist.
+type HealthCheck struct {
+	Name string `json:"name"`
+	// State is ok, warn, or fail.
+	State string `json:"state"`
+	// Value is a short reading for the right of the row, such as a version or "up".
+	Value  string `json:"value"`
+	Detail string `json:"detail"`
+}
+
+// LudusLookRequest asks which server is at a URL, before a key goes to it.
+type LudusLookRequest struct {
+	URL string `json:"url"`
+}
+
+// LudusSeen is the server found there and its certificate.
+type LudusSeen struct {
+	URL         string    `json:"url"`
+	Fingerprint string    `json:"fingerprint"`
+	Issuer      string    `json:"issuer"`
+	Names       []string  `json:"names"`
+	Expires     time.Time `json:"expires"`
+	// Public: a public CA vouches for the certificate.
+	Public bool `json:"public"`
+	// Known: it is the one already confirmed for this URL.
+	Known bool `json:"known"`
+}
+
+// LudusConnectRequest takes up a Ludus server. Fingerprint is the one the Admin confirmed; the key goes to no other.
+type LudusConnectRequest struct {
+	URL         string `json:"url"`
+	APIKey      string `json:"apiKey"`
+	Fingerprint string `json:"fingerprint"`
+	// OldServerGone is what an Admin typed to give up the server Guildhall's Ranges are on: "the old server is gone".
+	// Empty refuses another server than that one with LudusOther.
+	OldServerGone string `json:"oldServerGone"`
+	// Anyway gives it up although a Ludus server still answers at its address.
+	Anyway bool `json:"anyway"`
+}
+
+// LudusOther refuses (409) a Ludus server that is not the one Guildhall's Ranges are on, with what giving that one up takes.
+type LudusOther struct {
+	Error string `json:"error"`
+	Code  string `json:"code"` // other_server
+	// OldURL is where the old server was last found. Answers: a Ludus server still answers there. Here: the one being
+	// connected does. Neither: none answered just now.
+	OldURL  string `json:"oldURL"`
+	Answers bool   `json:"answers"`
+	Here    bool   `json:"here"`
+	// Ranges are Guildhall's on the old server, and Attempts the Submits on them that wait for a grade.
+	Ranges   int64 `json:"ranges"`
+	Attempts int64 `json:"attempts"`
+}
+
+type LudusEndpointRequest struct {
+	Endpoint string `json:"endpoint"`
+}
+
+type TrustRequest struct {
+	Fingerprint string `json:"fingerprint"`
+}
+
+// Blueprint is one Blueprint version, with what its card and review drawer show.
+type Blueprint struct {
+	ID          int64    `json:"id"`
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Version     string   `json:"version"`
+	Tags        []string `json:"tags"`
+	// Status is candidate, approved, retired (by staff, who may bring it back), or replaced by a newer release. Lists
+	// show one entry per slug; the other versions are its history.
+	Status string `json:"status"`
+	// WasLive: people got it once, or do now.
+	WasLive bool `json:"wasLive"`
+	// ProjectID is its project in the Forge, on the lists of Teach and the Forge.
+	ProjectID int64 `json:"projectId,omitempty"`
+	// Rank is E, D, C, B, A, S, or S+, set on Approval; empty for a Candidate.
+	Rank string `json:"rank"`
+	// TestDeploy is the latest test deploy of this version: a launch of it while a Candidate.
+	TestDeploy TestDeploy `json:"testDeploy"`
+	// Banner is true when the version brought its own banner.png, served at /api/blueprints/{id}/banner.
+	Banner bool `json:"banner"`
+	// SubmittedBy is the email of who submitted it to review.
+	SubmittedBy string `json:"submittedBy"`
+	// SubmittedAt is when Guildhall recorded this version.
+	SubmittedAt  time.Time    `json:"submittedAt"`
+	VMs          []VM         `json:"vms"`
+	CPUs         int          `json:"cpus"`
+	RAMGB        float64      `json:"ramGB"`
+	Network      Network      `json:"network"`
+	Workstation  *Workstation `json:"workstation"` // nil: no Workstation, WireGuard only
+	Dependencies []Dependency `json:"dependencies"`
+	RangeConfig  string       `json:"rangeConfig"`
+	// Blocks says what stops a Candidate's Approval; Warnings what the approver should know. Empty unless a Candidate.
+	Blocks   []string `json:"blocks"`
+	Warnings []string `json:"warnings"`
+	// Unverified lists a Candidate's Dependencies no passing test deploy has used; empty unless a Candidate.
+	Unverified []Unverified `json:"unverified"`
+	// Public is the Blueprint's Visibility, the same for every version: Public, everyone may launch it; Private, only
+	// staff and those it is assigned to.
+	Public bool `json:"public"`
+	// Blocked says why the person may not launch it now, such as an Assignment not open yet; only on the Ranges page.
+	Blocked string `json:"blocked,omitempty"`
+}
+
+// TestDeploy is the latest test deploy of a Blueprint version, an optional check before Approval.
+type TestDeploy struct {
+	// State is none, running, passed, or failed.
+	State string `json:"state"`
+	// At is when it was launched; nil when none.
+	At *time.Time `json:"at"`
+	// Error says why it failed.
+	Error string `json:"error"`
+}
+
+// Unverified is a Dependency of a Candidate that no passing test deploy has used, and why.
+type Unverified struct {
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Reason is why it is unverified: not installed on the Ludus server yet, or no passing test deploy used it.
+	Reason string `json:"reason"`
+}
+
+// Visibility sets a Course's or Blueprint's Visibility.
+type Visibility struct {
+	Public bool `json:"public"`
+}
+
+// VM is one VM of a Blueprint, the router included.
+type VM struct {
+	Name        string  `json:"name"`
+	Hostname    string  `json:"hostname"`
+	Template    string  `json:"template"`
+	VLAN        int     `json:"vlan"`
+	IPLastOctet int     `json:"ipLastOctet"`
+	RAMGB       float64 `json:"ramGB"`
+	CPUs        int     `json:"cpus"`
+	Router      bool    `json:"router"`
+	Workstation bool    `json:"workstation"`
+	// Windows: the grader reaches it over WinRM, not SSH.
+	Windows bool `json:"windows,omitempty"`
+	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
+	IP        string `json:"ip,omitempty"`
+	PoweredOn bool   `json:"poweredOn,omitempty"`
+}
+
+type Network struct {
+	InterVLANDefault string        `json:"interVlanDefault"`
+	Rules            []NetworkRule `json:"rules"`
+}
+
+type NetworkRule struct {
+	Name     string `json:"name"`
+	VLANSrc  string `json:"vlanSrc"`
+	VLANDst  string `json:"vlanDst"`
+	Protocol string `json:"protocol"`
+	Ports    string `json:"ports"`
+	Action   string `json:"action"`
+}
+
+// Workstation is the Blueprint's Workstation definition: the VM, and the
+// templates a Trainee may pick for it, default preselected.
+type Workstation struct {
+	VM      string   `json:"vm"`
+	Default string   `json:"default"`
+	Allowed []string `json:"allowed"`
+}
+
+// InstallRequest is what the Admin reviewed before Install on Ludus: the installed version it replaces and the
+// Approved Blueprints it affects. Both optional; when given, Install refuses (409) if either changed.
+type InstallRequest struct {
+	Replacing int64    `json:"replacing"`
+	Affects   []string `json:"affects"`
+	// Adopt is an Admin's confirmation that the template Ludus holds under the name of an uncertain folder template
+	// (Dependency.Unsure) is this version.
+	Adopt bool `json:"adopt"`
+	// AffectsIDs are the IDs of the Approved Blueprint versions behind Affects (Dependency.AffectsIDs).
+	AffectsIDs []int64 `json:"affectsIds"`
+	// Restore is the Admin's confirmation of Restore on Ludus (Dependency.Restores). Install of a version to restore
+	// refuses (409) without it, and one sent for a version no longer to restore is refused too.
+	Restore bool `json:"restore"`
+}
+
+// Dependency is a role, collection, or template a Blueprint needs.
+type Dependency struct {
+	ID   int64  `json:"id"`
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Version is the pinned galaxy version, a folder role's content digest, or empty.
+	Version string `json:"version"`
+	// Origin is folder (a role or template of a project), galaxy, ludus (a template built into the Ludus server), or Guildhall (its own grader role).
+	Origin string `json:"origin"`
+	// Status is candidate, approved, or replaced (approved, but Guildhall has since installed another version of this name).
+	// Approval installs nothing: an Admin installs an approved version on Ludus.
+	Status     string     `json:"status"`
+	ApprovedAt *time.Time `json:"approvedAt"`
+	// Installed is true for the version Guildhall installed on the Ludus server and has not replaced since, and for a
+	// template built into the Ludus server. An Approved Blueprint launches only once its Dependencies are installed.
+	Installed   bool       `json:"installed"`
+	InstalledAt *time.Time `json:"installedAt"`
+	// Unsure is true for a folder template an install that was cut off may have deleted: not installed, and
+	// Install takes a copy of its name on Ludus as this version only when the Admin confirms it (InstallRequest.Adopt).
+	Unsure bool `json:"unsure"`
+	// TestOnly says so, and what comes after it, of a role or collection Ludus holds for a test run only.
+	TestOnly string `json:"testOnly"`
+	// Historical is true for a version a later install superseded: replaced, or older than a version of its name that
+	// has been installed. It has no Install action: Install refuses it (409, historical_dependency), as it would roll
+	// back the shared copy. A historical Candidate can still be approved, which records it replaced.
+	Historical bool `json:"historical"`
+	// Restores is true for the folder template Ludus deleted last to make room for another version whose install then
+	// failed, while no version of its name is installed: Install puts back that exact copy.
+	Restores bool `json:"restores"`
+	// Recovery is, for a template version that is history or to restore while Ludus holds no copy of its name Guildhall
+	// installed, what brings one back, for the review warnings; the server's only.
+	Recovery string `json:"-"`
+	// SharedVersion is, for a historical role or collection, the version of its name Guildhall has installed, which its
+	// Ranges run; empty when none is. SharedPinned says Ludus can report that version (a pinned galaxy one). The
+	// server's only, for the review warnings.
+	SharedVersion string `json:"-"`
+	SharedPinned  bool   `json:"-"`
+	// Drift compares an installed role or collection with what Ludus reports now: empty when they agree or for a
+	// template, missing when Ludus no longer lists it, differs when Ludus reports another version (LudusVersion), and
+	// unknown when Ludus reports no version, as for a role uploaded from a folder. Empty too when Ludus did not answer.
+	Drift        string `json:"drift"`
+	LudusVersion string `json:"ludusVersion"`
+	// Managed is true for Guildhall's own grader role, which Guildhall installs itself at the launch that needs it, again
+	// when Ludus no longer holds it; it has no Install action.
+	Managed bool `json:"managed"`
+	// Replacing is the ID of the version of this name Guildhall has installed, which installing this one replaces; 0
+	// when none is, or this is it. Install takes it back with the reviewed affects, and refuses if either changed.
+	Replacing int64 `json:"replacing"`
+	// Build is a template's Ludus build state: built, building, or not built; empty when unknown or not a template.
+	Build string `json:"build"`
+	// UsedBy are the Blueprint versions, Candidate or Approved, that need this version. Only on the Admin page Roles and templates.
+	UsedBy []BlueprintRef `json:"usedBy"`
+	// SubmittedAt is when Guildhall first recorded this version; SubmittedBy who submitted the first Blueprint version that
+	// brought it, empty for Guildhall's own.
+	SubmittedAt time.Time `json:"submittedAt"`
+	SubmittedBy string    `json:"submittedBy"`
+	// Affects names the Approved Blueprints whose installed copy of this role, collection, or folder template installing
+	// this version replaces.
+	Affects []string `json:"affects"`
+	// AffectsIDs are the IDs of those Blueprint versions: two versions can share a name and version label.
+	AffectsIDs []int64 `json:"affectsIds"`
+	// OnServer is true for a folder role not installed by Guildhall whose name a global role on the Ludus server already has.
+	OnServer bool `json:"onServer"`
+}
+
+// BlueprintRef names one Blueprint version; a list groups them by Slug, which a rename keeps.
+type BlueprintRef struct {
+	ID      int64  `json:"id"`
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Status  string `json:"status"`
+}
+
+// DependencyFiles is one folder role or template a Blueprint version uses, every file as stored at Submit,
+// and for a Candidate the same one in the last approved version, for the review drawer's diff.
+type DependencyFiles struct {
+	// Kind is role or template.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Version is the content digest; empty when only the last approved version used it.
+	Version string        `json:"version"`
+	Files   []ContentFile `json:"files"`
+}
+
+// ContentFile is one file of a role or template of a project, by its path inside it.
+type ContentFile struct {
+	Path string `json:"path"`
+	// Text is the file's content; empty for a binary file.
+	Text   string `json:"text"`
+	Binary bool   `json:"binary"`
+	Size   int    `json:"size"`
+	// Digest is a hash of the content, so a diff can tell whether a binary file changed.
+	Digest string `json:"digest"`
+}
+
+// CoursePackage is what a Course version froze at Submit, for staff review: inert JSON, never the ZIPs, which are
+// downloads of their own.
+type CoursePackage struct {
+	CourseID      int64  `json:"courseId"`
+	Source        string `json:"source"`
+	BuildRevision string `json:"buildRevision"`
+	Fingerprint   string `json:"fingerprint"`
+	// ZipSHA256 and ZipSize are the effective ZIP's, at /api/courses/{id}/package/effective.
+	ZipSHA256 string `json:"zipSha256"`
+	ZipSize   int    `json:"zipSize"`
+	// Original is an imported Course's cmi5.zip as delivered, at /api/courses/{id}/package/original; nil otherwise.
+	Original *FileDigest `json:"original"`
+	// Manifest is the package manifest: the AU binding, file checksums, provenance.
+	Manifest json.RawMessage `json:"manifest"`
+	// Outline is the composed outline the effective cmi5.xml carries, in document order.
+	Outline []OutlineItem `json:"outline"`
+	// Exports says that the version has a package for another LMS, at /api/courses/{id}/export.
+	Exports bool `json:"exports"`
+}
+
+// CourseReach is who an Approval or a retirement of a Course version reaches. Assignments name the
+// Course; Assigned is the people they reach now, whom a release does not move by itself. Worked is the people who made an
+// Attempt at this version or launched one of its AUs. Campaigns are the Campaigns that hold the Course,
+// and Unfinished the distinct current members of them with no completion receipt yet.
+type CourseReach struct {
+	Assignments int             `json:"assignments"`
+	Assigned    int             `json:"assigned"`
+	Worked      int             `json:"worked"`
+	Campaigns   []ReachCampaign `json:"campaigns"`
+	Unfinished  int             `json:"unfinished"`
+}
+
+// ReachCampaign is a Campaign that holds a Course, as its Approval or retirement would change it: the Course
+// is its step Position; Unfinished is how many current members have no completion receipt of it, who resume at that
+// step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no Approved ordinary
+// Course, so only who started it can finish the Campaign; receipts already kept stay.
+type ReachCampaign struct {
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Position   int    `json:"position"`
+	Unfinished int    `json:"unfinished"`
+	Gap        string `json:"gap,omitempty"`
+}
+
+// OutlineItem is one block or AU of a version's composed outline, read from its frozen cmi5.xml as text. Kind is block,
+// or the AU's kind in the manifest (publisher, page, knowledge_check, quiz or range); Depth counts the blocks it is in.
+// For an AU, AU is its index, MoveOn the rule as written and EffectiveMoveOn the one the package carries.
+type OutlineItem struct {
+	Depth           int      `json:"depth"`
+	Kind            string   `json:"kind"`
+	ID              string   `json:"id"`
+	Title           string   `json:"title"`
+	AU              *int     `json:"au,omitempty"`
+	MoveOn          string   `json:"moveOn,omitempty"`
+	EffectiveMoveOn string   `json:"effectiveMoveOn,omitempty"`
+	MasteryScore    *float64 `json:"masteryScore,omitempty"`
+}
+
+// FileDigest is a file by its SHA-256 and size.
+type FileDigest struct {
+	SHA256 string `json:"sha256"`
+	Size   int    `json:"size"`
+}
+
+// Course is one Course version, for staff: it holds every expected answer and command.
+type Course struct {
+	ID          int64  `json:"id"`
+	Slug        string `json:"slug"`
+	Version     int32  `json:"version"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// Style is course or ctf.
+	Style string `json:"style"`
+	// Status and WasLive are as a Blueprint's.
+	Status      string       `json:"status"`
+	WasLive     bool         `json:"wasLive"`
+	ProjectID   int64        `json:"projectId,omitempty"`
+	SubmittedBy string       `json:"submittedBy"`
+	SubmittedAt time.Time    `json:"submittedAt"`
+	Units       []CourseUnit `json:"units"`
+	// Public is the Course's Visibility, the same for every version: Public, everyone may take it; Private, only staff
+	// and those it is assigned to.
+	Public bool `json:"public"`
+	// Scoreboard is the Scoreboard switch, the same for every version; only a CTF may have it on.
+	Scoreboard bool `json:"scoreboard"`
+	// Blocks says what stops approving a Candidate; Warnings what approving it changes. Empty for other versions.
+	Blocks   []string `json:"blocks"`
+	Warnings []string `json:"warnings"`
+	// Objectives are what a Trainee learns, as course.yml lists them.
+	Objectives []string `json:"objectives"`
+	// Source is folder for a course.yml Course, import for a cmi5.zip.
+	Source string `json:"source"`
+	// Activities is how many publisher's AUs the version's frozen package holds: an imported Course's activities, which
+	// Units does not list.
+	Activities int `json:"activities,omitempty"`
+}
+
+// LearnCourse is a Course as a person taking it sees it: its latest Approved version, without what grades it.
+type LearnCourse struct {
+	// ID is the version shown; its images are at /api/courses/{id}/files/{path}.
+	ID          int64  `json:"id"`
+	Slug        string `json:"slug"`
+	Version     int32  `json:"version"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// Style is course or ctf.
+	Style  string `json:"style"`
+	Public bool   `json:"public"`
+	// Retired is true once staff retired the Course: nobody may start it.
+	Retired bool `json:"retired"`
+	// XP is what every Range Unit earned or earns: by the Rank of the version launched when passed, else by the
+	// Ranks of their Blueprints' Approved versions.
+	XP    int         `json:"xp"`
+	Units []LearnUnit `json:"units"`
+	// Objectives are what the Course teaches; Minutes is the sum of its Range Units' estimates, 0 when none has one.
+	Objectives []string `json:"objectives"`
+	Minutes    int      `json:"minutes"`
+	// Banner is true when the version brought its own banner.png, served at /api/courses/{id}/files/banner.png.
+	Banner bool `json:"banner"`
+	// Scoreboard is true for a CTF whose Scoreboard is switched on: its Assignments' Scoreboards are at
+	// /api/learn/courses/{slug}/scoreboards.
+	Scoreboard bool `json:"scoreboard"`
+	// PassedAt is when the person passed the Course, as Progress says.
+	PassedAt *time.Time `json:"passedAt,omitempty"`
+	// Progress is the person's standing in the Course, the same as every other read shows it.
+	Progress *CourseStanding `json:"progress,omitempty"`
+	// State says whether the person may take the Course today: open, scheduled when an Assignment of theirs opens later, or
+	// finished once the last one closed. OpensOn is the day a scheduled one opens; ClosesOn the last day of a finished one,
+	// and of an open one that ends. All empty for an Exam, which has Exam.
+	State    string `json:"state,omitempty"`
+	OpensOn  string `json:"opensOn,omitempty"`
+	ClosesOn string `json:"closesOn,omitempty"`
+	// Exam is the person's own sitting of an Exam; absent for other styles and for staff, who see an Exam whole.
+	// Outside its days the Course carries only its title, style, and this.
+	Exam *ExamTake `json:"exam,omitempty"`
+	// Signed is what an Instructor decided on the Exam staff sat themselves, whom Exam tells nothing. Only on one Course.
+	Signed *SignOff `json:"signed,omitempty"`
+	// Next is the unit Continue offers in this Course, as Home picks it: the first counted unit still
+	// outstanding that can be launched today, from the one last worked on; absent when none can be. Only on one Course.
+	Next *Continue `json:"next,omitempty"`
+}
+
+// ExamTake is a Trainee's sitting of an Exam, through the Assignment that gives it to them.
+type ExamTake struct {
+	AssignmentID int64 `json:"assignmentId"`
+	// OpensOn and ClosesOn are the Assignment's days, YYYY-MM-DD.
+	OpensOn  string `json:"opensOn"`
+	ClosesOn string `json:"closesOn"`
+	// ClosesAt is when the close day ends where Guildhall runs; absent without one.
+	ClosesAt *time.Time `json:"closesAt,omitempty"`
+	// State is scheduled before the open day, open, or review: waiting for review once every Range Unit used its
+	// Submits, an Instructor ended it, or the close day passed. It is passed or failed once an Instructor signed it off.
+	State string `json:"state"`
+	// Note is what the Instructor wrote at sign-off, if anything.
+	Note string `json:"note,omitempty"`
+	// Blocked says why nothing can be launched or submitted now; empty while open.
+	Blocked string `json:"blocked,omitempty"`
+}
+
+// LearnUnit is one unit of a LearnCourse, by its Kind.
+type LearnUnit struct {
+	// RangeAU is a Range Unit's AU in the Course's package: its Submit is an action on a launch of it.
+	RangeAU *int `json:"rangeAU,omitempty"`
+	// Satisfied is whether the unit counts as satisfied in the person's Progress; absent for a unit whose moveOn does
+	// not count (NotApplicable).
+	Satisfied *bool `json:"satisfied,omitempty"`
+	// Started is true once the person worked on the unit in the version and sitting shown: launched it in the Course
+	// player and was answered, launched its Range, or submitted it (WorkedOn). Only on one Course.
+	Started bool `json:"started,omitempty"`
+	// Kind tells a page from a Range Unit (range); a knowledge check or quiz is listed by its title alone.
+	// publisher is a publisher's AU of an imported Course, whose Key is its AU id and which plays in a window of its
+	// own on the publisher site. Every unit has a Key, so a Key alone never means a Range Unit.
+	Kind string `json:"kind"`
+	// Block is the titles of the blocks a publisher's AU sits in, outermost first, joined by " / "; empty at the root.
+	// BlockID is those blocks' IDs, joined by spaces: two blocks of one title are two blocks.
+	Block   string `json:"block,omitempty"`
+	BlockID string `json:"blockId,omitempty"`
+	// AU is the unit's index in its version's package, which the Course page launches: a publisher's AU, on the list
+	// and on one Course; a page to complete, a knowledge check or a quiz on one Course, and on the list when it counts.
+	AU *int `json:"au,omitempty"`
+	// MoveOn is what satisfies the unit.
+	MoveOn string `json:"moveOn,omitempty"`
+	Page   string `json:"page,omitempty"`
+	Key    string `json:"key,omitempty"`
+	Title  string `json:"title"`
+	// Instructions is the Range Unit's instructions file, which its images are relative to.
+	Instructions string `json:"instructions,omitempty"`
+	// Summary and Minutes are the Range Unit's own, from course.yml; PassMark is the share of points that passes.
+	Summary  string  `json:"summary,omitempty"`
+	Minutes  int     `json:"minutes,omitempty"`
+	PassMark float64 `json:"passMark,omitempty"`
+	// Text is the page's Markdown, or the Range Unit's instructions; only on one Course, not the list.
+	Text string `json:"text,omitempty"`
+	// Blueprint is the Approved version the Range Unit launches; nil once that Blueprint is retired.
+	Blueprint *Blueprint `json:"blueprint,omitempty"`
+	// XP is what passing the Range Unit earns, or once passed what it earned.
+	XP int `json:"xp,omitempty"`
+	// Blocked says why the unit cannot be launched today: a Range Unit, or an AU; empty when
+	// it can.
+	Blocked string `json:"blocked,omitempty"`
+	// Range is the person's own Range of this Range Unit; only on one Course, not the list.
+	Range *Range `json:"range,omitempty"`
+	// PassedAt is when the person satisfied the Range Unit on the version shown (a pass, a prior credit or a signed
+	// Exam): a new version starts fresh. XP is earned once per unit whatever the version.
+	PassedAt *time.Time `json:"passedAt,omitempty"`
+	// Submits is how many Submits a Range Unit of an Exam allows; SubmitsUsed how many the person made in their sitting.
+	Submits     int `json:"submits,omitempty"`
+	SubmitsUsed int `json:"submitsUsed,omitempty"`
+	// Checks grade the Range Unit at Submit; Attempts are the person's own on the version shown, newest first, which
+	// its Check marks, hints and Submit follow. EarlierAttempts are their Attempts at the unit's key on other versions
+	// of the Course, newest first: history only. Only on one Course.
+	Checks          []LearnCheck `json:"checks,omitempty"`
+	Attempts        []Attempt    `json:"attempts,omitempty"`
+	EarlierAttempts []Attempt    `json:"earlierAttempts,omitempty"`
+}
+
+// LearnCheck is a Check as a person taking its Range Unit sees it: never its answer, VM, path, or command.
+type LearnCheck struct {
+	Key string `json:"key"`
+	// Kind is flag or seeded_flag, which take a typed answer, or state, which Guildhall checks on the Range.
+	Kind        string `json:"kind"`
+	Description string `json:"description"`
+	Points      int    `json:"points"`
+	// Required: the Range Unit never passes without it.
+	Required bool `json:"required"`
+	// VM, Command, and Output are a state Check's, for staff only; a Trainee never gets them.
+	VM      string `json:"vm,omitempty"`
+	Command string `json:"command,omitempty"`
+	Output  string `json:"output,omitempty"`
+	// VM, Source, EventID, and Pattern are an events Check's, for staff only; a Trainee never gets them.
+	Source  string `json:"source,omitempty"`
+	EventID int    `json:"eventId,omitempty"`
+	Pattern string `json:"pattern,omitempty"`
+}
+
+// AUSubmit is a Submit on a launch of a Range Unit's AU: the browser's ID for this action, kept for its
+// retries, the unit key and Course version the page shows (a launch of another is refused, never graded for it), and
+// an answer for each flag Check by its key. Nothing else: the launch names the unit, version and sitting graded.
+type AUSubmit struct {
+	Action  string `json:"action"`
+	Unit    string `json:"unit"`
+	Version int64  `json:"version"`
+	// AssignmentID is the Exam sitting the page shows, 0 for ordinary learning: a launch of another sitting is refused.
+	AssignmentID int64             `json:"assignmentId"`
+	Answers      map[string]string `json:"answers"`
+}
+
+// SubmitRequest submits a Range Unit for grading, with an answer for each flag Check, by its key.
+type SubmitRequest struct {
+	Answers map[string]string `json:"answers"`
+}
+
+// Attempt is one Submit of a Range Unit, as the person who made it sees it.
+type Attempt struct {
+	ID        int64     `json:"id"`
+	CreatedAt time.Time `json:"createdAt"`
+	// CourseID is the Course version the Attempt was made on.
+	CourseID int64 `json:"courseId,omitempty"`
+	// GradedAt is absent while Guildhall grades it.
+	GradedAt *time.Time    `json:"gradedAt,omitempty"`
+	Points   int           `json:"points"`
+	Total    int           `json:"total"`
+	Passed   bool          `json:"passed"`
+	Results  []CheckResult `json:"results"`
+	// XP is what the Attempt earned: set only on the first pass of its Range Unit.
+	XP int `json:"xp,omitempty"`
+	// Note says why Guildhall has not graded it yet, or, when GivenBack, why this Submit does not count.
+	Note      string `json:"note,omitempty"`
+	GivenBack bool   `json:"givenBack,omitempty"`
+}
+
+// CheckResult is how one Check did in an Attempt.
+type CheckResult struct {
+	Key    string `json:"key"`
+	Passed bool   `json:"passed"`
+	// Meant marks a Check that passed on the untouched Range of a test run as it should: it is there for what must not happen.
+	Meant bool `json:"meant,omitempty"`
+	// Reason says why the Check failed without being compared: no answer, or it could not be run.
+	Reason string `json:"reason,omitempty"`
+	// Hint is the Check's hint, given once it failed.
+	Hint string `json:"hint,omitempty"`
+	// Found is what a state Check's command gave: its exit code, then what it printed. For staff only.
+	Found string `json:"found,omitempty"`
+	// Expected is a seeded flag Check's flag in the Range graded, kept as the Range may go. For staff only.
+	Expected string `json:"expected,omitempty"`
+	// Interrupted is what interrupted the logging an events Check's VM keeps in the window, each "<VM>: <what>".
+	// For staff only.
+	Interrupted []string `json:"interrupted,omitempty"`
+}
+
+// CourseTrainee is one person taking a Course, as its Trainees tab shows them: reached by an Assignment of it, or
+// started it.
+type CourseTrainee struct {
+	ID     int64  `json:"id"`
+	Email  string `json:"email"`
+	Avatar string `json:"avatar"`
+	// Class is the name of the Class the person is in, empty for none.
+	Class string `json:"class"`
+	// Assigned is true when an Assignment of the Course reaches the person now.
+	Assigned       bool `json:"assigned"`
+	CourseStanding `tstype:",extends"`
+	// Attempts is how many times the person pressed Submit in the Course; LastActivity is their last Submit or launch.
+	Attempts     int        `json:"attempts"`
+	LastActivity *time.Time `json:"lastActivity,omitempty"`
+	// Version is the version the standing measures: the one the person takes (the face, or their Exam sitting's).
+	Version int32 `json:"version"`
+}
+
+// CourseStanding is how far one person is in one Course, the same on every read: measured on the version
+// they take (the face, or an Exam sitting's version), against its units whose moveOn counts.
+type CourseStanding struct {
+	// Status is passed, in_progress, or not_started.
+	Status string `json:"status"`
+	// UnitsPassed is how many of the Units the person satisfied on that version.
+	UnitsPassed int `json:"unitsPassed"`
+	// Units is how many units of that version count: those whose moveOn is not NotApplicable.
+	Units int `json:"units"`
+	// PassedAt is when the person passed the Course: when its last counted unit was satisfied.
+	PassedAt *time.Time `json:"passedAt,omitempty"`
+	// PastDue is true when an Assignment of the Course that reaches them is past its due date and they have not passed.
+	PastDue bool `json:"pastDue"`
+	// Submits of SubmitsAllowed are used in an Exam that waits for review; only a Class's grid has them, and only then.
+	Submits        int `json:"submits,omitempty"`
+	SubmitsAllowed int `json:"submitsAllowed,omitempty"`
+}
+
+// TraineeAttempts is every Attempt one person made in a Course, for staff, by Range Unit.
+type TraineeAttempts struct {
+	Email  string `json:"email"`
+	Avatar string `json:"avatar"`
+	// Units are the latest Approved version's Range Units in order, then any unit of an older version they made an Attempt at.
+	Units []TraineeUnit `json:"units"`
+	// Standing is the person's standing in the Course, as every other read shows it.
+	Standing CourseStanding `json:"standing"`
+	// Sittings are an Exam's sittings of the person, latest first: the one Standing measures (Current), and the earlier
+	// ones with their own Reviews, history that counts nothing toward it. Empty outside an Exam.
+	Sittings []TraineeSitting `json:"sittings"`
+	// Activities are the measured version's units played as activities, in package order: no Range Unit.
+	Activities []TraineeActivity `json:"activities"`
+	// MeasuredID and MeasuredVersion name the version Standing and Activities measure, which may not be the one asked
+	// for: its Timeline is the evidence behind them.
+	MeasuredID      int64 `json:"measuredId"`
+	MeasuredVersion int32 `json:"measuredVersion"`
+}
+
+// TraineeActivity is one activity of a person's measured version: whether it counts and is satisfied, and
+// for a quiz the submissions recorded in the person's registration with the best scaled score of one.
+type TraineeActivity struct {
+	// Key names it as the version report does: a generated unit's key, else a publisher's AU's title.
+	Key string `json:"key"`
+	// Title is its title in the measured version.
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	// Counted is false for an activity whose moveOn counts nothing (practice in an Exam or a CTF, or a page to watch).
+	Counted     bool       `json:"counted"`
+	Satisfied   bool       `json:"satisfied"`
+	SatisfiedAt *time.Time `json:"satisfiedAt,omitempty"`
+	// Submissions and Best are a quiz's: how many were recorded, and the best score as a percentage, absent when
+	// no score was recorded.
+	Submissions int  `json:"submissions"`
+	Best        *int `json:"best,omitempty"`
+}
+
+// TraineeSitting is one sitting of an Exam: the Assignment it is sat through, the version it is taken on (0 before it
+// started), and its Review once signed off.
+type TraineeSitting struct {
+	AssignmentID int64      `json:"assignmentId"`
+	Version      int32      `json:"version"`
+	Current      bool       `json:"current"`
+	Submits      int        `json:"submits"`
+	Ended        bool       `json:"ended"`
+	Result       string     `json:"result,omitempty"`
+	SignedBy     string     `json:"signedBy,omitempty"`
+	SignedAt     *time.Time `json:"signedAt,omitempty"`
+}
+
+// TraineeUnit is one Range Unit with one person's Attempts at it, newest first.
+type TraineeUnit struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	// PassedAt is when the unit was satisfied on the version measured; EarnedAt when the person first passed it on any
+	// version, the pass their XP came of: history, which counts nothing toward this version.
+	PassedAt *time.Time     `json:"passedAt,omitempty"`
+	EarnedAt *time.Time     `json:"earnedAt,omitempty"`
+	Attempts []StaffAttempt `json:"attempts"`
+}
+
+// Review is one person's sitting of an Exam, ready for an Instructor to sign off.
+type Review struct {
+	AssignmentID int64  `json:"assignmentId"`
+	PersonID     int64  `json:"personId"`
+	Email        string `json:"email"`
+	Avatar       string `json:"avatar"`
+	// Course is the Exam's slug; CourseID and Title are of its latest Approved version.
+	Course   string `json:"course"`
+	CourseID int64  `json:"courseId"`
+	Title    string `json:"title"`
+	// OpensOn and ClosesOn are the Assignment's days, YYYY-MM-DD.
+	OpensOn  string `json:"opensOn"`
+	ClosesOn string `json:"closesOn"`
+	// ReadyAt is when it became ready for review, and Why says how: submits (every Range Unit used its Submits),
+	// ended (an Instructor ended it, EndedBy), or closed (its close day passed).
+	ReadyAt time.Time `json:"readyAt"`
+	Why     string    `json:"why"`
+	EndedBy string    `json:"endedBy,omitempty"`
+	// Submits is how many Submits the person made, of SubmitsAllowed in all its Range Units.
+	Submits        int `json:"submits"`
+	SubmitsAllowed int `json:"submitsAllowed"`
+	// CouldRead says why the person could read the Exam's answers, to go after their name, as "is an Instructor and
+	// could read this Exam's answers": a staff role they have or had since they began, or a hand in the Exam. Empty when
+	// Guildhall knows of no way. It is for the signer to weigh and stops nothing.
+	CouldRead string `json:"couldRead,omitempty"`
+}
+
+// ExamReview is one sitting with every Attempt made through it, and the sign-off once it is made.
+type ExamReview struct {
+	Review `tstype:",extends"`
+	// Result is passed or failed once signed off, by SignedBy at SignedAt, with the Note they gave; empty before.
+	Result   string     `json:"result,omitempty"`
+	Note     string     `json:"note,omitempty"`
+	SignedBy string     `json:"signedBy,omitempty"`
+	SignedAt *time.Time `json:"signedAt,omitempty"`
+	// WhyNot says why the person asking may not sign it off, though it is ready: they sat it. Empty when they may.
+	WhyNot string `json:"whyNot,omitempty"`
+	// Units are the Exam's Range Units in order, each with the Attempts made through this Assignment, newest first.
+	Units []TraineeUnit `json:"units"`
+}
+
+// SignOff is an Instructor's decision on an Exam: passed or failed, with an optional note for the Trainee.
+type SignOff struct {
+	Result string `json:"result"`
+	Note   string `json:"note"`
+}
+
+// StaffAttempt is an Attempt as staff see it: each Check's result beside what the Check expected and what was found.
+type StaffAttempt struct {
+	ID        int64      `json:"id"`
+	CreatedAt time.Time  `json:"createdAt"`
+	GradedAt  *time.Time `json:"gradedAt,omitempty"`
+	Points    int        `json:"points"`
+	Total     int        `json:"total"`
+	Passed    bool       `json:"passed"`
+	XP        int        `json:"xp,omitempty"`
+	// CourseVersion is the Course version that graded it, whose Checks the results are of.
+	CourseVersion int32 `json:"courseVersion"`
+	// Sitting is the Exam sitting (its Assignment) it was made in; 0 outside an Exam.
+	Sitting int64              `json:"sitting,omitempty"`
+	Results []StaffCheckResult `json:"results"`
+	// Interrupted marks an Attempt during which the logging an events Check reads was stopped, reconfigured, or
+	// cleared: what was interrupted, each "<VM>: <what>". Absent when nothing was.
+	Interrupted []string `json:"interrupted,omitempty"`
+	// Note says why it is not graded yet, or, when GivenBack, why this Submit does not count.
+	Note      string `json:"note,omitempty"`
+	GivenBack bool   `json:"givenBack,omitempty"`
+}
+
+// StaffCheckResult is one Check's result in an Attempt, with the Check.
+type StaffCheckResult struct {
+	Key         string `json:"key"`
+	Kind        string `json:"kind"`
+	Description string `json:"description"`
+	Points      int    `json:"points"`
+	// Expect is match or no_match.
+	Expect   string `json:"expect"`
+	Required bool   `json:"required"`
+	Passed   bool   `json:"passed"`
+	Reason   string `json:"reason,omitempty"`
+	// Expected is a flag's answer, the seeded flag, for a state Check "exit 0" and the output it must print, or for
+	// an events Check its source, event ID, and pattern. Found is the answer typed, what the state Check's command
+	// gave (its exit code, then what it printed), or how many events matched, with the first few.
+	Expected string `json:"expected"`
+	Found    string `json:"found"`
+	// VM is a state or events Check's; Command is a state Check's.
+	VM      string `json:"vm,omitempty"`
+	Command string `json:"command,omitempty"`
+}
+
+// ClassProgress is a Class's members against the Courses they are taking, as its grid shows them.
+type ClassProgress struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Campaigns are the Campaigns naming the Class, oldest first.
+	Campaigns []ClassCampaign `json:"campaigns"`
+	// Courses are every Course a member is taking, by title.
+	Courses []ClassCourse         `json:"courses"`
+	Members []ClassMemberProgress `json:"members"`
+}
+
+// ClassCourse is one column of a Class's grid.
+type ClassCourse struct {
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	// Units is how many Range Units its latest Approved version has.
+	Units int `json:"units"`
+	// Assigned is true when an Assignment of it names the Class.
+	Assigned bool `json:"assigned"`
+}
+
+// ClassMemberProgress is one row of a Class's grid: the person's standing in each Course they are taking, by slug.
+type ClassMemberProgress struct {
+	ID      int64                     `json:"id"`
+	Email   string                    `json:"email"`
+	Avatar  string                    `json:"avatar"`
+	XP      int                       `json:"xp"`
+	Courses map[string]CourseStanding `json:"courses"`
+	// Campaigns are the member's progress in each of the Class's Campaigns, in its order.
+	Campaigns []CampaignProgress `json:"campaigns"`
+}
+
+// CourseFiles is every file of a Course version as stored at Submit, and for a Candidate the same of the
+// last Approved version, for the review's diff.
+type CourseFiles struct {
+	Files []ContentFile `json:"files"`
+}
+
+// CourseUnit is one activity of a Course, in course.yml's words, in JSON too: a page, a knowledge check, a quiz, or
+// a Range Unit, by Kind. The yaml tags also name the generated TypeScript fields, so the two must agree.
+type CourseUnit struct {
+	// Kind is page, knowledge_check, quiz, or range. A unit written without one is a short page (Page set) or Range
+	// Unit; once read, every unit has its Kind and its Key.
+	Kind string `json:"kind" yaml:"kind,omitempty"`
+	// Page is a Markdown file in the Course folder.
+	Page string `json:"page,omitempty" yaml:"page,omitempty"`
+	// Key names the unit for good, unique in its Course. A short page has none written; its key is page:<page>, with
+	// :<n> added for the n-th time the same page is named.
+	Key   string `json:"key,omitempty" yaml:"key,omitempty"`
+	Title string `json:"title" yaml:"title"`
+	// MoveOn is the cmi5 rule that satisfies the unit: Completed, Passed, CompletedAndPassed, CompletedOrPassed, or
+	// NotApplicable.
+	MoveOn string `json:"move_on,omitempty" yaml:"move_on,omitempty"`
+	// Media is a page's audio and video, each with its text alternatives.
+	Media []Media `json:"media,omitempty" yaml:"media,omitempty"`
+	// Questions are a knowledge check's or a quiz's, in order.
+	Questions []Question `json:"questions,omitempty" yaml:"questions,omitempty"`
+	// Blueprint is the id of the Blueprint whose Approved version the Range Unit launches.
+	Blueprint string `json:"blueprint,omitempty" yaml:"blueprint,omitempty"`
+	// Instructions is a Markdown file in the Course folder.
+	Instructions string `json:"instructions,omitempty" yaml:"instructions,omitempty"`
+	// Summary is one line on what the Trainee does in the Range Unit, shown before launch.
+	Summary string `json:"summary,omitempty" yaml:"summary,omitempty"`
+	// Minutes is about how long the Range Unit's work takes once its Range is up.
+	Minutes int `json:"minutes,omitempty" yaml:"minutes,omitempty"`
+	// PassMark is the share of points that passes, above 0 and at most 1.
+	PassMark float64 `json:"pass_mark,omitempty" yaml:"pass_mark,omitempty"`
+	// Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
+	Submits int     `json:"submits,omitempty" yaml:"submits,omitempty"`
+	Checks  []Check `json:"checks,omitempty" yaml:"checks,omitempty"`
+}
+
+// Media is one audio or video file a page plays, by its extension, with a one-line text alternative, and captions
+// (a WebVTT file) or a transcript (a Markdown file): video needs either, audio a transcript.
+type Media struct {
+	File       string `json:"file" yaml:"file"`
+	Alt        string `json:"alt" yaml:"alt"`
+	Captions   string `json:"captions,omitempty" yaml:"captions,omitempty"`
+	Transcript string `json:"transcript,omitempty" yaml:"transcript,omitempty"`
+}
+
+// Question is one single-choice question of a knowledge check or a quiz. Answer is the key of the right Choice; Weight
+// is what it counts in a quiz, 1 unless set.
+type Question struct {
+	Key     string   `json:"key" yaml:"key"`
+	Prompt  string   `json:"prompt" yaml:"prompt"`
+	Weight  *int     `json:"weight,omitempty" yaml:"weight,omitempty"`
+	Choices []Choice `json:"choices" yaml:"choices"`
+	Answer  string   `json:"answer" yaml:"answer"`
+}
+
+// Choice is one answer a Question offers, with the Feedback shown once it is picked; a knowledge check's needs one.
+type Choice struct {
+	Key      string `json:"key" yaml:"key"`
+	Text     string `json:"text" yaml:"text"`
+	Feedback string `json:"feedback,omitempty" yaml:"feedback,omitempty"`
+}
+
+// Check grades one thing in a Range Unit.
+type Check struct {
+	Key string `json:"key" yaml:"key"`
+	// Kind is flag (Answer), seeded_flag (a secret per Range written to Path on VM), state (Command run on VM), or
+	// events (VM's Source log read for Pattern).
+	Kind        string `json:"kind" yaml:"kind"`
+	Description string `json:"description" yaml:"description"`
+	Points      int    `json:"points" yaml:"points"`
+	// Expect is match or no_match.
+	Expect   string `json:"expect" yaml:"expect"`
+	Required bool   `json:"required" yaml:"required"`
+	Hint     string `json:"hint,omitempty" yaml:"hint,omitempty"`
+	Answer   string `json:"answer,omitempty" yaml:"answer,omitempty"`
+	VM       string `json:"vm,omitempty" yaml:"vm,omitempty"`
+	Path     string `json:"path,omitempty" yaml:"path,omitempty"`
+	Command  string `json:"command,omitempty" yaml:"command,omitempty"`
+	// Output, when set, is what a state Check's command must print, spaces at the ends ignored.
+	Output string `json:"output,omitempty" yaml:"output,omitempty"`
+	// Source is the log an events Check reads on VM: sysmon, security, or powershell on Windows, auditd or journal
+	// on Linux. EventID narrows a Windows source to one event ID. Pattern is a regular expression matched in
+	// Guildhall against each event's text, never sent to the VM.
+	Source  string `json:"source,omitempty" yaml:"source,omitempty"`
+	EventID int    `json:"event_id,omitempty" yaml:"event_id,omitempty"`
+	Pattern string `json:"pattern,omitempty" yaml:"pattern,omitempty"`
+}
+
+// Range is one Range Guildhall created, as the Ranges page shows it.
+type Range struct {
+	ID               int64  `json:"id"`
+	Blueprint        string `json:"blueprint"`
+	BlueprintVersion string `json:"blueprintVersion"`
+	// Owner is the email of the person the Range belongs to.
+	Owner string `json:"owner"`
+	// Number is the Ludus Range number (its network is 10.Number.0.0/16), 0 until chosen.
+	Number int `json:"number"`
+	// State is queued (waiting in the Launch Queue for the Server Budget or a deploy slot), launching, deploying,
+	// snapshotting (a Range Unit's, before it is let in), deployed, resetting, failed, or destroying.
+	State string `json:"state"`
+	// Position is a queued Range's place in the Launch Queue, from 1; absent otherwise.
+	Position  int       `json:"position,omitempty"`
+	Error     string    `json:"error"`
+	CreatedAt time.Time `json:"createdAt"`
+	// EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
+	EndsAt *time.Time `json:"endsAt,omitempty"`
+	// Extended is true once the owner used the one extension.
+	Extended bool `json:"extended"`
+	// Warning is true in the last hour before EndsAt.
+	Warning bool `json:"warning"`
+	// Login is the Workstation's generic login; absent when the Range has no Workstation.
+	// Other VMs' credentials are never shown.
+	Login *Login `json:"login,omitempty"`
+	// Course and Unit name the Range Unit the Range was launched for; empty for one launched by itself.
+	Course string `json:"course,omitempty"`
+	Unit   string `json:"unit,omitempty"`
+	// CourseTitle is what the version it was launched for is called; only a list of Ranges has it.
+	CourseTitle string `json:"courseTitle,omitempty"`
+	// UnitTitle is that Range Unit's title, on the same list.
+	UnitTitle string `json:"unitTitle,omitempty"`
+	// CourseClosed is true when the person may not open that Course now, such as once its Assignment was removed.
+	CourseClosed bool `json:"courseClosed,omitempty"`
+}
+
+// OutsideRange is a Range made outside Guildhall, such as with a staff member's own Ludus key, as the Ranges page shows it:
+// read-only, while an Admin has TrackOutsideRanges on. Guildhall never destroys one.
+type OutsideRange struct {
+	// RangeID is the Ludus Range ID.
+	RangeID string `json:"rangeId"`
+	Number  int    `json:"number"`
+	// State is not deployed, deploying, deployed, failed, or destroying, as Ludus reports it.
+	State string `json:"state"`
+	// Owner is the email of the person whose Ludus user holds it; empty when no Ludus user does.
+	Owner string `json:"owner"`
+}
+
+type Login struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type LaunchRequest struct {
+	BlueprintID int64 `json:"blueprintId"`
+	// Workstation is the template chosen from the Blueprint's allowed list; empty means its default.
+	Workstation string `json:"workstation"`
+}
+
+// LogLines is one server-sent event of a Range's deploy log: lines new since the last event.
+type LogLines struct {
+	Text string `json:"text"`
+}
+
+// Topology is a Range's network: its VMs, with their power and addresses as Ludus reports them now.
+type Topology struct {
+	VMs     []VM    `json:"vms"`
+	Network Network `json:"network"`
+}
+
+// DestroyRequest destroys a Range. UseSubmit confirms that an Exam's Submit still waiting on it counts as used, which the
+// refusal submit_waits asks its owner.
+type DestroyRequest struct {
+	UseSubmit bool `json:"useSubmit,omitempty"`
+}
+
+// PowerRequest powers every VM of a Range on or off.
+type PowerRequest struct {
+	On bool `json:"on"`
+}
+
+// Console opens a VNC console of a Range's Workstation: a WebSocket at Path, logged in with
+// Password. It has no clipboard. Path works once.
+type Console struct {
+	Path     string `json:"path"`
+	Password string `json:"password"`
+}
+
+// Person is one person on the People page.
+type Person struct {
+	ID           int64  `json:"id"`
+	Email        string `json:"email"`
+	IsAdmin      bool   `json:"isAdmin"`
+	IsInstructor bool   `json:"isInstructor"`
+	IsAuthor     bool   `json:"isAuthor"`
+	Disabled     bool   `json:"disabled"`
+	Avatar       string `json:"avatar"`
+	// Invited is true until the person uses their invite link or signs in through OIDC.
+	Invited bool `json:"invited"`
+	// SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
+	// an earlier OIDC_ISSUER does not count.
+	SSOLinked bool `json:"ssoLinked"`
+	// SSOLinkOpen is true while an Admin lets the person's next verified single sign-on link them, once.
+	SSOLinkOpen bool `json:"ssoLinkOpen"`
+	// LudusUserID is empty until the person's first launch or a link.
+	LudusUserID string `json:"ludusUserID"`
+	// LudusUserUnsure is true while Ludus may hold a user Guildhall asked it to make and never heard of again.
+	LudusUserUnsure bool `json:"ludusUserUnsure"`
+	// LudusUserLinked is true when an Admin linked an existing Ludus user, which Guildhall never deletes.
+	LudusUserLinked bool `json:"ludusUserLinked"`
+	// Deleting is true from an Admin's Delete until the person is gone, once their Ranges and Ludus user are.
+	Deleting bool `json:"deleting"`
+	// XP is what the person earned; only staff see another person's.
+	XP int `json:"xp"`
+	// ClassID is the Class the person is in; 0 when they are in none.
+	ClassID int64 `json:"classId"`
+	// WindowsGrader is what Ludus last reported of the person's own ansible.windows, which the grader's Windows
+	// tasks run; absent until Guildhall has looked.
+	WindowsGrader *Receipt `json:"windowsGrader,omitempty"`
+	// LMS is the ID of the LMS whose account this is, and Actor the account's name there; such a person signs in from there only.
+	LMS   int64  `json:"lms,omitempty"`
+	Actor string `json:"actor,omitempty"`
+}
+
+// Receipt is what Ludus reported of a person's own copy of a collection: State is stock (the version Ludus installs
+// into every user, Expected), changed (Version is another), missing (Ludus lists none) or unknown (listed with no
+// version, or Ludus is a version whose stock Guildhall does not know). It names a version, never proves the files.
+type Receipt struct {
+	State     string    `json:"state"`
+	Version   string    `json:"version"`
+	Expected  string    `json:"expected"`
+	CheckedAt time.Time `json:"checkedAt"`
+}
+
+// SessionsRevoked is what an Admin's revoke-all ended: every login but the Admin's own.
+type SessionsRevoked struct {
+	Ended int64 `json:"ended"`
+}
+
+// SSOLink opens or closes a person's single sign-on link.
+type SSOLink struct {
+	Open bool `json:"open"`
+}
+
+// Class is a named group of people, as the People page lists it.
+type Class struct {
+	ID      int64         `json:"id"`
+	Name    string        `json:"name"`
+	Members []ClassMember `json:"members"`
+}
+
+// ClassMember is one person in a Class.
+type ClassMember struct {
+	ID     int64  `json:"id"`
+	Email  string `json:"email"`
+	Avatar string `json:"avatar"`
+}
+
+// ClassRequest makes or renames a Class.
+type ClassRequest struct {
+	Name string `json:"name"`
+}
+
+// ClassMove puts a person in a Class, or in none when ClassID is 0.
+type ClassMove struct {
+	ClassID int64 `json:"classId"`
+}
+
+// PersonUpdate is what an Admin sets of a person on the People page.
+type PersonUpdate struct {
+	IsAdmin      bool `json:"isAdmin"`
+	IsInstructor bool `json:"isInstructor"`
+	IsAuthor     bool `json:"isAuthor"`
+	Disabled     bool `json:"disabled"`
+}
+
+type InviteRequest struct {
+	Email string `json:"email"`
+}
+
+// Invite is a link to join, or to set a new password, which whoever made it copies and hands over; Guildhall sends no email.
+type Invite struct {
+	Email     string    `json:"email"`
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// AcceptInviteRequest sets the password of whoever holds the link, an invite's or a reset link's.
+type AcceptInviteRequest struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}
+
+type LinkRequest struct {
+	LudusUserID string `json:"ludusUserID"`
+}
+
+type PasswordRequest struct {
+	Current  string `json:"current"`
+	Password string `json:"password"`
+}
+
+// Assignment is a Course or Blueprint for people and Classes, or a Campaign for one Class.
+type Assignment struct {
+	ID int64 `json:"id"`
+	// Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
+	Kind string `json:"kind"`
+	Slug string `json:"slug"`
+	// Title names the Campaign, Course or Blueprint.
+	Title string `json:"title"`
+	// Style is course, ctf or exam for a Course and empty otherwise.
+	Style string `json:"style"`
+	// Units lists the Course's units or the Blueprint alone. A Campaign uses Steps.
+	Units []AssignmentUnit `json:"units"`
+	// CourseID and Version are the Course release a person starting now takes. Zero for a Blueprint or Campaign.
+	CourseID int64 `json:"courseId,omitempty"`
+	Version  int32 `json:"version,omitempty"`
+	// Newer is the Course's newest release when the Assignment gives an older one: it moves nobody by itself.
+	Newer *NewerRelease `json:"newer,omitempty"`
+	// OpensOn, ClosesOn, and DueOn are days as YYYY-MM-DD, empty when not set. A launch is refused outside
+	// OpensOn to ClosesOn; DueOn only marks who is past due.
+	OpensOn  string `json:"opensOn"`
+	ClosesOn string `json:"closesOn"`
+	DueOn    string `json:"dueOn"`
+	// Open is true when a launch through it is possible today.
+	Open      bool      `json:"open"`
+	CreatedBy string    `json:"createdBy"`
+	CreatedAt time.Time `json:"createdAt"`
+	// To says whom it names, in words.
+	To string `json:"to"`
+	// Classes are the Classes it names, by name.
+	Classes []AssignedClass `json:"classes"`
+	// People are everyone it reaches now: those it names, and the members of its Classes today.
+	People []AssignedPerson `json:"people"`
+	// Kept says why it can be neither removed nor pointed at another Course: someone started an Exam through it.
+	Kept string `json:"kept,omitempty"`
+	// Goal and Steps are a Campaign's (Kind campaign, Slug empty, Title its own): what its Class works toward, and its
+	// Courses in order, each named. Absent for other Assignments.
+	Goal  string         `json:"goal,omitempty"`
+	Steps []CampaignStep `json:"steps,omitempty"`
+	// Gaps alert staff to a Campaign's Courses that have no Approved ordinary version now (retired, or an Exam or a
+	// CTF): each still counts as required, so nobody finishes it until one is approved.
+	Gaps []string `json:"gaps,omitempty"`
+}
+
+// NewerRelease is a Course release published after the one an Assignment gives.
+type NewerRelease struct {
+	CourseID int64 `json:"courseId"`
+	Version  int32 `json:"version"`
+}
+
+// CourseMove gives the Course release named in the address to who has not started the Course yet, through Assignment
+// AssignmentID or, when that is 0, every one; and with Everyone also to who started it and has not passed.
+type CourseMove struct {
+	AssignmentID int64 `json:"assignmentId"`
+	Everyone     bool  `json:"everyone"`
+}
+
+// CourseMoved is what a CourseMove did: how many who started went on to the release, and how many stayed on the one they
+// passed or sit an Exam on.
+type CourseMoved struct {
+	Moved int `json:"moved"`
+	Kept  int `json:"kept"`
+}
+
+// CampaignReceipt is a person's completion of a Campaign: when Guildhall first verified every Course passed,
+// and the Course versions, by position, it was completed on. A later Approval, retirement or removal never changes it.
+type CampaignReceipt struct {
+	CompletedAt time.Time `json:"completedAt"`
+	Versions    []int     `json:"versions"`
+}
+
+// CampaignStep is one Course of a Campaign, at its place in the order.
+type CampaignStep struct {
+	// Position is its place, from 1.
+	Position int `json:"position"`
+	// Slug and Title name the Course. On a Trainee's Home both are absent while the Campaign keeps it locked and
+	// nothing else lets them see it: a Campaign never discloses a Private Course's title.
+	Slug  string `json:"slug,omitempty"`
+	Title string `json:"title,omitempty"`
+	// Locked is true, on Home, while the Campaign does not open the Course to the person: each Course after the first
+	// one that does not count for them yet.
+	Locked bool `json:"locked"`
+	// Status is the person's standing in it as CourseStanding says it, on Home and only when Slug is shown.
+	Status string `json:"status,omitempty"`
+	// Version is the Course version the person's standing in it measures, which their evidence is of, when Status is.
+	Version int32 `json:"version,omitempty"`
+}
+
+// CampaignProgress is how far one person is in a Campaign, as their Home shows it; staff's roster and the
+// Class grid show the same, with every Course named.
+type CampaignProgress struct {
+	// ID is the Campaign's Assignment.
+	ID int64 `json:"id"`
+	// StepsDone, Steps, Waiting and Status are as on MyAssignment.
+	StepsDone int            `json:"stepsDone"`
+	Steps     []CampaignStep `json:"steps"`
+	Waiting   string         `json:"waiting,omitempty"`
+	Status    string         `json:"status,omitempty"`
+	// PastDue is true once its due date has gone by and not every Course counts.
+	PastDue bool `json:"pastDue"`
+	// OpensLater distinguishes a future window from an elapsed one using Guildhall's local day.
+	OpensLater bool `json:"opensLater,omitempty"`
+	// Receipt is the person's completion receipt, once kept: Status then reads passed and nothing is past due.
+	Receipt *CampaignReceipt `json:"receipt,omitempty"`
+}
+
+// ClassCampaign is a Campaign naming a Class, as a column of its grid.
+type ClassCampaign struct {
+	ID       int64          `json:"id"`
+	Title    string         `json:"title"`
+	Steps    []CampaignStep `json:"steps"`
+	OpensOn  string         `json:"opensOn"`
+	ClosesOn string         `json:"closesOn"`
+	DueOn    string         `json:"dueOn"`
+	Open     bool           `json:"open"`
+}
+
+// AssignedClass is one Class an Assignment names.
+type AssignedClass struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// AssignmentUnit is one Range Unit of an assigned Course, or the assigned Blueprint itself.
+type AssignmentUnit struct {
+	// Kind is range for a Range Unit or a Blueprint; page, knowledge_check, quiz or publisher for an activity, which
+	// launches no Range and has no Blueprint, Rank or XP.
+	Kind string `json:"kind"`
+	// Key is the unit's key (a publisher's AU's ID); empty for a Blueprint.
+	Key   string `json:"key,omitempty"`
+	Title string `json:"title"`
+	// Blueprint is the name of the Blueprint it launches.
+	Blueprint string `json:"blueprint"`
+	// Rank is that Blueprint's Approved version's; empty once it is retired.
+	Rank string `json:"rank"`
+	// XP is what passing it earns; 0 for a Blueprint, which is not graded.
+	XP int `json:"xp"`
+	// Counted is true when the unit counts toward passing the Course, as the standing counts it: false for
+	// a supplementary activity of an Exam or a CTF, and for a Blueprint. Only on the Assignments read.
+	Counted bool `json:"counted"`
+}
+
+// Created names what a request made.
+type Created struct {
+	ID int64 `json:"id"`
+}
+
+// AssignedPerson is one person an Assignment reaches, with how far they are.
+type AssignedPerson struct {
+	ID     int64  `json:"id"`
+	Email  string `json:"email"`
+	Avatar string `json:"avatar"`
+	// Direct is true when the Assignment names the person; false when it reaches them only through their Class.
+	Direct bool `json:"direct"`
+	// Status is passed, in_progress, or not_started for a Course; launched or not_started for a Blueprint.
+	Status string `json:"status"`
+	// UnitsPassed is how many of the Course's Units the person satisfied, as CourseStanding counts them.
+	UnitsPassed int `json:"unitsPassed"`
+	Units       int `json:"units"`
+	// Version is the Course version their standing measures (an Exam sitting's own), which Units counts the units of.
+	Version int32 `json:"version,omitempty"`
+	// DoneAt is when the person passed the Course, or last launched the Blueprint since it was assigned.
+	DoneAt *time.Time `json:"doneAt,omitempty"`
+	// PastDue is true once the due date has gone by and the person has not passed the Course or launched the Blueprint.
+	PastDue bool `json:"pastDue"`
+	// ExamState is the person's sitting of an Exam through it, as ExamTake.State; empty for other Assignments.
+	ExamState string `json:"examState,omitempty"`
+	// Campaign is how far a member is in a Campaign, as their Home shows it; absent for other Assignments.
+	Campaign *CampaignProgress `json:"campaign,omitempty"`
+	// Ranges are the person's Ranges of it now: of the Course's Range Units, or of the Blueprint.
+	Ranges []AssignedRange `json:"ranges"`
+}
+
+// AssignedRange is one Range a person holds through an Assignment, as its page shows it.
+type AssignedRange struct {
+	ID int64 `json:"id"`
+	// State is a Range's state, as Range.State.
+	State string `json:"state"`
+	// Unit is the Range Unit's key; empty for a Blueprint.
+	Unit string `json:"unit,omitempty"`
+	// EndsAt is when Guildhall destroys it; absent while Range Lifetime is off.
+	EndsAt *time.Time `json:"endsAt,omitempty"`
+}
+
+// AssignmentRequest creates or changes an Assignment.
+type AssignmentRequest struct {
+	// Kind is course or blueprint, Slug naming an Approved one; or campaign, which is made once and never changed.
+	Kind      string  `json:"kind"`
+	Slug      string  `json:"slug"`
+	PersonIDs []int64 `json:"personIds"`
+	ClassIDs  []int64 `json:"classIds"`
+	// OpensOn, ClosesOn, and DueOn are days as YYYY-MM-DD, or empty.
+	OpensOn  string `json:"opensOn"`
+	ClosesOn string `json:"closesOn"`
+	DueOn    string `json:"dueOn"`
+	// Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
+	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. Other kinds ignore them.
+	Title   string   `json:"title,omitempty"`
+	Goal    string   `json:"goal,omitempty"`
+	Courses []string `json:"courses,omitempty"`
+}
+
+// ScoreboardSwitch switches a CTF's Scoreboard on or off, for every version.
+type ScoreboardSwitch struct {
+	On bool `json:"on"`
+}
+
+// Scoreboard ranks the people on one Assignment of a CTF: by total points from each person's best Attempt at each
+// Range Unit while the Assignment holds, ties broken by who reached their total first. Only those on it and staff see it.
+type Scoreboard struct {
+	AssignmentID int64 `json:"assignmentId"`
+	// Classes are the names of the Classes the Assignment names; empty when it names only people.
+	Classes  []string `json:"classes"`
+	OpensOn  string   `json:"opensOn"`
+	ClosesOn string   `json:"closesOn"`
+	// CreatedAt is when the Assignment was made. Only Attempts made while it holds count: from its open day, or
+	// from CreatedAt when it has none, to the end of its close day.
+	CreatedAt time.Time `json:"createdAt"`
+	// Total is the most points one can score: every Check of every Range Unit.
+	Total   int          `json:"total"`
+	Entries []ScoreEntry `json:"entries"`
+}
+
+// ScoreEntry is one person's place on a Scoreboard.
+type ScoreEntry struct {
+	// Rank is the place, from 1; people with no points share the last.
+	Rank   int    `json:"rank"`
+	Email  string `json:"email"`
+	Avatar string `json:"avatar"`
+	Points int    `json:"points"`
+	// At is when the person reached their points: the first Attempt that scored the best of the last unit they
+	// improved. Absent with no points.
+	At *time.Time `json:"at,omitempty"`
+	// You is true on the entry of the person asking.
+	You bool `json:"you"`
+	// Sources are, to staff only, the Attempt each Range Unit's points come from, by unit key.
+	Sources []ScoreSource `json:"sources,omitempty"`
+}
+
+// ScoreSource is the Attempt a Scoreboard entry takes a Range Unit's points from.
+type ScoreSource struct {
+	Unit      string `json:"unit"`
+	AttemptID int64  `json:"attemptId"`
+	Points    int    `json:"points"`
+}
+
+// Home is a person's own Home page: the one Range Unit to pick up next, and what is assigned to them.
+type Home struct {
+	// Continue is absent when nothing can be launched today.
+	Continue *Continue      `json:"continue,omitempty"`
+	Assigned []MyAssignment `json:"assigned"`
+	// Today is Guildhall's local day, YYYY-MM-DD, the day Open and PastDue are reckoned on.
+	Today string `json:"today"`
+}
+
+// Continue is the Range Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
+// worked on or assigned. Only a unit that can be launched today is offered.
+type Continue struct {
+	// Course is the Course's slug; Unit the unit's key, of Kind. AU is the index of an activity's AU, which the Course
+	// player launches; absent for a Range Unit, which launches from its own page.
+	Course string `json:"course"`
+	// Version is the Course version the unit is of: a link to it carries it, and the page it leads to launches nothing
+	// of another version.
+	Version     int64  `json:"version"`
+	CourseTitle string `json:"courseTitle"`
+	Unit        string `json:"unit"`
+	Kind        string `json:"kind"`
+	AU          *int   `json:"au,omitempty"`
+	Title       string `json:"title"`
+	// Rank is that of the Blueprint version the unit launches; XP what passing it earns.
+	Rank string `json:"rank"`
+	XP   int    `json:"xp"`
+	// Started is true when this is the unit the person last launched or submitted.
+	Started bool `json:"started"`
+}
+
+// MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
+type MyAssignment struct {
+	ID int64 `json:"id"`
+	// Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
+	Kind  string           `json:"kind"`
+	Slug  string           `json:"slug"`
+	Title string           `json:"title"`
+	Style string           `json:"style"`
+	Units []AssignmentUnit `json:"units"`
+	// OpensOn, ClosesOn, and DueOn are days as YYYY-MM-DD, empty when not set; Open is true when it holds today.
+	OpensOn   string `json:"opensOn"`
+	ClosesOn  string `json:"closesOn"`
+	DueOn     string `json:"dueOn"`
+	Open      bool   `json:"open"`
+	CreatedBy string `json:"createdBy"`
+	// UnitsPassed is how many of UnitsTotal the person satisfied, as CourseStanding counts them.
+	UnitsPassed int `json:"unitsPassed"`
+	UnitsTotal  int `json:"unitsTotal"`
+	// PastDue is true once the due date has gone by and the person has not passed the Course or launched the Blueprint.
+	PastDue bool `json:"pastDue"`
+	// Status is the person's standing in a Course as CourseStanding says it (passed, in_progress or not_started); empty
+	// for a Blueprint. A Campaign reads passed when every current Course counts.
+	Status string `json:"status,omitempty"`
+	// ExamState is where the person's sitting of an Exam stands, as ExamTake says it.
+	ExamState string `json:"examState,omitempty"`
+	// PassedAt is when the person passed the Course, once they did.
+	PassedAt *time.Time `json:"passedAt,omitempty"`
+	// Goal and Steps are a Campaign's, as on Assignment, with a locked Private Course left unnamed.
+	Goal  string         `json:"goal,omitempty"`
+	Steps []CampaignStep `json:"steps,omitempty"`
+	// StepsDone is how many of a Campaign's Courses count for the person, in any order.
+	StepsDone int `json:"stepsDone,omitempty"`
+	// Waiting says why the Course a Campaign waits on does not count or cannot be opened: replaced by a new
+	// version, or retired. It names Courses by position.
+	Waiting string `json:"waiting,omitempty"`
+	// Receipt is a Campaign's completion receipt for the person, once kept: Status reads passed, and Home
+	// offers no Continue in it.
+	Receipt *CampaignReceipt `json:"receipt,omitempty"`
+}
+
+// AUOutcomes is what a person's publisher AUs of one Course reported (GET /api/learn/courses/{slug}/outcomes): each
+// AU's completion, success and scaled score apart, from its own statements. Withheld is set in an Exam, where nothing
+// is shown.
+type AUOutcomes struct {
+	// Version is the Course version read: a page shows the results only on that version's outline.
+	Version int64       `json:"version"`
+	AUs     []AUOutcome `json:"aus"`
+}
+
+// AUOutcome is one AU's reported results: Completed once it sent completed; Passed its last passed (true) or failed
+// (false), absent when it sent neither; Score its last scaled score, -1 to 1; At its last statement's time.
+type AUOutcome struct {
+	AU int `json:"au"`
+	// Key is the AU's ID in cmi5.xml, the unit's Key on the outline: results are matched by it, never by index alone.
+	Key       string     `json:"key"`
+	Completed bool       `json:"completed"`
+	Passed    *bool      `json:"passed,omitempty"`
+	Score     *float64   `json:"score,omitempty"`
+	At        *time.Time `json:"at,omitempty"`
+}
+
+// RangeUnitLaunchRequest asks to launch a Range Unit's Range (POST /api/learn/courses/{slug}/units/{key}/launch). A
+// launch naming another Course version or Blueprint version than the person reads now refuses with 409 (code changed)
+// and asks Ludus for nothing, so a page left open across a new version of either never deploys what it did not preview.
+type RangeUnitLaunchRequest struct {
+	// Version is the Course version the page shows, whose Range Unit the person previewed.
+	Version int64 `json:"version"`
+	// Blueprint is the ID of the Blueprint version the page previewed for the unit.
+	Blueprint int64 `json:"blueprint"`
+}
+
+// AULaunchRequest asks to launch one AU of a Course (POST /api/learn/courses/{slug}/aus/{index}/launch). Mode is
+// Normal, Browse, or Review, for a read-only revisit; by default Normal, or Review once the AU is satisfied.
+//
+// Version and Unit are the Course version and unit (its Key) the page showing it read: when given, a launch of any
+// other refuses with 409 (code changed) and launches nothing, so a page left open across a new version never opens
+// another AU than the one it shows.
+type AULaunchRequest struct {
+	Mode    string `json:"mode,omitempty"`
+	Version int64  `json:"version,omitempty"`
+	Unit    string `json:"unit,omitempty"`
+	// CookiesApart is the page's word, from trying it before any package ran, that this browser lets no script set a
+	// __Host-Http- cookie. A publisher's AU on Guildhall's own host name launches only with it.
+	CookiesApart bool `json:"cookiesApart,omitempty"`
+}
+
+// Launch is one launch of an AU in the person's registration of a Course version : active (at most one per
+// registration) until its session or a later launch ends it.
+type Launch struct {
+	ID       int64  `json:"id"`
+	CourseID int64  `json:"courseId"`
+	AU       int    `json:"au"`
+	Mode     string `json:"mode"`
+	State    string `json:"state"`
+	// URL is given once, in the answer to the launch of a publisher's AU: the single-use handoff on the launch's own
+	// path of the publisher site, which the browser opens in a window of its own. LaunchMethod is the AU's
+	// (AnyWindow or OwnWindow).
+	URL          string `json:"url,omitempty"`
+	LaunchMethod string `json:"launchMethod,omitempty"`
+	// Attempt is the latest Submit made on the launch of a Range Unit's AU, as its person may see it: in an Exam
+	// only that it was received.
+	Attempt *Attempt `json:"attempt,omitempty"`
+}
+
+// AUView is one generated AU (page, knowledge check, quiz or Range Unit) as its page shows it, once its session
+// started: what the learner data shows, never an answer, feedback before an
+// answer, a Check or a credential. Every action on the launch answers with the view as it is then.
+type AUView struct {
+	Launch   int64 `json:"launch"`
+	CourseID int64 `json:"courseId"`
+	// Preview is the staff Preview this launch is in: nothing it records is anyone's, and a Range Unit's
+	// result is simulated. Empty for a learner's launch.
+	Preview string `json:"preview,omitempty"`
+	AU      int    `json:"au"`
+	// Mode is Normal or Review, which records nothing.
+	Mode string `json:"mode"`
+	// Open is false once the session is closed: the view is then read only, and the AU opens again with a new launch.
+	Open   bool   `json:"open"`
+	Kind   string `json:"kind"`
+	Title  string `json:"title"`
+	MoveOn string `json:"moveOn"`
+	// Page is the Markdown file of a page or a Range Unit's instructions, by its path in the Course, which its images
+	// are relative to; Text is its Markdown.
+	Page      string       `json:"page,omitempty"`
+	Text      string       `json:"text,omitempty"`
+	Media     []AUMedia    `json:"media,omitempty"`
+	Questions []AUQuestion `json:"questions,omitempty"`
+	// PassMark is a quiz's share of the questions' weight that passes.
+	PassMark float64 `json:"passMark,omitempty"`
+	// Summary and Minutes are a Range Unit's own.
+	Summary     string        `json:"summary,omitempty"`
+	Minutes     int           `json:"minutes,omitempty"`
+	Preferences AUPreferences `json:"preferences"`
+	Saved       AUSaved       `json:"saved"`
+}
+
+// AUMedia is one audio or video file of a page: Kind audio or video, File and Captions served at the launch's file
+// route, Transcript the transcript's Markdown.
+type AUMedia struct {
+	Kind       string `json:"kind"`
+	File       string `json:"file"`
+	Alt        string `json:"alt"`
+	Captions   string `json:"captions,omitempty"`
+	Transcript string `json:"transcript,omitempty"`
+	// TranscriptPath is the transcript's path in the Course, which images in it are relative to.
+	TranscriptPath string `json:"transcriptPath,omitempty"`
+}
+
+// AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer.
+type AUQuestion struct {
+	Key     string     `json:"key"`
+	Prompt  string     `json:"prompt"`
+	Weight  int        `json:"weight,omitempty"`
+	Choices []AUChoice `json:"choices"`
+}
+
+// AUChoice is one choice of a question.
+type AUChoice struct {
+	Key  string `json:"key"`
+	Text string `json:"text"`
+}
+
+// AUPreferences are the learner's cmi5 preferences, or the defaults: Language (such as en-US) and
+// Audio (on or off).
+type AUPreferences struct {
+	Language string `json:"language"`
+	Audio    string `json:"audio"`
+}
+
+// AUSaved is what the AU keeps in its registration: the person's responses, the feedback of a knowledge check's
+// answered questions, whether the AU is completed and passed, and a quiz's last result.
+type AUSaved struct {
+	Responses map[string]string     `json:"responses"`
+	Feedback  map[string]AUFeedback `json:"feedback,omitempty"`
+	Completed bool                  `json:"completed"`
+	Passed    bool                  `json:"passed"`
+	Result    *AUResult             `json:"result,omitempty"`
+	// Satisfied is whether the unit's moveOn rule is met in the registration: completion and a result are shown apart,
+	// as a failed quiz can still be completed.
+	Satisfied bool `json:"satisfied"`
+}
+
+// AUFeedback is a knowledge check's answer to one response: whether it was right, and the chosen choice's feedback.
+type AUFeedback struct {
+	// Choice is the response the feedback answers.
+	Choice   string `json:"choice"`
+	Correct  bool   `json:"correct"`
+	Feedback string `json:"feedback,omitempty"`
+}
+
+// AUResult is a quiz's result: the share of weight right, whether it passed, and whether it
+// was recorded in this session (a new attempt needs a new launch).
+type AUResult struct {
+	Score       float64 `json:"score"`
+	Passed      bool    `json:"passed"`
+	ThisSession bool    `json:"thisSession"`
+	// Simulated: a Range Unit's result a local check or a staff Preview stood in for; no grader made it.
+	Simulated bool `json:"simulated,omitempty"`
+}
+
+// Preview is an Author's Preview of a Course: the revision it plays, the Approved range configs its Range Units launch, and its activities. Nothing it records is anyone's.
+type Preview struct {
+	ID string `json:"id"`
+	// ProjectID and Revision are what it plays.
+	ProjectID  int64             `json:"projectId"`
+	Revision   int32             `json:"revision"`
+	Title      string            `json:"title"`
+	Activities []PreviewActivity `json:"activities"`
+	ExpiresAt  time.Time         `json:"expiresAt"`
+}
+
+// PreviewActivity is one AU of a Preview.
+type PreviewActivity struct {
+	Index  int    `json:"index"`
+	Key    string `json:"key"`
+	Kind   string `json:"kind"`
+	Title  string `json:"title"`
+	MoveOn string `json:"moveOn"`
+}
+
+// AUResponses answers questions of a knowledge check or a quiz (all of them, for a quiz), or saves a quiz's answers
+// before it is submitted: question key to choice key.
+type AUResponses struct {
+	Responses map[string]string `json:"responses"`
+}
+
+// AuditEvent is one event of the local administrative audit.
+type AuditEvent struct {
+	ID int64     `json:"id"`
+	At time.Time `json:"at"` // UTC
+	// Action is what happened, such as catalog.approve_course or access.denied.
+	Action string `json:"action"`
+	// Principal is the person's email or Guildhall for automatic Range work. A refused sign-in has the email typed.
+	// It is empty when no principal is known.
+	Principal string `json:"principal"`
+	// Target is what it was done to, kind:value (course:12, person:a@example.com, route:POST /api/...), or a kind alone.
+	Target string `json:"target"`
+	// Outcome is ok, denied or failed.
+	Outcome string `json:"outcome"`
+	// Correlation links the request (X-Request-Id) or sweep to its events; of a refusal counted more than once, the first.
+	// A Range observation outside a destroy gets its own ID.
+	Correlation string `json:"correlation"`
+	// Range requests and observations can name the owner and, once allocated, the Ludus Range ID.
+	// Only destroys have a reason, one of owner, admin, owner_left_queue, admin_left_queue, lifetime,
+	// ludus_user_removed, or person_deleted. Observations carry the initiating reason. Of a Ludus server an
+	// Admin gave up: ludus_server_answered when it still answered then, else ludus_server_silent. An Exam's sign-off
+	// has one too, when the person could read the answers.
+	OwnerID      int64  `json:"ownerId,omitempty"`
+	LudusRangeID string `json:"ludusRangeId,omitempty"`
+	Reason       string `json:"reason,omitempty"`
+	// Times is how often the same refusal came within the hour, and Last when it last did; only when more than once.
+	Times int32      `json:"times,omitempty"`
+	Last  *time.Time `json:"last,omitempty"`
+}
+
+// AuditPage is one page of the audit, newest first.
+type AuditPage struct {
+	Events []AuditEvent `json:"events"`
+	// Next is the before= of the next page; 0 when this page is the last.
+	Next int64 `json:"next"`
+	// Oldest is the time of the oldest event of something done that is still kept: anything older is gone. Null when none is.
+	Oldest *time.Time `json:"oldest"`
+}
+
+// CourseReport is the evidence behind one Course version's standing, for staff. People is the explicit
+// denominator: on the version people take now, everyone taking the Course; on an earlier version, those who worked
+// on it. Started and Satisfied count them as their standing on this version reads. Nothing here holds an answer.
+type CourseReport struct {
+	Version      int32         `json:"version"`
+	Current      bool          `json:"current"`
+	Units        int           `json:"units"`
+	People       int           `json:"people"`
+	Started      int           `json:"started"`
+	Satisfied    int           `json:"satisfied"`
+	Classes      []ClassReport `json:"classes"`
+	Sessions     int           `json:"sessions"`
+	Minutes      int           `json:"minutes"`
+	LastActivity *time.Time    `json:"lastActivity,omitempty"`
+	Scores       []UnitScore   `json:"scores"`
+	// Quizzes are each quiz's submissions recorded on the version and the best scaled score of one, as a
+	// percentage: never Range Attempts or points.
+	Quizzes []QuizScore `json:"quizzes"`
+}
+
+// ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
+type ClassReport struct {
+	Class     string `json:"class"`
+	People    int    `json:"people"`
+	Started   int    `json:"started"`
+	Satisfied int    `json:"satisfied"`
+}
+
+// QuizScore is one quiz of a version: its recorded submissions and the best scaled score of one, as a percentage.
+type QuizScore struct {
+	Key         string `json:"key"`
+	Submissions int    `json:"submissions"`
+	Best        int    `json:"best"`
+}
+
+// UnitScore is one Range Unit's graded Attempts outside Exams on a version, and the best points of one.
+type UnitScore struct {
+	Key      string `json:"key"`
+	Attempts int    `json:"attempts"`
+	Best     int    `json:"best"`
+	Total    int    `json:"total"`
+}
+
+// Timeline is one person's events in one Course version, newest first, a page at a time: launches and their sessions,
+// Attempts, Reviews and the xAPI statements of their registrations. Next is the before of the next page, "" on the last.
+type Timeline struct {
+	// Version is the version this Timeline is of; Titles maps each event's Unit to its title in that version.
+	Version  int32             `json:"version"`
+	Titles   map[string]string `json:"titles"`
+	Standing CourseStanding    `json:"standing"`
+	Events   []TimelineEvent   `json:"events"`
+	Next     string            `json:"next,omitempty"`
+}
+
+// TimelineEvent is one event of a Timeline. Kind is launch, attempt, review or statement. Unit is the unit's key, or the
+// AU's title when it has none. A launch has its mode, state, cmi5 session and how long it lasted, and the Attempt bound
+// to it. A statement has its verb, session, scaled score, success, completion and duration, and Class: au, block or
+// course (a cmi5 defined statement on one), fact (Guildhall's scored result of a Range Unit) or interaction (an AU's own
+// activity). Nothing holds an answer, a response or a Check's output.
+type TimelineEvent struct {
+	Key        string    `json:"key"`
+	At         time.Time `json:"at"`
+	Kind       string    `json:"kind"`
+	Unit       string    `json:"unit,omitempty"`
+	Sitting    int64     `json:"sitting,omitempty"`
+	LaunchID   int64     `json:"launchId,omitempty"`
+	AttemptID  int64     `json:"attemptId,omitempty"`
+	State      string    `json:"state,omitempty"`
+	Session    string    `json:"session,omitempty"`
+	Seconds    *int      `json:"seconds,omitempty"`
+	Points     *int      `json:"points,omitempty"`
+	Total      int       `json:"total,omitempty"`
+	Passed     *bool     `json:"passed,omitempty"`
+	Verb       string    `json:"verb,omitempty"`
+	Class      string    `json:"class,omitempty"`
+	Score      *float64  `json:"score,omitempty"`
+	Completion *bool     `json:"completion,omitempty"`
+	Duration   string    `json:"duration,omitempty"`
+}
+
+// ServiceHealth is the Admin page Health, for Admins: each service Guildhall depends on, and the work
+// waiting on them. Names come from fixed lists and every number is a total, so nothing grows with the data.
+type ServiceHealth struct {
+	CheckedAt time.Time      `json:"checkedAt"`
+	Services  []ServiceCheck `json:"services"`
+	Work      []WorkCheck    `json:"work"`
+}
+
+// ServiceCheck is one service's state.
+type ServiceCheck struct {
+	Name string `json:"name"`
+	// State is ok, degraded (it answers, but a part or a scope is wrong) or down (it does not answer, or answers an
+	// error).
+	State string `json:"state"`
+	// Value is a short reading for the right of the row.
+	Value    string `json:"value"`
+	Detail   string `json:"detail"`
+	Recovery string `json:"recovery"`
+}
+
+// WorkCheck is one kind of background work: what waits, how long the oldest has waited, and what failed.
+type WorkCheck struct {
+	Name string `json:"name"`
+	// State is ok, degraded (something failed, is held or waits too long) or down (it cannot be read).
+	State string `json:"state"`
+	// Counts are totals under fixed names, in order.
+	Counts []WorkCount `json:"counts"`
+	// OldestSeconds is how long the oldest waiting item has waited; 0 when none waits.
+	OldestSeconds int64  `json:"oldestSeconds"`
+	Detail        string `json:"detail"`
+	Recovery      string `json:"recovery"`
+	// Action is the safe recovery action an Admin may run: POST /api/health/{action}. Empty when none.
+	Action string `json:"action"`
+}
+
+// WorkCount is one total of a WorkCheck.
+type WorkCount struct {
+	Name  string `json:"name"`
+	Value int64  `json:"value"`
+}
+
+// HealthAction is what a recovery action queued.
+type HealthAction struct {
+	Queued int `json:"queued"`
+}
+
+// PersonImpact is what removing a person would take with it: the counts of their Attempts, signed Exam records,
+// Reviews, registrations and launches, and whether they have an xAPI actor; and Held, every table that holds history
+// of them (any table with a foreign key to people but the ephemeral ones, such as logins), by name. Retained is true
+// when Held names any: Guildhall then refuses the removal and keeps the person, since learning records stay until an
+// explicit erasure decision. Disable is how to offboard them.
+type PersonImpact struct {
+	Held          []string `json:"held"`
+	Attempts      int      `json:"attempts"`
+	ExamRecords   int      `json:"examRecords"`
+	Reviews       int      `json:"reviews"`
+	Registrations int      `json:"registrations"`
+	Launches      int      `json:"launches"`
+	Actor         bool     `json:"actor"`
+	Retained      bool     `json:"retained"`
+}
+
+// RecordFilters are the bounds of a records export, as the request gave them: one person, a Course by slug or one
+// version of it, and a time range [since, until). Each is optional in the results export; the statements export
+// needs a person.
+type RecordFilters struct {
+	Person  int64      `json:"person,omitempty"`
+	Course  string     `json:"course,omitempty"`
+	Version int64      `json:"version,omitempty"`
+	Since   *time.Time `json:"since,omitempty"`
+	Until   *time.Time `json:"until,omitempty"`
+}
+
+// RecordExportRequest starts an export: Kind results (any filters) or statements (a person, and a version
+// rather than a Course).
+type RecordExportRequest struct {
+	Kind    string        `json:"kind"`
+	Filters RecordFilters `json:"filters"`
+}
+
+// RecordExport is an export an Admin started. Every item it gives is fixed when it starts, read in one
+// database snapshot so Counts, Total and the order of the items never
+// change while it is read, and a page asked again is the same page. It is kept until Expires, a day after Created.
+// Counts are its items by kind (results) or by class (statements).
+type RecordExport struct {
+	ID      int64          `json:"id"`
+	Kind    string         `json:"kind"`
+	Filters RecordFilters  `json:"filters"`
+	Counts  map[string]int `json:"counts"`
+	Total   int            `json:"total"`
+	Created time.Time      `json:"created"`
+	Expires time.Time      `json:"expires"`
+}
+
+// RecordExportPage is a page of an export: at most limit items after the item numbered by after (0 for the first
+// page). Items are ResultRows in a results export and ExportedStatements in a statements export, each numbered by
+// Seq from 1. Next is the after of the next page, 0 on the last, where Complete is true.
+type RecordExportPage struct {
+	Export   RecordExport      `json:"export"`
+	Items    []json.RawMessage `json:"items" tstype:"(ResultRow | ExportedStatement)[]"`
+	Next     int               `json:"next,omitempty"`
+	Complete bool              `json:"complete"`
+}
+
+// ResultRow is one item of a results export. Kind is attempt, exam_record (an Instructor's signed result) or standing (a
+// registration's moveOn standing: Satisfied, and how many AUs are, at At, its last change). State is grading or graded
+// for an Attempt, signed for an Exam record, and satisfied or not_satisfied for a standing. Sitting is the Assignment of
+// an Exam's sitting, 0 for none. Never an answer, a note or an email.
+// Kind campaign_receipt is a Campaign's completion receipt, State completed: Campaign
+// identifies it by ID, Courses lists its slugs in order, VersionIDs and Versions give the exact versions
+// it was completed on, and At when it was first verified; Course, VersionID and Version are empty.
+type ResultRow struct {
+	Seq          int       `json:"seq"`
+	Kind         string    `json:"kind"`
+	ID           int64     `json:"id"`
+	Person       int64     `json:"person"`
+	Course       string    `json:"course"`
+	VersionID    int64     `json:"versionId"`
+	Version      int       `json:"version"`
+	Unit         string    `json:"unit,omitempty"`
+	Registration string    `json:"registration,omitempty"`
+	At           time.Time `json:"at"`
+	State        string    `json:"state"`
+	Points       int       `json:"points"`
+	Total        int       `json:"total"`
+	Passed       bool      `json:"passed"`
+	Satisfied    bool      `json:"satisfied,omitempty"`
+	AUs          int       `json:"aus,omitempty"`
+	Sitting      int64     `json:"sitting,omitempty"`
+	Campaign     int64     `json:"campaign,omitempty"`
+	Courses      []string  `json:"courses,omitempty"`
+	VersionIDs   []int64   `json:"versionIds,omitempty"`
+	Versions     []int     `json:"versions,omitempty"`
+}
+
+// ExportedStatement is one item of a statements export: a statement of the person's registrations, with its Class as in
+// a TimelineEvent (fact, au, course, block or interaction). Statement is the statement byte for byte as Guildhall keeps it,
+// as a JSON string.
+type ExportedStatement struct {
+	Seq          int    `json:"seq"`
+	ID           string `json:"id,omitempty"`
+	Class        string `json:"class"`
+	VersionID    int64  `json:"versionId"`
+	Registration string `json:"registration,omitempty"`
+	Unit         string `json:"unit,omitempty"`
+	Statement    string `json:"statement,omitempty"`
+}
+
+// ActorMap is one page of the identity map, its own export and audit: each person's ID as the other exports
+// name them, their email, and the xAPI actor their statements carry, absent when they never launched an
+// activity. Next is the after of the next page; Complete is true on the last.
+type ActorMap struct {
+	People   []ActorEntry `json:"people"`
+	Next     string       `json:"next,omitempty"`
+	Complete bool         `json:"complete"`
+}
+
+// ActorEntry is one person of an ActorMap.
+type ActorEntry struct {
+	Person   int64      `json:"person"`
+	Email    string     `json:"email"`
+	Disabled bool       `json:"disabled"`
+	Actor    *XAPIAgent `json:"actor,omitempty"`
+}
+
+// XAPIAgent is an xAPI Agent identified by an account.
+type XAPIAgent struct {
+	HomePage string `json:"homePage"`
+	Name     string `json:"name"`
+}
+
+// Forge is what the Forge's first page shows.
+type Forge struct {
+	Projects []Project `json:"projects"`
+	Sources  []Source  `json:"sources"`
+	// SecondPerson is the setting: a release needs someone who did not make it.
+	SecondPerson bool `json:"secondPerson"`
+}
+
+// Project is one Course or Range design, once in any list, with its releases inside.
+type Project struct {
+	ID    int64  `json:"id"`
+	Kind  string `json:"kind"` // course or design
+	Slug  string `json:"slug"` // its folder's name
+	Title string `json:"title"`
+	// SourceID is the linked repository it comes from: it is read-only here. 0 for none.
+	SourceID int64     `json:"sourceId"`
+	Revision int32     `json:"revision"` // the newest
+	SavedBy  string    `json:"savedBy"`
+	SavedAt  time.Time `json:"savedAt"`
+	// SavedByKey says that it was saved with an API key: by their agent or script.
+	SavedByKey bool `json:"savedByKey"`
+	// ReleaseID is its newest release, in any State, of revision ReleaseRevision; 0 for none.
+	ReleaseID       int64  `json:"releaseId"`
+	State           string `json:"state"`
+	Number          int32  `json:"number"`
+	ReleaseRevision int32  `json:"releaseRevision"`
+	// Live is the number of the release people get now, 0 for none.
+	Live int32 `json:"live"`
+	// Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
+	Waits bool `json:"waits"`
+}
+
+// ProjectDetail is a project's page.
+type ProjectDetail struct {
+	Project  Project       `json:"project"`
+	Source   *Source       `json:"source"`
+	Files    []ProjectFile `json:"files"`    // of the newest revision
+	Problems []Problem     `json:"problems"` // what Check found in it; empty when it can be released
+	Warnings []string      `json:"warnings"` // what Check says that stops nothing
+	Releases []Release     `json:"releases"` // newest first
+	Bytes    int64         `json:"bytes"`    // what its revisions take
+	// Keys are those any revision or release of a Course has, and Released those a release had: a unit's, and under it
+	// unit/check, unit/question and unit/question/choice. A new thing takes none of them, as records are kept by key.
+	Keys     []string `json:"keys"`
+	Released []string `json:"released"`
+}
+
+type Revision struct {
+	Number int32     `json:"number"`
+	By     string    `json:"by"`
+	ByKey  bool      `json:"byKey"` // with an API key: their agent or script did
+	Note   string    `json:"note"`
+	Commit string    `json:"commit"` // the Git commit it was pulled at
+	At     time.Time `json:"at"`
+	Before int32     `json:"before"` // the number of the one before it, which may have been cleared; 0 is none
+}
+
+// Cleared is what clearing the old revisions of a project removed.
+type Cleared struct {
+	Revisions int   `json:"revisions"`
+	Bytes     int64 `json:"bytes"`
+}
+
+type ProjectFile struct {
+	Path   string `json:"path"`
+	Size   int    `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+// Problem is what Check found, in the file Path at Line when known: the first problem of a Course's settings and of each
+// of its units, or the first of a Range design.
+type Problem struct {
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
+	Message string `json:"message"`
+	// Unit is the Course's unit it is in, by key (by number when it has none), or the Range design's VM. Field is the
+	// field's path in the file's YAML, counted from 0, such as units/2/questions/0/prompt. Empty when not known.
+	Unit  string `json:"unit,omitempty"`
+	Field string `json:"field,omitempty"`
+	// Needs is the Range design to publish first; the rest of that Range Unit is checked once it is.
+	Needs string `json:"needs,omitempty"`
+}
+
+// ProjectCreate makes a project: a course, ctf, exam or design.
+type ProjectCreate struct {
+	Kind  string `json:"kind"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
+// ProjectSave writes and deletes files of a project. Base is the revision it was made from: a newer one by someone
+// else refuses it (409, code moved).
+type ProjectSave struct {
+	Base    int32             `json:"base"`
+	Note    string            `json:"note"`
+	Files   map[string][]byte `json:"files" tstype:"{ [path: string]: string }"` // base64
+	Deleted []string          `json:"deleted"`
+}
+
+// ProjectRevision names a revision: the newest for a release, the one to bring back for a restore.
+type ProjectRevision struct {
+	Base     int32 `json:"base"`
+	Revision int32 `json:"revision"`
+}
+
+// Imported is what an archive or a repository brought to one project. New is false when it held the same already.
+type Imported struct {
+	ProjectID int64  `json:"projectId"`
+	Kind      string `json:"kind"`
+	Slug      string `json:"slug"`
+	Revision  int32  `json:"revision"`
+	New       bool   `json:"new"`
+}
+
+// FileChange is a file that differs between two revisions; Before or After is nil when it was not there.
+type FileChange struct {
+	Path   string    `json:"path"`
+	Before *FileText `json:"before"`
+	After  *FileText `json:"after"`
+}
+
+type FileText struct {
+	Text   string `json:"text"`
+	Size   int    `json:"size"`
+	SHA256 string `json:"sha256"`
+	// Hidden says why Text is not given: the file is not text, or too large.
+	Hidden string `json:"hidden"`
+}
+
+// Release is one fixed version of a project. Its content never changes.
+type Release struct {
+	ID          int64  `json:"id"`
+	ProjectID   int64  `json:"projectId"`
+	Kind        string `json:"kind"`
+	Slug        string `json:"slug"`
+	Revision    int32  `json:"revision"`
+	Number      int32  `json:"number"`
+	CourseID    int64  `json:"courseId"`
+	BlueprintID int64  `json:"blueprintId"`
+	// Digest is of all that is approved: an approval names it.
+	Digest string `json:"digest"`
+	// State is testing, review, approved (it goes live once Ludus holds what it needs), published, returned, or
+	// replaced by a newer one before it was approved. In a project's list one that was live is past, or retired.
+	State       string     `json:"state"`
+	Note        string     `json:"note"`
+	SubmittedBy string     `json:"submittedBy"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	PublishedAt *time.Time `json:"publishedAt"`
+	ApprovedBy  string     `json:"approvedBy"`
+	Rank        string     `json:"rank"`
+	// Reason is why it was approved without passed test runs, or sent back.
+	Reason string `json:"reason"`
+	// Problem is why an approved release is not live yet.
+	Problem string `json:"problem"`
+	// TriesAt is when Guildhall tries again to make it live.
+	TriesAt *time.Time `json:"triesAt"`
+	// Exports says that it has a package for another LMS. Only in a project's list.
+	Exports bool `json:"exports,omitempty"`
+
+	// The rest is empty once it is published or out of the way.
+
+	// Since is the revision of the release that is live, which the reviewer compares with; 0 for none.
+	Since int32 `json:"since"`
+	// Code is what it would newly run on the Ludus host, which only an Admin approves. CodeBy let it in for a test run.
+	Code   []string `json:"code"`
+	CodeBy string   `json:"codeBy"`
+	// Replaces names each piece of it whose name live designs use too, with those designs: Ludus holds one of a name.
+	Replaces []string `json:"replaces"`
+	// Warnings are what the approver should know of what it does on the Ludus server and what no test run proved.
+	Warnings []string `json:"warnings"`
+	// Untested says what its test runs did not show; empty when they passed.
+	Untested string    `json:"untested"`
+	Tests    []TestRun `json:"tests"`
+	// Makers made what it holds, so with the second person on none of them approves it.
+	Makers []string `json:"makers"`
+	// WhyNot says why the person asking may not approve it; empty when they may. NoApprover: nobody here may.
+	WhyNot     string `json:"whyNot"`
+	NoApprover bool   `json:"noApprover"`
+}
+
+// ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the
+// problem and test runs of its newest release.
+type ProjectProgress struct {
+	Project Project   `json:"project"`
+	Problem string    `json:"problem"`
+	Tests   []TestRun `json:"tests"`
+}
+
+// TestRun is the newest test run of one Range Unit of a release: Untouched is the grading right after the deploy, when
+// every Check must fail, Solved the one after the Author's solution. A Range design's, its one test deploy, has no Unit
+// and no Checks.
+type TestRun struct {
+	ID          int64         `json:"id"`
+	Unit        string        `json:"unit"`
+	Mine        bool          `json:"mine"`        // the person asking started it, or is an Admin: they do its solution and have it graded
+	RangeID     int64         `json:"rangeId"`     // 0 when it is not theirs, or gone
+	RangeNumber int           `json:"rangeNumber"` // what people see that Range called; 0 while it has none yet
+	RangeEnds   *time.Time    `json:"rangeEnds"`   // when that Range goes by itself
+	By          string        `json:"by"`
+	State       string        `json:"state"` // launching, grading, solve, passed or failed
+	Untouched   []CheckResult `json:"untouched"`
+	Solved      []CheckResult `json:"solved"`
+	Problem     string        `json:"problem"` // why it failed, when no Check says it
+	Counts      bool          `json:"counts"`  // it is the newest that finished, which the approval goes by
+	At          time.Time     `json:"at"`
+}
+
+// HostCode refuses (409) to bring back a Range design whose code Ludus no longer holds, until an Admin confirms by Digest
+// that all of Installs goes onto the Ludus host.
+type HostCode struct {
+	Error    string   `json:"error"`
+	Code     string   `json:"code"` // host_code
+	Digest   string   `json:"digest"`
+	Installs []string `json:"installs"`
+}
+
+// BringBack is the body of a bring-back; Digest is empty until HostCode asked for it.
+type BringBack struct {
+	Digest string `json:"digest"`
+}
+
+// ReleaseTest starts a test run: of Range Unit Unit of a Course, or of a Range design with a Workstation template.
+type ReleaseTest struct {
+	Unit        string `json:"unit"`
+	Workstation string `json:"workstation"`
+}
+
+type ReleaseNote struct {
+	Note string `json:"note"`
+}
+
+// ReleaseApprove approves the release of this Digest. A Range design needs a Rank, and one whose test runs did not
+// pass a Reason.
+type ReleaseApprove struct {
+	Digest string `json:"digest"`
+	Rank   string `json:"rank"`
+	Reason string `json:"reason"`
+}
+
+// Source is a linked Git repository. Its credential is never given.
+type Source struct {
+	ID            int64  `json:"id"`
+	URL           string `json:"url"`
+	Ref           string `json:"ref"`
+	Private       bool   `json:"private"` // an Admin linked it, so it may be on a private network
+	HasCredential bool   `json:"hasCredential"`
+	HostKey       string `json:"hostKey"`
+	Commit        string `json:"commit"`
+	// CommitAuthor and CommitMessage are what the commit says: nobody checked who made it.
+	CommitAuthor  string     `json:"commitAuthor"`
+	CommitMessage string     `json:"commitMessage"`
+	PulledAt      *time.Time `json:"pulledAt"`
+	Problem       string     `json:"problem"`
+	LinkedBy      string     `json:"linkedBy"`
+}
+
+// SourceLink links a repository. Secret is a token for https, or a private key for ssh. An SSH host whose key is not
+// confirmed is refused with that key (409, code host_key), to send back as HostKey once it is checked.
+type SourceLink struct {
+	URL     string `json:"url"`
+	Ref     string `json:"ref"`
+	User    string `json:"user"`
+	Secret  string `json:"secret"`
+	HostKey string `json:"hostKey"`
+}
+
+// Key is an API key of the person asking. Key itself is given once, when it is made.
+type Key struct {
+	ID        int64      `json:"id"`
+	Name      string     `json:"name"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	UsedAt    *time.Time `json:"usedAt"`
+	Key       string     `json:"key,omitempty"`
+}
+
+type KeyCreate struct {
+	Name string `json:"name"`
+	Days int    `json:"days"`
+}
+
+// LMS is another cmi5 LMS that may launch Range Units here, and the only addresses a launch from it may name.
+type LMS struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	FetchURL string `json:"fetchUrl"`
+	// Endpoint is its record store; empty when adding one is the same as FetchURL.
+	Endpoint string `json:"endpoint"`
+	// Private: it may be on a private network and answer over http.
+	Private   bool `json:"private"`
+	Enabled   bool `json:"enabled"`
+	MaxPeople int  `json:"maxPeople"`
+	MaxRanges int  `json:"maxRanges"`
+	People    int  `json:"people"`
+	Ranges    int  `json:"ranges"`
+	// Refusals are the last reasons its launches were refused for, at most three.
+	Refusals []LMSRefusal `json:"refusals,omitempty"`
+}
+
+// LMSRefusal is why launches of an LMS were refused, and when one last was.
+type LMSRefusal struct {
+	At     time.Time `json:"at"`
+	Reason string    `json:"reason"`
+}
+
+// LMSLaunch is one launch by another LMS, for Admins. State is open, sent, waiting, held (the LMS is off) or stopped.
+type LMSLaunch struct {
+	ID        int64     `json:"id"`
+	Actor     string    `json:"actor"`
+	Course    string    `json:"course"`
+	Version   int       `json:"version"`
+	Unit      string    `json:"unit"`
+	Mode      string    `json:"mode"`
+	StartedAt time.Time `json:"startedAt"`
+	State     string    `json:"state"`
+	Problem   string    `json:"problem"`
+	Graded    bool      `json:"graded"`
+	Passed    bool      `json:"passed"`
+	Points    int       `json:"points"`
+	Total     int       `json:"total"`
+}
+
+// LMSLaunchRequest is the launch URL another LMS opened, as its page read it.
+type LMSLaunchRequest struct {
+	Release      string `json:"release"`
+	Unit         string `json:"unit"`
+	Endpoint     string `json:"endpoint"`
+	Fetch        string `json:"fetch"`
+	Actor        string `json:"actor"`
+	Registration string `json:"registration"`
+	ActivityID   string `json:"activityId"`
+	// Replace signs out whoever is signed in to Guildhall in this browser.
+	Replace bool `json:"replace"`
+}
+
+// LMSLaunchLook is what a launch would open; SignedIn is who is signed in here now.
+type LMSLaunchLook struct {
+	LMS      string `json:"lms"`
+	Course   string `json:"course"`
+	Unit     string `json:"unit"`
+	SignedIn string `json:"signedIn"`
+}
+
+// LMSSession is the launch the login came from. State is open, ending (its last Submit is being graded) or ended.
+type LMSSession struct {
+	LMS       string `json:"lms"`
+	Slug      string `json:"slug"`
+	Unit      string `json:"unit"`
+	CourseID  int64  `json:"courseId"`
+	Mode      string `json:"mode"`
+	State     string `json:"state"`
+	Waiting   int    `json:"waiting"` // statements not sent yet
+	Stopped   bool   `json:"stopped"` // and not sent any more
+	ReturnURL string `json:"returnUrl"`
+	// ReturnHost is ReturnURL's; ReturnKnown is whether an Admin's entry for the LMS names it.
+	ReturnHost  string `json:"returnHost"`
+	ReturnKnown bool   `json:"returnKnown"`
+}

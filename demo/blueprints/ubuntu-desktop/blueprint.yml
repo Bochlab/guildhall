@@ -1,0 +1,8 @@
+manifest_version: 1
+id: ubuntu-desktop
+name: "Ubuntu desktop"
+description: "One Ubuntu 24.04 desktop in the browser, for first steps on Linux."
+version: 0.1.0
+tags: [linux, desktop, ubuntu]
+config: range-config.yml
+min_ludus_version: 2.3.11

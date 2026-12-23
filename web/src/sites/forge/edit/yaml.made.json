@@ -1,0 +1,922 @@
+[
+ {
+  "yaml": "title: \"it's\"\ndescription: Read who may do what to a file, practise it, and pass a short quiz.\nunits:\n  - kind: knowledge_check\n    key: \"?q\"\n    title: Practise\n    questions:\n      - key: run\n        prompt: Which letter lets the owner run a file?\n        choices:\n          - {key: r, text: \"x\\n\", feedback: \"No: r lets them read it.\"}\n          - {key: x, text: x, feedback: \"Yes: x lets them run it.\"}\n        answer: x\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n    new: \"[x]\"\n  - kind: \"end:\"\n    key: quiz\n    title: Quiz\n    pass_mark: 0.5\n    questions:\n      - key: mode\n        prompt: What does chmod 600 leave the group?\n        choices: [{key: none, text: Nothing}, {key: read, text: Read}]\n        answer: none\n      - key: list\n        prompt: Which command shows a file's permissions?\n        choices:\n          - {key: ls, text: ls -l}\n        answer: ls\n",
+  "says": {
+   "title": "it's",
+   "description": "Read who may do what to a file, practise it, and pass a short quiz.",
+   "units": [
+    {
+     "kind": "knowledge_check",
+     "key": "?q",
+     "title": "Practise",
+     "questions": [
+      {
+       "key": "run",
+       "prompt": "Which letter lets the owner run a file?",
+       "choices": [
+        {
+         "key": "r",
+         "text": "x\n",
+         "feedback": "No: r lets them read it."
+        },
+        {
+         "key": "x",
+         "text": "x",
+         "feedback": "Yes: x lets them run it."
+        }
+       ],
+       "answer": "x"
+      }
+     ]
+    },
+    {
+     "kind": "page",
+     "key": "read",
+     "title": "Owners and permissions",
+     "page": "read.md",
+     "new": "[x]"
+    },
+    {
+     "kind": "end:",
+     "key": "quiz",
+     "title": "Quiz",
+     "pass_mark": 0.5,
+     "questions": [
+      {
+       "key": "mode",
+       "prompt": "What does chmod 600 leave the group?",
+       "choices": [
+        {
+         "key": "none",
+         "text": "Nothing"
+        },
+        {
+         "key": "read",
+         "text": "Read"
+        }
+       ],
+       "answer": "none"
+      },
+      {
+       "key": "list",
+       "prompt": "Which command shows a file's permissions?",
+       "choices": [
+        {
+         "key": "ls",
+         "text": "ls -l"
+        }
+       ],
+       "answer": "ls"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "title: File permissions\ndescription: Read who may do what to a file, practise it, and pass a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Practise\n    questions:\n      - key: run\n        prompt: true\n        choices:\n          - {key: r, text: r, feedback: \"No: r lets them read it.\"}\n          - {key: \">\", text: x, feedback: \"Yes: x lets them run it.\"}\n          - key: new\n            prompt: true\n            choices:\n              - key: a\n                text: true\n              - key: b\n                text: b\n        answer: x\n  - kind: quiz\n    key: \"[x]\"\n    title: Quiz\n    pass_mark: 0.5\n    questions:\n      - key: mode\n        prompt: What does chmod 600 leave the group?\n        choices: [{key: none, text: Nothing}, {text: Read}]\n        answer: none\n      - key: list\n        prompt: Which command shows a file's permissions?\n        choices:\n          - {key: ls, text: ls -l}\n          - {key: cd, text: cd}\n        answer: ls\n",
+  "says": {
+   "title": "File permissions",
+   "description": "Read who may do what to a file, practise it, and pass a short quiz.",
+   "units": [
+    {
+     "kind": "page",
+     "key": "read",
+     "title": "Owners and permissions",
+     "page": "read.md"
+    },
+    {
+     "kind": "knowledge_check",
+     "key": "practise",
+     "title": "Practise",
+     "questions": [
+      {
+       "key": "run",
+       "prompt": true,
+       "choices": [
+        {
+         "key": "r",
+         "text": "r",
+         "feedback": "No: r lets them read it."
+        },
+        {
+         "key": ">",
+         "text": "x",
+         "feedback": "Yes: x lets them run it."
+        },
+        {
+         "key": "new",
+         "prompt": true,
+         "choices": [
+          {
+           "key": "a",
+           "text": true
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ],
+       "answer": "x"
+      }
+     ]
+    },
+    {
+     "kind": "quiz",
+     "key": "[x]",
+     "title": "Quiz",
+     "pass_mark": 0.5,
+     "questions": [
+      {
+       "key": "mode",
+       "prompt": "What does chmod 600 leave the group?",
+       "choices": [
+        {
+         "key": "none",
+         "text": "Nothing"
+        },
+        {
+         "text": "Read"
+        }
+       ],
+       "answer": "none"
+      },
+      {
+       "key": "list",
+       "prompt": "Which command shows a file's permissions?",
+       "choices": [
+        {
+         "key": "ls",
+         "text": "ls -l"
+        },
+        {
+         "key": "cd",
+         "text": "cd"
+        }
+       ],
+       "answer": "ls"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "galaxy_info:\n  role_name: guildhall_xrdp\n  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.\n  min_ansible_version: \"<<\"\n  platforms:\n    - name: Ubuntu\n      versions: [\"=\"]\n      new: \"x\\n\"\n    - name: \">\"\n      versions:\n        - all\n      new: \"{{ range_id }}-x\"\n  new: \"<<\"\ndependencies: []\n",
+  "says": {
+   "galaxy_info": {
+    "role_name": "guildhall_xrdp",
+    "description": "xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.",
+    "min_ansible_version": "<<",
+    "platforms": [
+     {
+      "name": "Ubuntu",
+      "versions": [
+       "="
+      ],
+      "new": "x\n"
+     },
+     {
+      "name": ">",
+      "versions": [
+       "all"
+      ],
+      "new": "{{ range_id }}-x"
+     }
+    ],
+    "new": "<<"
+   },
+   "dependencies": []
+  }
+ },
+ {
+  "yaml": "galaxy_info:\n  role_name: guildhall_xrdp\n  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.\n  min_ansible_version: \"2.14\"\n  platforms:\n    - name: Ubuntu\n      versions: [noble]\n    - name: \"C:\\\\Users\\\\x\"\n      versions:\n        - \"0x1F\"\n        - key: new\n          prompt: plain\n          choices:\n            - key: a\n              text: \"0755\"\n            - key: b\n              text: b\n  new: \"0x1F\"\ndependencies:\n  - key: \"@a\"\n    prompt: \"<<\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\n",
+  "says": {
+   "galaxy_info": {
+    "role_name": "guildhall_xrdp",
+    "description": "xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.",
+    "min_ansible_version": "2.14",
+    "platforms": [
+     {
+      "name": "Ubuntu",
+      "versions": [
+       "noble"
+      ]
+     },
+     {
+      "name": "C:\\Users\\x",
+      "versions": [
+       "0x1F",
+       {
+        "key": "new",
+        "prompt": "plain",
+        "choices": [
+         {
+          "key": "a",
+          "text": "0755"
+         },
+         {
+          "key": "b",
+          "text": "b"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "new": "0x1F"
+   },
+   "dependencies": [
+    {
+     "key": "@a",
+     "prompt": "<<",
+     "choices": [
+      {
+       "key": "a",
+       "text": "*x"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "manifest_version: \"{{ range_id }}-x\"\nid: ad-basic\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: 1.0.0\ntags:\n  - kali\n  - 7\n  - windows\nconfig: \"say \\\"hi\\\"\"\nmin_ludus_version: 2.3.11\n",
+  "says": {
+   "manifest_version": "{{ range_id }}-x",
+   "id": "ad-basic",
+   "name": "AD basic",
+   "description": "A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.",
+   "version": "1.0.0",
+   "tags": [
+    "kali",
+    7,
+    "windows"
+   ],
+   "config": "say \"hi\"",
+   "min_ludus_version": "2.3.11"
+  }
+ },
+ {
+  "yaml": "manifest_version: 1\nid: \"%d\"\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: 1.0.0\ntags:\n  - \"say \\\"hi\\\"\"\n  - \"with: colon\"\n  - kali\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \">\"\n      - text: b\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\n",
+  "says": {
+   "manifest_version": 1,
+   "id": "%d",
+   "name": "AD basic",
+   "description": "A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.",
+   "version": "1.0.0",
+   "tags": [
+    "say \"hi\"",
+    "with: colon",
+    "kali",
+    {
+     "key": "new",
+     "prompt": "1_000",
+     "choices": [
+      {
+       "key": "a",
+       "text": ">"
+      },
+      {
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "config": "range-config.yml",
+   "min_ludus_version": "2.3.11"
+  }
+ },
+ {
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"*x\"\n  default: \"it's\"\n  allowed: []\n  new: \"=\"\n",
+  "says": {
+   "workstation": {
+    "vm": "*x",
+    "default": "it's",
+    "allowed": [],
+    "new": "="
+   }
+  }
+ },
+ {
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"a\\n\\nb\\n\"\n  default: \"2026-12-22\"\n  allowed: []\n",
+  "says": {
+   "workstation": {
+    "vm": "a\n\nb\n",
+    "default": "2026-12-22",
+    "allowed": []
+   }
+  }
+ },
+ {
+  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: The domain reaches web servers and call backs on Kali\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n    - name: Kali may try everything on the domain\n      action: ACCEPT\n      vlan_src: 66\n      vlan_dst: 30\n      protocol: all\n      ports: \"\\n\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    template: win2022-server-x64-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc, new: \">\"}\n    cpus: 2\n    ram_gb: 4\n    vlan: 30\n    ip_last_octet: 5\n    new: \"[x]\"\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n    new: \"say \\\"hi\\\"\"\n",
+  "says": {
+   "network": {
+    "inter_vlan_default": "REJECT",
+    "rules": [
+     {
+      "name": "The domain reaches web servers and call backs on Kali",
+      "action": "ACCEPT",
+      "vlan_src": 30,
+      "vlan_dst": 66,
+      "protocol": "tcp",
+      "ports": "80,443,4444"
+     },
+     {
+      "name": "Kali may try everything on the domain",
+      "action": "ACCEPT",
+      "vlan_src": 66,
+      "vlan_dst": 30,
+      "protocol": "all",
+      "ports": "\n"
+     }
+    ]
+   },
+   "ludus": [
+    {
+     "vm_name": "{{ range_id }}-dc",
+     "hostname": "{{ range_id }}-dc",
+     "template": "win2022-server-x64-template",
+     "windows": {
+      "sysprep": false
+     },
+     "domain": {
+      "fqdn": "guild.test",
+      "role": "primary-dc",
+      "new": ">"
+     },
+     "cpus": 2,
+     "ram_gb": 4,
+     "vlan": 30,
+     "ip_last_octet": 5,
+     "new": "[x]"
+    },
+    {
+     "vm_name": "{{ range_id }}-attack",
+     "hostname": "{{ range_id }}-attack",
+     "template": "kali-x64-desktop-template",
+     "linux": true,
+     "cpus": 2,
+     "ram_gb": 3,
+     "vlan": 66,
+     "ip_last_octet": 15,
+     "new": "say \"hi\""
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: Kali may try everything on the domain\n      action: \"- dash\"\n      vlan_dst: 30\n      protocol: all\n      ports: all\n    - name: \"a # b\"\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n      new: \"?q\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc}\n    cpus: 2\n    vlan: 30\n    ip_last_octet: 5\n  - vm_name: \"{{ range_id }}-client\"\n    hostname: \"{{ range_id }}-client\"\n    template: win11-22h2-x64-enterprise-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: member}\n    cpus: 4\n    ram_gb: 4\n    ip_last_octet: 40\n\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n",
+  "says": {
+   "network": {
+    "inter_vlan_default": "REJECT",
+    "rules": [
+     {
+      "name": "Kali may try everything on the domain",
+      "action": "- dash",
+      "vlan_dst": 30,
+      "protocol": "all",
+      "ports": "all"
+     },
+     {
+      "name": "a # b",
+      "action": "ACCEPT",
+      "vlan_src": 30,
+      "vlan_dst": 66,
+      "protocol": "tcp",
+      "ports": "80,443,4444",
+      "new": "?q"
+     }
+    ]
+   },
+   "ludus": [
+    {
+     "vm_name": "{{ range_id }}-dc",
+     "hostname": "{{ range_id }}-dc",
+     "windows": {
+      "sysprep": false
+     },
+     "domain": {
+      "fqdn": "guild.test",
+      "role": "primary-dc"
+     },
+     "cpus": 2,
+     "vlan": 30,
+     "ip_last_octet": 5
+    },
+    {
+     "vm_name": "{{ range_id }}-client",
+     "hostname": "{{ range_id }}-client",
+     "template": "win11-22h2-x64-enterprise-template",
+     "windows": {
+      "sysprep": false
+     },
+     "domain": {
+      "fqdn": "guild.test",
+      "role": "member"
+     },
+     "cpus": 4,
+     "ram_gb": 4,
+     "ip_last_octet": 40
+    },
+    {
+     "vm_name": "{{ range_id }}-attack",
+     "hostname": "{{ range_id }}-attack",
+     "template": "kali-x64-desktop-template",
+     "linux": true,
+     "cpus": 2,
+     "ram_gb": 3,
+     "vlan": 66,
+     "ip_last_octet": 15
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "manifest_version: \"1_000\"\nname: Kali desktop\ndescription: One Kali Linux desktop Workstation, reached in the browser or over remote desktop.\nversion: 1.0.0\ntags:\n  - kali\n  - desktop\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"~\"\n",
+  "says": {
+   "manifest_version": "1_000",
+   "name": "Kali desktop",
+   "description": "One Kali Linux desktop Workstation, reached in the browser or over remote desktop.",
+   "version": "1.0.0",
+   "tags": [
+    "kali",
+    "desktop"
+   ],
+   "config": "range-config.yml",
+   "min_ludus_version": "2.3.11",
+   "new": "~"
+  }
+ },
+ {
+  "yaml": "manifest_version: 1\nid: kali-desktop\nname: Kali desktop\ndescription: \"1:30\"\nversion: 1.0.0\ntags:\n  - linux\n  - kali\n  - desktop\n  - key: new\n    prompt: plain\n    choices:\n      - key: a\n        text: \">\"\n      - key: b\n        text: b\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"C:\\\\Users\\\\x\"\n",
+  "says": {
+   "manifest_version": 1,
+   "id": "kali-desktop",
+   "name": "Kali desktop",
+   "description": "1:30",
+   "version": "1.0.0",
+   "tags": [
+    "linux",
+    "kali",
+    "desktop",
+    {
+     "key": "new",
+     "prompt": "plain",
+     "choices": [
+      {
+       "key": "a",
+       "text": ">"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "config": "range-config.yml",
+   "min_ludus_version": "2.3.11",
+   "new": "C:\\Users\\x"
+  }
+ },
+ {
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: |-\n    a\n      b\n        c\n  allowed:\n    - \"0755\"\n  new: \"[x]\"\n",
+  "says": {
+   "workstation": {
+    "vm": "a\n  b\n    c",
+    "allowed": [
+     "0755"
+    ],
+    "new": "[x]"
+   }
+  }
+ },
+ {
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  default: \"&x\"\n  allowed: []\n",
+  "says": {
+   "workstation": {
+    "default": "&x",
+    "allowed": []
+   }
+  }
+ },
+ {
+  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"{{ range_id }}-desktop\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 4\n    ram_gb: 4\n    vlan: 20\n    ip_last_octet: 15\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n      - key: new\n        prompt: \"- dash\"\n        choices:\n          - key: a\n            text: \">\"\n          - key: b\n            text: b\n            new: \"%d\"\n          - key: new\n            prompt: \"say \\\"hi\\\"\"\n            choices:\n              - key: a\n                text: \"C:\\\\Users\\\\x\"\n              - key: b\n                text: b\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: false\n    new: \"say \\\"hi\\\"\"\n  - key: new\n    prompt: \"end:\"\n    choices:\n      - key: a\n        text: \"=\"\n      - key: b\n        text: b\n",
+  "says": {
+   "ludus": [
+    {
+     "vm_name": "{{ range_id }}-desktop",
+     "hostname": "{{ range_id }}-desktop",
+     "template": "kali-x64-desktop-template",
+     "linux": true,
+     "cpus": 4,
+     "ram_gb": 4,
+     "vlan": 20,
+     "ip_last_octet": 15,
+     "roles": [
+      "guildhall_xrdp",
+      {
+       "key": "new",
+       "prompt": "- dash",
+       "choices": [
+        {
+         "key": "a",
+         "text": ">"
+        },
+        {
+         "key": "b",
+         "text": "b",
+         "new": "%d"
+        },
+        {
+         "key": "new",
+         "prompt": "say \"hi\"",
+         "choices": [
+          {
+           "key": "a",
+           "text": "C:\\Users\\x"
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "testing": {
+      "snapshot": true,
+      "block_internet": false
+     },
+     "new": "say \"hi\""
+    },
+    {
+     "key": "new",
+     "prompt": "end:",
+     "choices": [
+      {
+       "key": "a",
+       "text": "="
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"{{ range_id }}-desktop\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: \"%d\"\n    ram_gb: 4\n    vlan: 20\n    ip_last_octet: plain\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n      - key: new\n        prompt: \"- dash\"\n        choices:\n          - key: a\n            text: \"\\n\"\n          - key: b\n            text: b\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: \"1_000\"\n      new: \"%d\"\n    new: \">\"\n",
+  "says": {
+   "ludus": [
+    {
+     "vm_name": "{{ range_id }}-desktop",
+     "hostname": "{{ range_id }}-desktop",
+     "template": "kali-x64-desktop-template",
+     "linux": true,
+     "cpus": "%d",
+     "ram_gb": 4,
+     "vlan": 20,
+     "ip_last_octet": "plain",
+     "roles": [
+      "guildhall_xrdp",
+      {
+       "key": "new",
+       "prompt": "- dash",
+       "choices": [
+        {
+         "key": "a",
+         "text": "\n"
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
+      }
+     ],
+     "testing": {
+      "snapshot": true,
+      "block_internet": "1_000",
+      "new": "%d"
+     },
+     "new": ">"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"Read system facts from the command line\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: 20\n    checks:\n      - key: codename\n        kind: flag\n        description: The release codename lsb_release prints on the Kali VM.\n        points: 10\n        answer: kali-rolling\n        hint: Open a terminal on the desktop and run lsb_release -cs.\n      - key: hello-file\n        kind: \"with: colon\"\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: true\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: \"!t\"\n        hint: echo hello > /tmp/guildhall.txt\n      - key: read-the-flag\n        kind: events\n        description: You read /root/flag.txt on the Kali VM, as the audit log shows.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        hint: Read it with sudo cat /root/flag.txt, then Submit again.\nnew: \"ünï\"\n",
+  "says": {
+   "title": "Linux first steps",
+   "description": "Find your way around a Kali desktop and leave a file behind for the grader.",
+   "objectives": [
+    "Find your way around a Kali Linux desktop",
+    "Read system facts from the command line",
+    "Use sudo to read a root-only file",
+    "Leave a file behind for a grader to check"
+   ],
+   "style": "course",
+   "units": [
+    {
+     "page": "intro.md",
+     "title": "Before you start"
+    },
+    {
+     "key": "find-your-way",
+     "title": "Find your way around",
+     "blueprint": "kali-desktop",
+     "instructions": "find-your-way.md",
+     "summary": "Explore the Kali desktop, read two flags, and leave a file for the grader.",
+     "minutes": 20,
+     "checks": [
+      {
+       "key": "codename",
+       "kind": "flag",
+       "description": "The release codename lsb_release prints on the Kali VM.",
+       "points": 10,
+       "answer": "kali-rolling",
+       "hint": "Open a terminal on the desktop and run lsb_release -cs."
+      },
+      {
+       "key": "hello-file",
+       "kind": "with: colon",
+       "description": "/tmp/guildhall.txt on the Kali VM holds the word hello.",
+       "points": 10,
+       "required": true,
+       "vm": "{{ range_id }}-desktop",
+       "command": "cat /tmp/guildhall.txt",
+       "output": "!t",
+       "hint": "echo hello > /tmp/guildhall.txt"
+      },
+      {
+       "key": "read-the-flag",
+       "kind": "events",
+       "description": "You read /root/flag.txt on the Kali VM, as the audit log shows.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "source": "auditd",
+       "hint": "Read it with sudo cat /root/flag.txt, then Submit again."
+      }
+     ]
+    }
+   ],
+   "new": "ünï"
+  }
+ },
+ {
+  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\n  - key: new\n    prompt: |-\n      a\n        b\n          c\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: 20\n    checks:\n      - key: codename\n        kind: flag\n        description: \"it's\"\n        points: 10\n        answer: kali-rolling\n        hint: Open a terminal on the desktop and run lsb_release -cs.\n      - key: hello-file\n        kind: state\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: true\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: hello\n        hint: echo hello > /tmp/guildhall.txt\n      - key: read-the-flag\n        kind: events\n        description: You read /root/flag.txt on the Kali VM, as the audit log shows.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        pattern: 'proctitle=.*cat /root/flag\\.txt'\n        hint: Read it with sudo cat /root/flag.txt, then Submit again.\n      - key: root-flag\n        kind: seeded_flag\n        description: \" lead\"\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /root/flag.txt\n        hint: The kali user may use sudo.\n",
+  "says": {
+   "title": "Linux first steps",
+   "description": "Find your way around a Kali desktop and leave a file behind for the grader.",
+   "objectives": [
+    "Find your way around a Kali Linux desktop",
+    "Use sudo to read a root-only file",
+    "Leave a file behind for a grader to check",
+    {
+     "key": "new",
+     "prompt": "a\n  b\n    c",
+     "choices": [
+      {
+       "key": "a",
+       "text": "*x"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "style": "course",
+   "units": [
+    {
+     "page": "intro.md",
+     "title": "Before you start"
+    },
+    {
+     "key": "find-your-way",
+     "title": "Find your way around",
+     "blueprint": "kali-desktop",
+     "instructions": "find-your-way.md",
+     "summary": "Explore the Kali desktop, read two flags, and leave a file for the grader.",
+     "minutes": 20,
+     "checks": [
+      {
+       "key": "codename",
+       "kind": "flag",
+       "description": "it's",
+       "points": 10,
+       "answer": "kali-rolling",
+       "hint": "Open a terminal on the desktop and run lsb_release -cs."
+      },
+      {
+       "key": "hello-file",
+       "kind": "state",
+       "description": "/tmp/guildhall.txt on the Kali VM holds the word hello.",
+       "points": 10,
+       "required": true,
+       "vm": "{{ range_id }}-desktop",
+       "command": "cat /tmp/guildhall.txt",
+       "output": "hello",
+       "hint": "echo hello > /tmp/guildhall.txt"
+      },
+      {
+       "key": "read-the-flag",
+       "kind": "events",
+       "description": "You read /root/flag.txt on the Kali VM, as the audit log shows.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "source": "auditd",
+       "pattern": "proctitle=.*cat /root/flag\\.txt",
+       "hint": "Read it with sudo cat /root/flag.txt, then Submit again."
+      },
+      {
+       "key": "root-flag",
+       "kind": "seeded_flag",
+       "description": " lead",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/root/flag.txt",
+       "hint": "The kali user may use sudo."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: \"{{ range_id }}-x\"\n      title: >-\n        folded\n        text\n      other: [1, 2]\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \"say \\\"hi\\\"\"\n      - key: b\n        text: b\n  - key: new\n    prompt: \"\\n\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\n# tail\nstyle:  course   # keep\nnew: \"!t\"\n",
+  "says": {
+   "units": [
+    {
+     "key": "a"
+    },
+    {
+     "key": "b",
+     "title": "B",
+     "choices": [
+      {
+       "key": "x",
+       "text": "X"
+      },
+      {
+       "key": "y",
+       "text": "Y, or"
+      }
+     ]
+    },
+    {
+     "key": "{{ range_id }}-x",
+     "title": "folded text",
+     "other": [
+      1,
+      2
+     ]
+    },
+    {
+     "key": "new",
+     "prompt": "1_000",
+     "choices": [
+      {
+       "key": "a",
+       "text": "say \"hi\""
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    },
+    {
+     "key": "new",
+     "prompt": "\n",
+     "choices": [
+      {
+       "key": "a",
+       "text": "*x"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "style": "course",
+   "new": "!t"
+  }
+ },
+ {
+  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n    title: \"A\"\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: c\n      title: \"# not a comment\"\n      other:\n        - 2\n        - \"0x1F\"\n# tail\nstyle:  \"end:\"   # keep\nnothing:\n",
+  "says": {
+   "units": [
+    {
+     "key": "a",
+     "title": "A"
+    },
+    {
+     "key": "b",
+     "title": "B",
+     "choices": [
+      {
+       "key": "x",
+       "text": "X"
+      },
+      {
+       "key": "y",
+       "text": "Y, or"
+      }
+     ]
+    },
+    {
+     "key": "c",
+     "title": "# not a comment",
+     "other": [
+      2,
+      "0x1F"
+     ]
+    }
+   ],
+   "style": "end:",
+   "nothing": null
+  }
+ },
+ {
+  "yaml": "list:\n- x: \"x\\n\"\n  y: |\n    q\n\n- x: 2\n- key: new\n  prompt: \"1:30\"\n  choices:\n    - key: a\n      text: \"C:\\\\Users\\\\x\"\n    - key: new\n      prompt: \"null\"\n      choices:\n        - key: a\n          text: \"\\n\"\n        - key: b\n          text: \"{{ range_id }}-x\"\n    - key: b\n      text: b",
+  "says": {
+   "list": [
+    {
+     "x": "x\n",
+     "y": "q\n"
+    },
+    {
+     "x": 2
+    },
+    {
+     "key": "new",
+     "prompt": "1:30",
+     "choices": [
+      {
+       "key": "a",
+       "text": "C:\\Users\\x"
+      },
+      {
+       "key": "new",
+       "prompt": "null",
+       "choices": [
+        {
+         "key": "a",
+         "text": "\n"
+        },
+        {
+         "key": "b",
+         "text": "{{ range_id }}-x"
+        }
+       ]
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "a: \"\\n\"\nlist:\n- x: 1\n  y: |\n    q\n\n- key: new\n  prompt: |-\n    two\n    lines\n  choices:\n    - text: \"tab\\there\"\n  new: \"with: colon\"\n- x: 2",
+  "says": {
+   "a": "\n",
+   "list": [
+    {
+     "x": 1,
+     "y": "q\n"
+    },
+    {
+     "key": "new",
+     "prompt": "two\nlines",
+     "choices": [
+      {
+       "text": "tab\there"
+      }
+     ],
+     "new": "with: colon"
+    },
+    {
+     "x": 2
+    }
+   ]
+  }
+ }
+]

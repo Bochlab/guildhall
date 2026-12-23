@@ -1,0 +1,8 @@
+manifest_version: 1
+id: red-team-ops
+name: "Red team ops"
+description: "A Commando VM attack desktop against a small domain. Objectives come later."
+version: 0.1.0
+tags: [red-team, windows]
+config: range-config.yml
+min_ludus_version: 2.3.11

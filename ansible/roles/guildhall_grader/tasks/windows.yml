@@ -1,0 +1,111 @@
+- name: Make each seeded flag's folder
+  ansible.windows.win_file:
+    path: "{{ item.path | win_dirname }}"
+    state: directory
+  loop: "{{ guildhall_grader_flags }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Write each seeded flag
+  ansible.windows.win_copy:
+    content: "{{ item.value }}\r\n"
+    dest: "{{ item.path }}"
+  loop: "{{ guildhall_grader_flags }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# The grader account: state Checks run their command as it over WinRM, which lets in Administrators.
+- name: Make the grader account
+  ansible.windows.win_user:
+    name: guildhallgrader
+    password: "{{ guildhall_grader_password }}"
+    update_password: always
+    password_never_expires: true
+    groups: [Administrators]
+    groups_action: add
+  when: guildhall_grader_password | length > 0
+  no_log: true
+
+# Events Checks: Sysmon with Guildhall's config, process starts with their command lines in the Security log,
+# and PowerShell script blocks, each only where an events Check reads it.
+- name: Make the Sysmon folder on the Ludus host
+  ansible.builtin.file:
+    path: /opt/ludus/resources/guildhall_grader
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+  when: "'sysmon' in guildhall_grader_events"
+
+# On the host, which reaches the internet in testing mode and for a Range without it; the VM may not.
+- name: Download Sysmon on the Ludus host, checked against the pinned checksum
+  ansible.builtin.get_url:
+    url: "{{ guildhall_grader_sysmon_url }}"
+    dest: "/opt/ludus/resources/guildhall_grader/Sysmon-{{ guildhall_grader_sysmon_sha256[:12] }}.zip"
+    checksum: "sha256:{{ guildhall_grader_sysmon_sha256 }}"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+  when: "'sysmon' in guildhall_grader_events"
+
+- name: Make the Sysmon folder
+  ansible.windows.win_file:
+    path: C:\ProgramData\guildhall\sysmon
+    state: directory
+  when: "'sysmon' in guildhall_grader_events"
+
+- name: Copy Sysmon to the VM
+  ansible.windows.win_copy:
+    src: "/opt/ludus/resources/guildhall_grader/Sysmon-{{ guildhall_grader_sysmon_sha256[:12] }}.zip"
+    dest: C:\ProgramData\guildhall\sysmon\Sysmon.zip
+  when: "'sysmon' in guildhall_grader_events"
+
+- name: Copy Guildhall's Sysmon config
+  ansible.windows.win_copy:
+    src: sysmonconfig.xml
+    dest: C:\ProgramData\guildhall\sysmon\sysmonconfig.xml
+  register: guildhall_grader_sysmon_config
+  when: "'sysmon' in guildhall_grader_events"
+
+- name: Install Sysmon, or load the new config
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Reload)
+      $dir = 'C:\ProgramData\guildhall\sysmon'
+      $cfg = "$dir\sysmonconfig.xml"
+      if (-not (Get-Service Sysmon64 -ErrorAction SilentlyContinue)) {
+        Expand-Archive -Path "$dir\Sysmon.zip" -DestinationPath $dir -Force
+        $out = & "$dir\Sysmon64.exe" -accepteula -i $cfg 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { throw "Sysmon64 -i exited ${LASTEXITCODE}: $out" }
+      } elseif ($Reload -eq 'True') {
+        $out = & "$dir\Sysmon64.exe" -c $cfg 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { throw "Sysmon64 -c exited ${LASTEXITCODE}: $out" }
+      } else {
+        $Ansible.Changed = $false
+      }
+    parameters:
+      Reload: "{{ guildhall_grader_sysmon_config is changed }}"
+  when: "'sysmon' in guildhall_grader_events"
+
+- name: Audit process starts
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = -not ((auditpol /get /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /r | Out-String) -match 'Success')
+      if ($Ansible.Changed) { auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable | Out-Null }
+  when: "'security' in guildhall_grader_events"
+
+- name: Put the command line in each process start
+  ansible.windows.win_regedit:
+    path: HKLM:\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit
+    name: ProcessCreationIncludeCmdLine_Enabled
+    data: 1
+    type: dword
+  when: "'security' in guildhall_grader_events"
+
+- name: Log PowerShell script blocks
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging
+    name: EnableScriptBlockLogging
+    data: 1
+    type: dword
+  when: "'powershell' in guildhall_grader_events"

@@ -1,0 +1,24 @@
+# A sample Course.
+title: "Windows basics"
+description: "Your first hour on a Windows desktop: accounts, the command line, and where things live."
+objectives:
+  - "Get around a Windows 11 desktop"
+  - "List local accounts from the command line"
+  - "Tell built-in accounts from your own"
+style: course
+units:
+  - page: intro.md
+    title: Before you start
+  - key: first-look
+    title: A first look around
+    blueprint: windows-workstation
+    instructions: first-look.md
+    summary: "Open a Command Prompt and find the built-in administrator account."
+    minutes: 15
+    checks:
+      - key: admin-account
+        kind: flag
+        description: "The name of the built-in local administrator account."
+        points: 10
+        answer: "Administrator"
+        hint: "It is the obvious one; net user lists it."

@@ -1,0 +1,9 @@
+# Guildhall's own role (no upstream). Guildhall installs it globally from its own copy and adds it, with the
+# Range's secrets as role_vars, to every VM a Range Unit's Checks name.
+- name: Grade a Linux VM
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_facts['os_family'] != "Windows"
+
+- name: Grade a Windows VM
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_facts['os_family'] == "Windows"

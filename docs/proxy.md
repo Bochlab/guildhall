@@ -1,0 +1,126 @@
+# Behind your own proxy
+
+For Guildhall on Docker. The Helm chart sets up its Ingress itself.
+
+Guildhall serves plain HTTP on port 8080, and [packages of other publishers](packages.md) on 8444, and your proxy does HTTPS. The proxy must:
+
+- pass `Host` unchanged
+- pass WebSockets, which the console uses
+- neither buffer nor cut long answers, as pages follow changes over one that stays open
+
+A health probe asks for `/api/ready` under `GUILDHALL_URL`'s name.
+
+## Set it up
+
+The examples run the proxy in the same Compose project, on a network with a fixed address, and stop publishing Guildhall's own ports, so nobody can go around the proxy. Each is a whole `compose.override.yaml`, which Compose reads beside `compose.yaml`. In `.env`:
+
+```bash
+GUILDHALL_URL=https://guildhall.example.com
+GUILDHALL_TRUSTED_PROXIES=172.30.0.10
+GUILDHALL_TLS_CERT=
+GUILDHALL_TLS_KEY=
+```
+
+Then run `docker compose down` once, as the network changes, and `docker compose up -d --wait`. Traefik 3.7 and Caddy 2.11 were tested this way.
+
+Guildhall takes a client's address, by which it limits failed logins, from `X-Forwarded-For` only when the connection comes from `GUILDHALL_TRUSTED_PROXIES`. It reads no other `X-Forwarded-*` header.
+
+**A proxy on the host itself** reaches Guildhall as the network's gateway. Keep the `networks` block, trust `172.30.0.1`, and publish the ports on loopback only: `ports: !override ["127.0.0.1:8080:8080", "127.0.0.1:18444:8444"]`.
+
+### Traefik
+
+```yaml
+# compose.override.yaml
+services:
+  guildhall:
+    ports: !reset []
+  traefik:
+    image: traefik:v3.7
+    restart: unless-stopped
+    command:
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.publisher.address=:8444
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --providers.file.filename=/etc/traefik/guildhall.yml
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=admin@example.com
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+    ports: ["80:80", "443:443", "8444:8444"]
+    volumes:
+      - ./traefik.yml:/etc/traefik/guildhall.yml:ro
+      - acme:/acme
+    networks:
+      default: { ipv4_address: 172.30.0.10 }
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.0.0/24 }] }
+volumes:
+  acme:
+```
+
+```yaml
+# traefik.yml
+http:
+  routers:
+    guildhall:
+      rule: Host(`guildhall.example.com`)
+      entryPoints: [websecure]
+      service: guildhall
+      tls: { certResolver: le }
+    publisher:
+      rule: Host(`guildhall.example.com`)
+      entryPoints: [publisher]
+      service: publisher
+      tls: { certResolver: le }
+  services:
+    guildhall:
+      loadBalancer:
+        servers: [{ url: http://guildhall:8080 }]
+    publisher:
+      loadBalancer:
+        servers: [{ url: http://guildhall:8444 }]
+```
+
+Traefik passes WebSockets and streams by default, and replaces any `X-Forwarded-For` a client sends.
+
+### Caddy
+
+```yaml
+# compose.override.yaml
+services:
+  guildhall:
+    ports: !reset []
+  caddy:
+    image: caddy:2.11
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp", "8444:8444"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      default: { ipv4_address: 172.30.0.10 }
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.0.0/24 }] }
+volumes:
+  caddy:
+```
+
+```
+# Caddyfile
+guildhall.example.com {
+	reverse_proxy guildhall:8080
+}
+guildhall.example.com:8444 {
+	reverse_proxy guildhall:8444
+}
+```
+
+Caddy gets the certificate itself, passes WebSockets and streams by default, and replaces any `X-Forwarded-For` a client sends.
+
+### Envoy and others
+
+Envoy needs three settings beside the usual ones, on both listeners: `upgrade_configs: [{ upgrade_type: websocket }]`, `timeout: 0s` on the route, as its default cuts an answer after 15 seconds, and `use_remote_address: true`. For any other proxy, see what it must do above.

@@ -1,0 +1,8 @@
+manifest_version: 1
+id: windows-workstation
+name: "Windows workstation"
+description: "One Windows 11 desktop of your own, in the browser. A clean machine to learn Windows on."
+version: 0.1.0
+tags: [windows, desktop]
+config: range-config.yml
+min_ludus_version: 2.3.11

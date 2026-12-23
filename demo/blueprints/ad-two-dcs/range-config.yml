@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# Guildhall sample: plain VMs, with no vulnerabilities.
+
+ludus:
+  - vm_name: "{{ range_id }}-dc01"
+    hostname: "{{ range_id }}-DC01"
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 11
+    ram_gb: 6
+    cpus: 2
+    windows:
+      sysprep: false
+    domain:
+      fqdn: demo.lab
+      role: primary-dc
+  - vm_name: "{{ range_id }}-dc02"
+    hostname: "{{ range_id }}-DC02"
+    template: win2019-server-x64-template # not a clone of dc01: its own SID, with no sysprep
+    vlan: 10
+    ip_last_octet: 12
+    ram_gb: 6
+    cpus: 2
+    windows:
+      sysprep: false
+    domain:
+      fqdn: demo.lab
+      role: alt-dc
+  - vm_name: "{{ range_id }}-ws01"
+    hostname: "{{ range_id }}-WS01"
+    template: win11-22h2-x64-enterprise-template
+    vlan: 10
+    ip_last_octet: 21
+    ram_gb: 8
+    cpus: 2
+    windows:
+      sysprep: false # gpupdate can fail on clock skew after a DST change: see docs/troubleshooting.md
+    domain:
+      fqdn: demo.lab
+      role: member
+  - vm_name: "{{ range_id }}-kali"
+    hostname: "{{ range_id }}-kali"
+    template: kali-x64-desktop-template
+    vlan: 99
+    ip_last_octet: 1
+    ram_gb: 8
+    cpus: 4
+    linux: true
+    roles:
+      - guildhall_xrdp
+
+network:
+  inter_vlan_default: REJECT
+  rules:
+    - name: Kali reaches the domain
+      vlan_src: 99
+      vlan_dst: 10
+      protocol: all
+      ports: all
+      action: ACCEPT

@@ -1,0 +1,76 @@
+name: Release
+# Publishes a version: the image for both processors, the archives, the chart and the Compose files. It runs only when a
+# version tag is pushed.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # the GitHub release
+  packages: write
+  checks: read # that CI passed
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      IMAGE: ghcr.io/bochlab/guildhall
+      # While the repository is private, releases are for its members: the anonymous-download checks only warn.
+      PRIVATE: ${{ github.event.repository.private }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # with the pull request's last commit
+      # CI runs on a pull request's last commit. The tag is on its merge, which holds the same files.
+      - name: CI passed on these files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for commit in HEAD $(git rev-parse --verify --quiet HEAD^2); do
+            git diff --quiet HEAD "$commit" || continue
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse "$commit")/check-runs?check_name=test" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length')
+            [ "$passed" = 0 ] || exit 0
+          done
+          echo "::error::the check 'test' has not passed on the files of $TAG. Run it (gh workflow run ci.yml --ref $TAG), then rerun this job."; exit 1
+      # An install takes these files at this tag, so they must name the image this run publishes.
+      - name: The files name this version
+        run: |
+          grep -qx "    image: ghcr.io/bochlab/guildhall:$TAG" compose.yaml &&
+            grep -qx "version: ${TAG#v}" charts/guildhall/Chart.yaml &&
+            grep -qx "appVersion: $TAG" charts/guildhall/Chart.yaml ||
+            { echo "compose.yaml and charts/guildhall/Chart.yaml do not both name $TAG"; exit 1; }
+      - run: docker buildx create --use # the runner's own builds for one processor at a time
+      - name: Make the files
+        run: scripts/package.sh "$TAG" dist
+      - name: Log in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push the image
+        run: |
+          tags=(--tag "$IMAGE:$TAG")
+          # A tag with a hyphen is a prerelease and does not move latest; latest is the last full release pushed, not the highest.
+          case "$TAG" in *-*) ;; *) tags+=(--tag "$IMAGE:latest") ;; esac
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" "${tags[@]}" --push .
+      # An install pulls without logging in. GitHub makes a new package private: make it public once in its settings, then
+      # rerun this job. Checked before the release, so that never points at an image no one can pull.
+      - name: Anyone can pull the image
+        run: |
+          docker logout ghcr.io
+          docker manifest inspect "$IMAGE:$TAG" >/dev/null && exit
+          [ "$PRIVATE" = true ] && { echo "::warning::$IMAGE:$TAG needs a login to pull while the repository is private."; exit; }
+          echo "::error::$IMAGE:$TAG cannot be pulled without a login. Make the package public (Package settings, Change visibility), then rerun this job."; exit 1
+      - name: Publish the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$TAG" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes $pre
+          gh release upload "$TAG" dist/* --clobber
+      - name: Anyone can download the files
+        run: |
+          curl -fsSL -o /dev/null "https://github.com/Bochlab/guildhall/releases/download/$TAG/checksums.txt" && exit
+          [ "$PRIVATE" = true ] && { echo "::warning::the files need a login while the repository is private."; exit; }
+          echo "::error::the files cannot be downloaded without a login. Make the repository public, then rerun this job."; exit 1

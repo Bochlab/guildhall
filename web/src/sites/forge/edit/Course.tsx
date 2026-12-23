@@ -1,0 +1,330 @@
+import { useQuery } from "@tanstack/react-query"
+import { Plus, Trash2 } from "lucide-react"
+import { Fragment, startTransition, useContext, useState } from "react"
+import { Link } from "react-router"
+import { api } from "@/api/client"
+import type { Blueprint, Forge, ProjectDetail } from "@/api/types"
+import { Button, Label, Note } from "@/components/ui"
+import { KIND_WORD, plural } from "@/lib/course"
+import { fileUrl, projectPath } from "@/lib/forge"
+import { FormField } from "@/shared/Form"
+import { FormWindow } from "@/components/Window"
+import { Panel } from "../Panel"
+import { designOf, shortName } from "./Design"
+import { CheckField, Editing, ItemActions, keyFrom, Lines, More, nextKey, NumberField, SelectField, Small, takenIn, TextField, Undo, useIds, useRemove, type Yaml } from "./fields"
+import { MarkdownEditor } from "./Markdown"
+import { Banner } from "./upload"
+import { rootOf, useText } from "./work"
+import { addItem, BY_HAND, lineAt, moveItem, type Path, setAt, type Value } from "./yaml"
+
+// The forms of a Course: its settings, and a unit of each kind.
+
+const rows = (v: unknown) => (Array.isArray(v) ? v as unknown[] : [])
+const str = (v: unknown, k: string) => { const x = v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined; return typeof x === "string" ? x : "" }
+const keysOf = (v: unknown) => rows(v).map((x) => str(x, "key"))
+
+/** What a unit is. One without a kind is a page or a Range Unit, as course.yml began. */
+export const unitKind = (u: unknown) => str(u, "kind") || (str(u, "page") ? "page" : "range")
+
+/** An item's key, which stays once a release had it. */
+function KeyField({ y, at, within = "" }: { y: Yaml; at: Path; within?: string }) {
+  const { w } = useContext(Editing)
+  // The key it had when it was saved: a new one is not in a release because someone types a name that is.
+  const [first] = useState(String(y.get(at) ?? ""))
+  const fixed = w.d.released.includes(within + first) && first === String(y.get(at) ?? "")
+  return <TextField y={y} at={at} label="Key" mono readOnly={fixed} hint={fixed ? "It was in a release. People's results are kept by it, so it stays."
+    : "Names it for good in people's results. You can change it until the first release has it."} />
+}
+
+export function CourseSettings({ y }: { y: Yaml }) {
+  const { w } = useContext(Editing)
+  const banner = rootOf(w.d) + "banner.png"
+  return (
+    <Panel id="item-title" title="Course settings" className="max-w-3xl">
+      <TextField y={y} at={["title"]} label="Title" max={200} className="mt-0!" />
+      <TextField y={y} at={["description"]} label="Description" rows={3} hint="What the Course teaches. Learners read it before they start." />
+      <SelectField y={y} at={["style"]} label="What it is" none={y.get(["style"]) ? undefined : "Course"} options={[["course", "Course"], ["ctf", "CTF: points and a scoreboard"], ["exam", "Exam: a limited number of Submits"]]}
+        hint="A CTF and an Exam count only what Range Units grade." />
+      <Lines y={y} at={["objectives"]} label="Objective" add="Add an objective" max={12} hint="Optional: what a learner can do afterwards, one line each." />
+      <Banner w={w} path={banner} url={w.d.files.some((f) => f.path === banner) ? fileUrl(w.d.project.id, w.d.project.revision, banner) : undefined} />
+    </Panel>
+  )
+}
+
+const KINDS: [string, string][] = [
+  ["page", "Page: something to read"],
+  ["knowledge_check", "Knowledge check: questions with feedback, not scored"],
+  ["quiz", "Quiz: questions with a score to pass"],
+  ["range", "Range Unit: work on a Range that Guildhall grades"],
+]
+
+const question = (n = 1, taken: string[] = []): Value => ({ key: nextKey("q", n, taken), prompt: "", choices: [{ key: "a", text: "" }, { key: "b", text: "" }] })
+
+/** A new unit, after the one that is open. Its key and its file are named after its title. */
+export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose: () => void }) {
+  const { w, go } = useContext(Editing)
+  const add = ({ kind, title }: Record<string, string>) => startTransition(() => { // with its address, at once
+    const root = rootOf(w.d), n = rows(y.get(["units"])).length
+    const key = keyFrom(title, takenIn(w, "", keysOf(y.get(["units"]))), "unit")
+    const file = keyFrom(key, [...w.d.files.map((f) => f.path), ...Object.keys(w.drafts)].map((p) => p.slice(root.length).replace(/\.md$/, ""))) + ".md"
+    const unit = { page: { page: file }, knowledge_check: { questions: [question()] }, quiz: { pass_mark: 0.8, questions: [question()] }, range: { blueprint: "", instructions: file, checks: [] } }[kind]
+    const done = y.run((s) => {
+      const out = addItem(s, ["units"], { kind, key, title: title.trim(), ...unit })
+      return after + 1 < n ? moveItem(out, ["units"], n, after + 1) : out
+    }, ["units"])
+    if (done && (kind === "page" || kind === "range")) w.set(root + file, kind === "page" ? "Write this page here.\n" : "Say what to do on the Range, step by step.\n")
+    onClose()
+    if (done) go({ at: "units/" + Math.min(n, after + 1) })
+  })
+  return (
+    <FormWindow title="Add a unit" line="It comes after the unit that is open. You can move it." action="Add it" error={null} onCancel={onClose} onSubmit={add}>
+      <Label htmlFor="kind" className="mt-3.5 mb-1.5 text-small font-semibold">What it is</Label>
+      <select id="kind" name="kind" className="input">{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <FormField name="title" label="Title" autoComplete="off" hint="What learners see in the outline." />
+    </FormWindow>
+  )
+}
+
+const RULES: Record<string, [string, string][]> = {
+  page: [["Completed", "They mark it as read"], ["NotApplicable", "Nothing: it is there to read"]],
+  knowledge_check: [["Completed", "They answer every question"], ["NotApplicable", "Nothing: it is practice"]],
+  quiz: [["CompletedAndPassed", "They submit it and pass"], ["Passed", "They pass"], ["Completed", "They submit it"], ["CompletedOrPassed", "They submit it, or pass"], ["NotApplicable", "Nothing: it is practice"]],
+}
+
+/** The facts of a unit's settings in one line, for when they are folded away. */
+function settingsLine(kind: string, u: unknown) {
+  const v = u && typeof u === "object" ? u as Record<string, unknown> : {}
+  const rule = RULES[kind]?.find(([k]) => k === v.move_on) ?? RULES[kind]?.[0]
+  return [
+    (kind === "quiz" || kind === "range") && Math.round(Number(v.pass_mark ?? 1) * 100) + "% to pass",
+    kind === "range" && !!v.minutes && "about " + plural(Number(v.minutes), "minute"),
+    rule && (rule[0] === "NotApplicable" ? "nothing to complete" : "done when t" + rule[1].slice(1)),
+  ].filter(Boolean).join(", ")
+}
+// What is under a unit's settings: a problem in one of them opens them.
+const SETTINGS = ["title", "key", "summary", "minutes", "pass_mark", "submits", "move_on"]
+
+export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
+  const { w, go } = useContext(Editing)
+  const at: Path = ["units", i]
+  const u = y.get(at)
+  const kind = unitKind(u), title = str(u, "title"), root = rootOf(w.d)
+  const written = u === BY_HAND, old = !str(u, "kind") && kind === "page"
+  const file = str(u, kind === "page" ? "page" : "instructions")
+  const problem = w.drafts[y.file] || w.drafts[root + file] ? undefined : w.d.problems.find((p) => p.field === "units/" + i || p.field?.startsWith("units/" + i + "/"))
+  // Its page goes with it, unless another unit shows it.
+  const page = useText(w, root + file)
+  const own = typeof page.text === "string" && !rows(y.get(["units"])).some((o, k) => k !== i && (str(o, "page") === file || str(o, "instructions") === file))
+  const media = rows(y.get([...at, "media"])).length
+  const [open] = useState(!written && (!title.trim() || SETTINGS.includes(problem?.field?.split("/")[2] ?? "")))
+  const beside = !w.linked && !written && !!file
+  return (
+    <div className="@container min-w-0">
+      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(5,auto)_1fr]" : "")}>
+        {problem && <Note tone="bad"><p className="[overflow-wrap:anywhere]">{problem.message}</p>{problem.field?.split("/")[2] && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: problem.field })}>Go to it</Button>}</Note>}
+        {written ? <Note tone="info">This unit is written by hand, with YAML that no form shows. <button type="button" className="font-semibold underline" onClick={() => go({ file: y.file })}>Change it in the file</button>.</Note>
+          : kind === "page" ? <>
+            <MarkdownEditor key={file} w={w} path={root + file} title={title} heading="What the learner reads" label="Page" />
+            {media > 0 && <Note tone="info"><p>It also plays {plural(media, "recording")}, which {media > 1 ? "are" : "is"} set in the file.</p><Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ file: y.file, line: lineAt(y.text!, [...at, "media"]) })}>Open the file</Button></Note>}
+          </> : kind === "range" ? <>
+            <RangeDesign y={y} at={[...at, "blueprint"]} />
+            {file ? <MarkdownEditor key={file} w={w} path={root + file} title={title} heading="Instructions, as the learner reads them" label="Instructions" />
+              : <Panel id="text-title" title="Instructions"><Button variant="normal" size="sm" onClick={() => { const f = (str(u, "key") || "unit") + ".md"; if (y.set([...at, "instructions"], f) && !w.d.files.some((x) => x.path === root + f)) w.set(root + f, "") }}>Write instructions</Button></Panel>}
+            <Checks y={y} at={at} />
+          </> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
+        <section className="panel" aria-labelledby="item-title">
+          <details open={open}>
+            <summary><h2 id="item-title" className="section-title inline">{(KIND_WORD[kind] ?? "Unit") + " settings"}</h2>{!written && <span className="ml-2 text-small text-muted">{settingsLine(kind, u)}</span>}</summary>
+            {!written && <div className={beside ? "" : "grid gap-x-4 sm:grid-cols-2"}>
+              <TextField y={y} at={[...at, "title"]} label="Title" max={200} />
+              {kind === "range" && <RangeSettings y={y} at={at} />}
+              {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}
+              {!old && RULES[kind] && <SelectField y={y} at={[...at, "move_on"]} label="It is done when" options={RULES[kind].slice(1)} none={RULES[kind][0][1]} />}
+              {!old && <KeyField y={y} at={[...at, "key"]} />}
+            </div>}
+            {!w.linked && <ItemActions y={y} list={["units"]} i={i} n={n} what="unit" go={go} also={own ? { files: () => [[root + file, page.text!, null]] } : undefined} />}
+          </details>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+const BOX = "min-w-0 rounded-md border border-line bg-control p-3"
+
+function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; within: string }) {
+  const { w, focus } = useContext(Editing)
+  const all = rows(y.get(at)), ids = useIds(keysOf(all))
+  return (
+    <Panel id="questions-title" title="Questions">
+      <p className="mb-3 text-small text-muted">{quiz ? "Each has one right answer: mark it. Learners see their score, never which answer was right." : "Each has one right answer: mark it. Learners read the feedback of the answer they pick, and nothing is scored."}</p>
+      <ol className="grid gap-4" aria-label="Questions">
+        {all.map((q, i) => (
+          <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
+          <li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>
+            {q === BY_HAND ? <p className="text-small">Question {i + 1} is written by hand: change it in the file.</p> : <OneQuestion y={y} at={[...at, i]} i={i} n={all.length} list={at} quiz={quiz} within={within + str(q, "key") + "/"} />}
+          </li></Fragment>
+        ))}
+        <Undo y={y} list={at} i={all.length} as="li" />
+      </ol>
+      {!w.linked && all.length < 100 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, question(all.length + 1, takenIn(w, within, keysOf(all)))), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a question</Button>}
+    </Panel>
+  )
+}
+
+function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i: number; n: number; list: Path; quiz: boolean; within: string }) {
+  const { w, focus } = useContext(Editing)
+  const inner = [...at, "choices"], choices = rows(y.get(inner)), answer = str(y.get(at), "answer")
+  const name = "question " + (i + 1), ids = useIds(keysOf(choices))
+  const remove = useRemove(y)
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">Question {i + 1}</legend>
+      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
+      <TextField y={y} at={[...at, "prompt"]} label="Question" rows={2} max={2000} className="mt-2!" />
+      <div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
+        {choices.map((c, k) => (
+          <Fragment key={ids[k]}><Undo y={y} list={inner} i={k} />
+          <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="min-w-0 border-t border-line pt-2">
+            <div className="flex items-center gap-2">
+              <label className="flex min-w-0 flex-1 items-center gap-2 text-small"><input type="radio" name={at.join("/")} className="size-4" checked={!!answer && str(c, "key") === answer} onChange={() => y.set([...at, "answer"], str(c, "key"))} /> Answer {k + 1} is right</label>
+              <Button type="button" variant="plain" size="icon-sm" aria-label={"Remove answer " + (k + 1) + " of " + name} disabled={choices.length <= 2} onClick={() => remove(inner, k, "answer " + (k + 1) + " of " + name, answer && str(c, "key") === answer ? { edit: (s) => setAt(s, [...at, "answer"], undefined), and: "its mark as the right one" } : {})}><Trash2 aria-hidden /></Button>
+            </div>
+            <div className="grid min-w-0 gap-x-3 gap-y-2 sm:grid-cols-2">
+              <TextField y={y} at={[...inner, k, "text"]} label={"Answer " + (k + 1)} max={200} className="mt-1!" />
+              <TextField y={y} at={[...inner, k, "feedback"]} label={<>Feedback{quiz && " (optional)"}<span className="sr-only"> to answer {k + 1}</span></>} rows={2} max={2000} optional className="mt-1!" />
+            </div>
+          </div></Fragment>
+        ))}
+        <Undo y={y} list={inner} i={choices.length} />
+      </div>
+      {!choices.some((c) => c === BY_HAND || (answer && str(c, "key") === answer)) && <p className="mt-2.5 text-small text-gold">No answer is marked as right yet.</p>}
+      <div className="mt-2.5 flex flex-wrap items-end gap-3">
+        {!w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+          const taken = takenIn(w, within, [...keysOf(choices), answer]), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("a", 2, taken)
+          if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, choices.length].join("/"))
+        }}><Plus aria-hidden /> Add an answer</Button>}
+        {quiz && <NumberField y={y} at={[...at, "weight"]} label="Counts" min={1} max={100} placeholder="1" className="mt-0! w-20" />}
+      </div>
+    </fieldset>
+  )
+}
+
+/** The Range designs a Range Unit may run on: the published ones, and those still being made. */
+function useDesigns() {
+  const live = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
+  const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<Forge>("/api/forge") })
+  const approved = (live.data ?? []).filter((b) => b.status === "approved")
+  return { approved, drafts: (forge.data?.projects ?? []).filter((p) => p.kind === "design" && !approved.some((b) => b.slug === p.slug)) }
+}
+
+/** The VMs a Check of this Range Unit may name, of the published Range design or of the newest draft of one that is not. */
+function useVMs(slug: string) {
+  const { approved, drafts } = useDesigns()
+  const b = approved.find((b) => b.slug === slug), draft = drafts.find((p) => p.slug === slug)
+  const q = useQuery({
+    queryKey: ["forge", "vms", draft?.id, draft?.revision], enabled: !!draft && !b,
+    queryFn: async () => designOf(await api<ProjectDetail>("/api/forge/projects/" + draft!.id)),
+  })
+  return (b?.vms ?? q.data ?? []).filter((v) => !v.router)
+}
+
+/** What a Range Unit runs on comes first: its Checks name the VMs of it. */
+function RangeDesign({ y, at }: { y: Yaml; at: Path }) {
+  const { w } = useContext(Editing)
+  const { approved, drafts } = useDesigns()
+  const draft = drafts.find((p) => p.slug === y.get(at))
+  return (
+    <Panel id="design-title" title="Range">
+      <SelectField y={y} at={at} label="Range design" className="mt-0!" options={[...approved.map((b): [string, string] => [b.slug, b.name]), ...drafts.map((p): [string, string] => [p.slug, p.title + " (not published yet)"])]} hint="The VMs that a learner gets, and that the Checks look at." />
+      {draft && <Note tone="info" className="mt-2">Two approvals are needed: <Link to={projectPath(draft.id)} className="font-semibold underline">{draft.title}</Link> first, then this Course. Until the Range design is published, this Course cannot go to review.</Note>}
+      {!w.linked && !approved.length && !drafts.length && <p className="mt-2 text-small text-muted">There is no Range design yet: make one under <Link to="/forge/ranges" className="font-semibold underline">Ranges</Link>.</p>}
+    </Panel>
+  )
+}
+
+function RangeSettings({ y, at }: { y: Yaml; at: Path }) {
+  return (
+    <>
+      <TextField y={y} at={[...at, "summary"]} label="Summary" rows={2} max={200} optional hint="One line on what the learner does, shown before launch." />
+      <NumberField y={y} at={[...at, "minutes"]} label="Minutes it takes" min={0} max={1440} />
+      <NumberField y={y} at={[...at, "pass_mark"]} label="Points to pass, in percent" min={1} max={100} of={0.01} placeholder="100" />
+      {(y.get(["style"]) === "exam" || y.get([...at, "submits"]) !== undefined) && <NumberField y={y} at={[...at, "submits"]} label="Submits they have" min={1} max={100} placeholder="1" />}
+    </>
+  )
+}
+
+const CHECKS: Record<string, [string, string]> = {
+  flag: ["The learner types an answer", "It passes when what they type is the answer."],
+  seeded_flag: ["The learner finds a secret on a VM", "Guildhall writes a new secret into the file on each Range, and the learner types it."],
+  state: ["A command on a VM shows it", "Guildhall runs the command. It passes when the output is the one below, or without one when the command succeeds."],
+  events: ["A VM's log shows it", "Guildhall searches the log from the launch on. It passes when an entry matches."],
+}
+// What each kind has of its own: the others go when the kind changes.
+const OWN: Record<string, string[]> = { flag: ["answer"], seeded_flag: ["vm", "path"], state: ["vm", "command", "output"], events: ["vm", "source", "event_id", "pattern"] }
+
+function Checks({ y, at: unit }: { y: Yaml; at: Path }) {
+  const { w, focus } = useContext(Editing)
+  const at = [...unit, "checks"], all = rows(y.get(at)), ids = useIds(keysOf(all))
+  const vms = useVMs(String(y.get([...unit, "blueprint"]) ?? ""))
+  const key = String(y.get([...unit, "key"]) ?? "")
+  return (
+    <Panel id="checks-title" title="Checks">
+      <p className="mb-3 text-small text-muted">What Guildhall grades when the learner submits. A Check has to fail on the untouched Range, or it proves nothing: a test run tells.</p>
+      <ol className="grid gap-4" aria-label="Checks">
+        {all.map((c, i) => <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" /><li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>{c === BY_HAND ? <p className="text-small">Check {i + 1} is written by hand: change it in the file.</p> : <OneCheck y={y} at={[...at, i]} i={i} n={all.length} list={at} vms={vms} within={key + "/"} />}</li></Fragment>)}
+        <Undo y={y} list={at} i={all.length} as="li" />
+      </ol>
+      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("check-", all.length + 1, takenIn(w, key + "/", keysOf(all))), kind: "flag", description: "", points: 10, answer: "" }), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a Check</Button>}
+    </Panel>
+  )
+}
+
+function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: number; n: number; list: Path; vms: { name: string; template: string; windows?: boolean }[]; within: string }) {
+  const kind = String(y.get([...at, "kind"]) ?? "")
+  const vm = vms.find((v) => v.name === y.get([...at, "vm"]))
+  const id = [...at, "kind"].join("/")
+  const change = (to: string) => y.run((s) => {
+    s = setAt(s, [...at, "kind"], to)
+    for (const f of OWN[kind] ?? []) if (!OWN[to].includes(f) && y.get([...at, f]) !== undefined) s = setAt(s, [...at, f], undefined)
+    for (const f of OWN[to]) if (y.get([...at, f]) === undefined && f !== "output" && f !== "event_id") s = setAt(s, [...at, f], f === "vm" && vms.length === 1 ? vms[0].name : "")
+    return s
+  }, at)
+  const sources: [string, string][] = vm?.windows ? [["sysmon", "Sysmon"], ["security", "Security"], ["powershell", "PowerShell"]] : [["auditd", "auditd"], ["journal", "journal"]]
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">Check {i + 1}</legend>
+      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Check {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={"Check " + (i + 1)} /></div>
+        <div className="mt-2">
+          <Label htmlFor={id} className="mb-1.5 text-small font-semibold">How it is graded</Label>
+          <select id={id} className="input" value={kind} aria-describedby={id + "-hint"} onChange={(e) => change(e.target.value)}>
+            {!CHECKS[kind] && <option value={kind}>{kind || "Choose"}</option>}
+            {Object.entries(CHECKS).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <p id={id + "-hint"} className="mt-1 text-small text-muted">{CHECKS[kind]?.[1]}</p>
+        </div>
+      <TextField y={y} at={[...at, "description"]} label="What the learner has to do" rows={2} hint="The learner reads it." />
+      {OWN[kind]?.includes("vm") && <SelectField y={y} at={[...at, "vm"]} label="VM" options={vms.map((v) => [v.name, shortName(v.name) + ", " + v.template])} bad={vms.length && !vm && y.get([...at, "vm"]) ? "The Range design has no VM of this name." : undefined} hint={vms.length ? undefined : "Choose the Range design first: its VMs are offered here."} />}
+      {kind === "flag" && <TextField y={y} at={[...at, "answer"]} label="Right answer" mono />}
+      {kind === "seeded_flag" && <TextField y={y} at={[...at, "path"]} label="File that holds the secret" mono hint={vm?.windows ? "A whole path, such as C:\\flag.txt." : "A whole path, such as /root/flag.txt."} />}
+      {kind === "state" && <>
+        <TextField y={y} at={[...at, "command"]} label="Command" rows={2} mono hint={vm?.windows ? "Guildhall runs it in PowerShell." : "Guildhall runs it over SSH: put sudo before what needs root."} />
+        <TextField y={y} at={[...at, "output"]} label="Output (optional)" rows={2} mono optional hint="What the command has to print, spaces at the ends left out." />
+      </>}
+      {kind === "events" && <>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <SelectField y={y} at={[...at, "source"]} label="Log" options={sources} />
+          {(vm?.windows || y.get([...at, "event_id"]) !== undefined) && <NumberField y={y} at={[...at, "event_id"]} label="Event ID (optional)" min={1} max={65535} />}
+        </div>
+        <TextField y={y} at={[...at, "pattern"]} label="Pattern" mono max={1000} hint="A regular expression that an entry has to match." />
+      </>}
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        <NumberField y={y} at={[...at, "points"]} label="Points" min={1} />
+        {((kind !== "flag" && kind !== "seeded_flag") || y.get([...at, "expect"]) !== undefined) && <SelectField y={y} at={[...at, "expect"]} label="It passes when" none="It matches" options={[["no_match", "It does not match: this must not happen"]]} />}
+      </div>
+      <TextField y={y} at={[...at, "hint"]} label="Hint (optional)" rows={2} optional hint="Shown after the Check failed." />
+      <CheckField y={y} at={[...at, "required"]} label="Required to pass, whatever the score is" />
+      <More><KeyField y={y} at={[...at, "key"]} within={within} /></More>
+    </fieldset>
+  )
+}

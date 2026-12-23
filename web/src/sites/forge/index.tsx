@@ -1,0 +1,40 @@
+import { Hammer, Library as Books, Network, Send } from "lucide-react"
+import type { Me } from "@/api/types"
+import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
+import { Home } from "./Home"
+
+const Projects = onOpen(() => import("./Projects"), "Projects")
+const Ranges = onOpen(() => import("./Projects"), "Ranges")
+const Project = onOpen(() => import("./Project"), "ForgeProject")
+const Preview = onOpen(() => import("./Preview"), "PreviewPage")
+const PreviewPlay = onOpen(() => import("./Preview"), "PreviewActivity")
+const Courses = onOpen(() => import("./Library"), "Courses")
+const CoursePage = onOpen(() => import("./Library"), "CoursePage")
+const Designs = onOpen(() => import("./Library"), "Designs")
+const Design = onOpen(() => import("./Library"), "Design")
+const Releases = onOpen(() => import("./Releases"), "Releases")
+
+const MENU: MenuEntry[] = [
+  { path: "/forge/projects", label: "Projects", icon: Hammer, also: ["/forge/preview"] },
+  { path: "/forge/ranges", label: "Ranges", icon: Network },
+  { path: "/forge/library/courses", label: "Library", icon: Books, tabs: [{ path: "/forge/library/courses", label: "Courses" }, { path: "/forge/library/designs", label: "Range designs" }] },
+  { path: "/forge/releases", label: "Releases", icon: Send, count: true },
+]
+
+const PAGES: SitePage[] = [
+  { path: "/forge", title: "Forge", Page: Home },
+  { path: "/forge/projects", title: "Projects", Page: Projects, wide: true },
+  { path: "/forge/projects/:id", title: "Project", Page: Project, wide: true },
+  { path: "/forge/preview/:id", title: "Preview", Page: Preview },
+  { path: "/forge/preview/:id/:unit", title: "Preview activity", Page: PreviewPlay },
+  { path: "/forge/ranges", title: "Ranges", Page: Ranges, wide: true },
+  { path: "/forge/library/courses", title: "Courses", Page: Courses, wide: true },
+  { path: "/forge/library/courses/:slug", title: "Course", Page: CoursePage },
+  { path: "/forge/library/designs", title: "Range designs", Page: Designs, wide: true },
+  { path: "/forge/library/designs/:slug", title: "Range design", Page: Design },
+  { path: "/forge/releases", title: "Releases", Page: Releases, wide: true },
+]
+
+export default function ForgeSite({ me }: { me: Me }) {
+  return <SiteRoutes me={me} site="forge" menu={MENU} pages={PAGES} />
+}

@@ -1,0 +1,130 @@
+import AxeBuilder from "@axe-core/playwright"
+import { expect, type Page } from "@playwright/test"
+
+/** Runs axe's WCAG 2 A and AA rules, contrast and labels among them, on the page as it is now. */
+async function checkAxe(page: Page, where: string, themes?: string[]) {
+  // axe cannot measure text over a gradient or a picture. Paint each with a flat color of its own: the lightest a dark theme
+  // has there. src/look.test.ts holds every color of the gradients.
+  const style = await page.addStyleTag({ content: `
+    *, *::before, *::after { transition: none !important }
+    body { background: var(--bg) !important }
+    .panel, .rows, .bp, .gate-art::after { background: var(--panel) !important }
+    .way.main, .nav a[aria-current], .sites a[aria-current] { background: var(--active) !important }
+    .btn.primary { background: var(--primary) !important }` })
+  const list = (vs: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"]) => vs.map((v) => `${v.id}: ${v.help}\n  ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any.map((c) => c.message).join("; ")}`).join("\n  ")}`)
+  const own = await page.evaluate(() => document.documentElement.dataset.theme!)
+  for (const theme of themes ?? [own]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
+    if (process.env.AXE_INCOMPLETE) console.log(where, theme, list(r.incomplete).join("\n"))
+    expect.soft(list(r.violations), `${where}, ${theme}`).toEqual([])
+  }
+  await page.evaluate((t) => { document.documentElement.dataset.theme = t }, own)
+  await style.evaluate((e) => e.remove())
+}
+
+const WIDTHS = { phone: 390, tablet: 768, desktop: 1280 }
+
+/** Runs every check at phone, tablet, and desktop widths. */
+export async function checkAll(page: Page, where: string) {
+  const size = page.viewportSize()!
+  for (const [name, width] of Object.entries(WIDTHS)) {
+    await page.setViewportSize({ width, height: 800 })
+    // A drawer or dialog fades in; measured mid-way its text is dimmer than it ends up.
+    // At most a few seconds: an animation left paused, as one can be after the forced-colors pass, never finishes.
+    await page.evaluate(() => Promise.race([
+      Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]))
+    await checkLayout(page, `${where} on a ${name}`)
+    await checkAxe(page, `${where} on a ${name}`, name === "tablet" ? undefined : ["guildhall", "light", "dark"])
+    await checkKeyboard(page, `${where} on a ${name}`)
+  }
+  // WCAG reflow: at 400% zoom of a 1280 screen, 320 CSS pixels, nothing scrolls sideways.
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${where} at 320 px: wider than the screen`).toBeLessThanOrEqual(0)
+  // High contrast (forced colors) drops box shadows, so a focus ring drawn with one alone disappears.
+  await page.setViewportSize({ width: WIDTHS.desktop, height: 800 })
+  await page.emulateMedia({ forcedColors: "active" })
+  await checkKeyboard(page, `${where} in forced colors`)
+  await page.emulateMedia({ forcedColors: "none" })
+  await page.setViewportSize(size)
+}
+
+/** Tabs through the page, or the open dialog: every enabled control takes focus, and focus is visible on each. */
+async function checkKeyboard(page: Page, where: string) {
+  const { count: controls, media } = await page.evaluate(() => {
+    document.querySelectorAll("[data-kb]").forEach((e) => e.removeAttribute("data-kb"))
+    const root = [...document.querySelectorAll("[role=dialog]")].at(-1) ?? document
+    const els = [...root.querySelectorAll<HTMLElement>("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, summary, [tabindex]:not([tabindex='-1'])")]
+      .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0)
+    els.forEach((e, i) => (e.dataset.kb = String(i)))
+    // An audio or video player's own controls take Tab presses of their own.
+    return { count: els.length, media: root.querySelectorAll("audio[controls], video[controls]").length }
+  })
+  // Buttons fade their ring in and out. Without the fade each look is there at once, and it is the look the fade ends on.
+  const still = await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important }" })
+  const reached = new Set<string>()
+  const invisible: string[] = []
+  // Focus left inside a media player's own controls is not moved by focusing the body: blur it first.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  if (!(await page.getByRole("dialog").count())) await page.locator("body").focus()
+  // A few spare presses for focus that starts outside the list, and more for a date field, which Tab crosses a segment at a time.
+  for (let i = 0; i < controls * 3 + 5 + media * 30 && reached.size < controls; i++) {
+    await page.keyboard.press("Tab")
+    const f = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement | null
+      if (!e || e === document.body) return null
+      // Focus inside an audio or video player's own controls: the browser draws their focus, and blurring the player
+      // to compare would send the next Tab back to its first control.
+      if (e instanceof HTMLMediaElement) return { kb: "", focusRingShown: true, name: "" }
+      // Focus is visible when focusing changes the outline or the shadow; a resting shadow alone is not focus.
+      // An outline whose style is none draws nothing, whatever its width and color.
+      const look = (s: CSSStyleDeclaration) => `${s.outlineStyle === "none" ? "none" : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`} ${s.boxShadow}`
+      const focused = look(getComputedStyle(e))
+      let resting: string
+      if (e instanceof HTMLInputElement && /^(date|time|datetime-local|month|week)$/.test(e.type)) {
+        // Focusing one of these again starts over at its first segment, so Tab would never leave it:
+        // read its resting look from an unfocused copy instead.
+        const twin = e.cloneNode() as HTMLElement
+        delete twin.dataset.kb
+        e.after(twin)
+        resting = look(getComputedStyle(twin))
+        twin.remove()
+      } else {
+        e.blur()
+        resting = look(getComputedStyle(e))
+        e.focus({ focusVisible: true } as FocusOptions)
+      }
+      return { kb: e.dataset.kb ?? "", focusRingShown: focused !== resting, name: e.outerHTML.slice(0, 120) }
+    })
+    if (!f) continue
+    if (f.kb) reached.add(f.kb) // a media player's own controls are not on the list
+    if (!f.focusRingShown) invisible.push(f.name)
+  }
+  await still.evaluate((e) => (e as HTMLElement).remove())
+  // Tab enters a group of radio buttons once, and the arrow keys move within it: one reached reaches its group.
+  const missed = await page.evaluate((reached) => {
+    const els = [...document.querySelectorAll<HTMLElement>("[data-kb]")]
+    const groups = new Set(els.filter((e) => reached.includes(e.dataset.kb!) && e instanceof HTMLInputElement && e.type === "radio").map((e) => (e as HTMLInputElement).name))
+    return els.filter((e) => !reached.includes(e.dataset.kb!) && !(e instanceof HTMLInputElement && e.type === "radio" && groups.has(e.name))).map((e) => e.outerHTML.slice(0, 120))
+  }, [...reached])
+  expect.soft(controls, `${where}: controls to reach`).toBeGreaterThan(0)
+  expect.soft({ missed, invisible: [...new Set(invisible)] }, where).toEqual({ missed: [], invisible: [] })
+}
+
+/** The page fits the viewport, with one title, one line of explanation, and at most one primary action (in the open dialog, if any). */
+async function checkLayout(page: Page, where: string) {
+  const l = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+    h1: [...document.querySelectorAll("h1")].map((h) => h.textContent),
+    line: document.querySelector("h1 + p")?.textContent ?? "",
+    primary: [...([...document.querySelectorAll("[role=dialog]")].at(-1) ?? document).querySelectorAll(".btn.primary")].filter((e) => (e as HTMLElement).checkVisibility()).length,
+    title: document.title,
+  }))
+  expect.soft(l.overflow, `${where}: wider than the screen`).toBeLessThanOrEqual(0)
+  expect.soft(l.h1, `${where}: one h1`).toHaveLength(1)
+  expect.soft(l.line, `${where}: one line under the title`).not.toBe("")
+  expect.soft(l.primary, `${where}: primary actions`).toBeLessThanOrEqual(1)
+  expect.soft(l.title, `${where}: a page title of its own`).toMatch(/^.+ - Guildhall$/)
+}

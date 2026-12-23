@@ -1,0 +1,258 @@
+# Glossary of Guildhall
+
+A self-hosted, open-source training platform on any Ludus instance: on-demand ranges, structured courses, CTFs, and exams. Content is plain files that any AI agent or editor can write.
+
+The words of the code and of the pages.
+
+## Learning
+
+**Course**:
+A cmi5 course: a structure of blocks and assignable units that a Trainee launches and is graded on. Every piece of graded training is a Course.
+_Avoid_: Module, lesson (for the whole)
+
+**Course package**:
+The cmi5 ZIP of one Course: its `cmi5.xml`, one Guildhall entry and learner data per assignable unit, and the Course's pages and media, never its answers, Checks or range configs. Guildhall generates it the same way every time.
+_Avoid_: Export, bundle, build (for the file)
+
+**Imported Course**:
+A Course whose project holds a publisher's `cmi5.zip`. Its outline comes from the ZIP; an optional `course.yml` beside it (the sidecar) adds only style, provenance and appended Range Units. Guildhall keeps the original ZIP as delivered and plays the composed package.
+_Avoid_: Third-party Course, external Course (for the Course)
+
+**Preview**:
+An Author playing a revision of a Course before its release, on the same engine as a Trainee but kept only in memory, as a disposable actor no one is: nothing it records is anyone's.
+_Avoid_: Test run, dry run
+
+**CTF**:
+A style of Course whose assignable units are challenges graded by flags or checks, not a separate kind of thing.
+_Avoid_: Challenge set, competition
+
+**Scoreboard**:
+The ranking of the people on one Assignment of a CTF, switched on per CTF: total points from each person's best Attempt at each Range Unit while the Assignment holds, ties going to who got there first. Only those on the Assignment and staff see it.
+_Avoid_: Leaderboard, ranking (for the thing)
+
+**Exam**:
+A style of Course kept hidden from Trainees except while assigned, showing the Trainee only what they need to start, and completed when an Instructor marks it so.
+_Avoid_: Test, assessment, certification
+
+**Review**:
+An Instructor's sign-off of one Trainee's finished Exam: passed or failed with an optional note, final once made. Only a passed Review gives the Exam's pass and XP; either one records the Exam's results as cmi5 statements.
+_Avoid_: Grading, verdict, approval
+
+**Range Unit**:
+An assignable unit of a Course that gives the Trainee a Range and is graded by Checks.
+_Avoid_: Lab, challenge unit, exercise
+
+**Knowledge check**:
+An assignable unit of a Course with single-choice practice questions and feedback on every choice, not scored. Satisfied once completed by default; it never earns XP, Exam credit or CTF points.
+_Avoid_: Quiz (for the unscored kind), question set
+
+**Quiz**:
+An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark. Ordinary learning only: it never earns XP, Exam credit or CTF points.
+_Avoid_: Test, exam (for a quiz)
+
+**Assignment**:
+An Instructor's grant of a Course or Range design to Trainees or a Class, giving each Trainee their own Range. It may carry a window of days outside which it cannot be launched, a due date that only reminds, or for an Exam the day it is scheduled. A Campaign is the kind of Assignment that gives one Class several Courses in order.
+_Avoid_: Enrollment, allocation
+
+## Grading
+
+**Check**:
+One graded test of a Trainee's work: a flag answer, the state of a Range VM, or telemetry from the Range, each expected to match or not to match.
+_Avoid_: Test, rule, objective, task
+
+**Events Check**:
+A Check that reads a log on a Range VM at Submit (auditd or the journal on Linux; Sysmon, the Security log, or PowerShell on Windows) and matches a pattern against each event since the Range was deployed or last Reset. When the logging on that VM was interrupted (stopped, reconfigured, uninstalled, or cleared) in that time, one that must not match fails, and staff see what was interrupted.
+_Avoid_: Telemetry Check, sensor, detection
+
+**Grader account**:
+The account Guildhall's grader role makes on a Range VM that a state or events Check names, with a credential random to that Range; a state Check's command and an events Check's log query run as it, and what it does itself never counts.
+_Avoid_: Service account, checker user
+
+**Tunnel**:
+Guildhall's own WireGuard connection to the Ludus server, inside the program, through which the grader reaches Range VMs. It uses the Ludus user the admin key belongs to.
+_Avoid_: Gateway, forwarder, sidecar
+
+**Attempt**:
+One Submit of a Range-graded unit by a Trainee, with the result of every Check at that moment. Made by an action on the person's launch of the Range Unit's AU; the same action again is the same Attempt.
+_Avoid_: Try, submission, run
+
+**Standing**:
+What one Registration has satisfied: the Course, each block and each AU. It changes in the same transaction as the statement or grade that causes it, so every page reads the same answer at once.
+_Avoid_: Progress, completion
+
+**Player**:
+The page of Guildhall on which a Trainee does an Activity. It is part of the web UI, not a service: the Engine behind it runs in Guildhall.
+_Avoid_: LMS (Guildhall is the LMS)
+
+**Engine**:
+The part of Guildhall that plays cmi5 (`internal/cmi5`): it keeps Registrations, launch sessions, the activity's documents and statements, and decides what moveOn and satisfied mean. The live Courses and Preview both use it.
+_Avoid_: Player (the page), runtime, LRS
+
+**Registration**:
+One person's run through one Course version: one per person and version, shared by every ordinary Assignment of it, and one per sitting for an Exam.
+_Avoid_: Enrollment, attempt (an Attempt is a graded Submit)
+
+**Launch**:
+One opening of an AU in a Registration, with a cmi5 session of its own. At most one is live per Registration: a later launch of any AU in it abandons the one before.
+_Avoid_: Session (a login's), handoff (the browser's exchange, below)
+
+**Other LMS**:
+A cmi5 LMS beside Guildhall that an Admin allows to launch Range Units here. Its learners get an account that only its launches open, and it is told their results.
+_Avoid_: LMS alone (Guildhall is one), consumer, tenant
+
+**Handoff**:
+The single-use, two-minute link a launch of a publisher's AU answers with, on the launch's own path of the publisher site. Opening it rechecks the login and access and trades it, once, for the Lease.
+_Avoid_: Launch URL (the cmi5 URL it leads to, which carries the fetch link)
+
+**Lease**:
+The cookie of one launch's path on the publisher site, held for the browser that opened the Handoff. Every file, fetch and xAPI request with it is checked again against the launch, the login that made it and the person's access, so it ends with any of them.
+_Avoid_: Session, token
+
+**Activity**:
+A generated unit a Trainee opens in the Player: a page to read, a knowledge check or a quiz. Guildhall checks its answers on the server and records the results; a Review shows it and records nothing.
+
+**Publisher site**:
+The separate origin another publisher's packages play from, so that their scripts cannot act as the person signed in to Guildhall. By default it is port 8444 of Guildhall's own address. The checklist shows it as Publisher hosting.
+_Avoid_: CDN, content server
+
+## Progression
+
+**XP**:
+Points a Trainee earns once for each Range Unit or Exam they pass, in an amount set by its Range design's Rank.
+_Avoid_: Score, points, credits
+
+**Level**:
+A person's numbered standing, rising with their total XP and never falling.
+_Avoid_: Rank (that is a Range design's), tier, grade
+
+## Ranges
+
+**Range design**:
+What a Range is made from: its VMs and networks, with the roles and templates it needs. An Author writes one in the Forge, and several Courses may use it. Files, code and the API call it `blueprint`, which is Ludus's word.
+_Avoid_: Blueprint (in what people read), lab, environment, scenario, template (for the whole range)
+
+**Range**:
+One deployed copy of a Range design, owned by a single person's Ludus user. A person launches one for a Range Unit, or by itself from the Ranges page.
+_Avoid_: Instance, deployment, lab
+
+**Reset**:
+Putting a Range Unit's Range back as it was right after deploy, by rolling it back to the Ludus snapshot Guildhall took then. Only the Range's owner resets it; Attempts and passes stay.
+_Avoid_: Revert, restore
+
+**Workstation**:
+The one VM in a Range that is the Trainee's entry point, reached from the browser or a one-click remote desktop file, and destroyed with its Range.
+_Avoid_: jump box, attack box
+
+**Range Limit**:
+The most Ranges one person may hold at once, counting every Range until it is destroyed.
+_Avoid_: Quota, slots
+
+**Server Budget**:
+The memory the Admin sets aside for Ranges, which the Ranges in existence may not exceed together.
+_Avoid_: Capacity, quota
+
+**Range Lifetime**:
+How long a Range lives before Guildhall destroys it, extendable once by its owner.
+_Avoid_: Expiry, TTL, lease
+
+**Launch Queue**:
+The first-come-first-served line of launches waiting for the Server Budget or a free deploy to start.
+_Avoid_: Waitlist, backlog
+
+**Visibility**:
+Whether a Course or Range design is Public, seen and startable by any Trainee, or Private, seen only by those currently granted access.
+_Avoid_: Access level, permissions
+
+## The Forge
+
+**Forge**:
+The part of Guildhall where Authors make, test and publish content.
+_Avoid_: editor (for the whole)
+
+**Project**:
+One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. It is made there, uploaded, or linked to a Git repository.
+_Avoid_: Repository, folder, workspace
+
+**Revision**:
+One save of a project, with its author, time and note. It never changes; restoring an old one makes a new one, and those that nothing needs can be cleared.
+_Avoid_: Version (a release's number), commit (Git's)
+
+**Release**:
+One revision frozen for review with everything it uses, numbered, and never changed. Published, it is the version new people get.
+_Avoid_: Version (for what is in review), build
+
+**Check** (of a project):
+What Guildhall tests by itself at every save: that the files make a working Course or Range design. `guildhall check` asks for the same from a command line.
+_Avoid_: Validation, lint
+
+**Test run**:
+A release deployed on a real Range before review: every Check of a Range Unit must fail on the untouched Range and pass after the Author's solution.
+_Avoid_: Test deploy, dry run, Attempt
+
+**API key**:
+A secret with which an agent or CI works in the Forge as its person, on drafts and Test runs only.
+_Avoid_: Token, password
+
+## Catalog
+
+**Catalog**:
+The Range designs and Courses one install has approved for its people.
+_Avoid_: Marketplace, content store
+
+**Library**:
+The Forge's pages of every Course and Range design that has a release: what is live and what was, to read and download. Instructors read the same in Teach.
+_Avoid_: Manage Courses, repository
+
+**Candidate**:
+A version of a Range design, Course or Dependency in a release that is not published yet. The pages say In review.
+_Avoid_: Draft (a project's newest revision), proposal
+
+**Replaced**:
+A Range design, Course or Dependency version that a newer release took the place of. People who started a Course on it go on with it, and new ones get the newer. A replaced Dependency version is never installed again, except the template a failed replacement removed, which is restored. Lists show each Range design, Course or Dependency once; its other versions are its history.
+_Avoid_: Superseded, obsolete, deleted
+
+**Approval**:
+The act by which a second person admits a release: another Author or an Admin than those who made it, unless an Admin turned that rule off. Code for the Ludus host always takes an Admin. It names the digest that was shown, and publishing follows from it.
+_Avoid_: Sign-off (an Instructor's, of an Exam)
+
+**Dependency**:
+Code a Range design needs on the Ludus server: a role, collection, or template, pinned to the exact version that was approved (a galaxy version, or the content digest of a project's role or template).
+_Avoid_: Package, module, plugin
+
+**Install**:
+Putting an approved Dependency version on the Ludus server, replacing the copy of that name every Range uses. Publishing a release does it, or an Admin on the Dependencies page. Guildhall's own grader role is installed by Guildhall itself, at the first launch that needs it.
+_Avoid_: Deploy, provision, sync
+
+**Drift**:
+An installed role or collection that the Ludus server no longer holds as Guildhall installed it: missing, at another version, or replaced by a later install. Flagged on the Dependencies page and in the review, never assumed away.
+_Avoid_: Frozen environment
+
+**Rank**:
+A Range design's difficulty, one of E, D, C, B, A, S, or S+, from easiest to hardest.
+_Avoid_: Level (that is a person's), tier, difficulty score
+
+## People
+
+**Admin**:
+A person who manages everything in Guildhall, including the Ludus connection, users, and the Catalog.
+_Avoid_: superuser, operator
+
+**Author**:
+A person who makes content in the Forge and approves other Authors' releases, but not code for the Ludus host.
+_Avoid_: Editor, creator, content developer
+
+**Instructor**:
+A person permitted to assign and grade Courses, follow people's work and choose who goes on with a new release. Content is made by an Author.
+_Avoid_: teacher
+
+**Trainee**:
+A person who launches assigned or self-selected training and works in its Range. The pages say person, and Learner where they name the role.
+_Avoid_: Student, user
+
+**Class**:
+A named group of Trainees that can receive Assignments together. A person is in one Class at a time, and joining it gives them what the Class was assigned.
+_Avoid_: Cohort, team, group
+
+**Campaign**:
+An Assignment of an ordered list of two or more ordinary Courses to one Class, with a title and a goal written for the whole Class. Members start with the first Course. Each later Course opens through the Campaign once all preceding Courses are passed, and stays open for good once opened. Credit earned out of order adds to the count without opening a Course. A locked Private Course stays unnamed unless the member has another grant. Staff change the order by removing the Campaign and making another. Its roster on the Assignments page and its column in the Class's grid show each member the same count, current Course and reason to wait as their Home. Once a member completes it, Guildhall keeps one dated completion receipt with the exact Course versions, which a later Approval, retirement or removal never withdraws.
+_Avoid_: Program, path, track, curriculum

@@ -1,0 +1,8 @@
+manifest_version: 1
+id: ad-basic
+name: AD basic
+description: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.
+version: 1.0.0
+tags: [windows, active-directory, kali]
+config: range-config.yml
+min_ludus_version: 2.3.11

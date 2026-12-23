@@ -1,0 +1,43 @@
+name: Cache
+# Fills the caches of downloads on main, where every pull request can read them, as one pull request cannot read
+# another's. It runs no tests. A cache nobody read for a week is gone: run this by hand then.
+on:
+  push:
+    branches: [main]
+    paths: [go.sum, web/package-lock.json, scripts/test.sh, .github/workflows/cache.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # Downloads only, as on a development machine: never a database, a result or a trace.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - id: pinned
+        run: echo "commits=$(grep -oE '\b[0-9a-f]{40}\b' scripts/test.sh | paste -sd-)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/guildhall-test
+          key: adl-${{ steps.pinned.outputs.commits }}
+      - run: scripts/test.sh adl cmi5 && scripts/test.sh adl lrs
+      - run: go test -run '^$' ./... # compiles, and runs nothing

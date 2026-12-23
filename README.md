@@ -1,0 +1,106 @@
+<p align="center">
+  <img src="docs/assets/banner.webp" alt="Guildhall. Pixel art of a guild hall at night: people walk up to its open door, and four flags hang between the lit windows." width="100%">
+</p>
+
+<h1 align="center">A cyber university in a box</h1>
+
+<p align="center">Learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each person.</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#install">Install</a> ·
+  <a href="docs/authoring.md">Write content</a> ·
+  <a href="docs/ai-agents.md">AI agents</a> ·
+  <a href="docs/troubleshooting.md">Troubleshooting</a>
+</p>
+
+Guildhall is a training platform you host yourself. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
+
+It is one Go program in one container, without special privileges. It manages your Ludus server from any machine, with a URL and an admin key.
+
+![A lesson in Guildhall: numbered steps, four Checks with three of them passed, and the learner's running Kali machine with its login beside them](docs/assets/range-unit.webp)
+
+## What you can do with it
+
+**Learn.** Take Courses made of pages, quizzes and Range Units. Open a machine in the browser, or with remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others.
+
+**Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
+
+![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of four people](docs/assets/scoreboard.webp)
+
+**Teach.** Put people into Classes, assign Courses and Campaigns with dates, and see where everyone stands. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
+
+![A Class of four people in Teach, with each person's progress on six Courses](docs/assets/class.webp)
+
+**Make content.** Write Courses and Range designs in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then a second person approves the release.
+
+![The Forge: a Check of a Range Unit in the editor, and beside it the instructions as the learner reads them](docs/assets/editor.webp)
+
+**Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish.
+
+**Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
+
+<details>
+<summary>More pictures: the Course catalog and a Range design</summary>
+
+![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
+
+![A Range design in the Forge, drawn as a map of its networks and machines](docs/assets/range-design.webp)
+
+</details>
+
+## Quick start
+
+You need Docker Engine 28 or later with Compose. For Ranges you also need a [Ludus](https://docs.ludus.cloud) server, 2.3.11 or later; its Community tier is enough. You can look around without one.
+
+```sh
+git clone https://github.com/Bochlab/guildhall && cd guildhall
+docker compose up -d --build --wait
+docker compose exec guildhall /guildhall setup-token
+tar czf starter.tar.gz -C starter .
+```
+
+1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
+2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
+3. In the Forge, upload `starter.tar.gz`: two Range designs and a first Course.
+
+For people on other machines, give Guildhall an address and a certificate: see [Docker](docs/install-docker.md#install).
+
+## Install
+
+| Where | What you get |
+| --- | --- |
+| [Docker](docs/install-docker.md) | one container with Compose, on SQLite or Postgres |
+| [Kubernetes](docs/install-kubernetes.md) | a Helm chart, with a volume or a CloudNativePG cluster |
+| [Linux](docs/install-linux.md) | one program and a systemd service, on amd64 or arm64 |
+| [Proxmox VE](docs/install-proxmox.md) | a script that makes an unprivileged container |
+
+## Guides
+
+| Guide | What it covers |
+| --- | --- |
+| [Connect Ludus](docs/ludus.md) | the admin user, the certificate, the tunnel, a new key or server |
+| [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
+| [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |
+| [Publisher packages](docs/packages.md) | cmi5 packages from elsewhere, and what they may do |
+| [Audit and records](docs/records.md) | who did what, exports, erasing a person |
+| [Windows classes](docs/windows-checks.md) | what to look at the day before |
+| [Write content](docs/authoring.md) | Range designs and Courses, from draft to release |
+| [AI agents and CI](docs/ai-agents.md) | MCP, API keys, `guildhall check` |
+| [Troubleshooting](docs/troubleshooting.md) | symptoms, causes and fixes |
+
+For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [development](docs/development.md), [architecture](docs/architecture.md), [glossary](GLOSSARY.md), and [look and feel](docs/design/README.md).
+
+## State of the project
+
+**Early.** The first release will be v0.1.0. Until it is out, build Guildhall from a checkout as above. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
+
+Known limits: one Guildhall runs at a time for one Ludus server, and grading needs UDP 51820 from Guildhall to that server.
+
+## Taking part
+
+Bug reports, ideas and changes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem [in private](SECURITY.md).
+
+## Licence
+
+[Apache-2.0](LICENSE), copyright 2026 Bochlab. Guildhall includes [work of others](NOTICE) under their own licences.

@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "guildhall.labels" . | nindent 4 }}
+spec:
+  # One, and the old one stops before the new one starts. Guildhall keeps its jobs and claims in memory and has one
+  # WireGuard identity, so a second one only waits for the first to end, and a rolling update would wait with it.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "guildhall.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "guildhall.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.image.pullSecret }}
+      imagePullSecrets: [{ name: {{ . }} }]
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        # Not at every start: Kubernetes would open the private setup token to the group, and Guildhall refuses one that is.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: guildhall
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: publisher, containerPort: 8444 }
+          {{- with .Values.settingsSecret }}
+          envFrom:
+            - secretRef: { name: {{ . }} }
+          {{- end }}
+          env:
+            - name: GUILDHALL_URL
+              value: https://{{ required "set host, the name people open Guildhall under" .Values.host }}
+            - name: GUILDHALL_DELIVERY_URL
+              value: https://{{ required "set publisherHost, a second name for other publishers' packages" .Values.publisherHost }}
+            - name: GUILDHALL_RESERVED_NETWORKS
+              value: {{ join "," .Values.reservedNetworks | quote }}
+            - name: GUILDHALL_TRUSTED_PROXIES
+              value: {{ join "," .Values.trustedProxies | quote }}
+            {{- with .Values.postgres }}
+            {{- if .secret }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: {{ .secret }}, key: {{ .key }} }
+            {{- end }}
+            {{- if .caSecret }}
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /db-ca/ca.crt
+            {{- end }}
+            {{- end }}
+          # Up to five minutes: the database may need a new schema, and after a lost node a Postgres lets go of the last
+          # Guildhall after half a minute.
+          startupProbe:
+            httpGet: { path: /api/live, port: http }
+            periodSeconds: 2
+            failureThreshold: 150
+          livenessProbe:
+            httpGet: { path: /api/live, port: http }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /api/ready, port: http }
+            timeoutSeconds: 3
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            {{- if .Values.postgres.caSecret }}
+            - { name: db-ca, mountPath: /db-ca, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: {{ .Release.Name }} }
+        {{- with .Values.postgres.caSecret }}
+        - name: db-ca
+          secret:
+            secretName: {{ . }}
+            items: [{ key: ca.crt, path: ca.crt }] # never the CA's key, which is beside it
+        {{- end }}

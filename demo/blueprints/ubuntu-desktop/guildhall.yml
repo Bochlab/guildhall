@@ -1,0 +1,5 @@
+# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm.
+workstation:
+  vm: "{{ range_id }}-ubuntu"
+  default: ubuntu-24.04-x64-desktop-template
+  allowed: [ubuntu-24.04-x64-desktop-template]

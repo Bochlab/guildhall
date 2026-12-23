@@ -1,0 +1,101 @@
+# Guildhall on Kubernetes
+
+A Helm chart: one pod, one volume, one Ingress. Before it, [make a Ludus admin user](ludus.md).
+
+You need an ingress controller, a storage class whose volumes are on a local or block disk (SQLite does not work on NFS), and two host names that lead to the ingress controller: one for Guildhall, and one for packages of other publishers, whose scripts must not run on Guildhall's own. k3s has the first two. Talos has neither: Guildhall ran there with local-path-provisioner on a user volume and Traefik on the node's own ports, each in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's own namespace needs no label.
+
+Until v0.1.0 is out, make its files in a checkout, with `scripts/package.sh v0.1.0 dist`.
+
+## Install
+
+`values.yaml`:
+
+```yaml
+host: guildhall.example.com
+publisherHost: content.example.net
+ingress:
+  tlsSecret: guildhall-tls # a certificate for both names; without it the controller shows its own
+```
+
+Make that Secret with `kubectl -n guildhall create secret tls guildhall-tls --cert=cert.pem --key=key.pem` once the namespace is there, or let cert-manager do it, with `ingress.annotations`.
+
+```bash
+curl -fsSLO https://github.com/Bochlab/guildhall/releases/download/v0.1.0/guildhall-0.1.0.tgz
+kubectl create namespace guildhall
+helm upgrade --install guildhall guildhall-0.1.0.tgz -n guildhall -f values.yaml --wait
+kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
+```
+
+Open the address, enter the token, and choose the first Admin's email and password. The page then asks for [the Ludus URL and key](ludus.md). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+
+- **Networks**: a Range is a `10.N.0.0/16`, and none may be one your cluster uses. `reservedNetworks` has the defaults of k3s and Talos. If your LAN is in `10.0.0.0/8`, add it. If your cluster has others, set it, and `trustedProxies` to the network the ingress controller connects from.
+- **Trusted proxies**: every pod in `trustedProxies` can name any address as a person's, and so get around the limit on failed logins. By default that is the whole pod network. If other people's pods run in the cluster, narrow it to the ingress controller: its node's part of the pod network, or the nodes' addresses when it uses the host's network.
+- **People's addresses**: after ten failed logins from one address, or from one IPv6 network, Guildhall stops an account there for 15 minutes. k3s hides all addresses behind one, so a stranger could keep a person out. This lets the real ones through:
+
+  ```bash
+  kubectl apply -f - <<EOF
+  apiVersion: helm.cattle.io/v1
+  kind: HelmChartConfig
+  metadata: { name: traefik, namespace: kube-system }
+  spec:
+    valuesContent: |-
+      service: { spec: { externalTrafficPolicy: Local } }
+  EOF
+  ```
+
+- **Other settings** of [`.env.example`](../.env.example), such as single sign-on, go into a Secret with those names as its keys: `settingsSecret: <its name>`.
+- **Privileges**: none. The pod runs in a namespace that enforces Pod Security `restricted`.
+- **One replica**, on purpose: Guildhall keeps its jobs in memory and has one WireGuard identity. An upgrade stops the old pod first, so pages are away for some seconds.
+- **An image from a registry of your own**: set `image.repository`, and `image.pullSecret` when it needs a login.
+
+## Postgres with CloudNativePG
+
+```bash
+kubectl -n guildhall apply -f - <<EOF
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: { name: db }
+spec:
+  instances: 2
+  storage: { size: 5Gi }
+  postgresql: { synchronous: { method: any, number: 1, dataDurability: preferred } } # while both run, a grade is on both before it counts
+  bootstrap: { initdb: { database: guildhall, owner: guildhall } }
+EOF
+```
+
+Then add to `values.yaml` before the first install:
+
+```yaml
+postgres:
+  secret: db-app
+  caSecret: db-ca
+```
+
+Guildhall then checks the server's certificate and name, and takes a renewed CA by itself. When the primary changes it waits for the new one. For another Postgres, make a Secret with the URL under `uri`, and one with its `ca.crt`. The volume stays: it holds Guildhall's keys.
+
+## Back up, restore, upgrade, remove
+
+```bash
+(umask 077 && kubectl -n guildhall exec deploy/guildhall -- /guildhall backup > guildhall-backup.tar.gz)
+```
+
+To upgrade, back up and run the `helm upgrade` above with the new chart.
+
+`helm uninstall guildhall -n guildhall` keeps the volume, and the same install takes it up again. To delete the data too: `kubectl -n guildhall delete pvc guildhall`.
+
+To restore, install as above into a namespace without that volume (and with an empty database), stop Guildhall, and give the backup to a pod of the same kind. It needs `jq`:
+
+```bash
+kubectl config set-context --current --namespace guildhall
+kubectl scale deploy/guildhall --replicas=0
+kubectl wait --for=delete pod -l app.kubernetes.io/name=guildhall --timeout=2m
+kubectl get deploy/guildhall -o json | jq '{apiVersion: "v1", kind: "Pod", metadata: {name: "restore"},
+  spec: (.spec.template.spec | .restartPolicy = "Never" | .containers[0] |= (.args = ["restore"] | .stdin = true
+    | .stdinOnce = true | del(.startupProbe, .livenessProbe, .readinessProbe)))}' | kubectl apply -f -
+kubectl wait --for=condition=Ready pod/restore
+kubectl attach -i restore < guildhall-backup.tar.gz
+kubectl logs restore   # "Restored the backup of ..."
+kubectl delete pod restore && kubectl scale deploy/guildhall --replicas=1
+```
+
+What a backup holds, what a restore undoes and how to go back to an older release is in [The database](database.md).

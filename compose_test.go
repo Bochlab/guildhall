@@ -1,0 +1,252 @@
+package guildhall_test
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+// composeFile is the part of a Compose file these tests read.
+type composeFile struct {
+	Services map[string]struct {
+		Image       string
+		Ports       []string
+		Environment map[string]string
+		CapAdd      []string `yaml:"cap_add"`
+		CapDrop     []string `yaml:"cap_drop"`
+		Privileged  bool
+		Devices     []string
+		NetworkMode string `yaml:"network_mode"`
+		Logging     struct{ Options map[string]string }
+	}
+}
+
+func readCompose(t *testing.T, path string) composeFile {
+	t.Helper()
+	var c composeFile
+	if err := yaml.Unmarshal([]byte(read(t, path)), &c); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return c
+}
+
+// Guildhall's tunnel is inside the program: it runs with every capability dropped, and nothing in the stack asks for more.
+func TestNothingNeedsAPrivilege(t *testing.T) {
+	c := readCompose(t, "compose.yaml")
+	if got := c.Services["guildhall"].CapDrop; !slices.Equal(got, []string{"ALL"}) {
+		t.Errorf("Guildhall drops %v, not every capability", got)
+	}
+	for name, s := range c.Services {
+		if len(s.CapAdd) > 0 || len(s.Devices) > 0 || s.Privileged || s.NetworkMode != "" {
+			t.Errorf("%s asks for more than a plain container: cap_add %v, devices %v, privileged %v, network_mode %q", name, s.CapAdd, s.Devices, s.Privileged, s.NetworkMode)
+		}
+	}
+}
+
+func TestOnlyGuildhallPublishesAPort(t *testing.T) {
+	c := readCompose(t, "compose.yaml")
+	for name, s := range c.Services {
+		if len(s.Ports) > 0 && name != "guildhall" {
+			t.Errorf("%s publishes %v", name, s.Ports)
+		}
+	}
+}
+
+// Nothing runs beside Guildhall, not even a database.
+func TestGuildhallRunsAlone(t *testing.T) {
+	want := []string{"guildhall"}
+	if got := slices.Sorted(maps.Keys(readCompose(t, "compose.yaml").Services)); !slices.Equal(got, want) {
+		t.Fatalf("compose.yaml has %v", got)
+	}
+}
+
+// Every service rotates its log, so logs never fill the disk.
+func TestEveryServiceRotatesItsLogs(t *testing.T) {
+	for name, s := range readCompose(t, "compose.yaml").Services {
+		if s.Logging.Options["max-size"] == "" || s.Logging.Options["max-file"] == "" {
+			t.Errorf("%s: logging %+v", name, s.Logging)
+		}
+	}
+}
+
+// A copy a backup is tried on is fenced by .env alone: the release passes GUILDHALL_FENCED to Guildhall, off
+// unless set.
+func TestAFenceReachesGuildhall(t *testing.T) {
+	if got := readCompose(t, "compose.yaml").Services["guildhall"].Environment["GUILDHALL_FENCED"]; got != "${GUILDHALL_FENCED:-false}" {
+		t.Fatalf("GUILDHALL_FENCED in compose.yaml: %q", got)
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	b, _ := os.ReadFile(path)
+	return string(b)
+}
+
+// The release compose.yaml installs, and another one.
+const (
+	releaseTarget = "v0.1.0"
+	otherRelease  = "v0.0.9"
+)
+
+// releasePinCheck runs the release workflow's own "The files name this version" step on this checkout, as a push of tag
+// would.
+func releasePinCheck(t *testing.T, tag string) (string, bool) {
+	t.Helper()
+	var wf struct {
+		Jobs map[string]struct {
+			Steps []struct{ Name, Run string }
+		}
+	}
+	if err := yaml.Unmarshal([]byte(read(t, ".github/workflows/release.yml")), &wf); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range wf.Jobs["release"].Steps {
+		if step.Name == "The files name this version" {
+			cmd := exec.Command("bash", "-e", "-c", step.Run)
+			cmd.Env = append(os.Environ(), "TAG="+tag)
+			out, err := cmd.CombinedOutput()
+			return string(out), err == nil
+		}
+	}
+	t.Fatal("release.yml has no pin check step")
+	return "", false
+}
+
+func TestTheReleasePinsNameTheReleaseTarget(t *testing.T) {
+	if out, ok := releasePinCheck(t, releaseTarget); !ok {
+		t.Fatalf("a %s tag would be refused: %s", releaseTarget, out)
+	}
+	if out, ok := releasePinCheck(t, otherRelease); ok {
+		t.Fatalf("a %s tag would pass the pin check of a %s tree: %s", otherRelease, releaseTarget, out)
+	}
+}
+
+// The guides name no release but the one this tree installs.
+func TestTheGuidesLinkOnlyTheReleaseTarget(t *testing.T) {
+	tag := regexp.MustCompile("Bochlab/guildhall/(?:releases/download/|releases/tag/|blob/|tree/)?(v\\d+\\.\\d+\\.\\d+[^/)\\s]*)")
+	for _, doc := range []string{"README.md", "docs/install-docker.md", "docs/install-kubernetes.md", "docs/install-linux.md", "docs/install-proxmox.md"} {
+		for _, m := range tag.FindAllStringSubmatch(read(t, doc), -1) {
+			if m[1] != releaseTarget {
+				t.Errorf("%s links %s, not %s", doc, m[1], releaseTarget)
+			}
+		}
+	}
+}
+
+// render runs the real docker compose config in dir with only these variables, none of the host's. DOCKER_CONFIG is where
+// Docker may keep Compose itself.
+func render(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	if _, err := exec.LookPath("docker"); err != nil {
+		t.Skip("no docker")
+	}
+	cmd := exec.Command("docker", append([]string{"compose"}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "DOCKER_CONFIG=" + cmp.Or(os.Getenv("DOCKER_CONFIG"), os.Getenv("HOME")+"/.docker")}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker compose %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+// yamlAfter is the first yaml block after marker in docs/proxy.md.
+func yamlAfter(t *testing.T, marker string) string {
+	t.Helper()
+	doc := read(t, "docs/proxy.md")
+	i := strings.Index(doc, marker)
+	if i < 0 {
+		t.Fatalf("docs/proxy.md has no %q", marker)
+	}
+	j := strings.Index(doc[i:], "```yaml\n")
+	k := strings.Index(doc[i+j+8:], "```")
+	return doc[i+j+8 : i+j+8+k]
+}
+
+// .env.example, every empty value filled as the operator would, renders with the release's compose.yaml and nothing
+// from the host: it names every variable Compose requires.
+func TestTheFilledTemplateRenders(t *testing.T) {
+	dir := t.TempDir()
+	filled := regexp.MustCompile("(?m)^([A-Z0-9_]+)=$").ReplaceAllString(read(t, ".env.example"), "${1}=Filled-1")
+	os.WriteFile(filepath.Join(dir, ".env"), []byte(filled), 0o600)
+	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	render(t, dir, "config", "-q")
+}
+
+// Behind a documented proxy Guildhall publishes no port of its own, never plain HTTP around the proxy: the proxy serves
+// Guildhall and the publisher site, on 443 and 8444.
+func TestBehindTheProxyOnlyTheProxyPublishes(t *testing.T) {
+	for _, proxy := range []string{"Traefik", "Caddy"} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_URL=https://guildhall.example.com\n"), 0o600)
+		os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+		os.WriteFile(filepath.Join(dir, "compose.override.yaml"), []byte(yamlAfter(t, "### "+proxy)), 0o644)
+		var c struct {
+			Services map[string]struct {
+				Ports []struct{ Target, Published any }
+			}
+		}
+		if err := json.Unmarshal([]byte(render(t, dir, "config", "--format", "json")), &c); err != nil {
+			t.Fatal(err)
+		}
+		ports := func(service string) map[string]bool {
+			got := map[string]bool{}
+			for _, p := range c.Services[service].Ports {
+				got[fmt.Sprint(p.Published)+":"+fmt.Sprint(p.Target)] = true
+			}
+			return got
+		}
+		if got := ports("guildhall"); len(got) != 0 {
+			t.Errorf("%s: Guildhall publishes %v", proxy, got)
+		}
+		if p := ports(strings.ToLower(proxy)); !p["443:443"] && !p["443:8443"] || !p["8444:8444"] {
+			t.Errorf("%s publishes %v", proxy, p)
+		}
+	}
+}
+
+// compose.postgres.yaml runs a Postgres beside Guildhall, which waits for it, and publishes no port of it.
+func TestThePostgresFileGivesGuildhallItsURL(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_FILE=compose.yaml:compose.postgres.yaml\nPOSTGRES_PASSWORD=x1\n"), 0o600)
+	for _, name := range []string{"compose.yaml", "compose.postgres.yaml"} {
+		os.WriteFile(filepath.Join(dir, name), []byte(read(t, name)), 0o644)
+	}
+	var c struct {
+		Services map[string]struct {
+			Ports       []any
+			Environment map[string]string
+			DependsOn   map[string]struct{ Condition string } `json:"depends_on"`
+		}
+	}
+	if err := json.Unmarshal([]byte(render(t, dir, "config", "--format", "json")), &c); err != nil {
+		t.Fatal(err)
+	}
+	app := c.Services["guildhall"]
+	if got := app.Environment["DATABASE_URL"]; got != "postgres://guildhall:x1@postgres:5432/guildhall" {
+		t.Errorf("DATABASE_URL is %q", got)
+	}
+	if app.DependsOn["postgres"].Condition != "service_healthy" || len(c.Services["postgres"].Ports) != 0 {
+		t.Errorf("Guildhall waits for %v; Postgres publishes %v", app.DependsOn, c.Services["postgres"].Ports)
+	}
+}
+
+// Ludus is entered on the page, so Compose starts without it.
+func TestComposeStartsWithoutLudus(t *testing.T) {
+	for name, v := range readCompose(t, "compose.yaml").Services["guildhall"].Environment {
+		if strings.HasPrefix(name, "LUDUS_") && v != "${"+name+":-}" {
+			t.Errorf("%s: %s", name, v)
+		}
+	}
+}

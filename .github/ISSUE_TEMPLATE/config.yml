@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Bochlab/guildhall/security/advisories/new
+    about: In private, never in an issue.
+  - name: Troubleshooting
+    url: https://github.com/Bochlab/guildhall/blob/main/docs/troubleshooting.md
+    about: Symptoms, causes and fixes for whoever runs Guildhall.

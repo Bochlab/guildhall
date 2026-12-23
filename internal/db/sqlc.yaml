@@ -1,0 +1,41 @@
+version: "2"
+sql:
+  - engine: postgresql # its parser; every query is SQL that SQLite runs too (TestQueriesOnSQLite)
+    schema: schema
+    queries: queries.sql
+    gen:
+      go:
+        package: db
+        out: .
+        sql_package: database/sql
+        overrides:
+          - {db_type: timestamptz, go_type: {type: "Time"}}
+          - {db_type: timestamptz, nullable: true, go_type: {type: "Time"}}
+          - {column: "blueprints.tags", go_type: {type: "Strings"}}
+          - {column: "test_runs.drift", go_type: {type: "Strings"}}
+          - {column: "releases.code_affects", go_type: {type: "IDs"}}
+          - {column: "courses.objectives", go_type: {type: "Strings"}}
+          - {column: "board_archives.classes", go_type: {type: "Strings"}}
+          - {column: "au_sessions.grants", go_type: {type: "Strings"}}
+          - {column: "deliveries.grants", go_type: {type: "Strings"}}
+          - {column: "campaign_opens.prereqs", go_type: {type: "IDs"}}
+          - {column: "blueprints.workstation", go_type: {type: "JSON"}}
+          - {column: "courses.units", go_type: {type: "JSON"}}
+          - {column: "test_runs.answers", go_type: {type: "JSON"}}
+          - {column: "test_runs.untouched", go_type: {type: "JSON"}}
+          - {column: "test_runs.solved", go_type: {type: "JSON"}}
+          - {column: "attempts.answers", go_type: {type: "JSON"}}
+          - {column: "attempts.results", go_type: {type: "JSON"}}
+          - {column: "attempts.log_marks", go_type: {type: "JSON"}}
+          - {column: "attempts.log_ends", go_type: {type: "JSON"}}
+          - {column: "ranges.log_marks", go_type: {type: "JSON"}}
+          - {column: "registrations.progress", go_type: {type: "JSON"}}
+          - {column: "launches.session", go_type: {type: "JSON"}}
+          - {column: "au_sessions.state", go_type: {type: "JSON"}}
+          - {column: "record_exports.filters", go_type: {type: "JSON"}}
+          - {column: "record_exports.counts", go_type: {type: "JSON"}}
+          - {column: "assignments.opens_on", go_type: {type: "Date"}}
+          - {column: "assignments.closes_on", go_type: {type: "Date"}}
+          - {column: "assignments.due_on", go_type: {type: "Date"}}
+          - {column: "board_archives.opens_on", go_type: {type: "Date"}}
+          - {column: "board_archives.closes_on", go_type: {type: "Date"}}

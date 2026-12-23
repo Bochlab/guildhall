@@ -1,0 +1,368 @@
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { expect, type Page } from "@playwright/test"
+import { checkAll } from "./check"
+import { test } from "./server"
+import { approveAlone, nav, onAdminPage, page, post, publish, shots, upload, openPerson } from "./staff"
+
+// The Forge: a project from its first draft to a release, the second person who approves it, a Range Unit's test run,
+// who gets a newer release, a linked repository, and API keys. catalog.e2e.ts publishes a Range design.
+
+let slugPage = "" // the project's page
+
+const outline = (name: string | RegExp) => page.getByRole("navigation", { name: "Units" }).getByRole("button", { name })
+const text = () => page.getByRole("textbox", { name: "Page" })
+const save = () => page.getByRole("button", { name: "Save", exact: true })
+const step = (name: string) => page.getByRole("navigation", { name: "The project's path" }).getByRole("button", { name: new RegExp(`^${name}`) })
+const start = "courses/linux-triage/start.md"
+
+onAdminPage(async () => {
+  await publish(page.request, "blueprints/kali-desktop", "E")
+  const s = await (await page.request.get("/api/settings")).json()
+  await post("/api/settings", { ...s, secondPerson: true }) // as on a fresh install
+})
+
+test("a new project is drafted, checked, compared and restored", async () => {
+  test.setTimeout(300_000)
+  await nav(page, "Forge", /^Projects/)
+  await page.getByRole("button", { name: "New project" }).click()
+  await checkAll(page, "New project window")
+  await page.getByLabel("Title").fill("Linux triage")
+  await page.getByLabel("Short name").fill("linux-triage")
+  await page.getByRole("button", { name: "Create project" }).click()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/linux.triage/i)
+  slugPage = new URL(page.url()).pathname
+  await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Write the first page.")
+  await checkAll(page, "a draft")
+  await shots(page, "forge-draft")
+  await text().fill("# Start here\n\nLook at the logs.\n")
+  await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Look at the logs.")
+  await page.getByLabel("What changed").fill("A first page")
+  // Another step keeps what is not saved, and says so.
+  await step("Check").click()
+  await expect(page.getByText("You have unsaved changes, and Guildhall checks only what is saved.")).toBeVisible()
+  await step("Draft").click()
+  await expect(text()).toHaveValue("# Start here\n\nLook at the logs.\n")
+  await save().click()
+  await expect(page.getByText("Saved as revision 2.")).toBeVisible()
+  await outline("Revisions").click()
+  await expect(page.getByRole("list", { name: "Revisions" })).toContainText("A first page")
+  await page.getByRole("button", { name: "Changes in revision 2" }).click()
+  await expect(page.getByRole("region", { name: `Changes to ${start}` })).toContainText("+ Look at the logs.")
+  await checkAll(page, "two revisions compared")
+
+  // Someone saved meanwhile: both versions show, and nothing of theirs is overwritten unasked.
+  const id = Number(slugPage.split("/").pop())
+  await outline("Files").click()
+  await page.getByRole("button", { name: start }).first().click()
+  const file = page.getByRole("textbox", { name: start })
+  await file.fill("mine")
+  await checkAll(page, "a file as text")
+  await post(`/api/forge/projects/${id}/save`, { base: 2, note: "Meanwhile", files: { [start]: btoa("# Start here\n\nLook at the logs first.\n") }, deleted: [] })
+  await save().click()
+  const both = page.getByRole("dialog", { name: "You changed start.md too" })
+  await expect(both.getByRole("region", { name: `Changes to ${start}` })).toContainText("- Look at the logs first.")
+  await checkAll(page, "a save that came second")
+  await both.getByRole("button", { name: "Keep editing" }).click()
+  await expect(file).toHaveValue("mine")
+  await save().click()
+  await both.getByRole("button", { name: /^Use saved revision \d+$/ }).click()
+  await expect(file).toHaveValue(/Look at the logs first\./)
+
+  // Check names the file, and a restore brings the last good revision back.
+  await page.getByRole("button", { name: "courses/linux-triage/course.yml" }).first().click()
+  const yaml = page.getByRole("textbox", { name: "courses/linux-triage/course.yml" })
+  await yaml.fill(`${await yaml.inputValue()}bogus: 1\n`)
+  await save().click()
+  await expect(page.getByText("Saved as revision 4.")).toBeVisible()
+  await step("Check").click()
+  await expect(page.getByRole("list", { name: "Problems" })).toContainText("bogus")
+  await checkAll(page, "Check with a problem")
+  await step("Draft").click()
+  await outline("Revisions").click()
+  await page.getByRole("button", { name: "Restore revision 3" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click()
+  await expect(page.getByRole("dialog")).toBeHidden()
+  await step("Check").click()
+  await expect(page.getByText("has no problems")).toBeVisible()
+
+  // Clearing the old ones asks first, and leaves the newest and the first of its maker, each with what it changed.
+  await step("Draft").click()
+  await outline("Revisions").click()
+  const list = page.getByRole("list", { name: "Revisions" })
+  await expect(list.getByRole("listitem")).toHaveCount(5)
+  await shots(page, "forge-revisions")
+  await page.getByRole("button", { name: "Clear old revisions" }).click()
+  const ask = page.getByRole("dialog", { name: "Clear old revisions?" })
+  await expect(ask).toContainText("They go for good")
+  await checkAll(page, "Clear old revisions window")
+  await shots(page, "forge-clear")
+  await page.keyboard.press("Enter") // on Cancel
+  await expect(ask).toBeHidden()
+  await expect(list.getByRole("listitem")).toHaveCount(5)
+  await page.getByRole("button", { name: "Clear old revisions" }).click()
+  await ask.getByRole("button", { name: "Clear old revisions" }).click()
+  await expect(page.getByRole("status").filter({ hasText: /^Cleared 3 revisions, \d+ kB\.$/ })).toBeVisible()
+  await expect(list.getByRole("listitem")).toHaveCount(2)
+  await page.getByRole("button", { name: "Changes in revision 5" }).click()
+  await expect(page.getByRole("region", { name: `Changes to ${start}` })).toContainText("+ Look at the logs first.")
+  await checkAll(page, "revisions after a clearing")
+  await step("Check").click()
+})
+
+test("whoever made a release cannot approve it, and an install with nobody else is told where to change that", async () => {
+  test.setTimeout(240_000)
+  await page.getByRole("button", { name: "Go on to the test run" }).click()
+  await page.getByRole("button", { name: /^Make a release/ }).click()
+  await page.getByRole("button", { name: "Go on to the review" }).click()
+  await page.getByLabel("Note for the reviewer").fill("Played it in Preview.")
+  await page.getByRole("button", { name: "Send to review" }).click()
+  await expect(page.getByText(/^You cannot approve it: /)).toBeVisible()
+  await expect(page.getByRole("button", { name: "Approve and publish" })).toHaveCount(0)
+  await expect(page.getByText("Nobody on this install may approve this release.")).toBeVisible()
+  await checkAll(page, "a review nobody can approve")
+  await page.getByRole("link", { name: "Settings", exact: true }).last().click()
+  await expect(page.getByLabel("A second person approves every release")).toBeChecked()
+  await checkAll(page, "Settings with the second person")
+})
+
+test("an Author who is no staff works in the Forge, and approves what someone else made", async ({ browser }) => {
+  test.setTimeout(240_000)
+  const { url } = (await (await post("/api/invites", { email: "ann@example.com" })).json()) as { url: string }
+  const ann: Page = await (await browser.newContext()).newPage()
+  const password = "author horse battery"
+  expect((await ann.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password } })).ok()).toBe(true)
+  await openPerson(page, "ann@example.com")
+  await page.getByLabel("Role of ann@example.com").selectOption("Author")
+  await expect(page.getByLabel("Role of ann@example.com")).toHaveValue("Author")
+  await ann.goto("/")
+  await nav(ann, "Forge", /^Releases/)
+  await expect(ann.getByRole("navigation", { name: "Sites" }).getByRole("link")).toHaveText([/^Learn/, /^Arena/, /^Forge/])
+  await ann.getByRole("link", { name: /^Linux triage/ }).click()
+  await expect(ann.getByText("Played it in Preview.")).toBeVisible()
+  await expect(ann.getByRole("region", { name: `Changes to ${start}` })).toContainText("+ Look at the logs first.")
+  await checkAll(ann, "a review by the second person")
+  await shots(ann, "forge-review")
+  // Sent back, it needs a reason, which its maker reads; the next release is approved.
+  await ann.getByRole("button", { name: "Send it back" }).click()
+  const back = ann.getByRole("dialog", { name: "Send it back?" })
+  await expect(back.getByRole("button", { name: "Send it back" })).toBeDisabled()
+  await back.getByLabel("What has to change").fill("Say which logs.")
+  await checkAll(ann, "Send it back window")
+  await back.getByRole("button", { name: "Send it back" }).click()
+  await expect(back).toBeHidden()
+  await page.goto(`${slugPage}?step=review`)
+  await expect(page.getByText(/^The release of revision \d+ was sent back: Say which logs\./)).toBeVisible()
+  await page.getByRole("button", { name: "Go to the test run" }).click()
+  await page.getByRole("button", { name: /^Make a release/ }).click()
+  await page.getByRole("button", { name: "Go on to the review" }).click()
+  await page.getByRole("button", { name: "Send to review" }).click()
+  await expect(page.getByText(/^You cannot approve it: /)).toBeVisible()
+  await expect(page.getByText("Nobody on this install may approve")).toHaveCount(0)
+  await ann.goto(slugPage)
+  await ann.getByRole("button", { name: "Approve and publish" }).click()
+  await expect(ann.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  // The release that was sent back gave its number to the one that is live.
+  await expect(ann.getByRole("list", { name: "Releases" }).getByRole("listitem").locator("b:first-child")).toHaveText(["Release 1", "Unreleased"])
+  await checkAll(ann, "a published project")
+  // The Library shows an Author what is live, to read and download, and who may do more.
+  await ann.getByRole("link", { name: "Open it in the Library" }).click()
+  await expect(ann.getByRole("region", { name: /^Page:/ }).first()).toContainText("Look at the logs first.")
+  await expect(ann.getByText("Only an Admin can retire a Course.")).toBeVisible()
+  await expect(ann.getByRole("button", { name: "Retire" })).toHaveCount(0)
+  await expect(ann.getByRole("link", { name: "cmi5 package" })).toHaveAttribute("download", "")
+  await expect(ann.getByRole("link", { name: "Open project" })).toHaveAttribute("href", slugPage)
+  await checkAll(ann, "a Course in the Library, as an Author")
+  await ann.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Library" }).click()
+  await ann.getByRole("navigation", { name: "Library" }).getByRole("link", { name: "Range designs" }).click()
+  await ann.getByRole("link", { name: /^Kali desktop/ }).click()
+  await expect(ann.getByText("Only an Instructor or an Admin can retire a Range design.")).toBeVisible()
+  await checkAll(ann, "a Range design in the Library, as an Author")
+  // An Instructor alone has no Forge.
+  await openPerson(page, "ann@example.com")
+  await page.getByLabel("Role of ann@example.com").selectOption("Instructor")
+  await expect(page.getByLabel("Role of ann@example.com")).toHaveValue("Instructor")
+  await ann.goto("/forge/projects")
+  await expect(ann.getByRole("heading", { level: 1, name: "You cannot open Forge" })).toBeVisible()
+  await ann.context().close()
+})
+
+test("people stay on the release they have until an Instructor gives them the newer one", async () => {
+  test.setTimeout(240_000)
+  await approveAlone(page.request)
+  const me = ((await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]).find((p) => p.email === "admin@example.com")!
+  await post("/api/assignments", { kind: "course", slug: "linux-triage", personIds: [me.id] })
+  const at = `/api/forge/projects/${slugPage.split("/").pop()}`
+  const { project } = (await (await page.request.get(at)).json()) as { project: { revision: number } }
+  await post(`${at}/save`, { base: project.revision, note: "More", files: { [start]: btoa("# Start here\n\nLook at the journal.\n") }, deleted: [] })
+  const r = await (await post(`${at}/release`, { base: project.revision + 1 })).json()
+  await post(`/api/forge/releases/${r.id}/review/submit`, { note: "" })
+  await post(`/api/forge/releases/${r.id}/review/approve`, { digest: r.digest })
+  await page.goto("/teach/assignments")
+  await expect(page.getByText("Newer release out")).toBeVisible()
+  await page.getByRole("link", { name: "Linux triage", exact: true }).click()
+  await page.getByRole("button", { name: "See what changed" }).click()
+  await expect(page.getByRole("list", { name: "Changed files" })).toContainText("+ Look at the journal.")
+  await checkAll(page, "an Assignment with a newer release")
+  await shots(page, "assignment-newer")
+  await page.getByRole("button", { name: /^Give people release / }).click()
+  const ask = page.getByRole("dialog", { name: /^Who gets release \d+ of Linux triage/ })
+  await expect(ask).toContainText("a started Exam never moves")
+  await checkAll(page, "the window of who gets it")
+  await shots(page, "move-window")
+  await ask.getByLabel(/Everyone who has not passed/).check()
+  await ask.getByRole("button", { name: /^Give release / }).click()
+  await expect(ask).toBeHidden()
+  await expect(page.getByRole("status").filter({ hasText: "Whoever starts from now on gets" })).toBeVisible()
+  await expect(page.getByText("A newer release is out")).toHaveCount(0)
+})
+
+test("a Range Unit's test run fails on the untouched Range, and passes after the solution", async () => {
+  test.setTimeout(240_000)
+  const { projectId } = await upload(page.request, "courses/first-flag")
+  await page.goto(`/forge/projects/${projectId}?step=test-run`)
+  await page.getByRole("button", { name: /^Make a release/ }).click()
+  const runs = page.getByRole("list", { name: "Test runs" })
+  const next = (name: string | RegExp) => expect(page.locator(".btn.primary")).toHaveAccessibleName(name) // one step leads
+  await next("Start a test run of flag")
+  await runs.getByRole("button", { name: "Start a test run of flag" }).click()
+  await expect(runs.getByText("Waiting for your solution")).toBeVisible({ timeout: 45_000 })
+  await expect(runs.getByText("Failed, as it must")).toBeVisible()
+  await expect(runs.getByRole("link", { name: "Open its Range for flag" })).toHaveAttribute("href", /\/ranges\?range=\d+$/)
+  await next("Grade flag")
+  await runs.getByLabel("Answer to answer").fill("guildhall")
+  await checkAll(page, "a test run that waits for the solution")
+  await shots(page, "forge-test-run")
+  await runs.getByRole("button", { name: "Grade flag" }).click()
+  await expect(runs.getByText("Passed", { exact: true })).toHaveCount(2, { timeout: 30_000 }) // the run, and its Check
+  await next("Go on to the review")
+  await runs.getByRole("button", { name: /^Destroy it now/ }).click()
+  await expect(runs.getByRole("link", { name: "Open its Range for flag" })).toHaveCount(0)
+  await page.getByRole("button", { name: "Go on to the review" }).click()
+  await page.getByRole("button", { name: "Send to review" }).click()
+  await expect(page.getByText("all passed")).toBeVisible()
+  await expect(page.getByLabel(/Why approve it/)).toHaveCount(0)
+  await page.getByRole("button", { name: "Approve and publish" }).click()
+  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  await shots(page, "forge-published")
+})
+
+test("a repository on an unknown SSH host is linked once its key is confirmed", async () => {
+  // Reading Git is the server's, which its own tests cover: this is what the page does with its answers.
+  await page.goto("/forge/projects")
+  const hostKey = "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+  const sent: { hostKey: string; url: string }[] = []
+  await page.route("**/api/forge/sources", async (r) => {
+    sent.push(r.request().postDataJSON())
+    await r.fulfill(sent.at(-1)!.hostKey ? { status: 200, json: [{ projectId: 1, kind: "course", slug: "linux-triage", revision: 9, new: true }] }
+      : { status: 409, json: { error: "git.example.com shows a key nobody confirmed", code: "host_key", hostKey } })
+  })
+  await page.getByRole("button", { name: "Link a Git repository" }).click()
+  await page.getByLabel("URL").fill("ssh://git@git.example.com/team/courses.git")
+  await page.getByLabel("SSH private key").fill("a key")
+  await checkAll(page, "Link a Git repository window")
+  await page.getByRole("button", { name: "Link repository" }).click()
+  const ask = page.getByRole("dialog", { name: "Is this the right server?" })
+  await expect(ask).toContainText(hostKey)
+  await checkAll(page, "host key confirmation")
+  await ask.getByRole("button", { name: "Trust it and link" }).click()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page.getByText("brought a new revision to 1 project")).toBeVisible()
+  expect(sent.map((s) => s.hostKey)).toEqual(["", hostKey])
+  await page.unrouteAll({ behavior: "wait" })
+  const source = { id: 1, url: "ssh://git@git.example.com/team/courses.git", ref: "main", private: true, hasCredential: true, hostKey, commit: "0123456789abcdef0123456789abcdef01234567", commitAuthor: "Ann <ann@example.com>", commitMessage: "Add the AD lab", pulledAt: "2026-12-20T10:00:00Z", problem: "the host did not answer", linkedBy: "admin@example.com" }
+  await page.route("**/api/forge", async (r) => { const res = await r.fetch(); await r.fulfill({ json: { ...(await res.json()), sources: [source] } }) })
+  await page.reload()
+  await expect(page.getByRole("list", { name: "Linked repositories" })).toContainText("the host did not answer")
+  await expect(page.getByText("Nobody checked who made a commit")).toBeVisible()
+  await checkAll(page, "the Forge with a linked repository")
+  await shots(page, "forge")
+  await page.unrouteAll({ behavior: "wait" })
+})
+
+test("an agent is set up from the Forge with lines that work, and what it saves shows at once on the open page", async ({ playwright }) => {
+  await page.goto("/forge")
+  await page.getByRole("button", { name: "Set it up" }).click()
+  await checkAll(page, "the window that makes an agent's key")
+  const ask = page.getByRole("dialog", { name: "Let an AI agent help" })
+  await ask.getByLabel("Key name").fill("Writer")
+  await ask.getByRole("button", { name: "Make a key" }).click()
+  const win = page.getByRole("dialog", { name: "Set up your agent" })
+  await expect(win.getByRole("status")).toContainText("Writer works now.")
+  const key = (await win.getByRole("status").locator("code").textContent())!
+  await checkAll(page, "an agent's key and its lines")
+  await shots(page, "forge-agent")
+  const at = new URL(page.url()).origin
+  // The lines run in a home of their own, with programs in the agents' names that say what they were given. The shell reads
+  // them as a terminal without bracketed paste sends them, and the programs swallow all that is typed ahead, as Claude Code does.
+  const home = mkdtempSync(join(tmpdir(), "guildhall-agent-"))
+  try {
+    for (const name of ["claude", "codex", "opencode", "agy"]) writeFileSync(join(home, name), `#!/bin/sh\ncat > /dev/null\necho ${name} "$@"\necho "key ${"$"}{GUILDHALL_API_KEY:-none}"\n`, { mode: 0o755 })
+    const run = (typed: string) => execFileSync("bash", [], { input: typed + "\n", encoding: "utf8", env: { HOME: home, PATH: `${home}:${process.env.PATH}` } })
+    for (const [agent, added, started] of [
+      ["Claude Code", `claude mcp add --scope user --transport http guildhall ${at}/mcp --header Authorization: Bearer \${GUILDHALL_API_KEY}`, `claude\nkey ${key}`],
+      ["Codex", `codex mcp add guildhall --url ${at}/mcp --bearer-token-env-var GUILDHALL_API_KEY`, `codex\nkey ${key}`],
+      ["Antigravity", `agy mcp add --type http -H Authorization: Bearer ${key} guildhall ${at}/mcp`, "agy"],
+      ["opencode", `opencode mcp add guildhall --global --url ${at}/mcp --header Authorization=Bearer {file:~/.config/guildhall/key}`, "opencode"],
+    ]) {
+      await win.getByRole("button", { name: agent }).click()
+      const lines = await Promise.all(["1. Run this once", "3. Start the agent"].map((name) => win.getByRole("group", { name }).textContent()))
+      expect(lines.join()).not.toContain(key)
+      if (agent !== "Claude Code") writeFileSync(join(home, ".config/guildhall/key"), "an old key", { mode: 0o644 }) // its rights go with it
+      expect(run(`${lines[0]}\n${key}`)).toContain(added + "\n")
+      if (agent !== "Antigravity") {
+        expect(readFileSync(join(home, ".config/guildhall/key"), "utf8")).toBe(key)
+        expect(statSync(join(home, ".config/guildhall/key")).mode & 0o777).toBe(0o600)
+      }
+      expect(run(lines[1]!)).toContain(started)
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+  await win.getByRole("button", { name: "Done" }).click()
+  await expect(page.getByText(key)).toHaveCount(0)
+
+  // The agent speaks, and the person's open page follows without a reload.
+  const agent = await playwright.request.newContext({ baseURL: at, extraHTTPHeaders: { Authorization: `Bearer ${key}`, "MCP-Protocol-Version": "2025-11-25" } })
+  const call = async (name: string, args: object) => {
+    const { result } = await (await agent.post("/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } })).json() as { result: { isError: boolean; content: { text: string }[] } }
+    expect(result.isError, result.content[0].text).toBe(false)
+    return result.content[0].text
+  }
+  const project = Number(/^Project (\d+)/.exec(await call("create_project", { kind: "course", name: "by-agent", title: "By an agent" }))![1])
+  await page.goto(`/forge/projects/${project}`)
+  await expect(page.getByText(/revision 1, saved by admin with an API key/)).toBeVisible()
+  await call("save_files", { project, revision: 1, files: [{ path: "courses/by-agent/start.md", text: "# Start here\n\nRead this.\n" }], note: "The first page" })
+  await expect(page.getByText(/revision 2, saved by admin with an API key/)).toBeVisible()
+  await outline("Revisions").click()
+  await expect(page.getByRole("list", { name: "Revisions" })).toContainText(/The first page.*admin with an API key/)
+  await shots(page, "forge-agent-saved")
+  await agent.dispose()
+
+  await page.goto("/profile")
+  await page.getByRole("button", { name: "Revoke Writer" }).click()
+  await page.getByRole("dialog", { name: "Revoke Writer?" }).getByRole("button", { name: "Revoke key" }).click()
+  await expect(page.getByRole("list", { name: "API keys" })).toHaveCount(0)
+})
+
+test("an API key is shown once, works on drafts only, and stops when revoked", async ({ playwright }) => {
+  await page.goto("/profile")
+  await page.getByLabel("Key name").fill("Laptop agent")
+  await page.getByRole("button", { name: "Make a key" }).click()
+  const made = page.getByRole("status").filter({ hasText: "Laptop agent works now." })
+  const key = (await made.locator("code").textContent())!
+  const agent = await playwright.request.newContext({ baseURL: new URL(page.url()).origin, extraHTTPHeaders: { Authorization: `Bearer ${key}` } })
+  expect((await agent.get("/api/forge")).status()).toBe(200)
+  expect((await agent.post("/api/forge/releases/1/review/approve", { data: {} })).status()).toBeGreaterThanOrEqual(401)
+  await page.reload()
+  await expect(page.getByRole("list", { name: "API keys" })).toContainText("last used")
+  await expect(page.getByText(key)).toHaveCount(0)
+  await checkAll(page, "Profile with an API key")
+  await page.getByRole("button", { name: "Revoke Laptop agent" }).click()
+  await page.getByRole("dialog", { name: "Revoke Laptop agent?" }).getByRole("button", { name: "Revoke key" }).click()
+  await expect(page.getByRole("list", { name: "API keys" })).toHaveCount(0)
+  expect((await agent.get("/api/forge")).status()).toBe(401)
+  await agent.dispose()
+})

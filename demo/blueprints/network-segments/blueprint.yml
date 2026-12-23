@@ -1,0 +1,8 @@
+manifest_version: 1
+id: network-segments
+name: "Network segments"
+description: "Three servers on three VLANs behind the router, and a Kali desktop that may reach each one."
+version: 0.1.0
+tags: [network, routing]
+config: range-config.yml
+min_ludus_version: 2.3.11

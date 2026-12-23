@@ -1,0 +1,57 @@
+## Guildhall's audit rules for events Checks, installed by guildhall_grader only on a VM an auditd
+## events Check names.
+## Based on Neo23x0/auditd audit.rules (Florian Roth, Apache-2.0) at commit 6111069 (2026-05-04):
+## https://github.com/Neo23x0/auditd/blob/6111069/audit.rules
+## Kept to what events Checks read: the self-protection watches on the audit config and logs, every execve,
+## successful connects, deletions by a person, and writes under the files and folders it watches. Its -D, -b and
+## -f are left to the distribution's own audit.rules, which augenrules loads first. Refresh by diffing against a
+## newer commit of that file.
+
+# Ignore errors, so a path one distribution lacks does not stop the rest loading.
+-i
+
+# Self auditing
+-w /var/log/audit/ -p wra -k auditlog
+-w /etc/audit/ -p wa -k auditconfig
+-w /etc/libaudit.conf -p wa -k auditconfig
+-w /etc/audisp/ -p wa -k audispconfig
+-w /sbin/auditctl -p x -k audittools
+-w /sbin/auditd -p x -k audittools
+-w /usr/sbin/auditctl -p x -k audittools
+-w /usr/sbin/auditd -p x -k audittools
+
+# Accounts, sudo, logins, SSH, cron, services, and shell profiles
+-w /etc/group -p wa -k etcgroup
+-w /etc/passwd -p wa -k etcpasswd
+-w /etc/gshadow -p wa -k etcgroup
+-w /etc/shadow -p wa -k etcpasswd
+-w /etc/pam.d/ -p wa -k pam
+-w /etc/sudoers -p wa -k actions
+-w /etc/sudoers.d/ -p wa -k actions
+-w /etc/login.defs -p wa -k login
+-w /etc/ssh/ -p wa -k sshd
+-w /root/.ssh -p wa -k rootkey
+-w /etc/cron.d/ -p wa -k cron
+-w /etc/crontab -p wa -k cron
+-w /var/spool/cron/ -p wa -k cron
+-w /etc/systemd/ -p wa -k systemd
+-w /etc/hosts -p wa -k network_modifications
+-w /etc/network/ -p wa -k network
+-w /etc/profile.d/ -p wa -k shell_profiles
+-w /etc/profile -p wa -k shell_profiles
+-w /etc/ld.so.preload -p wa -k systemwide_preloads
+-w /etc/apt/ -p wa -k software_mgmt
+
+# Network connections (successful, IPv4 and IPv6)
+-a always,exit -F arch=b64 -S connect -F a2=16 -F success=1 -F key=network_connect_4
+-a always,exit -F arch=b32 -S connect -F a2=16 -F success=1 -F key=network_connect_4
+-a always,exit -F arch=b64 -S connect -F a2=28 -F success=1 -F key=network_connect_6
+-a always,exit -F arch=b32 -S connect -F a2=28 -F success=1 -F key=network_connect_6
+
+# Process creation
+-a always,exit -F arch=b32 -S execve -S execveat -k process_creation
+-a always,exit -F arch=b64 -S execve -S execveat -k process_creation
+
+# File deletion by a person
+-a always,exit -F arch=b64 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -F auid>=1000 -F auid!=unset -k delete
+-a always,exit -F arch=b32 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -F auid>=1000 -F auid!=unset -k delete

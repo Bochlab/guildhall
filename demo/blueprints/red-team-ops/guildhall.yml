@@ -1,0 +1,6 @@
+# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm.
+# Not the Commando VM: Guildhall takes a template without "win" in its name for Linux, and would ask it for xrdp.
+workstation:
+  vm: "{{ range_id }}-ws01"
+  default: win11-22h2-x64-enterprise-template
+  allowed: [win11-22h2-x64-enterprise-template]

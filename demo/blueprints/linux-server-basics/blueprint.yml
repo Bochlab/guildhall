@@ -1,0 +1,8 @@
+manifest_version: 1
+id: linux-server-basics
+name: "Linux server basics"
+description: "An Ubuntu server to log in to and look around, with a Kali desktop to work from."
+version: 0.1.0
+tags: [linux, server]
+config: range-config.yml
+min_ludus_version: 2.3.11

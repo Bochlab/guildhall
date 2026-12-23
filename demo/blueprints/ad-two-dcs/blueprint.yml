@@ -1,0 +1,8 @@
+manifest_version: 1
+id: ad-two-dcs
+name: "AD with two DCs"
+description: "A domain with a Server 2022 primary and a Server 2019 second domain controller, a member desktop, and Kali on its own VLAN."
+version: 0.1.2
+tags: [active-directory, windows, kali]
+config: range-config.yml
+min_ludus_version: 2.3.11

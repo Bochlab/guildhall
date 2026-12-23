@@ -1,0 +1,47 @@
+# The two host names people's browsers open, both over HTTPS. The second serves other publishers' packages, whose scripts
+# must not run on Guildhall's own. An Ingress has no other port, so it needs a name of its own here.
+host: "" # guildhall.example.com
+publisherHost: "" # content.example.net
+
+ingress:
+  className: "" # the cluster's default
+  annotations: {}
+  tlsSecret: "" # a certificate for both names; without one the ingress controller shows its own
+
+# Networks of this cluster, which no Range may get: every Range is a 10.N.0.0/16. These are the pod and service networks
+# k3s and Talos have by default. Add your LAN when it is in 10.0.0.0/8 too.
+reservedNetworks:
+  - 10.42.0.0/16 # k3s
+  - 10.43.0.0/16
+  - 10.244.0.0/16 # Talos
+  - 10.96.0.0/12
+
+# Where the ingress controller connects from. Only from there Guildhall takes a person's address, which it needs to limit
+# failed logins for each apart. These are the pod networks of k3s and Talos, so every pod in them can name any address as a
+# person's, and get around that limit. Narrow it to the ingress controller's own address or network where that is fixed.
+trustedProxies:
+  - 10.42.0.0/16
+  - 10.244.0.0/16
+
+# The volume holds the SQLite file and Guildhall's keys. With Postgres it holds the keys alone. An uninstall keeps it.
+storage:
+  className: "" # the cluster's default
+  size: 5Gi
+
+# A Postgres in place of the SQLite file. With CloudNativePG: secret <cluster>-app, caSecret <cluster>-ca.
+postgres:
+  secret: ""
+  key: uri
+  caSecret: "" # its ca.crt then has to vouch for the server and its name (verify-full)
+
+# A Secret whose keys are further settings of .env.example, such as OIDC_ISSUER.
+settingsSecret: ""
+
+image:
+  repository: ghcr.io/bochlab/guildhall
+  tag: "" # the chart's release
+  pullSecret: ""
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 1Gi } # two uploads of the largest size at once take about 570 MB

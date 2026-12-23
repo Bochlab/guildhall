@@ -1,0 +1,178 @@
+/* The look of Guildhall (docs/design/README.md), for pages without the app: its tokens of the theme Guildhall, as in
+   web/src/index.css. Its fonts are the app's files. Nothing moves. */
+@font-face { font-family: Inter; font-weight: 400 700; font-display: swap; src: url(fonts/inter.woff2) format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(fonts/chakra-petch-600.woff2) format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url(fonts/chakra-petch-700.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400 600; font-display: swap; src: url(fonts/jetbrains-mono.woff2) format("woff2"); }
+@font-face { font-family: "Press Start 2P"; font-display: swap; src: url(fonts/press-start-2p-400.woff2) format("woff2"); }
+@font-face { font-family: Silkscreen; font-weight: 700; font-display: swap; src: url(fonts/silkscreen-700.woff2) format("woff2"); }
+
+:root {
+  color-scheme: dark;
+  --bg: #080a1c; --panel: #101639; --control: #070a1f; --hover: #17224f; --active: #1e3269; --line: #2b3570; --border: #6c7dd8;
+  --ink: #e8ebf7; --muted: #a6b1d3; --accent: #5ee7ff; --primary: #4da3ff; --on-primary: #050a1c;
+  --gold: #f5c451; --green: #4ade9a; --blue: #5fb2ff; --violet: #b79bff; --pink: #ff8ab0; --orange: #ffa143;
+  --grad: linear-gradient(100deg, #5ee7ff, #4da3ff 40%, #8f6dff);
+  --rule: linear-gradient(90deg, #4da3ff, #8f6dff 40%, #ff9a2e 75%, transparent);
+  --top: 4rem;
+  font-size: 16px;
+}
+@media (min-width: 2200px) { :root { font-size: 20px; } }
+@media (min-width: 3000px) { :root { font-size: 24px; } }
+*, *::before, *::after { box-sizing: border-box; }
+html { background: radial-gradient(60% 700px at 90% 100%, #7a2fe05c, transparent 70%), radial-gradient(50% 600px at 15% -5%, #1f6fe04d, transparent 70%), var(--bg); scroll-padding-top: calc(var(--top) + 1rem); }
+body { margin: 0; color: var(--ink); font: 400 1rem/1.65 Inter, system-ui, sans-serif; overflow-wrap: break-word; }
+h1, h2, h3 { margin: 0; font-family: "Chakra Petch", Inter, sans-serif; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+p, ul, ol { margin: 0 0 1rem; }
+a { color: var(--accent); text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main:focus { outline: none; }
+code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.875em; }
+img { display: block; max-width: 100%; height: auto; }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 3; padding: 0.625rem 1rem; background: var(--panel); }
+.skip:focus { top: 0.5rem; }
+.said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* for screen readers */
+
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: var(--top); padding: 0 clamp(1rem, 3vw, 2.5rem); background: #070917; border-bottom: 1px solid; border-image: var(--rule) 1; }
+.brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; }
+.brand img { width: 2rem; height: 2rem; }
+.brand b { font: 400 1rem/1 "Press Start 2P", monospace; color: transparent; background: linear-gradient(180deg, #ffe65a, #ffab2e 50%, #ff5a2e); background-clip: text; filter: drop-shadow(1.5px 1.5px 0 #18a8d8); }
+.top nav { display: flex; gap: 0.25rem; }
+.top nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 5px; color: var(--ink); font: 600 1rem/1 "Chakra Petch", sans-serif; text-decoration: none; }
+.top nav a:hover { background: var(--hover); }
+.top nav a[aria-current] { color: var(--accent); }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2rem; margin-top: 4rem; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); background: #070917; color: var(--muted); font-size: 0.875rem; }
+footer p { margin: 0.5rem 0; }
+footer p + p a { margin-right: 1rem; }
+
+/* Each gradient lies over a color of its own, by which site/check.mjs measures the contrast. */
+.panel { position: relative; padding: 1.125rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel) linear-gradient(180deg, var(--panel), #0a0e24); }
+.panel::before, .panel::after { content: ""; position: absolute; width: 0.8125rem; height: 0.8125rem; border: 0 solid var(--accent); pointer-events: none; }
+.panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.panel::after { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.25rem; border: 1px solid var(--border); border-radius: 5px; background: var(--control); color: var(--ink); font-weight: 600; text-decoration: none; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { border: 0; border-radius: 0; background: #8f6dff var(--grad); color: var(--on-primary); font-weight: 700; clip-path: polygon(0.5rem 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%, 0 0.5rem); }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.primary:focus-visible { outline-color: var(--on-primary); outline-offset: -5px; }
+
+/* The first page */
+.hero, .doors, .more, .install { max-width: 80rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
+.hero { padding-top: 1.5rem; text-align: center; }
+.hall { width: 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
+.hero h1 { margin: 2.25rem 0 0.75rem; font-size: clamp(2rem, 5vw, 3.25rem); }
+.lead { max-width: 44rem; margin: 0 auto 1.5rem; font-size: 1.125rem; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 2rem; margin: 2rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+.facts b { color: var(--ink); }
+main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.25rem); text-align: center; }
+.door { --site: var(--blue); display: grid; align-items: center; gap: 1rem 3rem; margin-bottom: 3.5rem; }
+.door.arena { --site: var(--pink); } .door.teach { --site: var(--green); } .door.forge { --site: var(--orange); }
+.door h3 { display: flex; align-items: center; gap: 0.625rem; margin-bottom: 0.75rem; color: var(--site); font-size: 1.625rem; }
+.door h3::before { content: ""; width: 0.5625rem; height: 0.5625rem; transform: rotate(45deg); background: var(--site); }
+.door p { color: var(--muted); font-size: 1.0625rem; }
+.door > a { position: relative; border: 1px solid var(--site); border-radius: 6px; overflow: hidden; }
+.door > a:hover { box-shadow: 0 0 0 1px var(--site); }
+.door > a > span { display: none; }
+.more ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.125rem; margin: 0; padding: 0; list-style: none; }
+.more li { padding: 0 0 0.25rem; }
+.more li > img { width: 100%; image-rendering: pixelated; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+.more h3 { margin: 1rem 1.125rem 0.5rem; font-size: 1.125rem; }
+.more p { margin: 0 1.125rem 1rem; color: var(--muted); }
+.install { max-width: 56rem; }
+.install h3 { margin: 2.5rem 0 1rem; font-size: 1.25rem; }
+.note { padding: 0.75rem 1rem; border-left: 3px solid var(--gold); background: var(--panel); }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0.75rem; padding: 0; list-style: none; }
+.ways a { display: grid; padding: 0.875rem 1.125rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.ways a:hover { border-color: var(--accent); background: var(--hover); }
+.ways span { color: var(--muted); }
+@media (min-width: 60rem) {
+  .door { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .door:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .door:nth-of-type(even) > div { order: 1; }
+}
+@media (max-width: 40rem) {
+  .hall { height: 15rem; object-fit: cover; object-position: 100% 50%; } /* the hall, as the header has the name */
+  .door > a > span { display: block; position: absolute; right: 0; bottom: 0; padding: 0.25rem 0.625rem; border-top-left-radius: 6px; background: var(--control); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
+  .top nav .wide { display: none; }
+  .brand b { font-size: 0.8125rem; }
+}
+
+/* The guides. The menu and the contents are folded on a small screen, and open beside the text where there is room. */
+.guide { max-width: 100rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 0; }
+article { width: 100%; min-width: 0; max-width: 50rem; margin: 0 auto; }
+article h1 { margin: 0.5rem 0 1.25rem; font-size: clamp(1.875rem, 4vw, 2.5rem); }
+article h2 { margin: 2.75rem 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 1.5rem; }
+article h3 { margin: 2rem 0 0.75rem; font-size: 1.1875rem; }
+article :is(h2, h3) a { color: inherit; text-decoration: none; }
+article :is(h2, h3) a:hover { color: var(--accent); }
+article li { margin-bottom: 0.5rem; }
+article li::marker { color: var(--accent); }
+article :not(pre) > code { padding: 0.1em 0.35em; border: 1px solid var(--line); border-radius: 4px; background: var(--control); overflow-wrap: anywhere; }
+.guide summary { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; cursor: pointer; font-weight: 600; }
+.guide summary::before { content: ""; width: 0.4375rem; height: 0.4375rem; margin-right: 0.75rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.guide details[open] > summary::before { transform: rotate(45deg); }
+.guide details { margin-bottom: 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.guide details nav { padding: 0 1rem 1rem; }
+.guide details ul { margin: 0; padding: 0; list-style: none; }
+.guide details li { margin: 0; }
+.guide details a { display: block; padding: 0.4375rem 0.75rem; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.9375rem; line-height: 1.4; text-decoration: none; }
+.guide details a:hover { color: var(--ink); border-color: var(--accent); }
+.guide details a[aria-current] { border-color: var(--accent); background: #1b3478 linear-gradient(100deg, #1b3478, #0d1128 75%); color: var(--ink); font-weight: 600; }
+.guide .contents details { margin: 0; border: 0; background: none; }
+.guide .contents details summary { min-height: 2.25rem; padding: 0 0.875rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+.guide .contents details a { padding-left: 1.5rem; }
+.menu p { margin: 1.125rem 0 0.5rem; color: var(--accent); font: 700 0.8125rem/1.5 Silkscreen, "Chakra Petch", sans-serif; letter-spacing: 0.115em; text-transform: uppercase; }
+.code, .table { margin: 0 0 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: var(--control); }
+.code > div { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; padding: 0 0.375rem 0 1rem; border-bottom: 1px solid var(--line); color: var(--muted); font: 0.8125rem "JetBrains Mono", monospace; }
+.code button { min-height: 2rem; padding: 0 0.875rem; border: 1px solid var(--border); border-radius: 5px; background: none; color: var(--ink); font: 600 0.8125rem Inter, sans-serif; cursor: pointer; }
+.code button:hover { border-color: var(--accent); }
+.code pre { margin: 0; padding: 0.875rem 1rem; overflow-x: auto; line-height: 1.6; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.55; }
+th, td { min-width: 8rem; padding: 0.625rem 0.875rem; text-align: left; vertical-align: top; }
+th { background: var(--panel); }
+td { border-top: 1px solid var(--line); }
+article td code { overflow-wrap: break-word; } /* a name stays whole: the table scrolls */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 3rem; }
+.pager a { padding: 0.75rem 1.125rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 600; text-decoration: none; }
+.pager a:hover { border-color: var(--accent); }
+.pager a:last-child { text-align: right; }
+.pager small { display: block; color: var(--muted); font-weight: 400; }
+.hljs-built_in, .hljs-attr, .hljs-title { color: var(--blue); }
+.hljs-keyword, .hljs-literal, .hljs-meta { color: var(--violet); }
+.hljs-string, .hljs-regexp { color: var(--green); }
+.hljs-number, .hljs-variable { color: var(--gold); }
+.hljs-comment { color: var(--muted); }
+@media (min-width: 60rem) {
+  .guide { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  .menu, .contents { position: sticky; top: calc(var(--top) + 1.5rem); max-height: calc(100vh - var(--top) - 3rem); overflow-y: auto; }
+  .guide .menu { align-self: start; margin: 0; border: 0; background: none; }
+  @supports selector(::details-content) { /* where not, site.js opens it */
+    .guide .menu > summary { display: none; }
+    .menu::details-content { display: block; content-visibility: visible; }
+  }
+  .menu nav { padding: 0; }
+  .menu p:first-child { margin-top: 0; }
+}
+@media (min-width: 80rem) {
+  article { display: grid; grid-template-columns: minmax(0, 50rem) 15rem; column-gap: 3rem; max-width: none; justify-content: center; }
+  article > * { grid-column: 1; }
+  article h2 { margin-top: 1.5rem; } /* a grid adds margins up */
+  article h3 { margin-top: 0.75rem; }
+  .guide .contents { grid-column: 2; grid-row: 1 / span 999; align-self: start; margin: 0; border: 0; background: none; }
+  @supports selector(::details-content) {
+    .guide .contents summary { display: none; }
+    .contents nav::before { content: "On this page"; display: block; padding-bottom: 0.5rem; font-weight: 600; }
+    .contents::details-content, .contents details::details-content { display: block; content-visibility: visible; }
+  }
+  .guide .contents nav { padding: 0; }
+  .guide .contents a { font-size: 0.875rem; }
+}
+@media (forced-colors: active) {
+  .brand b { color: CanvasText; background: none; filter: none; }
+  .btn.primary { border: 2px solid; clip-path: none; }
+  .guide details a[aria-current] { border-left-width: 4px; }
+}

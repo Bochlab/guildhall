@@ -1,0 +1,62 @@
+import { useQueryClient } from "@tanstack/react-query"
+import { ArrowRight } from "lucide-react"
+import { Link, Navigate, useParams, useSearchParams } from "react-router"
+import { api } from "@/api/client"
+import type { Launch, LearnUnit } from "@/api/types"
+import { Button, Loading, Note, PageHeader } from "@/components/ui"
+import { courseHref, LEARN_LINE, outlineUnits, practiceLine, unitHref } from "@/lib/course"
+import type { Around } from "@/shared/Activity"
+import { Player } from "@/shared/Player"
+import { NoCourse, RangeUnit, resultWord, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
+import { useTrail } from "@/shared/trail"
+
+/** One unit of a Course: a lesson, a quiz or a Range Unit, each at the address its key gives it. */
+export function Activity() {
+  const { slug = "", unit = "" } = useParams()
+  const [params] = useSearchParams()
+  const course = useLearnCourse(slug)
+  const qc = useQueryClient()
+  const c = course.data
+  const outline = outlineUnits(c?.units ?? [])
+  const u = outline.find((x) => x.key === unit)
+  const elsewhere = useOwnSite(c)
+  const home = courseHref(slug, c?.style)
+  useTrail(c && { name: c.title, to: home }, u?.title ?? (c && "Activity"))
+  if (!c) return <><PageHeader title="Activity" line={LEARN_LINE} />{course.isError ? <NoCourse course={course} /> : <Loading what="the activity" />}</>
+  if (elsewhere) return elsewhere
+  // A link names the version it was made for: one made for another than the Course has now launches nothing here, so no
+  // session ends and nothing else opens until the learner picks from the current outline.
+  const v = params.get("v")
+  if (!u || (v && Number(v) !== c.id)) {
+    return (
+      <div className="mx-auto grid max-w-xl gap-3 py-8">
+        <h1>{v ? "This Course changed" : "There is no such unit"}</h1>
+        <Note tone="warn" role="alert">{v ? "This Course changed since the link you followed was made, so nothing was opened. Read it again and pick the activity from its current outline." : "Nothing in this Course has this address. Pick a unit from its outline."}</Note>
+        <div><Button asChild variant="normal"><Link to={home}>{v ? `Read ${c.title} again` : `Open ${c.title}`} <ArrowRight aria-hidden /></Link></Button></div>
+      </div>
+    )
+  }
+  if (u.kind === "publisher") return <Navigate to={unitHref(c, u, false, c.id)} replace />
+  const to = (x: LearnUnit) => unitHref(c, x, false, c.id)
+  // A Course read that failed again opens no other unit from what was last read (an activity would launch).
+  const around: Around = { back: home, label: c.title, here: unit, units: outline.map((x) => ({ key: x.key!, kind: x.kind, title: x.title, to: course.isError ? undefined : to(x), done: x.satisfied || !!x.passedAt })) }
+  const next = c.next && c.next.unit !== unit ? c.next : undefined
+  if (u.kind === "range") return <RangeUnit course={{ ...course, data: c }} u={u} around={around} upNext={next} />
+  // Continue's unit when the Course offers one; else the next unit in the outline not yet done (a Course taken without
+  // Continue, such as a Public one); else, passed, the Course's result.
+  const later = outline.slice(outline.indexOf(u) + 1).find((x) => x.satisfied !== true && !x.passedAt)
+  const after = next ? { title: next.title, to: unitHref(c, next) }
+    : c.passedAt ? { title: resultWord(c), to: home, result: true }
+    : later && { title: later.title, to: to(later) }
+  const review = params.get("mode") === "Review"
+  // One player per version, activity and mode: a reply that lands after the learner moved on stays with the one it was
+  // for, and never replaces the activity now shown.
+  return <Player key={`${c.id}/${unit}/${review}`} review={review} target={{
+    key: slug, around, after,
+    practice: u.satisfied === undefined ? practiceLine(c.style, c.units) : undefined,
+    refresh: () => qc.invalidateQueries({ queryKey: ["learn", slug] }),
+    // The version and unit this page shows: a launch of anything else is refused, and launches nothing.
+    launch: async (r) => `/api/learn/launches/${(await api<Launch>(`/api/learn/courses/${encodeURIComponent(slug)}/aus/${u.au}/launch`, { mode: r ? "Review" : "Normal", version: c.id, unit })).id}`,
+    path: (r) => unitHref(c, u, r, c.id),
+  }} />
+}

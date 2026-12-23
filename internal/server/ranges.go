@@ -1,0 +1,397 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/ranges"
+)
+
+// ssePoll is how often a deploy log's stream checks for news.
+const ssePoll = time.Second
+
+// launch takes only a Blueprint ID; the Ludus user always comes from the logged-in person's record.
+func (s *Server) launch(w http.ResponseWriter, r *http.Request, p identity.Person, req api.LaunchRequest) {
+	if !s.catalogErr(w, s.cat.MayLaunch(r.Context(), s.viewer(p), req.BlueprintID)) {
+		return
+	}
+	rg, err := s.ranges.Launch(r.Context(), p, req.BlueprintID, req.Workstation, ranges.Unit{})
+	if s.launchErr(w, err) {
+		s.audit(r, "range.launch", p.Email, "range", rg.ID, "blueprint", rg.Blueprint, "version", rg.BlueprintVersion)
+		reply(w, http.StatusAccepted, rg)
+	}
+}
+
+// launchErr writes the reply for a refused launch and reports whether err was nil.
+func (s *Server) launchErr(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, ranges.ErrNoBlueprint):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrWorkstation):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ranges.ErrLudusAway):
+		fail(w, http.StatusBadGateway, err.Error())
+	case errors.Is(err, ranges.ErrRetired), errors.Is(err, ranges.ErrReplaced), errors.Is(err, ranges.ErrNotCandidate), errors.Is(err, ranges.ErrUnitHeld), errors.As(err, new(ranges.LimitError)), errors.As(err, new(ranges.RoleError)), errors.As(err, new(ranges.ReceiptError)), errors.As(err, new(ranges.UnitError)),
+		errors.As(err, new(ranges.NotInstalledError)):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		return s.auErr(w, err)
+	}
+	return err == nil
+}
+
+func (s *Server) settings(r *http.Request, _ identity.Person) (any, error) {
+	return s.ranges.Settings(r.Context())
+}
+
+func (s *Server) setSettings(w http.ResponseWriter, r *http.Request, p identity.Person, req api.Settings) {
+	was, err := s.ranges.Settings(r.Context())
+	if err == nil {
+		err = s.ranges.SetSettings(r.Context(), req)
+	}
+	switch {
+	case errors.Is(err, ranges.ErrBadSettings):
+		fail(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		what := []any{"range_limit", req.RangeLimit, "server_budget_gb", req.ServerBudgetGB, "max_deploys", req.MaxDeploys, "range_lifetime_hours", req.RangeLifetimeHours, "range_extension", req.RangeExtension}
+		if req.ForgeLimitOn != nil {
+			what = append(what, "forge_limit_gb", req.ForgeLimitGB, "forge_limit_on", *req.ForgeLimitOn)
+		}
+		s.audit(r, "settings.change", p.Email, what...)
+		if req.SecondPerson != nil && *req.SecondPerson != *was.SecondPerson {
+			s.audit(r, map[bool]string{true: "settings.second_person_on", false: "settings.second_person_off"}[*req.SecondPerson], p.Email)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) listRanges(r *http.Request, p identity.Person) (any, error) {
+	list, err := s.ranges.List(r.Context(), p)
+	if err == nil {
+		err = s.cat.ClosedTo(r.Context(), s.viewer(p), list)
+	}
+	return list, err
+}
+
+func (s *Server) getRange(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	rg, err := s.ranges.Get(r.Context(), p, id)
+	if s.rangeErr(w, err) {
+		reply(w, http.StatusOK, rg)
+	}
+}
+
+func (s *Server) destroyRange(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	id, ok := rangeID(w, r)
+	if !ok {
+		s.audit(r, "range.destroy_refused", p.Email)
+		return
+	}
+	var req api.DestroyRequest
+	if r.ContentLength != 0 && !decode(w, r, &req) {
+		return
+	}
+	// The request's event commits with the destroy it starts: if it cannot be kept, nothing starts.
+	action := func(d ranges.DestroyRequest) string {
+		if d.Retry {
+			return "range.destroy_retry"
+		}
+		return "range.destroy"
+	}
+	details := func(d ranges.DestroyRequest) []any {
+		return []any{"range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason}
+	}
+	d, err := s.ranges.Destroy(r.Context(), p, id, req.UseSubmit, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
+		e, _ := event(r, action(d), p.Email, details(d)...)
+		return s.audits.RecordIn(ctx, q, e)
+	})
+	switch {
+	case errors.Is(err, ranges.ErrSubmitWaits): // a question: nothing was asked for yet
+		reply(w, http.StatusConflict, api.Error{Error: err.Error(), Code: "submit_waits"})
+		return
+	case errors.Is(err, ranges.ErrNotFound):
+		// Named only by the ID asked for: whether it is someone else's Range or none at all stays unsaid.
+		s.audit(r, "range.destroy_refused", p.Email, "range", id)
+	case err != nil:
+		s.audit(r, "range.destroy_failed", p.Email, details(d)...)
+	default:
+		s.logAudit(r, action(d), p.Email, details(d)...)
+	}
+	if s.rangeErr(w, err) {
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+func (s *Server) listOutside(r *http.Request, p identity.Person) (any, error) {
+	return s.ranges.ListOutside(r.Context(), p)
+}
+
+func (s *Server) extendRange(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	rg, err := s.ranges.Extend(r.Context(), p, id)
+	if errors.Is(err, ranges.ErrExtended) || errors.Is(err, ranges.ErrNoExtension) {
+		fail(w, http.StatusConflict, err.Error())
+	} else if s.rangeErr(w, err) {
+		s.audit(r, "range.extend", p.Email, "range", id, "ends_at", rg.EndsAt)
+		reply(w, http.StatusOK, rg)
+	}
+}
+
+// resetRange rolls the person's own Range of a Range Unit back to right after deploy.
+func (s *Server) resetRange(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	if s.rangeErr(w, s.ranges.Reset(r.Context(), p, id)) {
+		s.audit(r, "range.reset", p.Email, "range", id)
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+func (s *Server) power(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	var req api.PowerRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if s.rangeErr(w, s.ranges.Power(r.Context(), p, id, req.On)) {
+		action := "range.power_off"
+		if req.On {
+			action = "range.power_on"
+		}
+		s.audit(r, action, p.Email, "range", id)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// console returns where the browser opens a VNC console of the Range's Workstation, and its password. The path holds
+// an unguessable handle of Guildhall's, never the Ludus ticket, which stays here until the handle is redeemed.
+func (s *Server) console(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	ticket, password, vmid, err := s.ranges.Console(r.Context(), p, id)
+	if s.rangeErr(w, err) {
+		now := s.ranges.Now()
+		s.consoles.Range(func(k, v any) bool { // unused tickets age out
+			if now.Sub(v.(issued).at) > consoleTTL {
+				s.consoles.CompareAndDelete(k, v)
+			}
+			return true
+		})
+		handle := rand.Text()
+		s.consoles.Store(handle, issued{rangeID: id, personID: p.ID, vmID: vmid, ticket: ticket, at: now})
+		w.Header().Set("Cache-Control", "no-store")
+		reply(w, http.StatusOK, api.Console{Path: fmt.Sprintf("/api/ranges/%d/console/view?", id) + url.Values{"ticket": {handle}}.Encode(), Password: password})
+	}
+}
+
+// consoleTTL is how long a console handle Guildhall handed out may be redeemed. The browser redeems it at once.
+const consoleTTL = time.Minute
+
+// issued is a console handle handed out: the Range and VM it opens, the person it was handed to, the Ludus ticket it
+// stands for, and when.
+type issued struct {
+	rangeID, personID int64
+	vmID              int
+	ticket            string
+	at                time.Time
+}
+
+// errConsoleVM is the Workstation VM having changed under its name since the console was handed out.
+var errConsoleVM = errors.New("the Workstation VM changed since this console was opened; open it again from the Range page")
+
+// consoleView proxies the console's WebSocket to Ludus, checking the login and the Range on every request. A handle
+// opens only the Range and VM it was issued for, once, for the person it was issued to, within consoleTTL, and only
+// while Ludus confirms again that the owner reaches the Range and lists that same VM. A refused request for another
+// person's handle leaves it to them.
+func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	handle := r.URL.Query().Get("ticket")
+	v, ok := s.consoles.Load(handle)
+	t, _ := v.(issued)
+	if ok && s.ranges.Now().Sub(t.at) > consoleTTL {
+		s.consoles.CompareAndDelete(handle, v)
+		ok = false
+	}
+	if !ok || t.rangeID != id || t.personID != p.ID {
+		if _, err := s.ranges.Get(r.Context(), p, id); !s.rangeErr(w, err) {
+			return // another's Range stays unknown
+		}
+		fail(w, http.StatusNotFound, "no such console; open it again from the Range page")
+		return
+	}
+	if !s.consoles.CompareAndDelete(handle, v) { // used once: a second redemption racing this one loses
+		fail(w, http.StatusNotFound, "no such console; open it again from the Range page")
+		return
+	}
+	vmid, err := s.ranges.ConsoleVM(r.Context(), p, id)
+	if !s.rangeErr(w, err) {
+		return
+	}
+	if vmid != t.vmID {
+		fail(w, http.StatusConflict, errConsoleVM.Error())
+		return
+	}
+	out := r.Clone(r.Context())
+	out.URL.RawQuery = url.Values{"ticket": {t.ticket}}.Encode()
+	s.ludus.ConsoleView(w, out)
+}
+
+// rdp downloads a .rdp file for the Range's Workstation. It holds no password.
+func (s *Server) rdp(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	host, template, err := s.ranges.Workstation(r.Context(), p, id)
+	if s.rangeErr(w, err) {
+		download(w, "application/x-rdp", fmt.Sprintf("guildhall-%d.rdp", id), ranges.RDP(host, template))
+	}
+}
+
+// wireGuard passes the owner's WireGuard config through from Ludus; Guildhall never stores it.
+func (s *Server) wireGuard(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	conf, err := s.ranges.WireGuard(r.Context(), p, id)
+	if s.rangeErr(w, err) {
+		// wg-quick names the interface after the file, at most 15 characters.
+		download(w, "text/plain; charset=utf-8", fmt.Sprintf("guildhall-%d.conf", id), []byte(conf))
+	}
+}
+
+func download(w http.ResponseWriter, contentType, name string, body []byte) {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(body)
+}
+
+func (s *Server) topology(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	t, err := s.ranges.Topology(r.Context(), p, id)
+	if s.rangeErr(w, err) {
+		reply(w, http.StatusOK, t)
+	}
+}
+
+// rangeLog streams the deploy log of one Range, new lines only. Once no deploy is running it sends the last lines and
+// an end event, and stops asking Ludus: Ludus reads the whole file at every ask (2.3.11, log_operations.go).
+func (s *Server) rangeLog(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	rg, err := s.ranges.Get(r.Context(), p, id)
+	if !s.rangeErr(w, err) {
+		return
+	}
+	// Ludus prints every VM's role_vars in the log, and a Range Unit's hold its grading secrets.
+	if rg.Course != "" && !staff(p) {
+		s.forbid(w, r, p, "the deploy log of a Range Unit's Range is shown to staff only")
+		return
+	}
+	cursor := 0
+	s.stream(w, r, p, func(p identity.Person) (any, bool, error) {
+		rg, err := s.ranges.Get(r.Context(), p, id) // before the log, so a finished deploy's log is whole
+		if err != nil {
+			return nil, false, err // destroyed, or the session changed hands
+		}
+		if rg.Course != "" && !staff(p) { // no longer staff, though still logged in
+			return nil, false, errForbidden
+		}
+		done := rg.State == "deployed" || rg.State == "failed" || rg.State == "destroying"
+		text, next, err := s.ranges.Log(r.Context(), p, id, cursor)
+		if errors.Is(err, ranges.ErrNotFound) {
+			return nil, false, err
+		} else if err != nil {
+			return nil, false, nil // no log yet, or Ludus is busy: try again
+		}
+		if next < cursor { // a new deploy started a new log
+			cursor = 0
+			return nil, false, nil
+		}
+		// Ludus repeats the last partial line when nothing is new, so send whole new lines only, and a last partial
+		// line once the deploy is over.
+		lines := strings.SplitAfter(text, "\n")
+		n := min(next-cursor, len(lines))
+		cursor = next
+		out := strings.Join(lines[:n], "")
+		if last := lines[len(lines)-1]; done && n < len(lines) && !strings.HasSuffix(last, "\n") {
+			out += last
+		}
+		if done {
+			err = errStreamDone
+		}
+		if out == "" {
+			return nil, false, err
+		}
+		return api.LogLines{Text: out}, true, err
+	})
+}
+
+var (
+	// errStreamDone, from a stream's poll, sends what the poll returned and then an end event, and ends the stream.
+	errStreamDone = errors.New("the stream is done")
+	errForbidden  = errors.New("forbidden")
+)
+
+// stream writes server-sent events until the client goes away, the session ends, or poll fails. poll runs every
+// ssePoll as the person logged in now. When poll returns errStreamDone, its value is sent, then an "end" event, which
+// tells the browser not to reconnect.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, who identity.Person, poll func(identity.Person) (any, bool, error)) {
+	end, ok := s.openStream(w, r, who)
+	if !ok {
+		return
+	}
+	defer end()
+	rc := http.NewResponseController(w)
+	for tick := 0; ; tick++ {
+		p, err := s.sessionPerson(r)
+		if err != nil {
+			return
+		}
+		v, send, err := poll(p)
+		done := errors.Is(err, errStreamDone)
+		if err != nil && !done {
+			return
+		}
+		msg := ""
+		if send {
+			b, _ := json.Marshal(v)
+			msg = fmt.Sprintf("data: %s\n\n", b)
+		} else if tick%15 == 0 {
+			msg = ": keepalive\n\n" // so a proxy does not cut a quiet stream
+		}
+		if done {
+			msg += "event: end\ndata: \n\n"
+		}
+		if msg != "" {
+			if _, err := fmt.Fprint(w, msg); err != nil || rc.Flush() != nil || done {
+				return
+			}
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(ssePoll):
+		}
+	}
+}
+
+func rangeID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusNotFound, ranges.ErrNotFound.Error())
+	}
+	return id, err == nil
+}
+
+// rangeErr writes the reply for a failed Range action and reports whether err was nil.
+func (s *Server) rangeErr(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, ranges.ErrNotFound):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrNoWorkstation), errors.Is(err, ranges.ErrNotDeployed), errors.Is(err, ranges.ErrNoReset), errors.Is(err, ranges.ErrResetBusy),
+		errors.Is(err, ranges.ErrNoAccess), errors.Is(err, ranges.ErrNotOurs), errors.Is(err, ranges.ErrNoWorkstationVM):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ranges.ErrLudusUnanswered):
+		fail(w, http.StatusBadGateway, ranges.ErrLudusUnanswered.Error())
+	case err != nil:
+		s.internal(w, err)
+	}
+	return err == nil
+}

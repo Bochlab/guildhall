@@ -1,0 +1,10 @@
+galaxy_info:
+  role_name: guildhall_xrdp
+  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+    - name: Debian
+      versions: [all]
+dependencies: []

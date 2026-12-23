@@ -1,0 +1,27 @@
+# Guildhall's own role (no upstream). Debian family only, such as the Kali desktop template.
+- name: Install xrdp
+  ansible.builtin.apt:
+    name: xrdp
+    state: present
+    update_cache: true
+
+- name: Let xrdp read the TLS key
+  ansible.builtin.user:
+    name: xrdp
+    groups: ssl-cert
+    append: true
+  notify: Restart xrdp
+
+# A desktop already signed in on the console owns the user's D-Bus, and a second XFCE
+# session on that bus exits at once ("Manually logged off"). Give each RDP session its own bus.
+- name: Run each RDP session on its own D-Bus
+  ansible.builtin.replace:
+    path: /etc/xrdp/startwm.sh
+    regexp: 'exec (/bin/sh )?/etc/X11/Xsession$'
+    replace: 'exec dbus-run-session -- \1/etc/X11/Xsession'
+
+- name: Start xrdp at boot
+  ansible.builtin.service:
+    name: xrdp
+    state: started
+    enabled: true

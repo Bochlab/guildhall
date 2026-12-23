@@ -1,0 +1,24 @@
+# A sample Course.
+title: "Blue team triage"
+description: "Read a Windows event log like an analyst: logons, failures, and what they say."
+objectives:
+  - "Read the Windows Security event log"
+  - "Tell successful from failed logons"
+  - "Where an analyst starts a triage"
+style: course
+units:
+  - page: intro.md
+    title: Before you start
+  - key: logons
+    title: Logons in the Security log
+    blueprint: blue-team-triage
+    instructions: logons.md
+    summary: "Open Event Viewer and find the event ID of a successful logon."
+    minutes: 20
+    checks:
+      - key: logon-event
+        kind: flag
+        description: "The event ID of a successful logon."
+        points: 10
+        answer: "4624"
+        hint: "A failed one is 4625."

@@ -1,0 +1,6 @@
+# Development only: build the Guildhall images from this checkout instead of pulling the release.
+# Compose loads this file by itself next to compose.yaml; an install downloads compose.yaml alone.
+services:
+  guildhall:
+    image: guildhall:dev # never the release tag, so a dev build cannot pass for the release
+    build: .

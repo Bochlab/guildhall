@@ -1,0 +1,177 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowLeft, GraduationCap, Hammer, House, LogOut, type LucideIcon, School, Swords, Wrench } from "lucide-react"
+import { type ComponentType, lazy, Suspense, useEffect, useState } from "react"
+import { Link, matchPath, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router"
+import { api } from "@/api/client"
+import type { Me, Range, Status, Waiting } from "@/api/types"
+import { Avatar, Button, Loading, nameOf, Note, PlainHTTPBanner, roleOf, useLogout } from "@/components/ui"
+import { levelProgress } from "@/lib/level"
+import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
+import { useLive, useNews } from "./live"
+import { type Step, Trail } from "./trail"
+import { ViewAs } from "./ViewAs"
+
+/** A page of a site: its address, what the browser's tab calls it, and what draws it. A page is as wide as is good
+ * to read and fill in, and a wide one, such as a table, cards or the editor, takes all the room of a large screen. */
+export type SitePage = { path: string; title: string; Page: ComponentType; wide?: true }
+/** An entry of a site's menu. count says that what waits on the site waits there. A part of the site with several pages
+ * has tabs, which show on each of them and not on the pages below. Every menu begins with the site's Home by itself. */
+export type MenuEntry = { path: string; label: string; icon: LucideIcon; count?: boolean; also?: string[]; tabs?: { path: string; label: string }[] }
+
+/** A page that loads when it is first opened: a site starts with its home alone. */
+export const onOpen = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
+
+const ICON: Record<Site, LucideIcon> = { learn: GraduationCap, arena: Swords, teach: School, forge: Hammer, admin: Wrench }
+
+/** One site: its pages, each in the frame with the site's own menu. */
+export function SiteRoutes({ me, site, menu, pages }: { me: Me; site: Site; menu: MenuEntry[]; pages: SitePage[] }) {
+  return (
+    <Routes>
+      <Route element={<Frame me={me} site={site} menu={menu} pages={pages} />}>
+        {pages.map((p) => <Route key={p.path} path={p.path} element={<p.Page />} />)}
+      </Route>
+      <Route path="*" element={<Navigate to={SITES[site].path} replace />} />
+    </Routes>
+  )
+}
+
+/** The page last shown. It outlives a frame, as each site has its own. */
+let last: string | undefined
+
+/** Another page takes the focus to its heading, so a screen reader says where the person is and Tab goes on from there. A
+ * page that puts it somewhere itself, a window that is open, and whatever the person goes to meanwhile keep it. */
+function useHeadingFocus(pathname: string) {
+  const { state, hash } = useLocation()
+  const back = useNavigationType() === "POP"
+  useEffect(() => {
+    const first = last === undefined
+    if (last === pathname) return
+    last = pathname
+    if (first) return
+    if (document.activeElement?.closest("[tabindex='-1'], [role=dialog]") || (state as { from?: number } | null)?.from) return
+    // It starts at its top. Back and forward go where the browser remembers, and a link to a part of a page goes there.
+    if (!back && !hash) window.scrollTo(0, 0)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    const go = () => {
+      const h1 = document.querySelector<HTMLElement>("main h1")
+      if (!h1 || document.activeElement !== document.body) return
+      h1.tabIndex = -1
+      h1.focus({ preventScroll: true })
+    }
+    go()
+    // Its heading comes with the page's code, and another one with its data. A person who acts on the page has found it.
+    const seen = new MutationObserver(go)
+    seen.observe(document.querySelector("main")!, { childList: true, subtree: true })
+    const over = new AbortController()
+    over.signal.addEventListener("abort", () => { seen.disconnect(); clearTimeout(done) })
+    const done = setTimeout(() => over.abort(), 5_000)
+    for (const act of ["keydown", "pointerdown"]) document.addEventListener(act, () => over.abort(), { capture: true, signal: over.signal })
+    return () => over.abort()
+  }, [pathname, state])
+}
+
+function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: MenuEntry[]; pages: SitePage[] }) {
+  const menu: MenuEntry[] = [{ path: SITES[site].path, label: "Home", icon: House }, ...entries]
+  const logout = useLogout()
+  // The top bar counts the person's Ranges on every page, and an Admin is told how Ludus is.
+  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") })
+  const usage = status.data?.usage
+  const { pathname } = useLocation()
+  const [trail, setTrail] = useState<Step[]>([])
+  const page = pages.find((p) => matchPath(p.path, pathname))
+  const above = menu.find((m) => m.path === trail[0]?.to)
+  const entry = above ?? menu.find((m) => [m.path, ...(m.also ?? []), ...(m.tabs ?? []).map((t) => t.path)].some((p) => (p === SITES[site].path ? pathname === p : within(p, pathname)))) ?? (entries.length ? undefined : menu[0])
+  const title = trail.at(-1)?.name ?? page?.title
+  useEffect(() => { document.title = title ? `${title} - Guildhall` : "Guildhall" }, [title])
+  useHeadingFocus(pathname)
+  // The Range Lifetime warning shows on every page, for the person's own Ranges.
+  const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
+  const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.isAdmin || me.isInstructor || me.isAuthor })
+  // What is left of the limits follows the Ranges, and the lists of what waits follow their count.
+  const qc = useQueryClient()
+  useNews(ranges.data, () => qc.invalidateQueries({ queryKey: ["status"] }))
+  useNews(waiting.data, () => { for (const k of ["reviews", "forge"]) qc.invalidateQueries({ queryKey: [k], exact: true }) })
+  const ending = pathname === "/ranges" ? [] : ranges.data?.filter((r) => r.warning && r.owner === me.email) ?? []
+  // The most specific of the tabs' addresses that this page is at or below.
+  const tab = entry?.tabs?.filter((t) => within(t.path, pathname)).sort((a, b) => b.path.length - a.path.length)[0]
+  // A page of the menu or a tab shows the tabs; one below them has the breadcrumb instead, also when what it shows is gone.
+  const below = !!entry && !menu.flatMap((m) => [m, ...(m.tabs ?? [])]).some((t) => pages.find((p) => p.path === t.path)?.Page === page?.Page)
+  const from = tab && tab.path !== entry?.path ? tab : entry
+  const sites = (Object.keys(SITES) as Site[]).filter((s) => mayEnter(me, s))
+  const waits = (s: Site) => waitingOn(s, waiting.data, status.data)
+
+  const signOut = <Button variant="plain" size="icon" title="Log out" disabled={logout.busy} onClick={logout.start}><LogOut aria-hidden /><span className="sr-only">Log out</span></Button>
+
+  return (
+    <>
+      <PlainHTTPBanner />
+      <header className="top">
+        <p className="brand"><b>Guildhall</b></p>
+        <nav aria-label="Sites" className="sites">
+          {sites.map((s) => {
+            const Icon = ICON[s]
+            return <Link key={s} to={SITES[s].path} data-site={s} aria-current={s === site ? "true" : undefined}><Icon aria-hidden />{SITES[s].name}<Count n={waits(s)} /></Link>
+          })}
+        </nav>
+        <ViewAs me={me} />
+        {usage && <Link to="/ranges" className="hudbar"><span className={`dot ${usage.rangesUsed ? "" : "off"}`} aria-hidden /><span>Ranges <b>{usage.rangesUsed}{!!usage.rangeLimit && ` of ${usage.rangeLimit}`}</b></span></Link>}
+        {/* On a phone the person is up here, and the menu at the bottom of the screen. */}
+        <div className="me">
+          <Link to="/profile"><Avatar email={me.email} avatar={me.avatar} size={32} /><span className="sr-only">Your Profile</span></Link>
+          {signOut}
+        </div>
+      </header>
+      <div className="shell">
+        <div className="menu">
+          <p className="site-name">{SITES[site].name}</p>
+          <nav aria-label="Main" className="nav">
+            {menu.map((m) => (
+              <Link key={m.path} to={m.path} aria-current={m === entry ? "page" : undefined}>
+                <m.icon aria-hidden />{m.label}{m.count && <Count n={waits(site)} />}
+              </Link>
+            ))}
+          </nav>
+          <div className="me">
+            <Link to="/profile">
+              <Avatar email={me.email} avatar={me.avatar} size={34} />
+              <span className="min-w-0"><b className="block truncate" title={me.email}>{nameOf(me.email)}</b><span className="who">{roleOf(me)} · Level {levelProgress(me.xp).level}</span></span>
+            </Link>
+            {signOut}
+          </div>
+        </div>
+        {logout.asks}
+        <main className={page?.wide && "wide"}>
+          {below && from && (
+            <nav aria-label="Breadcrumb" className="crumbs">
+              <ArrowLeft aria-hidden />
+              {[...(above ? [] : [{ name: from === menu[0] ? SITES[site].name : from.label, to: from.path }]), ...trail.slice(0, -1)].map((s: Step, i) => (
+                <span key={i}>{i > 0 && " / "}{s.to ? <Link to={s.to} state={s.state}>{s.name}</Link> : s.name}</span>
+              ))}
+            </nav>
+          )}
+          {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
+            <Note tone="warn" role="status" className="mb-4">
+              <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}
+              <Link to="/admin/ludus" className="font-semibold underline">Open Ludus</Link>
+            </Note>
+          )}
+          {ending.length > 0 && (
+            <div role="alert" className="mb-4"><Note tone="warn">
+              {ending.map((r) => r.blueprint).join(", ")} {ending.length > 1 ? "end" : "ends"} within the hour and Guildhall then destroys {ending.length > 1 ? "them" : "it"}.{" "}
+              <Link to={`/ranges?range=${ending[0].id}`} className="font-semibold underline">Open Ranges</Link>
+            </Note></div>
+          )}
+          {!below && entry?.tabs && (
+            <nav aria-label={entry.label} className="mb-4 flex flex-wrap gap-1.5">
+              {entry.tabs.map((t) => <Link key={t.path} to={t.path} className="chip" aria-current={t === tab ? "page" : undefined}>{t.label}</Link>)}
+            </nav>
+          )}
+          <Trail value={setTrail}><Suspense fallback={<Loading what="the page" />}><Outlet /></Suspense></Trail>
+        </main>
+      </div>
+    </>
+  )
+}
+
+/** How much waits for the person. */
+const Count = ({ n }: { n: number }) => n > 0 && <span className="count">{n}<span className="sr-only"> waiting</span></span>

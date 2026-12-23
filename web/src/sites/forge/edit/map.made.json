@@ -1,0 +1,165 @@
+[
+ {
+  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: Kali may try everything on the domain\n      action: ACCEPT\n      vlan_src: 66\n      vlan_dst: 30\n      protocol: all\n      ports: all\n    - name: The domain reaches web servers and call backs on Kali\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    template: win2022-server-x64-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc}\n    cpus: 2\n    ram_gb: 4\n    vlan: 30\n    ip_last_octet: 5\n  - vm_name: \"{{ range_id }}-client\"\n    hostname: \"{{ range_id }}-client\"\n    template: win11-22h2-x64-enterprise-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: member}\n    cpus: 4\n    ram_gb: 4\n    vlan: 30\n    ip_last_octet: 40\n\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n",
+  "vms": [
+   {
+    "name": "router",
+    "hostname": "router",
+    "template": "debian-13-x64-server-template",
+    "vlan": 0,
+    "ipLastOctet": 0,
+    "ramGB": 2,
+    "cpus": 2,
+    "workstation": false,
+    "windows": false,
+    "router": true
+   },
+   {
+    "name": "{{ range_id }}-dc",
+    "hostname": "{{ range_id }}-dc",
+    "template": "win2022-server-x64-template",
+    "vlan": 30,
+    "ipLastOctet": 5,
+    "ramGB": 4,
+    "cpus": 2,
+    "workstation": false,
+    "windows": true
+   },
+   {
+    "name": "{{ range_id }}-client",
+    "hostname": "{{ range_id }}-client",
+    "template": "win11-22h2-x64-enterprise-template",
+    "vlan": 30,
+    "ipLastOctet": 40,
+    "ramGB": 4,
+    "cpus": 4,
+    "workstation": false,
+    "windows": true
+   },
+   {
+    "name": "{{ range_id }}-attack",
+    "hostname": "{{ range_id }}-attack",
+    "template": "kali-x64-desktop-template",
+    "vlan": 66,
+    "ipLastOctet": 15,
+    "ramGB": 3,
+    "cpus": 2,
+    "workstation": false,
+    "windows": false
+   }
+  ],
+  "network": {
+   "interVlanDefault": "REJECT",
+   "rules": [
+    {
+     "name": "Kali may try everything on the domain",
+     "vlanSrc": "66",
+     "vlanDst": "30",
+     "protocol": "all",
+     "ports": "all",
+     "action": "ACCEPT"
+    },
+    {
+     "name": "The domain reaches web servers and call backs on Kali",
+     "vlanSrc": "30",
+     "vlanDst": "66",
+     "protocol": "tcp",
+     "ports": "80,443,4444",
+     "action": "ACCEPT"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"{{ range_id }}-desktop\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 4\n    ram_gb: 4\n    vlan: 20\n    ip_last_octet: 15\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: false\n",
+  "vms": [
+   {
+    "name": "router",
+    "hostname": "router",
+    "template": "debian-13-x64-server-template",
+    "vlan": 0,
+    "ipLastOctet": 0,
+    "ramGB": 2,
+    "cpus": 2,
+    "workstation": false,
+    "windows": false,
+    "router": true
+   },
+   {
+    "name": "{{ range_id }}-desktop",
+    "hostname": "{{ range_id }}-desktop",
+    "template": "kali-x64-desktop-template",
+    "vlan": 20,
+    "ipLastOctet": 15,
+    "ramGB": 4,
+    "cpus": 4,
+    "workstation": false,
+    "windows": false
+   }
+  ],
+  "network": {
+   "interVlanDefault": "ACCEPT",
+   "rules": []
+  }
+ },
+ {
+  "yaml": "ludus:\n  - {vm_name: \"{{ range_id }}-a\", hostname: a, template: custom, vlan: 10, ip_last_octet: 5, ram_gb: 1.5, cpus: 1, windows: {sysprep: true}}\n  - {vm_name: b, linux: true}\nrouter: {vm_name: \"{{ range_id }}-gw\", hostname: gw, ram_gb: 4}\nnetwork:\n  inter_vlan_default: REJECT\n  rules:\n    - {name: web, vlan_src: 10, vlan_dst: public, protocol: tcp, ports: \"80:443\", action: ACCEPT}\n    - {name: one, vlan_src: 10, vlan_dst: 20, protocol: tcp, ports: 22, action: DROP}\n",
+  "vms": [
+   {
+    "name": "{{ range_id }}-gw",
+    "hostname": "gw",
+    "template": "debian-13-x64-server-template",
+    "vlan": 0,
+    "ipLastOctet": 0,
+    "ramGB": 4,
+    "cpus": 2,
+    "workstation": false,
+    "windows": false,
+    "router": true
+   },
+   {
+    "name": "{{ range_id }}-a",
+    "hostname": "a",
+    "template": "custom",
+    "vlan": 10,
+    "ipLastOctet": 5,
+    "ramGB": 1.5,
+    "cpus": 1,
+    "workstation": true,
+    "windows": true
+   },
+   {
+    "name": "b",
+    "hostname": "",
+    "template": "",
+    "vlan": 0,
+    "ipLastOctet": 0,
+    "ramGB": 0,
+    "cpus": 0,
+    "workstation": false,
+    "windows": false
+   }
+  ],
+  "network": {
+   "interVlanDefault": "REJECT",
+   "rules": [
+    {
+     "name": "web",
+     "vlanSrc": "10",
+     "vlanDst": "public",
+     "protocol": "tcp",
+     "ports": "80:443",
+     "action": "ACCEPT"
+    },
+    {
+     "name": "one",
+     "vlanSrc": "10",
+     "vlanDst": "20",
+     "protocol": "tcp",
+     "ports": "22",
+     "action": "DROP"
+    }
+   ]
+  }
+ }
+]

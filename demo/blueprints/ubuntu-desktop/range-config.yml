@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# Guildhall sample: plain VMs, with no vulnerabilities.
+
+ludus:
+  - vm_name: "{{ range_id }}-ubuntu"
+    hostname: "{{ range_id }}-ubuntu"
+    template: ubuntu-24.04-x64-desktop-template
+    vlan: 10
+    ip_last_octet: 21
+    ram_gb: 6
+    cpus: 2
+    linux: true
+    roles:
+      - guildhall_xrdp

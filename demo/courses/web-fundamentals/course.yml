@@ -1,0 +1,24 @@
+# A sample Course.
+title: "Web fundamentals"
+description: "How a browser talks to a web server, seen from a Kali desktop."
+objectives:
+  - "How a browser asks a web server for a page"
+  - "Which ports web traffic uses"
+  - "How firewall rules shape what Kali can reach"
+style: course
+units:
+  - page: intro.md
+    title: Before you start
+  - key: first-request
+    title: Your first request
+    blueprint: web-lab
+    instructions: first-request.md
+    summary: "Find the web host on the network and the port plain HTTP uses."
+    minutes: 15
+    checks:
+      - key: http-port
+        kind: flag
+        description: "The TCP port plain HTTP uses by default."
+        points: 10
+        answer: "80"
+        hint: "The firewall rules on the Launch panel name it."

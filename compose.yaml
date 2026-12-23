@@ -1,0 +1,52 @@
+# Guildhall. Settings go in .env, a copy of .env.example (mode 0600); without one it runs for this machine alone.
+# The image is pinned to one release; the release workflow refuses a tag this file does not name.
+# In a checkout, compose.override.yaml builds it from source instead. compose.postgres.yaml adds a Postgres.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  guildhall:
+    image: ghcr.io/bochlab/guildhall:v0.1.0
+    restart: unless-stopped
+    # Its WireGuard tunnel into Ranges runs inside the program, so it needs no capability and no device.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true # it writes to the data volume alone
+    environment:
+      GUILDHALL_URL: ${GUILDHALL_URL:-http://localhost:8080}
+      # Ludus is set up on the page; what is set here wins over it.
+      LUDUS_URL: ${LUDUS_URL:-}
+      LUDUS_API_KEY: ${LUDUS_API_KEY:-}
+      LUDUS_CA_FILE: ${LUDUS_CA_FILE:-}
+      LUDUS_TLS_FINGERPRINT: ${LUDUS_TLS_FINGERPRINT:-}
+      LUDUS_WIREGUARD_ENDPOINT: ${LUDUS_WIREGUARD_ENDPOINT:-}
+      GUILDHALL_SECRET_KEY: ${GUILDHALL_SECRET_KEY:-}
+      GUILDHALL_DELIVERY_URL: ${GUILDHALL_DELIVERY_URL:-}
+      GUILDHALL_SESSION_KEY: ${GUILDHALL_SESSION_KEY:-}
+      GUILDHALL_RESERVED_NETWORKS: ${GUILDHALL_RESERVED_NETWORKS:-}
+      GUILDHALL_TRUSTED_PROXIES: ${GUILDHALL_TRUSTED_PROXIES:-}
+      GUILDHALL_TLS_CERT: ${GUILDHALL_TLS_CERT:-}
+      GUILDHALL_TLS_KEY: ${GUILDHALL_TLS_KEY:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_ALLOWED_GROUP: ${OIDC_ALLOWED_GROUP:-}
+      OIDC_ALLOWED_DOMAIN: ${OIDC_ALLOWED_DOMAIN:-}
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
+      # true only on a copy a backup is tried on: no Ludus or identity provider call, no job.
+      GUILDHALL_FENCED: ${GUILDHALL_FENCED:-false}
+      # Empty is a SQLite file in the data volume.
+      DATABASE_URL: ${DATABASE_URL:-}
+    ports:
+      - "8080:8080"
+      - "8444:8444" # the publisher site: other publishers' packages, on an origin of their own
+    volumes:
+      - data:/data
+      - ./certs:/certs:ro # GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY
+    logging: *logging
+
+volumes:
+  data:

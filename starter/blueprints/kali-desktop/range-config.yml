@@ -1,0 +1,17 @@
+# One Kali Linux desktop with the internet open, for exercises that need a single machine.
+ludus:
+  - vm_name: "{{ range_id }}-desktop"
+    hostname: "{{ range_id }}-desktop"
+    template: kali-x64-desktop-template
+    linux: true
+    cpus: 4
+    ram_gb: 4
+    vlan: 20
+    ip_last_octet: 15
+    # Opens the desktop to the browser and to remote desktop programs.
+    roles:
+      - guildhall_xrdp
+    # Testing mode takes a snapshot to come back to, and leaves the internet on.
+    testing:
+      snapshot: true
+      block_internet: false

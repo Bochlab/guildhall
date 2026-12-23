@@ -1,0 +1,8 @@
+manifest_version: 1
+id: web-lab
+name: "Web lab"
+description: "A web host on its own VLAN and a Kali desktop to probe it from. The web app comes later."
+version: 0.1.0
+tags: [web, linux]
+config: range-config.yml
+min_ludus_version: 2.3.11

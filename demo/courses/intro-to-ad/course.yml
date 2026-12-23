@@ -1,0 +1,24 @@
+# A sample Course.
+title: "Intro to Active Directory"
+description: "Domains, domain controllers, and how a desktop joins them, on a lab of your own."
+objectives:
+  - "What a domain and its domain controllers are"
+  - "How a desktop joins a domain"
+  - "Find a domain's name from Kali"
+style: course
+units:
+  - page: intro.md
+    title: Before you start
+  - key: meet-the-domain
+    title: Meet the domain
+    blueprint: ad-two-dcs
+    instructions: meet-the-domain.md
+    summary: "Find the domain's fully qualified name from Kali or the Windows desktop."
+    minutes: 25
+    checks:
+      - key: domain-fqdn
+        kind: flag
+        description: "The fully qualified name of the domain."
+        points: 10
+        answer: "demo.lab"
+        hint: "It ends in .lab."

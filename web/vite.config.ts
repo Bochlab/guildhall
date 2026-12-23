@@ -1,0 +1,64 @@
+import { readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { gzipSync } from "node:zlib"
+import tailwindcss from "@tailwindcss/vite"
+import react from "@vitejs/plugin-react"
+import type { Plugin } from "vite"
+import { defineConfig } from "vitest/config"
+
+const dist = path.resolve(import.meta.dirname, "dist")
+
+/** Leaves only the packed form of every text file: Guildhall embeds it and sends it as it is. */
+const packed = (): Plugin => ({
+  name: "packed",
+  apply: "build",
+  closeBundle() {
+    for (const f of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
+      if (!/\.(js|css|svg|html)$/.test(f)) continue
+      const file = path.join(dist, f)
+      writeFileSync(file + ".gz", gzipSync(readFileSync(file), { level: 9 }))
+      unlinkSync(file)
+    }
+  },
+})
+
+const SITES = ["learn", "arena", "teach", "forge", "admin"]
+const START_KB = 122
+
+/** Fails the build when what a site loads to start is over START_KB packed, or holds a file of another site, and when the
+ * YAML reader is in a file that others than the Forge's editor load. */
+const sites = (): Plugin => ({
+  name: "sites",
+  apply: "build",
+  generateBundle(_, bundle) {
+    const chunks = Object.values(bundle).filter((c) => c.type === "chunk")
+    const yaml = chunks.filter((c) => c.moduleIds.some((m) => m.includes("/node_modules/yaml/")))
+    if (yaml.length !== 1 || !yaml[0].moduleIds.some((m) => m.endsWith("/src/sites/forge/edit/Editor.tsx"))) this.error("the YAML reader belongs in the file of the Forge's editor alone")
+    for (const site of SITES) {
+      const own = chunks.find((c) => c.facadeModuleId?.endsWith(`/src/sites/${site}/index.tsx`))
+      if (!own) this.error(`the site ${site} has no file of its own to load`)
+      const start = new Set<string>()
+      const add = (f: string) => { if (!start.has(f)) { start.add(f); chunks.find((c) => c.fileName === f)?.imports.forEach(add) } }
+      for (const c of [own, ...chunks.filter((c) => c.isEntry)]) add(c.fileName)
+      const loaded = chunks.filter((c) => start.has(c.fileName))
+      const other = loaded.flatMap((c) => c.moduleIds).find((m) => /\/src\/sites\//.test(m) && !m.includes(`/src/sites/${site}/`))
+      if (other) this.error(`the site ${site} loads ${other}`)
+      const kb = loaded.reduce((n, c) => n + gzipSync(c.code, { level: 9 }).length, 0) / 1000
+      if (kb > START_KB) this.error(`the site ${site} loads ${kb.toFixed(1)} kB of JavaScript to start, over ${START_KB}`)
+      this.info(`${site}: ${kb.toFixed(1)} kB of JavaScript to start`)
+    }
+  },
+})
+
+export default defineConfig({
+  plugins: [react(), tailwindcss(), sites(), packed()],
+  // A site's own files carry its name, so that anyone can see which site a browser loads.
+  build: { rolldownOptions: { output: { chunkFileNames: (c) => {
+    const site = c.moduleIds.map((m) => /\/src\/sites\/(\w+)\//.exec(m)?.[1]).find(Boolean)
+    return `assets/${site && site !== c.name ? `${site}.` : ""}[name]-[hash].js`
+  } } } },
+  test: { css: true }, // src/look.test.ts reads the stylesheet
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  // `npm run dev` proxies the API to a local Guildhall on :8080.
+  server: { proxy: { "/api": "http://localhost:8080" } },
+})

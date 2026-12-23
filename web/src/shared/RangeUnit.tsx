@@ -1,0 +1,362 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowRight, Check, Clock, ListChecks, Send, X } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Link, Navigate, useLocation } from "react-router"
+import { api, ApiError } from "@/api/client"
+import type { Attempt, Continue, Launch, LearnCourse, LearnUnit, LMSSession, Me, Range, Status, Usage } from "@/api/types"
+import { Badge, Button, Input, Label, Note, RankGem, ReadError } from "@/components/ui"
+import { courseHref, duration, passAt, plural, submitsLeft, summaryOf, unitHref } from "@/lib/course"
+import { day, until } from "@/lib/format"
+import { levelOf } from "@/lib/level"
+import { within } from "@/lib/sites"
+import { shortHost } from "@/lib/theme"
+import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
+import { Attempts } from "./Attempts"
+import { BlueprintArt } from "./Design"
+import { Detail } from "./Range"
+import { Passed } from "./Outline"
+import { LudusAway } from "./Ranges"
+import { ConfirmWindow } from "@/components/Window"
+import { LaunchPreview } from "./Launch"
+import { useLive } from "./live"
+
+/** onVM: the Check is graded on its VM (a state or events Check), so the Trainee types no answer. */
+const onVM = (kind: string) => kind === "state" || kind === "events"
+
+/** One Course a person may see, kept current: its Ranges, grades and sign-off, and the versions it launches. */
+export const useLearnCourse = (slug: string) => useLive<LearnCourse>(["learn", slug], `/api/learn/courses/${encodeURIComponent(slug)}`)
+
+/** What leads on to a Course's own site, to the same page and with all its address says, when it was opened at the other's:
+ * an address made without knowing its style, such as an LMS's or an old link, begins with /courses. */
+export function useOwnSite(c?: LearnCourse) {
+  const { pathname, search, hash, state } = useLocation()
+  const at = c && courseHref(c.slug, c.style)
+  return at && !within(at, pathname) && <Navigate replace state={state} to={at + pathname.split("/").slice(3).map((s) => `/${s}`).join("") + search + hash} />
+}
+
+/** In place of a Course that cannot be read. One that is gone and one the person may not open read the same. */
+export function NoCourse({ course }: { course: ReturnType<typeof useLearnCourse> }) {
+  if (!(course.error instanceof ApiError && course.error.status === 404)) return <ReadError what="This Course" error={course.error} onRetry={() => course.refetch()} retrying={course.isFetching} />
+  return (
+    <Note tone="warn" role="alert">
+      There is no such Course, or it is not open to you. A Range you hold stays under Ranges until you destroy it.{" "}
+      <Button asChild variant="normal" size="sm" className="mt-2 flex w-fit"><Link to="/ranges">Open Ranges</Link></Button>
+    </Note>
+  )
+}
+
+/**
+ * Launches the Range Unit's Range for the Course and Blueprint versions the page shows: a launch of either one moved on
+ * from is refused, and the Course read again.
+ */
+function useLaunch(slug: string, key: string, version: number, blueprint: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<Range>(`/api/learn/courses/${encodeURIComponent(slug)}/units/${encodeURIComponent(key)}/launch`, { version, blueprint }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["learn", slug] })
+      qc.invalidateQueries({ queryKey: ["status"] })
+    },
+    onError: (e) => { if (e instanceof ApiError && e.code === "changed") qc.invalidateQueries({ queryKey: ["learn", slug] }) },
+  })
+}
+
+/** What the way to a Course's result is called: a CTF with a Scoreboard shows it there too. */
+export const resultWord = (c: LearnCourse) => (c.scoreboard ? "View CTF result and Scoreboard" : "View your Course result")
+
+/** One Range Unit: its instructions and Checks on the left, its Range on the right: a full preview before launch, then
+ * every way in. Another LMS may have opened it (launched): then there is no Course around it to go to. */
+export function RangeUnit({ course, u, around, upNext, launched }: {
+  course: ReturnType<typeof useLearnCourse> & { data: LearnCourse }; u: LearnUnit; around?: Around; upNext?: Continue; launched?: LMSSession
+}) {
+  const c = course.data
+  const slug = c.slug
+  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !launched }).data
+  const usage = status?.usage
+  // Taken away while it was open: what is written stays, and the Range is under Ranges.
+  const gone = !launched && course.error instanceof ApiError && course.error.status === 404
+  const looking = !!launched && launched.mode !== "Normal" // its Range and Checks would only be refused
+  const checks = u.checks ?? []
+  const points = checks.reduce((s, k) => s + k.points, 0)
+  const required = checks.filter((k) => k.required).length
+  // The one next step: Launch; then the way in; then Submit, once the Workstation was opened, an answer was written or
+  // this Range was submitted before; then the next unit, once this one is passed.
+  const r = u.range
+  const [worked, setWorked] = useWorked() // the Range it was worked in here
+  const spent = !!c.exam && !u.passedAt && submitsLeft(u) === 0
+  const next = (!!u.passedAt || spent) && !launched && !course.isError
+    ? upNext ? { to: unitHref(c, upNext), text: `Next: ${upNext.title}` } : c.passedAt || spent ? { to: courseHref(slug, c.style), text: c.exam ? "Open your Exam" : resultWord(c) } : undefined
+    : undefined
+  // It shows once: beside the receipt of a Submit made here, which is where the person looks, else at the top.
+  const [submitted, setSubmitted] = useState(false)
+  const below = submitted || !u.passedAt ? next : undefined
+  const submits = !!r && (!r.login || worked === r.id || !!u.attempts?.some((a) => a.createdAt > r.createdAt))
+
+  return (
+    <>
+      {around && <ActivityNav around={around} />}
+      <LudusAway status={status} />
+      <ActivityHead title={u.title} line={summaryOf(u)}>
+        <li className="inline-flex items-center gap-1">{u.blueprint && <span className="mr-2 inline-flex"><RankGem rank={u.blueprint.rank} small /></span>}<ListChecks className="size-3.5" aria-hidden />{plural(checks.length, "Check")}, {points} pts</li>
+        <li>{u.passMark !== undefined && u.passMark < 1 ? `pass at ${passAt(u.passMark, points)} pts` : "pass: every Check"}{required > 0 && `, ${required} required`}</li>
+        {!!u.submits && <li className="inline-flex items-center gap-1"><Send className="size-3.5" aria-hidden />{c.exam?.state === "open" ? `${submitsLeft(u)} of ${plural(u.submits, "Submit")} left` : plural(u.submits, "Submit")}</li>}
+        {c.exam?.state === "open" && c.exam.closesAt && <li>closes {until(c.exam.closesAt)}</li>}
+        {!!u.minutes && <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />about {duration(u.minutes)}</li>}
+        {!!u.xp && <li className="xpt">{u.passedAt ? `${u.xp} XP earned` : `+${u.xp} XP`}</li>}
+        {u.passedAt && <li><Passed at={u.passedAt} /></li>}
+      </ActivityHead>
+      {gone && <div className="mb-4.5"><NoCourse course={course} /></div>}
+      {course.isError && !gone && <ReadError className="mb-4.5" what="This Course" error={course.error} onRetry={() => course.refetch()} retrying={course.isFetching} stale />}
+      {u.passedAt && (
+        <Note tone="ok" className="mb-4.5">
+          Passed on {day(u.passedAt)}.{!launched && !upNext && !c.exam && c.passedAt && ` That was the last step: you passed ${c.title}.`} {c.exam?.blocked || "You may Submit again; it stays passed and earns no more XP."}
+          {next && !below && <Button asChild size="sm" className="mt-2 flex w-fit"><Link to={next.to}>{next.text} <ArrowRight aria-hidden /></Link></Button>}
+        </Note>
+      )}
+
+      {/* Instructions, then the Range, then the Checks on a phone; the Range on the right of both on a wide screen. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.5fr)] lg:grid-rows-[auto_1fr]">
+        <Reading heading="Instructions" title={u.title} courseId={c.id} path={u.instructions ?? ""} text={u.text ?? ""} />
+        <div className="grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {!looking && (u.range ? (
+            <>
+              <DeployProgress r={u.range} />
+              <Detail key={u.range.id} r={{ ...u.range, unitTitle: u.title, courseTitle: c.title }} showOwner={false} canExtend={!!usage?.rangeExtension && !u.range.extended} compact art={u.blueprint && <BlueprintArt b={u.blueprint} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />} lead={!next && !submits} onOpen={() => setWorked(u.range?.id)} />
+            </>
+          ) : (
+            <UnitLaunch slug={slug} version={c.id} u={u} usage={usage} stale={course.isError} gone={gone} />
+          ))}
+          {around && <ActivityOutline around={around} />}
+        </div>
+        {!looking && <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          {/* Keyed by version, sitting and unit: moving to another unit or version starts its own form and launch. */}
+          <Checks key={`${c.id}/${c.exam?.assignmentId ?? 0}/${u.key}`} slug={slug} course={c} u={u} lead={!next && submits} gone={gone} onAnswer={() => setWorked(r?.id)} onSubmitted={() => setSubmitted(true)} next={below} />
+        </div>}
+      </div>
+    </>
+  )
+}
+
+/** The Range the person opened or answered in this tab, which a reload keeps. */
+function useWorked() {
+  const key = "guildhall-worked"
+  const [worked, setWorked] = useState(() => { try { return Number(sessionStorage.getItem(key)) } catch { return 0 } })
+  return [worked, (id = 0) => {
+    if (id === worked) return
+    setWorked(id)
+    try { sessionStorage.setItem(key, String(id)) } catch { /* a browser that keeps nothing asks for the way in again */ }
+  }] as const
+}
+
+/** Before launch: the lab this Range Unit deploys, what it costs, and the one Launch button. */
+function UnitLaunch({ slug, version, u, usage, stale, gone }: { slug: string; version: number; u: LearnUnit; usage?: Usage; stale: boolean; gone: boolean }) {
+  const b = u.blueprint
+  const launch = useLaunch(slug, u.key!, version, b?.id ?? 0)
+  return (
+    <section className="panel" aria-labelledby="launch-title">
+      {b && <BlueprintArt b={b} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />}
+      <h2 id="launch-title" className="section-title mb-3">Your Range</h2>
+      {!b ? <Note tone="warn">{u.blocked || "This Range Unit cannot be launched."}</Note> : <>
+        <h3 className="mb-1 flex items-center gap-2 text-lead font-bold"><RankGem rank={b.rank} decorative />{b.name}</h3>
+        {/* A Course read that failed again launches nothing from what was last read, until a read succeeds. */}
+        <LaunchPreview key={version} b={b} usage={usage} stale={stale} busy={launch.isPending || launch.isSuccess /* until the refetch brings the Range */} error={launch.error}
+          blocked={gone ? "This Course is no longer open to you." : stale ? "This Range Unit is as it was last read: Launch waits until the Course is read again (Retry above)." : u.blocked}
+          launch={(_, done) => launch.mutate(undefined, { onSettled: done })}
+          foot="Read the instructions first if you like: the Range is yours alone, and Reset puts it back as it was." />
+      </>}
+    </section>
+  )
+}
+
+const STEPS = [
+  { states: ["queued"], label: "Waiting in the Launch Queue" },
+  { states: ["launching"], label: "Creating the Range" },
+  { states: ["deploying"], label: "Deploying the VMs" },
+  { states: ["snapshotting"], label: "Taking the Reset snapshot" },
+]
+
+/** While a Range comes up: its steps, how long so far, and that the page may be left. */
+function DeployProgress({ r }: { r: Range }) {
+  const [now, setNow] = useState(() => Date.now())
+  const busy = STEPS.some((s) => s.states.includes(r.state))
+  useEffect(() => {
+    if (!busy) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [busy])
+  if (!busy) return null
+  const at = STEPS.findIndex((s) => s.states.includes(r.state))
+  const secs = Math.max(0, Math.round((now - new Date(r.createdAt).getTime()) / 1000))
+  return (
+    <section className="panel mb-4.5" aria-labelledby="progress-title">
+      <h2 id="progress-title" className="section-title mb-2.5">Coming up</h2>
+      <ol className="grid gap-1.5 text-small">
+        {STEPS.map((s, i) => (r.state === "queued" || s.states[0] !== "queued") && (
+          <li key={s.label} className={`flex items-center gap-2 ${i === at ? "text-ink" : i < at ? "text-muted" : "text-muted"}`}>
+            {i < at ? <Check className="size-4 text-green" aria-hidden /> : i === at ? <span className="dot warn" aria-hidden /> : <span className="dot off" aria-hidden />}
+            {i === at ? <span role="status">{s.label}{r.position ? `, #${r.position}` : ""}</span> : s.label}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2.5 text-small text-muted">
+        {Math.floor(secs / 60)} min {secs % 60} s so far. Keep reading, or leave this page: the Range keeps going and shows up under Ranges.
+      </p>
+    </section>
+  )
+}
+
+/** A Range Unit's Checks with an answer box for each flag, Submit, and the person's Attempts. In an Exam each Submit
+ * counts and shows only as received, so Submit asks first. */
+function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
+  slug: string; course: LearnCourse; u: LearnUnit; lead: boolean; gone: boolean; onAnswer: () => void; onSubmitted: () => void; next?: { to: string; text: string }
+}) {
+  const version = course.id
+  const sitting = course.exam?.assignmentId ?? 0
+  const exam = !!course.exam
+  const qc = useQueryClient()
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  // A Submit is an action on this page's launch of the unit's AU: launched and started on the first Submit,
+  // its action ID kept until the server answers, so a retry after a lost reply is the same Submit. An ordinary launch
+  // takes one Submit, so the next one launches again; an Exam's launch takes each Submit left. The form is this unit's
+  // and version's alone (its key), and every Submit names both, so the server refuses one that is not its launch's.
+  const sub = useRef<{ launch?: number; action?: string }>({})
+  const submit = useMutation({
+    mutationFn: async () => {
+      const s = sub.current
+      if (s.launch === undefined) {
+        const l = await api<Launch>(`/api/learn/courses/${encodeURIComponent(slug)}/aus/${u.rangeAU}/launch`, { version, unit: u.key })
+        if (l.courseId !== version || l.au !== u.rangeAU) throw new Error("This Course changed since the page was opened. Reload it to Submit.")
+        await api(`/api/learn/launches/${l.id}/start`, {})
+        s.launch = l.id
+      }
+      s.action ??= crypto.randomUUID()
+      try {
+        const at = await api<Attempt>(`/api/learn/launches/${s.launch}/submit`, { action: s.action, unit: u.key, version, assignmentId: sitting, answers })
+        sub.current = exam ? { launch: s.launch } : {}
+        return at
+      } catch (e) {
+        // Refused: the next Submit starts over on a new launch. Anything else may have reached Guildhall: kept to retry.
+        if (e instanceof ApiError && e.status !== undefined && e.status < 500) sub.current = {}
+        throw e
+      }
+    },
+    onMutate: () => setBefore(me?.xp),
+    onSuccess: () => { onSubmitted(); return qc.invalidateQueries({ queryKey: ["learn", slug] }) },
+  })
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const [before, setBefore] = useState<number>() // the person's XP at Submit
+  const attempts = u.attempts ?? []
+  const last = attempts[0]
+  const counted = last?.gradedAt && !last.givenBack // one given back is no result
+  const grade = counted ? `Last Attempt: ${last.points} of ${last.total} points, ${last.passed ? "passed" : "not passed"}.` : ""
+  const debrief = course.style === "course" && !!grade
+  const grading = !exam && !!last && !last.gradedAt
+  // Why the grade is not there yet, when Guildhall cannot reach the Range or Ludus.
+  const waits = grading && last.note
+  const [asking, setAsking] = useState(false)
+  const left = submitsLeft(u)
+  // A pass of the Attempt just submitted here earned XP: show it, and the new Level should it have brought one.
+  const earned = last?.gradedAt && last.id === submit.data?.id ? last.xp ?? 0 : 0
+  useEffect(() => { if (earned) qc.invalidateQueries({ queryKey: ["me"] }) }, [earned, qc])
+  const levelUp = !!earned && before !== undefined && levelOf(before + earned) > levelOf(before) && levelOf(before + earned)
+  // A Submit that was the last thing to do here left the focus on a button that is off: it goes on to the next step.
+  const go = useRef<HTMLAnchorElement>(null)
+  const over = !!next && submit.isSuccess
+  useEffect(() => { if (over && (document.activeElement === document.body || document.activeElement?.matches(":disabled"))) go.current?.focus() }, [over])
+  const result = (key: string) => (counted ? last.results.find((r) => r.key === key) : undefined)
+  const deployed = u.range?.state === "deployed"
+  return (
+    <section className="panel mb-4.5" aria-labelledby="checks-title">
+      <h2 id="checks-title" className="section-title mb-2.5">Checks</h2>
+      <form onSubmit={(e) => { e.preventDefault(); if (exam) setAsking(true); else submit.mutate() }}>
+        <ul className="chk">
+          {(u.checks ?? []).map((k) => {
+            const r = result(k.key)
+            const id = `answer-${k.key}`
+            return (
+              <li key={k.key} className="flex-wrap">
+                {r ? (
+                  r.passed ? <Check className="size-4 flex-none text-green" aria-label="Passed" /> : <X className="size-4 flex-none text-danger" aria-label="Failed" />
+                ) : (
+                  <span className="w-4 flex-none text-center text-muted" aria-hidden>◇</span>
+                )}
+                <div className="min-w-48 flex-1">
+                  <Label htmlFor={onVM(k.kind) ? undefined : id}>{k.description}{k.required && <Badge tone="warn">Required</Badge>}</Label>
+                  {r?.reason && <p className="text-small text-muted">{r.reason}</p>}
+                  {r?.hint && <p className="text-small text-gold">Hint: {r.hint}</p>}
+                  {k.command && (
+                    <p className="text-small text-muted">
+                      Staff: runs on {shortHost(k.vm ?? "")}: <span className="text-ink">{k.command}</span>
+                      {k.output && <>, expects <span className="text-ink">{k.output}</span></>}
+                    </p>
+                  )}
+                  {k.pattern && (
+                    <p className="text-small text-muted">
+                      Staff: reads {k.source}{k.eventId ? ` event ${k.eventId}` : ""} on {shortHost(k.vm ?? "")} for <span className="text-ink">{k.pattern}</span>
+                    </p>
+                  )}
+                  {r?.found && <pre className="mt-1 whitespace-pre-wrap font-mono text-small text-muted">Found: <span className="text-ink">{r.found}</span></pre>}
+                </div>
+                {!onVM(k.kind) && (
+                  <Input id={id} className="w-full font-mono sm:w-64" autoComplete="off" spellCheck={false} maxLength={1024}
+                    value={answers[k.key] ?? ""} onChange={(e) => { setAnswers({ ...answers, [k.key]: e.target.value }); onAnswer() }} />
+                )}
+                <span className="v">{k.points} pts</span>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button type="submit" variant={lead && deployed && !gone ? "primary" : "normal"} disabled={gone || !deployed || u.rangeAU === undefined || submit.isPending || grading || (exam && (!!u.blocked || left === 0))}>
+            <Send aria-hidden /> {grading ? "Grading..." : "Submit"}
+          </Button>
+          <span className="text-small text-muted" role="status">
+            {gone ? "This Course is no longer open to you, so it takes no Submit. What you wrote stays here until you leave the page." : exam
+              ? u.blocked || (!deployed ? `Submit works once your Range is deployed. ${plural(left, "Submit")} left.` : `${plural(left, "Submit")} left. Each one counts, and you see no results until an Instructor reviews the Exam.`)
+              : !deployed ? "Submit works once your Range is deployed." : grade || (last?.givenBack && "Your last Submit does not count; Attempts below says why. Submit again.") || "Guildhall grades every Check at Submit. Submit as often as you like."}
+          </span>
+          {!deployed && debrief && <span className="text-small text-muted" role="status">{grade}</span>}
+        </div>
+        {submit.isError && !gone && <Note tone="bad" role="alert" className="mt-2">{submit.error instanceof ApiError && submit.error.code === "busy" ? "Not submitted: Guildhall is busy. Your answers are still here, so Submit again in a few seconds." : submit.error.message}</Note>}
+        {exam && submit.isSuccess && <Note tone="ok" role="status" className="mt-2">Submit received. {plural(left, "Submit")} left for this Range Unit.</Note>}
+        {waits && <Note tone="warn" role="status" className="mt-2">{waits}</Note>}
+        {asking && (
+          <ConfirmWindow title="Use a Submit?" action={submit.isPending ? "Submitting..." : "Use a Submit"} tone="primary" busy={submit.isPending}
+            onConfirm={() => submit.mutate(undefined, { onSettled: () => setAsking(false) })} onCancel={() => setAsking(false)}>
+            <p>{left === 1 ? "This uses your last Submit for this Range Unit." : `This uses one of your ${left} Submits left for this Range Unit.`} You will not see how it did until an Instructor reviews the Exam.</p>
+          </ConfirmWindow>
+        )}
+        {!!earned && (
+          <Note tone="ok" role="status" className="mt-2">
+            Range Unit passed. <span className="xpt">+{earned} XP</span>
+            {levelUp && <b className="ml-2 text-gold">Level up: Level {levelUp}</b>}
+          </Note>
+        )}
+        {next && <Button asChild className="mt-3 flex w-fit"><Link ref={go} to={next.to}>{next.text} <ArrowRight aria-hidden /></Link></Button>}
+      </form>
+      {debrief && (
+        <>
+          <h3 className="section-title mt-4 mb-1.5">Debrief</h3>
+          <ol className="list-decimal space-y-1 pl-5 marker:text-accent">
+            <li>What did you expect?</li>
+            <li>Which evidence confirmed or changed your view?</li>
+            <li>What will you check first next time?</li>
+          </ol>
+        </>
+      )}
+      {attempts.length > 0 && (
+        <>
+          <h3 className="section-title mt-4 mb-1.5">Attempts</h3>
+          <Attempts label="Attempts" list={attempts} exam={exam} />
+        </>
+      )}
+      {/* History only: another version's Attempts never mark these Checks, give hints or hold Submit. */}
+      {(u.earlierAttempts?.length ?? 0) > 0 && (
+        <details className="mt-3 text-small text-muted">
+          <summary className="cursor-pointer">Earlier versions ({u.earlierAttempts!.length})</summary>
+          <div className="mt-1.5"><Attempts label="Attempts on earlier versions" list={u.earlierAttempts!} exam={exam} /></div>
+        </details>
+      )}
+    </section>
+  )
+}

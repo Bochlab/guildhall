@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# Guildhall sample: plain VMs, with no vulnerabilities.
+
+ludus:
+  - vm_name: "{{ range_id }}-deb01"
+    hostname: "{{ range_id }}-deb01"
+    template: debian-12-x64-server-template
+    vlan: 10
+    ip_last_octet: 10
+    ram_gb: 2
+    cpus: 1
+    linux: true
+  - vm_name: "{{ range_id }}-rocky01"
+    hostname: "{{ range_id }}-rocky01"
+    template: rocky-9-x64-server-template
+    vlan: 20
+    ip_last_octet: 10
+    ram_gb: 2
+    cpus: 1
+    linux: true
+  - vm_name: "{{ range_id }}-ubu01"
+    hostname: "{{ range_id }}-ubu01"
+    template: ubuntu-24.04-x64-server-template
+    vlan: 30
+    ip_last_octet: 10
+    ram_gb: 2
+    cpus: 1
+    linux: true
+  - vm_name: "{{ range_id }}-kali"
+    hostname: "{{ range_id }}-kali"
+    template: kali-x64-desktop-template
+    vlan: 99
+    ip_last_octet: 1
+    ram_gb: 8
+    cpus: 4
+    linux: true
+    roles:
+      - guildhall_xrdp
+
+network:
+  inter_vlan_default: REJECT
+  rules:
+    - name: Kali reaches VLAN 10
+      vlan_src: 99
+      vlan_dst: 10
+      protocol: all
+      ports: all
+      action: ACCEPT
+    - name: Kali reaches VLAN 20
+      vlan_src: 99
+      vlan_dst: 20
+      protocol: all
+      ports: all
+      action: ACCEPT
+    - name: Kali reaches VLAN 30
+      vlan_src: 99
+      vlan_dst: 30
+      protocol: all
+      ports: all
+      action: ACCEPT

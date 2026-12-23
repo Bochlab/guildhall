@@ -1,0 +1,8 @@
+manifest_version: 1
+id: blue-team-triage
+name: "Blue team triage"
+description: "A small domain to watch: a domain controller, a Windows 11 desktop to triage from, and a REMnux box for samples."
+version: 0.1.0
+tags: [blue-team, windows, forensics]
+config: range-config.yml
+min_ludus_version: 2.3.11

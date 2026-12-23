@@ -1,0 +1,224 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { LogOut, UserPlus } from "lucide-react"
+import { type ReactNode, useState } from "react"
+import { useSearchParams } from "react-router"
+import { api } from "@/api/client"
+import type { Class, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
+import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, roleOf } from "@/components/ui"
+import { ConfirmWindow, Window } from "@/components/Window"
+import { minute } from "@/lib/format"
+import { retainedText } from "@/lib/retained"
+import { InviteForm, LinkToCopy } from "@/shared/InviteForm"
+import { ClassOf } from "@/shared/ClassOf"
+import { FilterLine, found } from "@/shared/Listing"
+import { useLive } from "@/shared/live"
+import { PeopleTable, StateOf } from "@/shared/PeopleTable"
+
+const ROLES = ["Learner", "Author", "Instructor", "Instructor and Author", "Admin"]
+
+// What Ludus last reported of the person's own ansible.windows, which Guildhall's grader runs on Windows VMs.
+// A receipt names a version, never the files.
+function ReceiptBadge({ receipt: r }: { receipt: Receipt }) {
+  const [tone, label, note] =
+    r.state === "stock" ? ["ok" as const, "ansible.windows stock", `the ${r.version} Ludus installs`]
+    : r.state === "changed" ? ["bad" as const, `ansible.windows ${r.version} changed`, `Ludus installs ${r.expected}: Windows-graded Range Units are refused`]
+    : ["warn" as const, `ansible.windows ${r.state}`, `${r.state === "missing" ? "Ludus lists no own copy" : "no version Guildhall can check"}: Windows Exams are refused`]
+  return (
+    <div>
+      <Badge tone={tone}>{label}</Badge>
+      <span className="mt-0.5 block text-small text-muted">{note} · checked {minute(r.checkedAt)}</span>
+    </div>
+  )
+}
+
+/** Someone another LMS launched. */
+function LMSBadge({ id }: { id: number }) {
+  const all = useQuery({ queryKey: ["lms"], queryFn: () => api<LMS[]>("/api/lms") })
+  return <Badge tone="info" title="Another LMS launched them here. They open only what it launches, and cannot get a role, a Class or an Assignment.">From {all.data?.find((l) => l.id === id)?.name ?? "another LMS"}</Badge>
+}
+
+export function People() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const list = useLive<Person[]>(["people"], "/api/people")
+  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const [inviting, setInviting] = useState(false)
+  const [revoking, setRevoking] = useState(false)
+  const [search, setSearch] = useState("")
+  // Ends every login but this Admin's own.
+  const revoke = useMutation({ mutationFn: () => api<SessionsRevoked>("/api/sessions/revoke", {}), onSuccess: () => setRevoking(false) })
+  const className = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
+  // ?person= opens one person.
+  const [params, setParams] = useSearchParams()
+  const id = params.get("person")
+  const one = list.data?.find((p) => String(p.id) === id)
+  const shown = (list.data ?? []).filter((p) => found(search, [p.email, p.actor, roleOf(p), className.get(p.classId)]))
+  const error = list.error ?? classes.error
+  return (
+    <>
+      <PageHeader title="People" line="Everyone on this install. New people join by invite link and start as learners.">
+        {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite person</Button>}
+      </PageHeader>
+      {inviting && <InviteForm onClose={() => setInviting(false)} />}
+      {error && <Note tone="bad" role="alert" className="mb-4">{error.message}</Note>}
+      {id !== null && list.isSuccess && !list.isFetching && !one && <Note tone="warn" role="alert" className="mb-4">There is no such person here. Below is everyone there is now.</Note>}
+      <FilterLine what="people" total={list.data?.length ?? 0} shown={shown.length} value={search} onChange={setSearch} />
+      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => className.get(p.classId)} to={(p) => `?person=${p.id}`}
+        role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
+        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn" title="Their Ludus user has another ansible.windows than Guildhall's grader needs. Open the person for what it means.">Windows grading held</Badge>}</span>} />}
+      {list.data && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
+      {list.data?.length === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
+      <Button variant="danger" size="sm" className="mt-8" onClick={() => { revoke.reset(); setRevoking(true) }}><LogOut aria-hidden /> Sign everyone out</Button>
+      <div role="status">
+        {revoke.isSuccess && <Note tone="ok" className="mt-3">Signed everyone else out: {revoke.data.ended === 1 ? "1 login" : `${revoke.data.ended} logins`} ended. Each person signs in again.</Note>}
+      </div>
+      {revoking && (
+        <ConfirmWindow title="Sign everyone out?" action="Sign everyone out" busy={revoke.isPending} onConfirm={() => revoke.mutate()} onCancel={() => setRevoking(false)}>
+          Every login ends at once, on every device, except in this browser. People sign in again with their password or single sign-on; nothing else changes.
+          A desktop already open may keep running until it closes.
+          {revoke.isError && <p role="alert" className="mt-2 text-danger">{revoke.error.message}</p>}
+        </ConfirmWindow>
+      )}
+      {one && me && <OnePerson key={one.id} p={one} me={me} classes={classes.data ?? []} onClose={() => setParams({}, { replace: true })} />}
+    </>
+  )
+}
+
+/** A line of the person's window. */
+const Line = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="grid gap-1.5 border-t border-line py-3"><h3 className="slot-label">{label}</h3>{children}</div>
+)
+
+/** One person, with everything an Admin may change about them. */
+function OnePerson({ p, me, classes, onClose }: { p: Person; me: Me; classes: Class[]; onClose: () => void }) {
+  const qc = useQueryClient()
+  const sso = useQuery({ queryKey: ["setup"], queryFn: () => api<SetupStatus>("/api/setup") }).data?.sso ?? false
+  const [confirm, setConfirm] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [linking, setLinking] = useState(false)
+  const done = () => qc.invalidateQueries({ queryKey: ["people"] })
+  const update = useMutation({ mutationFn: (u: PersonUpdate) => api<Person>(`/api/people/${p.id}`, u), onSuccess: done })
+  const link = useMutation({
+    mutationFn: (ludusUserID: string) => api(`/api/people/${p.id}/ludus-user`, { ludusUserID }),
+    onSuccess: () => { setLinking(false); done() },
+  })
+  const del = useMutation({
+    mutationFn: () => api(`/api/people/${p.id}/delete-ludus-user`, {}),
+    onSuccess: () => { setConfirm(false); qc.invalidateQueries() },
+  })
+  // An open link lets the person's next verified single sign-on link them, once.
+  const ssoLink = useMutation({ mutationFn: (open: boolean) => api<Person>(`/api/people/${p.id}/sso-link`, { open } satisfies SSOLink), onSuccess: done })
+  const reset = useMutation({ mutationFn: () => api<Invite>(`/api/people/${p.id}/reset-link`, {}) })
+  const remove = useMutation({
+    mutationFn: () => api(`/api/people/${p.id}/delete`, {}),
+    onSuccess: () => { onClose(); qc.invalidateQueries() },
+  })
+  // What a removal would take, read before the Delete is offered: learning records keep the person.
+  const impact = useQuery({ queryKey: ["impact", p.id], queryFn: () => api<PersonImpact>(`/api/people/${p.id}/impact`), enabled: removing, staleTime: 0 })
+  const self = p.email === me.email
+  const roles = { isAdmin: p.isAdmin, isInstructor: p.isInstructor, isAuthor: p.isAuthor, disabled: p.disabled }
+  const error = update.error ?? link.error ?? ssoLink.error ?? reset.error
+  return (
+    <Window side title={p.actor || nameOf(p.email)} line={<span className="[overflow-wrap:anywhere]">{p.email}</span>} onClose={onClose}>
+      <div className="mt-4">
+        <Line label="Role">
+          {p.lms ? <LMSBadge id={p.lms} /> : self ? <span>{roleOf(p)}. Another Admin changes yours.</span> : (
+            <select aria-label={`Role of ${p.email}`} value={roleOf(p)} disabled={update.isPending || p.deleting} className="input"
+              onChange={(e) => update.mutate({ ...roles, isAdmin: e.target.value === "Admin", isInstructor: e.target.value.startsWith("Instructor"), isAuthor: e.target.value.endsWith("Author") })}>
+              {ROLES.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          )}
+        </Line>
+        {!p.lms && <Line label="Class"><ClassOf p={p} classes={classes} /></Line>}
+        <Line label="Sign-in">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <StateOf p={p} title={sso && p.invited ? "Until it expires, the invite lets them in by its link or by their first single sign-on with this email" : undefined} />
+            {sso && p.ssoLinkOpen
+              ? <Badge tone="warn" title="A single sign-on with this verified email from an identity not linked yet links them, once, until you close the link. The linked identity signing in leaves it open.">SSO link open</Badge>
+              : sso && p.ssoLinked && <Badge tone="info" title="Signs in through single sign-on as the identity linked to this person">SSO linked</Badge>}
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {/* An invite already lets the person's first single sign-on in, so it needs no separate link. */}
+            {sso && !p.deleting && !p.invited && !p.lms && (
+              <Button size="sm" variant="normal" disabled={ssoLink.isPending} onClick={() => ssoLink.mutate(!p.ssoLinkOpen)}
+                title={p.ssoLinkOpen ? undefined : p.ssoLinked ? "A different identity with this verified email can replace the current one until you close the link" : "Their next single sign-on with this verified email links them"}>
+                {p.ssoLinkOpen ? "Close SSO link" : "Allow SSO link"}<span className="sr-only"> for {p.email}</span>
+              </Button>
+            )}
+            {!self && !p.disabled && !p.invited && !p.lms && (
+              <Button size="sm" variant="normal" disabled={reset.isPending} onClick={() => reset.mutate()}>Make reset link<span className="sr-only"> for {p.email}</span></Button>
+            )}
+            {!self && !p.deleting && <Button size="sm" variant={p.disabled ? "normal" : "danger"} disabled={update.isPending} onClick={() => update.mutate({ ...roles, disabled: !p.disabled })}
+              aria-label={`${p.disabled ? "Enable" : "Disable"} ${p.email}`}>{p.disabled ? "Enable" : "Disable"}</Button>}
+          </span>
+          {reset.data && !p.disabled && (
+            <div>
+              <LinkToCopy what="Reset link" link={reset.data} />
+              <p className="mt-1.5 text-small text-muted">Hand it only to them: whoever has it can take the account. It works once, sets a new password and signs them out everywhere else. A newer link ends it.</p>
+            </div>
+          )}
+        </Line>
+        <Line label="Ludus user">
+          {p.ludusUserID ? <span className="flex flex-wrap items-center gap-1.5"><span className="font-mono text-small">{p.ludusUserID}</span>{p.ludusUserLinked && <Badge tone="info" title="Linked: Guildhall never deletes this Ludus user">linked</Badge>}</span>
+            : <span>{p.ludusUserUnsure ? "Not confirmed by Ludus." : "Made at their first launch."}</span>}
+          {p.ludusUserID && p.windowsGrader && <ReceiptBadge receipt={p.windowsGrader} />}
+          {!p.ludusUserID && !p.deleting && !linking && (
+            <Button size="sm" variant="normal" className="w-fit" onClick={() => setLinking(true)} aria-label={`Link existing Ludus user to ${p.email}`}>Link existing</Button>
+          )}
+          {linking && (
+            <form className="flex flex-wrap gap-1.5" onSubmit={(e) => { e.preventDefault(); link.mutate(String(new FormData(e.currentTarget).get("user"))) }}>
+              <Input name="user" required autoFocus aria-label="Ludus user ID" placeholder="Ludus user ID" className="min-w-36 flex-1 font-mono" />
+              <Button type="submit" variant="normal" disabled={link.isPending}>Link</Button>
+              <Button type="button" variant="plain" onClick={() => setLinking(false)}>Cancel</Button>
+            </form>
+          )}
+          {!self && p.disabled && (p.ludusUserID || p.ludusUserUnsure) && !p.deleting && (
+            <Button size="sm" variant="danger" className="w-fit" onClick={() => setConfirm(true)}>{p.ludusUserLinked ? "Destroy Ranges and unlink" : "Delete Ludus user and Ranges"}</Button>
+          )}
+        </Line>
+        {error && <Note tone="bad" role="alert" className="mb-3">{error.message}</Note>}
+        {!self && (
+          <Line label="Account">
+            {p.disabled || p.invited ? (
+              // Delete again sends the destroys once more, should a Range or Ludus stop the first try.
+              <Button size="sm" variant="danger" className="w-fit" onClick={() => setRemoving(true)} aria-label={`${p.deleting ? "Delete again" : "Delete"} ${p.email}`}>{p.deleting ? "Delete again" : "Delete"}</Button>
+            ) : <span className="text-small text-muted">Disable them first to delete the account.</span>}
+          </Line>
+        )}
+        {confirm && (
+          <ConfirmWindow title={`Delete what ${p.email} has in Ludus?`} action="Delete" busy={del.isPending}
+            onConfirm={() => del.mutate()} onCancel={() => setConfirm(false)}>
+            {p.ludusUserLinked
+              ? "Guildhall destroys every Range it made for this person, then unlinks their Ludus user. The Ludus user and its other ranges stay."
+              : p.ludusUserUnsure ? "Guildhall asked Ludus to make a user for this person and never got the answer. It destroys every Range it made for them, then looks for that user and deletes it, with its empty default Range. This can take 5 minutes."
+              : "Guildhall destroys every Range it made for this person, then deletes their Ludus user. Work on those Ranges is lost. Every other Range they hold in Ludus stays, their default Range too: remove those in Ludus if no one needs them."}
+            {del.isError && <p role="alert" className="mt-2 text-danger">{del.error.message}</p>}
+          </ConfirmWindow>
+        )}
+        {/* Delete says what it would do only once Guildhall has read what they hold: checking, unreadable and kept say so
+            in neutral words, and only a person who can be deleted reads the irreversible ones. */}
+        {removing && impact.data?.retained && !impact.isFetching && !impact.isError && (
+          <ConfirmWindow title={`${p.email} keeps their learning records`} onCancel={() => setRemoving(false)}
+            extra={<Note tone="warn" role="status" className="mt-3">{retainedText(impact.data, p.disabled)}</Note>}>
+            {p.disabled ? `${p.email} is disabled, so they can no longer sign in. Guildhall keeps them, with their records, and changes nothing.` : "Guildhall keeps this person and changes nothing."}
+          </ConfirmWindow>
+        )}
+        {removing && !(impact.data?.retained && !impact.isFetching && !impact.isError) && (
+          <ConfirmWindow title={impact.data && !impact.isFetching && !impact.isError ? `Delete ${p.email} for good?` : `Delete ${p.email}?`} action="Delete" busy={remove.isPending} disabled={!impact.data || impact.isError || impact.isFetching}
+            onConfirm={() => remove.mutate()} onCancel={() => setRemoving(false)}
+            extra={impact.isError && <ReadError what={`${p.email}'s records`} error={impact.error} onRetry={() => impact.refetch()} retrying={impact.isFetching} className="mt-3" />}>
+            {impact.isError ? "Nothing changes until Guildhall can say what they hold." : !impact.data || impact.isFetching ? <span role="status">Checking {p.email}'s records...</span> : <>
+              They can no longer sign in.{" "}
+              {p.ludusUserID
+                ? p.ludusUserLinked
+                  ? "Guildhall destroys every Range it made for them and unlinks their Ludus user, which stays, then removes them."
+                  : "Guildhall destroys every Range it made for them and deletes their Ludus user, then removes them. Work on those Ranges is lost. Every other Range they hold in Ludus stays, their default Range too: remove those in Ludus if no one needs them."
+                : p.invited ? "Their invite link stops working." : "Guildhall removes them."}{" "}
+              The audit log keeps its lines about them. The email can be invited again, and someone who signs in with SSO comes back as a new person.
+            </>}
+            {remove.isError && <p role="alert" className="mt-2 text-danger">{remove.error.message}</p>}
+          </ConfirmWindow>
+        )}
+      </div>
+    </Window>
+  )
+}

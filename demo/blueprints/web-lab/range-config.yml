@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# Guildhall sample: plain VMs, with no vulnerabilities.
+
+ludus:
+  - vm_name: "{{ range_id }}-web01"
+    hostname: "{{ range_id }}-web01"
+    template: ubuntu-22.04-x64-server-template
+    vlan: 20
+    ip_last_octet: 10
+    ram_gb: 4
+    cpus: 2
+    linux: true
+  - vm_name: "{{ range_id }}-kali"
+    hostname: "{{ range_id }}-kali"
+    template: kali-x64-desktop-template
+    vlan: 99
+    ip_last_octet: 1
+    ram_gb: 8
+    cpus: 4
+    linux: true
+    roles:
+      - guildhall_xrdp
+
+network:
+  inter_vlan_default: REJECT
+  rules:
+    - name: Kali reaches the web host on 80
+      vlan_src: 99
+      vlan_dst: 20
+      protocol: tcp
+      ports: 80
+      action: ACCEPT
+    - name: Kali reaches the web host on 443
+      vlan_src: 99
+      vlan_dst: 20
+      protocol: tcp
+      ports: 443
+      action: ACCEPT

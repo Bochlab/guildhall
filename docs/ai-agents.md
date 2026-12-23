@@ -1,0 +1,75 @@
+# AI agents and CI
+
+Your own AI agent can write Range designs and Courses with you in the Forge. It speaks MCP with Guildhall at `<GUILDHALL_URL>/mcp`, with an API key of yours.
+
+A key can read and change drafts, make a release and start its Test run. It can never submit for review, approve or publish, and it ends on its date. What a key saved is marked on the project's page.
+
+## Connect an agent
+
+On the Forge's Home, press **Set it up** at "Let an AI agent help". It makes a key, shows it once, and gives the line for your agent. By hand, in bash or zsh, first keep the key in your home. This asks for it, so that it lands in no shell history:
+
+```bash
+printf 'Paste the key: '; read -rs KEY && (umask 077; mkdir -p ~/.config/guildhall; rm -f ~/.config/guildhall/key; printf %s "$KEY" > ~/.config/guildhall/key); unset KEY
+```
+
+Then run the line of your agent once, by itself: an agent's command may swallow a line pasted after it.
+
+### Claude Code
+
+```bash
+claude mcp add --scope user --transport http guildhall '<GUILDHALL_URL>/mcp' --header 'Authorization: Bearer ${GUILDHALL_API_KEY}'
+```
+
+Start it with `GUILDHALL_API_KEY=$(cat ~/.config/guildhall/key) claude`.
+
+### Codex
+
+```bash
+codex mcp add guildhall --url '<GUILDHALL_URL>/mcp' --bearer-token-env-var GUILDHALL_API_KEY
+```
+
+Start it with `GUILDHALL_API_KEY=$(cat ~/.config/guildhall/key) codex`.
+
+### opencode
+
+```bash
+opencode mcp add guildhall --global --url '<GUILDHALL_URL>/mcp' --header 'Authorization=Bearer {file:~/.config/guildhall/key}'
+```
+
+Start it with `opencode`.
+
+### Antigravity
+
+```bash
+printf 'Paste the key: '; read -rs KEY && agy mcp add --type http -H "Authorization: Bearer $KEY" guildhall '<GUILDHALL_URL>/mcp'; unset KEY
+```
+
+Start it with `agy`. It needs no key file, as it asks for the key and keeps it itself, in `~/.gemini/config/mcp_config.json`. The key is an argument of `agy` for a moment, which others on the same computer could read. For an https address its app takes the key without that, as an extra header of a custom MCP server.
+
+### When it is connected
+
+- To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and make something with you.
+- The agent writes text files. Add pictures, recordings and packages in the Forge.
+- It asks you before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
+
+Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
+
+## Check a folder from CI
+
+Make a key on your Profile. `guildhall check` sends a folder of content to the server, which saves it as drafts and answers with what its Check found:
+
+```bash
+export GUILDHALL_URL=https://guildhall.example.com
+export GUILDHALL_API_KEY_FILE=~/.config/guildhall/key   # or GUILDHALL_API_KEY; never an argument
+guildhall check --json my-content
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | nothing is wrong; it may print what is good to know |
+| 1 | problems, listed |
+| 2 | wrong use |
+| 3 | not checked, or someone saved a newer revision: read what changed, then use `--latest` to save on top, as CI always does |
+| 4 | nothing is wrong so far, but a Range design named there is to be published first |
+
+The key is sent over https only, or to the same machine. `--insecure-http` allows plain http on a home network, where others could read it.

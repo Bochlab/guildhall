@@ -1,0 +1,15 @@
+/**
+ * Where sign-in returns to (the page asked for while signed out), carried as /login?next=: only a path on this site,
+ * never another origin, and never Home, the login or the setup page. Anything else is no return at all.
+ */
+export function returnTo(next: string | null | undefined): string | undefined {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return undefined
+  if (/^\/(login|setup)?([?#]|$)/.test(next)) return undefined
+  return next
+}
+
+/** The login page for someone signed out at here (path, query and hash): it names here to come back to, when worth it. */
+export function loginPath(here: string) {
+  const back = returnTo(here)
+  return back ? `/login?${new URLSearchParams({ next: back })}` : "/login"
+}

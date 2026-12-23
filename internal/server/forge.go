@@ -1,0 +1,551 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"runtime/debug"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/ranges"
+	"github.com/Bochlab/guildhall/internal/source"
+)
+
+// keyRoutes are the only routes an API key opens, whatever its person may do: work on drafts, their Check, and the
+// test run of a release nobody approved yet. Everything else, a route added later too, takes a signed-in person.
+var keyRoutes = []string{
+	"/mcp", // whose tools send their requests through here again, one route each (mcp.go)
+	"GET /api/me",
+	"GET /api/forge",
+	"GET /api/forge/instructions",
+	"POST /api/forge/projects",
+	"POST /api/forge/archives",
+	"GET /api/forge/projects/{id}",
+	"GET /api/forge/projects/{id}/revisions",
+	"GET /api/forge/projects/{id}/files/{revision}/{path...}",
+	"GET /api/forge/projects/{id}/compare",
+	"POST /api/forge/projects/{id}/save",
+	"POST /api/forge/projects/{id}/restore",
+	"POST /api/forge/projects/{id}/release",
+	"GET /api/forge/releases/{id}",
+	"GET /api/forge/projects/{id}/progress",
+	"POST /api/forge/releases/{id}/test",
+	"POST /api/forge/tests/{id}/solved",
+	"POST /api/forge/ranges/{id}/destroy",
+}
+
+type keyPerson struct{}
+
+// routes is a handler that says which route a request takes.
+type routes interface {
+	http.Handler
+	Handler(*http.Request) (http.Handler, string)
+}
+
+// withKeys lets a request with an API key through to keyRoutes, as the key's person.
+func (s *Server) withKeys(mux routes) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || !strings.HasPrefix(key, identity.KeyPrefix) {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		p, err := s.id.KeyPerson(r.Context(), key)
+		if errors.Is(err, identity.ErrNoKey) {
+			fail(w, http.StatusUnauthorized, err.Error())
+			return
+		} else if err != nil {
+			s.internal(w, err)
+			return
+		}
+		if _, pattern := mux.Handler(r); !slices.Contains(keyRoutes, pattern) {
+			s.audit(r, "access.denied", p.Email+" (API key)", "route", pattern)
+			fail(w, http.StatusForbidden, "an API key cannot do this: sign in to Guildhall")
+			return
+		}
+		r.Header.Del("Cookie") // the key says who asks, and nothing else does
+		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyPerson{}, p)))
+	})
+}
+
+func byKey(r *http.Request) bool {
+	_, ok := r.Context().Value(keyPerson{}).(identity.Person)
+	return ok
+}
+
+// maker is how every audit line of request r names actor: with a key, that too.
+func maker(r *http.Request, actor string) string {
+	if byKey(r) && actor != "" {
+		return actor + " (API key)"
+	}
+	return actor
+}
+
+// forKey takes from test runs the secrets Guildhall wrote on their Ranges, when a key asks: they are for whoever reads
+// them there. The person sees them on the page.
+func forKey(r *http.Request, tests []api.TestRun) {
+	if !byKey(r) {
+		return
+	}
+	for _, t := range tests {
+		for _, results := range [][]api.CheckResult{t.Untouched, t.Solved} {
+			for i := range results {
+				results[i].Expected = ""
+			}
+		}
+	}
+}
+
+func pathID(r *http.Request) int64 {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id
+}
+
+func number(s string) int32 {
+	n, _ := strconv.ParseInt(s, 10, 32)
+	return int32(n)
+}
+
+// forgeErr writes the reply for a failed Forge action and reports whether err was nil.
+func (s *Server) forgeErr(w http.ResponseWriter, r *http.Request, p identity.Person, err error) bool {
+	var no *catalog.RefusedError
+	var key *source.HostKeyError
+	var moved *catalog.MovedError
+	var code *catalog.HostCodeError
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &key):
+		reply(w, http.StatusConflict, map[string]string{"error": sentence(err), "code": "host_key", "hostKey": key.Fingerprint})
+	case errors.As(err, &code):
+		reply(w, http.StatusConflict, api.HostCode{Error: err.Error(), Code: "host_code", Digest: code.Digest, Installs: code.Installs})
+	case errors.As(err, &moved):
+		reply(w, http.StatusConflict, api.Error{Error: err.Error(), Code: "moved", Moved: moved.Over})
+	case errors.As(err, &no) && no.Forbidden, errors.Is(err, ranges.ErrOthersTest):
+		s.forbid(w, r, p, sentence(err))
+	case errors.As(err, &no), errors.Is(err, catalog.ErrLinked), errors.Is(err, catalog.ErrOtherDigest), errors.Is(err, ranges.ErrNoTestRun):
+		fail(w, http.StatusConflict, sentence(err))
+	case errors.Is(err, catalog.ErrNoProject), errors.Is(err, catalog.ErrNoRevision), errors.Is(err, catalog.ErrNoRelease), errors.Is(err, catalog.ErrNoSource), errors.Is(err, catalog.ErrNoUnit):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, catalog.ErrNote):
+		fail(w, http.StatusBadRequest, err.Error())
+	default:
+		return s.catalogErr(w, err)
+	}
+	return false
+}
+
+func (s *Server) forge(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	ps, err1 := s.projects(r.Context(), p)
+	src, err2 := s.cat.Sources(r.Context())
+	st, err3 := s.ranges.Settings(r.Context())
+	if s.forgeErr(w, r, p, errors.Join(err1, err2, err3)) {
+		reply(w, http.StatusOK, api.Forge{Projects: ps, Sources: src, SecondPerson: *st.SecondPerson})
+	}
+}
+
+// projects lists every project for p.
+func (s *Server) projects(ctx context.Context, p identity.Person) ([]api.Project, error) {
+	set, err := s.ranges.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.cat.Projects(ctx, p, *set.SecondPerson)
+}
+
+// forgeInstructions is what an AI agent reads before it writes content for this Guildhall.
+func (s *Server) forgeInstructions(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	text, err := s.cat.Instructions(r.Context(), s.ranges.Reserved())
+	if s.forgeErr(w, r, p, err) {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		io.WriteString(w, text)
+	}
+}
+
+func (s *Server) createProject(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectCreate) {
+	out, err := s.cat.Create(r.Context(), p, req, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.save", p.Email, "project", out.ProjectID, "revision", out.Revision)
+		reply(w, http.StatusCreated, out)
+	}
+}
+
+// smallBody is what a request may hold without a slot for imports.
+const smallBody = 1 << 20
+
+// importSlot takes one of the slots for what holds many files in memory, or answers that all are taken.
+func (s *Server) importSlot(w http.ResponseWriter) (release func(), ok bool) {
+	return slot(w, s.imports)
+}
+
+// slot takes one of slots, or answers that all are taken. A client that sends its body slowly gives it back after five
+// minutes.
+func slot(w http.ResponseWriter, slots chan struct{}) (release func(), ok bool) {
+	select {
+	case slots <- struct{}{}:
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Minute))
+		return func() {
+			<-slots
+			go debug.FreeOSMemory() // Go would keep hundreds of MB for later
+		}, true
+	default:
+		tryAgain(w, "Guildhall is busy reading other files. Try again in a minute.")
+		return nil, false
+	}
+}
+
+// importArchive saves the projects in the archive that is the request's body, each on top of the revision the query
+// names for its folder (base=courses/<name>@<revision>, once for each project that is here already).
+func (s *Server) importArchive(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	base := map[string]int32{}
+	for _, b := range r.URL.Query()["base"] {
+		folder, n, ok := strings.Cut(b, "@")
+		if base[folder] = number(n); !ok || base[folder] < 1 {
+			fail(w, http.StatusBadRequest, "base is <folder>@<revision>, such as courses/first-steps@3")
+			return
+		}
+	}
+	release, ok := s.importSlot(w)
+	if !ok {
+		return
+	}
+	defer release()
+	var raw bytes.Buffer
+	if n := r.ContentLength; n > 0 && n <= source.MaxPacked { // the size is known, so it does not grow in steps
+		raw.Grow(int(n) + bytes.MinRead)
+	}
+	if _, err := raw.ReadFrom(http.MaxBytesReader(w, r.Body, source.MaxPacked)); errors.As(err, new(*http.MaxBytesError)) {
+		fail(w, http.StatusRequestEntityTooLarge, "an archive may be at most "+strconv.Itoa(source.MaxPacked>>20)+" MB")
+		return
+	} else if err != nil {
+		fail(w, http.StatusRequestTimeout, "the archive did not arrive whole: upload it again")
+		return
+	}
+	files, left, err := source.Archive(raw.Bytes())
+	raw = bytes.Buffer{} // its memory is needed for what comes next
+	if err != nil {
+		fail(w, http.StatusUnprocessableEntity, sentence(err))
+		return
+	}
+	out, err := s.cat.Import(r.Context(), p, files, "Uploaded an archive", left, base, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.auditImport(r, p, out)
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) auditImport(r *http.Request, p identity.Person, out []api.Imported) {
+	for _, x := range out {
+		if x.New {
+			s.audit(r, "forge.save", p.Email, "project", x.ProjectID, "revision", x.Revision)
+		}
+	}
+}
+
+func (s *Server) project(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.Project(r.Context(), p, pathID(r))
+	if s.forgeErr(w, r, p, err) {
+		for _, x := range out.Releases {
+			forKey(r, x.Tests)
+		}
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) revisions(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.Revisions(r.Context(), pathID(r), number(r.URL.Query().Get("below")))
+	if s.forgeErr(w, r, p, err) {
+		reply(w, http.StatusOK, out)
+	}
+}
+
+// templates names what a Range design may use for its VMs.
+func (s *Server) templates(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.Templates(r.Context())
+	if s.forgeErr(w, r, p, err) {
+		reply(w, http.StatusOK, map[string][]string{"templates": out})
+	}
+}
+
+// projectFile serves a file of a revision, never to be run: an image as one, anything else as plain bytes.
+func (s *Server) projectFile(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	b, err := s.cat.ProjectFile(r.Context(), pathID(r), number(r.PathValue("revision")), r.PathValue("path"))
+	if s.forgeErr(w, r, p, err) {
+		ct, _, _ := strings.Cut(http.DetectContentType(b), ";")
+		if !slices.Contains(catalog.ImageTypes, ct) {
+			ct = "application/octet-stream"
+		}
+		serveInert(w, r, ct, b)
+	}
+}
+
+func (s *Server) compareProject(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	q := r.URL.Query()
+	out, err := s.cat.Compare(r.Context(), pathID(r), number(q.Get("from")), number(q.Get("to")))
+	if s.forgeErr(w, r, p, err) {
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) saveProject(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	limit := int64(smallBody)
+	if r.ContentLength < 0 || r.ContentLength > smallBody {
+		release, ok := s.importSlot(w)
+		if !ok {
+			return
+		}
+		defer release()
+		limit = 2 * source.MaxFile // base64 grows a file by a third
+	}
+	var req api.ProjectSave
+	if !decodeUpTo(w, r, &req, limit) {
+		return
+	}
+	n, err := s.cat.Save(r.Context(), p, pathID(r), req, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.save", p.Email, "project", pathID(r), "revision", n)
+		reply(w, http.StatusOK, api.ProjectRevision{Revision: n})
+	}
+}
+
+func (s *Server) restoreProject(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectRevision) {
+	n, err := s.cat.Restore(r.Context(), p, pathID(r), req.Revision, req.Base, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.save", p.Email, "project", pathID(r), "revision", n, "restored", req.Revision)
+		reply(w, http.StatusOK, api.ProjectRevision{Revision: n})
+	}
+}
+
+// clearRevisions deletes the revisions before the newest that nothing needs any more.
+func (s *Server) clearRevisions(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectRevision) {
+	out, err := s.cat.ClearRevisions(r.Context(), pathID(r), req.Base)
+	if out.Revisions > 0 { // also when it stopped on the way
+		s.audit(r, "forge.clear", p.Email, "project", pathID(r), "revisions", out.Revisions, "bytes", out.Bytes)
+	}
+	if s.forgeErr(w, r, p, err) {
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	if s.forgeErr(w, r, p, s.cat.DeleteProject(r.Context(), p, pathID(r))) {
+		s.audit(r, "forge.delete", p.Email, "project", pathID(r))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// makeRelease fixes the newest revision as a release, to test it and to send it to review.
+func (s *Server) makeRelease(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectRevision) {
+	rel, err := s.cat.Freeze(r.Context(), p, pathID(r), req.Base, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.release", p.Email, "release", rel.ID, "project", rel.ProjectID, "number", rel.Number, "digest", rel.Digest)
+		s.replyRelease(w, r, p, rel.ID)
+	}
+}
+
+func (s *Server) replyRelease(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	out, err := s.cat.Release(r.Context(), p, id)
+	if s.forgeErr(w, r, p, err) {
+		forKey(r, out.Tests)
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) release(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	s.replyRelease(w, r, p, pathID(r))
+}
+
+func (s *Server) projectProgress(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.Progress(r.Context(), p, pathID(r))
+	if s.forgeErr(w, r, p, err) {
+		forKey(r, out.Tests)
+		reply(w, http.StatusOK, out)
+	}
+}
+
+// testRelease launches a test run on a real Range, as a Range of the person asking.
+func (s *Server) testRelease(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReleaseTest) {
+	id := pathID(r)
+	b, u, err := s.cat.TestOf(r.Context(), id, req.Unit)
+	if !s.forgeErr(w, r, p, err) {
+		return
+	}
+	done, err := s.cat.TestTemplates(r.Context(), id)
+	for _, d := range done {
+		s.auditInstall(r, p, d)
+	}
+	if !s.forgeErr(w, r, p, err) {
+		return
+	}
+	rg, err := s.ranges.Launch(r.Context(), p, b, req.Workstation, ranges.Unit{Release: id, Key: u.Key, Checks: u.Checks,
+		Recheck: func(ctx context.Context) error { _, _, err := s.cat.TestOf(ctx, id, req.Unit); return err }})
+	if errors.As(err, new(*catalog.RefusedError)) {
+		s.forgeErr(w, r, p, err)
+	} else if s.launchErr(w, err) {
+		s.audit(r, "forge.test", p.Email, "release", id, "unit", req.Unit, "range", rg.ID)
+		reply(w, http.StatusAccepted, rg)
+	}
+}
+
+// destroyTestRange is destroyRange for the Ranges of the person's own test runs and no other, so a key may ask too.
+func (s *Server) destroyTestRange(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	if mine, err := s.ranges.OwnTest(r.Context(), p, pathID(r)); err != nil {
+		s.internal(w, err)
+	} else if !mine {
+		s.audit(r, "range.destroy_refused", p.Email, "range", pathID(r))
+		fail(w, http.StatusNotFound, ranges.ErrNotFound.Error())
+	} else {
+		s.destroyRange(w, r, p)
+	}
+}
+
+func (s *Server) testSolved(w http.ResponseWriter, r *http.Request, p identity.Person, req api.SubmitRequest) {
+	if s.forgeErr(w, r, p, s.ranges.Solved(r.Context(), p, pathID(r), req.Answers)) {
+		s.audit(r, "forge.solved", p.Email, "test", pathID(r))
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
+// reviewRelease runs one step of a release's review: submit, return, code, approve, or publish, which goes on with an
+// approved one.
+func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	id, step := pathID(r), r.PathValue("step")
+	var note api.ReleaseNote
+	var req api.ReleaseApprove
+	body := any(&req)
+	if step == "submit" || step == "return" {
+		body = &note
+	}
+	if !decode(w, r, body) {
+		return
+	}
+	var rel db.Release
+	var done []catalog.Installation
+	var err error
+	switch step {
+	case "submit":
+		rel, err = s.cat.Submit(r.Context(), p, id, note.Note)
+	case "return":
+		rel, err = s.cat.Return(r.Context(), id, note.Note)
+	case "code":
+		rel, done, err = s.cat.LetCode(r.Context(), p, id, req.Digest)
+	case "approve":
+		rel, done, err = s.cat.Approve(r.Context(), p, id, req)
+	case "publish":
+		rel, done, err = s.cat.Publish(r.Context(), id)
+	default:
+		fail(w, http.StatusNotFound, "not found")
+		return
+	}
+	for _, d := range done { // also what was installed before a later one failed
+		s.auditInstall(r, p, d)
+	}
+	now, nerr := s.cat.Release(r.Context(), p, id)
+	if err == nil || step == "approve" && rel.ID != 0 { // approved also when it cannot go live yet
+		s.audit(r, "forge."+step, p.Email, "release", id, "project", rel.ProjectID, "number", rel.Number, "digest", rel.Digest)
+		if step == "approve" && now.Reason != "" {
+			s.audit(r, "forge.approve_untested", p.Email, "release", id, "reason", now.Reason)
+		}
+	}
+	if s.forgeErr(w, r, p, errors.Join(err, nerr)) {
+		reply(w, http.StatusOK, now)
+	}
+}
+
+func (s *Server) linkSource(w http.ResponseWriter, r *http.Request, p identity.Person, req api.SourceLink) {
+	release, ok := s.importSlot(w)
+	if !ok {
+		return
+	}
+	defer release()
+	id, out, err := s.cat.Link(r.Context(), p, req)
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.link", p.Email, "source", id)
+		s.auditImport(r, p, out)
+		reply(w, http.StatusCreated, out)
+	}
+}
+
+func (s *Server) pullSource(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	release, ok := s.importSlot(w)
+	if !ok {
+		return
+	}
+	defer release()
+	out, err := s.cat.Pull(r.Context(), p, pathID(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.pull", p.Email, "source", pathID(r))
+		s.auditImport(r, p, out)
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) unlinkSource(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	src, err := s.cat.Unlink(r.Context(), pathID(r))
+	if s.forgeErr(w, r, p, err) {
+		s.audit(r, "forge.unlink", p.Email, "source", src.ID)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func keyOf(k db.ApiKey) api.Key {
+	out := api.Key{ID: k.ID, Name: k.Name, CreatedAt: k.CreatedAt.Time, ExpiresAt: k.ExpiresAt.Time}
+	if k.UsedAt.Valid {
+		out.UsedAt = &k.UsedAt.Time
+	}
+	return out
+}
+
+func (s *Server) keys(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	ks, err := s.id.Keys(r.Context(), p.ID)
+	if s.forgeErr(w, r, p, err) {
+		out := make([]api.Key, 0, len(ks))
+		for _, k := range ks {
+			out = append(out, keyOf(k))
+		}
+		reply(w, http.StatusOK, out)
+	}
+}
+
+func (s *Server) createKey(w http.ResponseWriter, r *http.Request, p identity.Person, req api.KeyCreate) {
+	key, row, err := s.id.NewKey(r.Context(), p.ID, req.Name, req.Days)
+	if errors.Is(err, identity.ErrBadKey) {
+		fail(w, http.StatusBadRequest, err.Error())
+	} else if s.forgeErr(w, r, p, err) {
+		s.audit(r, "key.create", p.Email, "key", row.ID, "expires", row.ExpiresAt.Time.Format(time.DateOnly))
+		out := keyOf(row)
+		out.Key = key
+		w.Header().Set("Cache-Control", "no-store")
+		reply(w, http.StatusCreated, out)
+	}
+}
+
+func (s *Server) deleteKey(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	err := s.id.EndKey(r.Context(), p.ID, pathID(r))
+	if errors.Is(err, identity.ErrNoKey) {
+		fail(w, http.StatusNotFound, "no such API key")
+	} else if s.forgeErr(w, r, p, err) {
+		s.audit(r, "key.delete", p.Email, "key", pathID(r))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// auditInstall writes the audit lines of one install on Ludus.
+func (s *Server) auditInstall(r *http.Request, p identity.Person, done catalog.Installation) {
+	d := done.Dependency
+	if old := done.Removed; old != nil && !done.Installed { // Ludus deleted the working template, then the install failed
+		s.audit(r, "catalog.remove_template", p.Email, "dependency", old.ID, "name", old.Name, "version", old.Version, "affects", done.Affects, "replaced_by", d.ID)
+	}
+	if done.Installed { // also when the template's build then failed: the server changed
+		s.audit(r, "catalog.install_dependency", p.Email, "dependency", d.ID, "kind", d.Kind, "name", d.Name, "version", d.Version, "affects", done.Affects, "adopted", done.Adopted)
+	}
+}

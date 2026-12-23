@@ -1,0 +1,284 @@
+# Troubleshooting
+
+For people who run Guildhall. Each entry has the cause, the fix, and how to check it. Traps in the tests, the tools and Ludus itself are in [Development](development.md).
+
+**Start with the Admin page Health.** It asks every service Guildhall uses and says what to do about each that is not `ok`. The log is `docker compose logs guildhall`, `journalctl -u guildhall` or `kubectl logs`. When no page opens, two addresses need no login:
+
+- `/api/live` answers while the program runs.
+- `/api/ready` answers when its database does too.
+
+## Setup and sign-in
+
+### The setup page says "no setup token is waiting"
+
+- **Cause**: the token is only in the one-use file `setup-token` in Guildhall's data, never in the log, and that file is gone.
+- **Fix**: run `guildhall setup-token` as your install page shows. It prints the token, or makes a new one. If someone else saw the token, add `--rotate`. If Guildhall does not start and says its data folder is not writable, give the folder to its user, 65532 in the container.
+- **Check**: once the first Admin exists, the command says that setup is done.
+
+### Someone forgot their password
+
+- **Fix**: an Admin opens the person in People, presses **Make reset link**, and hands them the link. Guildhall sends no email.
+- **An Admin whom no other Admin can help**: whoever runs Guildhall makes the link on the host, also while Guildhall runs, with that Admin's email. It goes to the terminal and no log:
+
+  ```bash
+  docker compose exec guildhall /guildhall reset-link admin@example.com                       # Docker
+  kubectl -n guildhall exec deploy/guildhall -- /guildhall reset-link admin@example.com       # Kubernetes
+  sudo /usr/local/bin/guildhall reset-link admin@example.com                                  # Linux
+  pct exec 105 -- /usr/local/bin/guildhall reset-link admin@example.com                       # Proxmox VE
+  ```
+
+- **What it does**: it works once, for an hour, and until a newer one is made. It sets a new password, signs them in and ends their other logins. Roles, Class, records, API keys and a single sign-on link stay. If someone else may have had the account, end its API keys too: Disable and Enable the person.
+- **It is refused** for someone disabled or being deleted, for an account of another LMS, and on People for someone who has only single sign-on. Who never used their invite gets a new invite.
+- **Check**: the audit has `person.reset_link` and, once it was used, `person.reset_password`.
+
+### Single sign-on answers "not linked to your single sign-on"
+
+- **Cause**: the email belongs to an account here, but not to this identity of the provider. Guildhall never links by email alone.
+- **Fix**: ask the provider whether the address still belongs to that person. If so, press **Allow SSO link** for them in People, or invite the address again when the row says Invited. If the address now belongs to someone else, leave it closed.
+- **Check**: after the next sign-in the row says "SSO linked".
+
+### Sign-in answers "sign-in is busy"
+
+- **Cause**: Guildhall checks four passwords at a time, and a whole class signed in at once.
+- **Fix**: try again after some seconds. If it happens at each start of a class, look at the machine's processor.
+
+### One person's failed logins lock out others
+
+- **Cause**: ten failures lock an email and address for 15 minutes, and behind a proxy that Guildhall does not trust everybody has the proxy's address.
+- **Fix**: set `GUILDHALL_TRUSTED_PROXIES` to [the proxy's address](proxy.md) and restart Guildhall.
+
+### A person cannot sign in from a new place
+
+- **Cause**: somebody tries passwords for their email from many addresses. Fifty failures lock an email for 15 minutes, but not where the person signed in during the last 30 days.
+- **Fix**: they sign in from a place they used lately, or with single sign-on. The Audit page shows the refused logins.
+
+## The database
+
+### `/api/ready` answers 503 while `/api/live` answers
+
+- **Cause**: the database did not answer within 2 seconds. The log says why.
+- **Fix**: look at the disk's space and health for SQLite, and at the server's log and `DATABASE_URL` for Postgres. When Guildhall loses the connection it writes on, it ends, and starts again until Postgres answers.
+
+### Guildhall waits: "another Guildhall runs on this database"
+
+- **Cause**: one Guildhall at a time uses a database. After a machine was lost, Postgres holds the lock for up to half a minute more.
+- **Fix**: stop the other one. On Postgres this shows where it runs:
+
+  ```sql
+  SELECT a.client_addr, a.backend_start FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+  WHERE l.locktype = 'advisory' AND l.classid = 7483;
+  ```
+
+- **Check**: the log goes on with `Guildhall listening`.
+
+### "the database was changed by a newer Guildhall", or "holds other tables"
+
+- **Cause**: an older release was started on a newer database, or `DATABASE_URL` names the database of another program. Nothing was changed.
+- **Fix**: start the newer release, or [go back with a backup](database.md#go-back-to-an-older-release). Give Guildhall an empty database of its own.
+
+### "the database is busy: another write has held it for over 10 seconds"
+
+- **Cause**: writes take milliseconds and go one at a time. One that holds up the others means a disk that does not finish, a network file system under the SQLite file, or a transaction someone opened by hand.
+- **Fix**: check the disk, keep the data on a local one, and end that transaction.
+
+### A restore refuses, or says that it is not known whether it worked
+
+- **Cause**: a restore goes only into an installation without accounts, while Guildhall is stopped, from a whole file. When the database went away at the last step, the message says where the files that were here before are kept (`.restore-*/N.was`).
+- **Fix**: do what the message says. When it is not known, run the same restore again: "this installation has accounts" means that the first one was complete.
+
+## The connection to Ludus
+
+### "The Ludus certificate changed", or "Confirm the Ludus certificate"
+
+- **Cause**: the server shows a certificate no Admin confirmed: it was renewed, Ludus was reinstalled, or something is in between. Look at the URL first. Compose takes `LUDUS_URL` and `LUDUS_API_KEY` from your shell before `.env`, so a start from a shell set up for the `ludus` CLI may have moved Guildhall to that server. Then run `unset LUDUS_URL LUDUS_API_KEY` and start it again, and do not trust the certificate.
+- **Fix**: [compare the fingerprint](ludus.md#enter-the-url-and-the-key) on the Ludus server itself. Trust it only if all 32 pairs match.
+- **Check**: every row of the Admin page Ludus is green.
+
+### Guildhall does not take the URL or the key, or cannot read the stored key
+
+- **Cause**: the message names it. "Not the Ludus API" is mostly the Proxmox port, 8006, in place of 8080. The ROOT key does not work. The stored key cannot be read after the data folder was replaced, or `GUILDHALL_SECRET_KEY` or `LUDUS_URL` changed.
+- **Fix**: enter the URL and the key again on the Admin page Ludus. For "another Ludus server", see [Move to another server](ludus.md#move-to-another-server).
+
+### "Tunnel into Ranges" is down, or a Submit waits
+
+- **Cause**: launches and the console still work, but Guildhall cannot reach the VMs to grade. The row says which:
+
+  | Row | Meaning |
+  |---|---|
+  | not set up | Ludus did not give Guildhall the WireGuard config |
+  | never connected | UDP 51820 is blocked, or the address in the config cannot be reached from here |
+  | down | it answered before, but not for 3 minutes |
+  | no answer | the server just restarted, or a second program uses the same identity |
+  | Range not reached | the tunnel works, and one VM did not answer |
+
+- **Fix**: let UDP through to the address the row names, or [set another](ludus.md#if-the-tunnel-does-not-come-up). Use the WireGuard config of Guildhall's Ludus user nowhere else. Guildhall connects again and grades what waits by itself.
+
+### Checks cannot reach a VM while the tunnel is up
+
+- **Cause**: someone revoked Guildhall's access to the Range in Ludus.
+- **Fix**: nothing. Guildhall asks for it again and grades again. When Ludus refuses that with 409, power the Range's router on. For 500 with "Cannot write to ControlPath", see [Development](development.md#revoke-and-assign-leave-a-root-owned-socket).
+
+## Launching and destroying Ranges
+
+### A deploy fails at "Add network interface to router"
+
+- **Cause**: Ludus 2.3.11 brings up the network of each new Range by itself, and two at once can lose a lock on the host. Guildhall makes one at a time, but knows nothing of Ranges made with the CLI meanwhile.
+- **Fix**: destroy the failed Range and launch it again.
+
+### A deploy fails with "the role '...' does not exist on the Ludus server"
+
+- **Cause**: a role whose `meta/main.yml` has `author` or `namespace` and `role_name` is installed as `<author>.<role_name>`, not by its folder's name.
+- **Fix**: use that name in the range config, such as `acme.my_role`. Check says which.
+
+### Installing a template says "Install is blocked"
+
+- **Cause**: Ludus deploys Ranges as linked clones of a template, so a template cannot be replaced while a Range made from it exists.
+- **Fix**: destroy those Ranges, also ones made outside Guildhall, and install again. The old template stays until then.
+
+### Installing an older version says that it is history
+
+- **Cause**: every Range shares one copy of a role or template, so Guildhall never puts an older one over a newer.
+- **Fix**: change the content in its project, a comment is enough, and publish that. For a Galaxy role or collection, pin a version that was not installed here before. After a template replacement that failed, use **Restore on Ludus**.
+
+### A domain member fails at "Update group policy" on clock skew
+
+- **Cause**: daylight saving time. Proxmox gives Windows VMs a clock in the host's local time, and a template built in the other half of the year reads it an hour off. A Windows 11 member then differs from its domain controller for about an hour.
+- **Fix**: rebuild the Windows templates after each change of the clocks (`ludus templates rm -n <name>`, then `ludus templates build`). Until then, launch the failed Range again an hour later.
+- **Check**: `[DateTime]::UtcNow` on a new VM matches `date -u` on the host.
+
+### Windows VMs fail to install Chocolatey packages: 502
+
+- **Cause**: the error says "contains a proxy with different nuget version". The package cache on the Ludus host joins repositories of NuGet versions 2 and 3, and refuses every request.
+- **Fix**: on the Ludus host, set `nugetProxy.nugetVersion` of the repository `chocolatey-proxy` to `V2` in Nexus.
+- **Check**: [ask the cache for a package](windows-checks.md#what-the-vms-download). It answers 200.
+
+### A deploy fails at the Sysmon download: checksum mismatch
+
+- **Cause**: Microsoft's address always serves the newest Sysmon, and Guildhall takes only the version it was tested with.
+- **Fix**: upgrade Guildhall to a release that knows the new one. A Ludus host that downloaded the older one before keeps it and is not affected. For [a new pin](development.md#a-new-sysmon-pin), see Development.
+
+### A launch is refused: "Your own Ludus user holds ansible.windows ..."
+
+- **Cause**: Guildhall grades Windows with the version Ludus installs, and this person's Ludus user has another, which someone with their key put there.
+- **Fix**: [put Ludus's version back](windows-checks.md#each-persons-ansiblewindows). If the Range failed as it left the Launch Queue, destroy it first.
+
+### Opening a Range answers "no longer reaches this Range"
+
+- **Cause**: before each way in, Guildhall asks Ludus whether the owner still reaches the Range. Someone revoked that, or replaced or removed the Range or its Workstation in Ludus.
+- **Fix**: give the access back with `ludus range assign` while the router is on, or destroy the Range in Guildhall. A console already open stays open until it is closed.
+
+### A VM stays off, or does not come back, after a restart
+
+- **"bridge 'vmbr100N' does not exist"** after the Ludus host restarted: an old `/etc/network/interfaces.new` replaced the host's network file and with it the networks of all Ranges. Destroy the Ranges and launch them again, or put their `LUDUS MANAGED INTERFACE` blocks back and run `ifreload -a`. Before the first restart of a new Ludus host, see that this file is not there.
+- **Power on does nothing** just after the host restarted: Ludus answers before it knows its VMs. Try again some minutes later.
+- **Windows shows "Choose your keyboard layout"** after several power cycles: it started its recovery. Power it off and on once more.
+
+### A Range seems stuck after Guildhall was killed
+
+- **Cause**: Ludus may still work on a call whose answer was lost. Guildhall sends a create again after 5 minutes without the Range, and a delete after 10 minutes with it.
+- **Fix**: wait. When a template shows as unsure, confirm the copy Ludus has, or install it again, on **Roles and templates**.
+
+### A Range is gone, or stays in Destroying
+
+- **Cause**: the audit says who or what destroyed it, and how far that came.
+- **Fix**: read [what happened to a Range](records.md#what-happened-to-a-range).
+
+## Submits and grading
+
+### "The VM ... is not answering yet"
+
+- **Cause**: after a deploy or a Reset a Windows VM, a domain controller above all, can take minutes to answer. No Submit was used.
+- **Fix**: wait a minute and Submit again. If it never answers, Reset the Range, or destroy and launch it.
+
+### Submit is greyed out, or answers 409
+
+- **Cause**: the page is older than the launch: the person opened the unit in another tab, got another release, or began another Exam sitting. Or the Range was replaced in Ludus or made for another version of the unit. No Submit was used.
+- **Fix**: reload the page. When the message names the Range, destroy it and launch again.
+
+### "Guildhall cannot take this Range for the Exam"
+
+No Submit was used, and the person is told to keep the Range and ask staff. The log's line `unit.submit_refused` has the reason: the Range came from another Range design or other Checks, or, on Windows, the person's Ludus user is not Guildhall's alone.
+
+Before you tell them to destroy it and launch again, see that a launch would work: the Exam is not retired, its Range design has a published release that can run its Checks, and for Windows the person passes [the checks before a class](windows-checks.md).
+
+### A Check on Windows events does not match what the person did
+
+- **The command line has more in it.** Windows logs the whole path in quotes, `"C:\Windows\system32\whoami.exe" /all`. Leave room for that: `CommandLine: .*whoami(\.exe)?"? /all`.
+- **No 4688 events on Windows 11.** The `win11-22h2-x64-enterprise-template` cannot write them. Use Sysmon event 1.
+- **Times are hours off.** Windows VMs start with a wrong clock. Guildhall counts log records, not times, so this harms no grade.
+
+### Health says that grading failed, or that work waits
+
+- **Cause**: a grade failed each time it was tried over three weeks, or jobs of one kind wait for something, such as Ludus.
+- **Fix**: mend what the log names under `a job failed`, then press **Grade again** on Health.
+
+## Courses and packages
+
+### "This activity is no longer open here"
+
+- **Cause**: the person opened something else in the same Course, also in another tab, or may no longer take it.
+- **Fix**: open it again from the Course. What was saved comes back.
+
+### A publisher's package does not open
+
+| What it says | Cause and fix |
+|---|---|
+| Publisher hosting is "blocked" | the Admin page Ludus gives the reason: `GUILDHALL_DELIVERY_URL` is not a plain address, is Guildhall's own, or is http beside https, or the port is taken |
+| the browser cannot keep a package apart | use a current Chrome, Edge or Firefox, or give packages [a host name of their own](packages.md#what-a-host-name-of-its-own-changes) |
+| the browser cannot connect | port 8444 is not published, or a firewall or proxy holds it back |
+| "Not found." | the proxy passes another `Host` |
+| "This launch is closed" | a link opens once and only for the login that launched it: launch it again |
+
+For anything else, the log has `publisher delivery refused` with the reason.
+
+### A publisher's package opens but does not work
+
+- **Cause**: a package may talk only to the publisher site, and send only what cmi5 allows for its own unit. One that loads files from elsewhere, or sends records to another store, is blocked by the browser.
+- **Fix**: the log's `publisher xAPI refused` names the rule. Put outside files into the ZIP, or ask the publisher.
+
+### Check refuses a cmi5.zip: "has a percent-escape or a fragment"
+
+- **Fix**: in `cmi5.xml`, write the path as the file is named, `<url>quiz two/index.html</url>`, without `%20` or `#...`, and zip it again.
+
+### A Campaign does not open its next Course, or has nobody in it
+
+- **Cause**: a Course of the Campaign was retired or became an Exam or a CTF, or its Class was deleted.
+- **Fix**: publish an ordinary release of that Course, or remove the Campaign and make a new one. Work already done and receipts stay.
+
+### Another LMS's launch is refused, or its result does not arrive
+
+| Message | Fix |
+|---|---|
+| "an LMS that may not launch here" | the launch's addresses are not below those of its entry on **Other LMSs**: compare host, port and path |
+| "Your LMS did not answer Guildhall" | say in the entry that it is on a private address, or give it a certificate of a public CA |
+| "asks for a pass mark" | set the pass mark in the LMS back to that of the package |
+| "launched another unit" | export the package here again and import it there, also after `GUILDHALL_URL` changed |
+| "Not taken" | the LMS ended the session: the person opens the unit there again, and Guildhall sends what is missing |
+
+## The Forge
+
+### A release does not go live, or a repository does not pull
+
+- **Approved, with a problem shown**: Ludus refused an install, and the old release is still live. Guildhall tries again each minute. Mend what it says, often a template that a Range still uses.
+- **"its approval no longer counts"**: the approver lost their role. Someone else approves.
+- **A Test run waits for an Admin**: it brings new code for the Ludus host. An Admin reads it and lets it in on the release's page, for 7 days.
+- **"Ludus holds an unpublished version"**: a Test run has its own version of a role there. The published one goes back about a minute after its deploy.
+- **"host key"**: the Git server shows another SSH key than the one confirmed. Compare it with the one its host publishes.
+- **An address is refused**: Guildhall opens a private address only when an Admin allows it for that repository.
+- **"needs Git protocol version 2"**: let the SSH server accept it (`AcceptEnv GIT_PROTOCOL`), or use HTTPS.
+- **A link, submodule or Git LFS file is refused**: put the files themselves into the project.
+
+### "the Forge is full"
+
+- **Cause**: all revisions and releases together would take more than the limit in **Settings**, 3 GB at first. Often an agent saved a large file many times. **Health** names the project that takes most.
+- **Fix**: open that project, **Revisions**, and press **Clear old revisions**, or delete a project nobody needs. If the volume has room, an Admin raises **Forge storage**. Learning and grading go on meanwhile.
+
+### A Preview has ended
+
+- **Cause**: the draft changed, or the Preview was unused for 30 minutes, is older than 4 hours, or Guildhall restarted.
+- **Fix**: start a new one from the project.
+
+### An agent does not reach Guildhall
+
+- **Cause**: 401 is a key that ended, was revoked, or did not come: Claude Code and Codex read it from `GUILDHALL_API_KEY` in the shell that started them. 403 is a key whose person is no Author any more. A certificate error means that the agent does not trust Guildhall's.
+- **Fix**: start the agent with [its line](ai-agents.md#connect-an-agent). For a new key, run the line that asks for it again, and for Antigravity `agy mcp remove guildhall` first.

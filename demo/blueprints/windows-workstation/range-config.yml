@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# Guildhall sample: plain VMs, with no vulnerabilities.
+
+ludus:
+  - vm_name: "{{ range_id }}-ws01"
+    hostname: "{{ range_id }}-WS01"
+    template: win11-22h2-x64-enterprise-template
+    vlan: 10
+    ip_last_octet: 21
+    ram_gb: 8
+    cpus: 2
+    windows:
+      sysprep: false

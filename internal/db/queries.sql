@@ -1,0 +1,2078 @@
+-- name: CountPeople :one
+SELECT count(*) FROM people;
+
+-- name: CreatePerson :one
+INSERT INTO people (email, password_hash, is_admin) VALUES ($1, $2, $3) RETURNING *;
+
+-- name: GetPersonByEmail :one
+SELECT * FROM people WHERE email = $1;
+
+-- CreateSession stores a login only while the person is as the sign-in found them: not disabled, and holding the
+-- password it checked.
+-- name: CreateSession :execrows
+INSERT INTO sessions (token_hash, person_id, expires_at)
+SELECT @token_hash, people.id, @expires_at FROM people
+WHERE people.id = @person_id AND NOT people.disabled AND people.password_hash = @password_hash;
+
+-- name: GetSessionPerson :one
+SELECT sqlc.embed(people), sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
+WHERE sessions.token_hash = @token_hash AND sessions.expires_at > @now AND NOT people.disabled
+    -- An account of another LMS is signed in only by a launch from there.
+    AND (people.lms_id IS NULL OR EXISTS (SELECT 1 FROM lms_sessions s JOIN lms ON lms.id = s.lms_id WHERE s.login = sessions.token_hash AND lms.enabled));
+
+-- name: SignedInFrom :one
+-- When a person last signed in from place.
+SELECT at FROM sign_in_places WHERE person_id = $1 AND place = $2;
+
+-- name: KeepSignInPlace :exec
+INSERT INTO sign_in_places (person_id, place, at) VALUES ($1, $2, $3) ON CONFLICT (person_id, place) DO UPDATE SET at = excluded.at;
+
+-- name: ForgetSignInPlaces :exec
+DELETE FROM sign_in_places WHERE at < @before;
+
+-- name: ForgetSessions :exec
+DELETE FROM sessions WHERE expires_at < @before;
+
+-- name: ForgetKeys :exec
+DELETE FROM api_keys WHERE expires_at < @before;
+
+-- name: SetViewAs :exec
+UPDATE sessions SET view_as = @view_as WHERE token_hash = @token_hash;
+
+-- EndSession deletes one login and names whose it was; no row when it was already gone.
+-- name: EndSession :one
+DELETE FROM sessions WHERE token_hash = $1
+RETURNING CAST((SELECT people.email FROM people WHERE people.id = sessions.person_id) AS text) AS email;
+
+-- name: GetLudusConnection :one
+SELECT * FROM ludus_connection;
+
+-- name: LudusServer :one
+SELECT server FROM ludus_connection;
+
+-- name: SaveLudusConnection :one
+UPDATE ludus_connection SET url = $1, api_key = $2, trusted = $3, seen = $3 RETURNING *;
+
+-- name: SaveLudusCertificate :exec
+UPDATE ludus_connection SET trusted = $1, seen = $2;
+
+-- name: SetLudusEndpoint :exec
+UPDATE ludus_connection SET endpoint = $1;
+
+-- name: SetLudusServer :exec
+UPDATE ludus_connection SET server = $1, server_url = $2;
+
+-- name: CountInLudus :one
+-- The Ranges Guildhall made in Ludus, or may have, and the Attempts on them not graded yet; a row goes when its Range is gone.
+SELECT count(*) AS ranges, (SELECT count(*) FROM attempts WHERE graded_at IS NULL AND range_id IN
+    (SELECT id FROM ranges WHERE created OR create_attempted_at IS NOT NULL)) AS attempts
+FROM ranges WHERE created OR create_attempted_at IS NOT NULL;
+
+-- name: DropRangesInLudus :many
+DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING *;
+
+-- What Guildhall knew of a Ludus server it no longer works with, where it has no Range: ForgetLudusServer in tx.go.
+-- name: forgetEndpoint :exec
+-- The WireGuard address stays only when the new one is at the same address.
+UPDATE ludus_connection SET endpoint = '' WHERE server_url <> @address;
+
+-- name: forgetBindings :exec
+INSERT INTO ludus_unbound (person_id, at) SELECT id, CAST(@at AS timestamptz) FROM people WHERE true ON CONFLICT (person_id) DO UPDATE SET at = EXCLUDED.at;
+
+-- name: forgetKeysShown :exec
+DELETE FROM ludus_keys_shown;
+
+-- name: forgetReceipts :exec
+DELETE FROM collection_receipts;
+
+-- name: forgetOutside :exec
+DELETE FROM outside_ranges;
+
+-- name: forgetInstalled :exec
+UPDATE dependencies SET installed_at = NULL, installed_unsure = false, lent_over = NULL, problem = '';
+
+-- name: forgetUsers :exec
+UPDATE people SET ludus_user_id = NULL, ludus_user_linked = false, ludus_user_marker = '', ludus_user_attempted_at = NULL;
+
+-- name: InsertBlueprint :one
+INSERT INTO blueprints (slug, digest, version, name, description, tags, range_config, requirements, workstation, submitted_by, banner)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id;
+
+-- name: AddDependency :one
+-- No row when it is known already.
+INSERT INTO dependencies (kind, name, version, origin, digest)
+VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id;
+
+-- name: SaveArchive :exec
+-- A folder role's content never changes for one digest, so the first copy stays.
+INSERT INTO dependency_archives (dependency_id, archive) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: GetArchive :one
+SELECT archive FROM dependency_archives WHERE dependency_id = $1;
+
+-- name: LinkDependency :exec
+INSERT INTO blueprint_dependencies (blueprint_id, dependency_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: GetBlueprintBanner :one
+SELECT banner, status FROM blueprints WHERE id = $1;
+
+-- name: ListBlueprints :many
+SELECT * FROM blueprints ORDER BY name, created_at;
+
+-- name: ListBlueprintDependencies :many
+SELECT bd.blueprint_id, d.* FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+ORDER BY d.kind, d.name;
+
+-- name: GetPerson :one
+SELECT * FROM people WHERE id = $1;
+
+-- name: SetLudusUserMarker :execrows
+UPDATE people SET ludus_user_marker = $2 WHERE id = $1 AND ludus_user_id IS NULL;
+
+-- name: MarkLudusUserAttempt :execrows
+-- The create of the person's Ludus user may go to Ludus now; without a time, Ludus refused it.
+UPDATE people SET ludus_user_attempted_at = @at WHERE id = @id AND ludus_user_id IS NULL;
+
+-- name: SetLudusUserID :execrows
+UPDATE people SET ludus_user_id = $2 WHERE id = $1 AND ludus_user_id IS NULL;
+
+-- name: SetKeyShown :exec
+-- Before a Ludus user's key is shown: it counts while the person holds that Ludus user.
+INSERT INTO ludus_keys_shown (person_id, ludus_user_id) VALUES ($1, $2)
+ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id;
+
+-- name: KeyShown :one
+-- Whether a key to the Ludus user the person holds now was shown.
+SELECT EXISTS (SELECT 1 FROM ludus_keys_shown k JOIN people p ON p.id = k.person_id
+    WHERE k.person_id = $1 AND k.ludus_user_id = p.ludus_user_id);
+
+-- name: HoldsExamRange :one
+-- Whether the person holds a Range launched for an Exam, in any state until it is gone.
+SELECT EXISTS (SELECT 1 FROM ranges WHERE person_id = $1 AND exam);
+
+-- name: GetBlueprint :one
+SELECT * FROM blueprints WHERE id = $1;
+
+-- name: SetTestDrift :exec
+-- What this Range, a Range design's test run still going, found Ludus holding at another version than pinned.
+UPDATE test_runs SET drift = $2 WHERE range_id = $1 AND unit = '' AND state = 'launching';
+
+-- name: BlueprintGalaxyPins :many
+-- The pinned galaxy roles and collections of a Blueprint.
+SELECT d.kind, d.name, d.version FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+WHERE bd.blueprint_id = $1 AND d.origin = 'galaxy' AND d.version <> '' AND d.kind IN ('role', 'collection')
+ORDER BY d.kind, d.name;
+
+-- name: EndTestDeploy :exec
+-- Ends the Range design's test run this Range is, if it is still going; any other Range changes nothing.
+UPDATE test_runs SET state = $2, problem = $3 WHERE range_id = $1 AND unit = '' AND state = 'launching';
+
+-- name: CreateRange :one
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *;
+
+-- name: CountTestRanges :one
+SELECT count(*) FROM ranges WHERE person_id = $1 AND test_of <> 0;
+
+-- name: EndLook :exec
+-- The test this Range is for has ended, so it goes at @until, or earlier when it was to go before.
+UPDATE ranges SET look_until = @until WHERE id = @id AND look_until > @until;
+
+-- name: AnyLook :one
+SELECT CAST(EXISTS (SELECT 1 FROM ranges WHERE look_until > $1) AS boolean) AS any_look;
+
+-- name: EndLooks :exec
+-- So have the tests of a release that is no longer to be tested, and those a newer test of the same Range Unit by the
+-- same person follows: nobody ends a colleague's.
+UPDATE ranges SET look_until = @until WHERE look_until > @until AND (NOT EXISTS (SELECT 1 FROM releases r WHERE r.id = ranges.test_of AND r.state IN ('testing', 'review'))
+    OR EXISTS (SELECT 1 FROM test_runs t JOIN test_runs n ON n.release_id = t.release_id AND n.unit = t.unit AND n.person = t.person AND n.id > t.id WHERE t.range_id = ranges.id));
+
+-- name: KeepReceipt :execrows
+-- A look at a person's own copy of a collection, kept only while they still hold that Ludus user, and only over an
+-- earlier look: one that finishes late never replaces a newer one. It never waits on Ludus: the read is done before.
+INSERT INTO collection_receipts (person_id, name, ludus_user_id, state, version, expected, checked_at)
+SELECT p.id, @name, @ludus_user_id, @state, @version, @expected, @checked_at FROM people p
+WHERE p.id = @person_id AND p.ludus_user_id = @ludus_user_id
+    AND NOT EXISTS (SELECT 1 FROM ludus_unbound u WHERE u.person_id = p.id AND u.at >= @checked_at)
+ON CONFLICT (person_id, name) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id, state = EXCLUDED.state,
+    version = EXCLUDED.version, expected = EXCLUDED.expected, checked_at = EXCLUDED.checked_at
+WHERE collection_receipts.ludus_user_id <> EXCLUDED.ludus_user_id OR collection_receipts.checked_at <= EXCLUDED.checked_at;
+
+-- name: ListReceipts :many
+-- Each person's receipts of the Ludus user they hold now.
+SELECT r.* FROM collection_receipts r JOIN people p ON p.id = r.person_id AND p.ludus_user_id = r.ludus_user_id
+ORDER BY r.person_id, r.name;
+
+-- name: HoldsUnitRange :one
+-- Whether the person holds a Range of this Range Unit, in any state until it is gone.
+SELECT EXISTS (SELECT 1 FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3);
+
+-- name: GetRange :one
+SELECT * FROM ranges WHERE id = $1;
+
+-- name: ListRanges :many
+-- Every Range when person_id is NULL (an Admin), else only that person's.
+SELECT r.*, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
+WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id)
+ORDER BY r.created_at, r.id;
+
+-- name: UsedRangeNumbers :many
+SELECT number FROM ranges WHERE number IS NOT NULL;
+
+-- name: SetRangeNumber :exec
+UPDATE ranges SET number = $2 WHERE id = $1 AND state = 'launching';
+
+-- name: MarkCreateAttempt :execrows
+-- The create may go to Ludus now. None goes for a Range that is no longer launching, nor while Ludus holds another
+-- version of a role or collection of its design for a test run, or not the one approved: from here to the end of the
+-- deploy no other takes its place (NameInUse).
+UPDATE ranges SET create_attempted_at = @at WHERE ranges.id = @id AND state = 'launching' AND NOT EXISTS (
+    SELECT 1 FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id JOIN dependencies o ON o.kind = d.kind AND o.name = d.name
+    WHERE bd.blueprint_id = ranges.blueprint_id AND d.kind <> 'template'
+      AND (o.id <> d.id AND o.lent_over IS NOT NULL OR o.id = d.id AND d.installed_at IS NULL AND d.status = 'approved'));
+
+-- name: ClearCreateAttempt :exec
+-- Ludus refused the create, or it was never sent.
+UPDATE ranges SET create_attempted_at = NULL WHERE id = $1;
+
+-- name: MarkDeployAttempt :execrows
+UPDATE ranges SET deploy_attempted_at = @at WHERE id = @id AND state = 'launching';
+
+-- name: SetRangeCreated :exec
+UPDATE ranges SET created = true WHERE id = $1;
+
+-- name: MoveRange :execrows
+-- Only from the state the worker read: a Destroy that landed while Ludus was asked wins.
+UPDATE ranges SET state = @state, error = @error WHERE id = @id AND state = @was;
+
+-- name: StartReset :execrows
+-- Only a deployed Range resets, so a second Reset while one runs is refused, and never under a Submit being graded.
+UPDATE ranges SET state = 'resetting'
+WHERE ranges.id = $1 AND state = 'deployed' AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = $1 AND graded_at IS NULL);
+
+-- name: StartDestroy :exec
+-- A Range already being destroyed keeps the cause its destroy started with.
+UPDATE ranges SET state = 'destroying',
+    destroy_reason = CASE WHEN state = 'destroying' THEN destroy_reason ELSE CAST(@reason AS text) END,
+    destroy_correlation = CASE WHEN state = 'destroying' THEN destroy_correlation ELSE CAST(@correlation AS text) END
+WHERE id = @id;
+
+-- name: SetDestroySent :execrows
+UPDATE ranges SET destroy_sent_at = @now WHERE id = @id;
+
+-- name: DeleteRange :one
+DELETE FROM ranges WHERE id = $1 RETURNING *;
+
+-- name: ApproveBlueprint :exec
+UPDATE blueprints SET status = 'approved', rank = $2, approved_at = now() WHERE id = $1;
+
+-- name: ReplaceLiveBlueprints :many
+-- An approved newer version replaces the older ones in the Catalog; never the reverse.
+UPDATE blueprints SET status = 'replaced' WHERE slug = $1 AND id < $2 AND status = 'approved' RETURNING id, version;
+
+-- name: RetireBlueprint :execrows
+UPDATE blueprints SET status = 'retired' WHERE id = $1 AND status = 'approved';
+
+-- name: GetDependency :one
+SELECT * FROM dependencies WHERE id = $1;
+
+-- name: ApproveDependency :exec
+-- A version older than one of its name installed since is history at once: Guildhall never installs it, and its
+-- Blueprints run the installed copy, as for a replaced one. So is a template copy Submit found on Ludus once Guildhall has
+-- installed a folder version of its name, whatever their order: Ludus holds Guildhall's copy under the name. Such a copy
+-- is never a newer version of the name, so it never makes a folder version history. Nor does one there for a test run.
+UPDATE dependencies AS d SET approved_at = now(), status = CASE WHEN EXISTS (
+    SELECT 1 FROM dependencies o WHERE o.kind = d.kind AND o.name = d.name
+      AND (o.kind <> 'template' OR o.origin = 'folder')
+      AND (o.id > d.id OR (d.kind = 'template' AND d.origin <> 'folder'))
+      AND (o.installed_at IS NOT NULL AND o.lent_over IS NULL OR o.installed_unsure OR o.status = 'replaced'
+        OR EXISTS (SELECT 1 FROM dependencies l WHERE l.lent_over = o.id))) THEN 'replaced' ELSE 'approved' END
+WHERE d.id = $1 AND d.status <> 'approved';
+
+-- name: InstallDependency :exec
+-- Guildhall installed this version on the Ludus server; Guildhall's own grader is approved by installing it.
+-- Written after the Ludus call: what ran meanwhile ran the copy there before.
+UPDATE dependencies SET status = 'approved', approved_at = coalesce(approved_at, now()), installed_at = now(), installed_unsure = false, lent_over = NULL, problem = '' WHERE id = $1;
+
+-- name: SetInstallUnsure :exec
+-- True before a template is uploaded: until Ludus answers, Guildhall cannot say whether it holds this version.
+UPDATE dependencies SET installed_unsure = $2 WHERE id = $1;
+
+-- name: UninstallName :exec
+-- Ludus no longer holds any copy of this name, as when a template was deleted to be replaced: the version it held is
+-- replaced from then on, and removed_at marks it the copy a failed replacement may restore. Any earlier removal is no
+-- longer what Ludus held, so its marker goes in the same statement. An approved template copy Submit found on Ludus
+-- is replaced too, as Ludus no longer holds it; only a folder version has an archive to restore.
+UPDATE dependencies SET status = CASE WHEN installed_at IS NOT NULL OR installed_unsure OR (origin <> 'folder' AND status = 'approved')
+        THEN 'replaced' ELSE status END,
+    removed_at = CASE WHEN (installed_at IS NOT NULL OR installed_unsure) AND origin = 'folder' THEN now() END,
+    installed_at = NULL, installed_unsure = false
+WHERE kind = $1 AND name = $2;
+
+-- name: ReplaceOtherVersions :exec
+-- Ludus holds one copy per name, so installing this version replaces the one installed before. An approved version
+-- never installed stays approved and not installed when it is newer; an older one is history from then on,
+-- and its Blueprints run this version. So is an approved template copy Submit found on Ludus, whatever its ID: Ludus
+-- holds this version under the name from then on. A newer one that was there for a test run only is no history yet.
+UPDATE dependencies SET status = CASE WHEN lent_over IS NOT NULL AND id > $3 THEN status ELSE 'replaced' END,
+    installed_at = NULL, installed_unsure = false, lent_over = NULL, problem = '' WHERE kind = $1 AND name = $2 AND id <> $3
+  AND (installed_at IS NOT NULL OR installed_unsure OR lent_over IS NOT NULL OR (id < $3 AND status = 'approved')
+    OR (kind = 'template' AND origin <> 'folder' AND status = 'approved'));
+
+-- name: OnLudus :one
+-- The version of a role or collection Ludus holds, or may hold while a test run's is brought or the one before goes back.
+SELECT * FROM dependencies WHERE kind = $1 AND name = $2 AND (installed_at IS NOT NULL OR lent_over IS NOT NULL);
+
+-- name: NameInUse :one
+-- Whether a deploy that may be running reads another version of this role or collection than @but; with @tests only
+-- those of test runs. It began with MarkCreateAttempt.
+SELECT CAST(EXISTS (SELECT 1 FROM ranges r JOIN blueprint_dependencies l ON l.blueprint_id = r.blueprint_id JOIN dependencies d ON d.id = l.dependency_id
+    WHERE d.kind = @kind AND d.name = @name AND r.state IN ('launching', 'deploying') AND r.create_attempted_at IS NOT NULL
+      AND (r.test_of <> 0 OR NOT CAST(@tests AS boolean))
+      AND NOT EXISTS (SELECT 1 FROM blueprint_dependencies m WHERE m.blueprint_id = r.blueprint_id AND m.dependency_id = @but)) AS boolean) AS in_use;
+
+-- name: EndLoan :exec
+-- No version of this role or collection is known to be on Ludus until the next call says so.
+UPDATE dependencies SET lent_over = NULL, installed_at = NULL, problem = '' WHERE kind = $1 AND name = $2 AND (lent_over IS NOT NULL OR installed_at IS NOT NULL);
+
+-- name: Lend :exec
+-- Written before Ludus is asked, so that whatever comes of it, what Ludus held before is known, and goes back.
+UPDATE dependencies SET lent_over = $2 WHERE id = $1;
+
+-- name: Lent :exec
+UPDATE dependencies SET installed_at = now() WHERE id = $1;
+
+-- name: GiveBack :exec
+-- The version before may be on Ludus again or not until its install is done.
+UPDATE dependencies SET installed_at = NULL, problem = $2 WHERE id = $1;
+
+-- name: LentDependencies :many
+SELECT * FROM dependencies WHERE lent_over IS NOT NULL ORDER BY id;
+
+-- name: DesignWaits :many
+-- The roles and collections of a design of which Ludus holds another version for a test run, or for whose return it waits.
+SELECT DISTINCT d.kind, d.name FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id JOIN dependencies o ON o.kind = d.kind AND o.name = d.name
+WHERE bd.blueprint_id = $1 AND o.lent_over <> 0 AND (o.id <> d.id OR o.installed_at IS NULL) ORDER BY d.kind, d.name;
+
+-- name: ListDependencies :many
+SELECT * FROM dependencies ORDER BY kind, name, created_at;
+
+-- name: GetSettings :one
+SELECT * FROM settings;
+
+-- name: SetSettings :exec
+UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, theme = $12, forge_limit_gb = $13, forge_limit_on = $14;
+
+-- name: ListRangeUse :many
+-- Every Range counts until it is destroyed, whatever its state; a queued one toward its owner's Range Limit only.
+SELECT r.person_id, r.state, b.name, b.range_config FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id;
+
+-- name: ListQueue :many
+-- The Launch Queue: Ranges waiting to start, in the order Launch was pressed.
+SELECT r.id, b.range_config FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id WHERE r.state = 'queued' ORDER BY r.id;
+
+-- name: CountStarting :one
+-- Ranges let out of the Launch Queue and not yet deployed: each holds a deploy slot.
+SELECT count(*) FROM ranges WHERE state IN ('launching', 'deploying');
+
+-- name: AdmitRange :exec
+-- A Range leaves the Launch Queue; its Range Lifetime starts now, not when Launch was pressed.
+UPDATE ranges SET state = 'launching', ends_at = $2, error = '' WHERE id = $1 AND state = 'queued';
+
+-- name: ExtendRange :execrows
+-- The one extension, to ends_at.
+UPDATE ranges SET ends_at = @ends_at, extended = true
+WHERE id = @id AND NOT extended AND state NOT IN ('destroying', 'queued');
+
+-- name: EndRanges :many
+-- Marks for destroy every Range whose Range Lifetime ended by now, while Range Lifetime is on, and every test's Range
+-- whose time is up, with the sweep's correlation as its cause. A Range already being destroyed keeps its own, and one a Submit still waits to be graded on
+-- is left until it is, or is given back (GiveBackAttempts).
+UPDATE ranges SET state = 'destroying', destroy_reason = CASE WHEN look_until <= @now THEN 'test_ended' ELSE 'lifetime' END, destroy_correlation = CAST(@correlation AS text)
+WHERE state <> 'destroying' AND (look_until <= @now OR ends_at <= @now AND state <> 'queued' AND (SELECT range_lifetime_on FROM settings))
+    AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = ranges.id AND graded_at IS NULL)
+RETURNING id, ludus_range_id, number, person_id, destroy_reason;
+
+-- name: GiveBackAttempts :many
+-- Gives back every Submit outside an Exam still not graded that was made before @before: it does not count.
+UPDATE attempts SET graded_at = now(), note = @note, given_back = true
+WHERE graded_at IS NULL AND assignment_id IS NULL AND coalesce(logs_until, created_at) < CAST(@before AS timestamptz)
+RETURNING id, person_id, course, unit;
+
+-- name: AnyLifetimeEnded :one
+-- Whether EndRanges would mark any, or GiveBackAttempts give any back.
+SELECT CAST(EXISTS (SELECT 1 FROM ranges WHERE state <> 'destroying' AND (look_until <= @now OR ends_at <= @now AND state <> 'queued' AND (SELECT range_lifetime_on FROM settings))
+        AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = ranges.id AND graded_at IS NULL))
+    OR EXISTS (SELECT 1 FROM attempts WHERE graded_at IS NULL AND assignment_id IS NULL AND coalesce(logs_until, created_at) < CAST(@before AS timestamptz)) AS boolean) AS any_ended;
+
+-- name: RestartLifetimes :exec
+-- Range Lifetime was just turned on: every Range starts a full lifetime, ending at $1.
+UPDATE ranges SET ends_at = $1, extended = false WHERE state <> 'destroying';
+
+-- name: LudusRangeIDs :many
+SELECT ludus_range_id FROM ranges;
+
+-- name: UpsertOutsideRange :exec
+INSERT INTO outside_ranges (ludus_range_id, ludus_user_id, number, state, ram_gb) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (ludus_range_id) DO UPDATE SET ludus_user_id = excluded.ludus_user_id, number = excluded.number,
+    state = excluded.state, ram_gb = excluded.ram_gb;
+
+-- name: PruneOutsideRanges :exec
+-- Drops the Ranges the last look at Ludus did not find (seen is an In list); all of them when nothing was seen.
+DELETE FROM outside_ranges WHERE strpos(@seen, '//' || ludus_range_id || '//') = 0;
+
+-- name: ListOutsideRanges :many
+-- Each with the person whose Ludus user holds it; none for a Range with no owner.
+SELECT o.*, p.id AS person_id, CAST(coalesce(p.email, '') AS text) AS owner_email
+FROM outside_ranges o LEFT JOIN people p ON p.ludus_user_id = o.ludus_user_id
+ORDER BY o.number;
+
+-- name: TrackingOutside :one
+-- Whether an Admin tracks the Ranges made outside Guildhall.
+SELECT track_outside_ranges FROM settings;
+
+-- name: OutsideRAM :one
+SELECT CAST(coalesce(sum(ram_gb), 0) AS double precision) FROM outside_ranges;
+
+-- name: BlueprintCollections :many
+SELECT d.name FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+WHERE bd.blueprint_id = $1 AND d.kind = 'collection';
+
+-- name: BlueprintNotInstalled :many
+-- The approved roles, collections, and folder templates of a Blueprint Guildhall has not installed on the Ludus server,
+-- and its templates replaced while no version of the name is installed, as after a failed replacement. A built-in
+-- template is on the server already. A replaced template copy Submit found on Ludus counts as no installed copy, even
+-- with installed_at set, as an upgrade may have left it. One that only makes room for a
+-- test run is not missing (DesignWaits); one whose name a test run brought to Ludus, where Guildhall had installed none, is.
+SELECT d.kind, d.name FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+WHERE bd.blueprint_id = $1 AND (
+    (d.installed_at IS NULL AND d.status = 'approved' AND (d.kind <> 'template' OR d.origin = 'folder')
+        AND NOT EXISTS (SELECT 1 FROM dependencies l WHERE l.lent_over = d.id))
+    OR EXISTS (SELECT 1 FROM dependencies l WHERE l.kind = d.kind AND l.name = d.name AND l.id <> d.id AND l.lent_over = 0)
+    OR (d.status = 'replaced' AND d.kind = 'template' AND (d.installed_at IS NULL OR d.origin <> 'folder')
+        AND NOT EXISTS (SELECT 1 FROM dependencies i WHERE i.kind = d.kind AND i.name = d.name AND i.installed_at IS NOT NULL
+          AND (i.origin = 'folder' OR i.status <> 'replaced'))))
+ORDER BY d.kind, d.name;
+
+-- name: BlueprintInstalledContent :many
+-- The roles and collections of a Blueprint of which Guildhall installed a version: Ludus must still hold the name.
+SELECT DISTINCT d.kind, d.name FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+WHERE bd.blueprint_id = $1 AND d.kind IN ('role', 'collection')
+  AND EXISTS (SELECT 1 FROM dependencies i WHERE i.kind = d.kind AND i.name = d.name AND i.installed_at IS NOT NULL)
+ORDER BY d.kind, d.name;
+
+-- name: BlueprintRoles :many
+SELECT d.name FROM blueprint_dependencies bd JOIN dependencies d ON d.id = bd.dependency_id
+WHERE bd.blueprint_id = $1 AND d.kind = 'role';
+
+-- name: ListPeople :many
+SELECT * FROM people ORDER BY email;
+
+-- name: InvitePerson :one
+-- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
+INSERT INTO people (email, password_hash, invite_hash, invite_expires_at) VALUES ($1, '', $2, $3)
+ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
+WHERE people.invite_hash IS NOT NULL
+RETURNING *;
+
+-- name: AcceptInvite :one
+UPDATE people SET password_hash = @password_hash, invite_hash = NULL, invite_expires_at = NULL
+WHERE invite_hash = @invite_hash AND invite_expires_at > @now AND NOT disabled
+RETURNING *;
+
+-- name: SetResetLink :one
+-- The one link that sets this person a new password: a newer one takes the place of the one before.
+UPDATE people SET reset_hash = $2, reset_expires_at = $3 WHERE id = $1 RETURNING *;
+
+-- name: ResetPassword :one
+UPDATE people SET password_hash = @password_hash, reset_hash = NULL, reset_expires_at = NULL
+WHERE reset_hash = @reset_hash AND reset_expires_at > @now AND NOT disabled AND NOT deleting
+RETURNING *;
+
+-- name: SetRoles :exec
+-- An Admin role set here is no longer the OIDC group's to remove. The group grants it again at the next sign-in.
+-- A disable ends the person's reset link, which would work again on Enable if it were left.
+UPDATE people SET is_admin = $2, is_instructor = $3, disabled = $4, is_author = $5, admin_from_oidc = admin_from_oidc AND (is_admin = $2),
+    reset_hash = CASE WHEN $4 THEN NULL ELSE reset_hash END
+WHERE id = $1 AND NOT deleting;
+
+-- name: DeletePersonSessions :exec
+DELETE FROM sessions WHERE person_id = $1;
+
+-- SetPassword replaces the password only while it is still the one the change checked. Whoever knew it needs no reset
+-- link any more, so an open one ends.
+-- name: SetPassword :execrows
+UPDATE people SET password_hash = @new_hash, reset_hash = NULL WHERE id = @id AND password_hash = @checked_hash;
+
+-- name: CountOtherSessions :one
+-- The logins but keep's still live at now.
+SELECT count(*) FROM sessions WHERE token_hash <> @keep AND expires_at > @now;
+
+-- name: DeleteEveryOtherSession :exec
+DELETE FROM sessions WHERE token_hash <> @keep;
+
+-- name: DeleteOtherSessions :exec
+DELETE FROM sessions WHERE person_id = $1 AND token_hash <> $2;
+
+-- name: LinkLudusUser :execrows
+UPDATE people SET ludus_user_id = $2, ludus_user_linked = true WHERE id = $1 AND ludus_user_id IS NULL;
+
+-- The end of a person's Ludus binding, with what Guildhall knew of that Ludus user, its receipts and a shown key:
+-- ClearLudusUser in tx.go.
+-- name: clearReceipts :exec
+DELETE FROM collection_receipts WHERE person_id = $1;
+
+-- name: clearKeyShown :exec
+DELETE FROM ludus_keys_shown WHERE person_id = $1;
+
+-- name: clearBinding :exec
+INSERT INTO ludus_unbound (person_id, at) VALUES (@id, @at) ON CONFLICT (person_id) DO UPDATE SET at = EXCLUDED.at;
+
+-- name: clearUser :exec
+UPDATE people SET ludus_user_id = NULL, ludus_user_linked = false, ludus_user_marker = '', ludus_user_attempted_at = NULL WHERE id = $1;
+
+-- name: ListPersonRanges :many
+SELECT id, state, number, ludus_range_id FROM ranges WHERE person_id = $1 ORDER BY id;
+
+-- name: MarkPersonDeleting :exec
+-- An Admin deleted the person; they cannot sign in while the job removes what they have.
+UPDATE people SET deleting = true, disabled = true WHERE id = $1;
+
+-- name: RemovePerson :exec
+-- Their sessions go with them.
+DELETE FROM people WHERE id = $1;
+
+-- name: GetPersonByOIDC :one
+SELECT * FROM people WHERE oidc_issuer = @issuer AND oidc_subject = @subject;
+
+-- name: CreateOIDCPerson :one
+-- Creates a person on their first OIDC sign-in, a Trainee unless in the Admin group, linked to their issuer and subject.
+-- No row returns when the email was taken meanwhile.
+INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject)
+VALUES (@email, '', CAST(@in_admin_group AS boolean), CAST(@in_admin_group AS boolean), @issuer, @subject)
+ON CONFLICT (email) DO NOTHING
+RETURNING *;
+
+-- name: OIDCSignIn :one
+-- Signs an existing person in through OIDC: one still linked to this issuer and subject when it writes, or, given the
+-- verified email the provider sent (NULL when the sign-in found its subject linked), the person with that email whom an
+-- Admin allowed to link through this issuer, or who has an unexpired invite and no linked identity. It links them and
+-- ends the invite. A new link uses up the Admin's allowance; the linked identity signing in as usual leaves it waiting.
+-- A disabled person, or one not linked, is left unchanged: no row returns.
+UPDATE people SET
+    sso_link_issuer = CASE WHEN oidc_issuer = @issuer AND oidc_subject = @subject THEN sso_link_issuer END,
+    oidc_issuer = @issuer, oidc_subject = @subject,
+    invite_hash = NULL, invite_expires_at = NULL
+WHERE id = @id AND NOT disabled
+    AND ((oidc_issuer = @issuer AND oidc_subject = @subject)
+        OR (email = sqlc.narg(email) AND (sso_link_issuer = @issuer
+            OR (oidc_subject IS NULL AND invite_hash IS NOT NULL AND invite_expires_at > CAST(@now AS timestamptz)))))
+RETURNING *;
+
+-- name: SetGroupAdmin :one
+UPDATE people SET is_admin = @is_admin, admin_from_oidc = @from_oidc WHERE id = @id RETURNING *;
+
+-- name: SetSSOLink :one
+-- Allows a person's next verified single sign-on through this issuer to link them, or with NULL stops it.
+-- No row returns for a person being deleted.
+UPDATE people SET sso_link_issuer = sqlc.narg(issuer) WHERE id = @id AND NOT deleting AND lms_id IS NULL RETURNING *;
+
+-- name: SetAvatar :exec
+UPDATE people SET avatar = $2 WHERE id = $1;
+
+-- name: SetTheme :exec
+UPDATE people SET theme = $2 WHERE id = $1;
+
+-- name: InsertCoursePackage :exec
+INSERT INTO course_packages (course_id, source, build_revision, fingerprint, zip_sha256, zip_size, zip, manifest,
+    original_sha256, original_size, original, activity_key, publisher_aus)
+VALUES (@course_id, @source, @build_revision, @fingerprint, @zip_sha256, @zip_size, @zip, @manifest,
+    sqlc.narg(original_sha256), sqlc.narg(original_size), sqlc.narg(original), @activity_key, @publisher_aus);
+
+-- name: ReleaseProjects :many
+-- The project each version was released from.
+SELECT project_id, CAST(coalesce(course_id, 0) AS bigint) AS course_id, CAST(coalesce(blueprint_id, 0) AS bigint) AS blueprint_id FROM releases;
+
+-- name: CourseSources :many
+-- Where each version with a frozen package came from, and how many publisher's AUs it holds, for the version list:
+-- never the package itself.
+SELECT course_id, source, publisher_aus FROM course_packages;
+
+-- name: GetCoursePackage :one
+-- A version's frozen package without its ZIPs.
+SELECT source, build_revision, fingerprint, zip_sha256, zip_size, manifest, original_sha256, original_size, activity_key
+FROM course_packages WHERE course_id = $1;
+
+-- name: GetCoursePackageZip :one
+SELECT zip FROM course_packages WHERE course_id = $1;
+
+-- name: GetCoursePackageOriginal :one
+SELECT original FROM course_packages WHERE course_id = $1 AND original IS NOT NULL;
+
+-- name: InsertCourse :one
+-- With the number it gets once Approved: one more than the Course's newest version that was.
+INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, objectives, automatic)
+VALUES (@slug, (SELECT coalesce(max(o.version), 0) + 1 FROM courses o WHERE o.slug = @slug AND o.approved_at IS NOT NULL),
+    @digest, @title, @description, @style, @units, @submitted_by, @objectives, @automatic)
+RETURNING id, version;
+
+-- name: SaveCourseFile :exec
+INSERT INTO course_files (course_id, path, data) VALUES ($1, $2, $3);
+
+-- name: ListCourses :many
+SELECT * FROM courses ORDER BY slug, id;
+
+-- name: LiveUnits :many
+-- The units of each version of a Course that was ever live, newest first.
+SELECT units FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY id DESC;
+
+-- name: GetCourse :one
+SELECT * FROM courses WHERE id = $1;
+
+-- name: ApproveCourse :execrows
+UPDATE courses SET status = 'approved', approved_at = now() WHERE id = $1 AND status = 'candidate';
+
+-- name: RetireCourse :one
+UPDATE courses SET status = 'retired' WHERE id = $1 AND status = 'approved' RETURNING slug, version;
+
+-- name: ListCourseBanners :many
+-- The Course versions that brought a banner.png.
+SELECT course_id FROM course_files WHERE path = 'banner.png';
+
+-- name: ListCourseFiles :many
+SELECT path, data FROM course_files WHERE course_id = $1 ORDER BY path;
+
+-- name: ListCourseFilesIn :many
+-- The files of a Course version at the paths given (an In list), such as the pages a Course shows.
+SELECT path, data FROM course_files WHERE course_id = @course_id AND strpos(@paths, '//' || path || '//') > 0;
+
+-- name: FaceCourse :one
+-- The Course's face, which people see: its active Approved version, else the one approved last (as baseline in
+-- internal/catalog).
+SELECT * FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY status = 'approved' DESC, approved_at DESC LIMIT 1;
+
+-- name: GetCourseFile :one
+SELECT data FROM course_files WHERE course_id = $1 AND path = $2;
+
+-- name: SetCoursePublic :execrows
+-- Through a current version only, checked in the same statement: none when version id is replaced or retired.
+INSERT INTO course_settings (slug, public) SELECT slug, @public FROM courses WHERE id = @id AND status IN ('candidate', 'approved')
+ON CONFLICT (slug) DO UPDATE SET public = EXCLUDED.public;
+
+-- name: ListPublicCourses :many
+SELECT slug FROM course_settings WHERE public ORDER BY slug;
+
+-- name: SetCourseScoreboard :execrows
+-- A new row is Private, as a Course with no row is. Through a current version only, as SetCoursePublic.
+INSERT INTO course_settings (slug, scoreboard) SELECT slug, @scoreboard FROM courses WHERE id = @id AND status IN ('candidate', 'approved')
+ON CONFLICT (slug) DO UPDATE SET scoreboard = EXCLUDED.scoreboard;
+
+-- name: ListScoreboardCourses :many
+SELECT slug FROM course_settings WHERE scoreboard ORDER BY slug;
+
+-- name: BoardsToArchive :many
+-- The live boards of CTF slug, or of its Assignment id alone, each on the release the Assignment gives, but those
+-- already kept: archiveBoards in internal/catalog keeps them.
+SELECT a.* FROM assignments a JOIN courses c ON c.id = a.course_id
+WHERE a.slug = @slug AND c.style = 'ctf' AND (CAST(@id AS bigint) = 0 OR a.id = @id)
+    AND NOT EXISTS (SELECT 1 FROM board_archives b WHERE b.course_id = c.id AND b.assignment_id = a.id)
+ORDER BY a.created_at DESC, a.id DESC;
+
+-- name: AddBoardArchive :exec
+INSERT INTO board_archives (course_id, assignment_id, created_at, opens_on, closes_on, classes) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: AddBoardArchiveMembers :exec
+-- The members the Assignment reaches now.
+INSERT INTO board_archive_members (course_id, assignment_id, person_id)
+SELECT CAST(@course_id AS bigint), CAST(@assignment_id AS bigint), x.person_id FROM (
+    SELECT ap.person_id FROM assignment_people ap WHERE ap.assignment_id = @assignment_id
+    UNION SELECT p.id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE ac.assignment_id = @assignment_id
+) x;
+
+-- name: ListBoardArchives :many
+-- The boards CTF version $1 had when it stopped being the Approved version, newest Assignment first.
+SELECT assignment_id, created_at, opens_on, closes_on, classes FROM board_archives WHERE course_id = $1
+ORDER BY created_at DESC, assignment_id DESC;
+
+-- name: ListBoardArchiveMembers :many
+-- The members each of CTF version $1's kept boards reached.
+SELECT m.assignment_id, p.id, p.email, p.avatar FROM board_archive_members m JOIN people p ON p.id = m.person_id
+WHERE m.course_id = $1 ORDER BY p.email;
+
+-- name: ListVersionScores :many
+-- Every graded Attempt at the Range Units of one Course version, oldest first, for its scoreboards: a CTF ranks its
+-- current version only, so a new Approval starts a fresh board. An Exam's Attempts (those with an Assignment) are
+-- private to its review, so they never score, even after the Course is replaced by a CTF.
+SELECT a.person_id, a.unit, a.points, a.created_at, a.id FROM attempts a
+WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND a.assignment_id IS NULL
+ORDER BY a.created_at, a.id;
+
+-- name: AddRangeCheck :exec
+INSERT INTO range_checks (range_id, check_key, vm, path, flag, source) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: SetLogsSince :exec
+UPDATE ranges SET logs_since = $2 WHERE id = $1;
+
+-- name: SetLogMarks :exec
+UPDATE ranges SET log_marks = $2 WHERE id = $1;
+
+-- name: ListRangeChecks :many
+SELECT * FROM range_checks WHERE range_id = $1 ORDER BY check_key;
+
+-- name: UnitRange :one
+-- The person's Range of a Range Unit; one at a time.
+SELECT * FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3;
+
+-- name: ListPersonReleases :many
+-- The release of each Course every person, or person who, is on, the one that decides last: of those an Assignment or
+-- Campaign that has not closed gives them the newest, then the one they started.
+SELECT CAST(x.person_id AS bigint) AS person_id, x.slug, CAST(x.course_id AS bigint) AS course_id, CAST(x.rule AS bigint) AS rule FROM (
+    SELECT p.id AS person_id, cc.slug, cc.course_id, 1 AS rule FROM campaign_courses cc JOIN assignments a ON a.id = cc.assignment_id
+    JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id WHERE a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text)
+    UNION ALL
+    SELECT ap.person_id, a.slug, a.course_id, 1 FROM assignments a JOIN assignment_people ap ON ap.assignment_id = a.id
+    WHERE a.kind = 'course' AND (a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text))
+    UNION ALL
+    SELECT p.id, a.slug, a.course_id, 1 FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id
+    WHERE a.kind = 'course' AND (a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text))
+    UNION ALL
+    SELECT person_id, slug, course_id, 2 FROM course_people
+) x WHERE CAST(sqlc.narg(who) AS bigint) IS NULL OR x.person_id = sqlc.narg(who) ORDER BY x.rule, x.course_id;
+
+-- name: StartRelease :exec
+-- The person starts the Course on release id, unless they started it on one before.
+INSERT INTO course_people (person_id, slug, course_id) SELECT CAST(@person_id AS bigint), slug, id FROM courses WHERE id = @id AND style <> 'exam'
+ON CONFLICT (person_id, slug) DO NOTHING;
+
+-- name: ListStarted :many
+-- Who started the Course, and on which release.
+SELECT person_id, course_id FROM course_people WHERE slug = $1;
+
+-- name: BeingGraded :many
+-- The people with a Submit of the Course that is not graded yet.
+SELECT DISTINCT person_id FROM attempts WHERE course = $1 AND graded_at IS NULL;
+
+-- name: MoveStarted :exec
+-- The person, who started the Course, goes on with release id.
+UPDATE course_people SET course_id = @course_id WHERE person_id = @person_id AND slug = @slug;
+
+-- name: StartedOn :one
+-- The release the person started the Course on.
+SELECT course_id FROM course_people WHERE person_id = $1 AND slug = $2;
+
+-- name: AddCourseDesign :exec
+INSERT INTO course_designs (course_id, slug, blueprint_id) VALUES ($1, $2, $3);
+
+-- name: ListCourseDesigns :many
+SELECT * FROM course_designs ORDER BY course_id, slug;
+
+-- name: CourseDesign :one
+-- The Range design release the Range Units of Course release course_id on design slug launch.
+SELECT b.* FROM course_designs d JOIN blueprints b ON b.id = d.blueprint_id WHERE d.course_id = $1 AND d.slug = $2;
+
+-- name: GiveRelease :exec
+-- An Assignment gives release course_id to who has not started its Course.
+UPDATE assignments SET course_id = $2 WHERE id = $1;
+
+-- name: GiveCampaignRelease :exec
+UPDATE campaign_courses SET course_id = $3 WHERE assignment_id = $1 AND slug = $2;
+
+-- name: ApprovedCourse :one
+-- The Approved version of a Course.
+SELECT id FROM courses WHERE slug = $1 AND status = 'approved';
+
+-- name: ApprovedBlueprint :one
+-- The Approved version of a Blueprint.
+SELECT * FROM blueprints WHERE slug = $1 AND status = 'approved' ORDER BY id DESC LIMIT 1;
+
+-- name: InsertAttempt :one
+INSERT INTO attempts (person_id, course, unit, course_id, range_id, answers, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed)
+VALUES (@person_id, @course, @unit, @course_id, @range_id, @answers, @xp, @assignment_id,
+    @logs_since, @logs_until, @log_marks, @log_ends, sqlc.narg(launch_id), sqlc.narg(action), @range_confirmed) RETURNING *;
+
+-- name: LaunchAttemptByAction :one
+-- The Attempt action $2 made on launch $1, if any.
+SELECT * FROM attempts WHERE launch_id = $1 AND action = $2;
+
+-- name: LaunchOutcome :one
+-- The ordinary Attempt holding launch $1's one outcome, if any. One given back holds none.
+SELECT * FROM attempts WHERE launch_id = $1 AND assignment_id IS NULL AND NOT given_back;
+
+-- name: AttemptEarned :one
+-- Whether Attempt $1 is the first pass of its unit, which earned its XP.
+SELECT EXISTS (SELECT 1 FROM unit_passes WHERE attempt_id = $1);
+
+-- name: LatestLaunchAttempt :one
+-- The latest Attempt made on launch $1.
+SELECT * FROM attempts WHERE launch_id = $1 ORDER BY id DESC LIMIT 1;
+
+-- name: GetAttempt :one
+SELECT * FROM attempts WHERE id = $1;
+
+-- name: WaitingExamAttempts :many
+-- The Submits of an Exam on Range $1 not graded yet.
+SELECT * FROM attempts WHERE range_id = $1 AND assignment_id IS NOT NULL AND graded_at IS NULL ORDER BY id;
+
+-- name: GradeAttempt :execrows
+UPDATE attempts SET graded_at = now(), points = @points, total = @total, passed = @passed, results = @results, note = @note, given_back = @given_back
+WHERE id = @id AND graded_at IS NULL;
+
+-- name: HoldAttempt :exec
+-- An Attempt that cannot be graded yet, and why. By the time it is, its Range may be another, so that is asked again.
+UPDATE attempts SET note = $2, range_confirmed = false WHERE id = $1 AND graded_at IS NULL;
+
+-- name: PassUnit :exec
+INSERT INTO unit_passes (person_id, course, unit, attempt_id, passed_at) VALUES ($1, $2, $3, $4, now())
+ON CONFLICT DO NOTHING;
+
+-- name: ListAttempts :many
+-- A person's Attempts at one Course's Range Units, newest first; earned when it is the first pass of its unit.
+SELECT sqlc.embed(attempts), CAST(unit_passes.attempt_id IS NOT NULL AS boolean) AS earned
+FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
+WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
+
+-- name: ListUnitPasses :many
+SELECT unit_passes.course, unit_passes.unit, unit_passes.passed_at, attempts.xp
+FROM unit_passes JOIN attempts ON attempts.id = unit_passes.attempt_id WHERE unit_passes.person_id = $1;
+
+-- name: ListXP :many
+-- Each person's XP, earned by the Attempts that first passed their Range Units; everyone's when person_id is NULL.
+SELECT unit_passes.person_id, CAST(sum(attempts.xp) AS integer) AS xp
+FROM unit_passes JOIN attempts ON attempts.id = unit_passes.attempt_id
+WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR unit_passes.person_id = sqlc.narg(person_id)
+GROUP BY unit_passes.person_id;
+
+-- name: GetDependencyVersion :one
+SELECT * FROM dependencies WHERE kind = $1 AND name = $2 AND version = $3 AND digest = $4;
+
+-- name: SetBlueprintPublic :execrows
+-- Through a current version only, checked in the same statement: none when version id is replaced or retired.
+INSERT INTO blueprint_settings (slug, public) SELECT slug, @public FROM blueprints WHERE id = @id AND status IN ('candidate', 'approved')
+ON CONFLICT (slug) DO UPDATE SET public = EXCLUDED.public;
+
+-- name: ListPrivateBlueprints :many
+SELECT slug FROM blueprint_settings WHERE NOT public ORDER BY slug;
+
+-- name: CreateAssignment :one
+INSERT INTO assignments (kind, slug, opens_on, closes_on, due_on, created_by, course_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;
+
+-- name: UpdateAssignment :execrows
+UPDATE assignments SET kind = $2, slug = $3, opens_on = $4, closes_on = $5, due_on = $6, course_id = $7 WHERE id = $1;
+
+-- name: DeleteAssignment :one
+DELETE FROM assignments WHERE id = $1 RETURNING kind, slug;
+
+-- name: ClearAssignmentPeople :exec
+DELETE FROM assignment_people WHERE assignment_id = $1;
+
+-- name: AddAssignmentPeople :execrows
+-- People being deleted are left out, and those of another LMS. person_ids is an In list.
+INSERT INTO assignment_people (assignment_id, person_id)
+SELECT CAST(@assignment_id AS bigint), id FROM people WHERE strpos(@person_ids, '//' || CAST(id AS text) || '//') > 0 AND NOT deleting AND lms_id IS NULL;
+
+-- name: ListAssignments :many
+SELECT * FROM assignments ORDER BY created_at DESC, id DESC;
+
+-- name: ListAssignmentPeople :many
+-- The people each Assignment reaches: named on it, or in a Class it names now. Direct is true when named.
+SELECT CAST(x.assignment_id AS bigint) AS assignment_id, p.id, p.email, p.avatar, CAST(max(CASE WHEN x.direct THEN 1 ELSE 0 END) = 1 AS boolean) AS direct
+FROM (
+    SELECT assignment_id, person_id, true AS direct FROM assignment_people
+    UNION ALL
+    SELECT ac.assignment_id, m.id, false FROM assignment_classes ac JOIN people m ON m.class_id = ac.class_id
+) x JOIN people p ON p.id = x.person_id
+GROUP BY x.assignment_id, p.id, p.email, p.avatar ORDER BY p.email;
+
+-- name: ClearAssignmentClasses :exec
+DELETE FROM assignment_classes WHERE assignment_id = $1;
+
+-- name: AddAssignmentClasses :execrows
+INSERT INTO assignment_classes (assignment_id, class_id)
+SELECT CAST(@assignment_id AS bigint), id FROM classes WHERE strpos(@class_ids, '//' || CAST(id AS text) || '//') > 0;
+
+-- name: ListAssignmentClasses :many
+SELECT ac.assignment_id, c.id, c.name FROM assignment_classes ac JOIN classes c ON c.id = ac.class_id ORDER BY c.key;
+
+-- name: GetAssignmentPerson :one
+-- The person, when the Assignment reaches them now or they started a sitting of an Exam through it.
+SELECT p.id, p.email, p.avatar FROM people p WHERE p.id = @person_id AND (
+    EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = @assignment_id AND ap.person_id = p.id)
+    OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = @assignment_id AND ac.class_id = p.class_id)
+    OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = @assignment_id AND t.person_id = p.id));
+
+-- name: PersonAssignments :many
+-- The Assignments that reach one person.
+-- Membership of a Class is read here, at each check, so joining or leaving takes effect at once.
+SELECT a.* FROM assignments a WHERE a.id IN (
+    SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
+    UNION
+    SELECT ac.assignment_id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE p.id = $1
+);
+
+-- name: RecordLaunch :exec
+INSERT INTO blueprint_launches (person_id, slug) VALUES ($1, $2)
+ON CONFLICT (person_id, slug) DO UPDATE SET launched_at = now();
+
+-- name: RecordCourseLaunch :exec
+INSERT INTO course_launches (person_id, course) VALUES ($1, $2)
+ON CONFLICT (person_id, course) DO UPDATE SET launched_at = now();
+
+-- name: RecordCourseVersionLaunch :exec
+INSERT INTO course_version_launches (person_id, course_id) VALUES ($1, $2)
+ON CONFLICT (person_id, course_id) DO UPDATE SET launched_at = now();
+
+-- name: ListBlueprintLaunches :many
+SELECT person_id, slug, launched_at FROM blueprint_launches;
+
+-- name: GetAssignment :one
+SELECT * FROM assignments WHERE id = $1;
+
+-- name: ListAllUnitPasses :many
+SELECT person_id, course, unit, passed_at FROM unit_passes;
+
+-- name: ListHeldRanges :many
+-- Every Range held now, with the Blueprint it was launched from, for the Assignments page.
+SELECT r.id, r.person_id, r.course, r.unit, b.slug, r.state, r.ends_at, r.created_at
+FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id;
+
+-- name: CourseVersionWorkers :one
+-- How many people worked on Course version $1, as the standing counts it (ListVersionActivity): made an Attempt at it,
+-- launched one of its Range Units or AUs, or took a sitting on it.
+SELECT CAST(count(DISTINCT x.person_id) AS integer) FROM (
+    SELECT a.person_id FROM attempts a WHERE a.course_id = CAST($1 AS bigint)
+    UNION SELECT v.person_id FROM course_version_launches v WHERE v.course_id = CAST($1 AS bigint)
+    UNION SELECT g.person_id FROM registrations g JOIN launches l ON l.registration_id = g.id WHERE g.course_id = CAST($1 AS bigint)
+    UNION SELECT e.person_id FROM exam_takes e WHERE e.course_id = CAST($1 AS bigint)
+) x;
+
+-- name: ListClasses :many
+SELECT * FROM classes ORDER BY key;
+
+-- name: ListClassMembers :many
+SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleting FROM people p WHERE p.class_id IS NOT NULL ORDER BY p.email;
+
+-- name: GetClass :one
+SELECT * FROM classes WHERE id = $1;
+
+-- name: CreateClass :one
+INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id;
+
+-- name: RenameClass :execrows
+UPDATE classes SET name = $2, key = $3 WHERE id = $1;
+
+-- name: DeleteClass :one
+DELETE FROM classes WHERE id = $1 RETURNING name;
+
+-- name: SetPersonClass :execrows
+UPDATE people SET class_id = $2, class_revision = class_revision + CASE WHEN class_id IS DISTINCT FROM $2 THEN 1 ELSE 0 END
+WHERE id = $1 AND NOT deleting AND lms_id IS NULL;
+
+-- name: ListWorkedOn :many
+-- What one person worked on in each Course version and sitting (0 outside an Exam), the last first: a Range
+-- Unit (unit) they submitted or launched a Range of, or an AU (au, its index) launched Normal,
+-- as the standing reads launches; au is -1 for a Range Unit named by key. A launch of a version's Range
+-- Unit whose Range is gone with no Attempt is kept too, naming no unit: the version is still the one worked on.
+SELECT CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(x.unit AS text) AS unit, CAST(x.au AS integer) AS au FROM (
+    SELECT course_id, coalesce(assignment_id, 0) AS sitting, unit, -1 AS au, created_at AS at FROM attempts
+        WHERE attempts.person_id = $1 AND course_id IS NOT NULL
+    UNION ALL
+    SELECT course_id, sitting, unit, -1, created_at FROM ranges WHERE ranges.person_id = $1 AND course_id IS NOT NULL AND unit <> ''
+    UNION ALL
+    SELECT g.course_id, g.sitting, '', l.au_index, l.created_at FROM launches l JOIN registrations g ON g.id = l.registration_id
+        WHERE g.person_id = $1 AND l.mode = 'Normal'
+    UNION ALL
+    SELECT course_id, 0, '', -1, launched_at FROM course_version_launches WHERE course_version_launches.person_id = $1
+) x GROUP BY x.course_id, x.sitting, x.unit, x.au ORDER BY max(x.at) DESC;
+
+-- name: ListPersonBlueprintLaunches :many
+SELECT slug, launched_at FROM blueprint_launches WHERE person_id = $1;
+
+-- name: TakeExam :one
+-- The person's sitting of an Exam through an Assignment, made if new on Course version course_id and locked until
+-- the transaction ends. A sitting keeps the version it was first bound to.
+INSERT INTO exam_takes (assignment_id, person_id, course_id) VALUES ($1, $2, $3)
+ON CONFLICT (assignment_id, person_id) DO UPDATE SET course_id = coalesce(exam_takes.course_id, EXCLUDED.course_id) RETURNING *;
+
+-- name: EndExam :execrows
+-- An Instructor ends a person's Exam early; one already ended stays as it was.
+INSERT INTO exam_takes (assignment_id, person_id, ended_at, ended_by, course_id) VALUES ($1, $2, now(), $3, $4)
+ON CONFLICT (assignment_id, person_id) DO UPDATE SET ended_at = now(), ended_by = EXCLUDED.ended_by,
+    course_id = coalesce(exam_takes.course_id, EXCLUDED.course_id) WHERE exam_takes.ended_at IS NULL;
+
+-- name: ListExamTakes :many
+-- The sittings of one Assignment, of one person, of both, or every one when neither is given, with who sits each.
+SELECT sqlc.embed(exam_takes), people.email, people.avatar FROM exam_takes JOIN people ON people.id = exam_takes.person_id
+WHERE (CAST(sqlc.narg(assignment_id) AS bigint) IS NULL OR exam_takes.assignment_id = sqlc.narg(assignment_id))
+    AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR exam_takes.person_id = sqlc.narg(person_id));
+
+-- name: ExamStarted :one
+-- Whether anyone has started a sitting of an Exam through the Assignment.
+SELECT EXISTS (SELECT 1 FROM exam_takes WHERE assignment_id = $1);
+
+-- name: ListStartedAssignments :many
+SELECT DISTINCT assignment_id FROM exam_takes;
+
+-- name: ListExamSubmits :many
+-- How many Submits each person used at each Range Unit through each Assignment, and when the last was.
+SELECT CAST(assignment_id AS bigint) AS assignment_id, person_id, unit, CAST(count(*) AS integer) AS submits, CAST(max(created_at) AS timestamptz) AS last_at
+FROM attempts WHERE assignment_id IS NOT NULL AND NOT given_back
+    AND (CAST(sqlc.narg(only_assignment) AS bigint) IS NULL OR assignment_id = sqlc.narg(only_assignment))
+    AND (CAST(sqlc.narg(only_person) AS bigint) IS NULL OR person_id = sqlc.narg(only_person))
+GROUP BY assignment_id, person_id, unit;
+
+-- name: CountReviews :many
+-- The sittings of Exams that have begun and are not signed off, counted by the Exam version sat, whether the sitting is
+-- over, and how many Submits it used.
+SELECT c.id, c.slug, c.version, c.units, CAST(x.ended AS boolean) AS ended, CAST(x.submits AS integer) AS submits, CAST(count(*) AS integer) AS sittings
+FROM (
+    SELECT coalesce(t.course_id, a.course_id) AS course_id, coalesce(t.ended_at IS NOT NULL, false) OR a.closes_on < CAST(@today AS text) AS ended,
+        (SELECT count(*) FROM attempts n WHERE n.assignment_id = a.id AND n.person_id = p.person_id AND NOT n.given_back) AS submits
+    FROM (
+        SELECT assignment_id, person_id FROM assignment_people
+        UNION SELECT ac.assignment_id, m.id FROM assignment_classes ac JOIN people m ON m.class_id = ac.class_id
+        UNION SELECT assignment_id, person_id FROM exam_takes
+    ) p JOIN assignments a ON a.id = p.assignment_id LEFT JOIN exam_takes t ON t.assignment_id = p.assignment_id AND t.person_id = p.person_id
+    WHERE a.kind = 'course' AND a.opens_on <= CAST(@today AS text) AND a.closes_on IS NOT NULL AND coalesce(t.result, '') = ''
+) x JOIN courses c ON c.id = x.course_id
+WHERE c.style = 'exam' GROUP BY c.id, c.slug, c.version, c.units, x.ended, x.submits;
+
+-- name: CountForgeWaits :one
+-- The projects whose newest release waits for the person: Projects (internal/catalog) marks the same ones.
+SELECT count(*) FROM releases l WHERE l.id = (SELECT max(x.id) FROM releases x WHERE x.project_id = l.project_id) AND (
+    (l.state = 'review' AND (l.email <> @email OR NOT CAST(@second AS boolean)))
+    OR (l.state = 'approved' AND (l.email = @email OR CAST(@admin AS boolean)))
+    OR (l.state = 'returned' AND l.email = @email AND l.revision = (SELECT max(r.number) FROM revisions r WHERE r.project_id = l.project_id)));
+
+-- name: CountExamSubmits :one
+SELECT CAST(count(*) AS integer) FROM attempts WHERE assignment_id = $1 AND person_id = $2 AND unit = $3 AND NOT given_back;
+
+-- name: SignOffExam :execrows
+-- An Instructor signs off a person's Exam; one already signed off stays as it was.
+INSERT INTO exam_takes (assignment_id, person_id, result, note, signed_by, signed_at, course_id, insider) VALUES ($1, $2, $3, $4, $5, now(), $6, $7)
+ON CONFLICT (assignment_id, person_id) DO UPDATE SET result = EXCLUDED.result, note = EXCLUDED.note, signed_by = EXCLUDED.signed_by,
+    signed_at = now(), insider = EXCLUDED.insider, course_id = coalesce(exam_takes.course_id, EXCLUDED.course_id) WHERE exam_takes.result = '';
+
+-- name: KeepStaffSittings :exec
+-- Before a person's roles change: the staff role they have now stays on record in every sitting they are in.
+UPDATE exam_takes SET insider = (SELECT CASE WHEN p.is_admin THEN 'was an Admin during this Exam' WHEN p.is_instructor THEN 'was an Instructor during this Exam'
+    ELSE 'was an Author during this Exam' END FROM people p WHERE p.id = exam_takes.person_id)
+WHERE exam_takes.person_id = $1 AND result = '' AND insider = ''
+    AND EXISTS (SELECT 1 FROM people s WHERE s.id = exam_takes.person_id AND (s.is_admin OR s.is_instructor OR s.is_author));
+
+-- name: ListStaff :many
+SELECT id, is_admin, is_instructor, is_author FROM people WHERE is_admin OR is_instructor OR is_author;
+
+-- name: ListExamMakers :many
+-- Who had a hand in each Exam version, or in the one given: who saved any revision of its project, made its release or
+-- linked the repository it comes from or came from, with the emails its commits name.
+SELECT CAST(l.course_id AS bigint) AS course_id, r.person, r.email, r.commit_emails
+FROM releases l JOIN courses c ON c.id = l.course_id JOIN revisions r ON r.project_id = l.project_id
+WHERE c.style = 'exam' AND (CAST(sqlc.narg(only_course) AS bigint) IS NULL OR c.id = sqlc.narg(only_course))
+UNION SELECT CAST(l.course_id AS bigint), l.person, l.email, '' FROM releases l JOIN courses c ON c.id = l.course_id
+WHERE c.style = 'exam' AND (CAST(sqlc.narg(only_course) AS bigint) IS NULL OR c.id = sqlc.narg(only_course))
+UNION SELECT CAST(l.course_id AS bigint), r.linked_by, r.linked_email, ''
+FROM releases l JOIN courses c ON c.id = l.course_id JOIN revisions r ON r.project_id = l.project_id
+WHERE r.linked_by <> 0 AND c.style = 'exam' AND (CAST(sqlc.narg(only_course) AS bigint) IS NULL OR c.id = sqlc.narg(only_course))
+UNION SELECT CAST(l.course_id AS bigint), s.linked_by, s.created_by, ''
+FROM releases l JOIN courses c ON c.id = l.course_id JOIN projects p ON p.id = l.project_id JOIN sources s ON s.id = p.source_id
+WHERE c.style = 'exam' AND (CAST(sqlc.narg(only_course) AS bigint) IS NULL OR c.id = sqlc.narg(only_course));
+
+-- name: InsertExamRecord :exec
+-- A signed unit result.
+INSERT INTO exam_records (person_id, course, course_id, unit, points, total, passed) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: AddRegistration :exec
+-- The registration of person @person_id in version @course_id and sitting @sitting, unless they have it.
+INSERT INTO registrations (person_id, course_id, sitting, code) VALUES (@person_id, @course_id, @sitting, @code)
+ON CONFLICT (person_id, course_id, sitting) DO NOTHING;
+
+-- name: EnsureActor :one
+-- The actor of person @person_id, made on first use.
+INSERT INTO actors (person_id, name) VALUES (@person_id, @actor) ON CONFLICT (person_id) DO UPDATE SET name = actors.name RETURNING CAST(name AS text);
+
+-- name: FindRegistration :one
+SELECT id FROM registrations WHERE person_id = $1 AND course_id = $2 AND sitting = $3;
+
+-- name: HoldRegistration :one
+-- Registration $1 with its person's actor, inside the write transaction that goes on to change it: every launch, action,
+-- xAPI request and result of it waits its turn.
+SELECT r.id, r.person_id, r.course_id, r.sitting, r.code, r.progress, a.name AS actor, a.preferences
+FROM registrations r JOIN actors a ON a.person_id = r.person_id WHERE r.id = $1;
+
+-- name: ActiveLaunch :one
+SELECT id, session FROM launches WHERE registration_id = $1 AND state = 'active';
+
+-- name: SaveRegistration :exec
+UPDATE registrations SET progress = @progress, satisfied_at = CASE WHEN CAST(@satisfied AS boolean) THEN coalesce(satisfied_at, now()) END
+WHERE id = @id;
+
+-- name: AddLaunch :one
+INSERT INTO launches (registration_id, au_index, mode, state, session) VALUES ($1, $2, $3, 'active', $4) RETURNING id;
+
+-- name: SaveLaunch :exec
+-- The session of a launch, over once the session is.
+UPDATE launches SET session = @session, state = CASE WHEN CAST(@over AS boolean) THEN 'ended' ELSE state END,
+    settled_at = CASE WHEN CAST(@over AS boolean) THEN now() ELSE settled_at END
+WHERE id = @id;
+
+-- name: LaunchOf :one
+-- Launch @id when it is person @person_id's, with what Guildhall keeps of a generated AU it plays (none for a publisher's).
+SELECT l.id, l.registration_id, l.au_index, l.mode, l.state, l.session, r.course_id, r.sitting, c.slug,
+    CAST(s.launch_id IS NOT NULL AS boolean) AS generated, s.grants, s.state AS au
+FROM launches l JOIN registrations r ON r.id = l.registration_id JOIN courses c ON c.id = r.course_id
+LEFT JOIN au_sessions s ON s.launch_id = l.id
+WHERE l.id = @id AND r.person_id = @person_id;
+
+-- name: AddStatement :exec
+INSERT INTO cmi5_statements (id, registration_id, session, au_index, lms, verb, body, stored_at, context_registration, ref)
+VALUES (@id, @registration_id, @session, @au_index, @lms, @verb, @body, @stored_at, @context_registration, @ref);
+
+-- name: AddStatementTerm :exec
+INSERT INTO cmi5_statement_terms (statement_id, term, broad) VALUES ($1, $2, $3);
+
+-- name: QueueCopy :exec
+-- Puts a new statement in the queue of the copy while that is on.
+INSERT INTO lrs_copy_queue (statement_id) SELECT CAST(@id AS text) FROM lrs_copy WHERE enabled;
+
+-- name: AddAttachment :exec
+INSERT INTO cmi5_attachments (statement_id, sha2, content_type, content) VALUES ($1, $2, $3, $4);
+
+-- name: FindStatements :many
+-- The statements of a reach (registration @reach_id, or Course @reach_slug, or all) that a query asks for (xAPI
+-- communication 2.1.3): also those that refer to one its filters find, and so on. Voided is one that a voided statement
+-- of the same registration refers to, unless it is itself such a statement.
+WITH RECURSIVE reach AS NOT MATERIALIZED (
+    SELECT s.id, s.seq, s.registration_id, s.verb, s.body, s.stored_at, s.context_registration, s.ref FROM cmi5_statements s
+    WHERE (CAST(sqlc.narg(reach_id) AS bigint) IS NULL OR s.registration_id = sqlc.narg(reach_id))
+        AND (CAST(sqlc.narg(reach_slug) AS text) IS NULL OR s.registration_id IN (
+            SELECT r.id FROM registrations r JOIN courses c ON c.id = r.course_id WHERE c.slug = sqlc.narg(reach_slug)))
+), hit AS (
+    SELECT s.id FROM reach s WHERE CAST(@filtered AS boolean)
+        AND (CAST(@verb AS text) = '' OR s.verb = @verb) AND (CAST(@registration AS text) = '' OR s.context_registration = @registration)
+        AND (CAST(@agent AS text) = '' OR s.id IN (SELECT t.statement_id FROM cmi5_statement_terms t WHERE t.term = @agent AND (NOT t.broad OR CAST(@related_agents AS boolean))))
+        AND (CAST(@activity AS text) = '' OR s.id IN (SELECT t.statement_id FROM cmi5_statement_terms t WHERE t.term = @activity AND (NOT t.broad OR CAST(@related_activities AS boolean))))
+    UNION
+    SELECT s.id FROM hit JOIN reach s ON s.ref = hit.id
+)
+SELECT s.body FROM reach s
+WHERE (NOT CAST(@filtered AS boolean) OR s.id IN (SELECT hit.id FROM hit)) AND (CAST(@id AS text) = '' OR s.id = @id)
+    AND CAST(@voided AS boolean) = (s.verb <> 'http://adlnet.gov/expapi/verbs/voided' AND EXISTS (SELECT 1 FROM cmi5_statements v
+        WHERE v.ref = s.id AND v.verb = 'http://adlnet.gov/expapi/verbs/voided' AND v.registration_id = s.registration_id))
+    AND (NOT CAST(@defined AS boolean) OR s.body LIKE '%"definition"%')
+    AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR s.stored_at > sqlc.narg(since))
+    AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR s.stored_at <= sqlc.narg(until))
+    AND (CAST(sqlc.narg(after_seq) AS bigint) IS NULL
+        OR (CAST(@ascending AS boolean) AND (s.stored_at, s.seq) > (CAST(sqlc.narg(after_at) AS timestamptz), sqlc.narg(after_seq)))
+        OR (NOT @ascending AND (s.stored_at, s.seq) < (CAST(sqlc.narg(after_at) AS timestamptz), sqlc.narg(after_seq))))
+ORDER BY CASE WHEN @ascending THEN s.stored_at END, CASE WHEN @ascending THEN s.seq END, s.stored_at DESC, s.seq DESC
+LIMIT @lim;
+
+-- name: StatementPlace :one
+-- Where statement @id is in the order, when it is in the reach.
+SELECT s.stored_at, s.seq FROM cmi5_statements s JOIN registrations r ON r.id = s.registration_id JOIN courses c ON c.id = r.course_id
+WHERE s.id = @id AND (CAST(sqlc.narg(reach_id) AS bigint) IS NULL OR r.id = sqlc.narg(reach_id)) AND (CAST(sqlc.narg(reach_slug) AS text) IS NULL OR c.slug = sqlc.narg(reach_slug));
+
+-- name: Attachments :many
+SELECT sha2, content_type, content FROM cmi5_attachments WHERE statement_id = $1 ORDER BY sha2;
+
+-- name: CourseSlugKnown :one
+SELECT EXISTS (SELECT 1 FROM courses WHERE slug = $1);
+
+-- name: AddReader :one
+INSERT INTO lrs_readers (name, slug, key, secret_hash) VALUES ($1, $2, $3, $4) RETURNING id;
+
+-- name: ListReaders :many
+SELECT id, name, slug, key, created_at, used_at FROM lrs_readers ORDER BY id;
+
+-- name: DeleteReader :one
+DELETE FROM lrs_readers WHERE id = $1 RETURNING name;
+
+-- name: ReaderOf :one
+SELECT id, slug, used_at FROM lrs_readers WHERE key = $1 AND secret_hash = $2;
+
+-- name: UseReader :exec
+UPDATE lrs_readers SET used_at = @now WHERE id = @id;
+
+-- name: GetCopy :one
+SELECT c.*, (SELECT count(*) FROM lrs_copy_queue WHERE refused = '') AS waiting, (SELECT count(*) FROM lrs_copy_queue WHERE refused <> '') AS refused,
+    CAST(c.enabled AND c.try_at <= CAST(@now AS timestamptz) AS boolean) AS due FROM lrs_copy c;
+
+-- name: SetCopy :exec
+UPDATE lrs_copy SET enabled = @enabled, url = @url, key = @key, secret = @secret, failures = 0, problem = '', try_at = @now;
+
+-- name: DropCopyQueue :exec
+DELETE FROM lrs_copy_queue;
+
+-- name: CopyDue :many
+SELECT s.id, s.body FROM lrs_copy_queue o JOIN cmi5_statements s ON s.id = o.statement_id WHERE o.refused = '' ORDER BY s.stored_at, s.seq LIMIT $1;
+
+-- name: CopySent :exec
+DELETE FROM lrs_copy_queue WHERE statement_id = $1;
+
+-- name: CopyWorks :exec
+UPDATE lrs_copy SET sent_at = now(), failures = 0, problem = '';
+
+-- name: CopyRefused :exec
+UPDATE lrs_copy_queue SET refused = $2 WHERE statement_id = $1;
+
+-- name: CopyFailed :exec
+UPDATE lrs_copy SET failures = failures + 1, problem = @problem, try_at = @try_at;
+
+-- name: GetStatement :one
+SELECT body FROM cmi5_statements WHERE id = $1;
+
+-- name: GetDocument :one
+SELECT content_type, content, updated_at FROM cmi5_documents
+WHERE registration_id = $1 AND resource = $2 AND activity = $3 AND agent = $4 AND context_registration = $5 AND doc_id = $6;
+
+-- name: PutDocument :exec
+INSERT INTO cmi5_documents (registration_id, resource, activity, agent, context_registration, doc_id, content_type, content, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (registration_id, resource, activity, agent, context_registration, doc_id)
+DO UPDATE SET content_type = EXCLUDED.content_type, content = EXCLUDED.content, updated_at = EXCLUDED.updated_at;
+
+-- name: DeleteDocument :exec
+DELETE FROM cmi5_documents
+WHERE registration_id = $1 AND resource = $2 AND activity = $3 AND agent = $4 AND context_registration = $5 AND doc_id = $6;
+
+-- name: ListDocuments :many
+SELECT doc_id FROM cmi5_documents
+WHERE registration_id = $1 AND resource = $2 AND activity = $3 AND agent = $4 AND context_registration = $5 AND updated_at > $6 ORDER BY doc_id;
+
+-- name: PersonStatements :many
+-- The statements of person @person_id's registrations of version @course_id in the order they were stored: of AUs only
+-- when @aus, an In list, is given.
+SELECT s.id, s.au_index, s.lms, s.verb, s.session, s.body, s.stored_at, r.sitting, r.code
+FROM cmi5_statements s JOIN registrations r ON r.id = s.registration_id
+WHERE r.person_id = @person_id AND r.course_id = @course_id
+    AND (CAST(sqlc.narg(aus) AS text) IS NULL OR strpos(sqlc.narg(aus), '//' || CAST(s.au_index AS text) || '//') > 0) ORDER BY s.seq;
+
+-- name: AddAUSession :exec
+INSERT INTO au_sessions (launch_id, grants) VALUES (@launch_id, @grants);
+
+-- name: SaveAUSession :exec
+UPDATE au_sessions SET state = @state, score = sqlc.narg(score) WHERE launch_id = @launch_id;
+
+-- name: PersonLaunch :one
+-- Launch $1 when it is person $2's.
+SELECT l.id, l.au_index, l.mode, l.state, r.course_id
+FROM launches l JOIN registrations r ON r.id = l.registration_id
+WHERE l.id = $1 AND r.person_id = $2;
+
+-- name: AddDelivery :exec
+INSERT INTO deliveries (launch_id, host, login, grants, handoff_hash, handoff_expires_at)
+VALUES (@launch_id, @host, @login, @grants, @handoff_hash, @handoff_expires_at);
+
+-- name: Delivery :one
+-- The delivery on host, found by its handoff or its lease digest, with its launch, registration and Course.
+SELECT d.launch_id, d.host, d.login, d.grants, CAST(d.ended_at IS NOT NULL AS boolean) AS ended, CAST(d.handoff_expires_at < CAST(@now AS timestamptz) AS boolean) AS handoff_expired, CAST(d.redeemed_at IS NOT NULL AS boolean) AS redeemed,
+    l.state, l.au_index, l.registration_id, r.person_id, r.course_id, r.sitting, c.slug
+FROM deliveries d JOIN launches l ON l.id = d.launch_id
+JOIN registrations r ON r.id = l.registration_id JOIN courses c ON c.id = r.course_id
+WHERE d.host = @host AND (d.handoff_hash = sqlc.narg(handoff_hash) OR d.lease_hash = sqlc.narg(lease_hash));
+
+-- name: RedeemHandoff :execrows
+-- Trades the handoff for the lease once, while it is unexpired and the delivery has not ended.
+UPDATE deliveries SET redeemed_at = @now, lease_hash = @lease_hash
+WHERE launch_id = @launch_id AND handoff_hash = @handoff_hash AND redeemed_at IS NULL AND ended_at IS NULL AND handoff_expires_at >= @now;
+
+-- name: EndDelivery :exec
+UPDATE deliveries SET ended_at = now() WHERE launch_id = $1 AND ended_at IS NULL;
+
+-- name: OtherVersions :many
+-- Every other version of the Course slug that has a package.
+SELECT c.id FROM courses c JOIN course_packages p ON p.course_id = c.id WHERE c.slug = $1 AND c.id <> $2;
+
+-- name: RecordAuditEvent :exec
+INSERT INTO audit_events (at, last_at, action, principal, target, outcome, correlation, owner_id, ludus_range_id, reason)
+VALUES (now(), now(), $1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: CountRefusal :execrows
+-- The same refusal again since the given time is one more of the event there is.
+UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
+    SELECT max(e.id) FROM audit_events e WHERE e.outcome = 'denied' AND e.action = @action AND e.principal = @principal
+        AND e.target = @target AND e.reason = @reason AND e.at > @since);
+
+-- name: DropAuditEvents :exec
+-- The oldest events of what was done go once more than keep of them exist.
+DELETE FROM audit_events WHERE outcome <> 'denied' AND id <= (
+    SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET @keep);
+
+-- name: DropRefusals :exec
+-- The same for refusals, which have a number of their own, so that they never push out what was done.
+DELETE FROM audit_events WHERE outcome = 'denied' AND id <= (
+    SELECT e.id FROM audit_events e WHERE e.outcome = 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET @keep);
+
+-- name: AuditEvents :many
+-- Newest first, before the cursor, each filter applying when set. An action ending in "." is a prefix. A person's email
+-- also finds what their API keys did, and a time finds a counted refusal from its first to its last.
+SELECT id, at, action, principal, target, outcome, correlation, owner_id, ludus_range_id, reason, times, last_at FROM audit_events
+WHERE (CAST(sqlc.narg(before) AS bigint) IS NULL OR id < sqlc.narg(before))
+  AND (CAST(sqlc.narg(action) AS text) IS NULL OR action = sqlc.narg(action)
+       OR (sqlc.narg(action) LIKE '%.' AND strpos(action, sqlc.narg(action)) = 1))
+  AND (CAST(sqlc.narg(principal) AS text) IS NULL OR lower(principal) IN (sqlc.narg(principal), sqlc.narg(principal) || ' (api key)'))
+  AND (CAST(sqlc.narg(target) AS text) IS NULL OR target = sqlc.narg(target))
+  AND (CAST(sqlc.narg(outcome) AS text) IS NULL OR outcome = sqlc.narg(outcome))
+  AND (CAST(sqlc.narg(correlation) AS text) IS NULL OR correlation = sqlc.narg(correlation))
+  AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR last_at >= sqlc.narg(since))
+  AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR at < sqlc.narg(until))
+ORDER BY id DESC
+LIMIT @lim;
+
+-- name: LMSRefusals :many
+-- Why launches of each LMS (lms:<id>) were refused, each reason once, the last first.
+SELECT target, reason, CAST(max(last_at) AS timestamptz) AS at FROM audit_events WHERE action = 'lms.launch_refused' GROUP BY target, reason ORDER BY 3 DESC;
+
+-- name: OldestAuditEvent :one
+-- Of what was done: refusals can reach back less far.
+SELECT at FROM audit_events WHERE outcome <> 'denied' ORDER BY id LIMIT 1;
+
+-- name: ListVersionPasses :many
+-- Each committed pass of a Range Unit on an exact Course version, outside Exams: the first graded passing Attempt of
+-- each person, version and unit. One person's only when person_id is given.
+SELECT person_id, CAST(course_id AS bigint) AS course_id, unit, CAST(min(graded_at) AS timestamptz) AS at FROM attempts
+WHERE passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
+    AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR person_id = sqlc.narg(person_id))
+GROUP BY person_id, course_id, unit;
+
+-- name: ListRegistrationStandings :many
+-- Every registration with how far it is; one person's only when person_id is given.
+SELECT id, person_id, course_id, sitting, progress, satisfied_at FROM registrations
+WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR person_id = sqlc.narg(person_id);
+
+-- name: ListManifests :many
+-- The frozen package manifests of versions @ids, an In list.
+SELECT course_id, manifest FROM course_packages WHERE strpos(@ids, '//' || CAST(course_id AS text) || '//') > 0;
+
+-- name: VersionSessions :many
+-- When each session of Course version $1 began, and ended.
+SELECT l.created_at, l.settled_at, l.state FROM launches l JOIN registrations g ON g.id = l.registration_id
+WHERE g.course_id = $1;
+
+-- name: VersionScores :many
+-- Each Range Unit of Course version $1: its graded Attempts, ordinary and in Exam sittings, and the best points of one.
+SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer) AS best, CAST(max(total) AS integer) AS total FROM attempts
+WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
+
+-- name: VersionQuizScores :many
+-- Each generated quiz AU of Course version $1: the submissions, and the best scaled score of one.
+SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best
+FROM au_sessions s JOIN launches l ON l.id = s.launch_id JOIN registrations g ON g.id = l.registration_id
+WHERE g.course_id = $1 AND s.score IS NOT NULL GROUP BY l.au_index ORDER BY l.au_index;
+
+-- name: PersonQuizScores :many
+-- Person $2's submissions of each generated quiz AU of Course version $1 in sitting $3 (0 outside an Exam), and the
+-- best scaled score of one.
+SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best
+FROM au_sessions s JOIN launches l ON l.id = s.launch_id JOIN registrations g ON g.id = l.registration_id
+WHERE g.course_id = $1 AND g.person_id = $2 AND g.sitting = $3 AND s.score IS NOT NULL GROUP BY l.au_index ORDER BY l.au_index;
+
+-- name: PersonVersionLaunches :many
+-- Person $1's launches in Course version $2, with the Attempt bound to each and its cmi5 session.
+SELECT l.id, l.au_index, l.mode, l.state, l.created_at, l.settled_at, g.sitting,
+    CAST(coalesce((SELECT a.id FROM attempts a WHERE a.launch_id = l.id ORDER BY a.id LIMIT 1), 0) AS bigint) AS attempt_id, l.session
+FROM launches l JOIN registrations g ON g.id = l.registration_id
+WHERE g.person_id = $1 AND g.course_id = $2 ORDER BY l.id;
+
+-- name: PersonVersionAttempts :many
+-- Person $1's Attempts at Course version $2: never the answers or results.
+SELECT id, unit, created_at, graded_at, given_back, points, total, passed, CAST(coalesce(launch_id, 0) AS bigint) AS launch_id, CAST(coalesce(assignment_id, 0) AS bigint) AS assignment_id
+FROM attempts WHERE person_id = $1 AND course_id = $2 ORDER BY id;
+
+-- name: ListVersionActivity :many
+-- Each person's work on each Course version: Attempts at it, launches of its Range Units and launches of its AUs, with
+-- how many Attempts that count and when last, by sitting: an Exam's work is its sitting's (the Assignment it is sat through), 0 for
+-- ordinary learning. One person's only when person_id is given.
+SELECT CAST(x.person_id AS bigint) AS person_id, CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(sum(x.attempts) AS integer) AS attempts, CAST(max(x.at) AS timestamptz) AS last_at FROM (
+    SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts
+    UNION ALL SELECT person_id, course_id, 0, 0, launched_at FROM course_version_launches
+    UNION ALL SELECT g.person_id, g.course_id, g.sitting, 0, coalesce(l.settled_at, l.created_at) FROM launches l
+        JOIN registrations g ON g.id = l.registration_id
+) x WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR x.person_id = sqlc.narg(person_id)
+GROUP BY x.person_id, x.course_id, x.sitting;
+
+-- name: Ready :one
+-- Readiness: the database answers.
+SELECT CAST(1 AS integer) AS ready;
+
+-- name: PersonRecords :one
+-- What removing person person_id would take with it: their learning records. Any of them keeps the person: records stay
+-- until an explicit erasure decision, and Disable is how to offboard.
+SELECT
+    (SELECT count(*) FROM attempts a WHERE a.person_id = CAST(@person_id AS bigint)) AS attempts,
+    (SELECT count(*) FROM exam_records r WHERE r.person_id = CAST(@person_id AS bigint)) AS exam_records,
+    (SELECT count(*) FROM exam_takes t WHERE t.person_id = CAST(@person_id AS bigint) AND t.result <> '') AS reviews,
+    (SELECT count(*) FROM registrations g WHERE g.person_id = CAST(@person_id AS bigint)) AS registrations,
+    (SELECT count(*) FROM launches l WHERE l.registration_id IN (SELECT g.id FROM registrations g WHERE g.person_id = CAST(@person_id AS bigint))) AS launches,
+    EXISTS (SELECT 1 FROM actors x WHERE x.person_id = CAST(@person_id AS bigint)) AS actor;
+
+-- name: KeepPerson :exec
+-- A removal refused because the person has records: they stay, disabled.
+UPDATE people SET deleting = false WHERE id = $1;
+
+-- name: ExportAttempts :many
+-- The Attempts of an Admin's results export that pass the filters, in id order.
+SELECT a.id, a.person_id, a.course, a.course_id, v.version, a.unit, a.assignment_id, a.points, a.total, a.passed, a.graded_at, a.created_at
+FROM attempts a JOIN courses v ON v.id = a.course_id
+WHERE NOT a.given_back AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR a.person_id = sqlc.narg(person_id))
+    AND (CAST(sqlc.narg(course_id) AS bigint) IS NULL OR a.course_id = sqlc.narg(course_id))
+    AND (CAST(sqlc.narg(slug) AS text) IS NULL OR a.course = sqlc.narg(slug))
+    AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR a.created_at >= sqlc.narg(since))
+    AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR a.created_at < sqlc.narg(until))
+ORDER BY a.id;
+
+-- name: ExportExamRecords :many
+-- The signed Exam records of a results export, as ExportAttempts.
+SELECT r.id, r.person_id, r.course, r.course_id, v.version, r.unit, r.points, r.total, r.passed, r.decided_at
+FROM exam_records r JOIN courses v ON v.id = r.course_id
+WHERE (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id))
+    AND (CAST(sqlc.narg(course_id) AS bigint) IS NULL OR r.course_id = sqlc.narg(course_id))
+    AND (CAST(sqlc.narg(slug) AS text) IS NULL OR r.course = sqlc.narg(slug))
+    AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR r.decided_at >= sqlc.narg(since))
+    AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR r.decided_at < sqlc.narg(until))
+ORDER BY r.id;
+
+-- name: ExportStandings :many
+-- The standings of a results export: each registration with whether its Course is satisfied and how far its AUs are, by
+-- when anything last happened in it.
+SELECT g.id, g.person_id, v.slug, g.course_id, v.version, CAST(g.code AS text) AS code, g.sitting, g.progress, g.satisfied_at, CAST(s.at AS timestamptz) AS at
+FROM registrations g JOIN courses v ON v.id = g.course_id
+    JOIN (SELECT registration_id, max(stored_at) AS at FROM cmi5_statements GROUP BY registration_id) s ON s.registration_id = g.id
+WHERE (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR g.person_id = sqlc.narg(person_id))
+    AND (CAST(sqlc.narg(course_id) AS bigint) IS NULL OR g.course_id = sqlc.narg(course_id))
+    AND (CAST(sqlc.narg(slug) AS text) IS NULL OR v.slug = sqlc.narg(slug))
+    AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR s.at >= sqlc.narg(since))
+    AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR s.at < sqlc.narg(until))
+ORDER BY g.id;
+
+-- name: PersonExportVersions :many
+-- The Course versions person person_id has a registration of, in id order.
+SELECT DISTINCT course_id FROM registrations WHERE person_id = CAST(@person_id AS bigint) ORDER BY course_id;
+
+-- name: DeleteExpiredRecordExports :exec
+DELETE FROM record_exports WHERE expires_at <= @now;
+
+-- name: AddRecordExport :one
+INSERT INTO record_exports (kind, filters, counts, total, expires_at) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, created_at, expires_at;
+
+-- name: AddRecordExportItem :exec
+INSERT INTO record_export_items (export_id, seq, body) VALUES ($1, $2, $3);
+
+-- name: GetRecordExport :one
+-- An export still kept.
+SELECT id, kind, filters, counts, total, created_at, expires_at FROM record_exports WHERE id = @id AND expires_at > @now;
+
+-- name: RecordExportItems :many
+-- The items of export export_id after seq after, at most lim, in order.
+SELECT seq, body FROM record_export_items WHERE export_id = CAST(@export_id AS bigint) AND seq > CAST(@after AS integer) ORDER BY seq LIMIT CAST(@lim AS integer);
+
+-- name: ExportActors :many
+-- The identity map of the records exports: each person's ID, email and player actor name ('' when they
+-- have none), after id after, one person's only when person_id is given.
+SELECT p.id, p.email, CAST(coalesce(CAST(a.name AS text), '') AS text) AS actor, p.disabled
+FROM people p LEFT JOIN actors a ON a.person_id = p.id
+WHERE p.id > CAST(@after AS bigint) AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR p.id = sqlc.narg(person_id))
+ORDER BY p.id LIMIT CAST(@lim AS integer);
+
+-- name: CreateCampaign :one
+-- A Campaign: an Assignment of kind campaign, with its own title and goal and no slug.
+INSERT INTO assignments (kind, slug, title, goal, opens_on, closes_on, due_on, created_by)
+VALUES ('campaign', '', @title, @goal, @opens_on, @closes_on, @due_on, @created_by) RETURNING id;
+
+-- name: AddCampaignCourse :exec
+INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES ($1, $2, $3, $4);
+
+-- name: ListCampaignCourses :many
+-- The Courses of every Campaign, in order, for the Assignments page.
+SELECT * FROM campaign_courses ORDER BY assignment_id, position;
+
+-- name: CampaignCoursesOf :many
+-- Recheck membership with its revision so the launch grant names this stay in the Class.
+SELECT cc.assignment_id, cc.position, cc.slug, p.class_revision
+FROM campaign_courses cc JOIN assignment_classes ac ON ac.assignment_id = cc.assignment_id
+JOIN people p ON p.class_id = ac.class_id AND p.id = @person_id
+WHERE strpos(@ids, '//' || CAST(cc.assignment_id AS text) || '//') > 0 ORDER BY cc.assignment_id, cc.position;
+
+-- name: MarkDestroyAttempt :execrows
+-- A forced delete may go to Ludus now; committed before the call.
+UPDATE ranges SET destroy_attempted_at = @at WHERE id = @id AND state = 'destroying';
+
+-- name: ClearDestroyAttempt :exec
+-- Ludus answered the delete with a refusal, or it was never written: nothing of it can still be running.
+UPDATE ranges SET destroy_attempted_at = NULL WHERE id = $1;
+
+-- name: CampaignOpensOf :many
+-- The openings recorded for person_id in Campaigns ids.
+SELECT assignment_id, position, prereqs FROM campaign_opens
+WHERE person_id = @person_id AND strpos(@ids, '//' || CAST(assignment_id AS text) || '//') > 0;
+
+-- name: RecordCampaignOpen :exec
+-- The Course at position of a Campaign opened to the person with the Courses before it passed on versions prereqs.
+INSERT INTO campaign_opens (person_id, assignment_id, position, prereqs) VALUES (@person_id, @assignment_id, @position, @prereqs)
+ON CONFLICT DO NOTHING;
+
+-- name: ListCampaignOpens :many
+-- Every opening recorded in every Campaign, for staff's roster and Class grid, which record none.
+SELECT person_id, assignment_id, position, prereqs FROM campaign_opens;
+
+-- name: AddCampaignReceipt :one
+-- Person person_id completed Campaign assignment_id, while it reaches them through their Class. No row when it does not,
+-- or the receipt is kept already. The Course versions go to AddCampaignReceiptCourse.
+INSERT INTO campaign_receipts (person_id, assignment_id, title)
+SELECT p.id, a.id, a.title FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id
+WHERE a.id = @assignment_id AND a.kind = 'campaign' AND p.id = @person_id
+ON CONFLICT (person_id, assignment_id) DO NOTHING RETURNING id;
+
+-- name: AddCampaignReceiptCourse :exec
+INSERT INTO campaign_receipt_courses (receipt_id, position, slug, course_id) VALUES ($1, $2, $3, $4);
+
+-- name: ListCampaignReceipts :many
+-- Every receipt kept, or one person's when person_id is given, a row for each Course of it in order.
+SELECT r.id, r.person_id, r.assignment_id, r.completed_at, rc.slug, rc.course_id, CAST(coalesce(c.version, 0) AS integer) AS version
+FROM campaign_receipts r JOIN campaign_receipt_courses rc ON rc.receipt_id = r.id LEFT JOIN courses c ON c.id = rc.course_id
+WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id)
+ORDER BY r.id, rc.position;
+
+-- name: ExportCampaignReceipts :many
+-- The Campaign receipts of a results export, by when each was kept, as ListCampaignReceipts gives them; a Course or
+-- version filter keeps the receipts that name it.
+SELECT r.id, r.person_id, r.assignment_id, r.completed_at, rc.slug, rc.course_id, CAST(coalesce(c.version, 0) AS integer) AS version
+FROM campaign_receipts r JOIN campaign_receipt_courses rc ON rc.receipt_id = r.id LEFT JOIN courses c ON c.id = rc.course_id
+WHERE (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id))
+    AND EXISTS (SELECT 1 FROM campaign_receipt_courses x WHERE x.receipt_id = r.id
+        AND (CAST(sqlc.narg(course_id) AS bigint) IS NULL OR x.course_id = sqlc.narg(course_id))
+        AND (CAST(sqlc.narg(slug) AS text) IS NULL OR x.slug = sqlc.narg(slug)))
+    AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR r.completed_at >= sqlc.narg(since))
+    AND (CAST(sqlc.narg(until) AS timestamptz) IS NULL OR r.completed_at < sqlc.narg(until))
+ORDER BY r.id, rc.position;
+
+-- name: ClassMemberIDs :many
+SELECT id FROM people WHERE class_id = $1 AND NOT deleting ORDER BY id;
+
+
+-- Deliveries and generated AUs in progress with the grants their person had, for endLostDeliveries in grants.go.
+-- name: LiveGrants :many
+SELECT l.id, r.person_id, p.is_admin, p.is_instructor, p.disabled, p.class_revision, CAST(EXISTS (SELECT 1 FROM lms WHERE lms.id = p.lms_id AND lms.enabled) AS boolean) AS lms_on, c.slug, c.style, c.status, d.grants AS delivery_grants, CAST(d.launch_id IS NOT NULL AND d.ended_at IS NULL AS boolean) AS delivered, s.grants
+FROM launches l JOIN registrations r ON r.id = l.registration_id JOIN courses c ON c.id = r.course_id JOIN people p ON p.id = r.person_id
+LEFT JOIN deliveries d ON d.launch_id = l.id LEFT JOIN au_sessions s ON s.launch_id = l.id
+WHERE l.state = 'active' AND (d.launch_id IS NOT NULL AND d.ended_at IS NULL OR s.grants <> '[]');
+
+-- name: LiveReach :many
+-- The Assignments that reach the people of LiveGrants, and whether an Instructor ended their Exam through each.
+WITH live AS (
+    SELECT r.person_id FROM launches l JOIN registrations r ON r.id = l.registration_id
+    LEFT JOIN deliveries d ON d.launch_id = l.id LEFT JOIN au_sessions s ON s.launch_id = l.id
+    WHERE l.state = 'active' AND (d.launch_id IS NOT NULL AND d.ended_at IS NULL OR s.grants <> '[]')
+), reach AS (
+    SELECT ap.person_id, ap.assignment_id FROM assignment_people ap WHERE ap.person_id IN (SELECT person_id FROM live)
+    UNION
+    SELECT p.id, ac.assignment_id FROM people p JOIN assignment_classes ac ON ac.class_id = p.class_id WHERE p.id IN (SELECT person_id FROM live)
+)
+SELECT x.person_id, a.id, a.kind, a.slug, a.opens_on, a.closes_on, CAST(e.ended_at IS NOT NULL AS boolean) AS ended
+FROM reach x JOIN assignments a ON a.id = x.assignment_id LEFT JOIN exam_takes e ON e.assignment_id = a.id AND e.person_id = x.person_id;
+
+-- name: DropGrants :exec
+UPDATE au_sessions SET grants = '[]' WHERE launch_id = $1;
+
+-- name: AddJob :exec
+-- Asks for a job now, again when it is there: from its first attempt, and work under way does not end the new ask.
+INSERT INTO jobs (kind, target, run_at) VALUES ($1, $2, @now)
+ON CONFLICT (kind, target) DO UPDATE SET asked = jobs.asked + 1, run_at = EXCLUDED.run_at, attempts = 0, error = '';
+
+-- name: DueJobs :many
+SELECT * FROM jobs WHERE run_at <= @now ORDER BY run_at, target;
+
+-- name: NextJob :one
+-- When the next job is due that is not due by now.
+SELECT run_at FROM jobs WHERE run_at > @now ORDER BY run_at LIMIT 1;
+
+-- name: ListJobs :many
+SELECT * FROM jobs ORDER BY run_at, target;
+
+-- name: EndJob :execrows
+DELETE FROM jobs WHERE kind = $1 AND target = $2 AND asked = $3;
+
+-- name: PutOffJob :exec
+UPDATE jobs SET run_at = @run_at, attempts = @attempts, error = @error WHERE kind = @kind AND target = @target AND asked = @asked;
+
+-- name: CountUngraded :one
+-- Ungraded Attempts, those of them without a grade job, which was given up, the oldest, and those given back after @back_after.
+SELECT count(*) AS waiting, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'grade' AND target = attempts.id)) AS failed,
+    CAST(min(created_at) AS timestamptz) AS oldest,
+    (SELECT count(*) FROM attempts b WHERE b.given_back AND b.graded_at > CAST(@back_after AS timestamptz)) AS back
+FROM attempts WHERE graded_at IS NULL;
+
+-- name: LateExamSubmits :many
+-- The Exam Submits that wait since before @before, or with note.
+SELECT p.email, a.course, a.unit FROM attempts a JOIN people p ON p.id = a.person_id
+WHERE a.graded_at IS NULL AND a.assignment_id IS NOT NULL AND (a.note = @note OR a.created_at < @before)
+ORDER BY a.id LIMIT 10;
+
+-- name: ListUngraded :many
+-- Ungraded Attempts whose grade job was given up.
+SELECT id FROM attempts WHERE graded_at IS NULL AND NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'grade' AND target = attempts.id)
+ORDER BY id LIMIT $1;
+
+-- name: LastStored :one
+SELECT CAST((SELECT stored_at FROM cmi5_statements ORDER BY stored_at DESC LIMIT 1) AS timestamptz) AS at;
+
+-- name: ListProjects :many
+-- Every project, or one when project_id is not 0, with its newest revision and its newest and live releases, for the list.
+SELECT p.*, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.email, '') AS text) AS saved_by, r.created_at AS saved_at, CAST(coalesce(r.by_key, false) AS boolean) AS saved_by_key,
+    CAST(coalesce(l.id, 0) AS bigint) AS release_id, CAST(CASE WHEN l.state = 'published' AND EXISTS (SELECT 1 FROM courses c WHERE c.id = l.course_id AND c.status = 'retired'
+        UNION ALL SELECT 1 FROM blueprints b WHERE b.id = l.blueprint_id AND b.status = 'retired') THEN 'retired' ELSE coalesce(l.state, '') END AS text) AS state, CAST(coalesce(l.number, 0) AS integer) AS number,
+    CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
+    CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
+        WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
+FROM projects p
+LEFT JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)
+LEFT JOIN releases l ON l.project_id = p.id AND l.id = (SELECT max(x.id) FROM releases x WHERE x.project_id = p.id)
+WHERE CAST(@project_id AS bigint) = 0 OR p.id = @project_id
+ORDER BY p.kind, p.slug;
+
+-- name: GetProject :one
+SELECT * FROM projects WHERE id = $1;
+
+-- name: ProjectNamed :one
+SELECT * FROM projects WHERE kind = $1 AND slug = $2;
+
+-- name: AddProject :one
+INSERT INTO projects (kind, slug) VALUES ($1, $2) RETURNING *;
+
+-- name: DeleteProject :exec
+DELETE FROM projects WHERE id = $1;
+
+-- name: LinkProject :exec
+UPDATE projects SET source_id = $2 WHERE id = $1;
+
+-- name: UnlinkProjects :exec
+UPDATE projects SET source_id = NULL WHERE source_id = $1;
+
+-- name: SaveProjectFile :execrows
+INSERT INTO project_files (project_id, sha256, size, data) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING;
+
+-- name: GrowProject :exec
+UPDATE projects SET bytes = bytes + @more WHERE id = @id;
+
+-- name: CountProject :one
+-- Counts anew what a project takes, as save in internal/catalog/forge.go adds it up.
+UPDATE projects SET bytes = coalesce((SELECT sum(f.size) FROM project_files f WHERE f.project_id = projects.id), 0)
+    + coalesce((SELECT sum(200 + octet_length(r.note) + octet_length(r.left_out)) FROM revisions r WHERE r.project_id = projects.id), 0)
+    + coalesce((SELECT sum(200 + 2 * octet_length(f.path)) FROM revision_files f JOIN revisions r ON r.id = f.revision_id WHERE r.project_id = projects.id), 0)
+WHERE projects.id = $1 RETURNING bytes;
+
+-- name: ForgeUse :one
+-- What the Forge keeps, in bytes: a row for each project, release and archive, and none of what is in them.
+SELECT CAST(coalesce((SELECT sum(bytes) FROM projects), 0) + coalesce((SELECT sum(bytes) FROM releases), 0)
+    + coalesce((SELECT sum(length(archive)) FROM dependency_archives), 0) AS bigint) AS used;
+
+-- name: LargestProject :one
+SELECT kind, slug, bytes FROM projects ORDER BY bytes DESC, id LIMIT 1;
+
+-- name: RevisionMakers :many
+-- Who saved each revision of a project, and who had linked the repository it came from, oldest first.
+SELECT number, person, email, linked_by, linked_email, commit_emails FROM revisions WHERE project_id = $1 ORDER BY number;
+
+-- name: Holders :many
+-- The first and the last revision of each maker of a project that hold a file's content, wherever in the tree, as Contributors looks for it.
+SELECT r.person, r.email, r.linked_by, r.linked_email, f.sha256, CAST(min(r.number) AS integer) AS first, CAST(max(r.number) AS integer) AS last
+FROM revision_files f JOIN revisions r ON r.id = f.revision_id WHERE r.project_id = $1 GROUP BY r.person, r.email, r.linked_by, r.linked_email, f.sha256;
+
+-- name: DropRevisions :exec
+-- The revisions of a project with the numbers given (an In list).
+DELETE FROM revisions WHERE project_id = @project_id AND strpos(@numbers, '//' || CAST(number AS text) || '//') > 0;
+
+-- name: DropLooseFiles :exec
+-- The files of a project that no revision of it holds.
+DELETE FROM project_files WHERE project_files.project_id = @project_id AND project_files.sha256 IN (
+    SELECT p.sha256 FROM project_files p WHERE p.project_id = @project_id
+    EXCEPT SELECT f.sha256 FROM revision_files f JOIN revisions r ON r.id = f.revision_id WHERE r.project_id = @project_id);
+
+-- name: RevisionContent :many
+-- Every file of a revision.
+SELECT f.path, p.data FROM revision_files f JOIN revisions r ON r.id = f.revision_id
+JOIN project_files p ON p.project_id = r.project_id AND p.sha256 = f.sha256 WHERE f.revision_id = $1 ORDER BY f.path;
+
+-- name: RevisionTree :many
+SELECT f.path, f.sha256, p.size FROM revision_files f JOIN revisions r ON r.id = f.revision_id
+JOIN project_files p ON p.project_id = r.project_id AND p.sha256 = f.sha256 WHERE f.revision_id = $1 ORDER BY f.path;
+
+-- name: ProjectFile :one
+SELECT data FROM project_files WHERE project_id = $1 AND sha256 = $2;
+
+-- name: FileVersions :many
+-- The digest of the file at path in each revision of a project that has it.
+SELECT r.number, f.sha256 FROM revision_files f JOIN revisions r ON r.id = f.revision_id WHERE r.project_id = $1 AND f.path = $2;
+
+-- name: ProjectFilesIn :many
+-- The files of a project with the digests given (an In list).
+SELECT sha256, data FROM project_files WHERE project_id = @project_id AND strpos(@digests, '//' || sha256 || '//') > 0;
+
+-- name: AddRevisionFile :exec
+INSERT INTO revision_files (revision_id, path, sha256) VALUES ($1, $2, $3);
+
+-- name: AddRevision :one
+INSERT INTO revisions (project_id, number, person, email, note, commit_id, commit_emails, left_out, title, by_key, linked_by, linked_email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
+
+-- name: LastRevision :one
+SELECT * FROM revisions WHERE project_id = $1 ORDER BY number DESC LIMIT 1;
+
+-- name: FirstRevision :one
+SELECT * FROM revisions WHERE project_id = $1 ORDER BY number LIMIT 1;
+
+-- name: GetRevision :one
+SELECT * FROM revisions WHERE project_id = $1 AND number = $2;
+
+-- name: LiveDesigns :many
+SELECT id FROM blueprints WHERE status = 'approved' ORDER BY id;
+
+-- name: ListRevisions :many
+-- A page of a project's revisions, newest first, older than number below (0: from the newest).
+SELECT r.id, r.number, r.email, r.by_key, r.note, r.commit_id, r.created_at,
+    CAST(coalesce((SELECT max(b.number) FROM revisions b WHERE b.project_id = r.project_id AND b.number < r.number), 0) AS integer) AS before
+FROM revisions r
+WHERE r.project_id = @project_id AND (@below = 0 OR r.number < @below) ORDER BY r.number DESC LIMIT 50;
+
+-- name: Contributors :many
+-- Who made what a release of revision number holds: who saved any revision since the last release that went live
+-- (published, 0 for none), and who saved, whenever it was, a file it holds that the live one does not. Of a revision pulled
+-- from a repository, so is whoever had linked that, also once it is unlinked; and who holds the link now.
+WITH made AS (
+    SELECT r.person, r.email, r.linked_by, r.linked_email FROM revisions r JOIN revisions n ON n.project_id = r.project_id AND n.number = @number
+    WHERE r.project_id = @project_id AND r.number <= @number AND (r.number > @published OR EXISTS (
+        SELECT 1 FROM revision_files f JOIN revision_files h ON h.revision_id = n.id AND h.sha256 = f.sha256
+        WHERE f.revision_id = r.id AND NOT EXISTS (
+            SELECT 1 FROM revisions l JOIN revision_files o ON o.revision_id = l.id
+            WHERE l.project_id = @project_id AND l.number = @published AND o.sha256 = f.sha256))))
+SELECT person, email FROM made
+UNION SELECT linked_by, linked_email FROM made WHERE linked_by <> 0
+UNION SELECT s.linked_by, s.created_by FROM sources s JOIN projects p ON p.source_id = s.id WHERE p.id = @project_id;
+
+-- name: CommitEmails :many
+-- Who the commits pulled since the last release that went live say they are by, a commit's emails in a row.
+SELECT DISTINCT commit_emails FROM revisions WHERE project_id = @project_id AND number <= @number AND number > @published AND commit_emails <> '';
+
+-- name: AddRelease :one
+INSERT INTO releases (project_id, revision, course_id, blueprint_id, number, digest, person, email, bytes)
+VALUES (@project_id, @revision, sqlc.narg(course_id), sqlc.narg(blueprint_id), @number, @digest, @person, @email, @bytes) RETURNING *;
+
+-- name: GetRelease :one
+SELECT * FROM releases WHERE id = $1;
+
+-- name: ListReleases :many
+SELECT sqlc.embed(r), CAST(coalesce(c.status, b.status, '') AS text) AS status FROM releases r LEFT JOIN courses c ON c.id = r.course_id
+LEFT JOIN blueprints b ON b.id = r.blueprint_id WHERE r.project_id = $1 ORDER BY r.id DESC;
+
+-- name: OpenRelease :one
+SELECT * FROM releases WHERE project_id = $1 AND state IN ('testing', 'review', 'approved');
+
+-- name: LastPublished :one
+-- The project's newest release that went live.
+SELECT * FROM releases WHERE project_id = $1 AND published_at IS NOT NULL ORDER BY id DESC LIMIT 1;
+
+-- name: ReleaseState :execrows
+-- Only from the state the caller read.
+UPDATE releases SET state = @state, reason = @reason, problem = '' WHERE id = @id AND state = @was;
+
+-- name: SubmitRelease :execrows
+-- Whoever sends it to review speaks for it, so they count as one who made it.
+UPDATE releases SET state = 'review', note = $2, person = $3, email = $4 WHERE id = $1 AND state = 'testing';
+
+-- name: LetCode :exec
+UPDATE releases SET code_by = $2, code_at = $3, code_affects = $4 WHERE id = $1;
+
+-- name: ApproveRelease :execrows
+UPDATE releases SET state = 'approved', approver = $2, approver_email = $3, rank = $4, reason = $5, problem = '' WHERE id = $1 AND state = 'review';
+
+-- name: ReleaseProblem :exec
+UPDATE releases SET problem = @problem, tries = @tries, try_at = @try_at WHERE id = @id AND state = 'approved';
+
+-- name: PublishRelease :execrows
+UPDATE releases SET state = 'published', problem = '', published_at = now() WHERE id = $1 AND state = 'approved';
+
+-- name: WaitingReleases :many
+-- The approved releases that are not live and due for another try.
+SELECT id FROM releases WHERE state = 'approved' AND (try_at IS NULL OR try_at <= @now) ORDER BY id;
+
+-- name: DropCourse :exec
+UPDATE courses SET status = 'replaced' WHERE id = $1 AND status = 'candidate';
+
+-- name: DropBlueprint :exec
+UPDATE blueprints SET status = 'replaced' WHERE id = $1 AND status = 'candidate';
+
+-- name: ListApprovers :many
+SELECT id, email, is_admin FROM people WHERE (is_admin OR is_author) AND NOT disabled AND NOT deleting ORDER BY id;
+
+-- name: ReleaseOfVersion :one
+-- The published release that Course or design version id is, and whether it is the newest one of its project that was.
+SELECT sqlc.embed(r), CAST(NOT EXISTS (SELECT 1 FROM releases x WHERE x.project_id = r.project_id AND x.published_at IS NOT NULL AND x.id > r.id) AS boolean) AS newest
+FROM releases r WHERE r.published_at IS NOT NULL AND CASE WHEN CAST(@course AS boolean) THEN r.course_id ELSE r.blueprint_id END = CAST(@id AS bigint);
+
+-- name: BringBackCourse :execrows
+UPDATE courses SET status = 'approved' WHERE id = $1 AND status = 'retired';
+
+-- name: BringBackBlueprint :execrows
+UPDATE blueprints SET status = 'approved' WHERE id = $1 AND status = 'retired';
+
+-- name: OpenArchivedBoards :exec
+-- The boards that a Retire froze go on with the release that is back; those of Assignments that moved on stay as they were.
+DELETE FROM board_archives WHERE board_archives.course_id = $1 AND assignment_id IN (SELECT a.id FROM assignments a WHERE a.course_id = $1);
+
+-- name: ReplaceLiveCourse :exec
+-- The live release makes room for a newer one. An Assignment that names it still gives it, unlike one that was retired.
+UPDATE courses SET status = 'replaced' WHERE slug = $1 AND status = 'approved';
+
+-- name: ProjectUses :many
+-- What still uses the releases of project id, a line for each.
+SELECT CAST('the Assignment of ' || c.title AS text) AS use FROM assignments a JOIN releases l ON l.course_id = a.course_id JOIN courses c ON c.id = a.course_id WHERE l.project_id = @id
+UNION SELECT CAST('the Campaign ' || a.title AS text) FROM campaign_courses cc JOIN releases l ON l.course_id = cc.course_id JOIN assignments a ON a.id = cc.assignment_id WHERE l.project_id = @id
+UNION SELECT CAST('the work of ' || p.email AS text) FROM course_people s JOIN releases l ON l.course_id = s.course_id JOIN people p ON p.id = s.person_id WHERE l.project_id = @id
+UNION SELECT CAST('the work of ' || p.email AS text) FROM attempts s JOIN releases l ON l.course_id = s.course_id JOIN people p ON p.id = s.person_id WHERE l.project_id = @id
+UNION SELECT CAST('the work of ' || p.email AS text) FROM registrations s JOIN releases l ON l.course_id = s.course_id JOIN people p ON p.id = s.person_id WHERE l.project_id = @id
+UNION SELECT CAST('release ' || c.version || ' of ' || c.title AS text) FROM course_designs d JOIN releases l ON l.blueprint_id = d.blueprint_id JOIN courses c ON c.id = d.course_id WHERE l.project_id = @id
+UNION SELECT CAST('a Range of ' || p.email AS text) FROM ranges r JOIN releases l ON l.blueprint_id = r.blueprint_id JOIN people p ON p.id = r.person_id WHERE l.project_id = @id
+UNION SELECT CAST('an Assignment of the design' AS text) FROM assignments a JOIN projects p ON p.slug = a.slug WHERE a.kind = 'blueprint' AND p.kind = 'design' AND p.id = @id
+UNION SELECT CAST('the work of ' || x.email AS text) FROM course_launches s JOIN projects p ON p.slug = s.course JOIN people x ON x.id = s.person_id WHERE p.kind = 'course' AND p.id = @id
+UNION SELECT CAST('the work of ' || x.email AS text) FROM unit_passes s JOIN projects p ON p.slug = s.course JOIN people x ON x.id = s.person_id WHERE p.kind = 'course' AND p.id = @id
+UNION SELECT CAST('the record reader ' || s.name AS text) FROM lrs_readers s JOIN projects p ON p.slug = s.slug WHERE p.kind = 'course' AND p.id = @id
+ORDER BY use;
+
+-- name: ProjectLive :one
+-- The number of the project's live release, 0 for none.
+SELECT CAST(coalesce(max(l.number), 0) AS integer) AS live FROM releases l LEFT JOIN courses c ON c.id = l.course_id LEFT JOIN blueprints b ON b.id = l.blueprint_id
+WHERE l.project_id = $1 AND (c.status = 'approved' OR b.status = 'approved');
+
+-- name: ForgetCourseSettings :exec
+-- What is kept by a project's name goes with it, so a later one of that name starts new.
+DELETE FROM course_settings WHERE slug IN (SELECT slug FROM projects WHERE id = $1 AND kind = 'course');
+
+-- name: ForgetBlueprintSettings :exec
+DELETE FROM blueprint_settings WHERE slug IN (SELECT slug FROM projects WHERE id = $1 AND kind = 'design');
+
+-- name: ForgetBlueprintLaunches :exec
+DELETE FROM blueprint_launches WHERE slug IN (SELECT slug FROM projects WHERE id = $1 AND kind = 'design');
+
+-- name: DeleteProjectCourses :exec
+DELETE FROM courses WHERE id IN (SELECT course_id FROM releases WHERE project_id = $1);
+
+-- name: DeleteProjectBlueprints :exec
+DELETE FROM blueprints WHERE id IN (SELECT blueprint_id FROM releases WHERE project_id = $1);
+
+-- name: ListSources :many
+SELECT * FROM sources ORDER BY url, ref;
+
+-- name: GetSource :one
+SELECT * FROM sources WHERE id = $1;
+
+-- name: AddSource :one
+INSERT INTO sources (url, ref, private, username, credential, host_key, linked_by, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *;
+
+-- name: DeleteSource :exec
+DELETE FROM sources WHERE id = $1;
+
+-- name: SourcePulled :exec
+UPDATE sources SET commit_id = $2, commit_author = $3, commit_message = $4, pulled_at = now(), problem = '' WHERE id = $1;
+
+-- name: SourceProblem :exec
+UPDATE sources SET problem = $2 WHERE id = $1;
+
+-- name: AddTestRun :one
+INSERT INTO test_runs (release_id, unit, range_id, person, email, workstation) VALUES ($1, $2, 0, $3, $4, $5) RETURNING *;
+
+-- name: TestRunRange :exec
+UPDATE test_runs SET range_id = $2 WHERE id = $1;
+
+-- name: GetTestRun :one
+SELECT * FROM test_runs WHERE id = $1;
+
+-- name: ListTestRuns :many
+-- The test runs of a release, the newest of each Range Unit, or of the Range design (''), first. gone: its Range did not
+-- deploy or is no longer there.
+SELECT sqlc.embed(t), CAST(NOT EXISTS (SELECT 1 FROM ranges r WHERE r.id = t.range_id AND r.state NOT IN ('failed', 'destroying')) AS boolean) AS gone, g.look_until,
+    CAST(coalesce(g.number, 0) AS integer) AS range_number
+FROM test_runs t LEFT JOIN ranges g ON g.id = t.range_id AND g.state <> 'destroying' WHERE t.release_id = $1 ORDER BY t.unit, t.id DESC;
+
+-- name: DesignTests :many
+-- The test run of each Range design release that an approval counts: the newest that finished, else the newest.
+SELECT CAST(r.blueprint_id AS bigint) AS blueprint, sqlc.embed(t) FROM test_runs t JOIN releases r ON r.id = t.release_id
+WHERE r.blueprint_id IS NOT NULL AND t.id = coalesce((SELECT max(x.id) FROM test_runs x WHERE x.release_id = r.id AND x.state IN ('passed', 'failed')),
+    (SELECT max(x.id) FROM test_runs x WHERE x.release_id = r.id));
+
+-- name: MoveTestRun :execrows
+UPDATE test_runs SET state = @state, answers = @answers, untouched = @untouched, solved = @solved WHERE id = @id AND state = @was;
+
+-- name: AddKey :one
+INSERT INTO api_keys (person_id, name, hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING *;
+
+-- name: ListKeys :many
+SELECT * FROM api_keys WHERE person_id = $1 ORDER BY id;
+
+-- name: DeleteKey :execrows
+DELETE FROM api_keys WHERE id = $1 AND person_id = $2;
+
+-- name: DeletePersonKeys :exec
+DELETE FROM api_keys WHERE person_id = $1;
+
+-- name: PersonOfKey :one
+-- Who holds this key, while it and they are good.
+SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
+WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting;
+
+-- name: KeyUsed :exec
+UPDATE api_keys SET used_at = $2 WHERE id = $1;
+
+-- name: DeleteEveryKey :exec
+DELETE FROM api_keys;
+
+-- name: ListLMS :many
+SELECT lms.*, (SELECT count(*) FROM people p WHERE p.lms_id = lms.id) AS people,
+    (SELECT count(*) FROM ranges r JOIN people p ON p.id = r.person_id WHERE p.lms_id = lms.id) AS ranges
+FROM lms ORDER BY name;
+
+-- name: GetLMS :one
+SELECT * FROM lms WHERE id = $1;
+
+-- name: AddLMS :one
+INSERT INTO lms (name, fetch_url, endpoint, private, enabled, max_people, max_ranges) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;
+
+-- name: SetLMS :execrows
+UPDATE lms SET name = $2, fetch_url = $3, endpoint = $4, private = $5, enabled = $6, max_people = $7, max_ranges = $8 WHERE id = $1;
+
+-- name: DeleteLMS :execrows
+DELETE FROM lms WHERE lms.id = $1 AND NOT EXISTS (SELECT 1 FROM people p WHERE p.lms_id = $1);
+
+-- name: LMSPerson :one
+SELECT * FROM people WHERE lms_id = @lms_id AND lms_home = @home AND lms_name = @name;
+
+-- name: AddLMSPerson :one
+INSERT INTO people (email, password_hash, lms_id, lms_home, lms_name) VALUES (@email, '', @lms_id, @home, @name) RETURNING *;
+
+-- name: LMSUse :one
+-- How many accounts an LMS has here, and how many Ranges they hold.
+SELECT (SELECT count(*) FROM people p WHERE p.lms_id = @id) AS people,
+    (SELECT count(*) FROM ranges r JOIN people p ON p.id = r.person_id WHERE p.lms_id = @id) AS ranges;
+
+-- name: LMSCourses :many
+-- The Courses an account of another LMS was launched into, while that LMS may.
+SELECT cp.slug FROM course_people cp JOIN people p ON p.id = cp.person_id JOIN lms ON lms.id = p.lms_id WHERE p.id = $1 AND lms.enabled;
+
+-- name: AddLogin :exec
+INSERT INTO sessions (token_hash, person_id, expires_at) VALUES ($1, $2, $3);
+
+-- name: CourseByKey :one
+SELECT c.* FROM courses c JOIN course_packages p ON p.course_id = c.id WHERE p.activity_key = $1;
+
+-- name: AddLMSSession :one
+INSERT INTO lms_sessions (lms_id, person_id, course_id, slug, unit, au, login, fetch_hash, endpoint, token, actor, registration, activity, template,
+    mode, mastery, return_url, started_at, seen_at)
+VALUES (@lms_id, @person_id, @course_id, @slug, @unit, @au, @login, @fetch_hash, @endpoint, @token, @actor, @registration, @activity, @template,
+    @mode, @mastery, @return_url, @now, @now) RETURNING *;
+
+-- name: GetLMSSession :one
+SELECT * FROM lms_sessions WHERE id = $1;
+
+-- name: LMSSessionOf :one
+-- The launch a login came from.
+SELECT s.* FROM lms_sessions s JOIN sessions l ON l.token_hash = s.login WHERE s.login = @login;
+
+-- name: LMSSessionByFetch :one
+SELECT * FROM lms_sessions WHERE fetch_hash = $1;
+
+-- name: PersonLMSSessions :many
+-- A person's launches of a Range Unit, the last first.
+SELECT * FROM lms_sessions WHERE person_id = $1 AND slug = $2 AND unit = $3 ORDER BY id DESC;
+
+-- name: SeenLMSSession :exec
+UPDATE lms_sessions SET seen_at = $2 WHERE id = $1;
+
+-- name: EndingLMSSession :exec
+UPDATE lms_sessions SET ending = true WHERE id = $1;
+
+-- name: EndLMSSession :exec
+UPDATE lms_sessions SET ended_at = @at WHERE id = @id;
+
+-- name: GradeLMSSession :exec
+UPDATE lms_sessions SET graded = true, passed = $2, points = $3, total = $4 WHERE id = $1;
+
+-- name: TellLMSSession :exec
+UPDATE lms_sessions SET passed = $2, points = $3, total = $4 WHERE id = $1;
+
+-- name: PutLMSResult :exec
+INSERT INTO lms_results (person_id, registration, slug, unit, passed, points, total) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: TakeLMSResult :one
+DELETE FROM lms_results WHERE person_id = @person_id AND registration = @registration AND slug = @slug AND unit = @unit AND (passed OR CAST(@failed AS boolean))
+RETURNING *;
+
+-- name: LMSTold :one
+-- Whether a launch of the registration says verb of the unit, sent or about to be.
+SELECT EXISTS (SELECT 1 FROM lms_statements t JOIN lms_sessions s ON s.id = t.session_id
+    WHERE s.person_id = @person_id AND s.registration = @registration AND s.slug = @slug AND s.unit = @unit AND t.verb = @verb);
+
+-- name: ClearLMSToken :exec
+-- The token goes once the launch has ended and all is sent.
+UPDATE lms_sessions SET token = @empty WHERE lms_sessions.id = @id AND ended_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM lms_statements t WHERE t.session_id = lms_sessions.id AND t.sent_at IS NULL);
+
+-- name: LMSProblem :exec
+UPDATE lms_sessions SET problem = $2, stopped = $3 WHERE id = $1 AND NOT stopped;
+
+-- name: ResumeLMSSession :exec
+UPDATE lms_sessions SET stopped = false WHERE id = $1;
+
+-- name: UngradedSubmit :one
+SELECT EXISTS (SELECT 1 FROM attempts WHERE person_id = $1 AND course = $2 AND unit = $3 AND graded_at IS NULL);
+
+-- name: LMSSessionsToEnd :many
+-- Those asked to end, unseen since @idle, or since @login when they have a Range, or whose Range is gone after a graded
+-- Submit; none with a Submit still ungraded.
+SELECT s.* FROM lms_sessions s WHERE s.ended_at IS NULL
+    AND (s.ending
+        OR s.seen_at < @login
+        OR (s.seen_at < @idle AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit AND r.state <> 'failed'))
+        OR (s.graded AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit)))
+    AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.person_id = s.person_id AND a.course = s.slug AND a.unit = s.unit AND a.graded_at IS NULL);
+
+-- name: AddLMSStatement :exec
+INSERT INTO lms_statements (id, session_id, seq, verb, body, at) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: LMSStatements :many
+SELECT * FROM lms_statements WHERE session_id = $1 ORDER BY seq;
+
+-- name: NextLMSStatement :one
+SELECT t.* FROM lms_statements t JOIN lms_sessions s ON s.id = t.session_id WHERE s.id = $1 AND NOT s.stopped AND t.sent_at IS NULL ORDER BY t.seq LIMIT 1;
+
+-- name: DropLMSStatements :exec
+-- What a launch has not sent, but for one.
+DELETE FROM lms_statements WHERE session_id = @session_id AND sent_at IS NULL AND id <> @but;
+
+-- name: CarryLMSStatement :exec
+-- A later launch sends the statement before its own.
+UPDATE lms_statements SET session_id = @session_id, seq = 0 WHERE id = @id;
+
+-- name: LMSStatementSent :exec
+UPDATE lms_statements SET sent_at = @at WHERE id = @id;
+
+-- name: LMSStatementUnsure :exec
+UPDATE lms_statements SET unsure = $2 WHERE id = $1;
+
+-- name: UnsentLMSSessions :many
+-- The launches of an LMS with something left to send.
+SELECT DISTINCT s.id FROM lms_sessions s JOIN lms_statements t ON t.session_id = s.id WHERE s.lms_id = $1 AND NOT s.stopped AND t.sent_at IS NULL;
+
+-- name: ListLMSSessions :many
+SELECT s.id, s.person_id, s.unit, s.mode, s.started_at, s.ended_at, s.ending, s.graded, s.passed, s.points, s.total, s.problem, s.stopped,
+    lms.name AS lms, lms.enabled, p.lms_name, c.title, c.version,
+    (SELECT count(*) FROM lms_statements t WHERE t.session_id = s.id AND t.sent_at IS NULL) AS unsent
+FROM lms_sessions s JOIN lms ON lms.id = s.lms_id JOIN people p ON p.id = s.person_id JOIN courses c ON c.id = s.course_id
+WHERE s.lms_id = @lms_id AND s.id < @before ORDER BY s.id DESC LIMIT 50;
+
+-- name: SetStarted :exec
+-- The person goes on with release id, which the package they were launched from names.
+INSERT INTO course_people (person_id, slug, course_id) VALUES ($1, $2, $3)
+ON CONFLICT (person_id, slug) DO UPDATE SET course_id = EXCLUDED.course_id;

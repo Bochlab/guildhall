@@ -1,0 +1,14 @@
+# Guildhall sets these per Range as role_vars; a Trainee never sees them.
+# Each seeded flag: path, where to write it on this VM, and value, the Range's secret.
+guildhall_grader_flags: []
+# The grader account's credential in this Range: the public key Guildhall logs in with over SSH (Linux), and the
+# password it logs in with over WinRM (Windows). Empty: no account is made.
+guildhall_grader_key: ""
+guildhall_grader_password: ""
+# The log sources this VM's events Checks read (auditd, journal on Linux; sysmon, security, powershell on Windows):
+# the role switches each on. Empty: none.
+guildhall_grader_events: []
+# Sysmon, downloaded on the Ludus host and checked against this checksum. Microsoft's URL always serves
+# the newest release, so a new Sysmon fails the check until the pin is refreshed here (docs/development.md).
+guildhall_grader_sysmon_url: https://download.sysinternals.com/files/Sysmon.zip
+guildhall_grader_sysmon_sha256: 7f9a33d68973834b02f0b37409aaf46f1d0b69e5f2ea3b1b5006b48b9da8660c # Sysmon 15.31, zip of 2026-12-15

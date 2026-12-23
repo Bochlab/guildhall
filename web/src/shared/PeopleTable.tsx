@@ -1,0 +1,46 @@
+import type { ReactNode } from "react"
+import { Link } from "react-router"
+import type { Person } from "@/api/types"
+import { Avatar, Badge, nameOf, roleOf } from "@/components/ui"
+import { levelOf } from "@/lib/level"
+import { Cell, NoCell, Table } from "./Listing"
+
+/** Someone in a list: their picture, name and address. to: what a press anywhere in their row opens, which opens says to
+ * a screen reader. under: a line below the address. */
+export function Who({ email, avatar, name, to, id, opens, under, children }: { email: string; avatar?: string; name?: string; to?: string; id?: string; opens?: string; under?: ReactNode; children?: ReactNode }) {
+  const n = name || nameOf(email)
+  return (
+    <span className="flex items-center gap-2.5">
+      <Avatar email={email} avatar={avatar} size={30} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <b className="block">{to ? <Link id={id} to={to} className="opens hover:text-accent">{n}{opens && <span className="sr-only">{opens}</span>}</Link> : <span>{n}</span>}{children}</b>
+        <span className="block text-muted">{email}</span>
+        {under && <span className="block text-muted">{under}</span>}
+      </span>
+    </span>
+  )
+}
+
+/** People, one row each, to read. to: where a person's row leads, for who may change them. */
+export function PeopleTable({ people, me, className, role, status, to }: {
+  people: Person[]; me?: string; className: (p: Person) => string | undefined; role?: (p: Person) => ReactNode; status?: (p: Person) => ReactNode; to?: (p: Person) => string
+}) {
+  return (
+    <Table label="People" head={["Person", "Role", "Class", "Level", "Status"]}>
+      {people.map((p) => (
+        <tr key={p.id}>
+          <td><Who email={p.email} avatar={p.avatar} name={p.actor} to={to?.(p)}>{p.email === me && <span className="ml-1.5 font-normal text-muted">(you)</span>}</Who></td>
+          <Cell label="Role">{role?.(p) ?? (p.lms ? "From another LMS" : roleOf(p))}</Cell>
+          {className(p) ? <Cell label="Class">{className(p)}</Cell> : <NoCell />}
+          <Cell label="Level" className="whitespace-nowrap">{levelOf(p.xp)} <span className="text-muted">· {p.xp} XP</span></Cell>
+          <Cell label="Status">{status?.(p) ?? <StateOf p={p} />}</Cell>
+        </tr>
+      ))}
+    </Table>
+  )
+}
+
+/** Whether the person can sign in. */
+export const StateOf = ({ p, title }: { p: Person; title?: string }) => (
+  <Badge tone={p.disabled ? "bad" : p.invited ? "warn" : "ok"} title={title}>{p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : "Active"}</Badge>
+)

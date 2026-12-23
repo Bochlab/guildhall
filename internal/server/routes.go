@@ -1,0 +1,345 @@
+package server
+
+import (
+	"fmt"
+	"io/fs"
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/lrs"
+)
+
+// endpoint is one address of Guildhall: its pattern, who may use it, and what answers whoever was let in.
+type endpoint struct {
+	pattern string
+	who     *guard
+	do      asked
+}
+
+// asked is a handler of someone who was let in: the person asking, or nobody on an open route.
+type asked func(http.ResponseWriter, *http.Request, identity.Person)
+
+// guard is who may use a route.
+type guard struct {
+	open    bool // no login is asked for
+	may     func(identity.Person) bool
+	refusal string                                        // what anyone else is told
+	refused func(*Server, *http.Request, identity.Person) // what a refusal ends, if anything
+	within  time.Duration                                 // bounds the answer, the sign-in check included
+}
+
+var (
+	open   = &guard{open: true}
+	reader = &guard{open: true} // readRecords asks for a reader's own credential, which is no login
+
+	everyone   = &guard{may: func(identity.Person) bool { return true }}
+	instructor = &guard{may: staff, refusal: "only Admins and Instructors can do this"}
+	author     = &guard{may: catalog.Author, refusal: "only Authors and Admins work in the Forge"}
+	// previewer is an Author. The Previews of someone who is no Author any more end here, but not of one who works in
+	// another role for now.
+	previewer = &guard{may: catalog.Author, refusal: "only Authors and Admins can preview a Course",
+		refused: func(s *Server, r *http.Request, p identity.Person) {
+			if !s.mayAuthor(r, p.ID) {
+				s.previews.Forget(p.ID)
+			}
+		}}
+	// content is whoever works with Courses and Range designs as they are made: they read and download every release, and
+	// nobody's results.
+	content     = &guard{may: func(p identity.Person) bool { return staff(p) || catalog.Author(p) }, refusal: "only Authors, Instructors and Admins can do this"}
+	admin       = &guard{may: isAdmin, refusal: "only Admins can do this"}
+	adminInTime = &guard{may: isAdmin, refusal: admin.refusal, within: healthWithin}
+)
+
+func isAdmin(p identity.Person) bool { return p.IsAdmin }
+
+// sites are the five sites of the web app and who may enter each, by the guard its routes have: the menu shows a person
+// what the server lets them do.
+var sites = []struct {
+	name string
+	who  *guard
+}{{"learn", everyone}, {"arena", everyone}, {"teach", instructor}, {"forge", author}, {"admin", admin}}
+
+// sitesOf is where p may go. A login another LMS opened has its one Range Unit and no site.
+func sitesOf(p identity.Person) []string {
+	out := []string{}
+	for _, x := range sites {
+		if !p.LmsID.Valid && x.who.may(p) {
+			out = append(out, x.name)
+		}
+	}
+	return out
+}
+
+// routes is every route of Guildhall's own address, and the one place that says who may use each: a route without a guard
+// stops Guildhall at its start, and one without a row in rights_test.go fails that test. What a handler refuses beyond it
+// depends on whose thing it is asked for. The one exception is the publisher site (delivery.go): its /{label}/ routes
+// have an address of their own, know no login, and check a launch's one-use link and session.
+func (s *Server) routes(ui fs.FS) []endpoint {
+	all := []endpoint{
+		{"GET /api/audit", admin, s.auditEvents},
+		{"GET /api/live", open, public(s.live)},
+		{"GET /api/ready", open, public(s.ready)},
+		{"GET /api/health", adminInTime, s.health},
+		{"POST /api/health/{action}", admin, s.healthAction},
+		{"GET /api/setup", open, public(s.setupStatus)},
+		{"POST /api/setup", open, public(s.setup)},
+		{"POST /api/login", open, public(s.login)},
+		{"POST /api/logout", open, public(s.logout)},
+		{"POST /api/sessions/revoke", admin, s.revokeAll},
+		{"GET /api/oidc/login", open, public(s.ssoStart)},
+		{"GET /api/oidc/callback", open, public(s.ssoFinish)},
+		{"GET /api/me", everyone, s.me},
+		{"POST /api/view-as", everyone, sent(s.viewAs)},
+		{"GET /api/status", everyone, s.status},
+		{"GET /api/waiting", content, s.waiting},
+		{"GET /api/events", everyone, s.events},
+		{"GET /api/home", everyone, s.home},
+		{"POST /api/me/password", everyone, sent(s.changePassword)},
+		{"POST /api/me/ludus-key", instructor, s.ludusKey},
+		{"POST /api/invites", instructor, sent(s.invite)},
+		{"POST /api/invite/accept", open, public(s.acceptInvite)},
+		{"POST /api/reset/accept", open, public(s.resetPassword)},
+		{"GET /api/people", instructor, s.people},
+		{"POST /api/people/{id}", admin, onID(s.updatePerson)},
+		{"POST /api/people/{id}/ludus-user", admin, onID(s.linkLudusUser)},
+		{"POST /api/people/{id}/sso-link", admin, onID(s.ssoLink)},
+		{"POST /api/people/{id}/reset-link", admin, onID(s.resetLink)},
+		{"POST /api/people/{id}/delete-ludus-user", admin, onID(s.deleteLudusUser)},
+		{"POST /api/people/{id}/delete", admin, onID(s.deletePerson)},
+		{"GET /api/people/{id}/impact", admin, onID(s.personImpact)},
+		{"POST /api/records/exports", admin, s.startExport},
+		{"GET /api/records/exports/{id}", admin, s.exportPage},
+		{"GET /api/records/actors", admin, s.exportActors},
+		{"POST /api/people/{id}/class", admin, onID(s.moveToClass)},
+		{"GET /api/classes", instructor, shows(s.classErr, s.classes)},
+		{"POST /api/classes", admin, sent(s.createClass)},
+		{"POST /api/classes/{id}", admin, onID(s.renameClass)},
+		{"POST /api/classes/{id}/delete", admin, onID(s.deleteClass)},
+		{"GET /api/classes/{id}/progress", instructor, shows(s.classErr, s.classProgress)},
+		{"GET /api/ludus", admin, s.ludusLink},
+		{"POST /api/ludus", admin, sent(s.connectLudus)},
+		{"POST /api/ludus/look", admin, sent(s.lookAtLudus)},
+		{"POST /api/ludus/trust", admin, sent(s.trustCertificate)},
+		{"POST /api/ludus/endpoint", admin, s.setLudusEndpoint},
+		{"GET /api/me/keys", author, s.keys},
+		{"POST /api/me/keys", author, sent(s.createKey)},
+		{"POST /api/me/keys/{id}/delete", everyone, s.deleteKey},
+		{"/mcp", author, s.mcp},
+		{"GET /api/forge", author, s.forge},
+		{"GET /api/forge/instructions", author, s.forgeInstructions},
+		{"GET /api/forge/templates", author, s.templates},
+		{"POST /api/forge/projects", author, sent(s.createProject)},
+		{"POST /api/forge/archives", author, s.importArchive},
+		{"GET /api/forge/projects/{id}", author, s.project},
+		{"GET /api/forge/projects/{id}/progress", author, s.projectProgress},
+		{"GET /api/forge/projects/{id}/revisions", author, s.revisions},
+		{"GET /api/forge/projects/{id}/files/{revision}/{path...}", author, s.projectFile},
+		{"GET /api/forge/projects/{id}/compare", author, s.compareProject},
+		{"POST /api/forge/projects/{id}/save", author, s.saveProject},
+		{"POST /api/forge/projects/{id}/restore", author, sent(s.restoreProject)},
+		{"POST /api/forge/projects/{id}/clear", author, sent(s.clearRevisions)},
+		{"POST /api/forge/projects/{id}/delete", author, s.deleteProject},
+		{"POST /api/forge/projects/{id}/preview", previewer, onLogin(s.startPreview)},
+		{"POST /api/forge/projects/{id}/release", author, sent(s.makeRelease)},
+		{"GET /api/forge/releases/{id}", author, s.release},
+		{"POST /api/forge/releases/{id}/test", author, sent(s.testRelease)},
+		{"POST /api/forge/tests/{id}/solved", author, sent(s.testSolved)},
+		{"POST /api/forge/ranges/{id}/destroy", author, s.destroyTestRange},
+		{"POST /api/forge/releases/{id}/review/{step}", author, s.reviewRelease},
+		{"POST /api/forge/sources", author, sent(s.linkSource)},
+		{"POST /api/forge/sources/{id}/pull", author, s.pullSource},
+		{"POST /api/forge/sources/{id}/unlink", author, s.unlinkSource},
+		{"GET /api/previews/{id}", previewer, onLogin(s.getPreview)},
+		{"POST /api/previews/{id}/end", previewer, onLogin(s.endPreview)},
+		{"GET /api/previews/{id}/files/{path...}", previewer, onLogin(s.previewFile)},
+		{"POST /api/previews/{id}/aus/{index}/launch", previewer, onLogin(s.launchPreviewAU)},
+		{"POST /api/previews/{id}/launches/{n}/{action}", previewer, onLogin(s.previewAU)},
+		{"GET /api/previews/{id}/launches/{n}/files/{path...}", previewer, onLogin(s.previewAUFile)},
+		{"GET /api/courses", content, shows(s.catalogErr, s.courses)},
+		{"POST /api/courses/{id}/retire", admin, s.retireCourse},
+		{"POST /api/courses/{id}/bring-back", admin, s.bringBack(true)},
+		{"POST /api/courses/{id}/move", instructor, sent(s.moveCourse)},
+		{"GET /api/courses/{id}/files", content, shows(s.catalogErr, s.courseFiles)},
+		{"GET /api/courses/{id}/files/{path...}", everyone, s.courseFile},
+		{"GET /api/courses/{id}/package", content, shows(s.catalogErr, s.coursePackage)},
+		{"GET /api/courses/{id}/reach", instructor, shows(s.catalogErr, s.courseReach)},
+		{"GET /api/courses/{id}/package/{which}", content, s.coursePackageFile},
+		{"POST /api/courses/{id}/visibility", admin, sent(s.setCourseVisibility)},
+		{"POST /api/courses/{id}/scoreboard", instructor, sent(s.setCourseScoreboard)},
+		{"GET /api/courses/{id}/trainees", instructor, shows(s.catalogErr, s.courseTrainees)},
+		{"GET /api/courses/{id}/trainees/{person}", instructor, s.traineeAttempts},
+		{"GET /api/courses/{id}/trainees/{person}/timeline", instructor, s.timeline},
+		{"GET /api/courses/{id}/report", instructor, shows(s.catalogErr, s.courseReport)},
+		{"GET /api/learn/courses", everyone, s.learnCourses},
+		{"GET /api/learn/courses/{slug}", everyone, s.learnCourse},
+		{"GET /api/learn/courses/{slug}/scoreboards", everyone, shows(s.catalogErr, s.scoreboards)},
+		{"POST /api/learn/courses/{slug}/units/{key}/launch", everyone, s.launchUnit},
+		{"POST /api/learn/courses/{slug}/aus/{index}/launch", everyone, sent(s.launchAU)},
+		{"GET /api/learn/courses/{slug}/outcomes", everyone, shows(s.catalogErr, s.auOutcomes)},
+		{"GET /api/learn/launches/{id}", everyone, s.launchStatus},
+		{"POST /api/learn/launches/{id}/start", everyone, s.startAU},
+		{"POST /api/learn/launches/{id}/responses", everyone, sent(s.respondAU)},
+		{"POST /api/learn/launches/{id}/state", everyone, sent(s.saveAU)},
+		{"POST /api/learn/launches/{id}/complete", everyone, shows(s.auErr, s.completeAU)},
+		{"POST /api/learn/launches/{id}/close", everyone, s.closeAU},
+		{"POST /api/learn/launches/{id}/submit", everyone, s.submitAU},
+		{"GET /api/learn/launches/{id}/files/{path...}", everyone, s.auFile},
+		{"GET /api/teach", instructor, shows(s.assignmentErr, s.teachHome)},
+		{"GET /api/assignments", instructor, shows(s.assignmentErr, s.assignments)},
+		{"GET /api/assignments/{id}", instructor, shows(s.assignmentErr, s.assignment)},
+		{"POST /api/assignments", instructor, sent(s.createAssignment)},
+		{"POST /api/assignments/{id}", instructor, sent(s.changeAssignment)},
+		{"POST /api/assignments/{id}/delete", instructor, s.removeAssignment},
+		{"POST /api/assignments/{id}/people/{person}/end", instructor, s.endExam},
+		{"GET /api/reviews", instructor, shows(s.reviewErr, s.reviews)},
+		{"GET /api/reviews/{id}/{person}", instructor, shows(s.reviewErr, s.review)},
+		{"POST /api/reviews/{id}/{person}", instructor, sent(s.signOff)},
+		{"GET /api/blueprints", content, shows(s.catalogErr, s.blueprints)},
+		{"GET /api/blueprints/{id}/banner", everyone, s.banner},
+		{"POST /api/me/avatar", everyone, sent(s.setAvatar)},
+		{"POST /api/me/theme", everyone, sent(s.setTheme)},
+		{"GET /api/designs", everyone, shows(s.catalogErr, s.designs)},
+		{"POST /api/blueprints/{id}/retire", instructor, s.retireBlueprint},
+		{"POST /api/blueprints/{id}/bring-back", instructor, s.bringBack(false)},
+		{"POST /api/blueprints/{id}/visibility", instructor, sent(s.setBlueprintVisibility)},
+		{"GET /api/dependencies", admin, shows(s.catalogErr, s.dependencies)},
+		{"GET /api/dependencies/{id}/files", admin, shows(s.catalogErr, s.dependencyFiles)},
+		{"POST /api/dependencies/{id}/install", admin, s.installDependency},
+		{"GET /api/settings", admin, shows(s.rangeErr, s.settings)},
+		{"POST /api/settings", admin, sent(s.setSettings)},
+		{"GET /api/settings/records", admin, s.recordStore},
+		{"POST /api/settings/records/readers", admin, sent(s.addReader)},
+		{"POST /api/settings/records/readers/{id}/delete", admin, s.removeReader},
+		{"POST /api/settings/records/copy", admin, sent(s.setCopy)},
+		{lrs.Base + "{resource...}", reader, public(s.readRecords)},
+		{"GET /api/courses/{id}/export", content, s.exportCourse},
+		{"POST /api/launched/look", open, public(s.lookAtLaunch)},
+		{"POST /api/launched", open, public(s.openLaunch)},
+		{"GET /api/launched", open, public(s.launchedView)},
+		{"POST /api/launched/leave", open, public(s.leaveLaunch)},
+		{"GET /api/lms", admin, shows(s.lmsErr, s.listLMS)},
+		{"POST /api/lms", admin, sent(s.saveLMS)},
+		{"POST /api/lms/{id}/delete", admin, s.deleteLMS},
+		{"GET /api/lms/{id}/launches", admin, shows(s.lmsErr, s.lmsLaunches)},
+		{"POST /api/lms/launches/{id}/send", admin, s.sendAgain},
+		{"POST /api/ranges", everyone, sent(s.launch)},
+		{"GET /api/ranges", everyone, shows(s.rangeErr, s.listRanges)},
+		{"GET /api/ranges/{id}", everyone, onRange(s.getRange)},
+		{"GET /api/ranges/{id}/log", everyone, onRange(s.rangeLog)},
+		{"POST /api/ranges/{id}/destroy", everyone, s.destroyRange},
+		{"POST /api/ranges/{id}/extend", everyone, onRange(s.extendRange)},
+		{"GET /api/ranges/{id}/topology", everyone, onRange(s.topology)},
+		{"POST /api/ranges/{id}/power", everyone, onRange(s.power)},
+		{"POST /api/ranges/{id}/reset", everyone, onRange(s.resetRange)},
+		{"GET /api/ranges/{id}/rdp", everyone, onRange(s.rdp)},
+		{"GET /api/ranges/{id}/wireguard", everyone, onRange(s.wireGuard)},
+		{"POST /api/ranges/{id}/console", everyone, onRange(s.console)},
+		{"GET /api/ranges/{id}/console/view", everyone, onRange(s.consoleView)},
+		{"GET /api/outside-ranges", everyone, shows(s.rangeErr, s.listOutside)},
+		{"/api/", open, func(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+			fail(w, http.StatusNotFound, "not found")
+		}},
+	}
+	if ui != nil {
+		all = append(all, endpoint{"/", open, public(site(ui, s.theme))})
+	}
+	return all
+}
+
+// register puts the routes on mux, each behind its guard.
+func (s *Server) register(mux *http.ServeMux, all []endpoint) error {
+	for _, rt := range all {
+		if rt.who == nil || !rt.who.open && rt.who.may == nil {
+			return fmt.Errorf("server: %s does not say who may use it", rt.pattern)
+		}
+		var h http.Handler = s.guarded(rt)
+		if rt.who.within > 0 {
+			h = http.TimeoutHandler(h, rt.who.within, healthLate)
+		}
+		if slices.Contains(watched, rt.pattern) {
+			h = tagged(h)
+		}
+		mux.Handle(rt.pattern, h)
+	}
+	return nil
+}
+
+// guarded lets in whom the route's guard says. Anyone else is told who may, and it goes to the audit.
+func (s *Server) guarded(rt endpoint) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if rt.who.open {
+			rt.do(w, r, identity.Person{})
+			return
+		}
+		p, ok := s.person(w, r)
+		if !ok {
+			return
+		}
+		if !rt.who.may(p) {
+			if rt.who.refused != nil {
+				rt.who.refused(s, r, p)
+			}
+			s.forbid(w, r, p, rt.who.refusal)
+			return
+		}
+		rt.do(w, r, p)
+	}
+}
+
+// public is a handler that asks for nobody.
+func public(h http.HandlerFunc) asked {
+	return func(w http.ResponseWriter, r *http.Request, _ identity.Person) { h(w, r) }
+}
+
+// shows is a handler that only reads: it sends what get finds, or what refused says of its error.
+func shows(refused func(http.ResponseWriter, error) bool, get func(*http.Request, identity.Person) (any, error)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		v, err := get(r, p)
+		if refused(w, err) {
+			reply(w, http.StatusOK, v)
+		}
+	}
+}
+
+// sent is a handler of the JSON body of the request.
+func sent[T any](h func(http.ResponseWriter, *http.Request, identity.Person, T)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		var req T
+		if decode(w, r, &req) {
+			h(w, r, p, req)
+		}
+	}
+}
+
+// onID is a handler of the person or class whose ID is in the path.
+func onID(h func(http.ResponseWriter, *http.Request, identity.Person, int64)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			fail(w, http.StatusNotFound, identity.ErrNoPerson.Error())
+			return
+		}
+		h(w, r, p, id)
+	}
+}
+
+// onRange is a handler of the Range in the path: whose it is, the handler asks.
+func onRange(h func(http.ResponseWriter, *http.Request, identity.Person, int64)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		if id, ok := rangeID(w, r); ok {
+			h(w, r, p, id)
+		}
+	}
+}
+
+// onLogin is a handler that needs the login's key too, as a Preview belongs to one login.
+func onLogin(h func(http.ResponseWriter, *http.Request, identity.Person, string)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		c, _ := r.Cookie(sessionCookie) // person found the login by it
+		h(w, r, p, catalog.SessionKey(c.Value))
+	}
+}

@@ -1,0 +1,12 @@
+galaxy_info:
+  role_name: guildhall_grader
+  description: Guildhall's grader on a Range VM that a Range Unit's Checks name. Guildhall adds it at launch; never name it in a Blueprint.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions: [all]
+    - name: Ubuntu
+      versions: [all]
+    - name: Windows
+      versions: [all]
+dependencies: []

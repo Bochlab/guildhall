@@ -1,0 +1,30 @@
+title: File permissions
+description: Read who may do what to a file, practise it, and pass a short quiz.
+units:
+  - kind: page
+    key: read
+    title: Owners and permissions
+    page: read.md
+  - kind: knowledge_check
+    key: practise
+    title: Practise
+    questions:
+      - key: run
+        prompt: Which letter lets the owner run a file?
+        choices:
+          - {key: r, text: r, feedback: "No: r lets them read it."}
+          - {key: x, text: x, feedback: "Yes: x lets them run it."}
+        answer: x
+  - kind: quiz
+    key: quiz
+    title: Quiz
+    pass_mark: 0.5
+    questions:
+      - key: mode
+        prompt: What does chmod 600 leave the group?
+        choices: [{key: none, text: Nothing}, {key: read, text: Read}]
+        answer: none
+      - key: list
+        prompt: Which command shows a file's permissions?
+        choices: [{key: ls, text: ls -l}, {key: cd, text: cd}]
+        answer: ls

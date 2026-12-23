@@ -1,0 +1,137 @@
+# A folder that exists keeps its owner and mode, such as /root.
+- name: Make each seeded flag's folder
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path | dirname }}"
+    state: directory
+  loop: "{{ guildhall_grader_flags }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Write each seeded flag
+  become: true
+  ansible.builtin.copy:
+    content: "{{ item.value }}\n"
+    dest: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ guildhall_grader_flags }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# The grader account: state Checks run their command as it over SSH, with its key only (a password of "*"
+# matches nothing), and it may use sudo without a password.
+- name: Make the grader account
+  become: true
+  ansible.builtin.user:
+    name: guildhallgrader
+    shell: /bin/sh
+    password: "*"
+  when: guildhall_grader_key | length > 0
+
+- name: Make the grader's .ssh folder
+  become: true
+  ansible.builtin.file:
+    path: /home/guildhallgrader/.ssh
+    state: directory
+    owner: guildhallgrader
+    group: guildhallgrader
+    mode: "0700"
+  when: guildhall_grader_key | length > 0
+
+- name: Let in the grader's key
+  become: true
+  ansible.builtin.copy:
+    content: "{{ guildhall_grader_key }}\n"
+    dest: /home/guildhallgrader/.ssh/authorized_keys
+    owner: guildhallgrader
+    group: guildhallgrader
+    mode: "0600"
+  when: guildhall_grader_key | length > 0
+
+- name: Let the grader use sudo
+  become: true
+  ansible.builtin.copy:
+    content: "guildhallgrader ALL=(ALL) NOPASSWD: ALL\n"
+    dest: /etc/sudoers.d/guildhallgrader
+    mode: "0440"
+    validate: visudo -cf %s
+  when: guildhall_grader_key | length > 0
+
+# Events Checks: auditd with Guildhall's rules, and a persistent journal, only where one reads them.
+- name: Install auditd
+  become: true
+  ansible.builtin.apt:
+    name: auditd
+    state: present
+    update_cache: true
+  when: "'auditd' in guildhall_grader_events"
+
+- name: Load Guildhall's audit rules
+  become: true
+  ansible.builtin.copy:
+    src: guildhall.rules
+    dest: /etc/audit/rules.d/guildhall.rules
+    owner: root
+    group: root
+    mode: "0640"
+  register: guildhall_grader_rules
+  when: "'auditd' in guildhall_grader_events"
+
+# Debian keeps 5 files of 8 MB; a busy Attempt would rotate the start of its window away.
+- name: Keep more of the audit log
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: "^{{ item.key }} ="
+    line: "{{ item.key }} = {{ item.value }}"
+  loop:
+    - {key: max_log_file, value: "64"}
+    - {key: num_logs, value: "8"}
+    - {key: max_log_file_action, value: ROTATE}
+  register: guildhall_grader_auditd_conf
+  when: "'auditd' in guildhall_grader_events"
+
+- name: Run auditd
+  become: true
+  ansible.builtin.service:
+    name: auditd
+    state: started
+    enabled: true
+  when: "'auditd' in guildhall_grader_events"
+
+# auditd refuses a manual restart under systemd; it rereads its config on SIGHUP.
+- name: Reload auditd's config
+  become: true
+  ansible.builtin.command: pkill -HUP -x auditd
+  when: "'auditd' in guildhall_grader_events and guildhall_grader_auditd_conf.changed"
+
+- name: Load the audit rules
+  become: true
+  ansible.builtin.command: augenrules --load
+  when: "'auditd' in guildhall_grader_events and guildhall_grader_rules.changed"
+
+- name: Make the journal's drop-in folder
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+  when: guildhall_grader_events | length > 0
+
+- name: Keep the journal on disk
+  become: true
+  ansible.builtin.copy:
+    content: "[Journal]\nStorage=persistent\n"
+    dest: /etc/systemd/journald.conf.d/guildhall.conf
+    mode: "0644"
+  register: guildhall_grader_journal
+  when: guildhall_grader_events | length > 0
+
+- name: Restart the journal
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  when: guildhall_grader_events | length > 0 and guildhall_grader_journal.changed

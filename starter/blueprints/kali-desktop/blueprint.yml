@@ -1,0 +1,8 @@
+manifest_version: 1
+id: kali-desktop
+name: Kali desktop
+description: One Kali Linux desktop Workstation, reached in the browser or over remote desktop.
+version: 1.0.0
+tags: [linux, desktop, kali]
+config: range-config.yml
+min_ludus_version: 2.3.11

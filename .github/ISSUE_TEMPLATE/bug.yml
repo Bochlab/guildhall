@@ -1,0 +1,46 @@
+name: Something is broken
+description: Guildhall does something it should not, or does not do what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out API keys, WireGuard configs, Range credentials and people's data. Report a security problem in private, on the Security tab.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it happen?
+      placeholder: |
+        1. As an Instructor, open ...
+        2. Press ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Guildhall version
+      description: What `guildhall version` prints, in the container or on the host.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How does it run?
+      options: [Docker, Kubernetes, Linux, Proxmox VE, From a checkout]
+    validations:
+      required: true
+  - type: input
+    id: rest
+    attributes:
+      label: Database, Ludus version and browser
+      placeholder: SQLite, Ludus 2.3.11 Community, Firefox 159
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines of Guildhall's log
+      render: text

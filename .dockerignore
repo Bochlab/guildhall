@@ -1,0 +1,17 @@
+# Only what the build reads.
+*
+!go.mod
+!go.sum
+!grader.go
+!cmd/
+!internal/
+!ansible/roles/guildhall_grader/
+!scripts/notices.sh
+!web/
+web/node_modules
+web/dist
+web/e2e
+**/*_test.go
+**/.env*
+**/*.pem
+**/*.key

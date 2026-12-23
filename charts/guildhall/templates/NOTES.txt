@@ -1,0 +1,3 @@
+Open https://{{ .Values.host }} to make the first Admin. It asks for the token that this prints:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ .Release.Name }} -- /guildhall setup-token

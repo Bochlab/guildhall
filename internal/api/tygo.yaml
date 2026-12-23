@@ -1,0 +1,6 @@
+packages:
+  - path: github.com/Bochlab/guildhall/internal/api
+    output_path: ../../web/src/api/types.ts
+    type_mappings:
+      time.Time: "string /* RFC 3339 */"
+      json.RawMessage: "unknown"
