@@ -490,7 +490,7 @@ func (c *Client) Snapshot(ctx context.Context, userID, rangeID, name string) err
 }
 
 // Rollback rolls every VM of the Range back to the snapshot called name. A snapshot without RAM
-// leaves each VM stopped while Ludus still reports it powered on (docs/development.md).
+// leaves each VM stopped while Ludus still reports it powered on (docs/dev/ludus.md).
 func (c *Client) Rollback(ctx context.Context, userID, rangeID, name string) error {
 	return c.snapshots(ctx, "rollback", userID, rangeID, name)
 }

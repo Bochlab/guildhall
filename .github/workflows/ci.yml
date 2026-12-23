@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck -S warning deploy/*.sh scripts/notices.sh scripts/package.sh scripts/test-chart.sh
       - run: scripts/test-chart.sh
-      - run: docker compose -f compose.yaml -f compose.postgres.yaml config -q
+      - run: docker compose --profile postgres config -q
         env:
           POSTGRES_PASSWORD: x
 

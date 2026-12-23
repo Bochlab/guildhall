@@ -29,7 +29,8 @@ coverage.out
 playwright-report/
 test-results/
 
-# Certificates and backups of an install run from a checkout
+# Certificates, settings and backups of an install run from a checkout
+/compose.override.yaml
 /certs/*
 !/certs/.keep
 *.tar.gz

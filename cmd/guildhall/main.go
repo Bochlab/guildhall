@@ -21,12 +21,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Bochlab/guildhall"
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/backup"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/check"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/grader"
 	"github.com/Bochlab/guildhall/internal/hosting"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/lms"
@@ -164,13 +164,13 @@ func run(log *slog.Logger) error {
 	// In the background, for good: Guildhall starts and serves without it.
 	way := tunnel.New(lc, log)
 	go way.Run(ctx)
-	grader, err := catalog.Grader(guildhall.Role)
+	role, err := catalog.Grader(grader.Role)
 	if err != nil {
 		return err
 	}
 	launches := lms.New(pool, cat, lms.Config{Secret: secret, Fenced: fenced}, log)
 	audits := audit.New(pool, audit.DefaultKeep) // one audit for requests and the Range workers' observations
-	rg, err := ranges.New(pool, lc, ranges.Config{Reserved: reserved, Grader: grader,
+	rg, err := ranges.New(pool, lc, ranges.Config{Reserved: reserved, Grader: role,
 		Tunnel: way, Results: launches, Audit: audits, Sweeps: id.Sweeps()}, log)
 	if err != nil {
 		return err

@@ -1,6 +1,7 @@
 # Guildhall. Settings go in .env, a copy of .env.example (mode 0600); without one it runs for this machine alone.
 # The image is pinned to one release; the release workflow refuses a tag this file does not name.
-# In a checkout, compose.override.yaml builds it from source instead. compose.postgres.yaml adds a Postgres.
+# To run a checkout, build it (docker build -t guildhall:dev .) and set GUILDHALL_IMAGE=guildhall:dev. COMPOSE_PROFILES=postgres
+# adds a Postgres. What else you change goes in a compose.override.yaml of your own, which Compose reads beside this file.
 x-logging: &logging
   driver: json-file
   options:
@@ -9,7 +10,9 @@ x-logging: &logging
 
 services:
   guildhall:
-    image: ghcr.io/bochlab/guildhall:v0.1.0
+    image: ${GUILDHALL_IMAGE:-ghcr.io/bochlab/guildhall:v0.1.0}
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
     restart: unless-stopped
     # Its WireGuard tunnel into Ranges runs inside the program, so it needs no capability and no device.
     cap_drop: [ALL]
@@ -38,8 +41,8 @@ services:
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
       # true only on a copy a backup is tried on: no Ludus or identity provider call, no job.
       GUILDHALL_FENCED: ${GUILDHALL_FENCED:-false}
-      # Empty is a SQLite file in the data volume.
-      DATABASE_URL: ${DATABASE_URL:-}
+      # Empty is a SQLite file in the data volume. With POSTGRES_PASSWORD it is the Postgres below.
+      DATABASE_URL: ${DATABASE_URL:-${POSTGRES_PASSWORD:+postgres://guildhall:${POSTGRES_PASSWORD}@postgres:5432/guildhall}}
     ports:
       - "8080:8080"
       - "8444:8444" # the publisher site: other publishers' packages, on an origin of their own
@@ -48,5 +51,24 @@ services:
       - ./certs:/certs:ro # GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY
     logging: *logging
 
+  # Only with COMPOSE_PROFILES=postgres. Without POSTGRES_PASSWORD it does not start.
+  postgres:
+    image: postgres:18
+    profiles: [postgres]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: guildhall
+      POSTGRES_DB: guildhall
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    healthcheck:
+      # Over TCP: on an empty volume the image first runs a setup server on the socket only, then restarts.
+      test: ["CMD", "pg_isready", "-U", "guildhall", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
+    volumes:
+      - postgres:/var/lib/postgresql
+    logging: *logging
+
 volumes:
   data:
+  postgres:

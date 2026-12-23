@@ -32,7 +32,7 @@ import (
 //	GUILDHALL_LIVE=1 LUDUS_URL=... LUDUS_API_KEY=... scripts/test.sh run go test -count=1 ./internal/live -v -timeout 90m -run TestContentFolderLive
 //
 // Deploys start one after another: started together they failed at the router clone on the test
-// Ludus (docs/development.md).
+// Ludus (docs/dev/ludus.md).
 func TestContentFolderLive(t *testing.T) {
 	if os.Getenv("GUILDHALL_LIVE") != "1" {
 		t.Skip("live suite: set GUILDHALL_LIVE=1, LUDUS_URL, and LUDUS_API_KEY")

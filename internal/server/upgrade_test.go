@@ -7,25 +7,25 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Bochlab/guildhall"
+	"github.com/Bochlab/guildhall/internal/grader"
 )
 
 // olderGrader is the grader role as an earlier release shipped it.
 func olderGrader(t *testing.T) fs.FS {
 	t.Helper()
 	out := fstest.MapFS{}
-	err := fs.WalkDir(guildhall.Role, "ansible/roles/guildhall_grader", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(grader.Role, "guildhall_grader", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		b, err := fs.ReadFile(guildhall.Role, p)
+		b, err := fs.ReadFile(grader.Role, p)
 		out[p] = &fstest.MapFile{Data: b}
 		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	out["ansible/roles/guildhall_grader/tasks/main.yml"].Data = append(out["ansible/roles/guildhall_grader/tasks/main.yml"].Data, "# an earlier release\n"...)
+	out["guildhall_grader/tasks/main.yml"].Data = append(out["guildhall_grader/tasks/main.yml"].Data, "# an earlier release\n"...)
 	return out
 }
 

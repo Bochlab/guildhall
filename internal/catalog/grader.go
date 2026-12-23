@@ -18,7 +18,7 @@ type Role struct {
 
 // Grader reads the grader role from the files in the binary.
 func Grader(seedFS fs.FS) (Role, error) {
-	dir := "ansible/roles/" + GraderRole
+	dir := GraderRole
 	files := fstest.MapFS{}
 	err := fs.WalkDir(seedFS, dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

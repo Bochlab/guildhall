@@ -68,10 +68,10 @@ for (const [path, html] of pages) {
 }
 
 // One version: what compose.yaml pulls.
-const version = read("compose.yaml").match(/image: ghcr\.io\/bochlab\/guildhall:v(\S+)/)[1]
+const version = read("compose.yaml").match(/ghcr\.io\/bochlab\/guildhall:v([^\s}]+)/)[1]
 const chart = read("charts/guildhall/Chart.yaml")
 if (!chart.includes("\nversion: " + version + "\n") || !chart.includes("\nappVersion: v" + version + "\n")) wrong("charts/guildhall/Chart.yaml", "is not " + version)
-for (const file of ["README.md", "site/home.html", ...globSync("docs/*.md").filter((f) => !/architecture|development/.test(f))]) {
+for (const file of ["README.md", "site/home.html", ...globSync("docs/*.md")]) {
   for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+)/g)) {
     if (named !== version) wrong(file, "names " + named + ", and compose.yaml " + version)
   }
