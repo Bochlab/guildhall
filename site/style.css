@@ -1,4 +1,4 @@
-/* The look of Guildhall (docs/design/README.md), for pages without the app: its tokens of the theme Guildhall, as in
+/* The look of Guildhall (docs/dev/design/README.md), for pages without the app: its tokens of the theme Guildhall, as in
    web/src/index.css. Its fonts are the app's files. Nothing moves. */
 @font-face { font-family: Inter; font-weight: 400 700; font-display: swap; src: url(fonts/inter.woff2) format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(fonts/chakra-petch-600.woff2) format("woff2"); }
@@ -43,6 +43,8 @@ img { display: block; max-width: 100%; height: auto; }
 .top nav a:hover { background: var(--hover); }
 .top nav a[aria-current] { color: var(--accent); }
 
+.notice { padding: 0.625rem clamp(1rem, 3vw, 2.5rem); border-bottom: 1px solid var(--gold); background: #2a2208; color: var(--ink); text-align: center; }
+
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2rem; margin-top: 4rem; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); background: #070917; color: var(--muted); font-size: 0.875rem; }
 footer p { margin: 0.5rem 0; }
 footer p + p a { margin-right: 1rem; }
@@ -83,7 +85,6 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
 .more p { margin: 0 1.125rem 1rem; color: var(--muted); }
 .install { max-width: 56rem; }
 .install h3 { margin: 2.5rem 0 1rem; font-size: 1.25rem; }
-.note { padding: 0.75rem 1rem; border-left: 3px solid var(--gold); background: var(--panel); }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0.75rem; padding: 0; list-style: none; }
 .ways a { display: grid; padding: 0.875rem 1.125rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); text-decoration: none; }
 .ways a:hover { border-color: var(--accent); background: var(--hover); }

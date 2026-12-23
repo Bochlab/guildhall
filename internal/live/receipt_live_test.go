@@ -27,7 +27,7 @@ func TestStockReceiptLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		// Ludus gives the new user a default Range, which deleting the user leaves behind (docs/development.md).
+		// Ludus gives the new user a default Range, which deleting the user leaves behind (docs/dev/ludus.md).
 		if err := lc.DeleteRange(context.Background(), id, id); err != nil {
 			t.Errorf("delete the probe user's default Range %s: %v", id, err)
 		}

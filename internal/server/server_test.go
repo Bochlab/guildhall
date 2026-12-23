@@ -29,11 +29,11 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Bochlab/guildhall"
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/fakevm"
+	"github.com/Bochlab/guildhall/internal/grader"
 	"github.com/Bochlab/guildhall/internal/hosting"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/lms"
@@ -220,7 +220,7 @@ type app struct {
 	listener     net.Listener           // where to serve; nil is any free port
 	vm           *fakevm.VM             // the one Range VM every grader connection reaches, and the tunnel to it
 	queries      *queryCount            // the named queries Guildhall has sent the database
-	graderFS     fs.FS                  // where Guildhall's grader role comes from; nil is this build's own (guildhall.Role)
+	graderFS     fs.FS                  // where Guildhall's grader role comes from; nil is this build's own (grader.Role)
 	signInLimits *identity.SignInLimits // nil is the defaults
 	proxies      string                 // GUILDHALL_TRUSTED_PROXIES
 	// publishing runs in each sweep as it writes the Ranges made outside Guildhall, holding the setting; nil is nothing.
@@ -566,7 +566,7 @@ func (a *app) start() {
 	}
 	graderFS := a.graderFS
 	if graderFS == nil {
-		graderFS = guildhall.Role
+		graderFS = grader.Role
 	}
 	grader, err := catalog.Grader(graderFS)
 	if err != nil {

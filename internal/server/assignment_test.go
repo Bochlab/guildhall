@@ -54,6 +54,11 @@ func TestABlueprintIsPublicUntilStaffMakeItPrivate(t *testing.T) {
 	if r := a.do("POST", "/api/ranges", map[string]any{"blueprintId": kali["id"]}, "Cookie", trainee); r.status != 404 {
 		t.Fatalf("a Trainee launches a Private Range design: %d %v", r.status, r.body)
 	}
+	a.sql("UPDATE blueprints SET status = 'retired' WHERE slug = $1", "kali-desktop")
+	if r := a.do("POST", "/api/ranges", map[string]any{"blueprintId": kali["id"]}, "Cookie", trainee); r.status != 404 {
+		t.Fatalf("a Trainee launches a retired Private Range design: %d %v", r.status, r.body)
+	}
+	a.sql("UPDATE blueprints SET status = 'approved' WHERE slug = $1", "kali-desktop")
 	if _, pg := a.bySlug(instructor, "/api/designs"); pg["kali-desktop"] == nil {
 		t.Fatalf("an Instructor's Ranges page: %v", pg)
 	}

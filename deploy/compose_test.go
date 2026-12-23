@@ -1,4 +1,4 @@
-package guildhall_test
+package deploy_test
 
 import (
 	"cmp"
@@ -16,10 +16,19 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// The files these tests read are at the top of the repository.
+func TestMain(m *testing.M) {
+	if err := os.Chdir(".."); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
+
 // composeFile is the part of a Compose file these tests read.
 type composeFile struct {
 	Services map[string]struct {
 		Image       string
+		Profiles    []string
 		Ports       []string
 		Environment map[string]string
 		CapAdd      []string `yaml:"cap_add"`
@@ -62,11 +71,12 @@ func TestOnlyGuildhallPublishesAPort(t *testing.T) {
 	}
 }
 
-// Nothing runs beside Guildhall, not even a database.
+// Nothing runs beside Guildhall unless a profile asks for it, not even a database.
 func TestGuildhallRunsAlone(t *testing.T) {
-	want := []string{"guildhall"}
-	if got := slices.Sorted(maps.Keys(readCompose(t, "compose.yaml").Services)); !slices.Equal(got, want) {
-		t.Fatalf("compose.yaml has %v", got)
+	for name, s := range readCompose(t, "compose.yaml").Services {
+		if (name == "guildhall") != (len(s.Profiles) == 0) {
+			t.Errorf("%s has the profiles %v", name, s.Profiles)
+		}
 	}
 }
 
@@ -148,6 +158,15 @@ func TestTheGuidesLinkOnlyTheReleaseTarget(t *testing.T) {
 // Docker may keep Compose itself.
 func render(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	out, err := compose(t, dir, args...)
+	if err != nil {
+		t.Fatalf("docker compose %v: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+func compose(t *testing.T, dir string, args ...string) (string, error) {
+	t.Helper()
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("no docker")
 	}
@@ -155,10 +174,7 @@ func render(t *testing.T, dir string, args ...string) string {
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "DOCKER_CONFIG=" + cmp.Or(os.Getenv("DOCKER_CONFIG"), os.Getenv("HOME")+"/.docker")}
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("docker compose %v: %v\n%s", args, err, out)
-	}
-	return string(out)
+	return string(out), err
 }
 
 // yamlAfter is the first yaml block after marker in docs/proxy.md.
@@ -216,29 +232,58 @@ func TestBehindTheProxyOnlyTheProxyPublishes(t *testing.T) {
 	}
 }
 
-// compose.postgres.yaml runs a Postgres beside Guildhall, which waits for it, and publishes no port of it.
-func TestThePostgresFileGivesGuildhallItsURL(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_FILE=compose.yaml:compose.postgres.yaml\nPOSTGRES_PASSWORD=x1\n"), 0o600)
-	for _, name := range []string{"compose.yaml", "compose.postgres.yaml"} {
-		os.WriteFile(filepath.Join(dir, name), []byte(read(t, name)), 0o644)
-	}
-	var c struct {
-		Services map[string]struct {
-			Ports       []any
-			Environment map[string]string
-			DependsOn   map[string]struct{ Condition string } `json:"depends_on"`
+// The profile runs a Postgres beside Guildhall, which waits for it, and publishes no port of it. It gives Guildhall its
+// URL, and nothing starts without the password, so nobody who asked for a Postgres gets a SQLite file. An address of one's
+// own wins, and a password alone, such as one of another project in the shell, changes nothing.
+func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
+	for _, c := range []struct {
+		env, url string
+		services []string
+	}{
+		{"", "", []string{"guildhall"}},
+		{"COMPOSE_PROFILES=postgres\nPOSTGRES_PASSWORD=x1\n", "postgres://guildhall:x1@postgres:5432/guildhall", []string{"guildhall", "postgres"}},
+		{"POSTGRES_PASSWORD=x1\n", "", []string{"guildhall"}},
+		{"DATABASE_URL=postgres://a:b@db.example.com/c\n", "postgres://a:b@db.example.com/c", []string{"guildhall"}},
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, ".env"), []byte(c.env), 0o600)
+		os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+		var got struct {
+			Services map[string]struct {
+				Ports       []any
+				Environment map[string]string
+				DependsOn   map[string]struct{ Condition string } `json:"depends_on"`
+			}
+		}
+		if err := json.Unmarshal([]byte(render(t, dir, "config", "--format", "json")), &got); err != nil {
+			t.Fatal(err)
+		}
+		app := got.Services["guildhall"]
+		if s := slices.Sorted(maps.Keys(got.Services)); !slices.Equal(s, c.services) || app.Environment["DATABASE_URL"] != c.url {
+			t.Errorf("%q: services %v, DATABASE_URL %q", c.env, s, app.Environment["DATABASE_URL"])
+		}
+		if len(c.services) == 2 && (app.DependsOn["postgres"].Condition != "service_healthy" || len(got.Services["postgres"].Ports) != 0) {
+			t.Errorf("Guildhall waits for %v; Postgres publishes %v", app.DependsOn, got.Services["postgres"].Ports)
 		}
 	}
-	if err := json.Unmarshal([]byte(render(t, dir, "config", "--format", "json")), &c); err != nil {
-		t.Fatal(err)
+}
+
+func TestThePostgresProfileNeedsAPassword(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_PROFILES=postgres\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if out, err := compose(t, dir, "config", "-q"); err == nil || !strings.Contains(out, "set POSTGRES_PASSWORD in .env") {
+		t.Errorf("a Postgres without a password: %v %s", err, out)
 	}
-	app := c.Services["guildhall"]
-	if got := app.Environment["DATABASE_URL"]; got != "postgres://guildhall:x1@postgres:5432/guildhall" {
-		t.Errorf("DATABASE_URL is %q", got)
-	}
-	if app.DependsOn["postgres"].Condition != "service_healthy" || len(c.Services["postgres"].Ports) != 0 {
-		t.Errorf("Guildhall waits for %v; Postgres publishes %v", app.DependsOn, c.Services["postgres"].Ports)
+}
+
+// A checkout that names its image runs the image built there.
+func TestACheckoutRunsItsOwnImage(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_IMAGE=guildhall:dev\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if got := strings.TrimSpace(render(t, dir, "config", "--images")); got != "guildhall:dev" {
+		t.Errorf("a checkout runs %q", got)
 	}
 }
 

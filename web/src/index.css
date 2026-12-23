@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* The look of Guildhall: docs/design/README.md says how to use it. Fonts come from the binary, never a CDN (latin subsets,
+/* The look of Guildhall: docs/dev/design/README.md says how to use it. Fonts come from the binary, never a CDN (latin subsets,
    SIL OFL: web/public/licenses.txt), and a browser loads only those a page shows. */
 @font-face { font-family: Inter; font-weight: 400 700; font-display: swap; src: url(./fonts/inter.woff2) format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(./fonts/chakra-petch-600.woff2) format("woff2"); }

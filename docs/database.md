@@ -8,7 +8,7 @@ One Guildhall at a time uses a database, on either engine. A second one waits, s
 
 Guildhall uses a Postgres (tested with 18) when `DATABASE_URL` names one. It needs a database of its own, empty at the first start, and a user that owns it.
 
-- **Beside Guildhall on Docker**: [`compose.postgres.yaml`](install-docker.md#postgres).
+- **Beside Guildhall on Docker**: [two lines in `.env`](install-docker.md#postgres).
 - **On Kubernetes**: [CloudNativePG](install-kubernetes.md#postgres-with-cloudnativepg), or a Secret with the URL of any other.
 - **Elsewhere**: set the URL, with TLS:
 

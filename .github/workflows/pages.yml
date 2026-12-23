@@ -23,7 +23,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium # the runner has the libraries it needs
         working-directory: web
       - run: npm run site # makes it, and publishes nothing that has a dead link or fails axe
         working-directory: web

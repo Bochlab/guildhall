@@ -26,7 +26,7 @@ func WithDelivery(h *http.Handler) Option {
 	return func(s *Server) { s.deliveryOut = h }
 }
 
-// delivery is the publisher site (docs/architecture.md, "Publisher packages"). Each launch of a publisher's AU has a
+// delivery is the publisher site (docs/dev/publisher-site.md). Each launch of a publisher's AU has a
 // path of its own under it, a random label, and there only:
 //
 //   - GET /{label}/handoff/{token} trades the launch's single-use handoff for the lease cookie and redirects to the

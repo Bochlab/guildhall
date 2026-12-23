@@ -100,7 +100,7 @@ func TestE2EServer(t *testing.T) {
 		go srv.Serve(ln)
 		t.Cleanup(func() { srv.Close() })
 	}
-	// The demo Blueprints and Courses (demo/README.md), for a preview that looks like a full install.
+	// The demo Blueprints and Courses (test/demo/README.md), for a preview that looks like a full install.
 	// They need a person to save them, so they become drafts in the Forge once the first Admin is there.
 	demo := os.Getenv("GUILDHALL_E2E_DEMO") != ""
 	if demo {
@@ -258,7 +258,7 @@ func (f *vmFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// loadDemo copies demo/ into the content folder, and builds the templates it uses, as a real Ludus has them.
+// loadDemo copies test/demo/ into the content folder, and builds the templates it uses, as a real Ludus has them.
 func (a *app) loadDemo() {
 	a.t.Helper()
 	for _, tpl := range []string{"ubuntu-24.04-x64-desktop-template", "ubuntu-24.04-x64-server-template", "ubuntu-22.04-x64-server-template",
@@ -266,7 +266,7 @@ func (a *app) loadDemo() {
 		a.ludus.FinishBuild(tpl)
 	}
 	for _, dir := range []string{"blueprints", "courses"} {
-		if err := os.CopyFS(filepath.Join(a.content, dir), os.DirFS(filepath.Join("..", "..", "demo", dir))); err != nil {
+		if err := os.CopyFS(filepath.Join(a.content, dir), os.DirFS(filepath.Join("..", "..", "test", "demo", dir))); err != nil {
 			a.t.Fatal(err)
 		}
 	}
@@ -304,7 +304,7 @@ func (a *app) importDemo() bool {
 	return true
 }
 
-// Every Range design and Course in starter/ and demo/ can be published, and imported at once as the demo is.
+// Every Range design and Course in starter/ and test/demo/ can be published, and imported at once as the demo is.
 func TestTheStarterAndDemoContentCanAllBePublished(t *testing.T) {
 	t.Parallel()
 	a := newUnstartedApp(t)

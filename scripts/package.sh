@@ -19,7 +19,7 @@ for arch in amd64 arm64; do
   tar czf "$out/guildhall_linux_$arch.tar.gz" -C "$work" --owner=0 --group=0 "$dir"
 done
 helm package charts/guildhall --version "${version#v}" --app-version "$version" --destination "$out"
-cp compose.yaml compose.postgres.yaml deploy/proxmox.sh "$out"
+cp compose.yaml deploy/proxmox.sh "$out"
 cp .env.example "$out/env.example" # GitHub drops a leading dot from an asset name
 tar czf "$out/starter.tar.gz" -C starter --owner=0 --group=0 . # the starter content, to upload in the Forge
 cd "$out" && sha256sum -- * >checksums.txt

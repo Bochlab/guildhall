@@ -11,11 +11,12 @@ base=https://github.com/Bochlab/guildhall/releases/latest/download
 curl -fsSLO $base/compose.yaml && (umask 077 && curl -fsSL $base/env.example -o .env)
 ```
 
-**From a checkout**, until v0.1.0 is out or with a change of your own. Compose builds the program there:
+**From a checkout**, until v0.1.0 is out or with a change of your own. Build the image there, and name it in `.env`:
 
 ```bash
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-(umask 077 && cp .env.example .env)
+docker build -t guildhall:dev .
+(umask 077 && cp .env.example .env && echo GUILDHALL_IMAGE=guildhall:dev >> .env)
 ```
 
 Either way, go on in that folder. In `.env`, set `GUILDHALL_URL` to the address people will open. Put a certificate for that address into `certs/`. One you make yourself works too; browsers warn about it once:
@@ -29,13 +30,13 @@ sudo chown -R 65532:65532 certs && sudo chmod 600 certs/key.pem
 To let a proxy do HTTPS instead, see [Behind your own proxy](proxy.md). Then start it, and show the setup token:
 
 ```bash
-docker compose up -d --build --wait && docker compose exec guildhall /guildhall setup-token   # a release needs no --build
+docker compose up -d --wait && docker compose exec guildhall /guildhall setup-token
 ```
 
 Open the address, enter the token, and choose the first Admin's email and password. The page then asks for [the Ludus URL and key](ludus.md). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
-- **Only a browser on this machine**: in a checkout, leave out `.env` and the certificate. Guildhall is then at http://localhost:8080.
-- **Port 8080 is taken**: publish another in a `compose.override.yaml` beside `compose.yaml` (a checkout has one: add to it), and put it into `GUILDHALL_URL`:
+- **Only a browser on this machine**: leave the certificate out, and everything in `.env` but `GUILDHALL_IMAGE`. Guildhall is then at http://localhost:8080.
+- **Port 8080 is taken**: publish another in a `compose.override.yaml` of your own beside `compose.yaml`, and put it into `GUILDHALL_URL`:
 
   ```yaml
   services:
@@ -47,14 +48,12 @@ Open the address, enter the token, and choose the first Admin's email and passwo
 
 ## Postgres
 
-To keep the records in a Postgres beside Guildhall, fetch `compose.postgres.yaml` too, and add this to `.env` before the first start, with a password from `openssl rand -hex 24`:
+To keep the records in a Postgres beside Guildhall, add this to `.env` before the first start, with a password from `openssl rand -hex 24`:
 
 ```bash
-COMPOSE_FILE=compose.yaml:compose.postgres.yaml
+COMPOSE_PROFILES=postgres
 POSTGRES_PASSWORD=
 ```
-
-With `COMPOSE_FILE` set, Compose no longer finds a `compose.override.yaml` by itself: add it to the list, also in a checkout.
 
 For a Postgres elsewhere, see [The database](database.md).
 
@@ -72,6 +71,6 @@ docker compose run --rm -T guildhall restore < guildhall-backup.tar.gz && docker
 
 What a backup holds, what a restore undoes and how to go back to an older release is in [The database](database.md).
 
-To upgrade, back up, replace `compose.yaml` (and `compose.postgres.yaml`) with the new release's, and run `docker compose up -d --wait`. In a checkout, run `git pull` and `docker compose up -d --build --wait`.
+To upgrade, back up, replace `compose.yaml` with the new release's, and run `docker compose up -d --wait`. In a checkout, run `git pull`, `docker build -t guildhall:dev .` and `docker compose up -d --wait`.
 
 `docker compose down` removes the container and keeps the data. `docker compose down -v` deletes the data too.

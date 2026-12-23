@@ -4,9 +4,9 @@ Copyright 2026 Bochlab
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 What the web app is built from is listed with its licences in web/public/licenses.txt. The pixel art in web/public/art,
-docs/assets, demo and starter was made for Guildhall with an image generation tool and is under the same licence as the
+docs/assets, test/demo and starter was made for Guildhall with an image generation tool and is under the same licence as the
 rest.
 
-The grader role in ansible/roles/guildhall_grader holds two files based on the work of others:
+The grader role in internal/grader/guildhall_grader holds two files based on the work of others:
 - files/sysmonconfig.xml: olafhartong/sysmon-modular, MIT License (LICENSE-sysmon-modular.txt beside it).
 - files/guildhall.rules: Neo23x0/auditd, Apache License 2.0, Florian Roth.

@@ -12,7 +12,7 @@ A health probe asks for `/api/ready` under `GUILDHALL_URL`'s name.
 
 ## Set it up
 
-The examples run the proxy in the same Compose project, on a network with a fixed address, and stop publishing Guildhall's own ports, so nobody can go around the proxy. Each is a whole `compose.override.yaml`, which Compose reads beside `compose.yaml`. In `.env`:
+The examples run the proxy in the same Compose project, on a network with a fixed address, and stop publishing Guildhall's own ports, so nobody can go around the proxy. Each is a whole `compose.override.yaml`, a file of your own that Compose reads beside `compose.yaml`. In `.env`:
 
 ```bash
 GUILDHALL_URL=https://guildhall.example.com

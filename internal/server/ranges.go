@@ -272,6 +272,13 @@ func (s *Server) topology(w http.ResponseWriter, r *http.Request, p identity.Per
 	}
 }
 
+// readsLog reports whether p may read the deploy log of a Range they reach. Ludus prints every VM's role_vars in it: a
+// Range Unit's grading secrets, and the flags and logins of a design, which a CTF or an Exam may use too. An Author reads
+// every design in the Forge anyway.
+func readsLog(p identity.Person, rg api.Range) bool {
+	return staff(p) || p.IsAuthor && rg.Course == ""
+}
+
 // rangeLog streams the deploy log of one Range, new lines only. Once no deploy is running it sends the last lines and
 // an end event, and stops asking Ludus: Ludus reads the whole file at every ask (2.3.11, log_operations.go).
 func (s *Server) rangeLog(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
@@ -279,9 +286,8 @@ func (s *Server) rangeLog(w http.ResponseWriter, r *http.Request, p identity.Per
 	if !s.rangeErr(w, err) {
 		return
 	}
-	// Ludus prints every VM's role_vars in the log, and a Range Unit's hold its grading secrets.
-	if rg.Course != "" && !staff(p) {
-		s.forbid(w, r, p, "the deploy log of a Range Unit's Range is shown to staff only")
+	if !readsLog(p, rg) {
+		s.forbid(w, r, p, "a deploy log is shown to staff only, as it can hold flags and credentials")
 		return
 	}
 	cursor := 0
@@ -290,7 +296,7 @@ func (s *Server) rangeLog(w http.ResponseWriter, r *http.Request, p identity.Per
 		if err != nil {
 			return nil, false, err // destroyed, or the session changed hands
 		}
-		if rg.Course != "" && !staff(p) { // no longer staff, though still logged in
+		if !readsLog(p, rg) { // the right went, though still logged in
 			return nil, false, errForbidden
 		}
 		done := rg.State == "deployed" || rg.State == "failed" || rg.State == "destroying"

@@ -238,7 +238,7 @@ func (c *Catalog) OpenDesigns(ctx context.Context, v Viewer) ([]api.Blueprint, e
 }
 
 // MayLaunch refuses a launch from the Ranges page of the Blueprint version id the person may not see (ErrNoBlueprint) or may
-// not launch today (a ClosedError). Only an Approved version is checked here; the launch refuses the others.
+// not launch today (a ClosedError). The launch itself refuses a version that is not Approved.
 func (c *Catalog) MayLaunch(ctx context.Context, v Viewer, id int64) error {
 	if v.Staff {
 		return nil
@@ -246,15 +246,18 @@ func (c *Catalog) MayLaunch(ctx context.Context, v Viewer, id int64) error {
 	b, err := db.Or(ctx, c.pool).GetBlueprint(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNoBlueprint
-	} else if err != nil || b.Status != "approved" {
+	} else if err != nil {
 		return err
 	}
 	acc, err := c.access(ctx, v)
 	if err != nil {
 		return err
 	}
-	if !acc.see("blueprint", b.Slug) {
+	if !acc.see("blueprint", b.Slug) { // whatever its state: a Private one is not named
 		return ErrNoBlueprint
+	}
+	if b.Status != "approved" {
+		return nil
 	}
 	if why := acc.blocked("blueprint", b.Slug); why != "" {
 		return &ClosedError{why}

@@ -37,7 +37,7 @@ jobs:
       # An install takes these files at this tag, so they must name the image this run publishes.
       - name: The files name this version
         run: |
-          grep -qx "    image: ghcr.io/bochlab/guildhall:$TAG" compose.yaml &&
+          grep -qxF "    image: \${GUILDHALL_IMAGE:-ghcr.io/bochlab/guildhall:$TAG}" compose.yaml &&
             grep -qx "version: ${TAG#v}" charts/guildhall/Chart.yaml &&
             grep -qx "appVersion: $TAG" charts/guildhall/Chart.yaml ||
             { echo "compose.yaml and charts/guildhall/Chart.yaml do not both name $TAG"; exit 1; }

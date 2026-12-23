@@ -21,6 +21,6 @@ Guildhall holds an admin key of a Ludus server, runs other people's course packa
 - code that reaches the Ludus server without an Admin's approval;
 - a grade or a record that is not true.
 
-Ranges are vulnerable on purpose, so a hole in a Range VM is not one in Guildhall. A learner is often an administrator on such a VM and can change what it answers. [Architecture](docs/architecture.md#decisions) says what a Check does and does not prove.
+Ranges are vulnerable on purpose, so a hole in a Range VM is not one in Guildhall. A learner is often an administrator on such a VM and can change what it answers. [Grading](docs/dev/grading.md) says what a Check does and does not prove.
 
 A problem in Ludus itself goes to [its project](https://gitlab.com/badsectorlabs/ludus).

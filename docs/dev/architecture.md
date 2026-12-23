@@ -1,0 +1,45 @@
+# Architecture
+
+Guildhall is a cyber training platform on [Ludus](https://docs.ludus.cloud): people launch Ranges, take Courses, CTFs and Exams in them, and Guildhall grades the work. This page is the overview. Each area has a page of its own with the decisions that hold there, and why. Words are in the [glossary](glossary.md).
+
+When these pages and the code disagree, the code is what runs: fix the page in the same change.
+
+## The parts
+
+One Go server with the React UI built in, in one container:
+
+| Part | Where | Job |
+|---|---|---|
+| Guildhall | `cmd/guildhall`, `internal/`, `web/` | everything people see, all rules, the background jobs, the WireGuard tunnel into Ranges, the console |
+| cmi5 engine | `internal/cmi5` | the LMS and record store in the program: registrations, sessions, documents, statements, moveOn and satisfied |
+| Database | `internal/db` | one SQLite file, or Postgres by URL: all of Guildhall's records, the statements among them |
+
+Inside `internal/`: `api` (the JSON types, from which the page's are made), `db` (the schema and the queries), `jobs` (the background work), `clock` (a time that never goes back), `identity` (people, logins), `ludus` (API client), `tunnel` (the WireGuard client the grader goes through), `ranges` (launches, limits, access, grading), `catalog` (the Forge's projects, revisions and releases; Range designs, Courses, Dependencies, packages), `source` (reads an archive or a Git repository), `cmi5` (the engine), `lrs` (the readers from outside, and the copy to another record store), `lms` (launches by other LMSs, and what they are told), `check` (`guildhall check`, which sends a folder to the server to check), `mcp` (what people's own AI agents speak with Guildhall), `hosting` (the publisher site's address), `backup` (one file out, and back into an empty installation), `audit`, `server` (HTTP). `ansible/roles` holds the grader role Guildhall installs on Ludus, and `starter/` the starter content, laid out as a repository of its own that no program reads. `ludus/fakeludus` and `fakevm` stand in for Ludus and Range VMs in tests, and `live` tests against a real Ludus by hand. `site/` makes the public site from the README and the guides in `docs/`.
+
+## What it is held to
+
+**One program in one container, without special privileges, that manages a Ludus server from any machine by its URL and an admin key.** No other service has to run.
+
+Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; launches and the console need HTTPS.
+
+## Decisions
+
+Each has its reason. When a better way exists, change the code and its page together. Do not drop a security safeguard or a grading rule by accident.
+
+| Area | What it decides |
+| --- | --- |
+| [Ranges and Ludus](ranges.md) | the Ludus connection, launches, deletes, access to a Range, limits |
+| [People and rights](people.md) | sign-in, sessions, roles, which route is open to whom |
+| [Content and the Forge](forge.md) | projects, revisions, Test runs, approval, releases |
+| [Grading](grading.md) | Checks, Submits, Exams, CTFs, Campaigns |
+| [Courses and records](cmi5.md) | the cmi5 LMS, xAPI statements, record readers, other LMSs |
+| [The publisher site](publisher-site.md) | packages of other publishers, on an origin of their own |
+| [The web app](web.md) | the five sites, live pages, what the browser loads |
+| [Running it](operations.md) | the audit, connections, backups, the database, packaging |
+
+For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](testing.md).
+
+## The project
+
+- Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. `golang.zx2c4.com/wireguard` is there for the tunnel. The browser package `yaml` (ISC, no dependencies, 30 kB compressed) is there for the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. Only the editor loads it, and the build fails if another page would.
+- **The site** (`site/`) is plain files made by one Node script, with the Markdown and highlighting packages the web app already has, and the app's own fonts, tokens and art. Every link in it is relative, so it works at any address and below any path, and it loads nothing from elsewhere. `site/check.mjs` holds the links, anchors and pictures of the README, the docs and the site, the version they name, and axe at 390 and 1440 px. It is published only by hand (`.github/workflows/pages.yml`).

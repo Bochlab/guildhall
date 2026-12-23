@@ -160,8 +160,8 @@ func testRun(t *testing.T) string {
 	return run
 }
 
-// disposable renders the checkout's Compose files with every service and network labelled for run, image in the place of
-// what they build, and no named volume: one that a single service mounts becomes a tmpfs, a shared one a fresh folder in /dev/shm.
+// disposable renders the checkout's compose.yaml with every service and network labelled for run, image as Guildhall's, and
+// no named volume: one that a single service mounts becomes a tmpfs, a shared one a fresh folder in /dev/shm.
 func disposable(t *testing.T, run, image string, env []string) []byte {
 	t.Helper()
 	cmd := exec.Command("docker", "compose", "-p", project, "config", "--format", "json")
@@ -212,15 +212,14 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 		m["type"], m["source"] = "bind", dir
 	})
 	delete(stack, "volumes")
-	for _, s := range services {
+	for name, s := range services {
 		s := s.(map[string]any)
 		s["labels"] = label
 		ports, _ := s["ports"].([]any)
 		for _, p := range ports {
 			p.(map[string]any)["host_ip"] = "127.0.0.1" // a server for tests is not for the LAN, where another may hold the port
 		}
-		if s["build"] != nil {
-			delete(s, "build")
+		if name == "guildhall" {
 			s["image"], s["pull_policy"] = image, "never"
 		}
 	}

@@ -1,6 +1,6 @@
 // Package hosting is the publisher site: the separate origin a publisher's cmi5 package plays from, never Guildhall's own.
 // A package runs its own scripts, and a browser keeps one origin's scripts from another's pages, answers and storage
-// (docs/architecture.md, "Publisher packages"). By default it is a second port on Guildhall's own address, with Guildhall's
+// (docs/dev/publisher-site.md). By default it is a second port on Guildhall's own address, with Guildhall's
 // certificate, so it needs no DNS name or certificate of its own.
 package hosting
 

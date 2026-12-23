@@ -1,7 +1,9 @@
 package server_test
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -93,5 +95,38 @@ func TestARangeUnitLogStopsForSomeoneNoLongerStaff(t *testing.T) {
 	}
 	if r := a.do("GET", "/api/me", nil, "Cookie", instructor); r.status != 200 {
 		t.Fatalf("their session: %d", r.status)
+	}
+}
+
+// A design's deploy log prints its flags and logins, which a CTF or an Exam may use too, so whoever only learns reads none,
+// not even of a Range launched outside a Course. An Author can, as they read the design itself in the Forge.
+func TestALearnerReadsNoDeployLog(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	a.approvedKali(admin)
+	kali := a.submitted(admin)["kali-desktop"]["id"]
+	for _, tc := range []struct {
+		who, cookie string
+		status      int
+	}{
+		{"a learner", a.addPerson("lee@example.com", false, false), 403},
+		{"an Author", a.author("ann@example.com"), 200},
+		{"an Instructor", a.addPerson("ivy@example.com", false, true), 200},
+	} {
+		id := a.launch(tc.cookie, map[string]any{"blueprintId": kali})["id"].(float64)
+		a.waitState(tc.cookie, id, "deploying")
+		ctx, cancel := context.WithCancel(t.Context())
+		req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/ranges/%d/log", a.url, int(id)), nil)
+		req.Header.Set("Cookie", tc.cookie)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != tc.status {
+			t.Errorf("the deploy log of %s: %d, want %d", tc.who, res.StatusCode, tc.status)
+		}
+		cancel()
+		res.Body.Close()
 	}
 }

@@ -9,6 +9,6 @@ guildhall_grader_password: ""
 # the role switches each on. Empty: none.
 guildhall_grader_events: []
 # Sysmon, downloaded on the Ludus host and checked against this checksum. Microsoft's URL always serves
-# the newest release, so a new Sysmon fails the check until the pin is refreshed here (docs/development.md).
+# the newest release, so a new Sysmon fails the check until the pin is refreshed here (docs/dev/ludus.md).
 guildhall_grader_sysmon_url: https://download.sysinternals.com/files/Sysmon.zip
 guildhall_grader_sysmon_sha256: 7f9a33d68973834b02f0b37409aaf46f1d0b69e5f2ea3b1b5006b48b9da8660c # Sysmon 15.31, zip of 2026-12-15

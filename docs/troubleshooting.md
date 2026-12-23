@@ -1,6 +1,6 @@
 # Troubleshooting
 
-For people who run Guildhall. Each entry has the cause, the fix, and how to check it. Traps in the tests, the tools and Ludus itself are in [Development](development.md).
+For people who run Guildhall. Each entry has the cause, the fix, and how to check it. What Ludus itself does is in [What Ludus does](dev/ludus.md).
 
 **Start with the Admin page Health.** It asks every service Guildhall uses and says what to do about each that is not `ok`. The log is `docker compose logs guildhall`, `journalctl -u guildhall` or `kubectl logs`. When no page opens, two addresses need no login:
 
@@ -116,7 +116,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 ### Checks cannot reach a VM while the tunnel is up
 
 - **Cause**: someone revoked Guildhall's access to the Range in Ludus.
-- **Fix**: nothing. Guildhall asks for it again and grades again. When Ludus refuses that with 409, power the Range's router on. For 500 with "Cannot write to ControlPath", see [Development](development.md#revoke-and-assign-leave-a-root-owned-socket).
+- **Fix**: nothing. Guildhall asks for it again and grades again. When Ludus refuses that with 409, power the Range's router on. For 500 with "Cannot write to ControlPath", see [What Ludus does](dev/ludus.md#revoke-and-assign-leave-a-root-owned-socket).
 
 ## Launching and destroying Ranges
 
@@ -155,7 +155,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 ### A deploy fails at the Sysmon download: checksum mismatch
 
 - **Cause**: Microsoft's address always serves the newest Sysmon, and Guildhall takes only the version it was tested with.
-- **Fix**: upgrade Guildhall to a release that knows the new one. A Ludus host that downloaded the older one before keeps it and is not affected. For [a new pin](development.md#a-new-sysmon-pin), see Development.
+- **Fix**: upgrade Guildhall to a release that knows the new one. A Ludus host that downloaded the older one before keeps it and is not affected. For a new pin, see [What Ludus does](dev/ludus.md#a-new-sysmon-pin).
 
 ### A launch is refused: "Your own Ludus user holds ansible.windows ..."
 

@@ -43,4 +43,5 @@ body:
     id: log
     attributes:
       label: Lines of Guildhall's log
+      description: Everyone can read this. Take out keys, passwords, people's names and emails, and addresses of your network.
       render: text
