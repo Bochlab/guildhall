@@ -4,7 +4,19 @@ A Helm chart: one pod, one volume, one Ingress. Before it, [make a Ludus admin u
 
 You need an ingress controller, a storage class whose volumes are on a local or block disk (SQLite does not work on NFS), and two host names that lead to the ingress controller: one for Guildhall, and one for packages of other publishers, whose scripts must not run on Guildhall's own. k3s has the first two. Talos has neither: Guildhall ran there with local-path-provisioner on a user volume and Traefik on the node's own ports, each in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's own namespace needs no label.
 
-Until v0.1.0 is out, make its files in a checkout, with `scripts/package.sh v0.1.0 dist`.
+**Until v0.1.0 is out** there is no image to pull and no chart to download. In a checkout, build the image for your nodes and push it to a registry they can read:
+
+```bash
+docker buildx build --platform linux/amd64 -t registry.example.com/guildhall:dev --push .
+```
+
+Name it in `values.yaml`, and below give `helm` the folder `charts/guildhall` in place of the downloaded file:
+
+```yaml
+image:
+  repository: registry.example.com/guildhall
+  tag: dev
+```
 
 ## Install
 
