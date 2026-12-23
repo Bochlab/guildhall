@@ -17,6 +17,7 @@ jobs:
   # Side by side: none needs another's result. The slow suites are split, each part a job, and count their own parts.
   go:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +29,7 @@ jobs:
 
   go-postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +41,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -54,13 +57,14 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: scripts/test.sh web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium # the runner has the libraries it needs
         working-directory: web
       - run: npm run site # the README, the docs and the public site: links, pictures, the version, axe
         working-directory: web
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,12 +84,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium # the runner has the libraries it needs
         working-directory: web
       - run: scripts/test.sh e2e --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   adl:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { suite: [adl-all, adl-postgres] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,6 +109,7 @@ jobs:
   # Known holes in Go, the modules as far as we call them, and the packages of the UI and its tools.
   holes:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -117,6 +123,7 @@ jobs:
   # What the release is packed with. The runner has Helm, ShellCheck and Compose.
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck -S warning deploy/*.sh scripts/notices.sh scripts/package.sh scripts/test-chart.sh
@@ -131,6 +138,7 @@ jobs:
     needs: [go, go-postgres, web, e2e, adl, holes, package]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - run: test "$RESULTS" = "success success success success success success success"
         env:

@@ -31,7 +31,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium # the runner has the libraries it needs
         working-directory: web
       - id: pinned
         run: echo "commits=$(grep -oE '\b[0-9a-f]{40}\b' scripts/test.sh | paste -sd-)" >> "$GITHUB_OUTPUT"
