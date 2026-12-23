@@ -7,12 +7,15 @@
 <p align="center">Learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each person.</p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#try-the-development-version"><strong>Try it</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="docs/authoring.md">Write content</a> ·
   <a href="docs/ai-agents.md">AI agents</a> ·
   <a href="docs/troubleshooting.md">Troubleshooting</a>
 </p>
+
+> [!WARNING]
+> **Guildhall is in development and is not in a working state yet.** There is no release. Expect missing and broken parts, and do not use it for real classes or keep data in it that you need.
 
 Guildhall is a training platform you host yourself. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
 
@@ -49,13 +52,14 @@ It is one Go program in one container, without special privileges. It manages yo
 
 </details>
 
-## Quick start
+## Try the development version
 
 You need Docker Engine 28 or later with Compose. For Ranges you also need a [Ludus](https://docs.ludus.cloud) server, 2.3.11 or later; its Community tier is enough. You can look around without one.
 
 ```sh
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-docker compose up -d --build --wait
+docker build -t guildhall:dev . && echo GUILDHALL_IMAGE=guildhall:dev > .env
+docker compose up -d --wait
 docker compose exec guildhall /guildhall setup-token
 tar czf starter.tar.gz -C starter .
 ```
@@ -91,11 +95,11 @@ For people on other machines, give Guildhall an address and a certificate: see [
 | [AI agents and CI](docs/ai-agents.md) | MCP, API keys, `guildhall check` |
 | [Troubleshooting](docs/troubleshooting.md) | symptoms, causes and fixes |
 
-For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [development](docs/development.md), [architecture](docs/architecture.md), [glossary](GLOSSARY.md), and [look and feel](docs/design/README.md).
+For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [architecture](docs/dev/architecture.md) and [what is in `docs/dev`](docs/dev).
 
 ## State of the project
 
-**Early.** The first release will be v0.1.0. Until it is out, build Guildhall from a checkout as above. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
+**In development, and not in a working state yet.** The first release will be v0.1.0. Until it is out, the only way to look at Guildhall is to build a checkout as above, and nothing is promised to keep working or to keep its data. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
 
 Known limits: one Guildhall runs at a time for one Ludus server, and grading needs UDP 51820 from Guildhall to that server.
 

@@ -20,7 +20,7 @@ const read = (path) => readFileSync(path, "utf8")
 
 /** The guides, by group: the file in docs/ and its name in the menu. The first one is made from the README. */
 const groups = {
-  Start: [["", "Quick start"]],
+  Start: [["", "Try it"]],
   Install: [["install-docker", "Docker"], ["install-kubernetes", "Kubernetes"], ["install-linux", "Linux"], ["install-proxmox", "Proxmox VE"]],
   Run: [["ludus", "Connect Ludus"], ["database", "The database"], ["proxy", "Behind your own proxy"], ["packages", "Publisher packages"], ["records", "Audit and records"], ["troubleshooting", "Troubleshooting"]],
   Content: [["authoring", "Write content"], ["ai-agents", "AI agents and CI"], ["windows-checks", "Windows classes"]],
@@ -96,7 +96,7 @@ for (const file of ["site/style.css", "site/site.js", "web/public/favicon.svg", 
 
 const readme = read("README.md")
 const part = (title) => readme.match(new RegExp("^## " + title + "\\n[\\s\\S]*?(?=^## |$(?![\\s\\S]))", "m"))[0]
-const quick = part("Quick start")
+const quick = part("Try the development version")
 
 const home = fill(read("site/home.html"), {
   quick: renderToStaticMarkup(h(Code, { source: quick.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" })),
@@ -113,9 +113,9 @@ guides.forEach(([name, label], i) => {
   const root = name ? "../../" : "../"
   const from = name ? path + ".md" : "README.md"
   const source = name ? read(from) : [quick, part("Install"), part("Guides"), part("State of the project")].join("\n")
-  const title = name ? source.match(/^# (.+)$/m)[1] : "Quick start"
+  const title = name ? source.match(/^# (.+)$/m)[1] : "Try the development version"
   // The page has that title already.
-  const { body, headings } = render(name ? source : source.replace("## Quick start\n", ""), from, root)
+  const { body, headings } = render(name ? source : source.replace("## Try the development version\n", ""), from, root)
   const menu = Object.entries(groups).map(([group, entries]) => "<p>" + group + '</p><ul aria-label="' + group + '">' + entries.map(([n, l]) =>
     '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + (n === name ? ' aria-current="page"' : "") + ">" + l + "</a></li>").join("") + "</ul>").join("")
   // The sections, each with its own parts folded below it.
@@ -127,7 +127,7 @@ guides.forEach(([name, label], i) => {
   const first = source.replace(/^#.+\n+/, "").split("\n\n")[0].replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "")
   page(path, {
     title: title + " - Guildhall",
-    description: name ? first : "Start Guildhall with Docker, connect your Ludus server, and find the guides.",
+    description: name ? first : "Build and start Guildhall with Docker, connect your Ludus server, and find the guides.",
     docs: true,
     body: fill(read("site/guide.html"), { title: escape(title), body, menu, contents, label, pager: near(guides[i - 1], "Before") + near(guides[i + 1], "Next") }),
   })

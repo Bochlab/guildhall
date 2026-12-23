@@ -47,4 +47,4 @@ ls /opt/ludus/resources/guildhall_grader/                                       
 curl -sfL https://download.sysinternals.com/files/Sysmon.zip | sha256sum          # else this must be the pinned one
 ```
 
-The pinned one is `guildhall_grader_sysmon_sha256` in [the grader role](../ansible/roles/guildhall_grader/defaults/main.yml) of your release, and the kept file has its first 12 characters in its name. If neither fits, see [Troubleshooting](troubleshooting.md#a-deploy-fails-at-the-sysmon-download-checksum-mismatch).
+The pinned one is `guildhall_grader_sysmon_sha256` in [the grader role](../internal/grader/guildhall_grader/defaults/main.yml) of your release, and the kept file has its first 12 characters in its name. If neither fits, see [Troubleshooting](troubleshooting.md#a-deploy-fails-at-the-sysmon-download-checksum-mismatch).
