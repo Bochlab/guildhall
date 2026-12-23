@@ -158,6 +158,15 @@ func TestTheGuidesLinkOnlyTheReleaseTarget(t *testing.T) {
 // Docker may keep Compose itself.
 func render(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	out, err := compose(t, dir, args...)
+	if err != nil {
+		t.Fatalf("docker compose %v: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+func compose(t *testing.T, dir string, args ...string) (string, error) {
+	t.Helper()
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("no docker")
 	}
@@ -165,10 +174,7 @@ func render(t *testing.T, dir string, args ...string) string {
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "DOCKER_CONFIG=" + cmp.Or(os.Getenv("DOCKER_CONFIG"), os.Getenv("HOME")+"/.docker")}
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("docker compose %v: %v\n%s", args, err, out)
-	}
-	return string(out)
+	return string(out), err
 }
 
 // yamlAfter is the first yaml block after marker in docs/proxy.md.
@@ -226,8 +232,9 @@ func TestBehindTheProxyOnlyTheProxyPublishes(t *testing.T) {
 	}
 }
 
-// The profile runs a Postgres beside Guildhall, which waits for it, and publishes no port of it. The password alone gives
-// Guildhall its URL, so nobody who asked for a Postgres gets a SQLite file. An address of one's own wins.
+// The profile runs a Postgres beside Guildhall, which waits for it, and publishes no port of it. It gives Guildhall its
+// URL, and nothing starts without the password, so nobody who asked for a Postgres gets a SQLite file. An address of one's
+// own wins, and a password alone, such as one of another project in the shell, changes nothing.
 func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
 	for _, c := range []struct {
 		env, url string
@@ -235,6 +242,7 @@ func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
 	}{
 		{"", "", []string{"guildhall"}},
 		{"COMPOSE_PROFILES=postgres\nPOSTGRES_PASSWORD=x1\n", "postgres://guildhall:x1@postgres:5432/guildhall", []string{"guildhall", "postgres"}},
+		{"POSTGRES_PASSWORD=x1\n", "", []string{"guildhall"}},
 		{"DATABASE_URL=postgres://a:b@db.example.com/c\n", "postgres://a:b@db.example.com/c", []string{"guildhall"}},
 	} {
 		dir := t.TempDir()
@@ -260,7 +268,16 @@ func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
 	}
 }
 
-// A checkout runs the image built there, and never under the name of a release.
+func TestThePostgresProfileNeedsAPassword(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_PROFILES=postgres\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if out, err := compose(t, dir, "config", "-q"); err == nil || !strings.Contains(out, "set POSTGRES_PASSWORD in .env") {
+		t.Errorf("a Postgres without a password: %v %s", err, out)
+	}
+}
+
+// A checkout that names its image runs the image built there.
 func TestACheckoutRunsItsOwnImage(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_IMAGE=guildhall:dev\n"), 0o600)

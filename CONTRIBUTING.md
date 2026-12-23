@@ -27,7 +27,8 @@ You need Go, Node 24, and Docker.
 
 ```sh
 npm --prefix web ci && npm --prefix web run build && go build ./cmd/guildhall   # the program embeds web/dist
-docker build -t guildhall:dev . && GUILDHALL_IMAGE=guildhall:dev docker compose up  # or run it in a container
+echo GUILDHALL_IMAGE=guildhall:dev >> .env                                      # or run it in a container: this once,
+docker build -t guildhall:dev . && docker compose up                            # and this after each change
 ```
 
 Run `go generate ./...` after changing `internal/db/queries.sql`, the schema or `internal/api`.

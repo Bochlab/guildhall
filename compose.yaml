@@ -41,8 +41,9 @@ services:
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
       # true only on a copy a backup is tried on: no Ludus or identity provider call, no job.
       GUILDHALL_FENCED: ${GUILDHALL_FENCED:-false}
-      # Empty is a SQLite file in the data volume. With POSTGRES_PASSWORD it is the Postgres below.
-      DATABASE_URL: ${DATABASE_URL:-${POSTGRES_PASSWORD:+postgres://guildhall:${POSTGRES_PASSWORD}@postgres:5432/guildhall}}
+      # Empty is a SQLite file in the data volume. With a profile it is the Postgres below, and nothing starts without its
+      # password, so nobody who asked for a Postgres gets a SQLite file.
+      DATABASE_URL: ${DATABASE_URL:-${COMPOSE_PROFILES:+postgres://guildhall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/guildhall}}
     ports:
       - "8080:8080"
       - "8444:8444" # the publisher site: other publishers' packages, on an origin of their own
@@ -51,7 +52,7 @@ services:
       - ./certs:/certs:ro # GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY
     logging: *logging
 
-  # Only with COMPOSE_PROFILES=postgres. Without POSTGRES_PASSWORD it does not start.
+  # Only with COMPOSE_PROFILES=postgres in .env.
   postgres:
     image: postgres:18
     profiles: [postgres]

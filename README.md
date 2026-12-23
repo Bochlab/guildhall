@@ -58,7 +58,7 @@ You need Docker Engine 28 or later with Compose. For Ranges you also need a [Lud
 
 ```sh
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-docker build -t guildhall:dev . && echo GUILDHALL_IMAGE=guildhall:dev > .env
+docker build -t guildhall:dev . && echo GUILDHALL_IMAGE=guildhall:dev >> .env
 docker compose up -d --wait
 docker compose exec guildhall /guildhall setup-token
 tar czf starter.tar.gz -C starter .
