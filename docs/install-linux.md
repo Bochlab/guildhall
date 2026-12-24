@@ -36,7 +36,7 @@ Open the address, enter the token, and choose the first Admin's email and passwo
 | What | Where |
 |---|---|
 | Settings, all of them in [`.env.example`](../.env.example) | `/etc/guildhall/guildhall.env`; then `systemctl restart guildhall` |
-| Certificate: `install.sh` makes one, which browsers warn about once | replace `cert.pem` and `key.pem` in `/etc/guildhall` (readable by the group `guildhall`), then restart |
+| Certificate: `install.sh` makes one, which browsers warn about once | replace `cert.pem` and `key.pem` in `/etc/guildhall` (readable by the group `guildhall`). Guildhall uses the new pair within a minute |
 | Data: the SQLite file and Guildhall's keys | `/var/lib/guildhall` |
 | Log | `journalctl -u guildhall` |
 
