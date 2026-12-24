@@ -24,6 +24,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 
 ## Traps in the tests
 
+- **A dialog's keyboard check lists missed links from the page behind it.** Wait for the named dialog to be visible before calling `checkAll`. If the dialog loads during the check, the test has already counted the page's controls and the browser now keeps focus inside the dialog.
 - **A Range is gone but its destroy job is still listed.** The runner removes the job after the Range record. Wait for that job by target before checking the queue. To check what an Admin can do during a person's deletion, hold the fake Ludus Range delete until the checks finish. The user delete holds the same claim that linking needs.
 - **Forge snapshots fail after a change to starter YAML**. The editor tests read the files in path order, including examples under `.agents/`. Moving a file can change the edits tested on other files. Review the differences, regenerate with `scripts/test.sh web yaml.test --update`, then run `scripts/test.sh go ./internal/catalog -run 'TestTheServerReadsWhatTheFormsWrote|TestAFormShowsWhatTheServerReads'` to check both readers agree. Commit the changed `.made.json` files with the content.
 - **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.

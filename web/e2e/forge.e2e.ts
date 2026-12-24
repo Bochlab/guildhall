@@ -334,8 +334,9 @@ test("a pull of a linked repository says what it brought, and the project shows 
 test("an agent is set up from the Forge with lines that work, and what it saves shows at once on the open page", async ({ playwright }) => {
   await page.goto("/forge")
   await page.getByRole("button", { name: "Set it up" }).click()
-  await checkAll(page, "the window that makes an agent's key")
   const ask = page.getByRole("dialog", { name: "Let an AI agent help" })
+  await expect(ask).toBeVisible()
+  await checkAll(page, "the window that makes an agent's key")
   await ask.getByLabel("Key name").fill("Writer")
   await ask.getByRole("button", { name: "Make a key" }).click()
   const win = page.getByRole("dialog", { name: "Set up your agent" })
