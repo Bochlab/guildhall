@@ -23,6 +23,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 - **A fake TLS server shows httptest's certificate**: `StartTLS` adds its own when `Certificates` is empty. Wrap the listener as `internal/ludus/fakeludus` does.
 - **A wait for animations never ends**: a paused one never finishes, so keep the wait bounded.
 - **Headless Chrome never returns** from a page with an open stream when it runs with `--virtual-time-budget`, and hung copies fill the memory. Use `timeout`.
+- **The conformance suite cannot find `server.log`** when it first reads the listening address. Create the log before starting the background shell, which may open its output too late.
 - **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
 
@@ -58,8 +59,6 @@ Do not set `GUILDHALL_LIVE` for it: that lets the live tests change the server.
 Then run the check again. The live tests use the same fingerprint or CA, including in the Compose stack. The container reads the CA through a read-only mount, so its user (65532) needs read access to that file.
 
 ## The conformance suites
-
-The parent creates the server log before starting the background shell. Otherwise the first read of the listening address can fail before the shell opens its output.
 
 `scripts/test.sh adl-all` runs three suites against Guildhall on SQLite, and `adl-postgres` on Postgres. `test/adl/` has their images, adapters and pins.
 
