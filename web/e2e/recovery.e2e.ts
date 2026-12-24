@@ -310,16 +310,33 @@ test("failed lists and settings offer a Retry before showing empty states or dep
     const retry = boss.getByRole("button", { name: "Retry The " + what, exact: true })
     await expect(retry).toBeVisible()
     const content = boss.getByText(loaded, { exact: true }).first()
-    await expect(content).toHaveCount(0)
-    if (api !== "classes" && api !== "designs") {
-      await checkAll(boss, path + " failed read")
-      await shots(boss, "retry" + path.replaceAll("/", "-"))
-    }
+    if (api === "classes") await expect(content).toBeVisible()
+    else await expect(content).toHaveCount(0)
+    await checkAll(boss, path + " failed " + api)
+    await shots(boss, "retry" + path.replaceAll("/", "-") + "-" + api)
     await boss.unroute(route)
     await retry.press("Enter")
     await expect(retry).toHaveCount(0)
     await expect(content).toBeVisible()
   }
+})
+
+test("a failed refresh keeps the person open and locks changes until Retry", async () => {
+  const win = await openPerson(boss, "ana@example.com")
+  await win.getByRole("button", { name: /^Link existing/ }).click()
+  const input = win.getByLabel("Ludus user ID")
+  await input.fill("Example")
+  await boss.route("**/api/people", (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+  await boss.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(win.getByRole("alert")).toContainText("could not be read again")
+  await expect(input).toBeDisabled()
+  await expect(win.getByLabel("Role of ana@example.com")).toBeDisabled()
+  await shots(boss, "person-stale")
+  await boss.unroute("**/api/people")
+  await win.getByRole("button", { name: /^Retry/ }).click()
+  await expect(input).toBeEnabled()
+  await expect(input).toHaveValue("Example")
+  await boss.keyboard.press("Escape")
 })
 
 test("Retry in the New Assignment window reads again and never assigns", async () => {

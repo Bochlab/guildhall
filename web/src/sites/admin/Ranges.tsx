@@ -11,9 +11,9 @@ export function Ranges() {
   return (
     <>
       <PageHeader title="Everyone's Ranges" line="Every Range on the Ludus server and whose it is." />
-      <ReadState query={list} what="Ranges" />
+      <ReadState query={list} what="Ranges" stale={!!list.data?.length} />
       {list.isSuccess && list.data.length === 0 && <EmptyState small title="Nobody has a Range" />}
-      {list.isSuccess && !!list.data.length && <RangeList list={list.data} label="Everyone's Ranges" everyone at={params.get("range")} onPick={(r) => setParams({ range: String(r.id) })} />}
+      {!!list.data?.length && <RangeList stale={list.isError} list={list.data} label="Everyone's Ranges" everyone at={params.get("range")} onPick={(r) => setParams({ range: String(r.id) })} />}
       <Outside all />
     </>
   )

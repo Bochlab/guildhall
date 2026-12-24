@@ -28,10 +28,10 @@ export function Ranges() {
   return (
     <>
       <PageHeader title="Ranges" line={usage?.rangeLimit ? `You hold ${usage.rangesUsed} of the ${usage.rangeLimit} Ranges you may have at once.` : "The Ranges you hold, how to reach them, and what you can launch."} />
-      <ReadState query={list} what="Ranges" />
-      {list.isSuccess && (mine.length > 0
-        ? <RangeList list={mine} label="Your Ranges" at={at} onPick={(r) => setParams({ range: String(r.id) })} />
-        : <><LudusAway status={status} /><EmptyState small title="No Ranges running">Pick one below to launch it, or open a Range Unit of a Course.</EmptyState></>)}
+      <ReadState query={list} what="Ranges" stale={mine.length > 0} />
+      {mine.length > 0
+        ? <RangeList stale={list.isError} list={mine} label="Your Ranges" at={at} onPick={(r) => setParams({ range: String(r.id) })} />
+        : list.isSuccess && <><LudusAway status={status} /><EmptyState small title="No Ranges running">Pick one below to launch it, or open a Range Unit of a Course.</EmptyState></>}
       <Outside />
       <LaunchList staff={mayEnter(me, "teach")} usage={usage} />
     </>
@@ -57,7 +57,7 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
   return (
     <section id="launch" ref={at} aria-labelledby="launch-list-title" className="mt-8 scroll-mt-16">
       <h2 id="launch-list-title" className="section-title mb-3">Launch a Range</h2>
-      <ReadState query={list} what="Range designs" />
+      <ReadState query={list} what="Range designs" stale={false} />
       {slug && list.isSuccess && !open && <Note tone="warn" role="alert" className="mb-4">You cannot launch {slug}: it is not published, or not for you.</Note>}
       {list.isSuccess && all.length === 0 ? (
         <EmptyState art="/art/empty-ranges.png" title="Nothing to launch yet"

@@ -36,7 +36,7 @@ export function LaunchLimits() {
   return (
     <>
       <PageHeader title="Settings" line={LINE} />
-      <ReadState query={settings} what="settings" stale={!!s} />
+      <ReadState query={settings} what="settings" />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.4fr)]">
         {s && (
           <LimitsForm key={JSON.stringify(limitsOf(s))} saved={limitsOf(s)} onSave={(v) => save.mutate(v)} busy={save.isPending} locked={settings.isError}>
@@ -44,7 +44,7 @@ export function LaunchLimits() {
             {save.isSuccess && <p role="status" className="text-small text-green">Saved.</p>}
           </LimitsForm>
         )}
-        {settings.isSuccess && <RightNow limits={s} />}
+        {s && <RightNow limits={s} />}
       </div>
     </>
   )
@@ -57,7 +57,7 @@ export function Publishing() {
     <>
       <PageHeader title="Settings" line={LINE} />
       <ReadState query={settings} what="settings" />
-      {settings.isSuccess && <SecondPerson s={settings.data} />}
+      {settings.data && <SecondPerson s={settings.data} locked={settings.isError} />}
     </>
   )
 }
@@ -66,13 +66,13 @@ export function Publishing() {
 const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined })
 
 /** Whether someone who did not make a release approves it. It applies at once, on its own. */
-function SecondPerson({ s }: { s: Limits }) {
+function SecondPerson({ s, locked }: { s: Limits; locked: boolean }) {
   const qc = useQueryClient()
   const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
   return (
     <section className="panel max-w-3xl" aria-labelledby="publishing-title">
       <h2 id="publishing-title" className="section-title mb-2">Publishing</h2>
-      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make, or signs off an Exam they sat. New code for the Ludus host always needs an Admin." on={!!s.secondPerson} disabled={set.isPending} set={set.mutate} /></ul>
+      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make, or signs off an Exam they sat. New code for the Ludus host always needs an Admin." on={!!s.secondPerson} disabled={locked || set.isPending} set={set.mutate} /></ul>
       {set.isError && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
     </section>
   )
@@ -131,22 +131,22 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
 }
 
 /** What the limits look like on the server now. */
-function RightNow({ limits }: { limits?: Limits }) {
+function RightNow({ limits }: { limits: Limits }) {
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") })
   const usage = status.data?.usage
   const list = useLive<Range[]>(["ranges"], "/api/ranges")
-  const tracked = !!limits?.trackOutsideRanges
+  const tracked = !!limits.trackOutsideRanges
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
-  if (!status.isSuccess) return <ReadState query={status} what="server status" />
-  if (!list.isSuccess) return <ReadState query={list} what="Ranges" />
-  if (tracked && !outside.isSuccess) return <ReadState query={outside} what="Ranges made outside Guildhall" />
-  const ranges = list.data
+  const ranges = list.data ?? []
   const count = (...s: string[]) => ranges.filter((r) => s.includes(r.state)).length
   const ends = ranges.map((r) => r.endsAt).filter((e): e is string => !!e).sort()[0]
   const pct = usage?.serverBudgetGB ? Math.min(100, (100 * usage.ramUsedGB) / usage.serverBudgetGB) : 0
   return (
     <section className="panel" aria-labelledby="now-title">
       <h2 id="now-title" className="section-title mb-3">Right now</h2>
+      <ReadState query={status} what="server status" />
+      <ReadState query={list} what="Ranges" />
+      {tracked && <ReadState query={outside} what="Ranges made outside Guildhall" />}
       {usage && (
         <>
           <div className="flex justify-between text-small">
@@ -161,15 +161,15 @@ function RightNow({ limits }: { limits?: Limits }) {
           )}
         </>
       )}
-      <dl className="mt-2 grid grid-cols-[1fr_auto] text-small [&>dd]:border-b [&>dd]:border-line [&>dd]:py-1.5 [&>dd]:text-right [&>dt]:border-b [&>dt]:border-line [&>dt]:py-1.5 [&>dt]:text-muted">
+      {list.data && <dl className="mt-2 grid grid-cols-[1fr_auto] text-small [&>dd]:border-b [&>dd]:border-line [&>dd]:py-1.5 [&>dd]:text-right [&>dt]:border-b [&>dt]:border-line [&>dt]:py-1.5 [&>dt]:text-muted">
         <dt>Ranges in Guildhall</dt><dd>{ranges.length}</dd>
-        <dt>Deploying</dt><dd>{count("launching", "deploying")}{limits?.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
+        <dt>Deploying</dt><dd>{count("launching", "deploying")}{limits.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
         <dt>In the Launch Queue</dt><dd>{count("queued")}</dd>
         <dt>Failed</dt><dd className={count("failed") ? "text-danger" : ""}>{count("failed")}</dd>
         <dt>Made outside Guildhall</dt>
-        <dd>{tracked ? outside.data?.length : "not tracked"}</dd>
+        <dd>{tracked ? outside.data?.length ?? "-" : "not tracked"}</dd>
         <dt>Next to end</dt><dd>{ends ? timeLeft(new Date(ends).getTime() - Date.now()) : "-"}</dd>
-      </dl>
+      </dl>}
       {usage?.serverBudgetGB ? <p className="mt-2.5 text-small text-muted">A launch that would go past the budget waits in the Launch Queue and starts by itself when room frees up.</p> : null}
     </section>
   )

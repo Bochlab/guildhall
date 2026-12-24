@@ -131,7 +131,7 @@ export function Loading({ what, className = "" }: { what: string; className?: st
 }
 
 /** Feedback for a query whose dependent controls wait for a successful read. */
-export function ReadState({ query, what, stale }: { query: UseQueryResult<unknown>; what: string; stale?: boolean }) {
+export function ReadState({ query, what, stale = query.data !== undefined }: { query: UseQueryResult<unknown>; what: string; stale?: boolean }) {
   if (query.isPending) return <Loading what={what} className="mb-4" />
   if (query.isError) return <ReadError what={"The " + what} error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} stale={stale} className="mb-4" />
   return null
