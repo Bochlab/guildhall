@@ -128,6 +128,9 @@ micromark-util-sanitize-uri, micromark-util-subtokenize, remark-gfm, remark-rehy
 unist-util-visit-parents, vfile-message
 Copyright (c) Titus Wormer <tituswormer@gmail.com>
 
+devlop
+Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com>
+
 escape-string-regexp, is-plain-obj
 Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
 

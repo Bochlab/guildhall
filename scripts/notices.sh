@@ -19,6 +19,16 @@ done)
       [ -f "$file" ] && [ "${file##*/}" != LICENSE-LOGO ] || continue
       found=1
       printf '\n\n%s %s (%s)\n\n' "$module" "$version" "${file#"$dir"/}"
+      # This license asks a program to say where the source of the part is. A file on others' parts names it further down.
+      if head -n 5 "$file" | grep -q 'Mozilla Public License'; then
+        case $module@$version in
+        github.com/*@v*-* | github.com/*+incompatible) from= ;;
+        github.com/*) from=https://${module%/v[0-9]}/tree/$version ;;
+        *) from= ;;
+        esac
+        [ -n "$from" ] || { echo "$module $version is under the Mozilla Public License: say here where its source is" >&2; exit 1; }
+        printf 'It is used unchanged, under the Mozilla Public License 2.0. Its source is at %s\n\n' "$from"
+      fi
       cat "$file"
     done
     [ -n "$found" ] || { echo "$module $version has no license file: look at it before it goes into a release" >&2; exit 1; }

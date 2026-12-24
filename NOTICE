@@ -3,7 +3,8 @@ Copyright 2026 Bochlab
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-What the web app is built from is listed with its licences in web/public/licenses.txt. The pixel art in web/public/art,
+What Guildhall is built from is listed with its licences in THIRD_PARTY_NOTICES.txt, which is beside this file in a release
+and in the image, and at /licenses.txt of a running Guildhall. In the source, the web app's part is web/public/licenses.txt. The pixel art in web/public/art,
 docs/assets, test/demo and starter was made for Guildhall with an image generation tool and is under the same licence as the
 rest.
 

@@ -52,8 +52,26 @@ const sites = (): Plugin => ({
   },
 })
 
+/** Fails the build when a package in it is missing from public/licenses.txt, which every install carries, or when that
+ * names the source of another version of noVNC, as its license asks for the source of the one we ship. */
+const notices = (): Plugin => ({
+  name: "notices",
+  apply: "build",
+  generateBundle(_, bundle) {
+    const file = "public/licenses.txt"
+    const text = readFileSync(path.resolve(import.meta.dirname, file), "utf8")
+    const named = new Set(text.split(/[\s,()]+/))
+    const used = new Set(Object.values(bundle).flatMap((c) => (c.type === "chunk" ? c.moduleIds : []))
+      .map((m) => /.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(m)?.[1]).filter((p) => p !== undefined))
+    const missing = [...used].filter((p) => !named.has(p))
+    if (missing.length) this.error(`${file} lacks the license of ${missing.join(", ")}`)
+    const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "node_modules/@novnc/novnc/package.json"), "utf8")) as { version: string }
+    if (!text.includes(`https://github.com/novnc/noVNC/tree/v${version},`)) this.error(`${file} does not name the source of noVNC ${version}`)
+  },
+})
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), sites(), packed()],
+  plugins: [react(), tailwindcss(), sites(), notices(), packed()],
   // A site's own files carry its name, so that anyone can see which site a browser loads.
   build: { rolldownOptions: { output: { chunkFileNames: (c) => {
     const site = c.moduleIds.map((m) => /\/src\/sites\/(\w+)\//.exec(m)?.[1]).find(Boolean)

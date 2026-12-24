@@ -25,6 +25,7 @@ COPY --from=build /out/guildhall /src/web/dist/licenses.txt.gz /
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 LABEL org.opencontainers.image.source="https://github.com/Bochlab/guildhall"
 COPY LICENSE NOTICE /usr/share/doc/guildhall/
+COPY --from=build /src/web/dist/licenses.txt.gz /usr/share/doc/guildhall/THIRD_PARTY_NOTICES.txt.gz
 COPY --from=build /out/guildhall /guildhall
 COPY --from=build --chown=65532:65532 --chmod=0700 /data /data
 USER 65532:65532
