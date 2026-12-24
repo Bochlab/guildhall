@@ -28,7 +28,10 @@ func TestTheStackComesUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake, _ := url.Parse(fakeludus.New(t).URL)
+	server := fakeludus.New(t)
+	fake, _ := url.Parse(server.URL)
+	t.Setenv("LUDUS_TLS_FINGERPRINT", server.Fingerprint())
+	t.Setenv("LUDUS_CA_FILE", "")
 	l, err := net.Listen("tcp", net.JoinHostPort(strings.TrimSpace(string(host)), "0"))
 	if err != nil {
 		t.Fatal(err)

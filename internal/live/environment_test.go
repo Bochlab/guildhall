@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -41,32 +40,11 @@ func TestLiveEnvironment(t *testing.T) {
 
 var release = regexp.MustCompile(`^v?\d+\.\d+\.\d+`)
 
-// checkEnvironment returns the release of the Ludus that getenv describes, once the live tests can run on it. Unlike them it
-// trusts no certificate on sight. Its errors never carry the address, the key or anything the server answered.
+// checkEnvironment returns the release of the Ludus that getenv describes, after checking access and templates.
+// Its errors never carry the address, the key or anything the server answered.
 func checkEnvironment(ctx context.Context, getenv func(string) string) (string, error) {
-	cfg := ludus.Config{URL: getenv("LUDUS_URL"), APIKey: getenv("LUDUS_API_KEY"),
-		CAFile: getenv("LUDUS_CA_FILE"), Fingerprint: getenv("LUDUS_TLS_FINGERPRINT")}
-	var missing []string
-	if cfg.URL == "" {
-		missing = append(missing, "LUDUS_URL")
-	}
-	if cfg.APIKey == "" {
-		missing = append(missing, "LUDUS_API_KEY")
-	}
-	if cfg.CAFile == "" && cfg.Fingerprint == "" {
-		missing = append(missing, "LUDUS_TLS_FINGERPRINT or LUDUS_CA_FILE")
-	}
-	switch {
-	case len(missing) > 0:
-		return "", fmt.Errorf("not set: %s", strings.Join(missing, ", "))
-	case strings.ContainsAny(cfg.APIKey, " \t\r\n"):
-		return "", errors.New("LUDUS_API_KEY must be one line without spaces")
-	}
-	lc, err := ludus.New(ctx, cfg, nil, nil)
-	var file *fs.PathError
-	if errors.As(err, &file) {
-		return "", fmt.Errorf("LUDUS_CA_FILE cannot be read: %w", file.Err)
-	} else if err != nil {
+	lc, err := liveClient(ctx, getenv)
+	if err != nil {
 		return "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
