@@ -398,7 +398,7 @@ test("an agent is set up from the Forge with lines that work, and what it saves 
   await call("save_files", { project, revision: 1, files: [{ path: "courses/by-agent/start.md", text: "# Start here\n\nRead this.\n" }], note: "The first page" })
   await expect(page.getByText(/revision 2, saved by admin@example.com with an API key/)).toBeVisible()
   await outline("Revisions").click()
-  await expect(page.getByRole("list", { name: "Revisions" })).toContainText(/The first page.*admin with an API key/)
+  await expect(page.getByRole("list", { name: "Revisions" })).toContainText(/The first page.*admin@example.com with an API key/)
   await shots(page, "forge-agent-saved")
   await agent.dispose()
 

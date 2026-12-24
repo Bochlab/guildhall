@@ -11,6 +11,7 @@ import { Link } from "react-router"
 import { Cell, found, Listing, Table } from "@/shared/Listing"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { historyText, replacedNotes } from "@/lib/replacedNotes"
+import { useKept } from "@/shared/place"
 
 const STATUSES = ["all", "candidate", "approved", "replaced"] as const
 type StatusFilter = (typeof STATUSES)[number]
@@ -25,10 +26,10 @@ export function Content() {
   const all = list.data ?? []
   // One entry per role, collection, or template: the version that matters, with the others inside it.
   const entries = oneEach(all, (d) => `${d.kind} ${d.name}`)
-  const [status, setStatus] = useState<StatusFilter>("all")
+  const [status, setStatus] = useKept<StatusFilter>("status", "all")
   const [openID, setOpenID] = useState<number | null>(null)
   const open = all.find((d) => d.id === openID)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const counts = Object.fromEntries(STATUSES.map((s) => [s, entries.filter((e) => hasStatus(e, s)).length])) as Record<StatusFilter, number>
   const shown = entries.filter((e) => hasStatus(e, status) && found(search, [e.shown.name, e.shown.kind, ORIGIN[e.shown.origin]]))
   const count = (f: (x: Dependency) => boolean) => entries.filter((e) => e.versions.some(f)).length

@@ -17,6 +17,7 @@ import { StateBadge } from "@/shared/RangeState"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
+import { useKept } from "@/shared/place"
 
 export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and Classes. A Range Unit or Range design gives each person their own Range when they press Launch."
 
@@ -29,7 +30,7 @@ const done = (a: Assignment) => a.people.filter((p) => p.doneAt).length
 /** Every Assignment with its people's progress. */
 export function Assignments() {
   const list = useLive<Assignment[]>(["assignments"], "/api/assignments")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const navigate = useNavigate()
   // What is being made has an address of its own.
   const making = useLocation().pathname === "/teach/assignments/new"

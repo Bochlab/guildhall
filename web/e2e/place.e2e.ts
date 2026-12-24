@@ -1,0 +1,119 @@
+import { expect, type Page } from "@playwright/test"
+import { FRESH } from "../src/api/client"
+import { checkAll } from "./check"
+import { app, test } from "./server"
+import { admin, approvedCourse, approvedSeed, menu, nav, onAdminPage, page, person, post, shots } from "./staff"
+
+// Back in a list, a person finds it as they left it: the filter, how much of it showed, and the row they had opened.
+
+onAdminPage(async () => {
+  await approvedSeed()
+  await post(`/api/courses/${await approvedCourse("first-flag")}/visibility`, { public: true })
+  for (const name of ["ana", "ben", "cy"]) await post("/api/invites", { email: `${name}@example.com` })
+  for (let i = 1; i <= 30; i++) await post("/api/classes", { name: `Intake ${String(i).padStart(2, "0")}` })
+  for (let i = 1; i <= 55; i++) await post("/api/forge/projects", { kind: "course", slug: `draft-${i}`, title: `Draft ${String(i).padStart(2, "0")}` })
+})
+
+const box = (p: Page, name: RegExp) => p.getByRole("main").getByRole("searchbox", { name })
+const heading = (p: Page, name: string) => p.getByRole("heading", { level: 1, name })
+
+test("Classes come back filtered, as long as they were, on the row that was opened", async () => {
+  await nav(page, "Teach", /^Classes/)
+  const rows = page.getByRole("region", { name: "Classes" }).locator("tbody tr")
+  await expect(rows).toHaveCount(25)
+  await page.getByRole("button", { name: "Show 5 more" }).click()
+  await expect(rows).toHaveCount(30)
+  const late = rows.nth(28).getByRole("link").first()
+  const name = (await late.textContent())!.split(":")[0]
+  await late.press("Enter")
+  await expect(heading(page, name)).toBeVisible()
+  await page.goBack()
+  await expect(rows).toHaveCount(30)
+  await expect(late).toBeFocused()
+  await expect(late).toBeInViewport()
+  await checkAll(page, "Classes, back from one")
+
+  // The breadcrumb is the way back too. What it leads to is the same visit, so Back from there leaves the list.
+  await box(page, /Classes/).fill("intake 1")
+  await expect(rows).toHaveCount(10)
+  await rows.nth(4).getByRole("link").first().click()
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Classes" }).click()
+  await expect(box(page, /Classes/)).toHaveValue("intake 1")
+  await expect(rows.nth(4).getByRole("link").first()).toBeFocused()
+  expect(page.url()).not.toContain("intake")
+  await shots(page, "classes-back")
+
+  // A Class that is gone meanwhile: the list as it is now, and the focus on its heading.
+  const gone = rows.nth(2).getByRole("link").first()
+  const id = /\d+$/.exec((await gone.getAttribute("href"))!)![0]
+  await gone.click()
+  await expect(page).toHaveURL(new RegExp(`/${id}$`))
+  await post(`/api/classes/${id}/delete`)
+  await page.waitForTimeout(FRESH) // what was read just before is not read again
+  await page.goBack()
+  await expect(rows).toHaveCount(9)
+  await expect(heading(page, "Classes")).toBeFocused()
+
+  // From the menu it is a new visit.
+  await menu(page, /^Assignments/).click()
+  await expect(heading(page, "Assignments")).toBeVisible()
+  await menu(page, /^Classes/).click()
+  await expect(rows).toHaveCount(25)
+  await expect(box(page, /Classes/)).toHaveValue("")
+})
+
+test("the Forge's Projects come back past their first page, and People keeps its filter behind a person", async () => {
+  await nav(page, "Forge", /^Projects/)
+  const rows = page.getByRole("list", { name: "Projects" }).getByRole("listitem")
+  await expect(rows).toHaveCount(50)
+  await page.getByRole("button", { name: /^Show \d+ more/ }).click()
+  await expect(page.getByRole("button", { name: /^Show \d+ more/ })).toHaveCount(0)
+  const n = await rows.count()
+  expect(n).toBeGreaterThan(54)
+  const last = rows.nth(n - 1).getByRole("link")
+  await last.click()
+  await expect(page.getByRole("navigation", { name: "The project's path" })).toBeVisible()
+  await page.goBack()
+  await expect(rows).toHaveCount(n)
+  await expect(last).toBeFocused()
+
+  await nav(page, "Admin", /^People/)
+  await box(page, /people/).fill("admin@")
+  await page.getByRole("region", { name: "People" }).getByRole("link").first().click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(box(page, /people/)).toHaveValue("admin@")
+})
+
+test("on a phone a Course and a CTF bring the person back to their card, and the next login finds nothing of it", async ({ browser }) => {
+  const someone = await person("sam@example.com", {})
+  const ctx = await browser.newContext({ baseURL: app, storageState: await someone.context().storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })
+  const p = await ctx.newPage()
+  for (const [at, noun, title] of [["/courses", /Courses/, "Linux first steps"], ["/arena", /CTFs/, "First flag"]] as const) {
+    await p.goto(at)
+    const word = title.slice(0, 5).toLowerCase()
+    await box(p, noun).fill(word)
+    const card = p.getByRole("main").getByRole("link", { name: new RegExp(`^${title}`) }).first()
+    await card.tap()
+    await expect(heading(p, title)).toBeVisible()
+    await p.goBack()
+    await expect(box(p, noun)).toHaveValue(word)
+    await expect(card).toBeFocused()
+    await expect(card).toBeInViewport()
+  }
+  await shots(p, "arena-back")
+  await p.getByRole("button", { name: "Log out" }).first().click()
+  await expect(p).toHaveURL(/\/login$/)
+  await p.getByLabel("Email").fill(admin.email)
+  await p.getByLabel("Password", { exact: true }).fill(admin.password)
+  await p.getByRole("button", { name: "Sign in" }).click()
+  await expect(p).toHaveURL(/:\d+\/$/)
+  await p.goto("/arena")
+  await expect(box(p, /CTFs/)).toHaveValue("")
+  await p.goBack()
+  await p.goForward()
+  await expect(box(p, /CTFs/)).toHaveValue("")
+  await ctx.close()
+  await someone.context().close()
+})

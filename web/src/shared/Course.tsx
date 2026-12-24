@@ -19,6 +19,7 @@ import { movedText, MoveWindow } from "./MoveRelease"
 import { ConfirmWindow } from "@/components/Window"
 import { useTrail } from "./trail"
 import { HistorySettings, VisibilitySwitch } from "./Visibility"
+import { useKept } from "@/shared/place"
 
 const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
 
@@ -34,7 +35,7 @@ function useCourses() {
 export function CourseList({ base, title, line, published }: { base: string; title: string; line: string; published?: boolean }) {
   const me = useMe()
   const { list, blueprints, rank } = useCourses()
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const all = list.data ?? []
   // One entry per Course: the version that matters, with the others as its history.
   const entries = oneEach(all, (c) => c.slug).filter((e) => !published || e.shown.status !== "candidate")

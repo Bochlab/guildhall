@@ -1,5 +1,5 @@
 import { CalendarDays, FileText, ListChecks, Network, Search } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { LearnCourse, Me } from "@/api/types"
 import { Badge, Button, EmptyState, Input, RankGem } from "@/components/ui"
@@ -8,6 +8,7 @@ import { mayEnter } from "@/lib/sites"
 import { days } from "@/lib/format"
 import { BlueprintArt } from "@/shared/Design"
 import { Passed } from "@/shared/Outline"
+import { useKept } from "@/shared/place"
 
 /** An empty personal list says nothing about what is already in the Catalog. */
 export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }) {
@@ -30,7 +31,7 @@ export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }
 
 /** Courses as cards, with a filter once there are enough to look through. children draws those that match. */
 export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun: string; children: (shown: LearnCourse[]) => ReactNode }) {
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const q = search.trim().toLowerCase()
   const shown = all.filter((c) => [c.title, c.description, ...c.units.map((u) => u.title)].some((s) => s.toLowerCase().includes(q)))
   return (

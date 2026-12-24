@@ -16,14 +16,15 @@ import { ConfirmWindow } from "@/components/Window"
 import { HistorySettings, VisibilitySwitch } from "@/shared/Visibility"
 import { useTrail } from "./trail"
 import { mayEnter } from "@/lib/sites"
+import { useKept } from "@/shared/place"
 
 /** Every Range design that has a release, once, with its versions inside it. base: the address its pages are under. */
 export function DesignList({ base, title, line }: { base: string; title: string; line: string }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const list = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
-  const [status, setStatus] = useState<StatusFilter>("all")
-  const [search, setSearch] = useState("")
-  const [view, setView] = useState<"cards" | "table">("cards")
+  const [status, setStatus] = useKept<StatusFilter>("status", "all")
+  const [search, setSearch] = useKept("search", "")
+  const [view, setView] = useKept<"cards" | "table">("view", "cards")
   // One entry per design: the version that matters, with the others as its history.
   const entries = oneEach(list.data ?? [], (b) => b.slug)
   const { counts, shown } = filterBlueprints(entries, status, search)

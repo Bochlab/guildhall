@@ -13,6 +13,7 @@ import { ClassOf } from "@/shared/ClassOf"
 import { FilterLine, found } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { PeopleTable, StateOf } from "@/shared/PeopleTable"
+import { useKept } from "@/shared/place"
 
 const ROLES = ["Learner", "Author", "Instructor", "Instructor and Author", "Admin"]
 
@@ -43,7 +44,7 @@ export function People() {
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [inviting, setInviting] = useState(false)
   const [revoking, setRevoking] = useState(false)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   // Ends every login but this Admin's own.
   const revoke = useMutation({ mutationFn: () => api<SessionsRevoked>("/api/sessions/revoke", {}), onSuccess: () => setRevoking(false) })
   const className = new Map((classes.data ?? []).map((c) => [c.id, c.name]))

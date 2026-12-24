@@ -8,6 +8,7 @@ import { Avatar, Button, Loading, nameOf, Note, PlainHTTPBanner, roleOf, useLogo
 import { levelProgress } from "@/lib/level"
 import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
 import { useLive, useNews } from "./live"
+import { useOpened, useReturn } from "./place"
 import { type Step, Trail } from "./trail"
 import { ViewAs } from "./ViewAs"
 
@@ -43,6 +44,7 @@ let last: string | undefined
 function useHeadingFocus(pathname: string) {
   const { state, hash } = useLocation()
   const back = useNavigationType() === "POP"
+  const opened = useOpened()
   useEffect(() => {
     const first = last === undefined
     if (last === pathname) return
@@ -54,18 +56,22 @@ function useHeadingFocus(pathname: string) {
     ;(document.activeElement as HTMLElement | null)?.blur()
     const go = () => {
       const h1 = document.querySelector<HTMLElement>("main h1")
-      if (!h1 || document.activeElement !== document.body) return
+      const now = document.activeElement
+      // Back in a list, the row they had opened. It may come after the heading, or go once the list is read again.
+      const row = back && (now === document.body || now === h1) && opened()
+      if (row) return row.focus()
+      if (!h1 || now !== document.body) return
       h1.tabIndex = -1
       h1.focus({ preventScroll: true })
     }
-    go()
+    const over = new AbortController()
     // Its heading comes with the page's code, and another one with its data. A person who acts on the page has found it.
     const seen = new MutationObserver(go)
     seen.observe(document.querySelector("main")!, { childList: true, subtree: true })
-    const over = new AbortController()
     over.signal.addEventListener("abort", () => { seen.disconnect(); clearTimeout(done) })
     const done = setTimeout(() => over.abort(), 5_000)
     for (const act of ["keydown", "pointerdown"]) document.addEventListener(act, () => over.abort(), { capture: true, signal: over.signal })
+    go()
     return () => over.abort()
   }, [pathname, state])
 }
@@ -84,6 +90,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   const title = trail.at(-1)?.name ?? page?.title
   useEffect(() => { document.title = title ? `${title} - Guildhall` : "Guildhall" }, [title])
   useHeadingFocus(pathname)
+  const goBack = useReturn()
   // The Range Lifetime warning shows on every page, for the person's own Ranges.
   const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
   const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.isAdmin || me.isInstructor || me.isAuthor })
@@ -145,7 +152,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             <nav aria-label="Breadcrumb" className="crumbs">
               <ArrowLeft aria-hidden />
               {[...(above ? [] : [{ name: from === menu[0] ? SITES[site].name : from.label, to: from.path }]), ...trail.slice(0, -1)].map((s: Step, i) => (
-                <span key={i}>{i > 0 && " / "}{s.to ? <Link to={s.to} state={s.state}>{s.name}</Link> : s.name}</span>
+                <span key={i}>{i > 0 && " / "}{s.to ? <Link to={s.to} state={s.state} onClick={(e) => goBack(e, s.to!)}>{s.name}</Link> : s.name}</span>
               ))}
             </nav>
           )}
