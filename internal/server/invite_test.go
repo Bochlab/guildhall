@@ -286,4 +286,12 @@ func TestAnInviteEndsWithTheRightToInvite(t *testing.T) {
 	if s := accept(ben); s != 403 {
 		t.Fatalf("an invite of someone disabled: %d", s)
 	}
+	// Another Instructor makes the link again without being asked to renew it, and it is theirs from then on.
+	joe := a.addPerson("joe@example.com", false, true)
+	r, _ := a.inviteList(joe, map[string]any{"list": "ben@example.com"})
+	made := a.must(201, r)["people"].([]any)[0].(map[string]any)
+	_, ben, _ = strings.Cut(fmt.Sprint(made["url"]), "#")
+	if s := accept(ben); made["state"] != "expired" || s != 200 {
+		t.Fatalf("the next Instructor's invite of the same person: %d %v", s, made)
+	}
 }

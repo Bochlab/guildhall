@@ -9729,10 +9729,11 @@ UPDATE people SET
     sso_link_issuer = CASE WHEN oidc_issuer = $1 AND oidc_subject = $2 THEN sso_link_issuer END,
     oidc_issuer = $1, oidc_subject = $2, sso_at = CAST($3 AS timestamptz),
     invite_hash = NULL, invite_expires_at = NULL
-WHERE id = $4 AND NOT disabled
-    AND ((oidc_issuer = $1 AND oidc_subject = $2)
-        OR (email = $5 AND (sso_link_issuer = $1
-            OR (oidc_subject IS NULL AND invite_hash IS NOT NULL AND invite_expires_at > CAST($3 AS timestamptz)))))
+WHERE people.id = $4 AND NOT people.disabled
+    AND ((people.oidc_issuer = $1 AND people.oidc_subject = $2)
+        OR (people.email = $5 AND (people.sso_link_issuer = $1
+            OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST($3 AS timestamptz)
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 

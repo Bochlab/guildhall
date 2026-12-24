@@ -151,6 +151,10 @@ func TestAnExamsRangeDesignIsLaunchedOnlyInTheExam(t *testing.T) {
 	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", given), again, "Cookie", admin); r.status != 400 || !strings.Contains(fmt.Sprint(r.body), "make that Private first") {
 		t.Fatalf("open the Exam again: %d %v", r.status, r.body)
 	}
+	over := map[string]any{"kind": "course", "slug": "exam", "personIds": who, "opensOn": dayFrom(0), "closesOn": dayFrom(0)}
+	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", given), over, "Cookie", admin); r.status/100 != 2 {
+		t.Fatalf("change the Assignment and leave it over: %d %v", r.status, r.body)
+	}
 	back := func() resp {
 		return a.do("POST", fmt.Sprintf("/api/courses/%v/bring-back", exam), map[string]any{}, "Cookie", admin)
 	}

@@ -41,7 +41,17 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 			}
 			from := byID[p.ClassID.Int64]
 			i := api.Invited{Email: email, State: inviteState(p, time.Now()), Was: from.Name}
-			i.Renews = (i.State == "open" || i.State == "expired") && InviteOf(actor, p)
+			ended := false // with the right to invite of whoever made it: then it is anyone's to make again
+			if i.State == "open" || i.State == "expired" {
+				by, err := q.GetPerson(ctx, p.InvitedBy.Int64)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return err
+				}
+				if ended = by.Disabled || by.Deleting || !by.IsAdmin && !by.IsInstructor; ended {
+					i.State = "expired"
+				}
+			}
+			i.Renews = (i.State == "open" || i.State == "expired") && (ended || InviteOf(actor, p))
 			i.Link = i.State == "new" || i.Renews && (i.State == "expired" || renew)
 			i.Joins = classID != 0 && classID != from.ID
 			switch {

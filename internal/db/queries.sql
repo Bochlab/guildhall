@@ -615,10 +615,11 @@ UPDATE people SET
     sso_link_issuer = CASE WHEN oidc_issuer = @issuer AND oidc_subject = @subject THEN sso_link_issuer END,
     oidc_issuer = @issuer, oidc_subject = @subject, sso_at = CAST(@now AS timestamptz),
     invite_hash = NULL, invite_expires_at = NULL
-WHERE id = @id AND NOT disabled
-    AND ((oidc_issuer = @issuer AND oidc_subject = @subject)
-        OR (email = sqlc.narg(email) AND (sso_link_issuer = @issuer
-            OR (oidc_subject IS NULL AND invite_hash IS NOT NULL AND invite_expires_at > CAST(@now AS timestamptz)))))
+WHERE people.id = @id AND NOT people.disabled
+    AND ((people.oidc_issuer = @issuer AND people.oidc_subject = @subject)
+        OR (people.email = sqlc.narg(email) AND (people.sso_link_issuer = @issuer
+            OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST(@now AS timestamptz)
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
 RETURNING *;
 
 -- name: SetGroupAdmin :one

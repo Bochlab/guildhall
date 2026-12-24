@@ -1986,7 +1986,8 @@ type AuditPage struct {
 	Events []AuditEvent `json:"events"`
 	// Next is the before= of the next page; 0 when this page is the last.
 	Next int64 `json:"next"`
-	// Oldest is the time of the oldest event of something done that is still kept: anything older is gone. Null when none is.
+	// Oldest is the time of the oldest event of something done that is still kept. Once
+	// the audit is full, whoever has the most events has lost some that are newer. Null when none is.
 	Oldest *time.Time `json:"oldest"`
 }
 

@@ -2813,7 +2813,8 @@ export interface AuditPage {
    */
   next: number /* int64 */;
   /**
-   * Oldest is the time of the oldest event of something done that is still kept: anything older is gone. Null when none is.
+   * Oldest is the time of the oldest event of something done that is still kept. Once
+   * the audit is full, whoever has the most events has lost some that are newer. Null when none is.
    */
   oldest?: string /* RFC 3339 */;
 }

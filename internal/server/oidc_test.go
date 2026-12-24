@@ -691,6 +691,23 @@ func TestLinkingAnIdentityEndsThePasswordOfTheInvite(t *testing.T) {
 	}
 }
 
+// An invite lets a first single sign-on in only while whoever made it may still invite.
+func TestAnInviteOfADemotedInstructorLetsNoSignOnIn(t *testing.T) {
+	t.Parallel()
+	a, idp := newOIDCApp(t, identity.OIDCConfig{})
+	admin := a.adminCookie()
+	ina := a.addPerson("ina@example.com", false, true)
+	a.must(201, a.invite(ina, "pat@example.com"))
+	a.must(200, a.do("POST", "/api/people/"+toS(a.personID(admin, "ina@example.com")), map[string]any{"isInstructor": false}, "Cookie", admin))
+	if to, _ := a.sso(idp, map[string]any{"email": "pat@example.com"}); to.Query().Get("sso_error") == "" {
+		t.Fatalf("the invited person got in: %s", to)
+	}
+	a.must(201, a.invite(admin, "pat@example.com"))
+	if a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"})) != "pat@example.com" {
+		t.Fatal("the Admin's invite let nobody in")
+	}
+}
+
 // The linked identity signing in as usual leaves an Admin's allowed replacement waiting for its new identity.
 func TestTheOldIdentitySigningInKeepsAnAllowedReplacement(t *testing.T) {
 	t.Parallel()
