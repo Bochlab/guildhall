@@ -1,21 +1,45 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { readdirSync } from "node:fs"
 import { availableParallelism } from "node:os"
 import { defineConfig } from "@playwright/test"
 
 // The flows drive the built UI on a real Guildhall against the fake Ludus. Each file is a group with a server of its own
 // (e2e/server.ts), so files run side by side and a file's tests run in order.
 
-/** About how long a file takes: as long as its text, and a page's check as long as 2000 characters of it. A page that a
- * pages-<role>.e2e.ts lists is a check too. Judge it by the time of each file at the end of a CI run. */
-function weight(f: string) {
-  const text = readFileSync(new URL(`e2e/${f}`, import.meta.url), "utf8")
-  return text.length + 2000 * (text.match(/\bcheckAll\(|"\/[^"]*": \d/g) ?? []).length
+// Approximate seconds per file on CI, summed from the Playwright list reporter and rounded to ten seconds.
+// Discovery below includes new files immediately. Budget a minute for one until its first run.
+const seconds: Record<string, number> = {
+  admin: 50,
+  campaign: 60,
+  catalog: 180,
+  courses: 150,
+  editor: 210,
+  events: 20,
+  forge: 190,
+  launch: 40,
+  learn: 110,
+  lifetime: 10,
+  ludus: 70,
+  "pages-admin": 140,
+  "pages-author": 140,
+  "pages-instructor": 110,
+  "pages-learner": 60,
+  password: 30,
+  player: 90,
+  publisher: 20,
+  recovery: 40,
+  review: 30,
+  signoff: 10,
+  sites: 70,
+  starter: 10,
+  trainee: 230,
+  versions: 70,
 }
 const everyPageOfARole = (f: string) => f.startsWith("pages-")
 
 const groups = readdirSync(new URL("e2e", import.meta.url))
   .filter((f) => f.endsWith(".e2e.ts")) // not *.test.ts, which Vitest runs
-  .map((f) => ({ f, weight: weight(f) }))
+  .map((f) => ({ f, name: f.slice(0, -".e2e.ts".length) }))
+  .map(({ f, name }) => ({ f, name, weight: Object.hasOwn(seconds, name) ? seconds[name] : 60 }))
   // The roles, then the long ones first, so that none starts last and runs on alone.
   .sort((a, b) => Number(everyPageOfARole(b.f)) - Number(everyPageOfARole(a.f)) || b.weight - a.weight || (a.f < b.f ? -1 : 1))
 
@@ -40,7 +64,7 @@ function selected() {
 export default defineConfig({
   testDir: "e2e",
   // A project each, so that two files never share a worker, whose server is the group's.
-  projects: selected().map(({ f }) => ({ name: f.replace(".e2e.ts", ""), testMatch: f })),
+  projects: selected().map(({ f, name }) => ({ name, testMatch: f })),
   globalSetup: "./e2e/setup.ts",
   // A group keeps a browser and a server busy: one for every two cores, and at least two at a time.
   workers: Math.max(2, Math.floor(availableParallelism() / 2)),
