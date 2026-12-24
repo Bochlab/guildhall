@@ -91,7 +91,7 @@ function ServiceRow({ s }: { s: ServiceCheck }) {
   const st = stateOf(s.state)
   const detail = local(s.detail)
   return (
-    <CheckRow state={st.row} name={s.name} value={<span className="inline-flex items-center gap-2">{st.row !== "ok" && <Badge tone={st.tone}>{st.word}</Badge>}{s.value !== st.word.toLowerCase() && <span title={detail}>{s.value}</span>}</span>}>
+    <CheckRow state={st.row} name={s.name} value={<span className="inline-flex items-center gap-2">{st.row !== "ok" && <Badge tone={st.tone}>{st.word}</Badge>}{s.value !== st.word.toLowerCase() && <span title={detail}>{local(s.value)}</span>}</span>}>
       {s.state === "ok" ? <span className="sr-only">{detail}</span> : (
         <>
           <span className="block">{detail}</span>

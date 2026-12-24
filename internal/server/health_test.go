@@ -577,7 +577,9 @@ func TestARefusedCertificateShowsAndRecovers(t *testing.T) {
 		})
 		return row
 	}
-	shows("ok", until.Format(time.RFC3339))
+	if row := shows("ok", until.Format(time.RFC3339)); row["value"] != "until "+until.Format(time.RFC3339) {
+		t.Fatalf("expiry must include the time zone: %v", row)
+	}
 	other, otherKey := certificate(t, until.Add(time.Hour))
 	put(other, key)
 	row := shows("degraded", until.Format(time.RFC3339))

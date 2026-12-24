@@ -186,7 +186,7 @@ func (s *Server) certService(context.Context) api.ServiceCheck {
 	case refused != nil:
 		return unwell("degraded", "renewal refused", "Both ports go on with the last good certificate, which expires at "+at+"."+why)
 	}
-	return healthy("until "+expires.UTC().Format(time.DateOnly), "Both ports use a certificate that expires at "+at+".")
+	return healthy("until "+at, "Both ports use a certificate that expires at "+at+".")
 }
 
 // tunnelService is the row of the WireGuard tunnel the grader reaches Ranges through. It tells apart a tunnel that never

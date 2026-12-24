@@ -42,9 +42,6 @@ import (
 // version is the release this was built as (-ldflags "-X main.version=v1.2.3").
 var version = "dev"
 
-// certEvery is a variable for the tests.
-var certEvery = certs.Every
-
 const usage = `usage:
   guildhall                              runs the server, with the settings of its environment
   guildhall setup-token [--rotate]       shows the token that makes the first Admin
@@ -63,7 +60,9 @@ func main() {
 	}
 	if len(os.Args) == 1 {
 		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-		if err := run(log); err != nil {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := run(ctx, log, certs.Every); err != nil {
 			log.Error("Guildhall stopped", "err", err)
 			os.Exit(1)
 		}
@@ -94,9 +93,7 @@ func main() {
 	os.Exit(code)
 }
 
-func run(log *slog.Logger) error {
-	sctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+func run(sctx context.Context, log *slog.Logger, certEvery time.Duration) error {
 	ctx, stop := context.WithCancelCause(sctx)
 	defer stop(nil)
 

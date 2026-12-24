@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -17,7 +19,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -69,10 +70,20 @@ func TestBothPortsServeARenewedCertificate(t *testing.T) {
 		"LUDUS_URL": "", "LUDUS_API_KEY": "", "LUDUS_CA_FILE": "", "LUDUS_TLS_FINGERPRINT": "", "LUDUS_WIREGUARD_ENDPOINT": ""} {
 		t.Setenv(k, v)
 	}
-	certEvery = 20 * time.Millisecond
+	ctx, stop := context.WithCancel(t.Context())
 
 	ended := make(chan error, 1)
-	go func() { ended <- run(slog.New(slog.NewTextHandler(io.Discard, nil))) }()
+	refused := make(refusalLog, 1)
+	go func() {
+		ended <- run(ctx, slog.New(slog.NewTextHandler(refused, nil)), 20*time.Millisecond)
+		close(ended)
+	}()
+	defer func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Errorf("Guildhall ended: %v", err)
+		}
+	}()
 	dial := func(addr string) (*tls.Conn, error) {
 		return tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", addr, &tls.Config{InsecureSkipVerify: true})
 	}
@@ -100,13 +111,6 @@ func TestBothPortsServeARenewedCertificate(t *testing.T) {
 		}
 	}
 	comes(1)
-	defer func() { // as an operator stops it
-		syscall.Kill(os.Getpid(), syscall.SIGTERM)
-		if err := <-ended; err != nil {
-			t.Errorf("Guildhall ended: %v", err)
-		}
-	}()
-
 	type open struct {
 		*tls.Conn
 		r *bufio.Reader
@@ -142,11 +146,28 @@ func TestBothPortsServeARenewedCertificate(t *testing.T) {
 	if err := os.WriteFile(certFile, []byte("-----BEGIN CERTIFICATE-----\nMIIB"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(10 * certEvery)
+	select {
+	case <-refused:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the watcher did not report the broken renewal")
+	}
 	comes(2)
 	goOn()
 
 	renew(3)
 	comes(3)
 	goOn()
+}
+
+// Wait for the watcher to see the broken file before checking both ports.
+type refusalLog chan struct{}
+
+func (r refusalLog) Write(b []byte) (int, error) {
+	if bytes.Contains(b, []byte("the HTTPS certificate on disk is refused")) {
+		select {
+		case r <- struct{}{}:
+		default:
+		}
+	}
+	return len(b), nil
 }
