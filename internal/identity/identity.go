@@ -564,11 +564,6 @@ func (id *Identity) SetAvatar(ctx context.Context, p Person, avatar string) erro
 	return id.q.SetAvatar(ctx, db.SetAvatarParams{ID: p.ID, Avatar: avatar})
 }
 
-// SetTheme records the look p chose; empty goes back to the install's.
-func (id *Identity) SetTheme(ctx context.Context, p Person, theme string) error {
-	return id.q.SetTheme(ctx, db.SetThemeParams{ID: p.ID, Theme: theme})
-}
-
 // RevokeAll ends every login except the one holding keep, the Admin who asked, and returns how many live ones it
 // ended (expired ones go too, uncounted). Each person signs in again; the ended logins never work again.
 func (id *Identity) RevokeAll(ctx context.Context, keep string) (int64, error) {

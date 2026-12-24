@@ -246,7 +246,6 @@ func (s *Server) openLaunch(w http.ResponseWriter, r *http.Request) {
 	if string(in.Login) != string(was) { // else the page was loaded again
 		s.previews.ForgetSession(session)
 		setCookie(w, token, int(identity.SessionTTL/time.Second))
-		setThemeCookie(w, "") // the last person's
 		s.audit(r, "lms.launch", fmt.Sprintf("person %d", in.PersonID), "launch", in.ID, "lms", in.LmsID, "course", in.Slug, "unit", in.Unit)
 	}
 	v, err := s.lms.View(r.Context(), in)

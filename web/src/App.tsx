@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { type ComponentType, lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react"
+import { type ComponentType, lazy, Suspense, useEffect, useRef } from "react"
 import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { api } from "@/api/client"
 import type { Me, SetupStatus } from "@/api/types"
@@ -8,7 +8,6 @@ import { loginPath, returnTo } from "@/lib/signin"
 import { mayEnter, ROLE, type Site, siteOf, SITES } from "@/lib/sites"
 import { dropUnsaved } from "@/lib/unsaved"
 import { SystemPage } from "@/shared/Form"
-import { showTheme } from "@/shared/theme"
 import { SwitchTo } from "@/shared/ViewAs"
 import { LaunchOver, LaunchPage, wasLaunched } from "@/start/Launch"
 
@@ -46,11 +45,6 @@ export function App() {
     if (last.current && last.current !== who) window.location.reload()
     last.current = who
   }, [email, who])
-
-  // The page came in the theme this browser was last signed in with; whoever just signed in may have another, or none
-  // and so the install's.
-  const theme = me.data && (me.data.theme || setup.data?.theme)
-  useLayoutEffect(() => { if (theme) showTheme(theme) }, [theme])
 
   // Only until the first answer: signed out, a later read is pending again, and a page taken away for it would lose what
   // was typed and what a refusal said.

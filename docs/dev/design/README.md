@@ -5,18 +5,17 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 | | |
 |---|---|
 | ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](learn.webp) Learn's home |
-| ![Learn's home, Modern light](learn-light.webp) Modern light | ![Learn's home, Modern dark](learn-dark.webp) Modern dark |
 | ![A Course](course.webp) A Course | ![A Range Unit](range-unit.webp) A Range Unit |
 | ![A CTF in the Arena](arena.webp) A CTF in the Arena | ![A Class in Teach](class.webp) A Class in Teach |
 | ![The Forge's editor](editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
 
-## Themes
+## One look
 
-- **Guildhall** (a new install's), **Modern light** and **Modern dark**. A theme is a block of tokens and nothing else: a page never asks which one it is in. Only the head of `index.css` holds colors. `web/src/look.test.ts` fails on a color or a text size in any other file, and on a pair of tokens with too little contrast.
-- **Guildhall** is a night with a neon grid: thin lines with cyan corner marks (`.panel`), the lit window (`.window`) for sign-in, setup and dialogs, and the gradient button with its cut corners (`.btn.primary`). The modern themes are the same parts, flat.
+- Everyone has the Guildhall look: no choice of another, for a person or an install, and none that follows the system's light or dark mode. Forced colors still win. Its tokens are the `:root` block at the head of `index.css`, and only that head holds colors. `web/src/look.test.ts` fails on a color or a text size in any other file, and on a pair of tokens with too little contrast.
+- It is a night with a neon grid: thin lines with cyan corner marks (`.panel`), the lit window (`.window`) for sign-in, setup and dialogs, and the gradient button with its cut corners (`.btn.primary`).
 - **Sites**: Learn blue, Arena pink, Teach green, Forge orange, Admin violet, on the tabs only.
-- **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art and XP in Guildhall, and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
-- **Art**: pixel art on its own night in every theme, made with the `guildhall-art` skill: the hall fills one half of sign-in and setup, a banner heads every Course, Range design and Range Unit, and an avatar stands for a person. Pictures and fonts are files, and a page loads only those it shows.
+- **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art, XP and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
+- **Art**: pixel art on its own night, made with the `guildhall-art` skill: the hall fills one half of sign-in and setup, a banner heads every Course, Range design and Range Unit, and an avatar stands for a person. Pictures and fonts are files, and a page loads only those it shows.
 - Nothing moves by itself but the mark of something at work, and with reduced motion nothing at all.
 
 ## A page
@@ -40,11 +39,11 @@ The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Da
 
 ## Access
 
-WCAG AA in every theme. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
+WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
 
 ## Adding or changing a page
 
 1. Add it to `PAGES` in its site's `index.tsx`, and to `MENU` if people go there first.
 2. Add it to `web/e2e/pages-<role>.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
-3. Look at it at 390, 1440 and 2560 px in the three themes. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
-4. When one of the ten pictures above is no longer true, take it again.
+3. Look at it at 390, 1440 and 2560 px. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
+4. When one of the eight pictures above is no longer true, take it again.

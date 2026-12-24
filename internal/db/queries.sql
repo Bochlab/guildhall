@@ -364,7 +364,7 @@ SELECT * FROM settings;
 
 -- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, theme = $12, forge_limit_gb = $13, forge_limit_on = $14;
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13;
 
 -- name: ListRangeUse :many
 -- Every Range counts until it is destroyed, whatever its state; a queued one toward its owner's Range Limit only.
@@ -582,9 +582,6 @@ UPDATE people SET sso_link_issuer = sqlc.narg(issuer) WHERE id = @id AND NOT del
 
 -- name: SetAvatar :exec
 UPDATE people SET avatar = $2 WHERE id = $1;
-
--- name: SetTheme :exec
-UPDATE people SET theme = $2 WHERE id = $1;
 
 -- name: InsertCoursePackage :exec
 INSERT INTO course_packages (course_id, source, build_revision, fingerprint, zip_sha256, zip_size, zip, manifest,

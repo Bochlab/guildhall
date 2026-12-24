@@ -11672,7 +11672,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 
 const setSettings = `-- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, theme = $12, forge_limit_gb = $13, forge_limit_on = $14
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13
 `
 
 type SetSettingsParams struct {
@@ -11687,7 +11687,6 @@ type SetSettingsParams struct {
 	RangeLifetimeOn    bool
 	TrackOutsideRanges bool
 	SecondPerson       bool
-	Theme              string
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
 }
@@ -11705,7 +11704,6 @@ func (q *Queries) SetSettings(ctx context.Context, arg SetSettingsParams) error 
 		arg.RangeLifetimeOn,
 		arg.TrackOutsideRanges,
 		arg.SecondPerson,
-		arg.Theme,
 		arg.ForgeLimitGb,
 		arg.ForgeLimitOn,
 	)
@@ -11741,20 +11739,6 @@ type SetTestDriftParams struct {
 // What this Range, a Range design's test run still going, found Ludus holding at another version than pinned.
 func (q *Queries) SetTestDrift(ctx context.Context, arg SetTestDriftParams) error {
 	_, err := q.db.ExecContext(ctx, setTestDrift, arg.RangeID, arg.Drift)
-	return err
-}
-
-const setTheme = `-- name: SetTheme :exec
-UPDATE people SET theme = $2 WHERE id = $1
-`
-
-type SetThemeParams struct {
-	ID    int64
-	Theme string
-}
-
-func (q *Queries) SetTheme(ctx context.Context, arg SetThemeParams) error {
-	_, err := q.db.ExecContext(ctx, setTheme, arg.ID, arg.Theme)
 	return err
 }
 

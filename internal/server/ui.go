@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -11,21 +10,17 @@ import (
 	"mime"
 	"net/http"
 	"path"
-	"slices"
 	"strings"
 	"time"
-
-	"github.com/Bochlab/guildhall/internal/api"
 )
 
 // site serves the built UI. The build leaves only the packed form of a text file (index.html.gz), so that is what is
 // embedded and what is sent; a client that takes no gzip gets it unpacked. Every address that is no file is the app's
-// own, and gets index.html in the reader's theme, so its first paint has the right colors: always asked for again, so a
-// new version or another theme is there at the next load. The files it names in
-// assets/ carry their content in their name, so a browser keeps them; one that is gone is a 404, never a page, and
-// so is what a program looks for in .well-known/, as an agent does before it signs in.
-func site(ui fs.FS, theme func(*http.Request) string) http.HandlerFunc {
-	pages := themed(ui)
+// own, and gets index.html, the same for everyone: always asked for again, so a new version is there at the next load.
+// The files it names in assets/ carry their content in their name, so a browser keeps them; one that is gone is a 404,
+// never a page, and so is what a program looks for in .well-known/, as an agent does before it signs in.
+func site(ui fs.FS) http.HandlerFunc {
+	index := readyIndex(ui)
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			fail(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -39,22 +34,21 @@ func site(ui fs.FS, theme func(*http.Request) string) http.HandlerFunc {
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
 		case ok && name != "index.html":
 			h.Set("Cache-Control", "public, max-age=86400")
-		case strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, ".well-known/") || pages == nil:
+		case strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, ".well-known/") || index == nil:
 			http.NotFound(w, r)
 			return
 		default:
 			if ok {
 				f.Close()
 			}
-			p := pages[theme(r)]
 			h.Set("Cache-Control", "no-cache")
-			h.Set("ETag", p.tag)
-			h.Set("Vary", "Accept-Encoding, Cookie")
+			h.Set("ETag", index.tag)
+			h.Set("Vary", "Accept-Encoding")
 			h.Set("Content-Type", mime.TypeByExtension(".html"))
-			body := p.plain
+			body := index.plain
 			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 				h.Set("Content-Encoding", "gzip")
-				body = p.packed
+				body = index.packed
 			}
 			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
 			return
@@ -79,14 +73,14 @@ func site(ui fs.FS, theme func(*http.Request) string) http.HandlerFunc {
 	}
 }
 
-// page is index.html in one theme.
+// page is index.html, plain and packed.
 type page struct {
 	plain, packed []byte
 	tag           string
 }
 
-// themed is index.html in every theme, made ready once; nil when the UI is not built.
-func themed(ui fs.FS) map[string]page {
+// readyIndex is index.html, made ready once; nil when the UI is not built.
+func readyIndex(ui fs.FS) *page {
 	f, packed, ok := built(ui, "index.html")
 	if !ok {
 		return nil
@@ -100,19 +94,12 @@ func themed(ui fs.FS) map[string]page {
 	if err != nil {
 		return nil
 	}
-	pages := map[string]page{}
-	for _, t := range api.Themes {
-		p := page{plain: bytes.Replace(html, []byte(`data-theme="guildhall"`), []byte(`data-theme="`+t+`"`), 1)}
-		sum := sha256.Sum256(p.plain)
-		p.tag = `W/"` + hex.EncodeToString(sum[:12]) + `"`
-		var b bytes.Buffer
-		z := gzip.NewWriter(&b)
-		z.Write(p.plain)
-		z.Close()
-		p.packed = b.Bytes()
-		pages[t] = p
-	}
-	return pages
+	sum := sha256.Sum256(html)
+	var b bytes.Buffer
+	z := gzip.NewWriter(&b)
+	z.Write(html)
+	z.Close()
+	return &page{plain: html, packed: b.Bytes(), tag: `W/"` + hex.EncodeToString(sum[:12]) + `"`}
 }
 
 func unpack(r io.Reader) ([]byte, error) {
@@ -121,33 +108,6 @@ func unpack(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	return io.ReadAll(z)
-}
-
-const themeCookie = "guildhall_theme"
-
-// theme is the look a page comes in: the one the person chose, which a cookie names, else the install's.
-func (s *Server) theme(r *http.Request) string {
-	if c, err := r.Cookie(themeCookie); err == nil && slices.Contains(api.Themes, c.Value) {
-		return c.Value
-	}
-	return s.defaultTheme(r.Context())
-}
-
-// defaultTheme is the install's look. A page that cannot read it still opens.
-func (s *Server) defaultTheme(ctx context.Context) string {
-	if st, err := s.ranges.Settings(ctx); err == nil && slices.Contains(api.Themes, st.Theme) {
-		return st.Theme
-	}
-	return api.Themes[0]
-}
-
-// setThemeCookie keeps the person's choice where the next page's first request brings it, and drops it when it is empty.
-func setThemeCookie(w http.ResponseWriter, theme string) {
-	age := int((365 * 24 * time.Hour).Seconds())
-	if theme == "" {
-		age = -1
-	}
-	http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: theme, Path: "/", MaxAge: age, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 }
 
 // built is a built file by its name, or its packed form.

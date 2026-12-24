@@ -15,8 +15,6 @@ type SetupStatus struct {
 	SSO bool `json:"sso"`
 	// PlainHTTP is true when GUILDHALL_URL is http:// and not localhost: every page shows a warning banner.
 	PlainHTTP bool `json:"plainHTTP"`
-	// Theme is the install's look, for whoever chose none.
-	Theme string `json:"theme"`
 }
 
 type SetupRequest struct {
@@ -45,8 +43,6 @@ type Me struct {
 	IsAuthor bool `json:"isAuthor"`
 	// Avatar is the avatar the person picked, a name under the UI's art/avatars; empty until they pick one.
 	Avatar string `json:"avatar"`
-	// Theme is the look the person chose, of Themes; empty is the install's.
-	Theme string `json:"theme"`
 	// XP is what the person earned; their Level is computed from it.
 	XP int `json:"xp"`
 	// Sites are the sites the person may enter, of learn, arena, teach, forge and admin; none for a Launched login.
@@ -63,14 +59,6 @@ type ViewAs struct {
 // AvatarRequest picks the person's own avatar; empty goes back to the default.
 type AvatarRequest struct {
 	Avatar string `json:"avatar"`
-}
-
-// Themes are the looks of the UI: the blocks of web/src/index.css.
-var Themes = []string{"guildhall", "light", "dark"}
-
-// Theme picks the person's own look, empty for the install's; the answer names the one that shows.
-type Theme struct {
-	Theme string `json:"theme"`
 }
 
 // LudusKey is a staff member's own Ludus user key, shown once and never kept by Guildhall.
@@ -185,8 +173,6 @@ type Settings struct {
 	// SecondPerson: a release needs the approval of someone who did not make it, and an Exam the sign-off of someone who
 	// did not sit it. A change without it leaves it as it is.
 	SecondPerson *bool `json:"secondPerson,omitempty"`
-	// Theme is the look of whoever chose none, of Themes. A change without it leaves it as it is.
-	Theme string `json:"theme,omitempty"`
 	// ForgeLimitGB is what the Forge may keep: past it a save, an upload, a pull and a new release are refused. A change
 	// without its switch leaves both as they are.
 	ForgeLimitGB int   `json:"forgeLimitGB"`

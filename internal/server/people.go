@@ -1,11 +1,9 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -78,7 +76,6 @@ func (s *Server) useLink(w http.ResponseWriter, r *http.Request, use func(ctx co
 		s.internal(w, err)
 	default:
 		setCookie(w, token, int(identity.SessionTTL/time.Second))
-		setThemeCookie(w, p.Theme)
 		s.audit(r, action, p.Email)
 		reply(w, http.StatusOK, me(p))
 	}
@@ -243,20 +240,6 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, p identity.Pe
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
-}
-
-// setTheme records the look the person chose for themself, and says which one shows now.
-func (s *Server) setTheme(w http.ResponseWriter, r *http.Request, p identity.Person, req api.Theme) {
-	if req.Theme != "" && !slices.Contains(api.Themes, req.Theme) {
-		fail(w, http.StatusBadRequest, "no such theme")
-		return
-	}
-	if err := s.id.SetTheme(r.Context(), p, req.Theme); err != nil {
-		s.internal(w, err)
-		return
-	}
-	setThemeCookie(w, req.Theme)
-	reply(w, http.StatusOK, api.Theme{Theme: cmp.Or(req.Theme, s.defaultTheme(r.Context()))})
 }
 
 // ludusKey resets the staff member's own Ludus user key and shows it once. Guildhall keeps no copy.

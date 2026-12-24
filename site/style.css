@@ -1,4 +1,4 @@
-/* The look of Guildhall (docs/dev/design/README.md), for pages without the app: its tokens of the theme Guildhall, as in
+/* The look of Guildhall (docs/dev/design/README.md), for pages without the app: its tokens, as in
    web/src/index.css. Its fonts are the app's files. Nothing moves. */
 @font-face { font-family: Inter; font-weight: 400 700; font-display: swap; src: url(fonts/inter.woff2) format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(fonts/chakra-petch-600.woff2) format("woff2"); }

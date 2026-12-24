@@ -10,7 +10,6 @@ import type { AvatarRequest, Key, LudusKey, Me, PasswordRequest } from "@/api/ty
 import { isAuthor } from "@/shared/ForgeLink"
 import { ConfirmWindow } from "@/components/Window"
 import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
-import { ThemePicker } from "@/shared/ThemePicker"
 
 export function Profile() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
@@ -47,12 +46,8 @@ export function Profile() {
             aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
           <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
         </section>
-        <section className="panel" aria-labelledby="theme-title">
-          <h2 id="theme-title" className="section-title mb-3">Theme</h2>
-          <ThemePicker chosen={me.theme} />
-        </section>
         <AvatarPicker me={me} />
-        <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-3" aria-labelledby="access-title">
+        <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="access-title">
           <h2 id="access-title" className="section-title mb-3">Access</h2>
           <ul className="grid gap-2">
             {(me.isAdmin || me.isInstructor) && <LudusKeyCard />}

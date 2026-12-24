@@ -22,20 +22,11 @@ const over = ([r, g, b, a]: Color, on: Color): Color => [...[r, g, b].map((x, i)
 const light = (c: Color) => c.slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0)
 const contrast = (a: Color, b: Color) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
 
-/** The tokens of a theme: its own block over the flat parts that light and dark share. */
-const block = (selector: string) => {
-  const at = css.indexOf("\n" + selector + " {")
-  expect(at, selector).toBeGreaterThan(-1)
-  return Object.fromEntries([...css.slice(at, css.indexOf("\n}", at)).matchAll(/--([\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]))
-}
-const FLAT = '[data-theme="light"], [data-theme="dark"]'
-const LOOKS = {
-  guildhall: { ...block(":root"), ...block(':root, [data-theme="guildhall"]') },
-  light: { ...block(":root"), ...block(FLAT), ...block('[data-theme="light"]') },
-  dark: { ...block(":root"), ...block(FLAT), ...block('[data-theme="dark"]') },
-}
+/** The tokens of the one look. */
+const start = css.indexOf("\n:root {\n  color-scheme")
+const t = Object.fromEntries([...css.slice(start, css.indexOf("\n}", start)).matchAll(/--([\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]))
 
-for (const [look, t] of Object.entries<Record<string, string>>(LOOKS)) test(`WCAG AA contrast, ${look}`, () => {
+test("WCAG AA contrast", () => {
   /** Every color of a token: a gradient has several. */
   const all = (name: string): Color[] => { const v = t[name]; expect(v, name).toBeTruthy(); return v.startsWith("var(--") ? all(v.slice(6, -1)) : v.match(/#[0-9a-f]+/g)!.map(hex) }
   const low: string[] = []

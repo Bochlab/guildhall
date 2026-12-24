@@ -202,7 +202,6 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/blueprints", content, shows(s.catalogErr, s.blueprints)},
 		{"GET /api/blueprints/{id}/banner", everyone, s.banner},
 		{"POST /api/me/avatar", everyone, sent(s.setAvatar)},
-		{"POST /api/me/theme", everyone, sent(s.setTheme)},
 		{"GET /api/designs", everyone, shows(s.catalogErr, s.designs)},
 		{"POST /api/blueprints/{id}/retire", instructor, s.retireBlueprint},
 		{"POST /api/blueprints/{id}/bring-back", instructor, s.bringBack(false)},
@@ -246,7 +245,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		}},
 	}
 	if ui != nil {
-		all = append(all, endpoint{"/", open, public(site(ui, s.theme))})
+		all = append(all, endpoint{"/", open, public(site(ui))})
 	}
 	return all
 }

@@ -49,7 +49,6 @@ var rights = map[string]string{
 	"GET /api/home":                                     "- o o o o x x",
 	"POST /api/me/password":                             "- o o o o x x",
 	"POST /api/me/avatar":                               "- o o o o x x",
-	"POST /api/me/theme":                                "- o o o o x x",
 	"POST /api/me/keys/{id}/delete":                     "- o o o o x x",
 	"GET /api/courses/{id}/files/{path...}":             "- o o o o x o",
 	"GET /api/learn/courses":                            "- o o o o x x",

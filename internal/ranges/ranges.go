@@ -612,7 +612,7 @@ func (r *Ranges) Settings(ctx context.Context) (api.Settings, error) {
 	return api.Settings{RangeLimit: int(s.RangeLimit), ServerBudgetGB: int(s.ServerBudgetGb.Int32), MaxDeploys: int(s.MaxDeploys),
 		RangeLifetimeHours: int(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 		RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
-		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, Theme: s.Theme, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn}, err
+		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn}, err
 }
 
 // SetSettings changes the limits. Ranges already held stay, even past a lowered limit,
@@ -624,8 +624,7 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 		budgetMin = 1
 	}
 	if min(s.RangeLimit, s.MaxDeploys, s.RangeLifetimeHours) < 1 || s.ServerBudgetGB < budgetMin || s.ForgeLimitOn != nil && s.ForgeLimitGB < 1 ||
-		max(s.RangeLimit, s.ServerBudgetGB, s.MaxDeploys, s.RangeLifetimeHours, s.ForgeLimitGB) > maxSetting ||
-		s.Theme != "" && !slices.Contains(api.Themes, s.Theme) {
+		max(s.RangeLimit, s.ServerBudgetGB, s.MaxDeploys, s.RangeLifetimeHours, s.ForgeLimitGB) > maxSetting {
 		return ErrBadSettings
 	}
 	return r.pool.Tx(ctx, func(tx *db.Tx) error {
@@ -638,7 +637,6 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 		if s.SecondPerson != nil {
 			second = *s.SecondPerson
 		}
-		theme := cmp.Or(s.Theme, old.Theme)
 		forgeGB, forgeOn := old.ForgeLimitGb, old.ForgeLimitOn
 		if s.ForgeLimitOn != nil {
 			forgeGB, forgeOn = int32(s.ForgeLimitGB), *s.ForgeLimitOn
@@ -653,7 +651,7 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 			RangeLimit: int32(s.RangeLimit), ServerBudgetGb: sql.NullInt32{Int32: int32(s.ServerBudgetGB), Valid: s.ServerBudgetGB > 0},
 			MaxDeploys: int32(s.MaxDeploys), RangeLifetimeHours: int32(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 			RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
-			TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: second, Theme: theme,
+			TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: second,
 			ForgeLimitGb: forgeGB, ForgeLimitOn: forgeOn,
 		}); err != nil {
 			return err

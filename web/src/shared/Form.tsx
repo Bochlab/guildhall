@@ -48,7 +48,7 @@ export function SystemPage({ title, children }: { title: string; children: React
   useEffect(() => { document.title = `${title} - Guildhall` }, [title])
   return (
     <main className="gate">
-      <div className="gate-art" data-theme="guildhall">
+      <div className="gate-art">
         <img src="/art/hero-login.png" alt="" />
         <p className="brand"><b>Guildhall</b></p>
         <p className="call">Launch a Range.<br /><em className="grad-text not-italic">Level up.</em></p>

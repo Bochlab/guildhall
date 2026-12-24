@@ -19,22 +19,13 @@ async function signIn(p: Page, password: string, email = learner) {
   return p
 }
 
-async function inEachTheme(p: Page, name: string) {
-  const own = await p.evaluate(() => document.documentElement.dataset.theme!)
-  for (const theme of ["guildhall", "light", "dark"]) {
-    await p.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-    await shots(p, `${name}-${theme}`)
-  }
-  await p.evaluate((t) => { document.documentElement.dataset.theme = t }, own)
-}
-
 test("a forgotten password is set anew with a link from an Admin", async ({ browser }) => {
   test.setTimeout(180_000)
   const newPage = async () => (await browser.newContext()).newPage()
   const laptop = await newPage(), phone = await newPage()
   await laptop.goto("/login")
   await expect(laptop.getByText("Ask an Admin for a reset link")).toBeVisible()
-  await inEachTheme(laptop, "login")
+  await shots(laptop, "login")
   await checkAll(laptop, "sign-in page")
   for (const p of [laptop, phone]) await expect(await signIn(p, old)).toHaveURL(/:\d+\/$/)
 
@@ -43,14 +34,14 @@ test("a forgotten password is set anew with a link from an Admin", async ({ brow
   const link = win.getByLabel(`Reset link for ${learner}`)
   await expect(link).toBeVisible()
   await checkAll(page, "reset link")
-  await inEachTheme(page, "reset-link")
+  await shots(page, "reset-link")
   const url = await link.inputValue()
 
   // Also where a login of theirs still works, as someone notices when asked for the current password.
   await laptop.goto(url)
   await expect(laptop.getByRole("heading", { level: 1, name: "Set a new password" })).toBeVisible()
   await checkAll(laptop, "reset page")
-  await inEachTheme(laptop, "reset-page")
+  await shots(laptop, "reset-page")
   await laptop.getByLabel("Password", { exact: true }).fill(fresh)
   await laptop.getByRole("button", { name: "Set password" }).click()
   await expect(laptop).toHaveURL(/:\d+\/$/)

@@ -3,7 +3,6 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -539,45 +538,5 @@ func TestEachPersonPicksTheirOwnAvatar(t *testing.T) {
 	}
 	if r := a.do("POST", "/api/me/avatar", map[string]string{"avatar": "ghost"}); r.status != 401 {
 		t.Fatalf("no login: want 401, got %d", r.status)
-	}
-}
-
-// The cookie brings the choice to the server with the page's first request; it holds a theme's name and nothing else.
-func TestEachPersonPicksTheirOwnTheme(t *testing.T) {
-	t.Parallel()
-	a := newApp(t)
-	admin := a.adminCookie()
-	learner := a.addPerson("learner@example.com", false, false)
-	pick := func(theme string) (resp, *http.Cookie) {
-		r := a.do("POST", "/api/me/theme", map[string]string{"theme": theme}, "Cookie", learner)
-		for _, c := range (&http.Response{Header: r.header}).Cookies() {
-			if c.Name == "guildhall_theme" {
-				return r, c
-			}
-		}
-		return r, nil
-	}
-	if r, c := pick("dark"); r.status != 200 || r.body["theme"] != "dark" || c == nil || c.Value != "dark" || !c.HttpOnly {
-		t.Fatalf("pick: %d %v %v", r.status, r.body, c)
-	}
-	if r := a.do("GET", "/api/me", nil, "Cookie", learner); r.body["theme"] != "dark" {
-		t.Fatalf("me: %v", r.body)
-	}
-	if r, c := pick("neon"); r.status != 400 || c != nil {
-		t.Fatalf("no such theme: %d %v", r.status, c)
-	}
-	// The install's is an Admin's to set, and a save of the limits leaves it.
-	set := map[string]any{"rangeLimit": 2, "maxDeploys": 3, "rangeLifetimeHours": 24, "theme": "light"}
-	if r := a.setSettings(admin, set); r.status != 204 {
-		t.Fatalf("the install's theme: %d %v", r.status, r.body)
-	}
-	set["theme"] = "neon"
-	if r := a.setSettings(admin, set); r.status != 400 {
-		t.Fatalf("no such theme for the install: %d", r.status)
-	}
-	delete(set, "theme")
-	a.setSettings(admin, set)
-	if r, c := pick(""); r.status != 200 || r.body["theme"] != "light" || c == nil || c.MaxAge >= 0 {
-		t.Fatalf("back to the install's: %d %v %v", r.status, r.body, c)
 	}
 }
