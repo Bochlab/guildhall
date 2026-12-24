@@ -63,7 +63,9 @@ export function useWork(d: ProjectDetail, me: Me, reread: () => Promise<ProjectD
     const draft = now.current[path] ?? { was: shaOf(d, path), since: d.project.revision }
     const saved = qc.getQueryData<string | null>(["forge-file", id, path, draft.was])
     if (text === null ? !draft.was : text === (typeof saved === "string" ? lines(saved) : undefined)) return drop(path)
-    const before = now.current[path]?.text ?? saved ?? ""
+    const previous = now.current[path]?.text
+    // A cleared field has no separators to copy when typing starts again.
+    const before = previous?.includes("\n") ? previous : saved ?? ""
     put({ ...now.current, [path]: { ...draft, text: text === null ? null : withEndings(text, before) } })
   }
 

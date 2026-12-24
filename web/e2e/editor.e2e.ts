@@ -687,6 +687,7 @@ test("a YAML edit keeps mixed line endings through a draft reload and a second s
   const field = dana.getByRole("textbox", { name: path })
   const changed = original.replace("001", "002")
   await expect(field).toHaveValue(original.replaceAll("\r\n", "\n"))
+  await field.clear()
   await field.fill(changed.replaceAll("\r\n", "\n"))
   await dana.reload()
   await expect(field).toHaveValue(changed.replaceAll("\r\n", "\n"))
