@@ -117,7 +117,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {r.error}
           {failed && <>
             {logged && r.error && " The deploy log below says more."} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
-            <Button variant="normal" size="sm" className="mt-2 flex w-fit text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
+            <Button variant="normal" size="sm" className="mt-2 flex w-fit enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
           </>}
         </Note>
       )}
@@ -170,7 +170,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
             <RotateCcw aria-hidden /> Reset
           </Button>
         )}
-        <Button variant="plain" size="sm" className="ml-auto text-danger" disabled={locked} onClick={() => setAsking(true)}>
+        <Button variant="plain" size="sm" className="ml-auto enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}>
           <Trash2 aria-hidden /> {queued ? "Leave the Launch Queue" : "Destroy"}
         </Button>
       </div>}
