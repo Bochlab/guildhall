@@ -12,7 +12,8 @@ import { ConfirmWindow } from "@/components/Window"
 
 /** One Range: how to get in, then what else can be done with it. compact: one column for a side panel, as on a Range Unit's page, with the rest folded away. art: a banner across its top.
  * lead: the way in is the step to take now, so its button is the primary one. onOpen says it was taken. */
-export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onOpen }: { r: Range; showOwner: boolean; canExtend: boolean; compact?: boolean; art?: ReactNode; lead?: boolean; onOpen?: () => void }) {
+export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onOpen, stale }: { r: Range; stale?: ReactNode; showOwner: boolean; canExtend: boolean; compact?: boolean; art?: ReactNode; lead?: boolean; onOpen?: () => void }) {
+  const locked = !!stale
   const qc = useQueryClient()
   const { pathname } = useLocation()
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
@@ -66,8 +67,8 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         {r.login ? "Bring the tunnel up, then open the .rdp file with your own client." : "This Range has no Workstation. Bring the tunnel up and reach its VMs with your own tools."}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Download href={deployed ? `/api/ranges/${r.id}/wireguard` : undefined} label="WireGuard config" onTake={onOpen} />
-        {r.login && <Download href={deployed ? `/api/ranges/${r.id}/rdp` : undefined} label="Remote desktop file (.rdp)" onTake={onOpen} />}
+        <Download href={!locked && deployed ? `/api/ranges/${r.id}/wireguard` : undefined} label="WireGuard config" onTake={onOpen} />
+        {r.login && <Download href={!locked && deployed ? `/api/ranges/${r.id}/rdp` : undefined} label="Remote desktop file (.rdp)" onTake={onOpen} />}
       </div>
       {!deployed && <p className="mt-2 text-small text-muted">{r.login ? "The browser console, .rdp and WireGuard config open" : "The WireGuard config opens"} once the Range is deployed.</p>}
     </>
@@ -94,7 +95,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           <QueuePlace r={r} />
           {r.state !== "destroying" && r.endsAt && <Countdown endsAt={r.endsAt} />}
           {r.state !== "destroying" && r.endsAt && canExtend && (
-            <Button variant="plain" size="sm" onClick={() => extend.mutate()} disabled={extend.isPending}>
+            <Button variant="plain" size="sm" onClick={() => extend.mutate()} disabled={locked || extend.isPending}>
               <Hourglass aria-hidden /> Extend
             </Button>
           )}
@@ -116,7 +117,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {r.error}
           {failed && <>
             {logged && r.error && " The deploy log below says more."} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
-            <Button variant="normal" size="sm" className="mt-2 flex w-fit text-danger" onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
+            <Button variant="normal" size="sm" className="mt-2 flex w-fit text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
           </>}
         </Note>
       )}
@@ -125,7 +126,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       <div className="min-w-0">
       {r.login && (
         <div className="grid gap-1.5">
-          <Button variant={lead && deployed ? "primary" : "normal"} className={compact ? "w-full" : "w-full sm:w-fit"} disabled={!deployed || asleep} aria-describedby={asleep ? "asleep" : undefined} onClick={() => { window.open(`/console/${r.id}`, "_blank"); onOpen?.() }}>
+          <Button variant={lead && deployed ? "primary" : "normal"} className={compact ? "w-full" : "w-full sm:w-fit"} disabled={locked || !deployed || asleep} aria-describedby={asleep ? "asleep" : undefined} onClick={() => { window.open(`/console/${r.id}`, "_blank"); onOpen?.() }}>
             <Monitor aria-hidden /> Open in browser
           </Button>
           {asleep && <p id="asleep" className="text-small text-gold">The Workstation is powered off. Power the Range on below to open it.</p>}
@@ -159,22 +160,22 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       </>}
       {!failed && <div className="mt-4 flex flex-wrap items-center gap-1 border-t pt-3">
         {deployed && topology.isSuccess && (
-          <Button variant="plain" size="sm" onClick={() => power.mutate({ on: !on })} disabled={power.isPending}>
+          <Button variant="plain" size="sm" onClick={() => power.mutate({ on: !on })} disabled={locked || power.isPending}>
             <Power aria-hidden /> {on ? "Power off" : "Power on"}
           </Button>
         )}
         {/* Only a Range Unit's Range has a snapshot, and only its owner resets it. */}
         {deployed && r.course && me?.email === r.owner && (
-          <Button variant="plain" size="sm" onClick={() => { reset.reset(); setAskingReset(true) }}>
+          <Button variant="plain" size="sm" disabled={locked} onClick={() => { reset.reset(); setAskingReset(true) }}>
             <RotateCcw aria-hidden /> Reset
           </Button>
         )}
-        <Button variant="plain" size="sm" className="ml-auto text-danger" onClick={() => setAsking(true)}>
+        <Button variant="plain" size="sm" className="ml-auto text-danger" disabled={locked} onClick={() => setAsking(true)}>
           <Trash2 aria-hidden /> {queued ? "Leave the Launch Queue" : "Destroy"}
         </Button>
       </div>}
       {askingReset && (
-        <ConfirmWindow title="Reset this Range?" action={reset.isPending ? "Resetting..." : "Reset"} busy={reset.isPending}
+        <ConfirmWindow disabled={locked} extra={stale} title="Reset this Range?" action={reset.isPending ? "Resetting..." : "Reset"} busy={reset.isPending}
           onConfirm={() => reset.mutate()} onCancel={() => setAskingReset(false)}>
           <p>Guildhall puts every VM of <b>{rangeName(r)}</b> back as it was right after deploy and starts them again. Anything you changed in the Range is lost; your Attempts and passes stay.</p>
           {later}
@@ -182,14 +183,14 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         </ConfirmWindow>
       )}
       {asking && (submitWaits ? (
-        <ConfirmWindow key="submit" title="Use up your Exam Submit?" action={destroy.isPending ? "Destroying..." : "Destroy and use the Submit"} safeFirst
+        <ConfirmWindow disabled={locked} extra={stale} key="submit" title="Use up your Exam Submit?" action={destroy.isPending ? "Destroying..." : "Destroy and use the Submit"} safeFirst
           busy={destroy.isPending} onConfirm={() => destroy.mutate({ useSubmit: true })} onCancel={() => { setAsking(false); destroy.reset() }}>
           <p>Your Submit on <b>{rangeName(r)}</b> still waits to be graded. Destroy the Range now and that Submit counts as used, with every Check on a VM failed. Keep the Range and Guildhall grades it by itself.</p>
           {later}
           {destroy.variables?.useSubmit && destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
         </ConfirmWindow>
       ) : (
-        <ConfirmWindow title={queued ? "Leave the Launch Queue?" : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? "Leave the Launch Queue" : "Destroy"}
+        <ConfirmWindow disabled={locked} extra={stale} title={queued ? "Leave the Launch Queue?" : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? "Leave the Launch Queue" : "Destroy"}
           busy={destroy.isPending} onConfirm={() => destroy.mutate({})} onCancel={() => setAsking(false)}>
           <p>{queued ? <>Guildhall drops this launch of <b>{rangeName(r)}</b>; nothing of it was deployed. Launch again to rejoin at the back of the Launch Queue.</> : <>Guildhall removes <b>{rangeName(r)}</b>{showOwner && `, held by ${r.owner},`} and every VM in it from Ludus. This cannot be undone.</>}</p>
           {!queued && later}

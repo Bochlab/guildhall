@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { Me, OutsideRange, Range, Status } from "@/api/types"
@@ -19,7 +20,7 @@ export function LudusAway({ status }: { status?: Status }) {
 
 /** Ranges to pick from, then the picked one with every way into it. A list of one is only that one. everyone: with whose each is. */
 export function RangeList({ list, label, at, onPick, everyone, stale }: {
-  list: Range[]; label: string; at: string | null; onPick: (r: Range) => void; everyone?: boolean; stale?: boolean
+  list: Range[]; label: string; at: string | null; onPick: (r: Range) => void; everyone?: boolean; stale?: ReactNode
 }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data
@@ -28,10 +29,10 @@ export function RangeList({ list, label, at, onPick, everyone, stale }: {
   return (
     <>
       <LudusAway status={status} />
-      {(stale || list.length > 1) && <ul className="rows mb-5" aria-label={label}>
+      {list.length > 1 && <ul className="rows mb-5" aria-label={label}>
         {list.map((r) => (
           <li key={r.id}>
-            <button type="button" disabled={stale} className="way" aria-pressed={picked?.id === r.id} onClick={() => onPick(r)}>
+            <button type="button" disabled={!!stale} className="way" aria-pressed={picked?.id === r.id} onClick={() => onPick(r)}>
               <RankGem rank={rankOf(r)} small decorative />
               <span className="min-w-[min(100%,12rem)] flex-1">
                 <b className="block">{r.blueprint}</b>
@@ -47,7 +48,7 @@ export function RangeList({ list, label, at, onPick, everyone, stale }: {
           </li>
         ))}
       </ul>}
-      {!stale && picked && <Detail key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={!!status?.usage.rangeExtension && !picked.extended} />}
+      {picked && <Detail stale={stale} key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={!!status?.usage.rangeExtension && !picked.extended} />}
     </>
   )
 }
