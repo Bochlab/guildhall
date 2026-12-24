@@ -65,21 +65,19 @@ export function CourseList({ base, title, line, published }: { base: string; tit
                       </td>
                       <Cell label="Style"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span></Cell>
                       <Cell label="Range Units">
-                        <span className="inline-flex flex-wrap items-center gap-1">
-                          {units.map((u) => rank(u.blueprint!)
-                            ? <RankGem key={u.key} rank={rank(u.blueprint!)!} small decorative />
-                            : <span key={u.key} className="text-small text-muted" aria-hidden>{u.blueprint}</span>)}
-                          {units.length > 0 && <span className="sr-only">{plural(units.length, "Range Unit")}: {units.map((u) => `${u.blueprint}${rank(u.blueprint!) ? `, Rank ${rank(u.blueprint!)}` : ""}`).join("; ")}</span>}
-                          {/* A Course with no Range Unit counts what it has instead, as its learners' card does, for every reader. */}
-                          {units.length === 0 && <span className="text-small text-muted">{activityCount(c) === "-" ? <><span aria-hidden>-</span><span className="sr-only">0 Range Units</span></> : activityCount(c)}</span>}
-                        </span>
-                        {units.length > 0 && (
+                        {units.length > 0 ? (
                           <details className="relative z-1 w-fit text-small">
-                            <summary className="py-1.5 text-accent">Units<span className="sr-only"> in {c.title}</span></summary>
-                            <ul className="grid gap-1 text-muted [overflow-wrap:anywhere]">
+                            <summary className="py-1 text-accent">
+                              <span className="mr-1.5 inline-flex gap-1 align-middle" aria-hidden>{units.map((u) => rank(u.blueprint!) && <RankGem key={u.key} rank={rank(u.blueprint!)!} small decorative />)}</span>
+                              {plural(units.length, "unit")}<span className="sr-only"> in {c.title}</span>
+                            </summary>
+                            <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">
                               {units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{rank(u.blueprint!) && ` · Rank ${rank(u.blueprint!)}`}</li>)}
                             </ul>
                           </details>
+                        ) : (
+                          // A Course with no Range Unit counts what it has instead, as its learners' card does, for every reader.
+                          <span className="text-small text-muted">{activityCount(c) === "-" ? <><span aria-hidden>-</span><span className="sr-only">0 Range Units</span></> : activityCount(c)}</span>
                         )}
                       </Cell>
                       <Cell label="Sent by" className="text-small [overflow-wrap:anywhere]">{c.submittedBy}</Cell>

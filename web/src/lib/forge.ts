@@ -1,4 +1,5 @@
 import type { FileChange, Project, ProjectDetail, ProjectProgress, Release } from "@/api/types"
+import { lineDiff } from "./lineDiff"
 
 /** The one path of a project, in order. */
 export const STEPS = ["Draft", "Check", "Test run", "Review", "Published"] as const
@@ -60,26 +61,38 @@ export function textOf(b: ArrayBuffer): string | undefined {
   }
 }
 
-/** The field uses LF. Keep the actual line endings in the draft, including after a tab reload.
- * When a block grows or shrinks, match the unchanged lines at both ends before copying endings
- * inside the edit. Extra lines take the nearest preceding ending, or the first one in the file. */
-export function withEndings(text: string, before: string) {
-  if (!before.includes("\r\n")) return text
-  const old = before.split("\n")
-  const next = text.split("\n")
-  const cr = (i: number) => old[i].endsWith("\r")
-  if (old.length === next.length) return next.map((line, i) => cr(i) ? line + "\r" : line).join("\n")
+/** Each line with how it ends; the last one has no end. */
+const linesOf = (s: string) => s.split("\n").map((l, i, all): { text: string; end?: string } =>
+  i === all.length - 1 ? { text: l } : l.endsWith("\r") ? { text: l.slice(0, -1), end: "\r\n" } : { text: l, end: "\n" })
 
-  let start = 0, end = old.length - 1, to = next.length - 1
-  const same = (i: number, j: number) => old[i] === next[j] || old[i] === next[j] + "\r"
-  while (start < end && start < to && same(start, start)) start++
-  while (end > start && to > start && same(end - 1, to - 1)) {
-    next[--to] = old[--end]
+/** The text of a field, which only has \n, with the line ends of was, the file as stored. A line that stays or moves
+ * keeps its own end; a changed one takes that of the line it replaces, and a new one that of the line above. */
+export function withEndings(text: string, was: string) {
+  if (!was.includes("\r\n")) return text
+  const old = linesOf(was)
+  const out: { text: string; end?: string; was?: string }[] = []
+  // The ends of the lines that did not stay where they were, by their text.
+  const moved = new Map<string, string[]>()
+  let at = 0, added: typeof out = [], removed: typeof old = []
+  const pair = () => {
+    added.forEach((l, i) => { l.was = removed[i]?.end })
+    added = []
+    removed = []
   }
-  for (let i = 0; i < to; i++) {
-    if (cr(Math.min(i, Math.max(0, end - 1)))) next[i] += "\r"
+  for (const d of lineDiff(old.map((l) => l.text).join("\n") + "\n", text + "\n")) {
+    if (d.op === "+") { added.push({ text: d.text }); out.push(added.at(-1)!); continue }
+    const line = old[at++]
+    if (d.op === " ") { pair(); out.push(line); continue }
+    removed.push(line)
+    if (line.end) moved.set(line.text, [...(moved.get(line.text) ?? []), line.end])
   }
-  return next.join("\n")
+  pair()
+  let above = old[0].end
+  return out.map((l, i) => {
+    if (i === out.length - 1) return l.text
+    above = l.end ?? moved.get(l.text)?.shift() ?? l.was ?? above
+    return l.text + above
+  }).join("")
 }
 
 /** Text as the API takes a file: UTF-8 in base64. */

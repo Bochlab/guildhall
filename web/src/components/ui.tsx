@@ -87,8 +87,8 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export type Tone = "ok" | "warn" | "bad" | "dim" | "info"
-export function Badge({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
-  return <span className={`bdg ${tone}`} title={title}>{children}</span>
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`bdg ${tone}`}>{children}</span>
 }
 
 const NOTE_ICON: Record<string, LucideIcon> = { warn: AlertTriangle, bad: XCircle, ok: CircleCheck, info: Info }
@@ -225,6 +225,17 @@ export function Avatar({ email, avatar, size = 34 }: { email: string; avatar?: s
         <img src={`/art/avatars/${avatarOf(email, avatar)}.png`} alt="" className="pixelated size-full" onError={() => setFailed(true)} />
       )}
     </span>
+  )
+}
+
+/** A long ID or digest: its first characters, and the rest at a press. */
+export function LongId({ id, what, keep = 12 }: { id: string; what: string; keep?: number }) {
+  const [all, setAll] = useState(false)
+  if (id.length <= keep) return <span className="font-mono">{id}</span>
+  return (
+    <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="relative z-1 text-left font-mono underline decoration-dotted underline-offset-4 [overflow-wrap:anywhere] hover:text-ink">
+      {all ? id : id.slice(0, keep) + "..."}<span className="sr-only">, {what}</span>
+    </button>
   )
 }
 

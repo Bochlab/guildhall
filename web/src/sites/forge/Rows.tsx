@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Imported, Me, Project } from "@/api/types"
-import { Badge, nameOf, Note } from "@/components/ui"
+import { Badge, Note } from "@/components/ui"
 import { KIND, projectPath, STATE, stateOf, stepOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
@@ -21,13 +21,13 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
             <span className="min-w-0 flex-1 max-sm:basis-full">
               <b className="block [overflow-wrap:anywhere]">{p.title}</b>
               <span className="block text-small [overflow-wrap:anywhere] text-muted">
-                {KIND[p.kind]} · saved by <span title={p.savedBy}>{nameOf(p.savedBy)}</span>{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{p.live > 0 && stepOf(p) < 4 && ` · release ${p.live} is live`}
+                {KIND[p.kind]} · saved by {p.savedBy}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{p.live > 0 && stepOf(p) < 4 && ` · release ${p.live} is live`}{repo?.(p) && ` · from ${repo(p)!.replace(/^https?:\/\//, "")}`}
               </span>
               {p.waits && <span className="block text-small text-gold">{p.state === "review" ? "Waits for your review" : p.state === "returned" ? "Sent back to you" : "Yours, approved and not live yet"}</span>}
             </span>
             <span className="acts">
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
-            {p.sourceId > 0 && <Badge tone="dim" title={repo?.(p)}><GitBranch aria-hidden /> Linked</Badge>}
+            {p.sourceId > 0 && <Badge tone="dim"><GitBranch aria-hidden /> Linked</Badge>}
             <Badge tone={p.state === "returned" || stepOf(p) > 0 ? STATE[p.state][1] : "dim"}>{p.state === "returned" ? STATE.returned[0] : stateOf(p)}</Badge>
             <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />
             </span>

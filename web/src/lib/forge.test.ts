@@ -45,6 +45,12 @@ describe("a file saved from the page", () => {
     expect(withEndings("b: 2\nc: 3\nd: 4", was)).toBe("b: 2\nc: 3\r\nd: 4")
     expect(withEndings("a: 1\nb: 2\nc: 3\nd: 4\n", was)).toBe(was + "\r\n")
   })
+  it("gives a line that moves its own line end again", () => {
+    const was = "a: 1\r\nb: 2\nc: 3\r\n\n"
+    // A line removed at the top and another added at the end: as many lines as before, none of them in its old place.
+    expect(withEndings("b: 2\nc: 3\n\nz: 9\n", was)).toBe("b: 2\nc: 3\r\n\nz: 9\n")
+    expect(withEndings("b: 2\na: 1\nc: 3\n\n", was)).toBe("b: 2\na: 1\r\nc: 3\r\n\n")
+  })
   it("is not text with a zero byte or broken UTF-8", () => {
     expect(textOf(new Uint8Array([97, 0]).buffer)).toBeUndefined()
     expect(textOf(new Uint8Array([0xff, 0xfe]).buffer)).toBeUndefined()

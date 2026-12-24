@@ -85,6 +85,6 @@ export function Table({ label, head, className = "", children }: { label: string
 export const NoCell = ({ children }: { children?: ReactNode }) => <td className="text-muted max-sm:hidden">-{children}</td>
 
 /** A cell under its column's name, which it says itself on a phone. */
-export const Cell = ({ label, className, title, children }: { label: string; className?: string; title?: string; children: ReactNode }) => (
-  <td className={className} title={title}><span className="lbl">{label}</span><div className="min-w-0">{children}</div></td>
+export const Cell = ({ label, className, children }: { label: string; className?: string; children: ReactNode }) => (
+  <td className={className}><span className="lbl">{label}</span><div className="min-w-0">{children}</div></td>
 )

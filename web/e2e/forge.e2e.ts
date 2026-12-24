@@ -305,9 +305,12 @@ test("a pull of a linked repository says what it brought, and the project shows 
 
   const row = page.getByRole("list", { name: "Linked repositories" }).getByRole("listitem").filter({ hasText: url })
   const pull = row.getByRole("button", { name: `Pull ${url}` })
-  const commit = row.locator("code")
-  await expect(commit).toHaveText(/^[0-9a-f]{40}$/)
-  const first = await commit.innerText()
+  const commit = row.getByRole("button", { name: /, the commit$/ })
+  const whole = /^[0-9a-f]{40}, the commit$/
+  await expect(commit).toHaveText(/^[0-9a-f]{12}\.\.\., the commit$/)
+  await commit.press("Enter")
+  await expect(commit).toHaveText(whole)
+  const first = (await commit.innerText()).slice(0, 40)
   await pull.click()
   await expect(page.getByText(`${url} holds nothing new.`)).toBeVisible()
 
@@ -316,9 +319,9 @@ test("a pull of a linked repository says what it brought, and the project shows 
   const brought = page.getByRole("link", { name: "pulled", exact: true })
   await expect(page.getByText(`${url} brought a new revision to 1 project.`)).toBeVisible()
   await expect(page.getByText("Course, revision 2")).toBeVisible()
-  await expect(commit).not.toHaveText(first)
-  await expect(commit).toHaveText(/^[0-9a-f]{40}$/)
-  const second = await commit.innerText()
+  await expect(commit).not.toContainText(first)
+  await expect(commit).toHaveText(whole)
+  const second = (await commit.innerText()).slice(0, 40)
   await shots(page, "linked-commit")
   await checkAll(page, "what a pull brought")
 
@@ -328,6 +331,8 @@ test("a pull of a linked repository says what it brought, and the project shows 
   await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Look at the audit log.")
   await outline("Revisions").click()
   const newest = page.getByRole("list", { name: "Revisions" }).getByRole("listitem").first()
+  await expect(newest).toContainText(`commit ${second.slice(0, 12)}...`)
+  await newest.getByRole("button", { name: /the commit of revision 2$/ }).click()
   await expect(newest).toContainText(`commit ${second}`)
   await shots(page, "linked-revision")
   await newest.getByRole("button", { name: "Changes in revision 2" }).click()

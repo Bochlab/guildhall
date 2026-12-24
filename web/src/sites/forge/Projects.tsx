@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
 import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, ProjectCreate, Source, SourceLink } from "@/api/types"
-import { Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { Button, EmptyState, Input, Label, Loading, LongId, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { KIND, plain, projectPath, stateOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
@@ -179,7 +179,7 @@ function SourceRow({ s, projects, onPulled }: { s: Source; projects: number; onP
         </div>
         {s.commit && (
           <div className="text-small text-muted">
-            At <code>{s.commit}</code> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
+            At <LongId id={s.commit} what="the commit" /> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
           </div>
         )}
       </div>

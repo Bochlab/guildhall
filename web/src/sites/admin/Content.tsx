@@ -105,7 +105,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
             <ul aria-label={`Other versions of ${d.name}`} className="mt-1 grid gap-1.5">
               {others.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-ink" title={v.version}>{label(v)}</span>
+                  <span className="text-ink">{label(v)}</span>
                   <StatusBadge status={v.status} />
                   {v.installed && <span className="text-green">installed</span>}
                   {DRIFT[v.drift] && <span className={DRIFT[v.drift].tone}>{DRIFT[v.drift].text(v)}</span>}
@@ -127,7 +127,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
       <Cell label="Source" className="text-muted">
         {ORIGIN[d.origin]}
         {d.version && (d.version.length > 16
-          ? <span className="text-ink" title={d.version}> @ {d.version.slice(0, 12)}<span className="sr-only">{d.version.slice(12)}</span></span>
+          ? <span className="text-ink"> @ {d.version.slice(0, 12)}<span className="sr-only">{d.version.slice(12)}</span></span>
           : <span className="text-ink"> @ {d.version}</span>)}
       </Cell>
       <Cell label="Build">
@@ -146,9 +146,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         )}
       </Cell>
       <Cell label="Status">
-        <span title={d.status === "approved" && d.approvedAt ? `Approved ${minute(d.approvedAt)}` : replacedNotes(d, e.versions)[0]?.text}>
-          <StatusBadge status={d.status} />
-        </span>
+        <StatusBadge status={d.status} />
         {d.status === "approved" && d.approvedAt && <span className="ml-2 text-small text-muted">{ago(d.approvedAt)}<span className="sr-only">, {minute(d.approvedAt)}</span></span>}
         {replacedNotes(d, e.versions).map((n) => <span key={n.text} className={`mt-1 block text-small ${n.tone}`}>{n.text}</span>)}
         {d.status === "approved" && d.installedAt && <span className="mt-1 block text-small text-green">Installed {ago(d.installedAt)}<span className="sr-only">, {minute(d.installedAt)}</span></span>}
@@ -260,7 +258,7 @@ function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: D
             <ul aria-label="Versions" className="grid gap-1">
               {versions.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line pb-1 text-small last:border-0 last:pb-0">
-                  <span title={v.version}>{label(v)}</span>
+                  <span>{label(v)}</span>
                   <StatusBadge status={v.status} />
                   <span className="min-w-0 flex-1 basis-full text-small text-muted sm:basis-0">{provenance(v)}</span>
                   {v.id === d.id

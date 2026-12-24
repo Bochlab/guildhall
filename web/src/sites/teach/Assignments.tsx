@@ -68,7 +68,7 @@ export function Assignments() {
                   {a.people.length > 0 && (a.classes.length > 0 || a.people.length > 1 || a.to !== a.people[0].email) ? (
                     <details className="relative z-1 w-fit text-small">
                       <summary className="py-1.5 text-accent">{peopleWord(a.people.length)}<span className="sr-only"> on {a.title}</span></summary>
-                      <ul className="grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
+                      <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
                     </details>
                   ) : a.classes.length > 0 && <span className="text-muted"> · 0 people</span>}
                 </Cell>
@@ -82,7 +82,7 @@ export function Assignments() {
                     {gaps > 0 && (
                       <details className="relative z-1 w-fit text-small">
                         <summary className="py-1.5 text-gold">{gaps === 1 ? "1 Course gone" : `${gaps} Courses gone`}<span className="sr-only"> from {a.title}</span></summary>
-                        <ul className="grid max-w-sm gap-1 text-muted">{a.gaps!.map((g) => <li key={g}>{g}</li>)}</ul>
+                        <ul className="mt-1 grid max-w-sm gap-1 text-muted">{a.gaps!.map((g) => <li key={g}>{g}</li>)}</ul>
                       </details>
                     )}
                   </Cell>
