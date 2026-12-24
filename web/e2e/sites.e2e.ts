@@ -228,3 +228,24 @@ test("Guildhall has one look, whatever a browser kept from before", async ({ bro
   await expect(page.getByRole("link", { name: "Appearance" })).toHaveCount(0)
   await shots(page, "admin-settings")
 })
+
+test("on a phone the sites and the menu stay in reach, and the focus goes to the page they lead to", async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+  const sites = page.getByRole("navigation", { name: "Sites" }), menu = page.getByRole("navigation", { name: "Main" })
+  await sites.getByRole("link", { name: "Teach" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("heading", { level: 1, name: "Teach" })).toBeFocused()
+  await menu.getByRole("link", { name: "Classes" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Classes" })).toBeFocused()
+  // Both stay where they are at the end of a long page, and cover nothing of it.
+  await page.goto("/admin/settings")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await expect(sites).toBeInViewport({ ratio: 1 })
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  const end = (await page.getByRole("main").locator("button, a, input").last().boundingBox())!
+  expect(end.y + end.height).toBeLessThanOrEqual((await menu.boundingBox())!.y)
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 720 })
+})
