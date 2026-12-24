@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedSeed, destroy, editContent, nav, onAdminPage, page, person, post, shots, upload, openPerson } from "./staff"
+import { approvedCourse, approvedSeed, destroy, editContent, nav, onAdminPage, page, person, post, shots, upload, openPerson } from "./staff"
 
 // Staff assign a Course and follow it, an Admin takes it, and a draft is previewed.
 
@@ -398,7 +398,7 @@ test("a phone opens the Arena outline and moves to another challenge", async () 
     checks:
       - {key: second, kind: flag, description: The second flag, points: 10, answer: two}
 `)
-  const { courseId } = await publish(page.request, "courses/first-flag")
+  const courseId = await approvedCourse("first-flag")
   await post(`/api/courses/${courseId}/visibility`, { public: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/arena/first-flag/flag")
