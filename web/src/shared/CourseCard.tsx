@@ -1,12 +1,32 @@
 import { CalendarDays, FileText, ListChecks, Network, Search } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link } from "react-router"
-import type { LearnCourse } from "@/api/types"
+import type { LearnCourse, Me } from "@/api/types"
 import { Badge, Button, EmptyState, Input, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
+import { mayEnter } from "@/lib/sites"
 import { day, days } from "@/lib/format"
 import { BlueprintArt } from "@/shared/Design"
 import { Passed } from "@/shared/Outline"
+
+/** An empty personal list says nothing about what is already in the Catalog. */
+export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }) {
+  const author = mayEnter(me, "forge")
+  const instructor = mayEnter(me, "teach")
+  const item = arena ? "CTF" : "Course"
+  return (
+    <EmptyState art={arena ? "/art/empty-ranges.png" : "/art/empty-blueprints.png"} title={arena ? "No CTFs yet" : "No Courses yet"}
+      action={<>
+        {author && <Button asChild><Link to="/forge/projects">Open Projects in the Forge</Link></Button>}
+        {instructor && <Button asChild variant={author ? "normal" : "primary"}><Link to="/teach/courses">Open Courses in Teach</Link></Button>}
+      </>}>
+      {author && <p className="mb-2">{arena
+        ? "Create a CTF in the Forge with at least one graded Range Unit, then send it for review."
+        : "Preview a draft in the Forge, upload an archive or link a Git repository. Send the Course for review when it is ready."}</p>}
+      A published {item} appears here when an Instructor assigns it to you or an Admin makes it Public.
+    </EmptyState>
+  )
+}
 
 /** Courses as cards, with a filter once there are enough to look through. children draws those that match. */
 export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun: string; children: (shown: LearnCourse[]) => ReactNode }) {

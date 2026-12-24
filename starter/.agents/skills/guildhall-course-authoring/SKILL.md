@@ -11,7 +11,7 @@ A Course is a folder under `courses/<id>/`: a `course.yml` and the Markdown and 
 
 ### 1. Write
 
-Start from `example/` beside this file: copy it to `courses/<id>/` (the folder name is the Course's id: lowercase letters, digits and `-`), then change the title, units and pages to the topic. Keep each unit's `key` once people may have taken it.
+Start from `courses/file-permissions/` at the root of this content repository: copy it to `courses/<id>/` (the folder name is the Course's id: lowercase letters, digits and `-`), then change the title, units and pages to the topic. Keep each unit's `key` once people may have taken it.
 
 - A Range Unit launches one Range design. Use only one the instructions list as published, and name its VMs as that line names them.
 - Put no answer, flag, or Check detail in a page, a transcript, or a question's prompt: learners read those.

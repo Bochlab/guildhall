@@ -139,7 +139,7 @@ function LinkRepository({ onDone, onCancel }: { onDone: (url: string, list: Impo
         onSubmit={(v) => link.mutate({ url: v.url.trim(), ref: v.ref.trim(), user: ssh ? "" : v.user.trim(), secret: v.secret, hostKey: "" })}>
         <Label htmlFor="url" className="mt-3.5 mb-1.5 text-small font-semibold">URL</Label>
         <Input id="url" name="url" required autoComplete="off" spellCheck={false} className="font-mono" placeholder="https://git.example.com/courses.git" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <FormField name="ref" label="Branch or tag" required={false} hint="Empty takes the repository's default branch." autoComplete="off" />
+        <FormField name="ref" label="Branch, tag or full commit ID" required={false} hint="Use a 40-character commit ID to pin a revision. Leave blank for the default branch." autoComplete="off" />
         {ssh ? (
           <>
             <Label htmlFor="secret" className="mt-3.5 mb-1.5 text-small font-semibold">SSH private key</Label>

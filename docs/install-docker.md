@@ -33,7 +33,7 @@ To let a proxy do HTTPS instead, see [Behind your own proxy](proxy.md). Then sta
 docker compose up -d --wait && docker compose exec guildhall /guildhall setup-token
 ```
 
-Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Open the Forge and choose **Add starter content** to get two Range designs and a first Course as [drafts to publish](authoring.md#the-path). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. In the empty Forge, choose **Add starter content** and preview **File permissions** without Ludus, or [import your own content](authoring.md#the-files). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 - **Only a browser on this machine**: leave the certificate out, and everything in `.env` but `GUILDHALL_IMAGE`. Guildhall is then at http://localhost:8080.
 - **Port 8080 is taken**: publish another in a `compose.override.yaml` of your own beside `compose.yaml`, and put it into `GUILDHALL_URL`:

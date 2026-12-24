@@ -242,7 +242,7 @@ func TestTheStarterContentIsAddedOnceAsDrafts(t *testing.T) {
 	for range 2 {
 		presses.Go(func() {
 			status, out := press()
-			if status != 200 || len(out) != 3 {
+			if status != 200 || len(out) != 4 {
 				t.Errorf("a press: %d %v", status, out)
 			}
 			for _, p := range out {
@@ -262,7 +262,7 @@ func TestTheStarterContentIsAddedOnceAsDrafts(t *testing.T) {
 		return out
 	}
 	got := projects()
-	if made.Load() != 3 || len(got) != 3 || len(a.auditOf("forge.save")) != 3 {
+	if made.Load() != 4 || len(got) != 4 || len(a.auditOf("forge.save")) != 4 {
 		t.Fatalf("two presses made %d revisions: %v", made.Load(), got)
 	}
 	for slug, p := range got {
@@ -270,7 +270,7 @@ func TestTheStarterContentIsAddedOnceAsDrafts(t *testing.T) {
 			t.Errorf("%s is no first draft of who pressed: %v", slug, p)
 		}
 	}
-	for _, folder := range []string{"blueprints/ad-basic", "blueprints/kali-desktop", "courses/linux-first-steps"} {
+	for _, folder := range []string{"blueprints/ad-basic", "blueprints/kali-desktop", "courses/file-permissions", "courses/linux-first-steps"} {
 		if r := a.upload(author, folder); r.status != 200 || r.body["new"] != false {
 			t.Errorf("%s differs from starter/: %d %v", folder, r.status, r.body)
 		}
@@ -296,7 +296,7 @@ func TestTheStarterContentIsAddedOnceAsDrafts(t *testing.T) {
 	if status, _ := press(); status != 409 {
 		t.Errorf("over changed content: %d", status)
 	}
-	if got := projects(); len(got) != 2 || got["linux-first-steps"]["revision"] != 2.0 {
+	if got := projects(); len(got) != 3 || got["linux-first-steps"]["revision"] != 2.0 {
 		t.Errorf("a refused press changed the Forge: %v", got)
 	}
 }

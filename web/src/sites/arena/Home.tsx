@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { LearnCourse, Me } from "@/api/types"
-import { Button, EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
+import { Loading, PageHeader, ReadError } from "@/components/ui"
 import { ARENA_LINE } from "@/lib/course"
 import { day, inDays, isoDay } from "@/lib/format"
 import { mayEnter } from "@/lib/sites"
-import { CourseCard, CourseCards } from "@/shared/CourseCard"
+import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
 import { CARDS } from "@/shared/Design"
 
 const today = () => isoDay(new Date())
@@ -27,14 +26,7 @@ export function Home() {
       <PageHeader title="Arena" line={ARENA_LINE} />
       {list.isError && <ReadError what="The CTFs" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="the CTFs" />}
-      {list.isSuccess && all.length === 0 && (
-        <EmptyState art="/art/empty-ranges.png" title="No CTFs yet"
-          action={staff && <Button asChild><Link to="/teach/courses">Open Courses in Teach</Link></Button>}>
-          {staff
-            ? "A CTF shows up here once it is assigned to you, or Public. An Admin makes one Public in Teach."
-            : "When an Instructor assigns you a CTF, or an Admin makes one Public for everyone, it shows up here."}
-        </EmptyState>
-      )}
+      {list.isSuccess && all.length === 0 && <EmptyCourses me={me} arena />}
       {all.length > 0 && (
         <CourseCards all={all} noun="CTFs">{(shown) => (
           <div className="grid gap-7">
