@@ -428,13 +428,45 @@ func (a *app) waitForWriter() {
 // waitForClaimWaiter waits, at most ten seconds, until someone tries for a claim that is held (db.Claim).
 func (a *app) waitForClaimWaiter(name string) {
 	a.t.Helper()
+	tries := a.triesFor(name)
+	eventually(a.t, "someone waits for the claim "+name, func() bool { return tries() > 0 })
+}
+
+// triesFor returns a func that counts the tries for a claim since this call.
+func (a *app) triesFor(name string) func() int {
 	tries := func() int {
 		a.queries.mu.Lock()
 		defer a.queries.mu.Unlock()
 		return a.queries.takes[name]
 	}
 	was := tries()
-	eventually(a.t, "someone waits for the claim "+name, func() bool { return tries() > was })
+	return func() int { return tries() - was }
+}
+
+// rounds waits until work that runs again and again, a sweep or a waiting job, has begun a round after this call and ended
+// it. query is one that each round asks once or twice: the first two may be of the round under way, the next two are of
+// a whole one, and the fifth says that it ended.
+func (a *app) rounds(query string) {
+	a.t.Helper()
+	a.known(query)
+	was := a.ran(query)
+	eventually(a.t, "five more of "+query, func() bool { return a.ran(query) >= was+5 })
+}
+
+// The query that each round of a sweep asks, for rounds.
+const (
+	lifetimeSweep = "AnyLook"          // Range Lifetimes, and what is left of a test run
+	lmsSweep      = "LMSSessionsToEnd" // launches from other LMSs
+	recordsCopy   = "GetCopy"          // the copy to another LRS
+)
+
+// worked waits until every job asked for before this call has run. A job is there from the transaction that asks for it, and
+// once it ran it is gone or put off to later.
+func (a *app) worked() {
+	a.t.Helper()
+	eventually(a.t, "no job is due", func() bool {
+		return a.count("SELECT count(*) FROM jobs WHERE run_at <= $1", db.At(time.Now())) == 0
+	})
 }
 
 // openDB opens the app's database for one process, which kill ends as kill -9 would: nothing it does reaches the

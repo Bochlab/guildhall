@@ -44,7 +44,7 @@ func TestAClaimHoldsItsNamesUntilItIsReleased(t *testing.T) {
 		c, _ := a.pool.Claim(context.Background(), "a free one", "range 1", "a free one")
 		waited <- c
 	}()
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond) // that it takes nothing meanwhile, only time shows
 	if len(waited) != 0 {
 		t.Fatal("it did not wait for the name held")
 	}
@@ -80,7 +80,7 @@ func TestADatabaseHasOneServer(t *testing.T) {
 		serves <- release
 	}()
 	<-waits
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(1500 * time.Millisecond) // past its next try, which comes each second and says nothing
 	if len(serves) != 0 {
 		t.Fatal("two serve from one database")
 	}

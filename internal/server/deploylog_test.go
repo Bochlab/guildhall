@@ -59,7 +59,7 @@ func TestADeployLogStopsAskingLudusOnceTheDeployEnded(t *testing.T) {
 		t.Fatalf("the end of a deploy's log: %q", got)
 	}
 	before := a.logCalls()
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(300 * time.Millisecond) // that nothing reads on, only time shows
 	if n := a.logCalls(); n != before {
 		t.Fatalf("%d log reads after the stream ended", n-before)
 	}

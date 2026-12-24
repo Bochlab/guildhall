@@ -328,7 +328,7 @@ func TestAStalledSignInCheckCannotHoldServiceHealth(t *testing.T) {
 		t.Fatalf("health with the sign-in check stalled: %d %v after %s", r.status, r.body, took)
 	}
 	release()
-	time.Sleep(300 * time.Millisecond) // the stalled read has its answer now, and must not go on to probe
+	time.Sleep(300 * time.Millisecond) // the stalled read has its answer now, and must not go on to probe: only time shows
 	if len(a.ludus.Calls()) != calls {
 		t.Fatal("a read that ran out of time probed the services")
 	}
@@ -388,11 +388,12 @@ func TestAFailedGradeIsShownAndGradedAgain(t *testing.T) {
 	if r := a.submitOn(trainee, l, newAction(), right); r.status != 202 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
-	time.Sleep(1100 * time.Millisecond)
-	_, work := a.health(admin)
-	if q := work["Job queue"]; workCount(q, "waiting") < 1 || q["oldestSeconds"].(float64) < 1 {
-		t.Fatalf("job queue: %v", q)
-	}
+	var work map[string]map[string]any
+	eventually(t, "a job that waits for a second", func() bool {
+		_, work = a.health(admin)
+		q := work["Job queue"]
+		return workCount(q, "waiting") >= 1 && q["oldestSeconds"].(float64) >= 1
+	})
 	if g := work["Grading"]; workCount(g, "waiting") != 1 || workCount(g, "failed") != 0 {
 		t.Fatalf("grading: %v", g)
 	}
@@ -491,7 +492,7 @@ func TestGradeAgainAtOnceRunsTheChecksOnce(t *testing.T) {
 		}
 		return false
 	})
-	time.Sleep(300 * time.Millisecond) // a second grade would have run by now
+	a.worked() // a second grade has run by now
 	var runs int
 	a.vm.Set(func(vm *fakevm.VM) {
 		for _, c := range vm.Ran[ran:] {

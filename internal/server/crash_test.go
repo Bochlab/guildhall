@@ -479,14 +479,17 @@ func TestASlowLudusHoldsUpNeitherSignInNorSubmit(t *testing.T) {
 			slow := make(chan struct{})
 			fast := sync.OnceFunc(func() { close(slow) })
 			defer fast()
+			calling := make(chan struct{})
+			called := sync.OnceFunc(func() { close(calling) })
 			a.ludus.During(func(string) {
+				called()
 				select {
 				case <-slow:
 				case <-time.After(30 * time.Second):
 				}
 			})
 			a.destroyRange(admin, first)
-			time.Sleep(200 * time.Millisecond) // the workers are in their calls now
+			<-calling // a worker waits for Ludus now
 			for range 3 {
 				from := time.Now()
 				status, err := a.asks(5*time.Second, "POST", "/api/login", map[string]string{"email": "trainee@example.com", "password": adminPass}, "")

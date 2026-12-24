@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
 
 // An earlier CTF version's boards keep the roster, window and evidence they had when their Assignment moved on:
@@ -119,7 +118,7 @@ func TestARangeLaunchOfAReplacedPreviewIsRefused(t *testing.T) {
 	if r := a.do("POST", "/api/learn/courses/capture/units/one/launch", map[string]any{"blueprint": box}, "Cookie", alice); r.status != 400 {
 		t.Fatalf("a launch naming no version: %d %v", r.status, r.body)
 	}
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
 	if n := len(a.ludus.Ranges()); n != held {
 		t.Fatalf("a refused launch asked Ludus for a Range: %d, was %d", n, held)
 	}

@@ -54,7 +54,7 @@ func TestASubmitWaitsForTheTunnel(t *testing.T) {
 				return at[len(at)-1].(map[string]any)
 			}
 			eventually(t, "the reason it waits", func() bool { return strings.Contains(fmt.Sprint(last()["note"]), "no connection to your Range") })
-			time.Sleep(300 * time.Millisecond) // several more tries
+			a.rounds("GetAttempt") // more tries
 			if at := last(); at["gradedAt"] != nil {
 				t.Fatalf("graded without the tunnel: %v", at)
 			}

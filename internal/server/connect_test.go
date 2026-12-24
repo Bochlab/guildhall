@@ -478,7 +478,8 @@ func TestAnAdminGivesUpALudusServerThatIsGone(t *testing.T) {
 				t.Fatalf("the Trainee's Range in the audit: %v", ev)
 			}
 
-			time.Sleep(300 * time.Millisecond) // the sweeps and workers had their chance
+			a.rounds(lifetimeSweep)
+			a.worked()
 			for _, c := range next.Calls()[before:] {
 				if c.Method != "GET" || strings.Contains(c.Query.Encode(), "guildhallp2") || strings.Contains(c.Query.Encode(), lr.RangeID) {
 					t.Fatalf("called the new server with what is the old one's: %+v", c)
@@ -564,7 +565,7 @@ func (a *app) spared(admin string, next *fakeludus.Server, userID string) {
 		}
 		return false
 	})
-	time.Sleep(1500 * time.Millisecond) // the job's next try
+	eventually(a.t, "the end of the job", func() bool { return len(a.jobs("ludus_user")) == 0 })
 	if _, ok := next.User(userID); !ok {
 		a.t.Fatal("Guildhall deleted another's Ludus user on the new server")
 	}
@@ -573,6 +574,19 @@ func (a *app) spared(admin string, next *fakeludus.Server, userID string) {
 			a.t.Fatalf("changed the new server: %+v", c)
 		}
 	}
+}
+
+// waitsToMove waits until Guildhall says that it is moving to another server; the move's answer must not arrive first.
+func (a *app) waitsToMove(admin string, answer <-chan resp) {
+	a.t.Helper()
+	eventually(a.t, "Guildhall moves, and refuses other calls", func() bool {
+		select {
+		case r := <-answer:
+			a.t.Fatalf("moved with a call to the old server under way: %d %v", r.status, r.body)
+		default:
+		}
+		return strings.Contains(fmt.Sprint(a.do("GET", "/api/status", nil, "Cookie", admin).body["ludusProblem"]), "moving to another Ludus server")
+	})
 }
 
 // Work under way while an Admin connects another server read its IDs before: Guildhall lets it end, and no call of it
@@ -595,14 +609,7 @@ func TestWorkUnderWayDoesNotFollowToAnotherServer(t *testing.T) {
 	next.AddUser(user, false)
 	done := make(chan resp, 1)
 	go func() { done <- a.connect(admin, next.URL, fakeludus.Key) }()
-	select {
-	case r := <-done:
-		t.Fatalf("connected with a call to the old server under way: %d %v", r.status, r.body)
-	case <-time.After(time.Second):
-	}
-	if m := fmt.Sprint(a.do("GET", "/api/status", nil, "Cookie", admin).body["ludusProblem"]); !strings.Contains(m, "moving to another Ludus server") {
-		t.Fatalf("a call meanwhile: %q", m)
-	}
+	a.waitsToMove(admin, done)
 	release()
 	if r := <-done; r.status != 204 {
 		t.Fatalf("connect: %d %v", r.status, r.body)
@@ -635,11 +642,7 @@ func TestAUserMadeDuringTheMoveStaysBehind(t *testing.T) {
 	next.AddUser("guildhallp2", false) // another's
 	done := make(chan resp, 1)
 	go func() { done <- a.connect(admin, next.URL, fakeludus.Key) }()
-	select {
-	case r := <-done:
-		t.Fatalf("connected with a create on the old server under way: %d %v", r.status, r.body)
-	case <-time.After(time.Second):
-	}
+	a.waitsToMove(admin, done)
 	release()
 	if r := <-done; r.status != 204 {
 		t.Fatalf("connect: %d %v", r.status, r.body)

@@ -57,7 +57,7 @@ func TestTheReviewsPageListsExamsReadyForReviewOldestFirstForStaffOnly(t *testin
 
 	// Ended by an Instructor: ready from then, the one ended first listed first.
 	a.endExam(instructor, asg, second)
-	time.Sleep(10 * time.Millisecond)
+	time.Sleep(10 * time.Millisecond) // so that the times of the two differ
 	a.endExam(admin, asg, tid)
 	_, list := a.reviews(instructor)
 	if len(list) != 2 || list[0]["personId"] != second || list[1]["personId"] != tid || list[1]["email"] != "trainee@example.com" ||

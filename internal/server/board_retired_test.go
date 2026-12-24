@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // A retired CTF version that is still the Course's latest reads the boards it kept
@@ -109,7 +108,7 @@ func TestARangeLaunchOfAReplacedBlueprintIsRefused(t *testing.T) {
 	if r := a.do("POST", path, map[string]any{"version": v2}, "Cookie", alice); r.status != 400 {
 		t.Fatalf("a launch naming no Range design: %d %v", r.status, r.body)
 	}
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
 	if n := len(a.ludus.Ranges()); n != held {
 		t.Fatalf("a refused launch asked Ludus for a Range: %d, was %d", n, held)
 	}

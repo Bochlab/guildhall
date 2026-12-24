@@ -46,7 +46,7 @@ func TestARangeIsWarnedExtendedOnceAndDestroyedAtTheEndOfItsLifetime(t *testing.
 	if r := a.setSettings(admin, map[string]any{"rangeLimit": 2, "maxDeploys": 3, "rangeLifetimeHours": 4, "rangeExtension": false, "rangeLifetimeOn": true}); r.status != 204 {
 		t.Fatalf("settings: %d %v", r.status, r.body)
 	}
-	time.Sleep(200 * time.Millisecond) // a few sweeps
+	a.rounds(lifetimeSweep)
 	r := a.ranges(owner)[id]
 	end := endsAt(t, r)
 	if d := end.Sub(time.Now().Add(100 * time.Hour)); r["state"] != "deployed" || d < 4*time.Hour-time.Minute || d > 4*time.Hour || r["warning"] != false || r["extended"] != false {

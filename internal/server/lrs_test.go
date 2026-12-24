@@ -693,7 +693,7 @@ func TestRecordsAreCopiedToAnotherLRS(t *testing.T) {
 	trainee := a.addPerson("trainee@example.com", false, false)
 	a.geoAssigned(admin, "trainee@example.com")
 	a.started(trainee, 0)
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(recordsCopy)
 	if _, hits := v.seen(); hits != 0 || a.copyState(admin)["enabled"] != false {
 		t.Fatalf("%d requests while off", hits)
 	}
@@ -799,7 +799,7 @@ func TestRecordsAreCopiedToAnotherLRS(t *testing.T) {
 	problem("answered 302")
 	_, was := v.seen()
 	a.start() // Guildhall restarts while the other store is away
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(recordsCopy)
 	if _, hits := v.seen(); hits != was {
 		t.Errorf("the pause did not outlive the restart: %d requests, then %d", was, hits)
 	}
@@ -839,7 +839,7 @@ func TestRecordsAreCopiedToAnotherLRS(t *testing.T) {
 	}
 	_, was = v.seen()
 	pass("five@example.com")
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(recordsCopy)
 	if _, hits := v.seen(); hits != was || a.copyState(admin)["waiting"] != 0.0 {
 		t.Error("the copy goes on while off")
 	}
@@ -894,7 +894,7 @@ func TestConsistentThroughNeverPassesAWriteUnderWay(t *testing.T) {
 		}
 		return at.Time
 	}
-	time.Sleep(5 * time.Millisecond)
+	time.Sleep(5 * time.Millisecond)                        // so that the answer is of a later moment
 	for _, q := range []url.Values{{}, {"limit": {"no"}}} { // a refusal says it too
 		if _, through := read(q); through.Before(stored(first["id"])) || through.After(time.Now()) {
 			t.Errorf("%v: consistent through %v, the last statement stored at %v", q, through, stored(first["id"]))
@@ -906,7 +906,7 @@ func TestConsistentThroughNeverPassesAWriteUnderWay(t *testing.T) {
 	done := make(chan dresp, 1)
 	go func() { done <- a.put(l, second) }()
 	<-reached
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond) // so that now is well past the time it is stored under
 	ids, through := read(url.Values{})
 	if slices.Contains(ids, second["id"].(string)) {
 		t.Fatal("a statement not committed is read")

@@ -1451,7 +1451,7 @@ func TestATestRunIsItsAuthorsOwn(t *testing.T) {
 	his := a.test(bob, rel)
 	a.waitState(bob, his, "deploying")
 	a.advance(time.Minute)
-	time.Sleep(200 * time.Millisecond) // some sweeps
+	a.rounds(lifetimeSweep)
 	if end() != before {
 		t.Fatal("a colleague's test run ends hers")
 	}

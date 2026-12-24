@@ -464,7 +464,7 @@ func (a *app) waitsForWriter(answer <-chan resp) {
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		select {
 		case r := <-answer:
-			a.t.Fatalf("the second Admin's change did not wait: %d %v", r.status, r.body)
+			a.t.Fatalf("it did not wait for the write under way: %d %v", r.status, r.body)
 		default:
 		}
 		if a.waiting() > 0 {

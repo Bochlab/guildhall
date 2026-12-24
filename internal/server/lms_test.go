@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -753,7 +754,8 @@ func TestAResultReachesTheLMSOnceWhateverHappens(t *testing.T) {
 	n := l.calls()
 	a.must(200, a.do("POST", "/api/launched/leave", nil, "Cookie", kim))
 	eventually(t, "it is held", func() bool { return state()["state"] == "held" })
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
+	a.rounds(lmsSweep)
 	if l.calls() != n {
 		t.Fatal("an LMS that is off was called")
 	}
@@ -850,14 +852,15 @@ func TestAPassOnItsWayIsNotSentByTheNextLaunchToo(t *testing.T) {
 	a.submitFlags(kim, allFlags(root))
 	<-arrived
 	next, opened := l.launch("kim", 0), make(chan resp, 1)
+	tries := a.triesFor(fmt.Sprint("lms registration ", next["registration"]))
 	go func() { opened <- a.do("POST", "/api/launched", next) }()
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, "the launch waits for the statement", func() bool { return tries() > 0 })
 	free()
 	if r := <-opened; r.status != 201 {
 		t.Fatalf("the next launch: %d %v", r.status, r.body)
 	}
 	l.waitTold("kim", []string{"initialized", "completed", "passed"}, []string{"initialized"})
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.refused) != 0 {
@@ -884,10 +887,11 @@ func TestAnLMSThatHangsHoldsUpNoOther(t *testing.T) {
 	defer free() // before the server closes, also when the test fails
 	slow.setAnswer(func(http.ResponseWriter, *http.Request) bool { <-release; return false })
 	var wait sync.WaitGroup
+	was := a.ran("LMSSessionByFetch")
 	for _, x := range class {
 		wait.Go(func() { a.do("POST", "/api/launched", x) })
 	}
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, "the class in line", func() bool { return a.ran("LMSSessionByFetch") == was+len(class) }) // the last query before it
 	began := time.Now()
 	a.opened(l.launch("kim", 0))
 	if took := time.Since(began); took > 5*time.Second { // a call that hangs is given up after 10
@@ -1183,10 +1187,11 @@ func TestTheLineOfAnLMSHasAnEnd(t *testing.T) {
 	defer free()
 	l.setAnswer(func(http.ResponseWriter, *http.Request) bool { <-release; return false })
 	var wait sync.WaitGroup
+	var refused atomic.Int64
 	for _, x := range all[:119] {
-		wait.Go(func() { a.do("POST", "/api/launched", x) })
+		wait.Go(func() { a.do("POST", "/api/launched", x); refused.Add(1) })
 	}
-	time.Sleep(time.Second)
+	eventually(t, "the line is full", func() bool { return refused.Load() >= 119-4-100 }) // four talk to the LMS, a hundred wait
 	began := time.Now()
 	r := a.do("POST", "/api/launched", all[119])
 	if took := time.Since(began); r.status != 409 || took > 3*time.Second {
@@ -1243,7 +1248,7 @@ func TestALaunchWithARangeLivesAsLongAsALogin(t *testing.T) {
 	}
 	open := func(want int) {
 		t.Helper()
-		time.Sleep(300 * time.Millisecond) // some sweeps
+		a.rounds(lmsSweep)
 		if n := a.count("SELECT count(*) FROM lms_sessions WHERE ended_at IS NULL"); n != want {
 			t.Fatalf("%d launches are open, want %d", n, want)
 		}
@@ -1284,7 +1289,8 @@ func TestALaunchWithARangeLivesAsLongAsALogin(t *testing.T) {
 	eventually(t, "mia's launch ends", func() bool {
 		return a.count("SELECT count(*) FROM lms_sessions WHERE ended_at IS NULL") == 0
 	})
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
+	a.rounds(lmsSweep)
 	l.waitTold("mia", []string{"initialized", "completed", "passed"})
 	turn(true)
 	l.waitTold("mia", []string{"initialized", "completed", "passed", "terminated"})
@@ -1319,7 +1325,7 @@ func TestALaunchEndsByItself(t *testing.T) {
 		eventually(t, "the Range is gone", func() bool { return a.count("SELECT count(*) FROM ranges WHERE person_id = $1", kimID) == 0 })
 	}
 	gone(id)
-	time.Sleep(200 * time.Millisecond) // some sweeps
+	a.rounds(lmsSweep)
 	if v := a.do("GET", "/api/launched", nil, "Cookie", kim).body; v["state"] != "open" {
 		t.Fatalf("with no Submit: %v", v)
 	}
@@ -1361,7 +1367,7 @@ func TestAFencedCopyTakesNoLaunchAndSendsNothing(t *testing.T) {
 	if r := a.do("POST", "/api/launched", l.launch("lee", 0)); r.status != 409 || !strings.Contains(fmt.Sprint(r.body["error"]), "copy") {
 		t.Fatalf("a launch: %d %v", r.status, r.body)
 	}
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(200 * time.Millisecond) // a copy runs no job and no sweep, so only time shows
 	if l.calls() != n {
 		t.Fatal("it called the LMS")
 	}

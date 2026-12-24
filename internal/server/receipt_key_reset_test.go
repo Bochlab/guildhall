@@ -68,11 +68,12 @@ func TestAKeyResetFinishesBeforeItsLudusUserIsDeleted(t *testing.T) {
 	done := make(chan resp, 1)
 	go func() { done <- a.do("POST", "/api/me/ludus-key", nil, "Cookie", staff) }()
 	<-reached
+	tries := a.triesFor(fmt.Sprintf("ludus user of person %v", sid))
 	go func() {
 		a.do("POST", fmt.Sprintf("/api/people/%v", sid), map[string]any{"isAdmin": false, "isInstructor": true, "disabled": true}, "Cookie", admin)
 		a.do("POST", fmt.Sprintf("/api/people/%v/delete-ludus-user", sid), nil, "Cookie", admin)
 	}()
-	time.Sleep(3 * time.Second)
+	eventually(t, "the removal finds the user held, twice", func() bool { return tries() >= 2 })
 	if got := a.person(admin, sid)["ludusUserID"]; got != "guildhallp2" {
 		t.Fatalf("the Ludus user was let go while its key was being reset: %v", got)
 	}

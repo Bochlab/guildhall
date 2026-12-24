@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/source"
@@ -428,7 +427,7 @@ func TestAReleaseIsNeverOfAClearedRevision(t *testing.T) {
 		go func() {
 			made <- a.do("POST", fmt.Sprintf("/api/forge/projects/%v/release", id), map[string]any{"base": 3}, "Cookie", ann)
 		}()
-		time.Sleep(300 * time.Millisecond)
+		a.waitsForWriter(made)
 		project := int64(id.(float64))
 		if _, err := q.AddRevision(t.Context(), db.AddRevisionParams{ProjectID: project, Number: 4, Email: "bob@example.com"}); err != nil {
 			return err

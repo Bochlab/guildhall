@@ -123,7 +123,7 @@ func TestAnUnansweredDeleteStaysUncertainUntilLudusConfirmsTheRangeGone(t *testi
 	r := a.destroyRange(admin, id)
 	a.waitTrail(admin, id, "range.destroy_unanswered")
 	a.ludus.HideFromList(lr) // Ludus cannot read its VMs and leaves it out of the list, though it is there
-	time.Sleep(300 * time.Millisecond)
+	a.rounds("GetRange")
 	if got := a.ranges(admin)[id]; got == nil || got["state"] != "destroying" {
 		t.Fatalf("the Range after an unanswered delete: %v", got)
 	}
@@ -154,7 +154,7 @@ func TestAnUnansweredDeleteWhoseRecordRollsBackIsNotSentAgain(t *testing.T) {
 	r := a.destroyRange(admin, id)
 	eventually(t, "the delete's record", func() bool { return a.ran("RecordAuditEvent") >= was+2 }) // reading the audit records too
 	a.waitTrail(admin, id, "range.destroy_retrying")
-	time.Sleep(8 * time.Second) // past the first retries
+	a.rounds("GetRange") // the retry, and looks at Ludus after it
 	if n := deletes(a.ludus, lr); n != 1 {
 		t.Fatalf("%d deletes sent while the first may still run", n)
 	}
@@ -203,7 +203,7 @@ func TestARestartAndDuplicateWorkObserveADestroyOnce(t *testing.T) {
 	}
 	a.start() // a restart: the delete in flight is cut off, and its step rolls back
 	// The delete may still be running in Ludus: neither the restarted worker nor the second job sends another yet.
-	time.Sleep(500 * time.Millisecond)
+	a.rounds("GetRange")
 	if n := deletes(a.ludus, lr); n != 1 {
 		t.Fatalf("%d deletes after the restart", n)
 	}
@@ -218,7 +218,7 @@ func TestARestartAndDuplicateWorkObserveADestroyOnce(t *testing.T) {
 	if trail[1]["principal"] != adminEmail || trail[1]["reason"] != "admin" {
 		t.Fatalf("retry: %v", trail[1])
 	}
-	time.Sleep(200 * time.Millisecond) // the second job finds nothing left
+	a.worked() // the second job finds nothing left
 	if got := actions(a.rangeTrail(admin, id)); len(got) != 3 {
 		t.Fatalf("after the duplicate: %v", got)
 	}
@@ -274,7 +274,7 @@ func TestALifetimeSweepAndAPressKeepWhicheverCameFirst(t *testing.T) {
 		press := a.destroyRange(trainee, id)
 		<-reached
 		a.advance(5 * time.Hour)
-		time.Sleep(300 * time.Millisecond) // several sweeps
+		a.rounds(lifetimeSweep)
 		release()
 		a.waitGone(trainee, id)
 		checkTrail(t, a.rangeTrail(admin, id), press.header.Get("X-Request-Id"), "owner", "range.destroy", "range.destroy_sent", "range.destroyed")
@@ -533,7 +533,7 @@ func TestAProxyErrorOnTheDeleteKeepsTheAttempt(t *testing.T) {
 			a.ludus.FailNext("DELETE", "/api/v2/range", "guildhallp1", status)
 			press := a.destroyRange(admin, id)
 			a.waitTrail(admin, id, "range.destroy_retrying")
-			time.Sleep(3 * time.Second) // past the first retries
+			a.rounds("GetRange") // the retry, and looks at Ludus after it
 			row, err := db.New(a.pool).GetRange(t.Context(), int64(id))
 			if err != nil || !row.DestroyAttemptedAt.Valid || row.DestroySentAt.Valid || deletes(a.ludus, lr) != 1 {
 				t.Fatalf("after %d: attempt %v, send %v, %d deletes, error %v", status, row.DestroyAttemptedAt.Valid, row.DestroySentAt.Valid, deletes(a.ludus, lr), err)

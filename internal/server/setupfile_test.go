@@ -149,7 +149,7 @@ func TestSetupAndRotationTakeTurns(t *testing.T) {
 		select {
 		case r := <-rotated:
 			t.Fatalf("the rotation did not wait for setup: %v", r)
-		case <-time.After(300 * time.Millisecond):
+		case <-time.After(300 * time.Millisecond): // it waits for a file's lock, which tells the test nothing
 		}
 		release()
 		if r := <-setup; r.status != 201 {
@@ -183,7 +183,7 @@ func TestSetupAndRotationTakeTurns(t *testing.T) {
 		select {
 		case r := <-setup:
 			t.Fatalf("setup did not wait for the rotation: %d %v", r.status, r.body)
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(500 * time.Millisecond): // it waits for a file's lock, which tells the test nothing
 		}
 		release()
 		fresh := <-rotated
@@ -284,7 +284,7 @@ func TestAnInterruptedSetupNeverSpendsTheTokenWithoutAnAdmin(t *testing.T) {
 		<-reached
 		cancel()
 		<-done
-		time.Sleep(100 * time.Millisecond) // the server sees the connection close
+		time.Sleep(100 * time.Millisecond) // the server sees the connection close, which nothing says
 		release()
 	}
 	t.Run("before the Admin", func(t *testing.T) {
