@@ -14,6 +14,7 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 
 ## UI
 
+- Put explanations beside the choice they affect, including the consequences of linking an identity. Long lists such as Assignment recipients open in place by keyboard or touch. A hover tooltip alone cannot explain a choice.
 - On a phone the Course outline opens beside Previous and Next. It uses the same units, links and restrictions as the outline beside an activity on a wide screen.
 - One set of components on plain HTML (`web/src/components`): a window or drawer is a native `dialog`, so there is no component library.
 - There is one look, the `:root` tokens in `web/src/index.css`, so the page is the same file for everyone and its first paint is right. The columns `people.theme` and `settings.theme` are left from when there was a choice and mean nothing now; the schema stays as the databases in use have it.

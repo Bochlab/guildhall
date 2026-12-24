@@ -21,9 +21,14 @@ test("an Admin links their own single sign-on on purpose", async ({ browser }) =
   await visitor.context().close()
 
   const people = await openPerson(page, "admin@example.com")
-  await people.getByRole("button", { name: "Allow SSO link for admin@example.com" }).click()
+  const allow = people.getByRole("button", { name: "Allow SSO link for admin@example.com" })
+  await expect(allow).toHaveAccessibleDescription(/their next single sign-on/)
+  await allow.press("Enter")
   await expect(people.getByText("SSO link open")).toBeVisible()
+  await expect(people.getByText(/The next unlinked identity/)).toBeVisible()
+  await expect(people.getByRole("button", { name: /^Close SSO link/ })).toHaveAccessibleDescription(/until you close the link/)
   await checkAll(page, "a person with an SSO link open")
+  await shots(page, "people-sso-open")
 
   visitor = await sso()
   await expect(visitor).toHaveURL(/:\d+\/$/)
@@ -32,6 +37,8 @@ test("an Admin links their own single sign-on on purpose", async ({ browser }) =
   await page.reload()
   await expect(people.getByText("SSO linked")).toBeVisible()
   await expect(people.getByText("SSO link open")).toBeHidden()
+  await expect(allow).toHaveAccessibleDescription(/different identity with this verified email/)
+  await shots(page, "people-sso-linked")
 })
 
 test("an Admin tracks Ranges made outside Guildhall, which show read-only", async () => {

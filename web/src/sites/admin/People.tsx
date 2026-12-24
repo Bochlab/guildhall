@@ -34,7 +34,7 @@ function ReceiptBadge({ receipt: r }: { receipt: Receipt }) {
 /** Someone another LMS launched. */
 function LMSBadge({ id }: { id: number }) {
   const all = useQuery({ queryKey: ["lms"], queryFn: () => api<LMS[]>("/api/lms") })
-  return <Badge tone="info" title="Another LMS launched them here. They open only what it launches, and cannot get a role, a Class or an Assignment.">From {all.data?.find((l) => l.id === id)?.name ?? "another LMS"}</Badge>
+  return <Badge tone="info">From {all.data?.find((l) => l.id === id)?.name ?? "another LMS"}</Badge>
 }
 
 export function People() {
@@ -67,7 +67,7 @@ export function People() {
       {list.data && <FilterLine what="people" total={list.data.length} shown={shown.length} value={search} onChange={setSearch} />}
       {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => className.get(p.classId) ?? (p.classId && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
         role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
-        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn" title="Their Ludus user has another ansible.windows than Guildhall's grader needs. Open the person for what it means.">Windows grading held</Badge>}</span>} />}
+        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn">Windows grading held</Badge>}</span>} />}
       {list.isSuccess && classes.isSuccess && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
       {list.isSuccess && list.data.length === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
       <Button variant="danger" size="sm" className="mt-8" onClick={() => { revoke.reset(); setRevoking(true) }}><LogOut aria-hidden /> Sign everyone out</Button>
@@ -127,7 +127,10 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
       <div className="mt-4">{reads}</div>
       <fieldset className="min-w-0" disabled={locked}>
         <Line label="Role">
-          {p.lms ? <LMSBadge id={p.lms} /> : self ? <span>{roleOf(p)}. Another Admin changes yours.</span> : (
+          {p.lms ? <>
+            <span><LMSBadge id={p.lms} /></span>
+            <p className="text-small text-muted">They can open only what their LMS launches. They cannot have a role, a Class or an Assignment here.</p>
+          </> : self ? <span>{roleOf(p)}. Another Admin changes yours.</span> : (
             <select aria-label={`Role of ${p.email}`} value={roleOf(p)} disabled={update.isPending || p.deleting} className="input"
               onChange={(e) => update.mutate({ ...roles, isAdmin: e.target.value === "Admin", isInstructor: e.target.value.startsWith("Instructor"), isAuthor: e.target.value.endsWith("Author") })}>
               {ROLES.map((r) => <option key={r}>{r}</option>)}
@@ -137,16 +140,24 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
         {!p.lms && classes && <Line label="Class"><fieldset disabled={classLocked}><ClassOf p={p} classes={classes} /></fieldset></Line>}
         <Line label="Sign-in">
           <span className="flex flex-wrap items-center gap-1.5">
-            <StateOf p={p} title={sso && p.invited ? "Until it expires, the invite lets them in by its link or by their first single sign-on with this email" : undefined} />
+            <StateOf p={p} />
             {sso && p.ssoLinkOpen
-              ? <Badge tone="warn" title="A single sign-on with this verified email from an identity not linked yet links them, once, until you close the link. The linked identity signing in leaves it open.">SSO link open</Badge>
-              : sso && p.ssoLinked && <Badge tone="info" title="Signs in through single sign-on as the identity linked to this person">SSO linked</Badge>}
+              ? <Badge tone="warn">SSO link open</Badge>
+              : sso && p.ssoLinked && <Badge tone="info">SSO linked</Badge>}
           </span>
+          {sso && !p.lms && !p.deleting && (
+            <p id="sso-help" className="text-small text-muted">
+              {p.invited ? "Until the invite expires, they can use its link or sign in for the first time with single sign-on (SSO) using this email."
+                : p.ssoLinkOpen ? "The next unlinked identity with this verified email can link once, until you close the link. Signing in with the current identity leaves the link open."
+                : p.ssoLinked ? "They sign in with a linked identity. Allowing a new link lets a different identity with this verified email replace it."
+                : "Allow a link so their next single sign-on (SSO) with this verified email connects to this account."}
+            </p>
+          )}
           <span className="flex flex-wrap gap-1.5">
             {/* An invite already lets the person's first single sign-on in, so it needs no separate link. */}
             {sso && !p.deleting && !p.invited && !p.lms && (
               <Button size="sm" variant="normal" disabled={ssoLink.isPending} onClick={() => ssoLink.mutate(!p.ssoLinkOpen)}
-                title={p.ssoLinkOpen ? undefined : p.ssoLinked ? "A different identity with this verified email can replace the current one until you close the link" : "Their next single sign-on with this verified email links them"}>
+                aria-describedby="sso-help">
                 {p.ssoLinkOpen ? "Close SSO link" : "Allow SSO link"}<span className="sr-only"> for {p.email}</span>
               </Button>
             )}
@@ -164,8 +175,9 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
           )}
         </Line>
         <Line label="Ludus user">
-          {p.ludusUserID ? <span className="flex flex-wrap items-center gap-1.5"><span className="font-mono text-small">{p.ludusUserID}</span>{p.ludusUserLinked && <Badge tone="info" title="Linked: Guildhall never deletes this Ludus user">linked</Badge>}</span>
+          {p.ludusUserID ? <span className="flex flex-wrap items-center gap-1.5"><span className="font-mono text-small">{p.ludusUserID}</span>{p.ludusUserLinked && <Badge tone="info">linked</Badge>}</span>
             : <span>{p.ludusUserUnsure ? "Not confirmed by Ludus." : "Made at their first launch."}</span>}
+          {p.ludusUserID && p.ludusUserLinked && <p className="text-small text-muted">Guildhall never deletes this linked Ludus user.</p>}
           {p.ludusUserID && p.windowsGrader && <ReceiptBadge receipt={p.windowsGrader} />}
           {!p.ludusUserID && !p.deleting && !linking && (
             <Button size="sm" variant="normal" className="w-fit" onClick={() => setLinking(true)} aria-label={`Link existing Ludus user to ${p.email}`}>Link existing</Button>

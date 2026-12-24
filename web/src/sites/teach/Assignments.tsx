@@ -58,19 +58,33 @@ export function Assignments() {
                   <span className="inline-flex flex-wrap items-center gap-1.5">
                     <Ranks a={a} />
                     <Link to={`/teach/assignments/${a.id}`} className="opens text-ui font-bold hover:text-accent">{a.title}</Link>
-                    {a.newer && <Badge tone="warn" title={`It gives release ${a.version}; release ${a.newer.version} is out`}>Newer release out</Badge>}
+                    {a.newer && <Badge tone="warn">Newer release out</Badge>}
                   </span>
+                  {a.newer && <span className="block text-small text-muted">Assigned v{a.version} · Latest v{a.newer.version}</span>}
                 </td>
                 <Cell label="Kind">{kindOf(a)}</Cell>
-                <Cell label="To" title={a.people.map((p) => p.email).join(", ")}>{a.to}{a.classes.length > 0 && <span className="text-muted"> · {peopleWord(a.people.length)} now</span>}</Cell>
+                <Cell label="To">
+                  {a.to}
+                  {a.people.length > 0 && (a.classes.length > 0 || a.people.length > 1 || a.to !== a.people[0].email) ? (
+                    <details className="relative z-1 w-fit text-small">
+                      <summary className="py-1.5 text-accent">{peopleWord(a.people.length)}<span className="sr-only"> on {a.title}</span></summary>
+                      <ul className="grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
+                    </details>
+                  ) : a.classes.length > 0 && <span className="text-muted"> · 0 people</span>}
+                </Cell>
                 {windowText(a) || !a.open || late || gaps ? (
                   <Cell label="Window">
                     <span className="flex flex-wrap items-center gap-1.5">
                       {windowText(a)}
                       {!a.open && <Badge tone="dim">Closed now</Badge>}
                       {late > 0 && <Badge tone="bad">{late} past due</Badge>}
-                      {gaps > 0 && <Badge tone="warn" title={a.gaps!.join(" ")}>{gaps === 1 ? "1 Course gone" : `${gaps} Courses gone`}</Badge>}
                     </span>
+                    {gaps > 0 && (
+                      <details className="relative z-1 w-fit text-small">
+                        <summary className="py-1.5 text-gold">{gaps === 1 ? "1 Course gone" : `${gaps} Courses gone`}<span className="sr-only"> from {a.title}</span></summary>
+                        <ul className="grid max-w-sm gap-1 text-muted">{a.gaps!.map((g) => <li key={g}>{g}</li>)}</ul>
+                      </details>
+                    )}
                   </Cell>
                 ) : <NoCell />}
                 <Cell label="Progress" className="sm:w-56"><Progress a={a} /></Cell>
@@ -189,14 +203,14 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
               <li key={i} className="flex items-center gap-2.5">
                 {u.rank ? <RankGem rank={u.rank} small /> : <span className="bdg warn">Retired</span>}
                 <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b>{course && <span className="block text-small text-muted">Range Unit · {u.blueprint}</span>}</span>
-                {course && !u.counted && <span className="bdg dim" title="Counts toward nothing">Optional</span>}
+                {course && !u.counted && <span className="bdg dim">Optional</span>}
                 {course ? <span className="xpt">{u.xp} XP</span> : <span className="text-small text-muted">Not graded</span>}
               </li>
             ) : (
               <li key={i} className="flex items-center gap-2.5">
                 <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b><span className="block text-small text-muted">{UNIT_KIND[u.kind] ?? "Activity"} · no Range</span></span>
                 {/* As the learner's outline marks it: a unit that counts toward nothing is practice, or optional. */}
-                {!u.counted && <span className="bdg dim" title="Counts toward nothing">{u.kind === "quiz" || u.kind === "knowledge_check" ? "Practice" : "Optional"}</span>}
+                {!u.counted && <span className="bdg dim">{u.kind === "quiz" || u.kind === "knowledge_check" ? "Practice" : "Optional"}</span>}
               </li>
             ))}
           </ul>
@@ -233,7 +247,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                         <i style={{ width: `${p.units ? (100 * p.unitsPassed) / p.units : 0}%` }} />
                       </div>
                       <span>{p.unitsPassed}/{p.units}</span>
-                      {other(p) && <span className="text-muted" title={`Measured on v${p.version}, the version they work on`}>v{p.version}</span>}
+                      {other(p) && <span className="text-muted">v{p.version}</span>}
                     </div>
                   </Cell>
                 )}
