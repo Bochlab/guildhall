@@ -438,6 +438,11 @@ func (a *app) deployedWinUnit(cookie, ludusUser, slug string) float64 {
 	a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(a.t, rg.Config) })
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 	a.waitState(cookie, id, "deployed")
+	for _, path := range []string{"/api/ranges", fmt.Sprintf("/api/ranges/%d", int(id)), "/api/learn/courses/" + slug} {
+		if _, body, _ := a.raw("GET", path, cookie); strings.Contains(body, password) {
+			a.t.Fatalf("%s holds the grader's Windows password", path)
+		}
+	}
 	return id
 }
 

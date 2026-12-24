@@ -671,6 +671,9 @@ func TestLinkingAnIdentityEndsThePasswordOfTheInvite(t *testing.T) {
 	if r := a.do("POST", "/api/reset/accept", map[string]string{"token": token, "password": pass}); r.status != 403 {
 		t.Fatalf("the reset link from before still works: %d %v", r.status, r.body)
 	}
+	if r := a.do("POST", "/api/people/"+toS(id)+"/reset-link", nil, "Cookie", admin); r.status != 409 {
+		t.Fatalf("a link past the identity provider: %d %v", r.status, r.body)
+	}
 	// Pat's next sign-in with the same identity ends nothing.
 	key = a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 90}, "Cookie", pat))["key"].(string)
 	a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"}))

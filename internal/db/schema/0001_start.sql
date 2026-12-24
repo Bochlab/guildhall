@@ -816,6 +816,7 @@ CREATE INDEX audit_refusals ON audit_events (action, principal, target, reason, 
 CREATE INDEX audit_refusals_by_age ON audit_events (id) WHERE outcome = 'denied';
 CREATE INDEX audit_repeats ON audit_events (principal, action, id) WHERE action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff'); -- CountRepeat
 CREATE INDEX audit_done_by_age ON audit_events (id) WHERE outcome <> 'denied';
+CREATE INDEX audit_done_by_person ON audit_events (principal, id) WHERE outcome <> 'denied'; -- DropAuditEvents
 CREATE UNIQUE INDEX audit_destroy_request ON audit_events (correlation, target) WHERE action IN ('range.destroy', 'range.destroy_retry', 'range.destroy_failed');
 CREATE UNIQUE INDEX audit_range_end ON audit_events (target, correlation) WHERE action IN ('range.destroyed', 'range.found_absent', 'range.not_ours', 'range.destroy_cancelled');
 CREATE INDEX audit_launch_refused ON audit_events (target, reason, last_at) WHERE action = 'lms.launch_refused'; -- LMSRefusals

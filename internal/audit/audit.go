@@ -2,8 +2,9 @@
 // action, principal, target, outcome and the request it came from, kept in Guildhall's own database up to a fixed number
 // and read by Admins. Refusals have a number of their own, and one that comes again soon is counted instead of kept, so
 // whoever is refused, however often, pushes out nothing that was done. What any account may do in a loop, to sign in and to
-// launch, is counted by the hour in the same way. Nothing is sent anywhere, and it is no immutable
-// record: an Admin of the database can change it, and the oldest events go once the number is reached.
+// launch, is counted by the hour in the same way, and past the number the oldest events of whoever has the most go, so no
+// account pushes out another's. Nothing is sent anywhere, and it is no immutable
+// record: an Admin of the database can change it.
 package audit
 
 import (
@@ -99,12 +100,16 @@ func (l *Log) RecordIn(ctx context.Context, q *db.Queries, e Event) error {
 		LudusRangeID: e.LudusRangeID, Reason: e.Reason}); err != nil {
 		return err
 	}
-	keep, count, drop := l.keep, &l.done, q.DropAuditEvents
 	if e.Outcome == Denied {
-		keep, count, drop = max(l.keep/10, 1), &l.refused, q.DropRefusals
-	}
-	if (count.Add(1)-1)%max(keep/1000, 1) == 0 {
-		return drop(ctx, int32(keep))
+		if keep := max(l.keep/10, 1); (l.refused.Add(1)-1)%max(keep/1000, 1) == 0 {
+			return q.DropRefusals(ctx, int32(keep))
+		}
+	} else if (l.done.Add(1)-1)%max(l.keep/1000, 1) == 0 {
+		if n, err := q.AuditDone(ctx); err != nil || n <= l.keep {
+			return err
+		} else {
+			return q.DropAuditEvents(ctx, int32(n-l.keep))
+		}
 	}
 	return nil
 }

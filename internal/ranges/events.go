@@ -167,7 +167,12 @@ func (tg gradeTarget) readMarks(ctx context.Context, vms []api.VM, keys []string
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			name, m, err := tg.readMark(ctx, vms, key)
+			name := key
+			var m map[string]int64
+			var err error
+			if bad := safely(ctx, func() { name, m, err = tg.readMark(ctx, vms, key) }); bad != nil {
+				err = bad
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

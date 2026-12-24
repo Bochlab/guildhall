@@ -447,3 +447,28 @@ func TestTheAuditTellsExamSittingsApart(t *testing.T) {
 		find(t, events, "exam.end", adminEmail, fmt.Sprintf("sitting:%v/person:%v", asg, p))
 	}
 }
+
+// Nor does anything else an account does in a loop: past the kept number, whoever has the most events loses their oldest.
+func TestAnAccountPushesOnlyItsOwnEventsOut(t *testing.T) {
+	t.Parallel()
+	a := newUnstartedApp(t)
+	a.auditKeep = 20
+	a.start()
+	admin := a.adminCookie()
+	trainee := a.addPerson("t@example.com", false, false)
+	before := a.auditEvents(admin, url.Values{"principal": {adminEmail}})
+	is, next := adminPass, "another good password"
+	for range 30 {
+		r := a.do("POST", "/api/me/password", map[string]string{"current": is, "password": next}, "Cookie", trainee)
+		if r.status != 204 {
+			t.Fatalf("change the password: %d %v", r.status, r.body)
+		}
+		is, next = next, is
+	}
+	if n := a.count("SELECT count(*) FROM audit_events WHERE outcome <> 'denied'"); n != 20 {
+		t.Fatalf("%d events kept of 20", n)
+	}
+	if now := a.auditEvents(admin, url.Values{"principal": {adminEmail}}); len(now) < len(before) {
+		t.Fatalf("the Admin's events: %v, before %v", now, before)
+	}
+}

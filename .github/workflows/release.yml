@@ -5,6 +5,8 @@ on:
   push:
     tags: ["v*"]
 
+concurrency: release-${{ github.ref }} # one run for a version at a time
+
 permissions:
   contents: write # the GitHub release
   packages: write
@@ -32,9 +34,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Until its GitHub release is published a run may be repeated and replace what it made. After it, nothing is.
         run: |
-          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
-            echo "::error::$TAG is published, and its files and image stay as they are. Release a new version."; exit 1
-          fi
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1) || true
+          case "$draft" in
+            true | *"release not found"*) ;;
+            false) echo "::error::$TAG is published, and its files and image stay as they are. Release a new version."; exit 1 ;;
+            *) echo "::error::GitHub does not say whether $TAG is published: $draft"; exit 1 ;;
+          esac
       - name: CI passed on these files
         env:
           GH_TOKEN: ${{ github.token }}

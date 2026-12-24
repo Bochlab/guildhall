@@ -127,9 +127,7 @@ func TestAnExamsRangeDesignIsLaunchedOnlyInTheExam(t *testing.T) {
 	if r := public(); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "an Exam launches this Range design") {
 		t.Fatalf("make the Range design of a live Exam Public: %d %v", r.status, r.body)
 	}
-	if r := a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{a.personID(admin, "trainee@example.com")}, "opensOn": dayFrom(0), "closesOn": dayFrom(1)}); r.status != 201 {
-		t.Fatalf("assign: %d %v", r.status, r.body)
-	}
+	given := a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{a.personID(admin, "trainee@example.com")}, "opensOn": dayFrom(0), "closesOn": dayFrom(1)}))["id"]
 	if r := a.do("POST", "/api/ranges", map[string]any{"blueprintId": kali}, "Cookie", trainee); r.status != 404 {
 		t.Fatalf("launch the Exam's Range design from the Ranges page: %d %v", r.status, r.body)
 	}
@@ -146,6 +144,27 @@ func TestAnExamsRangeDesignIsLaunchedOnlyInTheExam(t *testing.T) {
 	a.offset.Store(int64(3 * 24 * time.Hour))
 	if r := public(); r.status != 204 {
 		t.Fatalf("make the Range design Public once the Exam is over: %d %v", r.status, r.body)
+	}
+	// While it is Public the Exam opens no more: not by other days for its Assignment, nor brought back.
+	who := []any{a.personID(admin, "trainee@example.com")}
+	again := map[string]any{"kind": "course", "slug": "exam", "personIds": who, "opensOn": dayFrom(3), "closesOn": dayFrom(5)}
+	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", given), again, "Cookie", admin); r.status != 400 || !strings.Contains(fmt.Sprint(r.body), "make that Private first") {
+		t.Fatalf("open the Exam again: %d %v", r.status, r.body)
+	}
+	back := func() resp {
+		return a.do("POST", fmt.Sprintf("/api/courses/%v/bring-back", exam), map[string]any{}, "Cookie", admin)
+	}
+	if r := back(); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "make that Private first") {
+		t.Fatalf("bring the Exam back: %d %v", r.status, r.body)
+	}
+	if r := a.setBlueprintVisibility(admin, kali, false); r.status != 204 {
+		t.Fatalf("make the Range design Private again: %d %v", r.status, r.body)
+	}
+	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", given), again, "Cookie", admin); r.status/100 != 2 {
+		t.Fatalf("open it once the Range design is Private: %d %v", r.status, r.body)
+	}
+	if r := back(); r.status/100 != 2 {
+		t.Fatalf("bring it back then: %d %v", r.status, r.body)
 	}
 }
 

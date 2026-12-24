@@ -502,21 +502,27 @@ WHERE bd.blueprint_id = $1 AND d.kind = 'role';
 SELECT * FROM people ORDER BY email;
 
 -- name: InvitePerson :one
--- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
+-- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in): they stay the
+-- invite of whoever made the first, while that person may still invite.
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
-ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
+ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+        THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
 RETURNING *;
 
 -- name: InviteOpen :one
-SELECT EXISTS (SELECT 1 FROM people WHERE invite_hash = @invite_hash AND invite_expires_at > @now AND NOT disabled);
+-- An invite holds while who made it may still invite.
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+    WHERE p.invite_hash = @invite_hash AND p.invite_expires_at > @now AND NOT p.disabled);
 
 -- name: ResetOpen :one
 SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = @reset_hash AND reset_expires_at > @now AND NOT disabled AND NOT deleting);
 
 -- name: AcceptInvite :one
 UPDATE people SET password_hash = @password_hash, invite_hash = NULL, invite_expires_at = NULL
-WHERE invite_hash = @invite_hash AND invite_expires_at > @now AND NOT disabled
+WHERE people.invite_hash = @invite_hash AND people.invite_expires_at > @now AND NOT people.disabled
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
 RETURNING *;
 
 -- name: SetResetLink :one
@@ -899,6 +905,12 @@ ON CONFLICT (slug) DO UPDATE SET public = EXCLUDED.public;
 SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
     WHERE d.slug = @slug AND c.style = 'exam' AND (c.status = 'approved'
         OR EXISTS (SELECT 1 FROM assignments a WHERE a.kind = 'course' AND a.slug = c.slug AND a.closes_on >= CAST(@today AS text)))) AS boolean) AS exam;
+
+-- name: ExamOpenDesigns :many
+-- The Public Range designs that an Exam's version launches: none, while anyone may take it.
+SELECT d.slug FROM course_designs d JOIN courses c ON c.id = d.course_id
+WHERE c.id = @course_id AND c.style = 'exam' AND NOT EXISTS (SELECT 1 FROM blueprint_settings s WHERE s.slug = d.slug AND NOT s.public)
+ORDER BY d.slug;
 
 -- name: ListPrivateBlueprints :many
 SELECT slug FROM blueprint_settings WHERE NOT public ORDER BY slug;
@@ -1361,9 +1373,14 @@ UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
         AND e.outcome = 'ok' AND e.at > @since);
 
 -- name: DropAuditEvents :exec
--- The oldest events of what was done go once more than keep of them exist.
-DELETE FROM audit_events WHERE outcome <> 'denied' AND id <= (
-    SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET @keep);
+-- Once more than keep events of what was done exist, the oldest of whoever has the most go: whatever one account does in a
+-- loop, it pushes out its own.
+DELETE FROM audit_events WHERE id IN (SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' AND e.principal = (
+        SELECT m.principal FROM audit_events m WHERE m.outcome <> 'denied' GROUP BY m.principal ORDER BY count(*) DESC, m.principal LIMIT 1)
+    ORDER BY e.id LIMIT @over);
+
+-- name: AuditDone :one
+SELECT count(*) FROM audit_events WHERE outcome <> 'denied';
 
 -- name: DropRefusals :exec
 -- The same for refusals, which have a number of their own, so that they never push out what was done.

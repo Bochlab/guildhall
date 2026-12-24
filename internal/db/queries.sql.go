@@ -12,7 +12,8 @@ import (
 
 const acceptInvite = `-- name: AcceptInvite :one
 UPDATE people SET password_hash = $1, invite_hash = NULL, invite_expires_at = NULL
-WHERE invite_hash = $2 AND invite_expires_at > $3 AND NOT disabled
+WHERE people.invite_hash = $2 AND people.invite_expires_at > $3 AND NOT people.disabled
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
@@ -1206,6 +1207,17 @@ func (q *Queries) AttemptEarned(ctx context.Context, attemptID int64) (bool, err
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const auditDone = `-- name: AuditDone :one
+SELECT count(*) FROM audit_events WHERE outcome <> 'denied'
+`
+
+func (q *Queries) AuditDone(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, auditDone)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const auditEvents = `-- name: AuditEvents :many
@@ -2957,13 +2969,15 @@ func (q *Queries) DesignWaits(ctx context.Context, blueprintID int64) ([]DesignW
 }
 
 const dropAuditEvents = `-- name: DropAuditEvents :exec
-DELETE FROM audit_events WHERE outcome <> 'denied' AND id <= (
-    SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET $1)
+DELETE FROM audit_events WHERE id IN (SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' AND e.principal = (
+        SELECT m.principal FROM audit_events m WHERE m.outcome <> 'denied' GROUP BY m.principal ORDER BY count(*) DESC, m.principal LIMIT 1)
+    ORDER BY e.id LIMIT $1)
 `
 
-// The oldest events of what was done go once more than keep of them exist.
-func (q *Queries) DropAuditEvents(ctx context.Context, keep int32) error {
-	_, err := q.db.ExecContext(ctx, dropAuditEvents, keep)
+// Once more than keep events of what was done exist, the oldest of whoever has the most go: whatever one account does in a
+// loop, it pushes out its own.
+func (q *Queries) DropAuditEvents(ctx context.Context, over int32) error {
+	_, err := q.db.ExecContext(ctx, dropAuditEvents, over)
 	return err
 }
 
@@ -3399,6 +3413,36 @@ func (q *Queries) ExamDesign(ctx context.Context, arg ExamDesignParams) (bool, e
 	var exam bool
 	err := row.Scan(&exam)
 	return exam, err
+}
+
+const examOpenDesigns = `-- name: ExamOpenDesigns :many
+SELECT d.slug FROM course_designs d JOIN courses c ON c.id = d.course_id
+WHERE c.id = $1 AND c.style = 'exam' AND NOT EXISTS (SELECT 1 FROM blueprint_settings s WHERE s.slug = d.slug AND NOT s.public)
+ORDER BY d.slug
+`
+
+// The Public Range designs that an Exam's version launches: none, while anyone may take it.
+func (q *Queries) ExamOpenDesigns(ctx context.Context, courseID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, examOpenDesigns, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		items = append(items, slug)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const examStarted = `-- name: ExamStarted :one
@@ -5475,7 +5519,8 @@ func (q *Queries) InstallDependency(ctx context.Context, id int64) error {
 }
 
 const inviteOpen = `-- name: InviteOpen :one
-SELECT EXISTS (SELECT 1 FROM people WHERE invite_hash = $1 AND invite_expires_at > $2 AND NOT disabled)
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+    WHERE p.invite_hash = $1 AND p.invite_expires_at > $2 AND NOT p.disabled)
 `
 
 type InviteOpenParams struct {
@@ -5483,6 +5528,7 @@ type InviteOpenParams struct {
 	Now        Time
 }
 
+// An invite holds while who made it may still invite.
 func (q *Queries) InviteOpen(ctx context.Context, arg InviteOpenParams) (bool, error) {
 	row := q.db.QueryRowContext(ctx, inviteOpen, arg.InviteHash, arg.Now)
 	var exists bool
@@ -5492,7 +5538,9 @@ func (q *Queries) InviteOpen(ctx context.Context, arg InviteOpenParams) (bool, e
 
 const invitePerson = `-- name: InvitePerson :one
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
-ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
+ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+        THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
@@ -5504,7 +5552,8 @@ type InvitePersonParams struct {
 	InvitedBy       sql.NullInt64
 }
 
-// A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
+// A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in): they stay the
+// invite of whoever made the first, while that person may still invite.
 func (q *Queries) InvitePerson(ctx context.Context, arg InvitePersonParams) (Person, error) {
 	row := q.db.QueryRowContext(ctx, invitePerson,
 		arg.Email,

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net"
 	"slices"
@@ -27,6 +28,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"github.com/Bochlab/guildhall/internal/ludus"
 	"github.com/Bochlab/guildhall/internal/tunnel"
 )
@@ -80,6 +82,18 @@ type stateRun struct {
 	InterruptReason string
 	// err is what kept Guildhall from running it, which may be the tunnel's doing and not the VM's.
 	err error
+}
+
+// errUnreadable is why a Check failed whose reading ended in a panic, which is logged.
+var errUnreadable = errors.New("Guildhall could not read what the VM answered")
+
+// safely runs f, which reads what a VM answered: a panic over it is errUnreadable, and not Guildhall's end.
+func safely(ctx context.Context, f func()) error {
+	if err := jobs.Safely(ctx, func(context.Context) error { f(); return nil }); err != nil {
+		slog.Error("reading a VM's answer panicked", "err", err)
+		return errUnreadable
+	}
+	return nil
 }
 
 // newFlag makes a seeded flag Check's flag for one Range.
@@ -240,12 +254,16 @@ func runChecks(ctx context.Context, u api.CourseUnit, tg gradeTarget, w window, 
 	// The log reads share one 90 seconds, however many wait for a turn on their VM.
 	logCtx, cancel := context.WithTimeout(ctx, eventsTimeout)
 	defer cancel()
-	run := func(vm string, f func()) {
+	run := func(vm string, f func(), failed func(error)) {
 		s := slot(vm)
 		wg.Go(func() {
 			s <- struct{}{}
 			defer func() { <-s }()
-			f()
+			if err := safely(ctx, f); err != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				failed(err)
+			}
 		})
 	}
 	// The logging on each VM an events Check reads is checked once for interruptions, and each log once for all
@@ -274,7 +292,7 @@ func runChecks(ctx context.Context, u api.CourseUnit, tg gradeTarget, w window, 
 			mu.Lock()
 			traces[vm] = t
 			mu.Unlock()
-		})
+		}, func(err error) { traces[vm] = logTraces{reason: err.Error(), err: err} })
 	}
 	for _, lk := range logs {
 		run(lk.vm, func() {
@@ -282,6 +300,10 @@ func runChecks(ctx context.Context, u api.CourseUnit, tg gradeTarget, w window, 
 			mu.Lock()
 			maps.Copy(out, runs)
 			mu.Unlock()
+		}, func(err error) {
+			for _, k := range reads[lk] {
+				out[k.Key] = stateRun{Reason: err.Error(), err: err}
+			}
 		})
 	}
 	for _, k := range u.Checks {
@@ -289,7 +311,10 @@ func runChecks(ctx context.Context, u api.CourseUnit, tg gradeTarget, w window, 
 			continue
 		}
 		wg.Go(func() { // a state Check's command is the Instructor's own, and each has its 30 seconds
-			sr := tg.state(ctx, k, vms, live)
+			var sr stateRun
+			if err := safely(ctx, func() { sr = tg.state(ctx, k, vms, live) }); err != nil {
+				sr = stateRun{Reason: err.Error(), err: err}
+			}
 			mu.Lock()
 			out[k.Key] = sr
 			mu.Unlock()

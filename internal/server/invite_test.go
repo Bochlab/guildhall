@@ -258,3 +258,32 @@ func TestAnInstructorWhoInvitedAClassCanBeDeleted(t *testing.T) {
 		t.Fatal("the Class or who is in it went with her")
 	}
 }
+
+// An invite is the word of whoever made it: it works while they may still invite, and whoever invites the person again
+// takes it over.
+func TestAnInviteEndsWithTheRightToInvite(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ina := a.addPerson("ina@example.com", false, true)
+	id := a.personID(admin, "ina@example.com")
+	token := func(cookie, email string) string {
+		_, token, _ := strings.Cut(a.must(201, a.invite(cookie, email))["url"].(string), "#")
+		return token
+	}
+	accept := func(token string) int {
+		return a.do("POST", "/api/invite/accept", map[string]string{"token": token, "password": adminPass}).status
+	}
+	ana, ben := token(ina, "ana@example.com"), token(ina, "ben@example.com")
+	a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{"isInstructor": false}, "Cookie", admin))
+	if s := accept(ana); s != 403 {
+		t.Fatalf("an invite of someone who is no Instructor any more: %d", s)
+	}
+	if s := accept(token(admin, "ana@example.com")); s != 200 {
+		t.Fatalf("the Admin's invite of the same person: %d", s)
+	}
+	a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{"isInstructor": true, "disabled": true}, "Cookie", admin))
+	if s := accept(ben); s != 403 {
+		t.Fatalf("an invite of someone disabled: %d", s)
+	}
+}

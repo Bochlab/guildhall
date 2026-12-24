@@ -33,8 +33,9 @@ func ResetURL(publicURL, token string) string {
 }
 
 // ResetLink makes the token of a link with which a person sets a new password, in place of any before it. Not for the
-// actor, whose own password takes the current one, and not for who has none: it would let them in past the identity
-// provider, also after that has shut them out. On the host it does, as for when the provider is what broke.
+// actor, whose own password takes the current one, and not for who has none and signs in with single sign-on: it would let
+// them in past the identity provider, also after that has shut them out. On the host it does, as for when the provider is
+// what broke. Once Guildhall no longer uses that provider, this link is how they get back in.
 func (id *Identity) ResetLink(ctx context.Context, actor Person, personID int64) (token string, p Person, err error) {
 	if personID == actor.ID {
 		return "", Person{}, ErrResetSelf
@@ -46,7 +47,7 @@ func (id *Identity) ResetLink(ctx context.Context, actor Person, personID int64)
 		if p, err = q.GetPerson(ctx, personID); err != nil {
 			return db.NoRow(err, ErrNoPerson)
 		}
-		if p.PasswordHash == "" && p.OidcSubject.Valid {
+		if p.PasswordHash == "" && id.SSOLinked(p) {
 			return ErrResetSSO
 		}
 		token, p, err = openReset(ctx, q, p, id.now())

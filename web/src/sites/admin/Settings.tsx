@@ -68,7 +68,7 @@ const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined })
 /** Whether someone who did not make a release approves it. It applies at once, on its own. */
 function SecondPerson({ s, locked }: { s: Limits; locked: boolean }) {
   const qc = useQueryClient()
-  const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
+  const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), instructorKeys: undefined, secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
   return (
     <section className="panel max-w-3xl" aria-labelledby="publishing-title">
       <h2 id="publishing-title" className="section-title mb-2">Publishing</h2>

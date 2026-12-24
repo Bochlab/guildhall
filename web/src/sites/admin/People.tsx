@@ -150,7 +150,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
               {p.invited ? "Until the invite expires, they can use its link or sign in for the first time with single sign-on (SSO) using this email."
                 : p.ssoLinkOpen ? "The next unlinked identity with this verified email can link once, until you close the link. Signing in with the current identity leaves the link open."
                 : p.ssoLinked ? "They sign in with a linked identity. Allowing a new link lets a different identity with this verified email replace it."
-                : "Allow a link so their next single sign-on (SSO) with this verified email connects to this account. A password set by invite, and the logins and API keys made with it, end then."}
+                : "Allow a link so their next single sign-on (SSO) with this verified email connects to this account. Their password, logins and API keys end then."}
             </p>
           )}
           <span className="flex flex-wrap gap-1.5">

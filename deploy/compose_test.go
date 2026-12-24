@@ -152,10 +152,10 @@ func releasePinCheck(t *testing.T, tag string) (string, bool) {
 	return string(out), err == nil
 }
 
-// A version whose release is published is never built again; one still in a draft, or not there yet, is.
+// A version whose release is published is never built again, nor when GitHub does not say; one still in a draft, or not there yet, is.
 func TestAPublishedReleaseIsNeverReplaced(t *testing.T) {
 	step := releaseStep(t, "This version is not out yet")
-	for gh, builds := range map[string]bool{"echo false": false, "echo true": true, "exit 1": true} {
+	for gh, builds := range map[string]bool{"echo false": false, "echo true": true, "echo release not found >&2; exit 1": true, "echo HTTP 502 >&2; exit 1": false} {
 		dir := t.TempDir()
 		os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\n"+gh+"\n"), 0o755)
 		cmd := exec.Command("bash", "-e", "-c", step)
