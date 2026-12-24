@@ -3,8 +3,9 @@
 #   web [vitest arguments]       UI tests
 #   go [go test arguments]       Go tests on SQLite; every package unless you name some, or with --shard=2/3 as the only
 #                                argument, the second of three parts of them all
-#   go-postgres [arguments]      the same tests on a Postgres in memory
-#   e2e [playwright arguments]   browser flows; --shard=2/3 here too
+#   go-postgres [arguments]      same, on Postgres in memory; --shard runs only the server, which uses it
+#   e2e [playwright arguments]   browser flows; use GUILDHALL_E2E_SHARD=2/4 for the CI split
+#   stack                        build and check this checkout in an isolated Compose project with fake Ludus
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
 #   full                         all six
@@ -35,8 +36,8 @@ fi
 
 # remove <run>: kill what still runs of it, then delete its Docker objects and files.
 remove() {
-  local pids ids i filter="label=guildhall.test=$1"
-  for i in {1..50}; do
+  local pids ids filter="label=guildhall.test=$1"
+  for _ in {1..50}; do
     pids=$(owned "$1") || true
     [ -n "$pids" ] || break
     kill -KILL $pids 2>/dev/null || true
@@ -46,7 +47,7 @@ remove() {
     rm -rf "$TMP/${1:?}" && rmdir "$BASE/$1"
     return
   fi
-  for i in {1..50}; do
+  for _ in {1..50}; do
     ids=$(docker ps -aq --filter "$filter") || return 1
     [ -n "$ids" ] || break
     docker rm -fv $ids >/dev/null 2>&1 || sleep 0.2 # one that is already being removed
@@ -74,7 +75,7 @@ sweep() {
 }
 
 begin() {
-  mkdir -p -m 700 "$BASE"
+  (umask 077; mkdir -p "$BASE")
   [ -O "$BASE" ] || { echo "$BASE belongs to someone else" >&2; exit 1; }
   [ "$cmd" = go ] || sweep
   local d
@@ -153,18 +154,25 @@ on_postgres() {
 }
 
 # go_tests runs go test within a suite, on every package unless the arguments name some. For --shard=2/3 it deals out the
-# tests of the server, by far the slowest package, and the first part has the other packages too.
+# server tests on both engines. Only internal/server reads GUILDHALL_TEST_DATABASE_URL. Run the other packages
+# once in the first SQLite part, and still run the server tests if another package failed.
 go_tests() {
-  local part of names
+  local part of names packages rc=0
+  set -o pipefail
   case ${1:--} in
   --shard=*)
-    part=${1#--shard=} of=${part#*/} part=${part%/*}
-    [ "$part" -ge 1 ] && [ "$part" -le "$of" ] && [ $# = 1 ] || { echo "--shard=<part>/<parts>, and nothing else" >&2; return 2; }
-    names=$(go test -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -)
+    [[ $1 =~ ^--shard=([1-9][0-9]*)/([1-9][0-9]*)$ && $# = 1 ]] || { echo "--shard=<part>/<parts>, and nothing else" >&2; return 2; }
+    part=${BASH_REMATCH[1]} of=${BASH_REMATCH[2]}
+    [ "$part" -le "$of" ] || { echo "no part $part of $of" >&2; return 2; }
+    names=$(go test -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
     [ -n "$names" ] || { echo "no tests in part $part of $of" >&2; return 1; }
-    [ "$part" != 1 ] || go test -count=1 -timeout 20m $(go list ./... | grep -v '/internal/server$') || return
-    go test -count=1 -timeout 20m -run "^($names)\$" ./internal/server
-    return
+    if [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ]; then
+      packages=$(go list ./... | grep -v '/internal/server$') || return
+      # shellcheck disable=SC2086 # one argument per package
+      go test -count=1 -timeout 20m $packages || rc=$?
+    fi
+    go test -count=1 -timeout 20m -parallel 4 -run "^($names)\$" ./internal/server || return
+    return "$rc"
     ;;
   -*) set -- ./... "$@" ;; # flags alone mean every package
   esac
@@ -214,10 +222,18 @@ e2e)
   npm --prefix web exec -- playwright install chromium
   suite npm --prefix web run e2e -- "$@"
   ;;
+stack)
+  [ "$#" -eq 0 ] || { echo "stack takes no arguments" >&2; exit 2; }
+  # Never inherit a live connection or select a caller's database or Compose project.
+  unset "${!LUDUS_@}" "${!GUILDHALL_@}" "${!OIDC_@}" "${!COMPOSE_@}" DATABASE_URL POSTGRES_PASSWORD
+  GUILDHALL_STACK=1 suite go test -count=1 -timeout 20m -v -run '^TestTheStackComesUp$' ./internal/live
+  ;;
 full)
   rc=0
   for s in web go go-postgres e2e adl-all adl-postgres; do
-    scripts/test.sh "$s" || rc=$?
+    set -- "$s"
+    if [ "$s" = go-postgres ]; then set -- "$s" ./internal/server; fi
+    scripts/test.sh "$@" || rc=$?
     [ "$rc" -lt 128 ] || break # interrupted
   done
   exit "$rc"

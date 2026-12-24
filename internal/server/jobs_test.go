@@ -129,15 +129,23 @@ func TestAJobAskedForWhileItRunsRunsAgain(t *testing.T) {
 	a := newUnstartedApp(t)
 	started, goOn := make(chan struct{}, 8), make(chan struct{})
 	r := a.runner(4, time.Minute, func(context.Context, jobs.Job) error { started <- struct{}{}; <-goOn; return nil })
+	release := sync.OnceFunc(func() { close(goOn) })
+	defer release()
+	var looks atomic.Int64
+	r.Looked = func() { looks.Add(1) }
 	r.Start(t.Context())
 	a.ask(r, 1)
+	eventually(t, "the first run starts", func() bool { return len(started) > 0 })
 	<-started
 	a.ask(r, 1)
-	time.Sleep(100 * time.Millisecond)
+	// The first look may already have read the jobs. The third begins after the second has started its jobs.
+	was := looks.Load()
+	eventually(t, "the runner has checked for more work", func() bool { return looks.Load() >= was+3 })
 	if len(started) != 0 {
 		t.Fatal("one job ran twice at the same time")
 	}
-	close(goOn)
+	release()
+	eventually(t, "the second run starts", func() bool { return len(started) > 0 })
 	<-started
 	eventually(t, "nothing left to do", func() bool { return len(a.jobs("test")) == 0 })
 	if len(started) != 0 {
@@ -159,21 +167,24 @@ func TestAJobThatEndsDuringALookDoesNotRunAgain(t *testing.T) {
 		return nil
 	})
 	var once sync.Once
+	var looked atomic.Int64
 	r.Looked = func() {
+		looked.Add(1)
 		if runs.Load() == 0 {
 			return
 		}
 		once.Do(func() { // this look read the job while it ran: end it now
 			close(goOn)
 			eventually(t, "the job done", func() bool { return len(a.jobs("test")) == 0 })
-			time.Sleep(200 * time.Millisecond) // for the runner to forget it, which must wait for this look
+			time.Sleep(200 * time.Millisecond) // for the runner to forget it, which must wait for this look and so tells nothing
 		})
 	}
 	a.ask(r, 1)
 	r.Start(t.Context())
 	<-started
 	eventually(t, "the job done", func() bool { return len(a.jobs("test")) == 0 })
-	time.Sleep(300 * time.Millisecond)
+	was := looked.Load()
+	eventually(t, "three more looks", func() bool { return looked.Load() >= was+3 })
 	if n := runs.Load(); n != 1 {
 		t.Fatalf("one job ran %d times", n)
 	}
@@ -291,7 +302,7 @@ func TestNoRangeIsLeftMovingWithoutItsJob(t *testing.T) {
 					reached, release := a.holdQuery("GetRange")
 					a.start()
 					<-reached
-					time.Sleep(2 * a.timeout)
+					time.Sleep(2 * a.timeout) // the run's time has to pass
 					release()
 					for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 						if left() {

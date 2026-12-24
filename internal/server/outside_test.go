@@ -57,9 +57,6 @@ func (a *app) lowestFree() int {
 
 const outsideConfig = "ludus:\n  - vm_name: probe\n    hostname: probe\n    template: debian-13-x64-server-template\n    vlan: 10\n    ip_last_octet: 10\n    ram_gb: 6\n    cpus: 2\n"
 
-// sweeps lets a few of Guildhall's once-a-minute sweeps run; the tests sweep every 50 ms.
-func sweeps() { time.Sleep(300 * time.Millisecond) }
-
 func TestRangesMadeOutsideGuildhallAreNotTrackedUntilAnAdminTurnsItOn(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -77,7 +74,7 @@ func TestRangesMadeOutsideGuildhallAreNotTrackedUntilAnAdminTurnsItOn(t *testing
 	a.ludus.FinishDeploy("alice-test", "SUCCESS")
 	a.ludus.AddRange("orphan", n+1, "")
 	before := len(a.ludus.Calls())
-	sweeps()
+	a.rounds("GetSettings") // which the sweep reads first
 	// Off, a sweep asks Ludus nothing about them: no users, no holders, no configs.
 	for _, c := range a.ludus.Calls()[before:] {
 		if c.Path == "/api/v2/user/all" || strings.HasSuffix(c.Path, "/users") || c.Path == "/api/v2/range/config" {
@@ -128,10 +125,11 @@ func TestTurningTrackingOffEmptiesTheListAtOnceEvenDuringASweep(t *testing.T) {
 	a.track(admin, false)
 	<-paused
 	saved := make(chan resp)
+	waiting := a.queries.waitingHTTP.Load()
 	go func() {
 		saved <- a.setSettings(admin, map[string]any{"rangeLimit": 2, "maxDeploys": 3, "rangeLifetimeHours": 4, "trackOutsideRanges": false})
 	}()
-	time.Sleep(200 * time.Millisecond) // Save waits for the sweep
+	a.waitsForWriter(waiting, saved) // the sweep
 	close(resume)
 	if r := <-saved; r.status != 204 {
 		t.Fatalf("settings: %d %v", r.status, r.body)
@@ -145,7 +143,7 @@ func TestTurningTrackingOffEmptiesTheListAtOnceEvenDuringASweep(t *testing.T) {
 		}
 	}
 	check("right after Save")
-	sweeps()
+	a.rounds("GetSettings") // which the sweep reads first
 	check("after more sweeps")
 }
 

@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Bochlab/guildhall/internal/ludus"
 	"github.com/Bochlab/guildhall/internal/ludus/fakeludus"
@@ -76,12 +75,7 @@ func TestALinkIsNotCarriedToAnotherServer(t *testing.T) {
 	}()
 	<-reached
 	go func() { moved <- a.giveUp(admin, next.URL, typedGone, true) }()
-	select {
-	case r := <-moved:
-		t.Errorf("moved while a link was being checked on the old server: %d %v", r.status, r.body)
-		moved <- r
-	case <-time.After(time.Second):
-	}
+	a.waitsToMove(admin, moved)
 	release()
 	<-linked
 	if r := <-moved; r.status != 204 {

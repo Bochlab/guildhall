@@ -1,18 +1,19 @@
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { invitedLearner, onAdminPage, openPerson, page, shots } from "./staff"
+import { invitedLearner, onAdminPage, openPerson, page, person, shots } from "./staff"
 
-// Someone forgot their password: what the sign-in page says, the link an Admin makes, and the page it opens.
+// Someone forgot their password: what the sign-in page says, the link an Admin makes, and the page it opens. And someone
+// who knows theirs changes it.
 
 onAdminPage(invitedLearner)
 
 const learner = "learner@example.com", old = "learner horse battery", fresh = "a brand new password"
 
 /** Signs in on the page, and returns it. */
-async function signIn(p: Page, password: string) {
+async function signIn(p: Page, password: string, email = learner) {
   await p.goto("/login")
-  await p.getByLabel("Email").fill(learner)
+  await p.getByLabel("Email").fill(email)
   await p.getByLabel("Password").fill(password)
   await p.getByRole("button", { name: "Sign in", exact: true }).click()
   return p
@@ -67,4 +68,39 @@ test("a forgotten password is set anew with a link from an Admin", async ({ brow
   await stranger.getByRole("button", { name: "Set password" }).click()
   await expect(stranger.getByRole("alert")).toContainText("it was used, replaced, or expired")
   for (const p of [laptop, phone, stranger]) await p.context().close()
+})
+
+test("changing one's own password asks for the current one, and ends the other logins but not this one", async ({ browser }) => {
+  const email = "changer@example.com"
+  const laptop = await person(email, {})
+  const phone = await (await browser.newContext()).newPage()
+  await expect(await signIn(phone, old, email)).toHaveURL(/:\d+\/$/)
+
+  await laptop.goto("/profile")
+  const access = laptop.getByRole("region", { name: "Access" })
+  await expect(access).toContainText("Changing it signs you out everywhere else.")
+  const change = access.getByRole("button", { name: "Change password" })
+  await change.click()
+  await checkAll(laptop, "the form that changes a password")
+
+  // A wrong current password changes nothing: the other login goes on.
+  await access.getByLabel("Current password").fill("not my password")
+  await access.getByLabel("New password").fill(fresh)
+  await change.click()
+  await expect(access.getByRole("alert")).toContainText("the current password is wrong")
+  await phone.goto("/profile")
+  await expect(phone.getByRole("heading", { level: 1, name: "changer" })).toBeVisible()
+
+  await access.getByLabel("Current password").fill(old)
+  await change.click()
+  await expect(access.getByRole("status")).toHaveText("Password changed.")
+  await expect(access.getByLabel("Current password")).toHaveCount(0)
+  await laptop.reload()
+  await expect(laptop.getByRole("heading", { level: 1, name: "changer" })).toBeVisible()
+
+  await phone.reload()
+  await expect(phone).toHaveURL(/\/login/)
+  await expect((await signIn(phone, old, email)).getByRole("alert")).toContainText("wrong email or password")
+  await expect(await signIn(phone, fresh, email)).toHaveURL(/:\d+\/$/)
+  for (const p of [laptop, phone]) await p.context().close()
 })

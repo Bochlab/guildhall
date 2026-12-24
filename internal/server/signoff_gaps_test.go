@@ -75,7 +75,7 @@ func TestASubmitWaitingPastTheExamsCloseDayIsRefused(t *testing.T) {
 	if got := used(); got != before {
 		t.Fatalf("Submits used: %v, were %v", got, before)
 	}
-	time.Sleep(300 * time.Millisecond)
+	a.worked()
 	if at := a.traineeUnits(admin, courseID, tid)["one"]["attempts"].([]any); len(at) != 0 {
 		t.Fatalf("Attempts: %v", at)
 	}

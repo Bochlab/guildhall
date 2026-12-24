@@ -568,7 +568,7 @@ func TestAnExpiredHandoffGivesNoLease(t *testing.T) {
 	trainee := a.addPerson("trainee@example.com", false, false)
 	a.geoAssigned(admin, "trainee@example.com")
 	handoff := a.launchAU(trainee, "geo", 0, nil).body["url"].(string)
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(50 * time.Millisecond) // the handoff's time is the real one, and has to pass
 	if r := a.deliver("GET", handoff, ""); r.status != 403 || r.header.Get("Set-Cookie") != "" {
 		t.Fatalf("an expired handoff: %d %q", r.status, r.body)
 	}

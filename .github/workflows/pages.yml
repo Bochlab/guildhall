@@ -16,15 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-        working-directory: web
-      - run: npx playwright install chromium # the runner has the libraries it needs
-        working-directory: web
+      - uses: ./.github/actions/web
       - run: npm run site # makes it, and publishes nothing that has a dead link or fails axe
         working-directory: web
         env:

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approveAlone, nav, onAdminPage, page, post, publish, shots, upload, openPerson } from "./staff"
+import { approveAlone, editContent, nav, onAdminPage, page, post, publish, shots, upload, openPerson } from "./staff"
 
 // The Forge: a project from its first draft to a release, the second person who approves it, a Range Unit's test run,
 // who gets a newer release, a linked repository, and API keys. catalog.e2e.ts publishes a Range design.
@@ -280,6 +280,51 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   await checkAll(page, "the Forge with a linked repository")
   await shots(page, "forge")
   await page.unrouteAll({ behavior: "wait" })
+})
+
+test("a pull of a linked repository says what it brought, and the project shows what changed", async () => {
+  // The repository is the content folder's courses/pulled (folderAsRepository in e2e_test.go).
+  const folder = `${process.env.GUILDHALL_CONTENT_DIR}/courses/pulled`
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(`${folder}/course.yml`, "title: Pulled along\ndescription: From Git.\nunits:\n  - {key: start, title: Start here, page: start.md}\n")
+  writeFileSync(`${folder}/start.md`, "# Start\n\nLook at the logs.\n")
+  const url = "https://git.example.com/courses/pulled.git"
+  await page.goto("/forge/projects")
+  await page.getByRole("button", { name: "Link a Git repository" }).click()
+  await page.getByLabel("URL").fill(url)
+  await page.getByRole("button", { name: "Link repository" }).click()
+  await expect(page.getByText(`${url} brought a new revision to 1 project.`)).toBeVisible()
+
+  const row = page.getByRole("list", { name: "Linked repositories" }).getByRole("listitem").filter({ hasText: url })
+  const pull = row.getByRole("button", { name: `Pull ${url}` })
+  const commit = row.locator("[title]").first()
+  const first = (await commit.getAttribute("title"))!
+  expect(first).toMatch(/^[0-9a-f]{40}$/)
+  await pull.click()
+  await expect(page.getByText(`${url} holds nothing new.`)).toBeVisible()
+
+  editContent("courses/pulled/start.md", (s) => s.replace("the logs", "the audit log"))
+  await pull.click()
+  const brought = page.getByRole("link", { name: "pulled", exact: true })
+  await expect(page.getByText(`${url} brought a new revision to 1 project.`)).toBeVisible()
+  await expect(page.getByText("Course, revision 2")).toBeVisible()
+  await expect(commit).not.toHaveAttribute("title", first)
+  const second = (await commit.getAttribute("title"))!
+  await checkAll(page, "what a pull brought")
+
+  // The project has the commit as its revision, and says line by line what is new in it.
+  await brought.click()
+  await expect(page.getByText("so it is read-only here")).toBeVisible()
+  await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Look at the audit log.")
+  await outline("Revisions").click()
+  const newest = page.getByRole("list", { name: "Revisions" }).getByRole("listitem").first()
+  await expect(newest).toContainText(`commit ${second.slice(0, 12)}`)
+  await newest.getByRole("button", { name: "Changes in revision 2" }).click()
+  const changes = page.getByRole("region", { name: "Changes to courses/pulled/start.md" })
+  await expect(changes).toContainText("- Look at the logs.")
+  await expect(changes).toContainText("+ Look at the audit log.")
+  await expect(page.getByRole("region", { name: "Changes to courses/pulled/course.yml" })).toHaveCount(0)
+  await checkAll(page, "what a pull changed")
 })
 
 test("an agent is set up from the Forge with lines that work, and what it saves shows at once on the open page", async ({ playwright }) => {

@@ -120,6 +120,7 @@ export async function approvedSeed() {
 /** A Course of the content folder published. Returns its ID. */
 export const approvedCourse = async (folder: string) => (await publish(page.request, `courses/${folder}`)).courseId
 
+/** A request to what stands around the server (vmFiles in e2e_test.go). */
 async function fakeLudus(what: string, q: Record<string, string>) {
   expect((await fetch(`${new URL(what, vmFilesURL)}?${new URLSearchParams(q)}`, { method: "POST" })).status).toBe(204)
 }
@@ -127,6 +128,9 @@ async function fakeLudus(what: string, q: Record<string, string>) {
 export const failLudusOnce = (method: string, path: string) => fakeLudus("/ludus-fail-once", { method, path })
 /** The fake Ludus ends the build of a template. */
 export const finishBuild = (name: string) => fakeLudus("/ludus-finish-build", { name })
+
+/** Moves the clock of Ranges, Assignments and Exams on, by a Go duration such as "2h59m". Logins keep theirs. */
+export const advance = (by: string) => fakeLudus("/advance", { by })
 
 /** learner@example.com, who took an invite and set a password. Returns their ID. */
 export async function invitedLearner() {

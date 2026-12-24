@@ -22,7 +22,7 @@ One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve
 - **What Go stamps, Go's clock judges**: a query is given the time, and never compares with `now()`, as Postgres may run on another host.
 - **Frozen content is kept by code, not by a trigger**: `TestNothingChangesFrozenContent` lists the tables and columns nothing may change (revisions, releases and their files, packages, Range designs, role archives) and fails when a statement that does appears.
 - **Jobs** are rows, written in the transaction that makes the work needed and deleted when done. Each kind has a limit of its own, so jobs that hang hold up only their kind. A failure is tried again after 1, 16, 81 seconds and so on, 25 times over three weeks. A restart tries every waiting one at once, and that try is one more: it uses up none of the 25. Neither does a run cut off by its kind's time limit, which runs again soon. Giving a job up and saying so, such as marking its Range failed, is one transaction, so no Range is left moving with nothing to end it. An Attempt whose grading was given up shows as failed in Service health, where an Admin has it graded again.
-- **Tests**: the Go tests, both ADL suites and the launch by an independent LMS run on both engines. The browser flows run on SQLite only: they test pages, which do not know the engine.
+- **Tests**: the Go server tests, both ADL suites and the launch by an independent LMS run on both engines. Only the server tests use the Postgres test URL, so CI runs the other Go packages once. The browser flows run on SQLite only: they test pages, which do not know the engine.
 - SQLite runs in WAL mode with full syncs, so a grade that was answered survives a power cut.
 
 ## Packaging

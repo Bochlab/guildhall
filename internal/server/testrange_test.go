@@ -79,7 +79,7 @@ func TestATestRangeGoesByItself(t *testing.T) {
 
 	failed := run(map[string]fakevm.Answer{"systemctl is-active ssh": {Out: "active\n"}, "cat /tmp/guildhall.txt": {Exit: 1}, "id backdoor": {Exit: 1}}, "failed")
 	a.advance(29 * time.Minute)
-	time.Sleep(200 * time.Millisecond) // some sweeps
+	a.rounds(lifetimeSweep)
 	if s := a.ranges(admin)[failed]["state"]; s != "deployed" {
 		t.Fatalf("29 minutes after the run ended its Range is %q", s)
 	}
@@ -91,7 +91,7 @@ func TestATestRangeGoesByItself(t *testing.T) {
 
 	waits := run(wrong, "solve")
 	a.advance(23 * time.Hour)
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(lifetimeSweep)
 	if s := a.ranges(admin)[waits]["state"]; s != "deployed" {
 		t.Fatalf("a run that waits for its solution since 23 hours has a Range that is %q", s)
 	}
@@ -102,14 +102,14 @@ func TestATestRangeGoesByItself(t *testing.T) {
 	// A newer run of the same Range Unit, and the end of the release, give an older one up.
 	first := run(wrong, "solve")
 	second := run(wrong, "solve")
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(lifetimeSweep)
 	a.advance(31 * time.Minute)
 	a.waitGone(admin, first)
 	if s := a.ranges(admin)[second]["state"]; s != "deployed" {
 		t.Fatalf("the newest run's Range is %q", s)
 	}
 	a.must(200, a.step(admin, rel["id"], "return", map[string]any{"note": "not yet"}))
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(lifetimeSweep)
 	a.advance(31 * time.Minute)
 	a.waitGone(admin, second)
 	if s := a.ranges(admin)[own]["state"]; s != "deployed" {
@@ -127,7 +127,7 @@ func TestADesignsTestRangeGoesByItself(t *testing.T) {
 	a.must(200, a.step(admin, rel["id"], "code", map[string]any{"digest": rel["digest"]}))
 	id := a.must(202, a.testUnit(admin, rel["id"], ""))["id"].(float64)
 	a.deployed(admin, id)
-	time.Sleep(200 * time.Millisecond)
+	a.rounds(lifetimeSweep)
 	a.advance(31 * time.Minute)
 	a.waitGone(admin, id)
 	if got := a.testState(admin, rel["id"], "passed"); got["problem"] != "" {

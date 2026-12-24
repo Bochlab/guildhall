@@ -8,7 +8,6 @@ import (
 	"maps"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Bochlab/guildhall/internal/catalog"
 )
@@ -175,21 +174,16 @@ func TestAConcurrentReplacementIsSeenUnderTheLock(t *testing.T) {
 	reached, release = a.holdQuery("ReplaceLiveCourse")
 	go func() { done <- a.approveCourse(admin, v3) }()
 	<-reached
-	submitted := make(chan int64)
+	submitted := make(chan resp, 1)
 	a.writeCourse("geo", map[string]string{"cmi5.zip": geologyZip(t)})
-	go func() {
-		submitted <- a.submitFolder(admin, "geo")
-	}()
-	select {
-	case <-submitted:
-		t.Fatal("the release did not wait for the one going live")
-	case <-time.After(300 * time.Millisecond):
-	}
+	waiting := a.queries.waitingHTTP.Load()
+	go func() { submitted <- a.submitCourse(admin, "geo") }()
+	a.waitsForWriter(waiting, submitted)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve v3: %d %v", r.status, r.body)
 	}
-	v4 := <-submitted
+	v4 := int64(a.must(200, <-submitted)["courseId"].(float64))
 	is("at the end", map[int64]string{v1: "replaced", v2: "replaced", v3: "approved", v4: "candidate"})
 }
 
@@ -233,14 +227,11 @@ func TestABlueprintRetirementWaitsForACourseApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, id) }()
 	<-reached
 	retired := make(chan resp)
+	waiting := a.queries.waitingHTTP.Load()
 	go func() {
 		retired <- a.do("POST", fmt.Sprintf("/api/blueprints/%v/retire", kali[len(kali)-1]["id"]), nil, "Cookie", admin)
 	}()
-	select {
-	case r := <-retired:
-		t.Fatalf("the retirement did not wait for the Approval: %d %v", r.status, r.body)
-	case <-time.After(300 * time.Millisecond):
-	}
+	a.waitsForWriter(waiting, retired)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve: %d %v", r.status, r.body)
@@ -265,14 +256,11 @@ func TestAnUndatedAssignmentWaitsForAnExamsApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, exam) }()
 	<-reached
 	assigned := make(chan resp)
+	waiting := a.queries.waitingHTTP.Load()
 	go func() {
 		assigned <- a.assign(admin, map[string]any{"kind": "course", "slug": "x", "personIds": []any{a.personID(admin, "trainee@example.com")}})
 	}()
-	select {
-	case r := <-assigned:
-		t.Fatalf("the Assignment did not wait for the Approval: %d %v", r.status, r.body)
-	case <-time.After(300 * time.Millisecond):
-	}
+	a.waitsForWriter(waiting, assigned)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve the Exam: %d %v", r.status, r.body)
@@ -360,12 +348,9 @@ func TestVisibilityWaitsForAnExamsApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, exam) }()
 	<-reached
 	public := make(chan resp)
+	waiting := a.queries.waitingHTTP.Load()
 	go func() { public <- a.setVisibility(admin, exam, true) }()
-	select {
-	case r := <-public:
-		t.Fatalf("Visibility did not wait for the Approval: %d %v", r.status, r.body)
-	case <-time.After(300 * time.Millisecond):
-	}
+	a.waitsForWriter(waiting, public)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve the Exam: %d %v", r.status, r.body)

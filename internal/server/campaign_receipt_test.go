@@ -271,19 +271,11 @@ func TestAnApprovalRacingCompletionKeepsOneConsistentReceipt(t *testing.T) {
 	}
 	approved := make(chan int, 1)
 	go func() { approved <- a.approveCourse(admin, next).status }()
-	approvalWon := false
-	select {
-	case st := <-approved:
-		approvalWon = true
-		if st != 200 {
-			t.Fatalf("approve: %d", st)
-		}
-		release()
-	case <-time.After(3 * time.Second):
-		release() // the Approval waits on the completion: the old set was Approved together
-		if st := <-approved; st != 200 {
-			t.Fatalf("approve: %d", st)
-		}
+	eventually(t, "the Approval is done, or waits for the completion", func() bool { return len(approved) > 0 || a.waiting() > 0 })
+	approvalWon := len(approved) > 0
+	release() // when the Approval waits, the old set was Approved together
+	if st := <-approved; st != 200 {
+		t.Fatalf("approve: %d", st)
 	}
 	<-answered
 	got := a.receiptsOf(samID)

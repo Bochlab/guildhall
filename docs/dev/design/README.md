@@ -45,6 +45,6 @@ WCAG AA in every theme. A color always comes with a word or an icon. A short but
 ## Adding or changing a page
 
 1. Add it to `PAGES` in its site's `index.tsx`, and to `MENU` if people go there first.
-2. Add it to `web/e2e/pages.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
+2. Add it to `web/e2e/pages-<role>.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
 3. Look at it at 390, 1440 and 2560 px in the three themes. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
 4. When one of the ten pictures above is no longer true, take it again.

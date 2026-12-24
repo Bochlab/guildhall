@@ -734,7 +734,7 @@ func (a *app) heldXAPI(l launched, method, resource string, query url.Values, fi
 		done <- dresp{res.StatusCode, res.Header, string(b)}
 	}()
 	io.WriteString(pw, first)
-	time.Sleep(300 * time.Millisecond) // the headers are in, the handler waits on the body
+	time.Sleep(300 * time.Millisecond) // the headers are in, the handler waits on the body: it asks the database nothing before, so nothing tells
 	return func() dresp {
 		io.WriteString(pw, rest)
 		pw.Close()

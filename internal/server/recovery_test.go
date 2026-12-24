@@ -60,7 +60,7 @@ func TestAFencedCloneCallsNoOneOutside(t *testing.T) {
 	if r := a.submitUnit(carol, "one-flag", "one", map[string]string{"fixed": "abc"}); r.status >= 500 {
 		t.Fatalf("a Submit on the clone: %d %v", r.status, r.body)
 	}
-	time.Sleep(time.Second) // what a worker would have done by now
+	time.Sleep(time.Second) // what a worker would have done by now; a clone runs none, so nothing tells
 	if got := a.ludus.Calls()[calls:]; len(got) != 0 {
 		t.Fatalf("the clone called Ludus: %v", got)
 	}

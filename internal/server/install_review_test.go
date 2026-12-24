@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // dependencyRows lists every Dependency version of kind and name, oldest first.
@@ -141,10 +140,11 @@ func TestInstallsOfOneNameAreSerializedAndCheckedAgainstTheReview(t *testing.T) 
 		first <- a.do("POST", fmt.Sprintf("/api/dependencies/%v/install", v2["id"]), reviewed(v2), "Cookie", admin)
 	}()
 	<-reached
+	tries := a.triesFor("dependency role guildhall_xrdp")
 	go func() {
 		second <- a.do("POST", fmt.Sprintf("/api/dependencies/%v/install", v3["id"]), reviewed(v3), "Cookie", admin)
 	}()
-	time.Sleep(500 * time.Millisecond)
+	eventually(t, "the second waits for the first", func() bool { return tries() > 0 })
 	uploads := func() int {
 		n := 0
 		for _, c := range a.ludus.Calls()[base:] {

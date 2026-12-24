@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Bochlab/guildhall/internal/fakevm"
 	"github.com/Bochlab/guildhall/internal/ludus/fakeludus"
@@ -47,7 +46,9 @@ func TestAResetEndsOnceTheVMsAnswer(t *testing.T) {
 		eventually(t, "the VMs powered on", func() bool { return slices.Contains(snapshotCalls(a.ludus), "poweron") })
 	}
 	reset()
-	time.Sleep(300 * time.Millisecond)
+	dials := func() (n int) { a.vm.Set(func(vm *fakevm.VM) { n = len(vm.Dialed) }); return n }
+	was := dials()
+	eventually(t, "the VMs asked again, and down", func() bool { return dials() >= was+3 })
 	if r := a.submitUnit(trainee, "states", "one", nil); r.status != 409 {
 		t.Fatalf("a Submit while the VMs boot: %d %v", r.status, r.body)
 	}

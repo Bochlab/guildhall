@@ -47,9 +47,9 @@ func TestAStreamTellsOfAChangeToWhoMayReadIt(t *testing.T) {
 		}
 	}
 	<-his
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(1500 * time.Millisecond) // the last look after the writes above
 	before := a.asked("ListRanges")
-	time.Sleep(3 * time.Second)
+	time.Sleep(3 * time.Second) // that nothing is read, only time shows
 	if n := a.asked("ListRanges") - before; n != 0 {
 		t.Fatalf("%d reads with nothing written", n)
 	}

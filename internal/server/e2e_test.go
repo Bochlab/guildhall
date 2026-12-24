@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -72,6 +74,11 @@ func TestE2EServer(t *testing.T) {
 	a.cfg = ludus.Config{}
 	// launch.e2e.ts is another LMS, on this machine.
 	a.dialLMS = func(bool) func(context.Context, string, string) (net.Conn, error) { return new(net.Dialer).DialContext }
+	// A linked repository: https://git.example.com/courses/x.git holds the content folder's courses/x, and each change of a
+	// file is a new commit. Reading a real one is tested in internal/source.
+	a.git = func(_ context.Context, r source.Remote) (source.Commit, source.Files, error) {
+		return folderAsRepository(a.content, r.URL)
+	}
 	a.start()
 	// A Range a staff key made for no one, which only an Admin can remove.
 	a.ludus.AddRange("cli-probe", 200, "")
@@ -92,7 +99,7 @@ func TestE2EServer(t *testing.T) {
 		"course.yml": "title: Final exam\ndescription: Two flags, one Submit each.\nstyle: exam\nunits:\n  - key: first\n    title: First flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall, hint: It is the name of this app}\n  - key: second\n    title: Second flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall}\n",
 		"flag.md":    "Find the flag.\n",
 	})
-	files := &vmFiles{t: t, ludus: a.ludus, vm: a.vm, flags: map[string]string{}}
+	files := &vmFiles{t: t, advance: a.advance, ludus: a.ludus, vm: a.vm, flags: map[string]string{}}
 	if l := os.Getenv("GUILDHALL_E2E_VM_LISTEN"); l != "" {
 		ln, addr := listenAt(t, l)
 		at["vm"] = "http://" + addr
@@ -149,14 +156,33 @@ func listenAt(t *testing.T, addr string) (net.Listener, string) {
 
 // vmFiles is the files on the fake Range VM, as a Trainee sees them from a shell there: GET /file?path= reads one
 // (a seeded flag, or what a state Check's cat would print), PUT /file?path= writes one; POST /stop-auditd stops
-// auditd. The VM is the last Range
+// auditd, and POST /advance?by= moves Guildhall's clock on, but not that of logins. The VM is the last Range
 // Unit deployed, which the grader role lets the grader's key into.
 type vmFiles struct {
-	t     *testing.T
-	ludus *fakeludus.Server // the fake Ludus, which a flow makes fail once
-	vm    *fakevm.VM
-	mu    sync.Mutex
-	flags map[string]string
+	t       *testing.T
+	advance func(time.Duration)
+	ludus   *fakeludus.Server // the fake Ludus, which a flow makes fail once
+	vm      *fakevm.VM
+	mu      sync.Mutex
+	flags   map[string]string
+}
+
+// folderAsRepository answers for a linked repository with the project of the folder content that its URL names.
+func folderAsRepository(content, at string) (source.Commit, source.Files, error) {
+	u, err := url.Parse(at)
+	if err != nil {
+		return source.Commit{}, nil, err
+	}
+	files, sum := source.Files{}, sha256.New()
+	err = fs.WalkDir(os.DirFS(content), strings.TrimSuffix(strings.TrimPrefix(u.Path, "/"), ".git"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		files[p], err = os.ReadFile(filepath.Join(content, p))
+		fmt.Fprintf(sum, "%s %d %s", p, len(files[p]), files[p])
+		return err
+	})
+	return source.Commit{ID: fmt.Sprintf("%x", sum.Sum(nil))[:40], Author: "Ann <ann@example.com>", Message: "Change the pages"}, files, err
 }
 
 // deployed does what the grader role does on a Range Unit's VM: lets the grader's key in and writes the seeded flags.
@@ -218,6 +244,16 @@ func (f *vmFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/ludus-finish-build" { // a template build Ludus started ends, as it does after a while
 		f.ludus.FinishBuild(r.URL.Query().Get("name"))
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.URL.Path == "/advance" {
+		by, err := time.ParseDuration(r.URL.Query().Get("by"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		f.advance(by)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

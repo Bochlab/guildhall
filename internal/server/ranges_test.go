@@ -711,7 +711,8 @@ func TestARangeItsOwnerLostAccessToIsKept(t *testing.T) {
 	if r := a.do("POST", fmt.Sprintf("/api/ranges/%v/power", id), map[string]any{"on": false}, "Cookie", trainee); r.status/100 == 2 || r.status == 404 {
 		t.Fatalf("power: %d %v", r.status, r.body)
 	}
-	time.Sleep(200 * time.Millisecond)
+	a.worked()
+	a.rounds(lifetimeSweep)
 	if _, ok := a.ranges(trainee)[id]; !ok {
 		t.Fatal("Guildhall forgot a Range that is still its own")
 	}

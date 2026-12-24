@@ -14,11 +14,22 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 `node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `npm --prefix web run site` builds it and checks it.
 
+## How CI splits the work
+
+Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows. Locally, `scripts/test.sh full` runs all Go packages on SQLite and only the server again on Postgres.
+
+Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. When a job keeps finishing last, add up the times Playwright prints for each file and round to ten seconds in `web/playwright.config.ts`. New files get a minute until measured. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
+
+The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
+
 ## Traps in the tests
 
+- **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.
+- **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs due on the runner's own clock, `waitsForWriter` for a new HTTP request waiting to write, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Advancing the app's clock leaves the job runner's clock alone. Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
 - **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
 - **Browser flows fail with "Unknown system error -122"**: the checkout is on a `/tmp` with a quota, and traces filled it. Use a folder on a disk.
 - **axe says nothing about contrast on a gradient**: it cannot measure there and files the text under `incomplete`. `checkAxe` in `web/e2e/check.ts` paints flat colors for it, and `web/src/look.test.ts` holds the contrast on the gradients.
+- **axe opens a blank tab on every scan**: it combines results from multiple frames there. The browser flows use the single-document mode only while there are no child frames. That mode misses cross-origin frames, so if a frame appears during the scan the check runs again with frame support.
 - **"Route is already handled!"**: a handler that calls `route.fetch()` was removed while it ran. End with `page.unrouteAll({ behavior: "wait" })`.
 - **A fake TLS server shows httptest's certificate**: `StartTLS` adds its own when `Certificates` is empty. Wrap the listener as `internal/ludus/fakeludus` does.
 - **A wait for animations never ends**: a paused one never finishes, so keep the wait bounded.
@@ -26,6 +37,12 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 - **The conformance suite cannot find `server.log`** when it first reads the listening address. Create the log before starting the background shell, which may open its output too late.
 - **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
+
+## Check the packaged app
+
+Run `scripts/test.sh stack` from a checkout on Linux with Docker and Compose. This builds the checkout, starts the packaged app with SQLite and fake Ludus, checks both ports and the record store, and removes what it started. CI does this in the package job, before a release is tagged. No live account or fixed host ports are needed. Separate runs can overlap. Each has its own project, image, temporary data and loopback ports.
+
+For browser work, use `scripts/test.sh e2e` with the file you changed. Use a separate checkout per concurrent edit so that builds do not overwrite one another's UI. Keep live credentials out of ordinary development. Use the read-only check below when the question is about the actual server.
 
 ## Check a live test environment
 
