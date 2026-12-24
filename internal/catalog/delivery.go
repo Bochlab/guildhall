@@ -321,8 +321,10 @@ func (c *Catalog) withForeign(ctx context.Context, q *db.Queries, course *cmi5.C
 
 // packages keeps the ZIPs last served, up to packageCache bytes, so a page's files do not each read the database.
 type packages struct {
-	mu   sync.Mutex
-	zips []servedZip // the last used last
+	mu      sync.Mutex
+	zips    []servedZip // the last used last
+	loading sync.Mutex  // held while a ZIP is read from the database
+	skips   sync.Mutex  // held while an entryReader reads up to its place
 }
 
 type servedZip struct {
@@ -358,28 +360,112 @@ func (p *packages) put(z servedZip) {
 	}
 }
 
-// Content is the file at path of the leased version's package.
-func (c *Catalog) Content(ctx context.Context, d Delivered, path string) ([]byte, error) {
-	zr := c.packages.get(d.Version)
-	if zr == nil {
-		b, err := db.Or(ctx, c.pool).GetCoursePackageZip(ctx, d.Version)
-		if err != nil {
-			return nil, err
-		}
-		if zr, err = zip.NewReader(bytes.NewReader(b), int64(len(b))); err != nil {
-			return nil, err
-		}
-		c.packages.put(servedZip{d.Version, len(b), zr})
+// Content is the file at path of the leased version's package, for the caller to close.
+func (c *Catalog) Content(ctx context.Context, d Delivered, path string) (io.ReadSeekCloser, error) {
+	zr, err := c.packages.load(ctx, db.Or(ctx, c.pool), d.Version)
+	if err != nil {
+		return nil, err
 	}
 	for _, f := range zr.File {
 		if f.Name == path {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, err
-			}
-			defer rc.Close()
-			return io.ReadAll(rc)
+			return &entryReader{ctx: ctx, f: f, skips: &c.packages.skips}, nil
 		}
 	}
 	return nil, fmt.Errorf("the package of version %d has no file its manifest names", d.Version)
+}
+
+// load is get, or the ZIP from the database: one at a time, so a class that opens a Course together reads it once.
+func (p *packages) load(ctx context.Context, q *db.Queries, version int64) (*zip.Reader, error) {
+	if zr := p.get(version); zr != nil {
+		return zr, nil
+	}
+	p.loading.Lock()
+	defer p.loading.Unlock()
+	if zr := p.get(version); zr != nil {
+		return zr, nil
+	}
+	b, err := q.GetCoursePackageZip(ctx, version)
+	if err != nil {
+		return nil, err
+	}
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return nil, err
+	}
+	p.put(servedZip{version, len(b), zr})
+	return zr, nil
+}
+
+// entryReader reads a file of a ZIP from any place without holding it: a big video is asked for in ranges, by a whole
+// class. What is compressed can only be read from its start, so a place further on is reached by reading up to it, one
+// file at a time (skips), as that is the processor's work.
+type entryReader struct {
+	ctx      context.Context
+	f        *zip.File
+	skips    *sync.Mutex
+	rc       io.ReadCloser
+	at, want int64 // where rc stands, and where the next read is from
+}
+
+func (e *entryReader) Seek(offset int64, whence int) (int64, error) {
+	switch whence {
+	case io.SeekCurrent:
+		offset += e.want
+	case io.SeekEnd:
+		offset += int64(e.f.UncompressedSize64)
+	}
+	if offset < 0 {
+		return 0, errors.New("a place before the start of the file")
+	}
+	e.want = offset
+	return offset, nil
+}
+
+func (e *entryReader) Read(b []byte) (int, error) {
+	if e.want >= int64(e.f.UncompressedSize64) {
+		return 0, io.EOF
+	}
+	if e.rc == nil || e.want < e.at {
+		e.Close()
+		var err error
+		if e.rc, err = e.f.Open(); err != nil {
+			return 0, err
+		}
+		e.at = 0
+	}
+	if e.at < e.want {
+		if err := e.skip(); err != nil {
+			return 0, err
+		}
+	}
+	n, err := e.rc.Read(b)
+	e.at += int64(n)
+	e.want = e.at
+	return n, err
+}
+
+// skip reads up to want, in parts, so that who has gone holds up nobody.
+func (e *entryReader) skip() error {
+	for e.at < e.want {
+		if err := e.ctx.Err(); err != nil {
+			return err
+		}
+		e.skips.Lock()
+		n, err := io.CopyN(io.Discard, e.rc, min(e.want-e.at, 4<<20))
+		e.skips.Unlock()
+		e.at += n
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *entryReader) Close() error {
+	if e.rc == nil {
+		return nil
+	}
+	rc := e.rc
+	e.rc = nil
+	return rc.Close()
 }

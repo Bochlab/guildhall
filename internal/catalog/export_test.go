@@ -1,10 +1,14 @@
 package catalog
 
 import (
+	"archive/zip"
+	"context"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"sync"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/source"
@@ -39,4 +43,14 @@ func FolderBuild(dir string, configs map[string][]byte) (Package, []api.CourseUn
 func FolderPackage(dir string, configs map[string][]byte) (Package, error) {
 	p, _, err := FolderBuild(dir, configs)
 	return p, err
+}
+
+// CheckArchive is readArchive's verdict on an imported ZIP.
+func CheckArchive(raw []byte) error {
+	_, err := readArchive(raw)
+	return err
+}
+
+func NewEntryReader(ctx context.Context, f *zip.File) io.ReadSeekCloser {
+	return &entryReader{ctx: ctx, f: f, skips: new(sync.Mutex)}
 }

@@ -48,7 +48,13 @@ func archiveError(format string, args ...any) error {
 // name is a canonical, unreserved path that no other name aliases, every entry is a plain stored or deflated file (or a
 // directory), and their bytes, read in full, match their CRCs and declared sizes within the limits. Nothing is
 // written or fetched.
-func readArchive(raw []byte) (*archive, error) {
+func readArchive(raw []byte) (a *archive, err error) {
+	// Whatever a crafted ZIP finds here, it is refused with a reason: a page that reads the project must not fail over it.
+	defer func() {
+		if p := recover(); p != nil {
+			a, err = nil, archiveError("cannot be read: %v", p)
+		}
+	}()
 	if len(raw) > maxPackageBytes {
 		return nil, archiveError("is %d bytes, and an imported package may be at most %d (64 MiB)", len(raw), maxPackageBytes)
 	}
@@ -69,7 +75,7 @@ func readArchive(raw []byte) (*archive, error) {
 	if declared > maxExpanded {
 		return nil, archiveError("expands to %d bytes, and a package may expand to at most %d (256 MiB)", declared, maxExpanded)
 	}
-	a := &archive{files: map[string]*zip.File{}, sums: map[string]string{}}
+	a = &archive{files: map[string]*zip.File{}, sums: map[string]string{}}
 	names := pathSet{}
 	for _, f := range zr.File {
 		dir := strings.HasSuffix(f.Name, "/")
@@ -256,7 +262,7 @@ func checkHeaders(raw []byte, zr *zip.Reader) error {
 	count, dirOff := uint64(le.Uint16(raw[end+10:])), uint64(le.Uint32(raw[end+16:]))
 	if loc := end - 20; loc >= 0 && le.Uint32(raw[loc:]) == sigEnd64Loc {
 		off := le.Uint64(raw[loc+8:])
-		if off+56 > uint64(len(raw)) || le.Uint32(raw[off:]) != sigEnd64 {
+		if off > uint64(len(raw)) || off+56 > uint64(len(raw)) || le.Uint32(raw[off:]) != sigEnd64 {
 			return bad("a ZIP64 end record that is not where its locator says")
 		}
 		count, dirOff = le.Uint64(raw[off+32:]), le.Uint64(raw[off+48:])
@@ -271,7 +277,7 @@ func checkHeaders(raw []byte, zr *zip.Reader) error {
 	var spans []span
 	p := dirOff
 	for i, f := range zr.File {
-		if p+centralFixed > uint64(len(raw)) || le.Uint32(raw[p:]) != sigCentral {
+		if p > uint64(len(raw)) || p+centralFixed > uint64(len(raw)) || le.Uint32(raw[p:]) != sigCentral {
 			return bad("directory entry %d is not where the directory says", i+1)
 		}
 		h := raw[p:]
@@ -299,7 +305,10 @@ func checkHeaders(raw []byte, zr *zip.Reader) error {
 		if name != f.Name || csize != f.CompressedSize64 || usize != f.UncompressedSize64 {
 			return bad("directory entry %d is not the entry archive/zip read", i+1)
 		}
-		if off+localFixed > uint64(len(raw)) || le.Uint32(raw[off:]) != sigLocal {
+		if csize > uint64(len(raw)) {
+			return bad("%s is said to hold more bytes than the ZIP", name)
+		}
+		if off > uint64(len(raw)) || off+localFixed > uint64(len(raw)) || le.Uint32(raw[off:]) != sigLocal {
 			return bad("%s has no local header where the directory says", name)
 		}
 		l := raw[off:]
