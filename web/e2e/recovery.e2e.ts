@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page, type Route } from "@playwright/test"
+import { checkAll } from "./check"
 import { app, test } from "./server"
 import { admin, approveAlone, inReview, publish, openPerson } from "./staff"
 
@@ -292,6 +293,35 @@ test("the publisher's holding window wears the theme, not a bare page", async ()
   await w.close()
 })
 
+test("failed lists and settings offer a Retry before showing empty states or dependent actions", async () => {
+  test.setTimeout(180_000)
+  for (const [path, api, what, loaded] of [
+    ["/admin/people", "people", "people", "ana@example.com"],
+    ["/admin/people", "classes", "Classes", "ana@example.com"],
+    ["/admin/settings", "settings", "settings", "Range Limit"],
+    ["/admin/settings/forge", "settings", "settings", "A second person approves every release"],
+    ["/admin/ludus/ranges", "ranges", "Ranges", "Nobody has a Range"],
+    ["/ranges", "ranges", "Ranges", "No Ranges running"],
+    ["/ranges", "designs", "Range designs", "Nothing to launch yet"],
+  ]) {
+    const route = "**/api/" + api
+    await boss.route(route, (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+    await boss.goto(path)
+    const retry = boss.getByRole("button", { name: "Retry The " + what, exact: true })
+    await expect(retry).toBeVisible()
+    const content = boss.getByText(loaded, { exact: true }).first()
+    await expect(content).toHaveCount(0)
+    if (api !== "classes" && api !== "designs") {
+      await checkAll(boss, path + " failed read")
+      await shots(boss, "retry" + path.replaceAll("/", "-"))
+    }
+    await boss.unroute(route)
+    await retry.press("Enter")
+    await expect(retry).toHaveCount(0)
+    await expect(content).toBeVisible()
+  }
+})
+
 test("Retry in the New Assignment window reads again and never assigns", async () => {
   await boss.goto("/teach/assignments")
   await expect(boss.getByRole("heading", { level: 1, name: "Assignments" })).toBeVisible()
@@ -481,6 +511,12 @@ test("Mark as read hands focus on: to Next, to the Course result once it arrives
   })
   await ana.goto(`/courses/${read}`)
   await ana.getByRole("link", { name: "Open Page one", exact: true }).click()
+  const outline = ana.getByRole("navigation", { name: "Course", exact: true })
+  await outline.getByText("Outline", { exact: true }).press("Enter")
+  await expect(outline.locator("li[aria-current]")).toContainText("Page one")
+  await expect(outline.getByRole("link", { name: "Page three", exact: true })).toBeVisible()
+  await shots(ana, "phone-outline")
+  await outline.getByText("Outline", { exact: true }).press("Space")
   await ana.getByRole("button", { name: "Mark as read" }).click()
   await expect(ana.getByRole("button", { name: "Close and go back" })).toBeFocused()
   // Focus can move while the Course refresh is still inside route.fetch(). Let it finish before navigating.

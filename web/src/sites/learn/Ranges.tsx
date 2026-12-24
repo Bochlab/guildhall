@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, LaunchRequest, Me, Range, Status } from "@/api/types"
-import { Button, EmptyState, Note, PageHeader, RankFilter, RankGem } from "@/components/ui"
+import { Button, EmptyState, Note, PageHeader, RankFilter, RankGem, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { filterByRank, RANKS } from "@/lib/blueprintFilter"
 import { mayEnter } from "@/lib/sites"
@@ -28,7 +28,7 @@ export function Ranges() {
   return (
     <>
       <PageHeader title="Ranges" line={usage?.rangeLimit ? `You hold ${usage.rangesUsed} of the ${usage.rangeLimit} Ranges you may have at once.` : "The Ranges you hold, how to reach them, and what you can launch."} />
-      {list.isError && <Note tone="bad" role="alert" className="mb-4">{list.error.message}</Note>}
+      <ReadState query={list} what="Ranges" />
       {list.isSuccess && (mine.length > 0
         ? <RangeList list={mine} label="Your Ranges" at={at} onPick={(r) => setParams({ range: String(r.id) })} />
         : <><LudusAway status={status} /><EmptyState small title="No Ranges running">Pick one below to launch it, or open a Range Unit of a Course.</EmptyState></>)}
@@ -45,7 +45,7 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
   const { hash } = useLocation()
   const [rank, setRank] = useState("all")
   const [search, setSearch] = useState("")
-  const all = list.data ?? []
+  const all = list.isSuccess ? list.data : []
   const shown = filterByRank(all, rank, search)
   const counts = Object.fromEntries(RANKS.map((r) => [r, all.filter((b) => b.rank === r).length]))
   const slug = params.get("launch")
@@ -57,7 +57,7 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
   return (
     <section id="launch" ref={at} aria-labelledby="launch-list-title" className="mt-8 scroll-mt-16">
       <h2 id="launch-list-title" className="section-title mb-3">Launch a Range</h2>
-      {list.isError && <Note tone="bad" role="alert" className="mb-4">{list.error.message}</Note>}
+      <ReadState query={list} what="Range designs" />
       {slug && list.isSuccess && !open && <Note tone="warn" role="alert" className="mb-4">You cannot launch {slug}: it is not published, or not for you.</Note>}
       {list.isSuccess && all.length === 0 ? (
         <EmptyState art="/art/empty-ranges.png" title="Nothing to launch yet"
@@ -66,12 +66,12 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
             ? "Only what is published shows up here. An Author makes a Range design in the Forge, and someone else approves its release with a Rank."
             : "Nothing is published yet. Ask an Instructor or an Admin."}
         </EmptyState>
-      ) : (
+      ) : list.isSuccess && (
         <>
           <FilterLine what="what you can launch" total={all.length} shown={shown.length} value={search} onChange={setSearch}>
             <RankFilter ranks={RANKS} counts={counts} total={all.length} value={rank} onChange={setRank} />
           </FilterLine>
-          {list.isSuccess && shown.length === 0 && (
+          {shown.length === 0 && (
             <EmptyState small title="Nothing matches this filter"
               action={<Button variant="normal" size="sm" onClick={() => { setRank("all"); setSearch("") }}>Clear filters</Button>} />
           )}

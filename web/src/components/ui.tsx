@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, CircleAlert, CircleCheck, Copy, Eye, Info, RefreshCw, XCircle, type LucideIcon } from "lucide-react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cloneElement, lazy, Suspense, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import { api } from "@/api/client"
 import type { SetupStatus } from "@/api/types"
@@ -128,6 +128,13 @@ export function ReadError({ what, error, onRetry, retrying, stale, className = "
 /** A read still on its way, named, so it never looks empty or blank. */
 export function Loading({ what, className = "" }: { what: string; className?: string }) {
   return <p role="status" className={`text-small text-muted ${className}`}>Loading {what}...</p>
+}
+
+/** Feedback for a query whose dependent controls wait for a successful read. */
+export function ReadState({ query, what, stale }: { query: UseQueryResult<unknown>; what: string; stale?: boolean }) {
+  if (query.isPending) return <Loading what={what} className="mb-4" />
+  if (query.isError) return <ReadError what={"The " + what} error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} stale={stale} className="mb-4" />
+  return null
 }
 
 /** An empty page: pixel art, what is missing, and what to do about it. small: a list on a page with more on it says it in one line. */

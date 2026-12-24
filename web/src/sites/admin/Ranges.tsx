@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router"
-import { EmptyState, Note, PageHeader } from "@/components/ui"
+import { EmptyState, PageHeader, ReadState } from "@/components/ui"
 import { Outside, RangeList } from "@/shared/Ranges"
 import type { Range } from "@/api/types"
 import { useLive } from "@/shared/live"
@@ -11,9 +11,9 @@ export function Ranges() {
   return (
     <>
       <PageHeader title="Everyone's Ranges" line="Every Range on the Ludus server and whose it is." />
-      {list.isError && <Note tone="bad" role="alert" className="mb-4">{list.error.message}</Note>}
-      {list.data?.length === 0 && <EmptyState small title="Nobody has a Range" />}
-      {!!list.data?.length && <RangeList list={list.data} label="Everyone's Ranges" everyone at={params.get("range")} onPick={(r) => setParams({ range: String(r.id) })} />}
+      <ReadState query={list} what="Ranges" />
+      {list.isSuccess && list.data.length === 0 && <EmptyState small title="Nobody has a Range" />}
+      {list.isSuccess && !!list.data.length && <RangeList list={list.data} label="Everyone's Ranges" everyone at={params.get("range")} onPick={(r) => setParams({ range: String(r.id) })} />}
       <Outside all />
     </>
   )

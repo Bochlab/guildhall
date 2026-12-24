@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { Me, OutsideRange, Range, Status } from "@/api/types"
-import { Note, RankGem } from "@/components/ui"
+import { Note, RankGem, ReadState } from "@/components/ui"
 import { Detail } from "./Range"
 import { useLive } from "./live"
 import { Countdown, QueuePlace, RangeFor, StateBadge, useRankOf } from "./RangeState"
@@ -59,7 +59,7 @@ export function Outside({ all }: { all?: boolean }) {
   const tracked = !!useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage.outsideTracked
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
   const list = ((tracked && outside.data) || []).filter((r) => all || r.owner === me?.email)
-  if (tracked && outside.isError) return <Note tone="bad" role="alert" className="mt-2">{outside.error.message}</Note>
+  if (tracked && !outside.isSuccess) return <ReadState query={outside} what="Ranges made outside Guildhall" />
   if (list.length === 0) return null
   return (
     <section className="mt-6" aria-labelledby="outside-title">

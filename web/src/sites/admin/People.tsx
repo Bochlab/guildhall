@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react"
 import { useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Class, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
-import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, roleOf } from "@/components/ui"
+import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, ReadState, roleOf } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { minute } from "@/lib/format"
 import { retainedText } from "@/lib/retained"
@@ -52,21 +52,22 @@ export function People() {
   const id = params.get("person")
   const one = list.data?.find((p) => String(p.id) === id)
   const shown = (list.data ?? []).filter((p) => found(search, [p.email, p.actor, roleOf(p), className.get(p.classId)]))
-  const error = list.error ?? classes.error
+  const ready = list.isSuccess && classes.isSuccess
   return (
     <>
       <PageHeader title="People" line="Everyone on this install. New people join by invite link and start as learners.">
         {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite person</Button>}
       </PageHeader>
       {inviting && <InviteForm onClose={() => setInviting(false)} />}
-      {error && <Note tone="bad" role="alert" className="mb-4">{error.message}</Note>}
+      <ReadState query={list} what="people" />
+      <ReadState query={classes} what="Classes" />
       {id !== null && list.isSuccess && !list.isFetching && !one && <Note tone="warn" role="alert" className="mb-4">There is no such person here. Below is everyone there is now.</Note>}
-      <FilterLine what="people" total={list.data?.length ?? 0} shown={shown.length} value={search} onChange={setSearch} />
-      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => className.get(p.classId)} to={(p) => `?person=${p.id}`}
+      {ready && <FilterLine what="people" total={list.data?.length ?? 0} shown={shown.length} value={search} onChange={setSearch} />}
+      {ready && shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => className.get(p.classId)} to={(p) => `?person=${p.id}`}
         role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
         status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn" title="Their Ludus user has another ansible.windows than Guildhall's grader needs. Open the person for what it means.">Windows grading held</Badge>}</span>} />}
-      {list.data && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
-      {list.data?.length === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
+      {ready && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
+      {ready && list.data.length === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
       <Button variant="danger" size="sm" className="mt-8" onClick={() => { revoke.reset(); setRevoking(true) }}><LogOut aria-hidden /> Sign everyone out</Button>
       <div role="status">
         {revoke.isSuccess && <Note tone="ok" className="mt-3">Signed everyone else out: {revoke.data.ended === 1 ? "1 login" : `${revoke.data.ended} logins`} ended. Each person signs in again.</Note>}
@@ -78,7 +79,7 @@ export function People() {
           {revoke.isError && <p role="alert" className="mt-2 text-danger">{revoke.error.message}</p>}
         </ConfirmWindow>
       )}
-      {one && me && <OnePerson key={one.id} p={one} me={me} classes={classes.data ?? []} onClose={() => setParams({}, { replace: true })} />}
+      {ready && one && me && <OnePerson key={one.id} p={one} me={me} classes={classes.data ?? []} onClose={() => setParams({}, { replace: true })} />}
     </>
   )
 }
