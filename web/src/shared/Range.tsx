@@ -17,9 +17,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
   const qc = useQueryClient()
   const { pathname } = useLocation()
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
-  // Reset and Destroy are kept, and done once Ludus answers.
-  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !!me && !me.launched }).data
-  const later = status && !status.ludusVersion && <p className="mt-2 text-gold">Ludus does not answer now, so this waits and is done once Ludus is back.</p>
+  const later = useLater()
   const at = `/${r.course}/${r.unit}`
   const rankOf = useRankOf()
   const [asking, setAsking] = useState(false)
@@ -54,12 +52,6 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
     mutationFn: () => api(`/api/ranges/${r.id}/reset`, {}),
     onSuccess: () => { setAskingReset(false); qc.invalidateQueries({ queryKey: ["ranges"] }) },
   })
-  const destroy = useMutation({
-    mutationFn: (body: DestroyRequest) => api(`/api/ranges/${r.id}/destroy`, body),
-    onSuccess: () => { setAsking(false); qc.invalidateQueries({ queryKey: ["ranges"] }) },
-  })
-  // Asked once more when the person's own Exam Submit still waits on the Range, as destroying it uses that Submit up.
-  const submitWaits = (destroy.error instanceof ApiError && destroy.error.code === "submit_waits") || !!destroy.variables?.useSubmit
 
   const others = (
     <>
@@ -182,22 +174,43 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {reset.isError && <p role="alert" className="mt-2 text-danger">{reset.error.message}</p>}
         </ConfirmWindow>
       )}
-      {asking && (submitWaits ? (
-        <ConfirmWindow disabled={locked} extra={stale} key="submit" title="Use up your Exam Submit?" action={destroy.isPending ? "Destroying..." : "Destroy and use the Submit"} safeFirst
-          busy={destroy.isPending} onConfirm={() => destroy.mutate({ useSubmit: true })} onCancel={() => { setAsking(false); destroy.reset() }}>
-          <p>Your Submit on <b>{rangeName(r)}</b> still waits to be graded. Destroy the Range now and that Submit counts as used, with every Check on a VM failed. Keep the Range and Guildhall grades it by itself.</p>
-          {later}
-          {destroy.variables?.useSubmit && destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
-        </ConfirmWindow>
-      ) : (
-        <ConfirmWindow disabled={locked} extra={stale} title={queued ? "Leave the Launch Queue?" : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? "Leave the Launch Queue" : "Destroy"}
-          busy={destroy.isPending} onConfirm={() => destroy.mutate({})} onCancel={() => setAsking(false)}>
-          <p>{queued ? <>Guildhall drops this launch of <b>{rangeName(r)}</b>; nothing of it was deployed. Launch again to rejoin at the back of the Launch Queue.</> : <>Guildhall removes <b>{rangeName(r)}</b>{showOwner && `, held by ${r.owner},`} and every VM in it from Ludus. This cannot be undone.</>}</p>
-          {!queued && later}
-          {destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
-        </ConfirmWindow>
-      ))}
+      {asking && <DestroyWindow r={r} other={showOwner} locked={locked} extra={stale} onClose={() => setAsking(false)} />}
     </section>
+  )
+}
+
+/** What is said while Ludus does not answer: a Reset or a Destroy is kept, and done once it does. */
+function useLater() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !!me && !me.launched }).data
+  return status && !status.ludusVersion && <p className="mt-2 text-gold">Ludus does not answer now, so this waits and is done once Ludus is back.</p>
+}
+
+/** Asks before a Range is destroyed, or leaves the Launch Queue. other: it is somebody else's, whom that costs no Submit. */
+export function DestroyWindow({ r, other, locked, extra, onClose }: { r: Range; other?: boolean; locked?: boolean; extra?: ReactNode; onClose: () => void }) {
+  const qc = useQueryClient()
+  const later = useLater()
+  const queued = r.state === "queued"
+  const destroy = useMutation({
+    mutationFn: (body: DestroyRequest) => api(`/api/ranges/${r.id}/destroy`, body),
+    onSuccess: () => { onClose(); for (const k of ["ranges", "range"]) qc.invalidateQueries({ queryKey: [k] }) },
+  })
+  // Asked once more when the person's own Exam Submit still waits on the Range, as destroying it uses that Submit up.
+  const submitWaits = (destroy.error instanceof ApiError && destroy.error.code === "submit_waits") || !!destroy.variables?.useSubmit
+  return submitWaits ? (
+    <ConfirmWindow disabled={locked} extra={extra} key="submit" title="Use up your Exam Submit?" action={destroy.isPending ? "Destroying..." : "Destroy and use the Submit"} safeFirst
+      busy={destroy.isPending} onConfirm={() => destroy.mutate({ useSubmit: true })} onCancel={onClose}>
+      <p>Your Submit on <b>{rangeName(r)}</b> still waits to be graded. Destroy the Range now and that Submit counts as used, with every Check on a VM failed. Keep the Range and Guildhall grades it by itself.</p>
+      {later}
+      {destroy.variables?.useSubmit && destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
+    </ConfirmWindow>
+  ) : (
+    <ConfirmWindow disabled={locked} extra={extra} title={queued ? "Leave the Launch Queue?" : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? "Leave the Launch Queue" : "Destroy"}
+      busy={destroy.isPending} onConfirm={() => destroy.mutate({})} onCancel={onClose}>
+      <p>{queued ? <>Guildhall drops this launch of <b>{rangeName(r)}</b>; nothing of it was deployed. {other ? `${r.owner} can launch again, at the back of the Launch Queue.` : "Launch again to rejoin at the back of the Launch Queue."}</> : <>Guildhall removes <b>{rangeName(r)}</b>{other && `, held by ${r.owner},`} and every VM in it from Ludus. This cannot be undone.{other && " A Submit that still waits to be graded is given back, so this costs them none."}</>}</p>
+      {!queued && later}
+      {destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
+    </ConfirmWindow>
   )
 }
 
@@ -232,7 +245,7 @@ function FoldedLog({ id }: { id: number }) {
 }
 
 /** The deploy log, streamed from the server and kept scrolled to the end. */
-function Log({ id }: { id: number }) {
+export function Log({ id }: { id: number }) {
   const shown = useShown()
   const over = useRef(false)
   const [text, setText] = useState("")

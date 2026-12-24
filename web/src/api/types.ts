@@ -1441,6 +1441,10 @@ export interface ClassMemberProgress {
    * Campaigns are the member's progress in each of the Class's Campaigns, in its order.
    */
   campaigns: CampaignProgress[];
+  /**
+   * Ranges are those the member holds now that the viewer may open.
+   */
+  ranges: AssignedRange[];
 }
 /**
  * CourseFiles is every file of a Course version as stored at Submit, and for a Candidate the same of the
@@ -1597,6 +1601,10 @@ export interface Range {
    */
   position?: number /* int */;
   error: string;
+  /**
+   * Since is when the Range came into its State.
+   */
+  since: string /* RFC 3339 */;
   createdAt: string /* RFC 3339 */;
   /**
    * EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
@@ -2174,12 +2182,12 @@ export interface AssignedPerson {
    */
   campaign?: CampaignProgress;
   /**
-   * Ranges are the person's Ranges of it now: of the Course's Range Units, or of the Blueprint.
+   * Ranges are the person's Ranges of it now: of the Range Units of its Courses, or of the Blueprint.
    */
   ranges: AssignedRange[];
 }
 /**
- * AssignedRange is one Range a person holds through an Assignment, as its page shows it.
+ * AssignedRange is one Range a person holds, as the page of their Assignment or Class shows it.
  */
 export interface AssignedRange {
   id: number /* int64 */;
@@ -2188,13 +2196,17 @@ export interface AssignedRange {
    */
   state: string;
   /**
-   * Unit is the Range Unit's key; empty for a Blueprint.
+   * Title is its Range Unit's, or its Range design's name when it was launched by itself.
    */
-  unit?: string;
+  title: string;
   /**
    * EndsAt is when Guildhall destroys it; absent while Range Lifetime is off.
    */
   endsAt?: string /* RFC 3339 */;
+  /**
+   * Yours is true when the viewer may open it, read its deploy log and destroy it.
+   */
+  yours: boolean;
 }
 /**
  * AssignmentRequest creates or changes an Assignment.
@@ -2667,7 +2679,8 @@ export interface AuditEvent {
   correlation: string;
   /**
    * Range requests and observations can name the owner and, once allocated, the Ludus Range ID.
-   * Only destroys have a reason, one of owner, admin, owner_left_queue, admin_left_queue, lifetime,
+   * Only destroys have a reason, one of owner, instructor, admin, owner_left_queue,
+   * instructor_left_queue, admin_left_queue, lifetime,
    * ludus_user_removed, or person_deleted. Observations carry the initiating reason. Of a Ludus server an
    * Admin gave up: ludus_server_answered when it still answered then, else ludus_server_silent. An Exam's sign-off
    * has one too, when the person could read the answers.

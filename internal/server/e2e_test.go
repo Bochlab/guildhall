@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -136,6 +137,11 @@ func TestE2EServer(t *testing.T) {
 			for id, r := range a.ludus.Ranges() {
 				if r.RangeState == "DEPLOYING" {
 					files.deployed(r.Config)
+					if files.fail.CompareAndSwap(true, false) {
+						a.ludus.AppendLog(id, "fatal: [kali]: UNREACHABLE! => {\"msg\": \"Failed to connect to the host via ssh: Connection timed out\"}\n")
+						a.ludus.FinishDeploy(id, "ERROR")
+						continue
+					}
 					a.ludus.FinishDeploy(id, "SUCCESS")
 				}
 			}
@@ -162,6 +168,7 @@ type vmFiles struct {
 	t       *testing.T
 	advance func(time.Duration)
 	ludus   *fakeludus.Server // the fake Ludus, which a flow makes fail once
+	fail    atomic.Bool       // the next deploy to end fails
 	vm      *fakevm.VM
 	mu      sync.Mutex
 	flags   map[string]string
@@ -221,6 +228,11 @@ func (f *vmFiles) deployed(config string) {
 func (f *vmFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/ludus-fail-once" { // the next Ludus call of method to path fails, as when Ludus breaks mid-install
 		f.ludus.FailOnce(r.URL.Query().Get("method"), r.URL.Query().Get("path"), "")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.URL.Path == "/ludus-fail-deploy" {
+		f.fail.Store(true)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

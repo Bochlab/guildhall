@@ -1027,6 +1027,8 @@ type ClassMemberProgress struct {
 	Courses map[string]CourseStanding `json:"courses"`
 	// Campaigns are the member's progress in each of the Class's Campaigns, in its order.
 	Campaigns []CampaignProgress `json:"campaigns"`
+	// Ranges are those the member holds now that the viewer may open.
+	Ranges []AssignedRange `json:"ranges"`
 }
 
 // CourseFiles is every file of a Course version as stored at Submit, and for a Candidate the same of the
@@ -1134,8 +1136,10 @@ type Range struct {
 	// snapshotting (a Range Unit's, before it is let in), deployed, resetting, failed, or destroying.
 	State string `json:"state"`
 	// Position is a queued Range's place in the Launch Queue, from 1; absent otherwise.
-	Position  int       `json:"position,omitempty"`
-	Error     string    `json:"error"`
+	Position int    `json:"position,omitempty"`
+	Error    string `json:"error"`
+	// Since is when the Range came into its State.
+	Since     time.Time `json:"since"`
 	CreatedAt time.Time `json:"createdAt"`
 	// EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
@@ -1537,19 +1541,21 @@ type AssignedPerson struct {
 	ExamState string `json:"examState,omitempty"`
 	// Campaign is how far a member is in a Campaign, as their Home shows it; absent for other Assignments.
 	Campaign *CampaignProgress `json:"campaign,omitempty"`
-	// Ranges are the person's Ranges of it now: of the Course's Range Units, or of the Blueprint.
+	// Ranges are the person's Ranges of it now: of the Range Units of its Courses, or of the Blueprint.
 	Ranges []AssignedRange `json:"ranges"`
 }
 
-// AssignedRange is one Range a person holds through an Assignment, as its page shows it.
+// AssignedRange is one Range a person holds, as the page of their Assignment or Class shows it.
 type AssignedRange struct {
 	ID int64 `json:"id"`
 	// State is a Range's state, as Range.State.
 	State string `json:"state"`
-	// Unit is the Range Unit's key; empty for a Blueprint.
-	Unit string `json:"unit,omitempty"`
+	// Title is its Range Unit's, or its Range design's name when it was launched by itself.
+	Title string `json:"title"`
 	// EndsAt is when Guildhall destroys it; absent while Range Lifetime is off.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
+	// Yours is true when the viewer may open it, read its deploy log and destroy it.
+	Yours bool `json:"yours"`
 }
 
 // AssignmentRequest creates or changes an Assignment.
@@ -1891,7 +1897,8 @@ type AuditEvent struct {
 	// A Range observation outside a destroy gets its own ID.
 	Correlation string `json:"correlation"`
 	// Range requests and observations can name the owner and, once allocated, the Ludus Range ID.
-	// Only destroys have a reason, one of owner, admin, owner_left_queue, admin_left_queue, lifetime,
+	// Only destroys have a reason, one of owner, instructor, admin, owner_left_queue,
+	// instructor_left_queue, admin_left_queue, lifetime,
 	// ludus_user_removed, or person_deleted. Observations carry the initiating reason. Of a Ludus server an
 	// Admin gave up: ludus_server_answered when it still answered then, else ludus_server_silent. An Exam's sign-off
 	// has one too, when the person could read the answers.

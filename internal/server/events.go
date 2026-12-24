@@ -36,7 +36,7 @@ func WithStreamIdle(d time.Duration) Option { return func(s *Server) { s.streamI
 // watched are the answers a page may follow with GET /api/events. They read the database only, never Ludus, and write
 // nothing.
 var watched = []string{
-	"GET /api/home", "GET /api/ranges", "GET /api/waiting", "GET /api/launched", "GET /api/people", "GET /api/assignments",
+	"GET /api/home", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people", "GET /api/assignments",
 	"GET /api/teach", "GET /api/assignments/{id}", "GET /api/classes/{id}/progress", "GET /api/outside-ranges", "GET /api/settings/records",
 	"GET /api/learn/courses/{slug}", "GET /api/reviews/{id}/{person}", "GET /api/forge/projects/{id}/progress",
 }

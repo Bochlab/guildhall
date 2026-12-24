@@ -674,13 +674,17 @@ func (r *Ranges) Changed() <-chan struct{} { return r.pool.Changed() }
 
 // List returns p's Ranges, or every Range Guildhall created when p is an Admin.
 func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
-	filter := sql.NullInt64{Int64: p.ID, Valid: !p.IsAdmin}
+	return r.list(ctx, sql.NullInt64{Int64: p.ID, Valid: !p.IsAdmin})
+}
+
+// list is the Ranges of one person, or everyone's.
+func (r *Ranges) list(ctx context.Context, person sql.NullInt64) ([]api.Range, error) {
 	q := db.New(r.pool)
 	s, err := q.GetSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.ListRanges(ctx, filter)
+	rows, err := q.ListRanges(ctx, person)
 	if err != nil {
 		return nil, err
 	}
@@ -691,7 +695,7 @@ func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
 	units := map[int64][]api.CourseUnit{} // by Course version
 	out := make([]api.Range, 0, len(rows))
 	for _, x := range rows {
-		rg := r.toAPI(db.Range{ID: x.ID, Number: x.Number, State: x.State, Error: x.Error, CreatedAt: x.CreatedAt,
+		rg := r.toAPI(db.Range{ID: x.ID, Number: x.Number, State: x.State, StateSince: x.StateSince, Error: x.Error, CreatedAt: x.CreatedAt,
 			EndsAt: x.EndsAt, Extended: x.Extended, Workstation: x.Workstation, Course: x.Course, Unit: x.Unit},
 			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn)
 		rg.Position, rg.CourseTitle = place[x.ID], x.CourseTitle
@@ -712,31 +716,40 @@ func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
 	return out, nil
 }
 
-// Get returns one Range p may act on.
+// Get returns one Range p looks after. The login of its Workstation is for its owner and Admins, who may open it.
 func (r *Ranges) Get(ctx context.Context, p db.Person, id int64) (api.Range, error) {
-	list, err := r.List(ctx, p)
+	row, err := r.lookedAfter(ctx, p, id)
+	if err != nil {
+		return api.Range{}, err
+	}
+	list, err := r.list(ctx, sql.NullInt64{Int64: row.PersonID, Valid: true})
 	if err != nil {
 		return api.Range{}, err
 	}
 	if i := slices.IndexFunc(list, func(x api.Range) bool { return x.ID == id }); i >= 0 {
+		if row.PersonID != p.ID && !p.IsAdmin {
+			list[i].Login = nil
+		}
 		return list[i], nil
 	}
 	return api.Range{}, ErrNotFound
 }
 
-// Why a Range is destroyed, as the audit keeps it: its owner or an Admin pressed Destroy, or Leave
+// Why a Range is destroyed, as the audit keeps it: its owner, an Instructor or an Admin pressed Destroy, or Leave
 // the Launch Queue on a Range still waiting in it; its Range Lifetime ended; or an Admin removed its owner's Ludus user or
 // deleted its owner.
 const (
-	ReasonOwner            = "owner"
-	ReasonAdmin            = "admin"
-	ReasonOwnerLeftQueue   = "owner_left_queue"
-	ReasonAdminLeftQueue   = "admin_left_queue"
-	ReasonLifetime         = "lifetime"
-	ReasonTestEnded        = "test_ended"
-	ReasonLudusUserRemoved = "ludus_user_removed"
-	ReasonPersonDeleted    = "person_deleted"
-	ReasonWaitedTooLong    = "waited_too_long" // a Submit
+	ReasonOwner               = "owner"
+	ReasonInstructor          = "instructor"
+	ReasonAdmin               = "admin"
+	ReasonOwnerLeftQueue      = "owner_left_queue"
+	ReasonInstructorLeftQueue = "instructor_left_queue"
+	ReasonAdminLeftQueue      = "admin_left_queue"
+	ReasonLifetime            = "lifetime"
+	ReasonTestEnded           = "test_ended"
+	ReasonLudusUserRemoved    = "ludus_user_removed"
+	ReasonPersonDeleted       = "person_deleted"
+	ReasonWaitedTooLong       = "waited_too_long" // a Submit
 	// An Admin gave up the Ludus server it was on, which still answered then, or did not.
 	ReasonServerAnswered = "ludus_server_answered"
 	ReasonServerSilent   = "ludus_server_silent"
@@ -758,18 +771,18 @@ type DestroyRequest struct {
 	Retry        bool
 }
 
-// Destroy marks a Range p may act on for removal from Ludus and queues it. keep records the request in the same
+// Destroy marks a Range p looks after for removal from Ludus and queues it. keep records the request in the same
 // transaction: the request, the move to destroying and the queued job commit together, or none does. The Range keeps
 // correlation, the request's ID, as the cause its worker reports under, unless it was being destroyed already.
 // Asking again queues it again, which retries a destroy that gave up; it stays a retry, never a new cause.
-// The returned request is filled once the Range is known to be one p may act on, a failed request's included.
+// The returned request is filled once the Range is known to be one p looks after, a failed request's included.
 // The owner of a Range an Exam's Submit still waits on is refused with ErrSubmitWaits, until they ask with useSubmit:
 // that Submit is then used. Nobody else's action, such as an Admin's, costs them one: it is given back.
 func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit bool, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) (DestroyRequest, error) {
 	var d DestroyRequest
 	err := r.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
-		row, err := r.owned(db.InTx(ctx, tx), p, id)
+		row, err := r.lookedAfter(db.InTx(ctx, tx), p, id)
 		if err != nil {
 			return err
 		}
@@ -779,10 +792,14 @@ func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit b
 			d.LudusRangeID = row.LudusRangeID
 		}
 		switch queued := row.State == "queued"; {
-		case row.PersonID != p.ID && queued:
+		case row.PersonID != p.ID && p.IsAdmin && queued:
 			d.Reason = ReasonAdminLeftQueue
-		case row.PersonID != p.ID:
+		case row.PersonID != p.ID && p.IsAdmin:
 			d.Reason = ReasonAdmin
+		case row.PersonID != p.ID && queued:
+			d.Reason = ReasonInstructorLeftQueue
+		case row.PersonID != p.ID:
+			d.Reason = ReasonInstructor
 		case queued:
 			d.Reason = ReasonOwnerLeftQueue
 		}
@@ -916,9 +933,9 @@ func (r *Ranges) endLifetimes(ctx context.Context) error {
 	return err
 }
 
-// Log returns the deploy log of a Range p may act on, from line cursor on, and the next cursor.
+// Log returns the deploy log of a Range p looks after, from line cursor on, and the next cursor.
 func (r *Ranges) Log(ctx context.Context, p db.Person, id int64, cursor int) (string, int, error) {
-	row, err := r.owned(ctx, p, id)
+	row, err := r.lookedAfter(ctx, p, id)
 	if err != nil {
 		return "", cursor, err
 	}
@@ -1156,11 +1173,28 @@ func (r *Ranges) owned(ctx context.Context, p db.Person, id int64) (db.Range, er
 	return row, err
 }
 
+// lookedAfter returns the Range when p owns it, is an Admin, or is an Instructor who looks after it: enough to see it,
+// read its deploy log and destroy it. Every way into a Range, and what changes a running one, takes owned.
+func (r *Ranges) lookedAfter(ctx context.Context, p db.Person, id int64) (db.Range, error) {
+	row, err := r.owned(ctx, p, id)
+	if !errors.Is(err, ErrNotFound) {
+		return row, err
+	}
+	q := db.Or(ctx, r.pool)
+	if yours, err := catalog.ReachedRanges(ctx, q, p, id); err != nil {
+		return db.Range{}, err
+	} else if !yours(id) {
+		return db.Range{}, ErrNotFound
+	}
+	row, err = q.GetRange(ctx, id)
+	return row, db.NoRow(err, ErrNotFound)
+}
+
 // toAPI shows the Range's end only while Range Lifetime is on.
 func (r *Ranges) toAPI(x db.Range, name, version, owner string, lifetimeOn bool) api.Range {
 	out := api.Range{
 		ID: x.ID, Blueprint: name, BlueprintVersion: version, Owner: owner,
-		Number: int(x.Number.Int32), State: x.State, Error: x.Error, CreatedAt: x.CreatedAt.Time, Extended: x.Extended,
+		Number: int(x.Number.Int32), State: x.State, Error: x.Error, Since: x.StateSince.Time, CreatedAt: x.CreatedAt.Time, Extended: x.Extended,
 		Course: x.Course, Unit: x.Unit,
 	}
 	if lifetimeOn && x.State != "queued" { // a waiting Range's lifetime starts when it leaves the line

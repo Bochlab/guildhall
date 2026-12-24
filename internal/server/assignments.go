@@ -13,11 +13,11 @@ import (
 
 // assignments lists every Assignment with its people's progress, for staff.
 func (s *Server) assignments(r *http.Request, p identity.Person) (any, error) {
-	return s.cat.Assignments(r.Context(), s.viewer(p).Today)
+	return s.cat.Assignments(r.Context(), p, s.viewer(p).Today)
 }
 
 func (s *Server) assignment(r *http.Request, p identity.Person) (any, error) {
-	return s.cat.Assignment(r.Context(), pathID(r), s.viewer(p).Today)
+	return s.cat.Assignment(r.Context(), p, pathID(r), s.viewer(p).Today)
 }
 
 func (s *Server) teachHome(r *http.Request, p identity.Person) (any, error) {

@@ -213,7 +213,7 @@ func TestAnAssignmentGivesItsPeopleAPrivateCourseAndRemovingItKeepsWhatTheyDid(t
 	}
 	rangeID := a.passOne(trainee, "guildhallp2", "one-flag")
 	if p := onIt(a.assignments(instructor)[id])["trainee@example.com"]; p["status"] != "passed" || p["unitsPassed"] != 1.0 || p["doneAt"] == nil ||
-		fmt.Sprint(p["ranges"]) != fmt.Sprintf("[map[id:%v state:deployed unit:one]]", rangeID) {
+		fmt.Sprint(p["ranges"]) != fmt.Sprintf("[map[id:%v state:deployed title:One yours:true]]", rangeID) {
 		t.Fatalf("after the pass: %v", p)
 	}
 

@@ -218,6 +218,21 @@ FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id =
 WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id)
 ORDER BY r.created_at, r.id;
 
+-- name: ReachedRanges :many
+-- The Ranges an Instructor looks after though they are another's: of whoever is now in a Class the Instructor made, and
+-- those launched for what an Assignment the Instructor made gives their holder. Never a test's: that is the Forge's.
+SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
+WHERE r.test_of = 0 AND r.test_run = 0
+    AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
+    AND (EXISTS (SELECT 1 FROM classes c WHERE c.id = p.class_id AND c.made_by = CAST(@instructor_id AS bigint))
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = CAST(@instructor_email AS text)
+            AND (a.kind = 'course' AND a.slug = r.course
+                OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
+                OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
+            AND (EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = a.id AND ap.person_id = p.id)
+                OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id))))
+ORDER BY r.id;
+
 -- name: UsedRangeNumbers :many
 SELECT number FROM ranges WHERE number IS NOT NULL;
 
@@ -245,16 +260,16 @@ UPDATE ranges SET created = true WHERE id = $1;
 
 -- name: MoveRange :execrows
 -- Only from the state the worker read: a Destroy that landed while Ludus was asked wins.
-UPDATE ranges SET state = @state, error = @error WHERE id = @id AND state = @was;
+UPDATE ranges SET state = @state, error = @error, state_since = CASE WHEN state = @state THEN state_since ELSE now() END WHERE id = @id AND state = @was;
 
 -- name: StartReset :execrows
 -- Only a deployed Range resets, so a second Reset while one runs is refused, and never under a Submit being graded.
-UPDATE ranges SET state = 'resetting'
+UPDATE ranges SET state = 'resetting', state_since = now()
 WHERE ranges.id = $1 AND state = 'deployed' AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = $1 AND graded_at IS NULL);
 
 -- name: StartDestroy :exec
 -- A Range already being destroyed keeps the cause its destroy started with.
-UPDATE ranges SET state = 'destroying',
+UPDATE ranges SET state = 'destroying', state_since = CASE WHEN state = 'destroying' THEN state_since ELSE now() END,
     destroy_reason = CASE WHEN state = 'destroying' THEN destroy_reason ELSE CAST(@reason AS text) END,
     destroy_correlation = CASE WHEN state = 'destroying' THEN destroy_correlation ELSE CAST(@correlation AS text) END
 WHERE id = @id;
@@ -380,7 +395,7 @@ SELECT count(*) FROM ranges WHERE state IN ('launching', 'deploying');
 
 -- name: AdmitRange :exec
 -- A Range leaves the Launch Queue; its Range Lifetime starts now, not when Launch was pressed.
-UPDATE ranges SET state = 'launching', ends_at = $2, error = '' WHERE id = $1 AND state = 'queued';
+UPDATE ranges SET state = 'launching', state_since = now(), ends_at = $2, error = '' WHERE id = $1 AND state = 'queued';
 
 -- name: ExtendRange :execrows
 -- The one extension, to ends_at.
@@ -391,7 +406,7 @@ WHERE id = @id AND NOT extended AND state NOT IN ('destroying', 'queued');
 -- Marks for destroy every Range whose Range Lifetime ended by now, while Range Lifetime is on, and every test's Range
 -- whose time is up, with the sweep's correlation as its cause. A Range already being destroyed keeps its own, and one a Submit still waits to be graded on
 -- is left until it is, or is given back (GiveBackAttempts).
-UPDATE ranges SET state = 'destroying', destroy_reason = CASE WHEN look_until <= @now THEN 'test_ended' ELSE 'lifetime' END, destroy_correlation = CAST(@correlation AS text)
+UPDATE ranges SET state = 'destroying', state_since = now(), destroy_reason = CASE WHEN look_until <= @now THEN 'test_ended' ELSE 'lifetime' END, destroy_correlation = CAST(@correlation AS text)
 WHERE state <> 'destroying' AND (look_until <= @now OR ends_at <= @now AND state <> 'queued' AND (SELECT range_lifetime_on FROM settings))
     AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = ranges.id AND graded_at IS NULL)
 RETURNING id, ludus_range_id, number, person_id, destroy_reason;
@@ -936,7 +951,7 @@ SELECT person_id, course, unit, passed_at FROM unit_passes;
 
 -- name: ListHeldRanges :many
 -- Every Range held now, with the Blueprint it was launched from, for the Assignments page.
-SELECT r.id, r.person_id, r.course, r.unit, b.slug, r.state, r.ends_at, r.created_at
+SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id;
 
 -- name: CourseVersionWorkers :one

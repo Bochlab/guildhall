@@ -1003,7 +1003,7 @@ func (q *Queries) AddTestRun(ctx context.Context, arg AddTestRunParams) (TestRun
 }
 
 const admitRange = `-- name: AdmitRange :exec
-UPDATE ranges SET state = 'launching', ends_at = $2, error = '' WHERE id = $1 AND state = 'queued'
+UPDATE ranges SET state = 'launching', state_since = now(), ends_at = $2, error = '' WHERE id = $1 AND state = 'queued'
 `
 
 type AdmitRangeParams struct {
@@ -2442,7 +2442,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 
 const createRange = `-- name: CreateRange :one
 INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 type CreateRangeParams struct {
@@ -2494,6 +2494,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		&i.Number,
 		&i.Created,
 		&i.State,
+		&i.StateSince,
 		&i.Error,
 		&i.DestroySentAt,
 		&i.CreatedAt,
@@ -2719,7 +2720,7 @@ func (q *Queries) DeleteProjectCourses(ctx context.Context, projectID int64) err
 }
 
 const deleteRange = `-- name: DeleteRange :one
-DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
@@ -2733,6 +2734,7 @@ func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
 		&i.Number,
 		&i.Created,
 		&i.State,
+		&i.StateSince,
 		&i.Error,
 		&i.DestroySentAt,
 		&i.CreatedAt,
@@ -3001,7 +3003,7 @@ func (q *Queries) DropLooseFiles(ctx context.Context, projectID int64) error {
 }
 
 const dropRangesInLudus = `-- name: DropRangesInLudus :many
-DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
@@ -3021,6 +3023,7 @@ func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
 			&i.Number,
 			&i.Created,
 			&i.State,
+			&i.StateSince,
 			&i.Error,
 			&i.DestroySentAt,
 			&i.CreatedAt,
@@ -3230,7 +3233,7 @@ func (q *Queries) EndLooks(ctx context.Context, until Time) error {
 }
 
 const endRanges = `-- name: EndRanges :many
-UPDATE ranges SET state = 'destroying', destroy_reason = CASE WHEN look_until <= $1 THEN 'test_ended' ELSE 'lifetime' END, destroy_correlation = CAST($2 AS text)
+UPDATE ranges SET state = 'destroying', state_since = now(), destroy_reason = CASE WHEN look_until <= $1 THEN 'test_ended' ELSE 'lifetime' END, destroy_correlation = CAST($2 AS text)
 WHERE state <> 'destroying' AND (look_until <= $1 OR ends_at <= $1 AND state <> 'queued' AND (SELECT range_lifetime_on FROM settings))
     AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = ranges.id AND graded_at IS NULL)
 RETURNING id, ludus_range_id, number, person_id, destroy_reason
@@ -4603,7 +4606,7 @@ func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
 }
 
 const getRange = `-- name: GetRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
 `
 
 func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
@@ -4617,6 +4620,7 @@ func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
 		&i.Number,
 		&i.Created,
 		&i.State,
+		&i.StateSince,
 		&i.Error,
 		&i.DestroySentAt,
 		&i.CreatedAt,
@@ -7452,7 +7456,7 @@ func (q *Queries) ListExamTakes(ctx context.Context, arg ListExamTakesParams) ([
 }
 
 const listHeldRanges = `-- name: ListHeldRanges :many
-SELECT r.id, r.person_id, r.course, r.unit, b.slug, r.state, r.ends_at, r.created_at
+SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id
 `
 
@@ -7462,6 +7466,7 @@ type ListHeldRangesRow struct {
 	Course    string
 	Unit      string
 	Slug      string
+	Name      string
 	State     string
 	EndsAt    Time
 	CreatedAt Time
@@ -7483,6 +7488,7 @@ func (q *Queries) ListHeldRanges(ctx context.Context) ([]ListHeldRangesRow, erro
 			&i.Course,
 			&i.Unit,
 			&i.Slug,
+			&i.Name,
 			&i.State,
 			&i.EndsAt,
 			&i.CreatedAt,
@@ -8205,7 +8211,7 @@ func (q *Queries) ListRangeUse(ctx context.Context) ([]ListRangeUseRow, error) {
 }
 
 const listRanges = `-- name: ListRanges :many
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader_key, r.grader_password, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader_key, r.grader_password, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 WHERE CAST($1 AS bigint) IS NULL OR r.person_id = $1
 ORDER BY r.created_at, r.id
@@ -8219,6 +8225,7 @@ type ListRangesRow struct {
 	Number             sql.NullInt32
 	Created            bool
 	State              string
+	StateSince         Time
 	Error              string
 	DestroySentAt      Time
 	CreatedAt          Time
@@ -8268,6 +8275,7 @@ func (q *Queries) ListRanges(ctx context.Context, personID sql.NullInt64) ([]Lis
 			&i.Number,
 			&i.Created,
 			&i.State,
+			&i.StateSince,
 			&i.Error,
 			&i.DestroySentAt,
 			&i.CreatedAt,
@@ -9383,7 +9391,7 @@ func (q *Queries) MarkPersonDeleting(ctx context.Context, id int64) error {
 }
 
 const moveRange = `-- name: MoveRange :execrows
-UPDATE ranges SET state = $1, error = $2 WHERE id = $3 AND state = $4
+UPDATE ranges SET state = $1, error = $2, state_since = CASE WHEN state = $1 THEN state_since ELSE now() END WHERE id = $3 AND state = $4
 `
 
 type MoveRangeParams struct {
@@ -10427,6 +10435,51 @@ INSERT INTO lrs_copy_queue (statement_id) SELECT CAST($1 AS text) FROM lrs_copy 
 func (q *Queries) QueueCopy(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, queueCopy, id)
 	return err
+}
+
+const reachedRanges = `-- name: ReachedRanges :many
+SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
+WHERE r.test_of = 0 AND r.test_run = 0
+    AND (CAST($1 AS bigint) IS NULL OR r.id = $1)
+    AND (EXISTS (SELECT 1 FROM classes c WHERE c.id = p.class_id AND c.made_by = CAST($2 AS bigint))
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = CAST($3 AS text)
+            AND (a.kind = 'course' AND a.slug = r.course
+                OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
+                OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
+            AND (EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = a.id AND ap.person_id = p.id)
+                OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id))))
+ORDER BY r.id
+`
+
+type ReachedRangesParams struct {
+	OnlyRange       sql.NullInt64
+	InstructorID    int64
+	InstructorEmail string
+}
+
+// The Ranges an Instructor looks after though they are another's: of whoever is now in a Class the Instructor made, and
+// those launched for what an Assignment the Instructor made gives their holder. Never a test's: that is the Forge's.
+func (q *Queries) ReachedRanges(ctx context.Context, arg ReachedRangesParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, reachedRanges, arg.OnlyRange, arg.InstructorID, arg.InstructorEmail)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const readerOf = `-- name: ReaderOf :one
@@ -11880,7 +11933,7 @@ func (q *Queries) SourcePulled(ctx context.Context, arg SourcePulledParams) erro
 }
 
 const startDestroy = `-- name: StartDestroy :exec
-UPDATE ranges SET state = 'destroying',
+UPDATE ranges SET state = 'destroying', state_since = CASE WHEN state = 'destroying' THEN state_since ELSE now() END,
     destroy_reason = CASE WHEN state = 'destroying' THEN destroy_reason ELSE CAST($1 AS text) END,
     destroy_correlation = CASE WHEN state = 'destroying' THEN destroy_correlation ELSE CAST($2 AS text) END
 WHERE id = $3
@@ -11915,7 +11968,7 @@ func (q *Queries) StartRelease(ctx context.Context, arg StartReleaseParams) erro
 }
 
 const startReset = `-- name: StartReset :execrows
-UPDATE ranges SET state = 'resetting'
+UPDATE ranges SET state = 'resetting', state_since = now()
 WHERE ranges.id = $1 AND state = 'deployed' AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.range_id = $1 AND graded_at IS NULL)
 `
 
@@ -12146,7 +12199,7 @@ func (q *Queries) UninstallName(ctx context.Context, arg UninstallNameParams) er
 }
 
 const unitRange = `-- name: UnitRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
 `
 
 type UnitRangeParams struct {
@@ -12167,6 +12220,7 @@ func (q *Queries) UnitRange(ctx context.Context, arg UnitRangeParams) (Range, er
 		&i.Number,
 		&i.Created,
 		&i.State,
+		&i.StateSince,
 		&i.Error,
 		&i.DestroySentAt,
 		&i.CreatedAt,

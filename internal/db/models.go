@@ -560,6 +560,7 @@ type Range struct {
 	Number             sql.NullInt32
 	Created            bool
 	State              string
+	StateSince         Time
 	Error              string
 	DestroySentAt      Time
 	CreatedAt          Time

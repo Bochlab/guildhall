@@ -126,6 +126,11 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ## Launching and destroying Ranges
 
+### A learner's Range failed
+
+- **Cause**: their Instructor reads it. In **Teach**, open the Assignment or the Class, and the Range beside the person's name: it shows the reason, since when, and the deploy log.
+- **Fix**: destroy it there, and the learner launches again. No Submit is used. When it fails again, its Range design or the Ludus server needs a look: the rest of this section has the known causes.
+
 ### A deploy fails at "Add network interface to router"
 
 - **Cause**: Ludus 2.3.11 brings up the network of each new Range by itself, and two at once can lose a lock on the host. Guildhall makes one at a time, but knows nothing of Ranges made with the CLI meanwhile.

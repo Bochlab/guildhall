@@ -17,6 +17,7 @@ import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
 import { useMoveTo, ClassOf } from "@/shared/ClassOf"
 import { useKept } from "@/shared/place"
+import { RangeLinks } from "./RangeLinks"
 
 const CLASSES = 25
 
@@ -200,6 +201,7 @@ export function ClassPage() {
   useTrail(g?.name)
   const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))
   const n = g?.members.length ?? 0
+  const ranged = !!g?.members.some((m) => m.ranges.length)
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -222,7 +224,7 @@ export function ClassPage() {
       {g && n > 0 && (
         <>
           {shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
-            <Table label={`Progress of ${g.name}`} head={["Person", "Level",
+            <Table label={`Progress of ${g.name}`} head={["Person", "Level", ...(ranged ? ["Range"] : []),
               ...g.campaigns.map((c) => (
                 <Fragment key={`campaign-${c.id}`}>
                   <Link className="text-ink hover:underline" to={`/teach/assignments/${c.id}`}>{c.title}<span className="sr-only">: open the Campaign</span></Link>
@@ -239,6 +241,7 @@ export function ClassPage() {
                 <tr key={m.id}>
                   <td className="sm:min-w-52"><Who email={m.email} avatar={m.avatar} /></td>
                   <Cell label="Level" className="whitespace-nowrap">{levelOf(m.xp)} <span className="text-muted">· {m.xp} XP</span></Cell>
+                  {ranged && (m.ranges.length ? <Cell label="Range" className="sm:min-w-44"><RangeLinks ranges={m.ranges} of={m.email} at={`/teach/classes/${id}`} /></Cell> : <NoCell />)}
                   {g.campaigns.map((c) => {
                     const p = m.campaigns.find((x) => x.id === c.id)
                     if (!p) return <NoCell key={`campaign-${c.id}`} />

@@ -5,7 +5,6 @@ import { Link, useLocation, useSearchParams, useParams, useNavigate } from "reac
 import { api, ApiError } from "@/api/client"
 import type { AssignedPerson, Assignment, AssignmentRequest, Blueprint, Class, Course, Person } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
-import { timeLeft } from "@/lib/countdown"
 import { courseHref, examState } from "@/lib/course"
 import { day, isoDay, kindOf, windowText } from "@/lib/format"
 import { campaignNext, evidenceOf, peopleWord } from "@/lib/home"
@@ -13,11 +12,11 @@ import { levelOf } from "@/lib/level"
 import { Cell, FilterLine, found, Listing, NoCell, Table } from "@/shared/Listing"
 import { NewerRelease } from "@/shared/MoveRelease"
 import { Who } from "@/shared/PeopleTable"
-import { StateBadge } from "@/shared/RangeState"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
+import { RangeLinks } from "./RangeLinks"
 
 export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and Classes. A Range Unit or Range design gives each person their own Range when they press Launch."
 
@@ -255,15 +254,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                 )}
                 {hasRange && (p.ranges.length === 0 ? <NoCell /> : (
                   <Cell label="Range">
-                    <ul className="grid gap-1">
-                      {p.ranges.map((r) => (
-                        <li key={r.id} className="flex flex-wrap items-center gap-1.5">
-                          <StateBadge state={r.state} />
-                          {r.unit && course && <span className="text-muted">{a.units.find((u) => u.key === r.unit)?.title ?? r.unit}</span>}
-                          {r.endsAt && <span className="text-muted">{timeLeft(Date.parse(r.endsAt) - Date.now())} left</span>}
-                        </li>
-                      ))}
-                    </ul>
+                    <RangeLinks ranges={p.ranges} of={p.email} at={`/teach/assignments/${a.id}`} titled={course} />
                   </Cell>
                 ))}
                 {p.pastDue || a.dueOn ? <Cell label="Due">{p.pastDue ? <Badge tone="bad">Past due</Badge> : day(a.dueOn)}</Cell> : <NoCell />}
@@ -448,6 +439,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
   // Each member as their Home shows them: how many Courses count, the one they are at, and what comes next.
   const rows = a.people.map((p) => ({ p, c: p.campaign, next: p.campaign ? campaignNext(p.campaign, a) : undefined }))
   const shown = rows.filter(({ p, next }) => found(search, [p.email, next?.label, next?.at?.title, p.pastDue ? "past due" : ""]))
+  const ranged = a.people.some((p) => p.ranges.length > 0)
   const count = (label: string) => rows.filter((r) => r.next?.label === label).length
   return (
     <>
@@ -498,7 +490,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
           {!locked && (a.classes.length ? "Whoever joins it gets the Campaign at once." : "To assign these Courses to another Class, remove this Campaign and make a new one.")}
         </EmptyState>
       ) : shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
-        <Table label={`People on ${a.title}`} head={["Person", "Courses done", "Next", "Due"]}>
+        <Table label={`People on ${a.title}`} head={["Person", "Courses done", "Next", ...(ranged ? ["Range"] : []), "Due"]}>
           {shown.map(({ p, c, next }) => {
             const n = c?.steps.length ?? steps.length
             const at = next?.at?.slug ? next.at : undefined
@@ -522,6 +514,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
                     </span>
                   </Cell>
                 ) : <NoCell />}
+                {ranged && (p.ranges.length ? <Cell label="Range"><RangeLinks ranges={p.ranges} of={p.email} at={`/teach/assignments/${a.id}`} /></Cell> : <NoCell />)}
                 {p.pastDue || a.dueOn ? <Cell label="Due">{p.pastDue ? <Badge tone="bad">Past due</Badge> : day(a.dueOn)}</Cell> : <NoCell />}
               </tr>
             )

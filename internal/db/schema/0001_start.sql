@@ -385,6 +385,7 @@ CREATE TABLE ranges (
     number integer,
     created boolean NOT NULL DEFAULT false,
     state text NOT NULL DEFAULT 'launching',
+    state_since timestamptz NOT NULL DEFAULT (now()), -- to show, never to compare: the database's clock
     error text NOT NULL DEFAULT '',
     destroy_sent_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT (now()),
