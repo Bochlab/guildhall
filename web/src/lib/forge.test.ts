@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fileOf, reviewOrder, stepOf, textOf, unitsOf } from "./forge"
+import { fileOf, reviewOrder, stepOf, textOf, unitsOf, withEndings } from "./forge"
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer
 
@@ -34,7 +34,16 @@ describe("reviewOrder", () => {
 describe("a file saved from the page", () => {
   it("keeps its characters, byte order mark and line ends", () => {
     expect(textOf(bytes(fileOf("caf\u00e9\n")))).toBe("caf\u00e9\n")
-    expect(textOf(bytes(fileOf("\ufeffa\nb\n", "\ufeffa\r\n")))).toBe("\ufeffa\r\nb\r\n")
+    expect(textOf(bytes(fileOf(withEndings("\ufeffa\nb\n", "\ufeffa\r\n"))))).toBe("\ufeffa\r\nb\r\n")
+  })
+  it("keeps mixed line endings across edits, inserted lines and removals", () => {
+    const was = "a: 1\r\nb: 2\nc: 3\r\nd: 4"
+    expect(withEndings("a: 3\nb: 2\nc: 3\nd: 4", was)).toBe("a: 3\r\nb: 2\nc: 3\r\nd: 4")
+    const extra = withEndings("a: 1\nb: 2\n# note\nc: 3\nd: 4", was)
+    expect(extra).toBe("a: 1\r\nb: 2\n# note\nc: 3\r\nd: 4")
+    expect(withEndings("a: 1\nb: 2\nc: 3\nd: 4", extra)).toBe(was)
+    expect(withEndings("b: 2\nc: 3\nd: 4", was)).toBe("b: 2\nc: 3\r\nd: 4")
+    expect(withEndings("a: 1\nb: 2\nc: 3\nd: 4\n", was)).toBe(was + "\r\n")
   })
   it("is not text with a zero byte or broken UTF-8", () => {
     expect(textOf(new Uint8Array([97, 0]).buffer)).toBeUndefined()

@@ -77,7 +77,7 @@ test("every file of starter/ comes back as it was, and a picture is never text",
   expect(files.length).toBeGreaterThan(20)
   for (const f of files) {
     if (f.endsWith(".png")) expect(text(f), f).toBeUndefined()
-    else expect(fileOf(text(f)!, text(f)), f).toBe(base64(f))
+    else expect(fileOf(text(f)!), f).toBe(base64(f))
   }
 })
 

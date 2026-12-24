@@ -60,12 +60,32 @@ export function textOf(b: ArrayBuffer): string | undefined {
   }
 }
 
-/** Text as the API takes a file: UTF-8 in base64. A textarea turns every line end into \n, so a file that had \r\n
- * gets it back. */
-export function fileOf(text: string, was = ""): string {
-  const lines = was.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text
+/** The field uses LF. Keep the actual line endings in the draft, including after a tab reload.
+ * When a block grows or shrinks, match the unchanged lines at both ends before copying endings
+ * inside the edit. Extra lines take the nearest preceding ending, or the first one in the file. */
+export function withEndings(text: string, before: string) {
+  if (!before.includes("\r\n")) return text
+  const old = before.split("\n")
+  const next = text.split("\n")
+  const cr = (i: number) => old[i].endsWith("\r")
+  if (old.length === next.length) return next.map((line, i) => cr(i) ? line + "\r" : line).join("\n")
+
+  let start = 0, end = old.length - 1, to = next.length - 1
+  const same = (i: number, j: number) => old[i] === next[j] || old[i] === next[j] + "\r"
+  while (start < end && start < to && same(start, start)) start++
+  while (end > start && to > start && same(end - 1, to - 1)) {
+    next[--to] = old[--end]
+  }
+  for (let i = 0; i < to; i++) {
+    if (cr(Math.min(i, Math.max(0, end - 1)))) next[i] += "\r"
+  }
+  return next.join("\n")
+}
+
+/** Text as the API takes a file: UTF-8 in base64. */
+export function fileOf(text: string) {
   let s = ""
-  for (const b of new TextEncoder().encode(lines)) s += String.fromCharCode(b)
+  for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b)
   return btoa(s)
 }
 

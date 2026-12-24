@@ -676,6 +676,34 @@ test("YAML highlighting follows the field and saves the original spelling and li
   await expect(layer).toHaveCount(0)
 })
 
+test("a YAML edit keeps mixed line endings through a draft reload and a second save", async () => {
+  const c = await course("mixed")
+  const path = "courses/mixed/notes.yml"
+  const original = "# Résumé\r\nname: '001'\nactive: true\r\n# end\n"
+  await put(c.id, 1, path, original)
+  await dana.goto(c.at)
+  await outline(dana).getByRole("button", { name: "Files" }).click()
+  await dana.getByRole("button", { name: path }).click()
+  const field = dana.getByRole("textbox", { name: path })
+  const changed = original.replace("001", "002")
+  await expect(field).toHaveValue(original.replaceAll("\r\n", "\n"))
+  await field.fill(changed.replaceAll("\r\n", "\n"))
+  await dana.reload()
+  await expect(field).toHaveValue(changed.replaceAll("\r\n", "\n"))
+  await expect(dana.locator(".yaml-layer .hljs-comment").first()).toHaveText("# Résumé")
+  await shots(dana, "forge-mixed-draft")
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, path)).toBe(changed)
+  const again = changed.replace("true", "false")
+  await field.fill(again.replaceAll("\r\n", "\n"))
+  await button(dana, "Save").click()
+  await saved(dana, 4)
+  await dana.reload()
+  await expect(field).toHaveValue(again.replaceAll("\r\n", "\n"))
+  expect(await read(c.id, 4, path)).toBe(again)
+})
+
 test("a linked project can be read and not changed", async () => {
   test.setTimeout(240_000)
   const c = await course("linked")
