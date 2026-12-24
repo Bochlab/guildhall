@@ -33,7 +33,7 @@ sudo ./install.sh https://guildhall.example.com:8080
 sudo /usr/local/bin/guildhall setup-token
 ```
 
-The address is the one people will open; without it, it is this machine's first IP address. `install.sh` itself needs no network, so you can carry the archive to a machine without one.
+The address is the one people will open; without it, it is this machine's first IPv4 address. `install.sh` itself needs no network, so you can carry the archive to a machine without one.
 
 Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. In the empty Forge, choose **Add starter content** and preview **File permissions** without Ludus, or [import your own content](authoring.md#the-files). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 

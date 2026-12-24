@@ -308,11 +308,11 @@ func (g guest) stage(archive string) {
 	g.do("cd " + staged + " && sha256sum guildhall_linux_amd64.tar.gz >checksums.txt")
 }
 
-// install is a first install, by the updater of the archive itself.
-func (g guest) install(archive string) {
+// install is a first install, by the updater of the archive itself. Without a URL it takes the guest's address.
+func (g guest) install(archive, url string) {
 	g.t.Helper()
 	g.stage(archive)
-	g.do("cd " + staged + " && tar -xOzf guildhall_linux_amd64.tar.gz --wildcards '*/update.sh' >update.sh && URL=https://guildhall.example.com:8080 bash ./update.sh " + staged)
+	g.do("cd " + staged + " && tar -xOzf guildhall_linux_amd64.tar.gz --wildcards '*/update.sh' >update.sh && URL='" + url + "' bash ./update.sh " + staged)
 }
 
 const call = `curl -fsSk --resolve guildhall.example.com:8080:127.0.0.1 -H 'Content-Type: application/json' https://guildhall.example.com:8080`
@@ -367,7 +367,12 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	next := repack(t, first, "cp "+program+" guildhall")
 
 	g := newGuest(t)
-	g.install(first)
+	// Without an address to give people, nothing is set up that a second try would stumble over.
+	g.stage(first)
+	g.do("printf '#!/bin/sh\\necho fd00::1\\n' >/usr/local/sbin/hostname && chmod 0755 /usr/local/sbin/hostname")
+	g.refused("cd "+staged+" && tar -xOzf guildhall_linux_amd64.tar.gz --wildcards '*/update.sh' >update.sh && bash ./update.sh "+staged, "this machine has no IPv4 address")
+	g.do("rm /usr/local/sbin/hostname")
+	g.install(first, "https://guildhall.example.com:8080")
 	if v := g.version(); v != madeRelease {
 		t.Fatalf("installed %s", v)
 	}
@@ -446,7 +451,11 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	run(t, "podman", "cp", g.name+":"+g.do("ls -td /root/guildhall-backup.* | head -1"), filepath.Join(moved, "backup"))
 	g.do("systemctl stop guildhall")
 	h := newGuest(t)
-	h.install(next)
+	h.do("printf '#!/bin/sh\\necho fd00::1 192.0.2.5 192.0.2.6\\n' >/usr/local/sbin/hostname && chmod 0755 /usr/local/sbin/hostname")
+	h.install(next, "")
+	if url := h.do("grep ^GUILDHALL_URL= /etc/guildhall/guildhall.env"); url != "GUILDHALL_URL=https://192.0.2.5:8080" {
+		t.Errorf("without a URL it took %s", url)
+	}
 	run(t, "podman", "cp", filepath.Join(moved, "backup"), h.name+":/root/backup")
 	if h.logsIn() {
 		t.Fatal("a new install knows the Admin")

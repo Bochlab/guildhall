@@ -45,11 +45,11 @@ The address comes from DHCP and is in Guildhall's settings, so give the containe
 - `URL=https://guildhall.example.com:8080` for a name
 - `STORAGE=local-zfs` for where the disk goes
 
-The script downloads the Debian 13 template from Proxmox if the host has none.
+The script downloads the Debian 13 template from Proxmox if the host has none. If it stops before Guildhall is ready, also by Ctrl-C, it names the container it made and the command that deletes it. Delete it and start again: only a container with Guildhall in it can be upgraded.
 
 ## Back up, upgrade, remove
 
-Back up the container with Proxmox, or Guildhall alone as [on Linux](install-linux.md#back-up-restore-upgrade-remove), inside `pct enter 105`.
+Back up the container with Proxmox, or Guildhall alone as [on Linux](install-linux.md#back-up-restore-upgrade-remove), inside `pct enter 105`. A container that Proxmox restores keeps the address in its settings, so give it the old one's IP address and never run both.
 
 To upgrade from the host, use the same three files from the new build, check them as above and name the running container. This also installs the guest command on a container that lacks it. Replace `105` with the ID of your dedicated Guildhall container. Omitting the ID creates a new container.
 
@@ -76,7 +76,7 @@ Before a change, the updater saves a Guildhall backup and a copy of `/etc/guildh
 
 ### Recovery and development builds
 
-A failed first install can leave a partially configured guest. Read the service log. If the guest has never held work, correct the installation problem and create a fresh guest. Check the ID and the contents before removing anything. Keep a guest with existing data for recovery.
+A failed first install leaves its container for you to look at. Read the service log, correct the problem and create a fresh one. Check the ID and the contents before removing anything. Keep a guest with existing data for recovery.
 
 For development builds that change the initial database schema, use a fresh installation with fake Ludus. Readiness alone cannot detect an incompatible change within the same schema version.
 
