@@ -58,6 +58,8 @@ Then run the check again. The live suite itself trusts the certificate it finds,
 
 ## The conformance suites
 
+The parent creates the server log before starting the background shell. Otherwise the first read of the listening address can fail before the shell opens its output.
+
 `scripts/test.sh adl-all` runs three suites against Guildhall on SQLite, and `adl-postgres` on Postgres. `test/adl/` has their images, adapters and pins.
 
 | Suite | Pin | Result |
