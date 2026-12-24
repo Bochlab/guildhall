@@ -35,7 +35,7 @@ export function useOpened() {
 }
 
 /** The entry the person is at. It outlives a frame, as each site has its own. */
-let here: { key: string; path: string } | undefined
+let here: { key: string; path: string; idx?: number } | undefined
 
 /** Follows a link up to the page the person came from as Back does, so that they find it as they left it. */
 export function useReturn() {
@@ -43,8 +43,13 @@ export function useReturn() {
   const how = useNavigationType()
   const navigate = useNavigate()
   useEffect(() => {
-    if (here && here.key !== key && how !== "POP") kept.set(`${key} from`, how === "PUSH" ? here.path : kept.get(`${here.key} from`))
-    here = { key, path: pathname + search }
+    const idx: number | undefined = window.history.state?.idx // React Router's count, which an entry of a # link lacks
+    if (here && here.key !== key && how !== "POP") {
+      // A page left while it still loaded is an entry never shown here: Back would lead to it.
+      const next = idx === undefined || here.idx === undefined || idx === here.idx + 1
+      kept.set(`${key} from`, how === "REPLACE" ? kept.get(`${here.key} from`) : next ? here.path : undefined)
+    }
+    here = { key, path: pathname + search, idx }
   }, [key, pathname, search, how])
   return (e: MouseEvent, to: string) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || kept.get(`${key} from`) !== to) return

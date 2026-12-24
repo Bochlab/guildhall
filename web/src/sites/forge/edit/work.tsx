@@ -256,7 +256,8 @@ export function ClashWindow({ w }: { w: Work }) {
   const who = whose(by, w.me), name = nameIn(w.d, c.path)
   // A change of the line ends alone would show every line red and green with the same text.
   const kinds = (s: string) => [...new Set(s.match(/\r?\n/g))].sort().join()
-  const ends = typeof c.theirs === "string" && typeof mine === "string" && kinds(c.theirs) !== kinds(mine)
+  const both = [c.theirs, mine].map((s) => (typeof s === "string" ? kinds(s) : ""))
+  const ends = both.every(Boolean) && both[0] !== both[1] // a single line has no end to differ
   const side = (raw: string | null | undefined) => {
     const text = fieldText(raw)
     return text === null ? undefined : { text: text ?? "", size: (text ?? "").length, sha256: c.sha, hidden: text === undefined ? "not text, or too large to show" : "" }
