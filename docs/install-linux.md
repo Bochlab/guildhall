@@ -31,12 +31,12 @@ sudo /usr/local/bin/guildhall setup-token
 
 The address is the one people will open; without it, it is this machine's first IP address. `install.sh` itself needs no network, so you can carry the archive to a machine without one.
 
-Open the address, enter the token, and choose the first Admin's email and password. The page then asks for [the Ludus URL and key](ludus.md). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Open the Forge and choose **Add starter content** to get two Range designs and a first Course as [drafts to publish](authoring.md#the-path). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 | What | Where |
 |---|---|
 | Settings, all of them in [`.env.example`](../.env.example) | `/etc/guildhall/guildhall.env`; then `systemctl restart guildhall` |
-| Certificate: `install.sh` makes one, which browsers warn about once | replace `cert.pem` and `key.pem` in `/etc/guildhall` (readable by the group `guildhall`), then restart |
+| Certificate: `install.sh` makes one, which browsers warn about once | replace `cert.pem` and `key.pem` in `/etc/guildhall` (readable by the group `guildhall`). Guildhall uses the new pair within a minute |
 | Data: the SQLite file and Guildhall's keys | `/var/lib/guildhall` |
 | Log | `journalctl -u guildhall` |
 

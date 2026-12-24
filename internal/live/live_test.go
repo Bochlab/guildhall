@@ -1,28 +1,28 @@
 // Package live_test is the live suite: it runs the Compose stack against a real
 // Ludus 2.3.11 with throwaway test Ranges. It never runs in CI. Run it with the
 // Guildhall Ludus admin user's key, against a Ludus no other Guildhall uses, as one
-// WireGuard identity serves one Guildhall (docs/ludus.md):
+// WireGuard identity serves one Guildhall. Set the connection and certificate as in docs/dev/testing.md.
 //
-//	GUILDHALL_LIVE=1 LUDUS_URL=... LUDUS_API_KEY=... scripts/test.sh run go test -count=1 ./internal/live -v -timeout 90m
+//	GUILDHALL_LIVE=1 scripts/test.sh run go test -count=1 ./internal/live -v -timeout 90m
 //
 // TestContentFolderLive needs only Debian 13; TestCoursesLive needs Kali and
 // Windows Server 2022.
+// TestLiveEnvironment only reads, and has an opt-in of its own.
 package live_test
 
 import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,7 +42,7 @@ import (
 
 const project = "guildhall-live"
 
-// client pins the certificate Ludus presents now.
+// client uses the same trust settings as the read-only check.
 func client(t *testing.T) *ludus.Client {
 	lc, err := connect()
 	if err != nil {
@@ -52,24 +52,36 @@ func client(t *testing.T) *ludus.Client {
 }
 
 func connect() (*ludus.Client, error) {
-	u, err := url.Parse(os.Getenv("LUDUS_URL"))
-	if err != nil || os.Getenv("LUDUS_API_KEY") == "" {
-		return nil, errors.New("set LUDUS_URL and LUDUS_API_KEY to the Guildhall Ludus admin user's")
-	}
-	fp, err := fingerprint(u.Host)
-	if err != nil {
-		return nil, err
-	}
-	return ludus.New(context.Background(), ludus.Config{URL: u.String(), APIKey: os.Getenv("LUDUS_API_KEY"), Fingerprint: fp}, nil, nil)
+	return liveClient(context.Background(), os.Getenv)
 }
 
-func fingerprint(host string) (string, error) {
-	conn, err := tls.Dial("tcp", host, &tls.Config{InsecureSkipVerify: true})
-	if err != nil {
-		return "", err
+func liveClient(ctx context.Context, getenv func(string) string) (*ludus.Client, error) {
+	cfg := ludus.Config{URL: getenv("LUDUS_URL"), APIKey: getenv("LUDUS_API_KEY"),
+		CAFile: getenv("LUDUS_CA_FILE"), Fingerprint: getenv("LUDUS_TLS_FINGERPRINT")}
+	var missing []string
+	if cfg.URL == "" {
+		missing = append(missing, "LUDUS_URL")
 	}
-	defer conn.Close()
-	return ludus.Fingerprint(conn.ConnectionState().PeerCertificates[0]), nil
+	if cfg.APIKey == "" {
+		missing = append(missing, "LUDUS_API_KEY")
+	}
+	if cfg.CAFile == "" && cfg.Fingerprint == "" {
+		missing = append(missing, "LUDUS_TLS_FINGERPRINT or LUDUS_CA_FILE")
+	}
+	switch {
+	case len(missing) > 0:
+		return nil, fmt.Errorf("not set: %s", strings.Join(missing, ", "))
+	case strings.ContainsAny(cfg.APIKey, " \t\r\n"):
+		return nil, errors.New("LUDUS_API_KEY must be one line without spaces")
+	}
+	lc, err := ludus.New(ctx, cfg, nil, nil)
+	var file *fs.PathError
+	if errors.As(err, &file) {
+		return nil, fmt.Errorf("LUDUS_CA_FILE cannot be read: %w", file.Err)
+	} else if err != nil {
+		return nil, err
+	}
+	return lc, nil
 }
 
 func call(lc *ludus.Client, method, path string, in, out any) error {
@@ -83,12 +95,8 @@ func call(lc *ludus.Client, method, path string, in, out any) error {
 	return lc.Do(ctx, method, path, "application/json", body, out)
 }
 
-// stackEnv is the live stack's settings, besides the Ludus URL and key. The certificate counts as confirmed.
-func stackEnv() []string {
-	u, _ := url.Parse(os.Getenv("LUDUS_URL"))
-	fp, _ := fingerprint(u.Host)
-	return []string{"GUILDHALL_URL=" + base, "LUDUS_TLS_FINGERPRINT=" + fp}
-}
+// Keep the caller's certificate settings, even when the server has changed since the check.
+func stackEnv() []string { return []string{"GUILDHALL_URL=" + base} }
 
 // login sets up the first Admin from the setup token in Guildhall's setup file and returns its session cookie.
 func login(t *testing.T) string {
@@ -221,6 +229,22 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 		}
 		if name == "guildhall" {
 			s["image"], s["pull_policy"] = image, "never"
+			// Compose omits the disabled profile but keeps its optional dependency.
+			if services["postgres"] == nil {
+				deps, _ := s["depends_on"].(map[string]any)
+				delete(deps, "postgres")
+			}
+			// A CA path on the workstation is not a path in the container.
+			settings := s["environment"].(map[string]any)
+			if ca, _ := settings["LUDUS_CA_FILE"].(string); ca != "" {
+				if !filepath.IsAbs(ca) {
+					t.Fatal("LUDUS_CA_FILE must be an absolute path")
+				}
+				const target = "/ludus-ca.pem"
+				settings["LUDUS_CA_FILE"] = target
+				volumes, _ := s["volumes"].([]any)
+				s["volumes"] = append(volumes, map[string]any{"type": "bind", "source": ca, "target": target, "read_only": true})
+			}
 		}
 	}
 	networks, _ := stack["networks"].(map[string]any)

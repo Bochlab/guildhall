@@ -1,4 +1,7 @@
 # Sourced by the suites that run against TestADLServer, with $tmp and $image set.
+# The parent may look for the URL before the background shell opens its output.
+: >"$tmp/server.log"
+
 if [ "$(uname)" != Darwin ]; then
   adl_server() { go test -tags adl -count=1 -timeout 30m -v -run '^TestADLServer$' ./internal/server; }
   adl_post() { curl -sSf -X POST "$1"; }

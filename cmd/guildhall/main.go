@@ -24,6 +24,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/backup"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/certs"
 	"github.com/Bochlab/guildhall/internal/check"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/grader"
@@ -59,7 +60,9 @@ func main() {
 	}
 	if len(os.Args) == 1 {
 		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-		if err := run(log); err != nil {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := run(ctx, log, certs.Every); err != nil {
 			log.Error("Guildhall stopped", "err", err)
 			os.Exit(1)
 		}
@@ -90,9 +93,7 @@ func main() {
 	os.Exit(code)
 }
 
-func run(log *slog.Logger) error {
-	sctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+func run(sctx context.Context, log *slog.Logger, certEvery time.Duration) error {
 	ctx, stop := context.WithCancelCause(sctx)
 	defer stop(nil)
 
@@ -186,9 +187,20 @@ func run(log *slog.Logger) error {
 	if !fenced { // a clone sends nothing anywhere
 		go records.Run(ctx, 5*time.Second)
 	}
+	cert, certKey := os.Getenv("GUILDHALL_TLS_CERT"), os.Getenv("GUILDHALL_TLS_KEY")
+	if (cert == "") != (certKey == "") {
+		return errors.New("set both GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY, or neither")
+	}
+	var pair *certs.Pair // nil: a proxy does HTTPS, or nobody
+	if cert != "" {
+		if pair, err = certs.Open(cert, certKey); err != nil {
+			return err
+		}
+		go pair.Watch(ctx, certEvery, log)
+	}
 	var delivery http.Handler
 	h, err := server.New(id, lc, cat, rg, log, os.Getenv("GUILDHALL_URL"), web.UI, server.WithPlayback(playback),
-		server.WithAudit(audits), server.WithDelivery(&delivery), server.WithLRS(records), server.WithLMS(launches))
+		server.WithAudit(audits), server.WithDelivery(&delivery), server.WithLRS(records), server.WithLMS(launches), server.WithCertificate(pair))
 	if err != nil {
 		return err
 	}
@@ -201,23 +213,22 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	cert, certKey := os.Getenv("GUILDHALL_TLS_CERT"), os.Getenv("GUILDHALL_TLS_KEY")
-	if (cert == "") != (certKey == "") {
-		return errors.New("set both GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY, or neither")
-	}
 
 	if hst := playback.Hosting; !hst.Ready() {
 		log.Error("publisher delivery is blocked", "reason", hst.Reason())
 	} else {
 		// A listener of its own, with Guildhall's certificate: another port is another origin to a browser.
 		ds := server.HTTPServer(envOr("GUILDHALL_DELIVERY_LISTEN", ":"+hosting.Port), delivery, server.Stall)
+		if pair != nil {
+			ds.TLSConfig = pair.TLS()
+		}
 		go func() {
 			<-ctx.Done()
 			ds.Close()
 		}()
 		go func() {
 			log.Info("publisher delivery listening", "addr", ds.Addr, "origin", hst.Origin())
-			if err := hst.Serve(ds, cert, certKey); !errors.Is(err, http.ErrServerClosed) {
+			if err := hst.Serve(ds); !errors.Is(err, http.ErrServerClosed) {
 				log.Error("publisher delivery stopped", "err", err)
 			}
 		}()
@@ -230,10 +241,10 @@ func run(log *slog.Logger) error {
 		defer cancel()
 		srv.Shutdown(shut)
 	}()
-	log.Info("Guildhall listening", "version", version, "addr", srv.Addr, "tls", cert != "")
-	if cert != "" {
-		// shortcut: the certificate is read once at start, so a renewed one needs a restart.
-		err = srv.ListenAndServeTLS(cert, certKey)
+	log.Info("Guildhall listening", "version", version, "addr", srv.Addr, "tls", pair != nil)
+	if pair != nil {
+		srv.TLSConfig = pair.TLS()
+		err = srv.ListenAndServeTLS("", "")
 	} else {
 		err = srv.ListenAndServe()
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bochlab/guildhall"
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -237,6 +239,35 @@ func (s *Server) importArchive(w http.ResponseWriter, r *http.Request, p identit
 		return
 	}
 	out, err := s.cat.Import(r.Context(), p, files, "Uploaded an archive", left, base, byKey(r))
+	if s.forgeErr(w, r, p, err) {
+		s.auditImport(r, p, out)
+		reply(w, http.StatusOK, out)
+	}
+}
+
+// addStarter saves the starter content the program holds as drafts. It never goes on top of what is here: the same files
+// make no new revision, and others under one of its names refuse all of it.
+func (s *Server) addStarter(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	files := source.Files{}
+	err := fs.WalkDir(guildhall.Starter, "starter", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files[strings.TrimPrefix(path, "starter/")], err = guildhall.Starter.ReadFile(path)
+		}
+		return err
+	})
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	out, err := s.cat.Import(r.Context(), p, files, "Added the starter content", nil, map[string]int32{}, byKey(r))
+	if moved := new(catalog.MovedError); errors.As(err, &moved) {
+		var names []string
+		for _, m := range moved.Over {
+			names = append(names, m.Project)
+		}
+		fail(w, http.StatusConflict, "Nothing was added: the Forge has other files already in "+strings.Join(names, ", "))
+		return
+	}
 	if s.forgeErr(w, r, p, err) {
 		s.auditImport(r, p, out)
 		reply(w, http.StatusOK, out)

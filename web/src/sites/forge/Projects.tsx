@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Download, GitBranch, Link2, Plus, Search, Unlink, Upload } from "lucide-react"
 import { useRef, useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
 import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, ProjectCreate, Source, SourceLink } from "@/api/types"
 import { Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
@@ -11,18 +11,11 @@ import { minute } from "@/lib/format"
 import { FormField } from "@/shared/Form"
 import { ShowMore } from "@/shared/Listing"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
-import { ProjectRows } from "./Rows"
+import { useForgeAct } from "./act"
+import { Brought, ProjectRows } from "./Rows"
+import { Starter } from "./Starter"
 
 export const FORGE_LINE = "Where Courses and Range designs are made: draft, check, test on a real Range, review, publish."
-
-// What two revisions hold never changes, so these reads are never made twice.
-const FIXED = ["forge-file", "forge-compare"]
-
-/** Something done in the Forge: whatever came of it, every page that shows its outcome reads again. */
-export function useForgeAct<V, T>(run: (v: V) => Promise<T>, onSuccess?: (t: T, v: V) => void) {
-  const qc = useQueryClient()
-  return useMutation({ mutationFn: run, onSuccess, onSettled: () => qc.invalidateQueries({ predicate: (q) => !FIXED.includes(String(q.queryKey[0])) }) })
-}
 
 const PAGE = 50
 
@@ -73,6 +66,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
         </ConfirmWindow>
       )}
       <div role="status">{brought && <Brought {...brought} />}</div>
+      {d && <Starter empty={d.projects.length === 0} />}
       {d && all.length === 0 && (
         <EmptyState art="/art/empty-blueprints.png" title={kind === "design" ? "No Range designs yet" : "No projects yet"}
           action={<Button asChild variant="normal" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>}>
@@ -108,21 +102,6 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
       {making === "project" && <NewProject kind={kind} busy={create.isPending} error={create.error} onCreate={create.mutate} onCancel={() => { setMaking(null); if (params.has("new")) setParams({}, { replace: true }) }} />}
       {making === "link" && <LinkRepository onDone={(url, list) => { setMaking(null); setBrought({ from: url, list }) }} onCancel={() => setMaking(null)} />}
     </>
-  )
-}
-
-/** What an archive or a repository brought. */
-function Brought({ from, list }: { from: string; list: Imported[] }) {
-  const changed = list.filter((i) => i.new)
-  return (
-    <Note tone={changed.length ? "ok" : "info"} className="mb-4">
-      <p className="[overflow-wrap:anywhere]">{changed.length ? `${from} brought a new revision to ${plural(changed.length, "project")}.` : `${from} holds nothing new.`}</p>
-      {changed.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-          {changed.map((i) => <li key={i.projectId}><Link to={projectPath(i.projectId)} className="font-semibold underline">{i.slug}</Link> <span className="text-muted">{KIND[i.kind]}, revision {i.revision}</span></li>)}
-        </ul>
-      )}
-    </Note>
   )
 }
 

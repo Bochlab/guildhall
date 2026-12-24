@@ -166,15 +166,17 @@ test("staff see their own Ludus key once", async () => {
 })
 
 test("Health counts what needs attention, and a failed read shows neither success nor actions", async () => {
-  type Row = { name: string; state: string; action?: string; counts?: { name: string; value: number }[] }
+  type Row = { name: string; state: string; value?: string; detail?: string; action?: string; counts?: { name: string; value: number }[] }
   const real = (await (await page.request.get("/api/health")).json()) as { checkedAt: string; services: Row[]; work: Row[] }
   const ok = { ...real, services: real.services.map((s) => ({ ...s, state: "ok" })), work: real.work.map((w) => ({ ...w, state: "ok", action: "" })) }
+  ok.services.push({ name: "HTTPS certificate", state: "ok", value: "until 2035-12-26T00:05:00Z", detail: "Both ports use a certificate that expires at 2035-12-26T00:05:00Z." })
   const oneService = { ...ok, services: ok.services.map((s) => (s.name === "Tunnel into Ranges" ? { ...s, state: "down", value: "down", detail: "The tunnel is down.", recovery: "Fix it." } : s)) }
   const both = { ...oneService, work: ok.work.map((w) => (w.name === "Grading" ? { ...w, state: "degraded", action: "grades", counts: [{ name: "waiting", value: 0 }, { name: "failed", value: 3 }] } : w)) }
   let answer: object | null = ok
   await page.route("**/api/health", (r) => (answer ? r.fulfill({ json: answer }) : r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "The health check did not answer in time; try again in a moment" }) })))
   await nav(page, "Admin", /^Health/)
   await expect(page.getByText("of the 5.0 GB it may")).toBeVisible()
+  await expect(page.getByText(/^until (25|26) Dec( 2035)? \d{2}:\d{2}$/)).toBeVisible()
   const status = page.getByRole("status").first()
   await expect(status).toContainText("Every service Guildhall uses answers")
 

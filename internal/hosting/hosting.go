@@ -60,13 +60,13 @@ func trimPort(scheme, host string) string {
 	return strings.TrimSuffix(strings.ToLower(host), map[string]string{"https": ":443", "http": ":80"}[scheme])
 }
 
-// Serve serves the site with srv until srv closes, over HTTPS with the certificate and key when they are given. A
+// Serve serves the site with srv until srv closes, over HTTPS when srv has a TLSConfig, which then holds the certificate. A
 // listener that fails otherwise, such as on a port already taken, blocks the site from then on, so Service health
 // shows it.
-func (h *Hosting) Serve(srv *http.Server, cert, key string) error {
+func (h *Hosting) Serve(srv *http.Server) error {
 	var err error
-	if cert != "" {
-		err = srv.ListenAndServeTLS(cert, key)
+	if srv.TLSConfig != nil {
+		err = srv.ListenAndServeTLS("", "")
 	} else {
 		err = srv.ListenAndServe()
 	}

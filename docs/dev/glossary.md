@@ -170,7 +170,7 @@ The part of Guildhall where Authors make, test and publish content.
 _Avoid_: editor (for the whole)
 
 **Project**:
-One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. It is made there, uploaded, or linked to a Git repository.
+One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. An Author can make it there, add it from the starter content, upload it or link it to a Git repository.
 _Avoid_: Repository, folder, workspace
 
 **Revision**:

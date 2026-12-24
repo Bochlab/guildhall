@@ -61,14 +61,13 @@ git clone https://github.com/Bochlab/guildhall && cd guildhall
 docker build -t guildhall:dev . && echo GUILDHALL_IMAGE=guildhall:dev >> .env
 docker compose up -d --wait
 docker compose exec guildhall /guildhall setup-token
-tar czf starter.tar.gz -C starter .
 ```
 
 If you use the `ludus` CLI on this machine, run `unset LUDUS_URL LUDUS_API_KEY` first: Compose would hand them to Guildhall, and tie it to that server.
 
 1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
-3. In the Forge, upload `starter.tar.gz`: two Range designs and a first Course.
+3. In the Forge, press **Add starter content**: two Range designs and a first Course, as drafts to test and publish.
 
 For people on other machines, give Guildhall an address and a certificate: see [Docker](docs/install-docker.md#install).
 

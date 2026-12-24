@@ -23,7 +23,40 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 - **A fake TLS server shows httptest's certificate**: `StartTLS` adds its own when `Certificates` is empty. Wrap the listener as `internal/ludus/fakeludus` does.
 - **A wait for animations never ends**: a paused one never finishes, so keep the wait bounded.
 - **Headless Chrome never returns** from a page with an open stream when it runs with `--virtual-time-budget`, and hung copies fill the memory. Use `timeout`.
+- **The conformance suite cannot find `server.log`** when it first reads the listening address. Create the log before starting the background shell, which may open its output too late.
+- **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
+
+## Check a live test environment
+
+The normal tests use the fake Ludus. Before the live suite in `internal/live` starts a Range on a real one, this check says whether it can. It only reads: that the certificate is the trusted one, that Ludus is new enough, that the key is an admin's, and that the templates the live tests deploy are built.
+
+**Set up a workstation.** The check needs a checkout, the Go version in `go.mod` and a way to the Ludus API (TCP 8080), and no UI build. The live suite needs Docker and UDP 51820 too. Keep these in a secret manager, not in the checkout, a shell profile or a command line:
+
+| Variable | Value |
+|---|---|
+| `LUDUS_URL` | such as `https://ludus.example.internal:8080` |
+| `LUDUS_API_KEY` | the key of an [admin user made for the live tests alone](../ludus.md#make-an-admin-user-for-guildhall), on a Ludus no other Guildhall uses |
+| `LUDUS_TLS_FINGERPRINT` | the SHA-256 fingerprint, [read on the Ludus server itself](../ludus.md#enter-the-url-and-the-key) |
+| `LUDUS_CA_FILE` | in place of the fingerprint: the absolute path of a PEM file with the CA that issued the certificate. Set only one of the two |
+
+**Run it.** Let the secret manager start this command with those variables in its environment, or open a shell that has them:
+
+```sh
+GUILDHALL_LIVE_CHECK=1 scripts/test.sh go ./internal/live -v -run '^TestLiveEnvironment$'
+```
+
+Do not set `GUILDHALL_LIVE` for it: that lets the live tests change the server.
+
+**Read the result.** It worked when the output has `--- PASS: TestLiveEnvironment` and a line that starts with `ready:`. `SKIP` means that `GUILDHALL_LIVE_CHECK=1` did not arrive, and `no tests to run` that the filter is wrong: neither checked anything, though Go ends with `ok`. A failure names the variable or the template to look at, and never shows the address, the key or what the server answered.
+
+**Get the connection back.**
+
+- On a new workstation, give the command the same entries from the secret manager. There is nothing else to restore.
+- When the key is lost or refused, [make a new one](../ludus.md#replace-the-key). That ends the old one at once, so update the entry in the secret manager and whatever else uses that user.
+- When the certificate does not match, read the fingerprint again on the Ludus server itself. Never take over the one the workstation sees: that is what the check protects against.
+
+Then run the check again. The live tests use the same fingerprint or CA, including in the Compose stack. The container reads the CA through a read-only mount, so its user (65532) needs read access to that file.
 
 ## The conformance suites
 

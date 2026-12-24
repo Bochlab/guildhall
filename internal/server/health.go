@@ -12,6 +12,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/certs"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/ludus"
 	"github.com/Bochlab/guildhall/internal/ranges"
@@ -140,7 +141,7 @@ func refusal(status int) bool {
 
 func (s *Server) serviceList() []service {
 	p, engine := s.playback, s.ranges.Engine()
-	return []service{
+	list := []service{
 		{"Database", map[string]string{
 			"SQLite":   "Guildhall cannot work without its database: check that the disk with its data directory has space and can be written, and read Guildhall's log.",
 			"Postgres": "Guildhall cannot work without its database: check that the Postgres in DATABASE_URL runs and can be reached from here, and read its log.",
@@ -162,6 +163,32 @@ func (s *Server) serviceList() []service {
 			}},
 		{"Forge storage", "See the Database row.", s.forgeService},
 	}
+	if s.cert != nil {
+		list = append(list, service{"HTTPS certificate", "Put the whole renewed pair at GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY, where Guildhall's user can read both. It is used within a minute, without a restart.", s.certService})
+	}
+	return list
+}
+
+// WithCertificate gives Service health the certificate Guildhall serves HTTPS with; nil when it does not.
+func WithCertificate(p *certs.Pair) Option { return func(s *Server) { s.cert = p } }
+
+// certService is the row of Guildhall's own certificate: whether it is still valid, and whether a newer one was refused.
+func (s *Server) certService(context.Context) api.ServiceCheck {
+	from, expires, refused := s.cert.Status()
+	at := expires.UTC().Format(time.RFC3339)
+	why := ""
+	if refused != nil {
+		why = " The files on disk are refused: " + refused.Error() + "."
+	}
+	switch now := time.Now(); {
+	case now.Before(from):
+		return unwell("down", "not valid yet", "The certificate in use on both ports is not valid until "+from.UTC().Format(time.RFC3339)+"."+why)
+	case now.After(expires):
+		return unwell("down", "expired", "The certificate in use on both ports expired at "+at+"."+why)
+	case refused != nil:
+		return unwell("degraded", "renewal refused", "Both ports go on with the last good certificate, which expires at "+at+"."+why)
+	}
+	return healthy("until "+at, "Both ports use a certificate that expires at "+at+".")
 }
 
 // tunnelService is the row of the WireGuard tunnel the grader reaches Ranges through. It tells apart a tunnel that never

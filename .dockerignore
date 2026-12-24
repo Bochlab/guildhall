@@ -2,6 +2,10 @@
 *
 !go.mod
 !go.sum
+!starter.go
+!starter/ansible/
+!starter/blueprints/
+!starter/courses/
 !cmd/
 !internal/
 !scripts/notices.sh

@@ -31,6 +31,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/certs"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/fakevm"
 	"github.com/Bochlab/guildhall/internal/grader"
@@ -226,6 +227,7 @@ type app struct {
 	// publishing runs in each sweep as it writes the Ranges made outside Guildhall, holding the setting; nil is nothing.
 	publishing func()
 	hosting    *hosting.Hosting // the publisher site; newUnstartedApp sets it as Guildhall does by default
+	cert       *certs.Pair      // the certificate Guildhall serves HTTPS with; nil is none
 	secret     string           // the key file's
 	// fenced starts Guildhall as cmd/guildhall does with GUILDHALL_FENCED=true: no Ludus or OIDC call, no job.
 	fenced bool // the settings newUnstartedApp made it from, as a restart makes it again
@@ -607,7 +609,7 @@ func (a *app) start() {
 		a.t.Cleanup(a.stopCopy)
 	}
 	var delivery http.Handler
-	opts := []server.Option{server.WithPlayback(playback), server.WithAudit(audit.New(pool, a.auditKeep)), server.WithDelivery(&delivery), server.WithLRS(records), server.WithLMS(launches)}
+	opts := []server.Option{server.WithPlayback(playback), server.WithAudit(audit.New(pool, a.auditKeep)), server.WithDelivery(&delivery), server.WithLRS(records), server.WithLMS(launches), server.WithCertificate(a.cert)}
 	if a.callWait != 0 {
 		opts = append(opts, server.WithCallWait(a.callWait))
 	}

@@ -1,6 +1,8 @@
 # Guildhall starter content
 
-Ready to publish as a repository of its own. Link that repository in the Forge, or upload this folder as an archive, which needs no internet access:
+In an empty Forge, choose **Add starter content** to get these projects as drafts, even offline.
+
+To bring in your own changes, link your Git repository in the Forge or upload this folder as an archive:
 
 ```sh
 tar czf starter.tar.gz -C starter .

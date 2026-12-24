@@ -7,6 +7,7 @@ import type { Forge, Me, Project } from "@/api/types"
 import { Button, EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
 import { releaseStep } from "@/lib/forge"
 import { ProjectSection } from "./Rows"
+import { Starter } from "./Starter"
 import { isUnsaved } from "@/lib/unsaved"
 
 const AgentWindow = lazy(() => import("./Agent"))
@@ -29,6 +30,7 @@ export function Home() {
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}
+      {forge.data && <Starter empty={all.length === 0} />}
       {forge.data && (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 xl:grid-cols-2">
           <div className="grid min-w-0 gap-4.5">
