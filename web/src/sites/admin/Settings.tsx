@@ -6,7 +6,6 @@ import type { OutsideRange, Range, Settings as Limits, Status } from "@/api/type
 import { Button, Input, Note, PageHeader } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { useLive } from "@/shared/live"
-import { ThemePicker } from "@/shared/ThemePicker"
 
 type Field = { key: "rangeLimit" | "serverBudgetGB" | "maxDeploys" | "rangeLifetimeHours" | "forgeLimitGB"; on: "rangeLimitOn" | "serverBudgetOn" | "maxDeploysOn" | "rangeLifetimeOn" | "forgeLimitOn"; label: string; unit: string; hint: string }
 
@@ -63,26 +62,8 @@ export function Publishing() {
   )
 }
 
-/** How Guildhall looks to whoever chose no theme on their Profile. */
-export function Appearance() {
-  const settings = useSettings()
-  return (
-    <>
-      <PageHeader title="Settings" line={LINE} />
-      {settings.isError && <Note tone="bad" role="alert" className="mb-4">{settings.error.message}</Note>}
-      {settings.data && (
-        <section className="panel max-w-3xl" aria-labelledby="look-title">
-          <h2 id="look-title" className="section-title mb-1">Appearance</h2>
-          <p className="mb-3 text-small text-muted">The sign-in page, and everyone who chose no theme on their Profile, have this one.</p>
-          <ThemePicker install chosen={settings.data.theme ?? ""} />
-        </section>
-      )}
-    </>
-  )
-}
-
 /** The settings the limits form saves: without what has a page of its own, which a save leaves as it is. */
-const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined, theme: undefined })
+const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined })
 
 /** Whether someone who did not make a release approves it. It applies at once, on its own. */
 function SecondPerson({ s }: { s: Limits }) {

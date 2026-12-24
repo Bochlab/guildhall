@@ -9,6 +9,7 @@ import { timeLeft } from "@/lib/countdown"
 import { examState, STANDING, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
 import { byCourse, campaignAt, comingUp, completedText, hrefOf, soonestFirst } from "@/lib/home"
+import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
@@ -35,7 +36,7 @@ function Hero({ me, returning, children }: { me: Me; returning?: boolean; childr
   const lp = levelProgress(me.xp)
   return (
     <>
-      <PageHeader title={`${returning ? "Welcome back" : "Welcome"}, ${nameOf(me.email)}`} line="Pick up where you left off." />
+      <PageHeader title={`${returning ? "Welcome back" : "Welcome"}, ${nameOf(me.email)}`} line={returning ? "Pick up where you left off." : "Find a Course or see what your Instructor assigned."} />
       <section className="panel mb-6 grid items-center gap-x-6 gap-y-4 lg:grid-cols-2" aria-label="Your progress and what to do next">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar email={me.email} avatar={me.avatar} size={64} />
@@ -64,6 +65,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const finished = (a: MyAssignment) => a.status === "passed" || ["review", "passed", "failed"].includes(a.examState ?? "")
   const left = assigned.filter((a) => !finished(a))
   const next = home.continue
+  const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
   const waiting = assigned.find((a) => a.examState === "review")
   const groups = soonestFirst(byCourse(assigned), today)
   // What is behind the person is folded away; an Exam that waits for its review is not.
@@ -75,8 +77,10 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
       {assigned.length === 0 ? (
         <EmptyState small title="Nothing assigned"
-          action={<Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
-          When an Instructor assigns you a Course or a Range design, it shows up here.
+          action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
+          {firstProject
+            ? "An Instructor can assign a published Course in Teach. You can also browse Public Courses."
+            : "When an Instructor assigns you a Course or a Range design, it shows up here."}
         </EmptyState>
       ) : (
         <>
@@ -127,6 +131,15 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
                 <div className="text-small text-muted">Your passes and results are on your Courses. XP is on your Profile.</div>
               </div>
               <Button asChild className="max-sm:w-full"><Link to="/courses"><Check aria-hidden /> View your Courses</Link></Button>
+            </>
+          ) : firstProject ? (
+            <>
+              <div className="min-w-[min(100%,12rem)] flex-1">
+                <div className="slot-label">Get started</div>
+                <b className="text-body">Try a Course in the Forge</b>
+                <div className="text-small text-muted">Open a draft and choose Preview. Your progress here stays separate from learner records.</div>
+              </div>
+              <Button asChild className="max-sm:w-full"><Link to="/forge/projects">Open Projects in the Forge</Link></Button>
             </>
           ) : (
             <>

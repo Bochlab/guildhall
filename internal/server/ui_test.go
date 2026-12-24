@@ -8,8 +8,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"testing/fstest"
-
-	"github.com/Bochlab/guildhall/internal/api"
 )
 
 // The built files are sent packed, or unpacked to a client that takes no gzip; a named asset is kept for good and never
@@ -22,7 +20,7 @@ func TestBuiltFilesAreSentPackedAndKept(t *testing.T) {
 		z.Close()
 		return &fstest.MapFile{Data: b.Bytes()}
 	}
-	h := site(fstest.MapFS{"index.html.gz": pack("<p>app"), "assets/a-1.js.gz": pack("run()"), "art/b.png": {Data: []byte("png")}}, func(*http.Request) string { return "light" })
+	h := site(fstest.MapFS{"index.html.gz": pack("<p>app"), "assets/a-1.js.gz": pack("run()"), "art/b.png": {Data: []byte("png")}})
 	get := func(path, accept, tag string) *http.Response {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set("Accept-Encoding", accept)
@@ -67,17 +65,12 @@ func TestBuiltFilesAreSentPackedAndKept(t *testing.T) {
 	if res := get("/courses", "gzip", get("/", "gzip", "").Header.Get("ETag")); res.StatusCode != http.StatusNotModified {
 		t.Errorf("the page a browser already has: %d", res.StatusCode)
 	}
-	// The page comes in the theme asked for, each theme with a tag of its own, and no file of a build does.
-	tags := map[string]bool{}
-	for _, theme := range api.Themes {
-		h = site(fstest.MapFS{"index.html.gz": pack(`<html data-theme="guildhall">`)}, func(*http.Request) string { return theme })
-		res := get("/", "", "")
-		if b, _ := io.ReadAll(res.Body); string(b) != `<html data-theme="`+theme+`">` || res.Header.Get("Vary") != "Accept-Encoding, Cookie" {
-			t.Errorf("%s: %q, Vary %q", theme, b, res.Header.Get("Vary"))
-		}
-		tags[res.Header.Get("ETag")] = true
-	}
-	if len(tags) != len(api.Themes) {
-		t.Errorf("the themes' tags: %v", tags)
+	// A look chosen in an earlier build is still in some browsers' cookies: the page is the same to them.
+	old := httptest.NewRequest("GET", "/login", nil)
+	old.Header.Set("Cookie", "guildhall_theme=light")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, old)
+	if w.Body.String() != "<p>app" || w.Header().Get("ETag") != get("/", "", "").Header.Get("ETag") || w.Header().Get("Vary") != "Accept-Encoding" {
+		t.Errorf("with an old choice of a look: %q, Vary %q", w.Body, w.Header().Get("Vary"))
 	}
 }

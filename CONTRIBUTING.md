@@ -43,7 +43,7 @@ scripts/test.sh go-postgres ./internal/server                            # the s
 scripts/test.sh web theme.test                                           # the UI's unit tests
 scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"                    # browser flows, against a fake Ludus
 scripts/test.sh stack                                                    # packaged app with fake Ludus, no credentials
-scripts/test.sh full                                                     # everything, the ADL conformance suites too
+scripts/test.sh full                                                     # all six suites including ADL. Run stack separately
 ```
 
 - Each file in `web/e2e` has a server and a database of its own and runs beside the others, so it makes the state it needs and counts on no other file. `--workers=N` changes how many run at once, and `--trace retain-on-failure` keeps a trace.

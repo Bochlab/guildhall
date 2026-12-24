@@ -3,7 +3,6 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -201,14 +200,17 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if r := a.do("POST", del, nil, "Cookie", trainee); r.status != 401 {
 		t.Fatalf("delete by the disabled person: want 401, got %d", r.status)
 	}
+	// Keep the person in the deleting state until the Admin has tried each change.
+	reached, release := a.ludus.HoldRequest("DELETE", "/api/v2/range")
+	defer release()
 	if r := a.do("POST", del, nil, "Cookie", admin); r.status != 202 {
 		t.Fatalf("delete: %d %v", r.status, r.body)
 	}
-	// Until the job is done the person shows as deleting, and cannot be enabled again.
-	if p := a.person(admin, id); p["deleting"] != true || p["disabled"] != true { // its Range is still deploying, so it is there
+	a.awaitHold(reached, nil)
+	if p := a.person(admin, id); p["deleting"] != true || p["disabled"] != true {
 		t.Fatalf("while deleting: %v", p)
 	}
-	if r := a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{}, "Cookie", admin); r.status != 409 && r.status != 404 {
+	if r := a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{}, "Cookie", admin); r.status != 409 {
 		t.Fatalf("enable while deleting: %d %v", r.status, r.body)
 	}
 	a.ludus.AddUser("jdoe", false)
@@ -218,6 +220,7 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if r := a.do("POST", del, nil, "Cookie", admin); r.status != 202 { // Delete again, should the first try stop
 		t.Fatalf("delete again: %d %v", r.status, r.body)
 	}
+	release()
 	a.waitGone(admin, rg["id"].(float64))
 	eventually(t, "the person is gone", func() bool {
 		return !slices.ContainsFunc(a.people(admin), func(p map[string]any) bool { return p["email"] == "trainee@example.com" })
@@ -225,6 +228,7 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if _, ok := a.ludus.User(userID); ok {
 		t.Fatal("the Ludus user is still there")
 	}
+	eventually(t, "the removal is audited", func() bool { return len(a.auditOf("person.removed")) > 0 })
 	acts := a.auditActions()
 	if i, j := slices.Index(acts, "ludus.delete_user"), slices.Index(acts, "person.removed"); i < 0 || j < i || !slices.Contains(acts, "person.delete") {
 		t.Fatalf("audit: %v", acts)
@@ -539,45 +543,5 @@ func TestEachPersonPicksTheirOwnAvatar(t *testing.T) {
 	}
 	if r := a.do("POST", "/api/me/avatar", map[string]string{"avatar": "ghost"}); r.status != 401 {
 		t.Fatalf("no login: want 401, got %d", r.status)
-	}
-}
-
-// The cookie brings the choice to the server with the page's first request; it holds a theme's name and nothing else.
-func TestEachPersonPicksTheirOwnTheme(t *testing.T) {
-	t.Parallel()
-	a := newApp(t)
-	admin := a.adminCookie()
-	learner := a.addPerson("learner@example.com", false, false)
-	pick := func(theme string) (resp, *http.Cookie) {
-		r := a.do("POST", "/api/me/theme", map[string]string{"theme": theme}, "Cookie", learner)
-		for _, c := range (&http.Response{Header: r.header}).Cookies() {
-			if c.Name == "guildhall_theme" {
-				return r, c
-			}
-		}
-		return r, nil
-	}
-	if r, c := pick("dark"); r.status != 200 || r.body["theme"] != "dark" || c == nil || c.Value != "dark" || !c.HttpOnly {
-		t.Fatalf("pick: %d %v %v", r.status, r.body, c)
-	}
-	if r := a.do("GET", "/api/me", nil, "Cookie", learner); r.body["theme"] != "dark" {
-		t.Fatalf("me: %v", r.body)
-	}
-	if r, c := pick("neon"); r.status != 400 || c != nil {
-		t.Fatalf("no such theme: %d %v", r.status, c)
-	}
-	// The install's is an Admin's to set, and a save of the limits leaves it.
-	set := map[string]any{"rangeLimit": 2, "maxDeploys": 3, "rangeLifetimeHours": 24, "theme": "light"}
-	if r := a.setSettings(admin, set); r.status != 204 {
-		t.Fatalf("the install's theme: %d %v", r.status, r.body)
-	}
-	set["theme"] = "neon"
-	if r := a.setSettings(admin, set); r.status != 400 {
-		t.Fatalf("no such theme for the install: %d", r.status)
-	}
-	delete(set, "theme")
-	a.setSettings(admin, set)
-	if r, c := pick(""); r.status != 200 || r.body["theme"] != "light" || c == nil || c.MaxAge >= 0 {
-		t.Fatalf("back to the install's: %d %v %v", r.status, r.body, c)
 	}
 }

@@ -8,6 +8,14 @@ wireguard*.conf
 *.wg.conf
 
 # Agent local state
+/AGENTS.override.md
+/.agents/
+/.codex/
+/.claude/
+/.claude-plugin/
+/.mcp.json
+/opencode.json
+/t3.json
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md

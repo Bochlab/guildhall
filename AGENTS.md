@@ -18,7 +18,7 @@ Run the tests your change affects; CI runs them all. A filter that matches nothi
 ## Rules
 
 - Never print or commit API keys, WireGuard configs, Range credentials or Ludus user secrets.
-- Develop against the fake Ludus of the tests. Ask before you change anything on a real Ludus server, use only its API or CLI, and never touch Proxmox.
+- Use the tests’ fake Ludus for development. Get permission before changing any live server. Interact with Ludus only through its API or CLI.
 - Keep the security safeguards, the grading rules and the tests that prove them. Change one only on purpose, and say so.
 - Build the smallest thing that works. Add no service, and no dependency without a reason in the docs.
 - Look at every page you change at 390, 1440 and 2560 pixels wide.

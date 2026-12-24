@@ -1,340 +1,150 @@
 [
  {
-  "yaml": "title: \"it's\"\ndescription: Read who may do what to a file, practise it, and pass a short quiz.\nunits:\n  - kind: knowledge_check\n    key: \"?q\"\n    title: Practise\n    questions:\n      - key: run\n        prompt: Which letter lets the owner run a file?\n        choices:\n          - {key: r, text: \"x\\n\", feedback: \"No: r lets them read it.\"}\n          - {key: x, text: x, feedback: \"Yes: x lets them run it.\"}\n        answer: x\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n    new: \"[x]\"\n  - kind: \"end:\"\n    key: quiz\n    title: Quiz\n    pass_mark: 0.5\n    questions:\n      - key: mode\n        prompt: What does chmod 600 leave the group?\n        choices: [{key: none, text: Nothing}, {key: read, text: Read}]\n        answer: none\n      - key: list\n        prompt: Which command shows a file's permissions?\n        choices:\n          - {key: ls, text: ls -l}\n        answer: ls\n",
-  "says": {
-   "title": "it's",
-   "description": "Read who may do what to a file, practise it, and pass a short quiz.",
-   "units": [
-    {
-     "kind": "knowledge_check",
-     "key": "?q",
-     "title": "Practise",
-     "questions": [
-      {
-       "key": "run",
-       "prompt": "Which letter lets the owner run a file?",
-       "choices": [
-        {
-         "key": "r",
-         "text": "x\n",
-         "feedback": "No: r lets them read it."
-        },
-        {
-         "key": "x",
-         "text": "x",
-         "feedback": "Yes: x lets them run it."
-        }
-       ],
-       "answer": "x"
-      }
-     ]
-    },
-    {
-     "kind": "page",
-     "key": "read",
-     "title": "Owners and permissions",
-     "page": "read.md",
-     "new": "[x]"
-    },
-    {
-     "kind": "end:",
-     "key": "quiz",
-     "title": "Quiz",
-     "pass_mark": 0.5,
-     "questions": [
-      {
-       "key": "mode",
-       "prompt": "What does chmod 600 leave the group?",
-       "choices": [
-        {
-         "key": "none",
-         "text": "Nothing"
-        },
-        {
-         "key": "read",
-         "text": "Read"
-        }
-       ],
-       "answer": "none"
-      },
-      {
-       "key": "list",
-       "prompt": "Which command shows a file's permissions?",
-       "choices": [
-        {
-         "key": "ls",
-         "text": "ls -l"
-        }
-       ],
-       "answer": "ls"
-      }
-     ]
-    }
-   ]
-  }
- },
- {
-  "yaml": "title: File permissions\ndescription: Read who may do what to a file, practise it, and pass a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Practise\n    questions:\n      - key: run\n        prompt: true\n        choices:\n          - {key: r, text: r, feedback: \"No: r lets them read it.\"}\n          - {key: \">\", text: x, feedback: \"Yes: x lets them run it.\"}\n          - key: new\n            prompt: true\n            choices:\n              - key: a\n                text: true\n              - key: b\n                text: b\n        answer: x\n  - kind: quiz\n    key: \"[x]\"\n    title: Quiz\n    pass_mark: 0.5\n    questions:\n      - key: mode\n        prompt: What does chmod 600 leave the group?\n        choices: [{key: none, text: Nothing}, {text: Read}]\n        answer: none\n      - key: list\n        prompt: Which command shows a file's permissions?\n        choices:\n          - {key: ls, text: ls -l}\n          - {key: cd, text: cd}\n        answer: ls\n",
-  "says": {
-   "title": "File permissions",
-   "description": "Read who may do what to a file, practise it, and pass a short quiz.",
-   "units": [
-    {
-     "kind": "page",
-     "key": "read",
-     "title": "Owners and permissions",
-     "page": "read.md"
-    },
-    {
-     "kind": "knowledge_check",
-     "key": "practise",
-     "title": "Practise",
-     "questions": [
-      {
-       "key": "run",
-       "prompt": true,
-       "choices": [
-        {
-         "key": "r",
-         "text": "r",
-         "feedback": "No: r lets them read it."
-        },
-        {
-         "key": ">",
-         "text": "x",
-         "feedback": "Yes: x lets them run it."
-        },
-        {
-         "key": "new",
-         "prompt": true,
-         "choices": [
-          {
-           "key": "a",
-           "text": true
-          },
-          {
-           "key": "b",
-           "text": "b"
-          }
-         ]
-        }
-       ],
-       "answer": "x"
-      }
-     ]
-    },
-    {
-     "kind": "quiz",
-     "key": "[x]",
-     "title": "Quiz",
-     "pass_mark": 0.5,
-     "questions": [
-      {
-       "key": "mode",
-       "prompt": "What does chmod 600 leave the group?",
-       "choices": [
-        {
-         "key": "none",
-         "text": "Nothing"
-        },
-        {
-         "text": "Read"
-        }
-       ],
-       "answer": "none"
-      },
-      {
-       "key": "list",
-       "prompt": "Which command shows a file's permissions?",
-       "choices": [
-        {
-         "key": "ls",
-         "text": "ls -l"
-        },
-        {
-         "key": "cd",
-         "text": "cd"
-        }
-       ],
-       "answer": "ls"
-      }
-     ]
-    }
-   ]
-  }
- },
- {
-  "yaml": "galaxy_info:\n  role_name: guildhall_xrdp\n  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.\n  min_ansible_version: \"<<\"\n  platforms:\n    - name: Ubuntu\n      versions: [\"=\"]\n      new: \"x\\n\"\n    - name: \">\"\n      versions:\n        - all\n      new: \"{{ range_id }}-x\"\n  new: \"<<\"\ndependencies: []\n",
+  "yaml": "galaxy_info:\n  role_name: guildhall_xrdp\n  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.\n  platforms:\n    - name: \"\"\n      versions:\n        - long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long end\n        - key: new\n          prompt: \"~\"\n          choices:\n            - key: a\n              text: true\n            - key: b\n              text: b\n              new: \"\\n\"\ndependencies: []\n",
   "says": {
    "galaxy_info": {
     "role_name": "guildhall_xrdp",
     "description": "xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.",
-    "min_ansible_version": "<<",
     "platforms": [
      {
-      "name": "Ubuntu",
+      "name": "",
       "versions": [
-       "="
-      ],
-      "new": "x\n"
-     },
-     {
-      "name": ">",
-      "versions": [
-       "all"
-      ],
-      "new": "{{ range_id }}-x"
-     }
-    ],
-    "new": "<<"
-   },
-   "dependencies": []
-  }
- },
- {
-  "yaml": "galaxy_info:\n  role_name: guildhall_xrdp\n  description: xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.\n  min_ansible_version: \"2.14\"\n  platforms:\n    - name: Ubuntu\n      versions: [noble]\n    - name: \"C:\\\\Users\\\\x\"\n      versions:\n        - \"0x1F\"\n        - key: new\n          prompt: plain\n          choices:\n            - key: a\n              text: \"0755\"\n            - key: b\n              text: b\n  new: \"0x1F\"\ndependencies:\n  - key: \"@a\"\n    prompt: \"<<\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\n",
-  "says": {
-   "galaxy_info": {
-    "role_name": "guildhall_xrdp",
-    "description": "xrdp on a Linux desktop Workstation, so Guildhall opens it in the browser.",
-    "min_ansible_version": "2.14",
-    "platforms": [
-     {
-      "name": "Ubuntu",
-      "versions": [
-       "noble"
-      ]
-     },
-     {
-      "name": "C:\\Users\\x",
-      "versions": [
-       "0x1F",
+       "long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long end",
        {
         "key": "new",
-        "prompt": "plain",
+        "prompt": "~",
         "choices": [
          {
           "key": "a",
-          "text": "0755"
+          "text": true
          },
          {
           "key": "b",
-          "text": "b"
+          "text": "b",
+          "new": "\n"
          }
         ]
        }
       ]
      }
-    ],
-    "new": "0x1F"
+    ]
    },
-   "dependencies": [
-    {
-     "key": "@a",
-     "prompt": "<<",
-     "choices": [
-      {
-       "key": "a",
-       "text": "*x"
-      },
-      {
-       "key": "b",
-       "text": "b"
-      }
-     ]
-    }
-   ]
+   "dependencies": []
   }
  },
  {
-  "yaml": "manifest_version: \"{{ range_id }}-x\"\nid: ad-basic\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: 1.0.0\ntags:\n  - kali\n  - 7\n  - windows\nconfig: \"say \\\"hi\\\"\"\nmin_ludus_version: 2.3.11\n",
+  "yaml": "galaxy_info:\n  description: \" lead\"\n  min_ansible_version: \"2.14\"\n  platforms:\n    - name: \"null\"\n      versions: []\n    - name: |-\n        two\n        lines\n      versions: []\n  new: true\ndependencies: []\n",
   "says": {
-   "manifest_version": "{{ range_id }}-x",
+   "galaxy_info": {
+    "description": " lead",
+    "min_ansible_version": "2.14",
+    "platforms": [
+     {
+      "name": "null",
+      "versions": []
+     },
+     {
+      "name": "two\nlines",
+      "versions": []
+     }
+    ],
+    "new": true
+   },
+   "dependencies": []
+  }
+ },
+ {
+  "yaml": "manifest_version: 1\nid: ad-basic\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: \" lead\"\ntags:\n  - active-directory\n  - windows\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long end\"\n",
+  "says": {
+   "manifest_version": 1,
    "id": "ad-basic",
    "name": "AD basic",
    "description": "A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.",
-   "version": "1.0.0",
+   "version": " lead",
    "tags": [
-    "kali",
-    7,
+    "active-directory",
     "windows"
    ],
-   "config": "say \"hi\"",
-   "min_ludus_version": "2.3.11"
+   "config": "range-config.yml",
+   "min_ludus_version": "2.3.11",
+   "new": "long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long end"
   }
  },
  {
-  "yaml": "manifest_version: 1\nid: \"%d\"\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: 1.0.0\ntags:\n  - \"say \\\"hi\\\"\"\n  - \"with: colon\"\n  - kali\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \">\"\n      - text: b\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\n",
+  "yaml": "manifest_version: \"ünï\"\nid: \"ünï\"\nname: AD basic\ndescription: A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.\nversion: 1.0.0\ntags:\n  - \"a\\n  b\\n    c\"\n  - kali\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"0x1F\"\n",
   "says": {
-   "manifest_version": 1,
-   "id": "%d",
+   "manifest_version": "ünï",
+   "id": "ünï",
    "name": "AD basic",
    "description": "A small Active Directory domain with a Windows 11 Workstation joined to it and a Kali box on its own VLAN.",
    "version": "1.0.0",
    "tags": [
-    "say \"hi\"",
-    "with: colon",
-    "kali",
-    {
-     "key": "new",
-     "prompt": "1_000",
-     "choices": [
-      {
-       "key": "a",
-       "text": ">"
-      },
-      {
-       "text": "b"
-      }
-     ]
-    }
+    "a\n  b\n    c",
+    "kali"
    ],
    "config": "range-config.yml",
-   "min_ludus_version": "2.3.11"
+   "min_ludus_version": "2.3.11",
+   "new": "0x1F"
   }
  },
  {
-  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"*x\"\n  default: \"it's\"\n  allowed: []\n  new: \"=\"\n",
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"{{ range_id }}-client\"\n  default: win11-22h2-x64-enterprise-template\n  allowed:\n    - \"{{ range_id }}-x\"\n",
   "says": {
    "workstation": {
-    "vm": "*x",
-    "default": "it's",
-    "allowed": [],
-    "new": "="
+    "vm": "{{ range_id }}-client",
+    "default": "win11-22h2-x64-enterprise-template",
+    "allowed": [
+     "{{ range_id }}-x"
+    ]
    }
   }
  },
  {
-  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"a\\n\\nb\\n\"\n  default: \"2026-12-22\"\n  allowed: []\n",
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"{{ range_id }}-client\"\n  default: win11-22h2-x64-enterprise-template\n  allowed:\n    - \"say \\\"hi\\\"\"\n    - key: new\n      prompt: \"1_000\"\n      choices:\n        - key: a\n          text: \">\"\n        - key: b\n",
   "says": {
    "workstation": {
-    "vm": "a\n\nb\n",
-    "default": "2026-12-22",
-    "allowed": []
+    "vm": "{{ range_id }}-client",
+    "default": "win11-22h2-x64-enterprise-template",
+    "allowed": [
+     "say \"hi\"",
+     {
+      "key": "new",
+      "prompt": "1_000",
+      "choices": [
+       {
+        "key": "a",
+        "text": ">"
+       },
+       {
+        "key": "b"
+       }
+      ]
+     }
+    ]
    }
   }
  },
  {
-  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: The domain reaches web servers and call backs on Kali\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n    - name: Kali may try everything on the domain\n      action: ACCEPT\n      vlan_src: 66\n      vlan_dst: 30\n      protocol: all\n      ports: \"\\n\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    template: win2022-server-x64-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc, new: \">\"}\n    cpus: 2\n    ram_gb: 4\n    vlan: 30\n    ip_last_octet: 5\n    new: \"[x]\"\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n    new: \"say \\\"hi\\\"\"\n",
+  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: Kali may try everything on the domain\n      action: ACCEPT\n      vlan_src: 66\n      vlan_dst: 30\n      protocol: \"*x\"\n      ports: \"*x\"\n    - name: The domain reaches web servers and call backs on Kali\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: \"[x]\"\n      ports: \"80,443,4444\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    template: win2022-server-x64-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc}\n    cpus: 2\n    ram_gb: 4\n    vlan: 30\n    ip_last_octet: 5\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n    new: \"=\"\n",
   "says": {
    "network": {
     "inter_vlan_default": "REJECT",
     "rules": [
      {
-      "name": "The domain reaches web servers and call backs on Kali",
-      "action": "ACCEPT",
-      "vlan_src": 30,
-      "vlan_dst": 66,
-      "protocol": "tcp",
-      "ports": "80,443,4444"
-     },
-     {
       "name": "Kali may try everything on the domain",
       "action": "ACCEPT",
       "vlan_src": 66,
       "vlan_dst": 30,
-      "protocol": "all",
-      "ports": "\n"
+      "protocol": "*x",
+      "ports": "*x"
+     },
+     {
+      "name": "The domain reaches web servers and call backs on Kali",
+      "action": "ACCEPT",
+      "vlan_src": 30,
+      "vlan_dst": 66,
+      "protocol": "[x]",
+      "ports": "80,443,4444"
      }
     ]
    },
@@ -348,14 +158,12 @@
      },
      "domain": {
       "fqdn": "guild.test",
-      "role": "primary-dc",
-      "new": ">"
+      "role": "primary-dc"
      },
      "cpus": 2,
      "ram_gb": 4,
      "vlan": 30,
-     "ip_last_octet": 5,
-     "new": "[x]"
+     "ip_last_octet": 5
     },
     {
      "vm_name": "{{ range_id }}-attack",
@@ -366,32 +174,32 @@
      "ram_gb": 3,
      "vlan": 66,
      "ip_last_octet": 15,
-     "new": "say \"hi\""
+     "new": "="
     }
    ]
   }
  },
  {
-  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: Kali may try everything on the domain\n      action: \"- dash\"\n      vlan_dst: 30\n      protocol: all\n      ports: all\n    - name: \"a # b\"\n      action: ACCEPT\n      vlan_src: 30\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n      new: \"?q\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc}\n    cpus: 2\n    vlan: 30\n    ip_last_octet: 5\n  - vm_name: \"{{ range_id }}-client\"\n    hostname: \"{{ range_id }}-client\"\n    template: win11-22h2-x64-enterprise-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: member}\n    cpus: 4\n    ram_gb: 4\n    ip_last_octet: 40\n\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n",
+  "yaml": "# The domain guild.test in one network and an attacker's Kali in another. With the router's 2 GB it takes 13 GB of memory.\n# The accounts are the ones Ludus makes: domainadmin and domainuser with the password \"password\", and kali with \"kali\".\nnetwork:\n  inter_vlan_default: REJECT # nothing passes between the two networks but what the rules let through\n  rules:\n    - name: Kali may try everything on the domain\n      action: \"a\\n\\nb\\n\"\n      vlan_src: 66\n      vlan_dst: 30\n      protocol: all\n      ports: all\n    - name: The domain reaches web servers and call backs on Kali\n      action: ACCEPT\n      vlan_src: \"1_000\"\n      vlan_dst: 66\n      protocol: tcp\n      ports: \"80,443,4444\"\n\n# Windows keeps 15 characters of a hostname, and the Range's id takes 6 of them, so each ending here has 9 at most.\nludus:\n  # The domain's network, 30.\n  - vm_name: \"{{ range_id }}-dc\"\n    hostname: \"{{ range_id }}-dc\"\n    template: win2022-server-x64-template\n    windows: {sysprep: false}\n    domain: {fqdn: guild.test, role: primary-dc}\n    cpus: 2\n    ram_gb: \"2026-12-22\"\n    vlan: 30\n    ip_last_octet: 5\n    new: |-\n      two\n      lines\n  # The attacker's network, 66.\n  - vm_name: \"{{ range_id }}-attack\"\n    hostname: \"{{ range_id }}-attack\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 2\n    ram_gb: 3\n    vlan: 66\n    ip_last_octet: 15\n    new: |-\n      a\n        b\n          c\n",
   "says": {
    "network": {
     "inter_vlan_default": "REJECT",
     "rules": [
      {
       "name": "Kali may try everything on the domain",
-      "action": "- dash",
+      "action": "a\n\nb\n",
+      "vlan_src": 66,
       "vlan_dst": 30,
       "protocol": "all",
       "ports": "all"
      },
      {
-      "name": "a # b",
+      "name": "The domain reaches web servers and call backs on Kali",
       "action": "ACCEPT",
-      "vlan_src": 30,
+      "vlan_src": "1_000",
       "vlan_dst": 66,
       "protocol": "tcp",
-      "ports": "80,443,4444",
-      "new": "?q"
+      "ports": "80,443,4444"
      }
     ]
    },
@@ -399,6 +207,7 @@
     {
      "vm_name": "{{ range_id }}-dc",
      "hostname": "{{ range_id }}-dc",
+     "template": "win2022-server-x64-template",
      "windows": {
       "sysprep": false
      },
@@ -407,23 +216,10 @@
       "role": "primary-dc"
      },
      "cpus": 2,
+     "ram_gb": "2026-12-22",
      "vlan": 30,
-     "ip_last_octet": 5
-    },
-    {
-     "vm_name": "{{ range_id }}-client",
-     "hostname": "{{ range_id }}-client",
-     "template": "win11-22h2-x64-enterprise-template",
-     "windows": {
-      "sysprep": false
-     },
-     "domain": {
-      "fqdn": "guild.test",
-      "role": "member"
-     },
-     "cpus": 4,
-     "ram_gb": 4,
-     "ip_last_octet": 40
+     "ip_last_octet": 5,
+     "new": "two\nlines"
     },
     {
      "vm_name": "{{ range_id }}-attack",
@@ -433,107 +229,239 @@
      "cpus": 2,
      "ram_gb": 3,
      "vlan": 66,
-     "ip_last_octet": 15
+     "ip_last_octet": 15,
+     "new": "a\n  b\n    c"
     }
    ]
   }
  },
  {
-  "yaml": "manifest_version: \"1_000\"\nname: Kali desktop\ndescription: One Kali Linux desktop Workstation, reached in the browser or over remote desktop.\nversion: 1.0.0\ntags:\n  - kali\n  - desktop\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"~\"\n",
-  "says": {
-   "manifest_version": "1_000",
-   "name": "Kali desktop",
-   "description": "One Kali Linux desktop Workstation, reached in the browser or over remote desktop.",
-   "version": "1.0.0",
-   "tags": [
-    "kali",
-    "desktop"
-   ],
-   "config": "range-config.yml",
-   "min_ludus_version": "2.3.11",
-   "new": "~"
-  }
- },
- {
-  "yaml": "manifest_version: 1\nid: kali-desktop\nname: Kali desktop\ndescription: \"1:30\"\nversion: 1.0.0\ntags:\n  - linux\n  - kali\n  - desktop\n  - key: new\n    prompt: plain\n    choices:\n      - key: a\n        text: \">\"\n      - key: b\n        text: b\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"C:\\\\Users\\\\x\"\n",
+  "yaml": "manifest_version: 1\nid: kali-desktop\nname: Kali desktop\ndescription: One Kali Linux desktop Workstation, reached in the browser or over remote desktop.\ntags:\n  - \"\\n\"\n  - linux\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"say \\\"hi\\\"\"\n",
   "says": {
    "manifest_version": 1,
    "id": "kali-desktop",
    "name": "Kali desktop",
-   "description": "1:30",
-   "version": "1.0.0",
+   "description": "One Kali Linux desktop Workstation, reached in the browser or over remote desktop.",
    "tags": [
-    "linux",
-    "kali",
-    "desktop",
-    {
-     "key": "new",
-     "prompt": "plain",
-     "choices": [
-      {
-       "key": "a",
-       "text": ">"
-      },
-      {
-       "key": "b",
-       "text": "b"
-      }
-     ]
-    }
+    "\n",
+    "linux"
    ],
    "config": "range-config.yml",
    "min_ludus_version": "2.3.11",
-   "new": "C:\\Users\\x"
+   "new": "say \"hi\""
   }
  },
  {
-  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: |-\n    a\n      b\n        c\n  allowed:\n    - \"0755\"\n  new: \"[x]\"\n",
+  "yaml": "manifest_version: 1\nid: kali-desktop\nname: Kali desktop\ndescription: One Kali Linux desktop Workstation, reached in the browser or over remote desktop.\ntags:\n  - linux\n  - \"a # b\"\n  - \"- dash\"\nconfig: range-config.yml\nmin_ludus_version: 2.3.11\nnew: \"?q\"\n",
   "says": {
-   "workstation": {
-    "vm": "a\n  b\n    c",
-    "allowed": [
-     "0755"
-    ],
-    "new": "[x]"
-   }
+   "manifest_version": 1,
+   "id": "kali-desktop",
+   "name": "Kali desktop",
+   "description": "One Kali Linux desktop Workstation, reached in the browser or over remote desktop.",
+   "tags": [
+    "linux",
+    "a # b",
+    "- dash"
+   ],
+   "config": "range-config.yml",
+   "min_ludus_version": "2.3.11",
+   "new": "?q"
   }
  },
  {
-  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  default: \"&x\"\n  allowed: []\n",
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"{{ range_id }}-desktop\"\n  allowed: []\n",
   "says": {
    "workstation": {
-    "default": "&x",
+    "vm": "{{ range_id }}-desktop",
     "allowed": []
    }
   }
  },
  {
-  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"{{ range_id }}-desktop\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: 4\n    ram_gb: 4\n    vlan: 20\n    ip_last_octet: 15\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n      - key: new\n        prompt: \"- dash\"\n        choices:\n          - key: a\n            text: \">\"\n          - key: b\n            text: b\n            new: \"%d\"\n          - key: new\n            prompt: \"say \\\"hi\\\"\"\n            choices:\n              - key: a\n                text: \"C:\\\\Users\\\\x\"\n              - key: b\n                text: b\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: false\n    new: \"say \\\"hi\\\"\"\n  - key: new\n    prompt: \"end:\"\n    choices:\n      - key: a\n        text: \"=\"\n      - key: b\n        text: b\n",
+  "yaml": "# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;\n# a learner picks its template from allowed at launch, default preselected.\nworkstation:\n  vm: \"{{ range_id }}-desktop\"\n  default: kali-x64-desktop-template\n  allowed:\n    - kali-x64-desktop-template\n    - key: new\n      prompt: plain\n      choices:\n        - key: a\n          text: \">\"\n        - key: b\n          text: \"1:30\"\n          new: \"C:\\\\Users\\\\x\"\n  new: \"trail \"\n",
+  "says": {
+   "workstation": {
+    "vm": "{{ range_id }}-desktop",
+    "default": "kali-x64-desktop-template",
+    "allowed": [
+     "kali-x64-desktop-template",
+     {
+      "key": "new",
+      "prompt": "plain",
+      "choices": [
+       {
+        "key": "a",
+        "text": ">"
+       },
+       {
+        "key": "b",
+        "text": "1:30",
+        "new": "C:\\Users\\x"
+       }
+      ]
+     }
+    ],
+    "new": "trail "
+   }
+  }
+ },
+ {
+  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - hostname: \"{{ range_id }}-desktop\"\n    template: |-\n      a\n        b\n          c\n    linux: true\n    cpus: \"0755\"\n    ram_gb: 4\n    ip_last_octet: 15\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: false\n    new: \"[x]\"\n",
   "says": {
    "ludus": [
     {
-     "vm_name": "{{ range_id }}-desktop",
      "hostname": "{{ range_id }}-desktop",
-     "template": "kali-x64-desktop-template",
+     "template": "a\n  b\n    c",
      "linux": true,
-     "cpus": 4,
+     "cpus": "0755",
      "ram_gb": 4,
-     "vlan": 20,
      "ip_last_octet": 15,
      "roles": [
-      "guildhall_xrdp",
+      "guildhall_xrdp"
+     ],
+     "testing": {
+      "snapshot": true,
+      "block_internet": false
+     },
+     "new": "[x]"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"2026-12-22\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: \"&x\"\n    cpus: 4\n    ram_gb: 4\n    vlan: \"!t\"\n    ip_last_octet: 15\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles: []\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      block_internet: \"&x\"\n",
+  "says": {
+   "ludus": [
+    {
+     "vm_name": "2026-12-22",
+     "hostname": "{{ range_id }}-desktop",
+     "template": "kali-x64-desktop-template",
+     "linux": "&x",
+     "cpus": 4,
+     "ram_gb": 4,
+     "vlan": "!t",
+     "ip_last_octet": 15,
+     "roles": [],
+     "testing": {
+      "block_internet": "&x"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"end:\"\n            choices:\n              - key: a\n                text: \"=\"\n              - key: b\n                text: b\n        answer: edit\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access, new: \"&x\"}\n          - {key: read, text: Read only}\n          - {key: edit, text: Read and write}\n        answer: none\n        new: \"%d\"\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\", new: \"say \\\"hi\\\"\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \">\"\n                new: \"x\\n\"\n              - key: b\n                text: b\n          - key: new\n            prompt: \"say \\\"hi\\\"\"\n            choices:\n              - key: a\n                text: \"C:\\\\Users\\\\x\"\n              - key: b\n                text: b\n        answer: owner\n",
+  "says": {
+   "title": "File permissions",
+   "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
+   "units": [
+    {
+     "kind": "page",
+     "key": "read",
+     "title": "Owners and permissions",
+     "page": "read.md"
+    },
+    {
+     "kind": "knowledge_check",
+     "key": "practise",
+     "title": "Review a shared draft",
+     "questions": [
       {
-       "key": "new",
-       "prompt": "- dash",
+       "key": "draft",
+       "prompt": "The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?",
        "choices": [
         {
-         "key": "a",
-         "text": ">"
+         "key": "read",
+         "text": "Read only",
+         "feedback": "Look at the middle set for editors. Which permission follows r?"
         },
         {
-         "key": "b",
-         "text": "b",
-         "new": "%d"
+         "key": "edit",
+         "text": "Read and edit",
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
+        },
+        {
+         "key": "neither",
+         "text": "Neither read nor edit",
+         "feedback": "Jo belongs to the file's group. Look for r and w in the middle set."
+        },
+        {
+         "key": "new",
+         "prompt": "end:",
+         "choices": [
+          {
+           "key": "a",
+           "text": "="
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ],
+       "answer": "edit"
+      }
+     ]
+    },
+    {
+     "kind": "quiz",
+     "key": "quiz",
+     "title": "Check a handoff",
+     "pass_mark": 1,
+     "questions": [
+      {
+       "key": "mode",
+       "prompt": "Sam sets the mode of a regular file to 600. What does the group set allow?",
+       "choices": [
+        {
+         "key": "none",
+         "text": "No access",
+         "new": "&x"
+        },
+        {
+         "key": "read",
+         "text": "Read only"
+        },
+        {
+         "key": "edit",
+         "text": "Read and write"
+        }
+       ],
+       "answer": "none",
+       "new": "%d"
+      },
+      {
+       "key": "list",
+       "prompt": "A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?",
+       "choices": [
+        {
+         "key": "group",
+         "text": "640"
+        },
+        {
+         "key": "shared",
+         "text": "664"
+        },
+        {
+         "key": "owner",
+         "text": "644",
+         "new": "say \"hi\""
+        },
+        {
+         "key": "new",
+         "prompt": "- dash",
+         "choices": [
+          {
+           "key": "a",
+           "text": ">",
+           "new": "x\n"
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
         },
         {
          "key": "new",
@@ -549,26 +477,8 @@
           }
          ]
         }
-       ]
-      }
-     ],
-     "testing": {
-      "snapshot": true,
-      "block_internet": false
-     },
-     "new": "say \"hi\""
-    },
-    {
-     "key": "new",
-     "prompt": "end:",
-     "choices": [
-      {
-       "key": "a",
-       "text": "="
-      },
-      {
-       "key": "b",
-       "text": "b"
+       ],
+       "answer": "owner"
       }
      ]
     }
@@ -576,41 +486,107 @@
   }
  },
  {
-  "yaml": "# One Kali Linux desktop with the internet open, for exercises that need a single machine.\nludus:\n  - vm_name: \"{{ range_id }}-desktop\"\n    hostname: \"{{ range_id }}-desktop\"\n    template: kali-x64-desktop-template\n    linux: true\n    cpus: \"%d\"\n    ram_gb: 4\n    vlan: 20\n    ip_last_octet: plain\n    # Opens the desktop to the browser and to remote desktop programs.\n    roles:\n      - guildhall_xrdp\n      - key: new\n        prompt: \"- dash\"\n        choices:\n          - key: a\n            text: \"\\n\"\n          - key: b\n            text: b\n    # Testing mode takes a snapshot to come back to, and leaves the internet on.\n    testing:\n      snapshot: true\n      block_internet: \"1_000\"\n      new: \"%d\"\n    new: \">\"\n",
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: read, text: \"1_000\"}\n          - {key: edit, text: Read and write}\n          - {key: none, text: No access}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\", new: \">\"}\n          - {key: owner, text: \"644\"}\n        answer: \"%d\"\n  - kind: page\n    key: read\n    title: plain\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \"\\n\"\n              - key: b\n                text: b\n        answer: edit\n        new: \"%d\"\n",
   "says": {
-   "ludus": [
+   "title": "File permissions",
+   "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
+   "units": [
     {
-     "vm_name": "{{ range_id }}-desktop",
-     "hostname": "{{ range_id }}-desktop",
-     "template": "kali-x64-desktop-template",
-     "linux": true,
-     "cpus": "%d",
-     "ram_gb": 4,
-     "vlan": 20,
-     "ip_last_octet": "plain",
-     "roles": [
-      "guildhall_xrdp",
+     "kind": "quiz",
+     "key": "quiz",
+     "title": "Check a handoff",
+     "pass_mark": 1,
+     "questions": [
       {
-       "key": "new",
-       "prompt": "- dash",
+       "key": "mode",
+       "prompt": "Sam sets the mode of a regular file to 600. What does the group set allow?",
        "choices": [
         {
-         "key": "a",
-         "text": "\n"
+         "key": "read",
+         "text": "1_000"
         },
         {
-         "key": "b",
-         "text": "b"
+         "key": "edit",
+         "text": "Read and write"
+        },
+        {
+         "key": "none",
+         "text": "No access"
         }
-       ]
+       ],
+       "answer": "none"
+      },
+      {
+       "key": "list",
+       "prompt": "A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?",
+       "choices": [
+        {
+         "key": "group",
+         "text": "640"
+        },
+        {
+         "key": "shared",
+         "text": "664",
+         "new": ">"
+        },
+        {
+         "key": "owner",
+         "text": "644"
+        }
+       ],
+       "answer": "%d"
       }
-     ],
-     "testing": {
-      "snapshot": true,
-      "block_internet": "1_000",
-      "new": "%d"
-     },
-     "new": ">"
+     ]
+    },
+    {
+     "kind": "page",
+     "key": "read",
+     "title": "plain",
+     "page": "read.md"
+    },
+    {
+     "kind": "knowledge_check",
+     "key": "practise",
+     "title": "Review a shared draft",
+     "questions": [
+      {
+       "key": "draft",
+       "prompt": "The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?",
+       "choices": [
+        {
+         "key": "read",
+         "text": "Read only",
+         "feedback": "Look at the middle set for editors. Which permission follows r?"
+        },
+        {
+         "key": "edit",
+         "text": "Read and edit",
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
+        },
+        {
+         "key": "neither",
+         "text": "Neither read nor edit",
+         "feedback": "Jo belongs to the file's group. Look for r and w in the middle set."
+        },
+        {
+         "key": "new",
+         "prompt": "- dash",
+         "choices": [
+          {
+           "key": "a",
+           "text": "\n"
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ],
+       "answer": "edit",
+       "new": "%d"
+      }
+     ]
     }
    ]
   }

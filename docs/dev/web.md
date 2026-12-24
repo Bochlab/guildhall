@@ -15,5 +15,5 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 ## UI
 
 - One set of components on plain HTML (`web/src/components`): a window or drawer is a native `dialog`, so there is no component library.
-- Three themes, Guildhall, Modern light and Modern dark, are blocks of tokens in `web/src/index.css`. An Admin sets the install's and each person may choose their own. A cookie holds the name of that choice and nothing else, so the server sends the page in the right theme (`internal/server/ui.go`), with no flash, inline script or request more.
-- [design/README.md](design/README.md) is the one page on the look: what a page, a list and a window do, with ten pictures. Large screens get larger text, and everything else is sized by it.
+- There is one look, the `:root` tokens in `web/src/index.css`, so the page is the same file for everyone and its first paint is right. The columns `people.theme` and `settings.theme` are left from when there was a choice and mean nothing now; the schema stays as the databases in use have it.
+- [design/README.md](design/README.md) is the one page on the look: what a page, a list and a window do, with eight pictures. Large screens get larger text, and everything else is sized by it.

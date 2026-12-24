@@ -11,7 +11,7 @@ A Course is a folder under `courses/<id>/`: a `course.yml` and the Markdown and 
 
 ### 1. Write
 
-Start from `example/` beside this file: copy it to `courses/<id>/` (the folder name is the Course's id: lowercase letters, digits and `-`), then change the title, units and pages to the topic. Keep each unit's `key` once people may have taken it.
+Start from `courses/file-permissions/` at the root of this content repository: copy it to `courses/<id>/` (the folder name is the Course's id: lowercase letters, digits and `-`), then change the title, units and pages to the topic. If that example is absent, use the Course layout in the instructions above. Keep each unit's `key` once people may have taken it.
 
 - A Range Unit launches one Range design. Use only one the instructions list as published, and name its VMs as that line names them.
 - Put no answer, flag, or Check detail in a page, a transcript, or a question's prompt: learners read those.
@@ -71,7 +71,7 @@ Keep this exercise with the Instructor, outside the Course package. During guide
 
 Later, put the worked example away. Give the learner only this new case and allow time for an unaided decision before offering help.
 
-> The file listing reads `-rw-rw---- 1 sam editors 42 Dec 20 09:00 draft.txt`. Lee belongs to `editors` and Jo does not. Based on these permissions, can Lee edit the file contents? Can Jo? Point to the evidence for each decision.
+> The file listing reads `-rw-rw---- 1 pat reviewers 86 Mar 12 11:15 outline.txt`. Lee belongs to `reviewers` and Jo does not. Based on these permissions, can Lee edit the file contents? Can Jo? Point to the evidence for each decision.
 
 Count success when the learner makes both decisions correctly and points to the group and other write bits. In the pilot, have the Instructor record each learner's unaided success (yes/no), time from seeing the case to giving both decisions, and number of requests for help. Keep separate rows for guided work and later independent practice. Mark any answer reached with a hint as assisted. A two-person class tests feasibility only.
 

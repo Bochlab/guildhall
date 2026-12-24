@@ -110,7 +110,6 @@ func (s *Server) ssoFinish(w http.ResponseWriter, r *http.Request) {
 		loginError(w, r, "failed")
 	default:
 		setCookie(w, token, int(identity.SessionTTL/time.Second))
-		setThemeCookie(w, p.Theme)
 		// One line for the sign-in and what it changed: a new account, a new link, or Admin granted or removed by the group.
 		linked := was != nil && (was.OidcIssuer != p.OidcIssuer || was.OidcSubject != p.OidcSubject)
 		s.audit(r, "login.oidc", p.Email, "created", was == nil, "linked", linked, "admin", p.IsAdmin, "admin_changed", was == nil && p.IsAdmin || was != nil && was.IsAdmin != p.IsAdmin)

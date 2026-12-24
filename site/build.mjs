@@ -1,4 +1,4 @@
-// Makes the public site in dist/site from the README, the guides in docs/ and the pages here: node site/build.mjs
+// Makes the public site in dist/site from the README, the guides and the API reference in docs/ and the pages here: node site/build.mjs
 // Plain files. Every link is relative, so they work at any address and below any path. SITE_URL, when the address is known,
 // adds the picture that a link to the site shows elsewhere.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -33,12 +33,13 @@ function link(href, from, root) {
   const [path, anchor] = join(dirname(from), href).split("#")
   const to = anchor ? "#" + anchor : ""
   const guide = path.match(/^docs\/([\w-]+)\.md$/)?.[1]
+  if (guide === "api") return root + "api/" + to
   if (guides.some(([name]) => name && name === guide)) return root + "docs/" + guide + "/" + to
   return REPO + "/blob/main/" + path + to
 }
 
 const text = (node) => (Array.isArray(node) ? node.map(text).join("") : node?.props ? text(node.props.children) : String(node ?? ""))
-const LANGUAGES = { sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console" }
+const LANGUAGES = { sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console", json: "JSON", js: "JavaScript", text: "Text" }
 
 /** A block of code with its language and a Copy button, which site.js shows. */
 function Code({ source, language = "" }) {
@@ -49,17 +50,56 @@ function Code({ source, language = "" }) {
     h("pre", { tabIndex: 0 }, h("code", code)))
 }
 
+/** What the search finds, one entry for each heading: the page, the address from the top of the site, the heading, the text. */
+const index = []
+const words = (node) => node.value ?? (node.children ?? []).map(words).join(/^(tr|table|thead|tbody|ul|ol|li)$/.test(node.tagName) ? " " : "")
+
+/** Puts what is on a page in the index. */
+const indexed = (title, url) => () => (tree) => {
+  let entry = [title, url, "", ""]
+  index.push(entry)
+  for (const node of tree.children) {
+    if (/^h[23]$/.test(node.tagName)) index.push(entry = [title, url + "#" + slug(words(node)), words(node), ""])
+    else entry[3] = (entry[3] + " " + words(node)).replace(/\s+/g, " ").trim()
+  }
+}
+
+/** Makes a section of each address of the reference, the h3 followed by `METHOD /path`: what it is, and the examples beside it. */
+const addresses = () => (tree) => {
+  const element = (tagName, className, children) => ({ type: "element", tagName, properties: { className }, children })
+  const out = []
+  let into = out
+  for (const node of tree.children) {
+    const [, method, path] = node.tagName === "p" && node.children.length === 1 && node.children[0].tagName === "code" && words(node).match(/^(GET|POST) (\/\S+)$/) || []
+    if (method) {
+      const title = out.pop() // the h3, or white space after it
+      const h3 = title.tagName ? title : out.pop()
+      h3.properties.verb = method
+      const about = element("div", ["about"], [])
+      const samples = element("div", ["samples"], [])
+      out.push(element("section", ["address"], [h3, element("p", ["path"], [element("b", [method.toLowerCase()], [{ type: "text", value: method }]),
+        { type: "text", value: " " }, element("code", [], [{ type: "text", value: path }])]), about, samples]))
+      into = { push: (x) => (x.tagName === "pre" ? samples : about).children.push(x) }
+      continue
+    }
+    if (/^h[23]$/.test(node.tagName)) into = out
+    into.push(node)
+  }
+  tree.children = out
+}
+
 /** One guide as HTML, with the headings its page lists. */
-function render(markdown, from, root) {
+function render(markdown, from, root, ...plugins) {
   const headings = []
-  const heading = (Tag) => function Heading({ children }) {
+  const heading = (Tag) => function Heading({ children, verb }) {
     const name = text(children)
     const id = slug(name)
-    headings.push({ id, name, sub: Tag === "h3" })
+    headings.push({ id, name, verb, sub: Tag === "h3" })
     return h(Tag, { id }, h("a", { href: "#" + id }, children))
   }
   const body = renderToStaticMarkup(h(Markdown, {
     remarkPlugins: [gfm],
+    rehypePlugins: plugins,
     children: markdown.replace(/^# .+\n/, ""),
     components: {
       h2: heading("h2"),
@@ -81,11 +121,13 @@ const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replace
 const layout = read("site/layout.html")
 const social = process.env.SITE_URL ? '<meta property="og:image" content="' + new URL("banner.webp", process.env.SITE_URL.replace(/\/*$/, "/")) + '">' : ""
 
-function page(path, { title, description, body, docs }) {
+const here = (is) => is ? ' aria-current="page"' : ""
+
+function page(path, { title, description, body }) {
   const folder = join(out, path)
   mkdirSync(folder, { recursive: true })
   const root = path ? relative(path, "") + "/" : "./"
-  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, docs: docs ? ' aria-current="page"' : "" }))
+  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, docs: here(path.startsWith("docs")), api: here(path === "api") }))
 }
 
 rmSync(out, { recursive: true, force: true })
@@ -115,9 +157,9 @@ guides.forEach(([name, label], i) => {
   const source = name ? read(from) : [quick, part("Install"), part("Guides"), part("State of the project")].join("\n")
   const title = name ? source.match(/^# (.+)$/m)[1] : "Try the development version"
   // The page has that title already.
-  const { body, headings } = render(name ? source : source.replace("## Try the development version\n", ""), from, root)
+  const { body, headings } = render(name ? source : source.replace("## Try the development version\n", ""), from, root, indexed(title, path + "/"))
   const menu = Object.entries(groups).map(([group, entries]) => "<p>" + group + '</p><ul aria-label="' + group + '">' + entries.map(([n, l]) =>
-    '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + (n === name ? ' aria-current="page"' : "") + ">" + l + "</a></li>").join("") + "</ul>").join("")
+    '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + here(n === name) + ">" + l + "</a></li>").join("") + "</ul>").join("")
   // The sections, each with its own parts folded below it.
   const sections = []
   for (const x of headings) if (x.sub && sections.length) sections.at(-1).parts.push(x); else sections.push({ ...x, parts: [] })
@@ -128,8 +170,19 @@ guides.forEach(([name, label], i) => {
   page(path, {
     title: title + " - Guildhall",
     description: name ? first : "Build and start Guildhall with Docker, connect your Ludus server, and find the guides.",
-    docs: true,
     body: fill(read("site/guide.html"), { title: escape(title), body, menu, contents, label, pager: near(guides[i - 1], "Before") + near(guides[i + 1], "Next") }),
   })
 })
-console.log("Made " + (guides.length + 1) + " pages in " + out)
+
+const { body: reference, headings } = render(read("docs/api.md"), "docs/api.md", "../", indexed("API reference", "api/"), addresses)
+page("api", {
+  title: "API reference - Guildhall",
+  description: "What programs, AI agents and other systems may use of Guildhall: the Forge API, MCP, xAPI records, the audit and cmi5 launches.",
+  body: fill(read("site/api.html"), {
+    body: reference,
+    menu: headings.map((x, i) => (x.sub ? "" : (i ? "</ul>" : "") + '<p><a href="#' + x.id + '">' + escape(x.name) + '</a></p><ul aria-label="' + escape(x.name) + '">') +
+      (x.sub ? '<li><a href="#' + x.id + '">' + escape(x.name) + (x.verb ? ' <b class="' + x.verb.toLowerCase() + '">' + x.verb + "</b>" : "") + "</a></li>" : "")).join("") + "</ul>",
+  }),
+})
+writeFileSync(join(out, "search.json"), JSON.stringify(index.filter(([, , heading, words]) => heading || words)))
+console.log("Made " + (guides.length + 2) + " pages in " + out)

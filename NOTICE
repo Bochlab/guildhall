@@ -8,5 +8,9 @@ docs/assets, test/demo and starter was made for Guildhall with an image generati
 rest.
 
 The grader role in internal/grader/guildhall_grader holds two files based on the work of others:
-- files/sysmonconfig.xml: olafhartong/sysmon-modular, MIT License (LICENSE-sysmon-modular.txt beside it).
+- files/sysmonconfig.xml: olafhartong/sysmon-modular, MIT License (LICENSE-sysmon-modular.txt in the role directory).
 - files/guildhall.rules: Neo23x0/auditd, Apache License 2.0, Florian Roth.
+
+Tests use the unmodified cmi5 CourseStructure.xsd from AICC/CMI-5_Spec_Current under Apache License 2.0.
+Copyright 2014-2022 Advanced Distributed Learning (ADL) Initiative, U.S. Department of Defense
+https://github.com/AICC/CMI-5_Spec_Current/blob/0ff5b3058778035acdb604aedc1f672083970f67/v1/CourseStructure.xsd

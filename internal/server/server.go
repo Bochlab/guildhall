@@ -154,7 +154,7 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	reply(w, http.StatusOK, api.SetupStatus{Needed: needed, SSO: s.id.SSO(), PlainHTTP: s.plainHTTP, Theme: s.defaultTheme(r.Context())})
+	reply(w, http.StatusOK, api.SetupStatus{Needed: needed, SSO: s.id.SSO(), PlainHTTP: s.plainHTTP})
 }
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +208,6 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setCookie(w, token, int(identity.SessionTTL/time.Second))
-	setThemeCookie(w, p.Theme)
 	s.audit(r, "login", p.Email)
 	reply(w, http.StatusOK, me(p))
 }
@@ -228,7 +227,6 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.previews.ForgetSession(catalog.SessionKey(c.Value))
 	}
 	setCookie(w, "", -1)
-	setThemeCookie(w, "")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -350,7 +348,7 @@ func notConnected(err error, admin bool) error {
 }
 
 func me(p identity.Person) api.Me {
-	return api.Me{Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar, Theme: p.Theme}
+	return api.Me{Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar}
 }
 
 func setCookie(w http.ResponseWriter, token string, maxAge int) {

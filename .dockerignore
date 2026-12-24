@@ -1,5 +1,7 @@
 # Only what the build reads.
 *
+!LICENSE
+!NOTICE
 !go.mod
 !go.sum
 !starter.go

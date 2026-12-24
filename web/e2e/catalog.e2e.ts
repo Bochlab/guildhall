@@ -34,7 +34,7 @@ test("first-Admin setup, then login", async () => {
   await expect(page).toHaveURL(/:\d+\/$/)
   // A first visit is welcomed, not welcomed back.
   await expect(page.getByRole("heading", { level: 1, name: "Welcome, admin" })).toBeVisible()
-  await expect(page.getByText("Nothing to pick up")).toBeVisible()
+  await expect(page.getByText("Try a Course in the Forge")).toBeVisible()
   await expect(page.getByText("No Ranges running")).toBeVisible()
   await expect(page.getByText("Nothing assigned")).toBeVisible()
   await checkAll(page, "empty Home")

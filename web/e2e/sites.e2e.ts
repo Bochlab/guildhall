@@ -195,42 +195,38 @@ test("who has more roles works in one of them, and a page of another offers the 
   await p.context().close()
 })
 
-test("a theme is there from the first byte, follows its person to another browser, and is the install's for the rest", async ({ browser }) => {
-  const theme = (p: Page) => p.evaluate(() => document.documentElement.dataset.theme)
-  const first = async (p: Page) => /<html[^>]* data-theme="(\w+)"/.exec(await (await p.request.get("/")).text())?.[1]
-  const p = await person("themed@example.com", {})
-  await p.goto("/profile")
-  await p.getByRole("group", { name: "Your theme" }).getByRole("button", { name: "Modern light" }).click()
-  await expect.poll(() => theme(p)).toBe("light")
-  expect(await first(p)).toBe("light")
-  await checkAll(p, "Profile in Modern light")
-  const notices = await p.getByRole("link", { name: "Open source notices" }).getAttribute("href")
-  expect(await (await p.request.get(notices!)).text()).toContain("Mozilla Public License")
-
-  // An Admin sets the install's: it reaches whoever chose none, at once on the Admin's own page.
-  await page.goto("/admin/settings/appearance")
-  await page.getByRole("group", { name: "Theme of the install" }).getByRole("button", { name: "Modern dark" }).click()
-  await expect.poll(() => theme(page)).toBe("dark")
-  expect(await first(p)).toBe("light")
-
-  // Another browser has the install's until they sign in there, and their own from then on.
-  const q = await (await browser.newContext()).newPage()
+test("Guildhall has one look, whatever a browser kept from before", async ({ browser }) => {
+  const look = (p: Page) => p.evaluate(() => {
+    const s = getComputedStyle(document.documentElement)
+    return [s.colorScheme, ...["--bg", "--panel", "--ink", "--accent", "--grad", "--pixel"].map((t) => s.getPropertyValue(t))]
+  })
+  const q = await (await browser.newContext({ colorScheme: "light" })).newPage()
   await q.goto("/login")
-  expect(await theme(q)).toBe("dark")
-  expect((await q.request.post("/api/login", { data: { email: "themed@example.com", password: "learner horse battery" } })).ok()).toBe(true)
-  await q.goto("/profile")
-  expect(await theme(q)).toBe("light")
-  await q.getByRole("group", { name: "Your theme" }).getByRole("button", { name: "As your Admin set it" }).click()
-  await expect.poll(() => theme(q)).toBe("dark")
-  expect(await first(q)).toBe("dark")
-  // A login that ended leaves its theme in the browser: whoever chose none and signs in next does not keep it.
+  const [was, html] = [await look(q), await (await q.request.get("/login")).text()]
+  expect(was.slice(0, 2)).toEqual(["dark", "#080a1c"])
   await q.context().addCookies([{ name: "guildhall_theme", value: "light", url: q.url() }])
   await q.reload()
-  await expect.poll(() => theme(q)).toBe("dark")
-  await q.context().addCookies([{ name: "guildhall_theme", value: "nonsense", url: q.url() }])
-  expect(await first(q)).toBe("dark")
+  await expect(q.getByRole("heading", { level: 1 })).toBeVisible()
+  expect(await look(q)).toEqual(was)
+  expect(await (await q.request.get("/login")).text()).toBe(html)
   await q.context().close()
+
+  const p = await person("one-look@example.com", {})
+  await p.context().addCookies([{ name: "guildhall_theme", value: "dark", url: page.url() }])
+  await p.goto("/profile")
+  await expect(p.getByRole("heading", { level: 2, name: "Avatar" })).toBeVisible()
+  expect(await look(p)).toEqual(was)
+  await expect(p.getByText(/theme|modern/i)).toHaveCount(0)
+  await checkAll(p, "Profile")
+  await shots(p, "profile")
+  const notices = await p.getByRole("link", { name: "Open source notices" }).getAttribute("href")
+  expect(await (await p.request.get(notices!)).text()).toContain("Mozilla Public License")
   await p.context().close()
+
+  await page.goto("/admin/settings")
+  await expect(page.getByRole("link", { name: "Other LMSs" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Appearance" })).toHaveCount(0)
+  await shots(page, "admin-settings")
 })
 
 test("on a phone the sites and the menu stay in reach, and the focus goes to the page they lead to", async () => {
@@ -245,6 +241,7 @@ test("on a phone the sites and the menu stay in reach, and the focus goes to the
   // Both stay where they are at the end of a long page, and cover nothing of it.
   await page.goto("/admin/settings")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("form", { name: "Limits" })).toBeVisible()
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await expect(sites).toBeInViewport({ ratio: 1 })
   await expect(menu).toBeInViewport({ ratio: 1 })

@@ -67,7 +67,7 @@ If you use the `ludus` CLI on this machine, run `unset LUDUS_URL LUDUS_API_KEY` 
 
 1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
-3. In the Forge, press **Add starter content**: two Range designs and a first Course, as drafts to test and publish.
+3. In the Forge, press **Add starter content**. Open **File permissions** and choose **Preview** to try a lesson and quiz without Ludus. See [how to bring your own content](docs/authoring.md#the-files).
 
 For people on other machines, give Guildhall an address and a certificate: see [Docker](docs/install-docker.md#install).
 
@@ -91,6 +91,7 @@ For people on other machines, give Guildhall an address and a certificate: see [
 | [Audit and records](docs/records.md) | who did what, exports, erasing a person |
 | [Windows classes](docs/windows-checks.md) | what to look at the day before |
 | [Write content](docs/authoring.md) | Range designs and Courses, from draft to release |
+| [API reference](docs/api.md) | authentication, endpoints and examples |
 | [AI agents and CI](docs/ai-agents.md) | MCP, API keys, `guildhall check` |
 | [Troubleshooting](docs/troubleshooting.md) | symptoms, causes and fixes |
 

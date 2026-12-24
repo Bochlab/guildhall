@@ -5,7 +5,7 @@ description: Pixel art in Guildhall's style. Use when asked to make or change a 
 
 # Guildhall art
 
-Guildhall's art is 16-bit pixel art on a deep indigo night, with neon accents, and it keeps that night in every theme. Every image goes through the same four steps, so a new one sits beside the built-in art without standing out.
+Guildhall's art is 16-bit pixel art on a deep indigo night, with neon accents. Every image goes through the same four steps, so a new one sits beside the built-in art without standing out.
 
 ## 1. Pick the kind
 

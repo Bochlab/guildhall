@@ -17,10 +17,6 @@ export interface SetupStatus {
    * PlainHTTP is true when GUILDHALL_URL is http:// and not localhost: every page shows a warning banner.
    */
   plainHTTP: boolean;
-  /**
-   * Theme is the install's look, for whoever chose none.
-   */
-  theme: string;
 }
 export interface SetupRequest {
   token: string;
@@ -57,10 +53,6 @@ export interface Me {
    */
   avatar: string;
   /**
-   * Theme is the look the person chose, of Themes; empty is the install's.
-   */
-  theme: string;
-  /**
    * XP is what the person earned; their Level is computed from it.
    */
   xp: number /* int */;
@@ -84,12 +76,6 @@ export interface ViewAs {
  */
 export interface AvatarRequest {
   avatar: string;
-}
-/**
- * Theme picks the person's own look, empty for the install's; the answer names the one that shows.
- */
-export interface Theme {
-  theme: string;
 }
 /**
  * LudusKey is a staff member's own Ludus user key, shown once and never kept by Guildhall.
@@ -239,10 +225,6 @@ export interface Settings {
    * did not sit it. A change without it leaves it as it is.
    */
   secondPerson?: boolean;
-  /**
-   * Theme is the look of whoever chose none, of Themes. A change without it leaves it as it is.
-   */
-  theme?: string;
   /**
    * ForgeLimitGB is what the Forge may keep: past it a save, an upload, a pull and a new release are refused. A change
    * without its switch leaves both as they are.

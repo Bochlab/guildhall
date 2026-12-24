@@ -1,4 +1,4 @@
-/* The look of Guildhall (docs/dev/design/README.md), for pages without the app: its tokens of the theme Guildhall, as in
+/* The look of Guildhall (docs/dev/design/README.md), for pages without the app: its tokens, as in
    web/src/index.css. Its fonts are the app's files. Nothing moves. */
 @font-face { font-family: Inter; font-weight: 400 700; font-display: swap; src: url(fonts/inter.woff2) format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url(fonts/chakra-petch-600.woff2) format("woff2"); }
@@ -38,10 +38,33 @@ img { display: block; max-width: 100%; height: auto; }
 .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; }
 .brand img { width: 2rem; height: 2rem; }
 .brand b { font: 400 1rem/1 "Press Start 2P", monospace; color: transparent; background: linear-gradient(180deg, #ffe65a, #ffab2e 50%, #ff5a2e); background-clip: text; filter: drop-shadow(1.5px 1.5px 0 #18a8d8); }
-.top nav { display: flex; gap: 0.25rem; }
+.top nav { display: flex; gap: 0.25rem; margin-left: auto; }
 .top nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 5px; color: var(--ink); font: 600 1rem/1 "Chakra Petch", sans-serif; text-decoration: none; }
 .top nav a:hover { background: var(--hover); }
 .top nav a[aria-current] { color: var(--accent); }
+.find { display: flex; align-items: center; gap: 0.625rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid var(--border); border-radius: 5px; background: var(--control); color: var(--ink); font: 400 0.9375rem Inter, sans-serif; cursor: pointer; }
+.find[hidden] { display: none; }
+.find:hover { border-color: var(--accent); }
+.find svg { flex: none; width: 1rem; height: 1rem; color: var(--accent); }
+.find kbd { padding: 0.0625rem 0.4375rem; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font: 0.8125rem "JetBrains Mono", monospace; }
+
+/* The search */
+#search { width: min(44rem, 100vw - 2rem); max-width: none; max-height: calc(100dvh - 2 * var(--top)); margin: var(--top) auto auto; padding: 1rem; overflow-y: auto; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel); color: var(--ink); }
+#search::backdrop { background: #04061299; }
+#search form { display: flex; gap: 0.625rem; }
+#search input { flex: 1; min-width: 0; height: 2.75rem; padding: 0 0.875rem; border: 1px solid var(--border); border-radius: 5px; background: var(--control); color: var(--ink); font: 1rem Inter, sans-serif; }
+#search input::placeholder { color: var(--muted); opacity: 1; }
+#search button { padding: 0 0.875rem; border: 1px solid var(--border); border-radius: 5px; background: var(--control); color: var(--ink); font: 600 0.875rem Inter, sans-serif; cursor: pointer; }
+#search button:hover { border-color: var(--accent); }
+#search p { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.875rem; }
+#search p:empty { display: none; }
+#search ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+#search li a { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: 0.625rem 0.75rem; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+#search li a:hover, #search li a:focus-visible { background: var(--hover); }
+#search li a:focus-visible { outline-offset: -2px; }
+#search small { color: var(--accent); font-size: 0.8125rem; line-height: 1.625rem; }
+#search li span { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+#search mark { background: none; color: var(--gold); }
 
 .notice { padding: 0.625rem clamp(1rem, 3vw, 2.5rem); border-bottom: 1px solid var(--gold); background: #2a2208; color: var(--ink); text-align: center; }
 
@@ -97,9 +120,13 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
 @media (max-width: 40rem) {
   .hall { height: 15rem; object-fit: cover; object-position: 100% 50%; } /* the hall, as the header has the name */
   .door > a > span { display: block; position: absolute; right: 0; bottom: 0; padding: 0.25rem 0.625rem; border-top-left-radius: 6px; background: var(--control); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
-  .top nav .wide { display: none; }
+  .top nav .hub, .find span, .find kbd { display: none; }
+  .top { gap: 0.5rem; }
+  .find { justify-content: center; padding: 0; }
+  #search li a { grid-template-columns: 1fr; }
   .brand b { font-size: 0.8125rem; }
 }
+@media (max-width: 60rem) { .top nav .wide { display: none; } }
 
 /* The guides. The menu and the contents are folded on a small screen, and open beside the text where there is room. */
 .guide { max-width: 100rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 0; }
@@ -137,6 +164,22 @@ th, td { min-width: 8rem; padding: 0.625rem 0.875rem; text-align: left; vertical
 th { background: var(--panel); }
 td { border-top: 1px solid var(--line); }
 article td code { overflow-wrap: break-word; } /* a name stays whole: the table scrolls */
+
+/* The API reference: each address with its examples beside what it does, where there is room. */
+.api article { max-width: 78rem; }
+.api article > :not(section, h2, .table, .code) { max-width: 50rem; }
+.api article > .code { max-width: 50rem; }
+.api .menu p a { padding: 0; border: 0; color: inherit; font: inherit; }
+.api .menu p a:hover { color: var(--ink); }
+.api .menu li a { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.get, .post { color: var(--green); font: 600 0.75rem "JetBrains Mono", monospace; }
+.post { color: var(--gold); }
+.path { margin: 0 0 1rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.path b { margin-right: 0.5rem; font-size: 0.875rem; }
+article .path code { padding: 0; border: 0; background: none; font-size: 0.9375rem; }
+.samples:empty { display: none; }
+.about :is(th, td):not(:last-child) { min-width: 0; }
+
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 3rem; }
 .pager a { padding: 0.75rem 1.125rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-weight: 600; text-decoration: none; }
 .pager a:hover { border-color: var(--accent); }
@@ -163,6 +206,11 @@ article td code { overflow-wrap: break-word; } /* a name stays whole: the table 
   article > * { grid-column: 1; }
   article h2 { margin-top: 1.5rem; } /* a grid adds margins up */
   article h3 { margin-top: 0.75rem; }
+  .api article { display: block; margin: 0; }
+  .api article h2 { margin-top: 2.75rem; }
+  .address { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; margin-top: 2.5rem; }
+  .address h3 { margin-top: 0; }
+  .address > :is(h3, .path) { grid-column: 1 / -1; }
   .guide .contents { grid-column: 2; grid-row: 1 / span 999; align-self: start; margin: 0; border: 0; background: none; }
   @supports selector(::details-content) {
     .guide .contents summary { display: none; }

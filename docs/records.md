@@ -47,7 +47,9 @@ They stay until someone erases them. A person with any history cannot be deleted
 
 ### Export
 
-An export is fixed when it starts, and expires after 24 hours. As an Admin:
+An export captures a snapshot. After 24 hours the API stops serving it. Guildhall deletes expired snapshots when it saves another export. Until then, the data remains in the database and can enter backups.
+
+An Admin can use these endpoints.
 
 - `POST /api/records/exports` with `{"kind": "results", "filters": {}}` answers its `id` and `total`.
 - `GET /api/records/exports/<id>?after=0&limit=500` reads a page. `next` is the `after` of the next one, and `complete` is true on the last.
@@ -65,6 +67,10 @@ In Settings an Admin can give another system a read-only key to the records, ove
 
 ### Erase a person
 
-1. Disable them in People, and destroy their Ranges.
-2. Stop Guildhall, and delete their row of the table `people` in the database. On SQLite, run `PRAGMA foreign_keys = ON` first. Their registrations, statements and receipts go with it.
-3. Delete every export taken, the audit lines that name them, and every backup that holds them.
+Guildhall has no complete erasure command. Disable the account in People to stop sign-in. Finish outstanding work and destroy the person's Guildhall Ranges before removing the account.
+
+Deleting a row from `people` alone leaves identifying data behind. Before using Guildhall with real learners, plan how you will find and handle each of these records.
+
+- Forge revisions, Git author and committer details, submissions, approvals and Exam sign-offs can hold names or email addresses independently of the account.
+- Audit events, stored export snapshots, downloaded files and backups can identify people. Restoring a backup can bring those records back.
+- Other systems can hold copies. Check record readers, destination record stores and any LMS that launched the learner's work. Removing a reader ends future access and leaves earlier copies with that system.

@@ -49,12 +49,7 @@
   --color-on-art: var(--on-art);
 }
 
-/* Tokens. A theme is one of these blocks and nothing else; src/look.test.ts holds the contrast of its text on every
-   ground. The server writes data-theme into the page (internal/server/ui.go). */
-:root {
-  /* Pixel art keeps its night in every theme, and the hue behind it. */
-  --art: #0a0e20; --on-art: #ffffff; --art-line: #ffffff14;
-}
+/* The hue behind a picture */
 .hue-blue { --h1: #2f8cffdd; --h2: #5ee7ff88; }
 .hue-vio { --h1: #9a6dffdd; --h2: #ff5fc888; }
 .hue-teal { --h1: #1fd6a8dd; --h2: #4da3ff88; }
@@ -62,7 +57,8 @@
 .hue-hot { --h1: #ff4fa3dd; --h2: #ff9a2e99; }
 .hue-gray { --h1: #5a668f88; --h2: #33407a55; }
 
-:root, [data-theme="guildhall"] {
+/* Tokens: the one look. src/look.test.ts holds the contrast of its text on every ground. */
+:root {
   color-scheme: dark;
   --bg: #080a1c; --panel: #101639; --control: #070a1f; --hover: #17224f; --active: #1e3269;
   --line: #2b3570; --border: #6c7dd8; --ink: #e8ebf7; --muted: #a6b1d3;
@@ -77,29 +73,8 @@
   --hot: linear-gradient(180deg, #ffe65a, #ffab2e 50%, #ff5a2e); --hot-edge: #18a8d8; /* the name */
   --pixel: Silkscreen, monospace; --halo: 9px;
   --sky: radial-gradient(60% 700px at 90% 100%, #7a2fe05c, transparent 70%), radial-gradient(50% 600px at 15% -5%, #1f6fe04d, transparent 70%);
+  --art: #0a0e20; --on-art: #ffffff; --art-line: #ffffff14; /* the night of the pixel art */
   --floor: #b464ff; --star: #ffffff; --star-blue: #9fe8ff; --star-violet: #c9a6ff;
-}
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f3f5fb; --panel: #ffffff; --control: #f7f8fd; --hover: #eef2fb; --active: #e0ebfb;
-  --line: #d9dfee; --border: #7785a6; --ink: #161d38; --muted: #525e7d;
-  --accent: #0b6585; --primary: #1c5fb8; --on-primary: #ffffff; --danger: #b51d41;
-  --gold: #855000; --green: #086a4d; --blue: #1a5fb4; --violet: #6b35c4; --pink: #a92a63; --orange: #9a4707;
-  --hot: linear-gradient(180deg, #d97a00, #b8330c); --hot-edge: transparent;
-}
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0b0d12; --panel: #161a22; --control: #0f1218; --hover: #212733; --active: #203350;
-  --line: #2c333f; --border: #73809a; --ink: #f1f3f8; --muted: #a5afc3;
-  --accent: #7fdcf0; --primary: #6cb0ff; --on-primary: #061326; --danger: #ff9dac;
-  --gold: #f2c75f; --green: #63dba6; --blue: #7bbcff; --violet: #bda6ff; --pink: #ff9abb; --orange: #ffb066;
-}
-/* The modern themes are the same parts, flat. */
-[data-theme="light"], [data-theme="dark"] {
-  --fill: var(--panel); --window: var(--panel); --window-bar: var(--control); --window-line: var(--border);
-  --bar: var(--panel); --next: var(--active); --here: var(--active); --grad: var(--primary); --xp: var(--gold);
-  --glow: 0 16px 48px #0005; --next-glow: none; --lift: 0 6px 20px #0003; --rule: linear-gradient(var(--line), var(--line));
-  --pixel: "Chakra Petch", sans-serif; --halo: 0px; --sky: none;
 }
 /* No color is written below this line. */
 
@@ -142,8 +117,7 @@
 
 /* The sky over the synthwave floor, at the end of the page however long it is (index.html has the element) */
 @layer base {
-  .floor { position: absolute; inset: 0; z-index: -1; display: none; overflow: clip; pointer-events: none; }
-  [data-theme="guildhall"] > body > .floor { display: block; }
+  .floor { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; }
   .floor::before {
     content: ""; position: absolute; inset: auto -50% 0; height: 38vh; opacity: 0.6; transform: perspective(380px) rotateX(64deg); transform-origin: bottom;
     background: linear-gradient(var(--floor) 1px, transparent 1px) 0 0 / 100% 30px, linear-gradient(90deg, var(--floor) 1px, transparent 1px) 0 0 / 60px 100%;
@@ -174,7 +148,7 @@
   }
   :is(.window > .bar, .section-title)::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; transform: rotate(45deg); background: var(--accent); box-shadow: 0 0 var(--halo) var(--accent); }
 
-  /* The way in: the art from top to bottom of the screen, and the window beside it. It is night there in every theme. */
+  /* The way in: the art from top to bottom of the screen, and the window beside it. */
   .gate { display: grid; grid-template-columns: 55fr 45fr; min-height: 100dvh; }
   .gate-art { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.75rem; overflow: hidden; padding: 4rem; border-right: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   .gate-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; image-rendering: pixelated; }

@@ -49,7 +49,7 @@ func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
 		"forgetUsers": "the Ludus user only", "clearUser": "the Ludus user only", "SetLudusUserMarker": "the Ludus user only", "MarkLudusUserAttempt": "the Ludus user only",
 		"SetLudusUserID": "the Ludus user only", "LinkLudusUser": "the Ludus user only",
 		"AcceptInvite": "the sign-in only", "SetPassword": "the sign-in only", "SetResetLink": "the sign-in only", "ResetPassword": "the sign-in only", "OIDCSignIn": "the sign-in only", "SetSSOLink": "the sign-in only",
-		"SetAvatar": "a picture", "SetTheme": "a look", "KeepPerson": "gives back", "RemovePerson": "their launches go too",
+		"SetAvatar": "a picture", "KeepPerson": "gives back", "RemovePerson": "their launches go too",
 		"CreateClass": "gives none yet", "RenameClass": "a name", "CreateAssignment": "gives", "CreateCampaign": "gives",
 		"AddAssignmentPeople": "gives", "AddAssignmentClasses": "gives", "AddCampaignCourse": "gives",
 		"InsertCourse": "a Candidate, which nobody plays", "DropCourse": "a Candidate, which nobody plays", "ApproveCourse": "gives",

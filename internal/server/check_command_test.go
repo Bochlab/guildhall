@@ -47,7 +47,7 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 		t.Fatalf("a missing page: %s", out)
 	}
 	var found []check.Result
-	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 4 {
+	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 5 {
 		t.Fatalf("--json: %v %v", found, err)
 	}
 	for _, r := range found {
@@ -66,7 +66,7 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 }
 
 // On a fresh install guildhall check on the starter content says which Range design comes first, with an exit code of its
-// own, and is clean once that is published. The Course the skill copies as its example is one Check finds nothing in.
+// own, and is clean once that is published. File permissions can go to review before any Range design is live.
 func TestTheStarterContentChecksOnAFreshInstall(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -81,15 +81,11 @@ func TestTheStarterContentChecksOnAFreshInstall(t *testing.T) {
 	if code, errs := run(); code != check.ExitFirst || !strings.Contains(errs, "publish kali-desktop first") {
 		t.Fatalf("on a fresh install: %d %s", code, errs)
 	}
-	a.published(admin, "kali-desktop")
-	example := filepath.Join("..", "..", "starter", ".agents", "skills", "guildhall-course-authoring", "example")
-	if err := os.CopyFS(filepath.Join(a.content, "courses", "file-permissions"), os.DirFS(example)); err != nil {
-		t.Fatal(err)
+	if r := a.submitCourse(admin, "file-permissions"); r.status != 200 {
+		t.Fatalf("the standalone Course: %d %v", r.status, r.body)
 	}
+	a.published(admin, "kali-desktop")
 	if code, errs := run(); code != check.ExitClean {
 		t.Fatalf("with kali-desktop published: %d %s", code, errs)
-	}
-	if r := a.submitCourse(admin, "file-permissions"); r.status != 200 {
-		t.Fatalf("the skill's example: %d %v", r.status, r.body)
 	}
 }

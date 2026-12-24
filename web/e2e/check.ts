@@ -2,8 +2,8 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
 
 /** Runs axe's WCAG 2 A and AA rules, contrast and labels among them, on the page as it is now. */
-async function checkAxe(page: Page, where: string, themes?: string[]) {
-  // axe cannot measure text over a gradient or a picture. Paint each with a flat color of its own: the lightest a dark theme
+async function checkAxe(page: Page, where: string) {
+  // axe cannot measure text over a gradient or a picture. Paint each with a flat color of its own: the lightest the look
   // has there. src/look.test.ts holds every color of the gradients.
   const style = await page.addStyleTag({ content: `
     *, *::before, *::after { transition: none !important }
@@ -12,18 +12,13 @@ async function checkAxe(page: Page, where: string, themes?: string[]) {
     .way.main, .nav a[aria-current], .sites a[aria-current] { background: var(--active) !important }
     .btn.primary { background: var(--primary) !important }` })
   const list = (vs: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"]) => vs.map((v) => `${v.id}: ${v.help}\n  ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any.map((c) => c.message).join("; ")}`).join("\n  ")}`)
-  const own = await page.evaluate(() => document.documentElement.dataset.theme!)
-  for (const theme of themes ?? [own]) {
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-    // axe normally opens a blank tab to combine frame results. Only skip that work on a single document.
-    const scan = () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    const single = page.frames().length === 1
-    let r = await scan().setLegacyMode(single).analyze()
-    if (single && page.frames().length > 1) r = await scan().analyze()
-    if (process.env.AXE_INCOMPLETE) console.log(where, theme, list(r.incomplete).join("\n"))
-    expect.soft(list(r.violations), `${where}, ${theme}`).toEqual([])
-  }
-  await page.evaluate((t) => { document.documentElement.dataset.theme = t }, own)
+  // axe normally opens a blank tab to combine frame results. Only skip that work on a single document.
+  const scan = () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+  const single = page.frames().length === 1
+  let r = await scan().setLegacyMode(single).analyze()
+  if (single && page.frames().length > 1) r = await scan().analyze()
+  if (process.env.AXE_INCOMPLETE) console.log(where, list(r.incomplete).join("\n"))
+  expect.soft(list(r.violations), where).toEqual([])
   await style.evaluate((e) => (e as HTMLStyleElement).remove())
 }
 
@@ -41,7 +36,7 @@ export async function checkAll(page: Page, where: string) {
       new Promise((r) => setTimeout(r, 3000)),
     ]))
     await checkLayout(page, `${where} on a ${name}`)
-    await checkAxe(page, `${where} on a ${name}`, name === "tablet" ? undefined : ["guildhall", "light", "dark"])
+    await checkAxe(page, `${where} on a ${name}`)
     await checkKeyboard(page, `${where} on a ${name}`)
   }
   // WCAG reflow: at 400% zoom of a 1280 screen, 320 CSS pixels, nothing scrolls sideways.

@@ -253,7 +253,7 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   // Reading Git is the server's, which its own tests cover: this is what the page does with its answers.
   await page.goto("/forge/projects")
   const hostKey = "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
-  const sent: { hostKey: string; url: string }[] = []
+  const sent: { hostKey: string; url: string; ref: string }[] = []
   await page.route("**/api/forge/sources", async (r) => {
     sent.push(r.request().postDataJSON())
     await r.fulfill(sent.at(-1)!.hostKey ? { status: 200, json: [{ projectId: 1, kind: "course", slug: "linux-triage", revision: 9, new: true }] }
@@ -261,7 +261,10 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   })
   await page.getByRole("button", { name: "Link a Git repository" }).click()
   await page.getByLabel("URL").fill("ssh://git@git.example.com/team/courses.git")
+  const commit = "0123456789abcdef0123456789abcdef01234567"
+  await page.getByLabel("Branch, tag or full commit ID").fill(commit)
   await page.getByLabel("SSH private key").fill("a key")
+  await shots(page, "link-repository")
   await checkAll(page, "Link a Git repository window")
   await page.getByRole("button", { name: "Link repository" }).click()
   const ask = page.getByRole("dialog", { name: "Is this the right server?" })
@@ -271,6 +274,7 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText("brought a new revision to 1 project")).toBeVisible()
   expect(sent.map((s) => s.hostKey)).toEqual(["", hostKey])
+  expect(sent.map((s) => s.ref)).toEqual([commit, commit])
   await page.unrouteAll({ behavior: "wait" })
   const source = { id: 1, url: "ssh://git@git.example.com/team/courses.git", ref: "main", private: true, hasCredential: true, hostKey, commit: "0123456789abcdef0123456789abcdef01234567", commitAuthor: "Ann <ann@example.com>", commitMessage: "Add the AD lab", pulledAt: "2026-12-20T10:00:00Z", problem: "the host did not answer", linkedBy: "admin@example.com" }
   await page.route("**/api/forge", async (r) => { const res = await r.fetch(); await r.fulfill({ json: { ...(await res.json()), sources: [source] } }) })
@@ -330,8 +334,9 @@ test("a pull of a linked repository says what it brought, and the project shows 
 test("an agent is set up from the Forge with lines that work, and what it saves shows at once on the open page", async ({ playwright }) => {
   await page.goto("/forge")
   await page.getByRole("button", { name: "Set it up" }).click()
-  await checkAll(page, "the window that makes an agent's key")
   const ask = page.getByRole("dialog", { name: "Let an AI agent help" })
+  await expect(ask).toBeVisible()
+  await checkAll(page, "the window that makes an agent's key")
   await ask.getByLabel("Key name").fill("Writer")
   await ask.getByRole("button", { name: "Make a key" }).click()
   const win = page.getByRole("dialog", { name: "Set up your agent" })

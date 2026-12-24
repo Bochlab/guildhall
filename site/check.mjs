@@ -1,10 +1,12 @@
 // Checks the README, the docs and the built site: node site/build.mjs && node site/check.mjs
-// Every link, anchor and picture exists, no id is there twice, every file names the same version, and axe finds nothing at
-// 390, 1024 and 1440 px. The site is opened under a path of a made-up host, where a request to anywhere else fails.
+// Every link, anchor and picture exists, no id is there twice, every file names the same version, docs/api.md names what the
+// server has, the search finds, and axe finds nothing at 390, 1024 and 1440 px. The site is opened under a path of a made-up
+// host, where a request to anywhere else fails.
 import { execFileSync } from "node:child_process"
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
+import { reference } from "./reference.mjs"
 import { slug } from "./slug.mjs"
 
 process.chdir(join(import.meta.dirname, ".."))
@@ -72,9 +74,18 @@ const version = read("compose.yaml").match(/ghcr\.io\/bochlab\/guildhall:v([^\s}
 const chart = read("charts/guildhall/Chart.yaml")
 if (!chart.includes("\nversion: " + version + "\n") || !chart.includes("\nappVersion: v" + version + "\n")) wrong("charts/guildhall/Chart.yaml", "is not " + version)
 for (const file of ["README.md", "site/home.html", ...globSync("docs/*.md")]) {
-  for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+)/g)) {
+  for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+)(?!\d|-dev)/g)) { // a build of a checkout is -dev
     if (named !== version) wrong(file, "names " + named + ", and compose.yaml " + version)
   }
+}
+
+for (const problem of reference(read("docs/api.md"))) wrong("docs/api.md", problem)
+
+// What the search leads to.
+for (const [, address] of JSON.parse(read(site + "search.json"))) {
+  const [path, id] = address.split("#")
+  if (!pages.has(path + "index.html")) wrong("search.json", "no page " + address)
+  else if (id && !ids(pages.get(path + "index.html")).includes(id)) wrong("search.json", "no heading " + address)
 }
 
 // What only a browser sees.
@@ -92,6 +103,7 @@ await context.route("**/*", (route) => {
 await Promise.all([390, 1024, 1440].map(async (width) => {
   const page = await context.newPage()
   page.on("console", (m) => m.type() === "error" && wrong(page.url(), m.text()))
+  page.on("pageerror", (e) => wrong(page.url(), e.message))
   await page.setViewportSize({ width, height: 900 })
   for (const path of pages.keys()) {
     const where = path + " at " + width + " px"
@@ -102,8 +114,22 @@ await Promise.all([390, 1024, 1440].map(async (width) => {
     // measured open.
     await page.addStyleTag({ content: "html, .panel, .btn.primary, a[aria-current] { background-image: none !important }" })
     await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true }))
-    const { violations } = await new Axe({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()
-    for (const v of violations) wrong(where, v.help + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", "))
+    const axe = async (where) => {
+      const { violations } = await new Axe({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()
+      for (const v of violations) wrong(where, v.help + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", "))
+    }
+    await axe(where)
+    if (path !== "docs/ludus/index.html") continue
+    // The search, by the keyboard alone, from two folders down to a heading of the API reference.
+    const search = "The search at " + width + " px"
+    await page.keyboard.press("/")
+    await page.keyboard.type("<b> nothing has this")
+    await page.getByRole("status").filter({ hasText: "Nothing found" }).waitFor()
+    await page.getByRole("searchbox").fill("upload archive")
+    await page.locator("#search li a").first().waitFor()
+    await axe(search)
+    await page.keyboard.press("Enter")
+    await page.waitForURL(base + "api/#upload-an-archive", { timeout: 5000 }).catch(() => wrong(search, "leads to " + page.url()))
   }
 }))
 await browser.close()

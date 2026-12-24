@@ -20,7 +20,7 @@ func TestLimitsAreOffUntilAnAdminTurnsThemOn(t *testing.T) {
 	kali := a.publishedDesign(admin, "kali-desktop")["id"]
 	r := a.do("GET", "/api/settings", nil, "Cookie", admin)
 	if !reflect.DeepEqual(r.body, map[string]any{"rangeLimit": 2.0, "serverBudgetGB": 0.0, "maxDeploys": 3.0, "rangeLifetimeHours": 24.0, "rangeExtension": true,
-		"rangeLimitOn": false, "serverBudgetOn": false, "maxDeploysOn": false, "rangeLifetimeOn": false, "trackOutsideRanges": false, "secondPerson": false, "theme": "guildhall", "forgeLimitGB": 3.0, "forgeLimitOn": true}) {
+		"rangeLimitOn": false, "serverBudgetOn": false, "maxDeploysOn": false, "rangeLifetimeOn": false, "trackOutsideRanges": false, "secondPerson": false, "forgeLimitGB": 3.0, "forgeLimitOn": true}) {
 		t.Fatalf("default settings: %d %v", r.status, r.body)
 	}
 	if _, states := a.link(admin); states["Server Budget"] != "ok" {
@@ -67,7 +67,7 @@ func TestLimitsAreOffUntilAnAdminTurnsThemOn(t *testing.T) {
 	}
 	if r := a.do("GET", "/api/settings", nil, "Cookie", admin); !reflect.DeepEqual(r.body, map[string]any{"rangeLimit": 4.0, "serverBudgetGB": 64.0, "maxDeploys": 5.0,
 		"rangeLifetimeHours": 12.0, "rangeExtension": false, "rangeLimitOn": true, "serverBudgetOn": true, "maxDeploysOn": true, "rangeLifetimeOn": true,
-		"trackOutsideRanges": false, "secondPerson": false, "theme": "guildhall", "forgeLimitGB": 3.0, "forgeLimitOn": true}) {
+		"trackOutsideRanges": false, "secondPerson": false, "forgeLimitGB": 3.0, "forgeLimitOn": true}) {
 		t.Fatalf("settings after a change: %v", r.body)
 	}
 	if l, _ := a.link(admin); !strings.Contains(fmt.Sprint(l["checks"]), "Ranges may use 64 GB of RAM.") {

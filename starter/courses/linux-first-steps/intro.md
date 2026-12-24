@@ -1,5 +1,5 @@
 # Before you start
 
-This Course gives you a Kali Linux desktop of your own, in the browser. Nothing you do there reaches anyone else.
+This Course gives you a Kali Linux desktop of your own, in the browser. The desktop can reach the internet. Keep your work on the assigned desktop and use only the files in this exercise.
 
-You pass it by answering one question and leaving one file behind. Press Submit as often as you like: each Submit shows which Checks passed.
+Read the tasks and complete the required Check. You can press Submit as often as you like. Each Submit shows which Checks passed.
