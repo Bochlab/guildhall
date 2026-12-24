@@ -1516,6 +1516,12 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 	for _, k := range checks {
 		checkVMs = append(checkVMs, k.Vm)
 	}
+	// Someone may have made it an admin in Ludus since: then a Range of it reaches what is everyone's.
+	if u, _, err := r.ludus.User(ctx, owner.LudusUserID.String); err != nil {
+		return wait, &readError{"cannot read the person's Ludus user", err}
+	} else if u.IsAdmin {
+		return r.fail(ctx, row, ErrLudusAdmin.Error())
+	}
 	if !row.Created {
 		return r.create(ctx, row, owner, b, config, checkVMs)
 	}

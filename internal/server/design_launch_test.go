@@ -132,3 +132,28 @@ func TestAdBasicLaunchesWithWindowsHostnamesLudusAccepts(t *testing.T) {
 		t.Fatalf("ad-basic has no two domain VMs: %s", r.config)
 	}
 }
+
+// Someone made a Ludus admin since Guildhall made it is not acted for: the launch fails, and says why.
+func TestAUserMadeALudusAdminLaunchesNothing(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ad := a.submitted(admin)["ad-basic"]
+	a.testDeploy(admin, ad["id"])
+	if r := a.approveBlueprint(admin, ad["id"], "C"); r.status != 200 {
+		t.Fatalf("approve: %d %v", r.status, r.body)
+	}
+	trainee := a.addPerson("trainee@example.com", false, false) // person 2
+	first := a.launch(trainee, map[string]any{"blueprintId": ad["id"]})["id"].(float64)
+	a.waitState(trainee, first, "deploying")
+	a.ludus.RemoveUser("guildhallp2")
+	a.ludus.AddUser("guildhallp2", true)
+	ranges := len(a.ludus.Ranges())
+	second := a.launch(trainee, map[string]any{"blueprintId": ad["id"]})["id"].(float64)
+	if r := a.waitState(trainee, second, "failed"); !strings.Contains(fmt.Sprint(r["error"]), "Ludus admin") {
+		t.Fatalf("the Range failed with %v", r["error"])
+	}
+	if n := len(a.ludus.Ranges()); n != ranges {
+		t.Fatalf("%d Ranges on Ludus, not %d", n, ranges)
+	}
+}
