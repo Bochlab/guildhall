@@ -17,6 +17,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"github.com/Bochlab/guildhall/internal/ludus"
 	"github.com/Bochlab/guildhall/internal/source"
 )
@@ -1032,10 +1033,10 @@ func (c *Catalog) KeepPublishing(ctx context.Context, every time.Duration, audit
 			return
 		case <-time.After(every):
 		}
-		if err := c.GoOn(ctx, audits); err != nil && ctx.Err() == nil {
+		if err := jobs.Safely(ctx, func(ctx context.Context) error { return c.GoOn(ctx, audits) }); err != nil && ctx.Err() == nil {
 			log.Warn("an approved release is not live yet", "err", err)
 		}
-		if err := c.PutBack(ctx, audits); err != nil && ctx.Err() == nil {
+		if err := jobs.Safely(ctx, func(ctx context.Context) error { return c.PutBack(ctx, audits) }); err != nil && ctx.Err() == nil {
 			log.Warn("Ludus holds the code of a test run in the place of a live version", "err", err)
 		}
 	}
