@@ -280,6 +280,16 @@ func TestRangesMadeOutsideGuildhallAreTheirOwnersToSeeAndNeverDestroyed(t *testi
 	// The Range Lifetime is on and long past: Guildhall's own Range ends, the outside ones stay.
 	a.advance(5 * time.Hour)
 	eventually(t, "alice's own Range destroyed at the end of its lifetime", func() bool { return len(a.ranges(alice)) == 0 })
+	// The runner removes the job after the Range disappears. Only Alice's own job may still be there.
+	eventually(t, "the destroy job for Alice's Range ends", func() bool {
+		jobs := a.jobs("destroy")
+		for _, job := range jobs {
+			if job.Target != int64(id) {
+				t.Fatalf("queued a destroy for another Range: %d", job.Target)
+			}
+		}
+		return len(jobs) == 0
+	})
 	// Two more sweeps complete after it, each past every Range's end.
 	swept := a.ran("AnyLifetimeEnded")
 	eventually(t, "two more sweeps", func() bool { return a.ran("AnyLifetimeEnded") >= swept+2 })

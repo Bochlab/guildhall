@@ -200,14 +200,17 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if r := a.do("POST", del, nil, "Cookie", trainee); r.status != 401 {
 		t.Fatalf("delete by the disabled person: want 401, got %d", r.status)
 	}
+	// Keep the person in the deleting state until the Admin has tried each change.
+	reached, release := a.ludus.HoldRequest("DELETE", "/api/v2/range")
+	defer release()
 	if r := a.do("POST", del, nil, "Cookie", admin); r.status != 202 {
 		t.Fatalf("delete: %d %v", r.status, r.body)
 	}
-	// Until the job is done the person shows as deleting, and cannot be enabled again.
-	if p := a.person(admin, id); p["deleting"] != true || p["disabled"] != true { // its Range is still deploying, so it is there
+	a.awaitHold(reached, nil)
+	if p := a.person(admin, id); p["deleting"] != true || p["disabled"] != true {
 		t.Fatalf("while deleting: %v", p)
 	}
-	if r := a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{}, "Cookie", admin); r.status != 409 && r.status != 404 {
+	if r := a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{}, "Cookie", admin); r.status != 409 {
 		t.Fatalf("enable while deleting: %d %v", r.status, r.body)
 	}
 	a.ludus.AddUser("jdoe", false)
@@ -217,6 +220,7 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if r := a.do("POST", del, nil, "Cookie", admin); r.status != 202 { // Delete again, should the first try stop
 		t.Fatalf("delete again: %d %v", r.status, r.body)
 	}
+	release()
 	a.waitGone(admin, rg["id"].(float64))
 	eventually(t, "the person is gone", func() bool {
 		return !slices.ContainsFunc(a.people(admin), func(p map[string]any) bool { return p["email"] == "trainee@example.com" })
@@ -224,6 +228,7 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 	if _, ok := a.ludus.User(userID); ok {
 		t.Fatal("the Ludus user is still there")
 	}
+	eventually(t, "the removal is audited", func() bool { return len(a.auditOf("person.removed")) > 0 })
 	acts := a.auditActions()
 	if i, j := slices.Index(acts, "ludus.delete_user"), slices.Index(acts, "person.removed"); i < 0 || j < i || !slices.Contains(acts, "person.delete") {
 		t.Fatalf("audit: %v", acts)
