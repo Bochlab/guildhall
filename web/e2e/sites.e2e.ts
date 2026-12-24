@@ -241,6 +241,7 @@ test("on a phone the sites and the menu stay in reach, and the focus goes to the
   // Both stay where they are at the end of a long page, and cover nothing of it.
   await page.goto("/admin/settings")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("form", { name: "Limits" })).toBeVisible()
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await expect(sites).toBeInViewport({ ratio: 1 })
   await expect(menu).toBeInViewport({ ratio: 1 })
