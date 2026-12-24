@@ -14,7 +14,7 @@ test("an Admin's pages", () => everyPage("admin", {
   "/admin/people": 7,
   "/admin/people?person=:person": 7,
   "/admin/ludus": 6,
-  "/admin/ludus/ranges": 5,
+  "/admin/ludus/ranges": 8, // with the Instructor's failed Range open on it
   "/admin/ludus/content": 6,
   "/admin/settings": 6,
   "/admin/settings/forge": 6,

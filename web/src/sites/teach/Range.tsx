@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Assignment, ClassProgress, Range } from "@/api/types"
+import type { Assignment, ClassProgress, Me, Range } from "@/api/types"
 import { Button, EmptyState, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
@@ -28,8 +28,10 @@ export function ClassRange() {
 /** What went wrong with a learner's Range and the way to a new one. Every way into the Range stays its owner's. */
 function HeldRange({ above }: { above: Step }) {
   const { range = "" } = useParams()
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const one = useLive<Range>(["range", range], `/api/ranges/${encodeURIComponent(range)}`)
   const [asking, setAsking] = useState(false)
+  const [destroyed, setDestroyed] = useState(false) // from here; else a Range that cannot be read may also have left their reach
   const r = one.data
   const gone = one.error instanceof ApiError && one.error.status === 404
   const name = r && nameOf(r.owner)
@@ -39,7 +41,7 @@ function HeldRange({ above }: { above: Step }) {
     return (
       <>
         <PageHeader title={title} line="Its state, its deploy log, and the way to start it over." />
-        {gone ? <EmptyState small title="This Range is gone">{r ? `${name} can launch again.` : "It was destroyed, or it is not one you look after."}</EmptyState>
+        {gone ? <EmptyState small title="This Range is gone">{destroyed || r?.state === "destroying" ? `${name} can launch again.` : "It was destroyed, or you no longer look after it."}</EmptyState>
           : one.isError ? <ReadError what="The Range" error={one.error} onRetry={() => one.refetch()} retrying={one.isFetching} /> : <Loading what="the Range" />}
       </>
     )
@@ -48,7 +50,7 @@ function HeldRange({ above }: { above: Step }) {
   const leaving = r.state === "destroying"
   const destroy = (
     <Button variant="normal" className="enabled:text-danger" disabled={one.isError} onClick={() => setAsking(true)}>
-      <Trash2 aria-hidden /> {r.state === "queued" ? "Take it out of the Launch Queue" : "Destroy"}
+      <Trash2 aria-hidden /> {r.state === "queued" ? "Take out of the Launch Queue" : "Destroy"}
     </Button>
   )
   return (
@@ -85,7 +87,7 @@ function HeldRange({ above }: { above: Step }) {
         </>}
         {!failed && !leaving && <div className="mt-4 border-t pt-3">{destroy}</div>}
       </section>
-      {asking && <DestroyWindow r={r} other onClose={() => setAsking(false)} locked={one.isError} />}
+      {asking && <DestroyWindow r={r} other={me?.email !== r.owner} onClose={(done) => { setAsking(false); if (done) setDestroyed(true) }} locked={one.isError} />}
     </>
   )
 }

@@ -163,7 +163,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           </Button>
         )}
         <Button variant="plain" size="sm" className="ml-auto enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}>
-          <Trash2 aria-hidden /> {queued ? "Leave the Launch Queue" : "Destroy"}
+          <Trash2 aria-hidden /> {queued ? (showOwner ? "Take out of the Launch Queue" : "Leave the Launch Queue") : "Destroy"}
         </Button>
       </div>}
       {askingReset && (
@@ -187,27 +187,28 @@ function useLater() {
 }
 
 /** Asks before a Range is destroyed, or leaves the Launch Queue. other: it is somebody else's, whom that costs no Submit. */
-export function DestroyWindow({ r, other, locked, extra, onClose }: { r: Range; other?: boolean; locked?: boolean; extra?: ReactNode; onClose: () => void }) {
+export function DestroyWindow({ r, other, locked, extra, onClose }: { r: Range; other?: boolean; locked?: boolean; extra?: ReactNode; onClose: (done?: boolean) => void }) {
   const qc = useQueryClient()
   const later = useLater()
   const queued = r.state === "queued"
+  const leave = other ? "Take out of the Launch Queue" : "Leave the Launch Queue"
   const destroy = useMutation({
     mutationFn: (body: DestroyRequest) => api(`/api/ranges/${r.id}/destroy`, body),
-    onSuccess: () => { onClose(); for (const k of ["ranges", "range"]) qc.invalidateQueries({ queryKey: [k] }) },
+    onSuccess: () => { onClose(true); for (const k of ["ranges", "range"]) qc.invalidateQueries({ queryKey: [k] }) },
   })
   // Asked once more when the person's own Exam Submit still waits on the Range, as destroying it uses that Submit up.
   const submitWaits = (destroy.error instanceof ApiError && destroy.error.code === "submit_waits") || !!destroy.variables?.useSubmit
   return submitWaits ? (
     <ConfirmWindow disabled={locked} extra={extra} key="submit" title="Use up your Exam Submit?" action={destroy.isPending ? "Destroying..." : "Destroy and use the Submit"} safeFirst
-      busy={destroy.isPending} onConfirm={() => destroy.mutate({ useSubmit: true })} onCancel={onClose}>
+      busy={destroy.isPending} onConfirm={() => destroy.mutate({ useSubmit: true })} onCancel={() => onClose()}>
       <p>Your Submit on <b>{rangeName(r)}</b> still waits to be graded. Destroy the Range now and that Submit counts as used, with every Check on a VM failed. Keep the Range and Guildhall grades it by itself.</p>
       {later}
       {destroy.variables?.useSubmit && destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
     </ConfirmWindow>
   ) : (
-    <ConfirmWindow disabled={locked} extra={extra} title={queued ? "Leave the Launch Queue?" : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? "Leave the Launch Queue" : "Destroy"}
-      busy={destroy.isPending} onConfirm={() => destroy.mutate({})} onCancel={onClose}>
-      <p>{queued ? <>Guildhall drops this launch of <b>{rangeName(r)}</b>; nothing of it was deployed. {other ? `${r.owner} can launch again, at the back of the Launch Queue.` : "Launch again to rejoin at the back of the Launch Queue."}</> : <>Guildhall removes <b>{rangeName(r)}</b>{other && `, held by ${r.owner},`} and every VM in it from Ludus. This cannot be undone.{other && " A Submit that still waits to be graded is given back, so this costs them none."}</>}</p>
+    <ConfirmWindow disabled={locked} extra={extra} title={queued ? `${leave}?` : "Destroy this Range?"} action={destroy.isPending ? (queued ? "Leaving..." : "Destroying...") : queued ? leave : "Destroy"}
+      busy={destroy.isPending} onConfirm={() => destroy.mutate({})} onCancel={() => onClose()}>
+      <p>{queued ? <>Guildhall drops this launch of <b>{rangeName(r)}</b>; nothing of it was deployed. {other ? `${r.owner} can launch again, at the back of the Launch Queue.` : "Launch again to rejoin at the back of the Launch Queue."}</> : <>Guildhall removes <b>{rangeName(r)}</b>{other && `, held by ${r.owner},`} and every VM in it from Ludus. This cannot be undone.{other && " A Submit that still waits on its VMs is given back, so this costs them none."}</>}</p>
       {!queued && later}
       {destroy.isError && <p role="alert" className="mt-2 text-danger">{destroy.error.message}</p>}
     </ConfirmWindow>

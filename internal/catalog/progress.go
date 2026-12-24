@@ -383,6 +383,10 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	if err != nil {
 		return out, err
 	}
+	settings, err := q.GetSettings(ctx)
+	if err != nil {
+		return out, err
+	}
 	yours, err := ReachedRanges(ctx, q, viewer, 0)
 	if err != nil {
 		return out, err
@@ -395,7 +399,7 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 		row := api.ClassMemberProgress{ID: m.ID, Email: m.Email, Avatar: m.Avatar, XP: xpOf[m.ID], Courses: map[string]api.CourseStanding{}, Campaigns: []api.CampaignProgress{}, Ranges: []api.AssignedRange{}}
 		for _, h := range held {
 			if h.PersonID == m.ID && yours(h.ID) {
-				row.Ranges = append(row.Ranges, api.AssignedRange{ID: h.ID, State: h.State, Title: f.titleOfRange(h), Yours: true})
+				row.Ranges = append(row.Ranges, f.heldRange(h, true, settings.RangeLifetimeOn))
 			}
 		}
 		for _, r := range campaigns {

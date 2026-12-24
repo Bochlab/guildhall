@@ -410,11 +410,7 @@ func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today strin
 				// A Course's Range Units launch only through it; a Blueprint's Range counts once launched since it was assigned, as Launched does.
 				if h.PersonID == p.ID && ((r.Kind == "course" && h.Course == r.Slug) || slices.Contains(slugs, h.Course) ||
 					(r.Kind == "blueprint" && h.Course == "" && h.Slug == r.Slug && !h.CreatedAt.Time.Before(a.CreatedAt))) {
-					ar := api.AssignedRange{ID: h.ID, State: h.State, Title: f.titleOfRange(h), Yours: yours(h.ID)}
-					if settings.RangeLifetimeOn && h.EndsAt.Valid {
-						ar.EndsAt = &h.EndsAt.Time
-					}
-					ap.Ranges = append(ap.Ranges, ar)
+					ap.Ranges = append(ap.Ranges, f.heldRange(h, yours(h.ID), settings.RangeLifetimeOn))
 				}
 			}
 			k := key{p.ID, r.Slug}
@@ -461,6 +457,15 @@ type faces struct {
 	blueprint map[string]db.Blueprint
 	// publishers is the publisher AUs of each Course release withPublishers read.
 	publishers map[int64][]publisherAU
+}
+
+// heldRange is Range h beside its holder's name. It shows its end only while Range Lifetime is on.
+func (f *faces) heldRange(h db.ListHeldRangesRow, yours, lifetimeOn bool) api.AssignedRange {
+	out := api.AssignedRange{ID: h.ID, State: h.State, Title: f.titleOfRange(h), Yours: yours}
+	if lifetimeOn && h.EndsAt.Valid {
+		out.EndsAt = &h.EndsAt.Time
+	}
+	return out
 }
 
 // titleOfRange is what Range h is of: its Range Unit's title, or its Range design's name.

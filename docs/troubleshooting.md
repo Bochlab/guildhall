@@ -128,8 +128,8 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### A learner's Range failed
 
-- **Cause**: their Instructor reads it. In **Teach**, open the Assignment or the Class, and the Range beside the person's name: it shows the reason, since when, and the deploy log.
-- **Fix**: destroy it there, and the learner launches again. No Submit is used. When it fails again, its Range design or the Ludus server needs a look: the rest of this section has the known causes.
+- **Cause**: the Range's page says it. In **Teach**, open the Assignment or the Class, then the Range beside the person's name: it shows the reason, since when, and the deploy log. An Instructor opens those of the Classes and Assignments they made, an Admin all.
+- **Fix**: destroy it there, and the learner launches again. No Submit is used. When it fails again, look for its cause in the rest of this section.
 
 ### A deploy fails at "Add network interface to router"
 
