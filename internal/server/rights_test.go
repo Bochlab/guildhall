@@ -86,6 +86,9 @@ var rights = map[string]string{
 	// Teach: Instructors and Admins.
 	"POST /api/me/ludus-key":                           "- x o x o x x",
 	"POST /api/invites":                                "- x o x o x x",
+	"POST /api/invites/{id}/delete":                    "- x o x o x x",
+	"POST /api/classes":                                "- x o x o x x",
+	"POST /api/people/{id}/class":                      "- x o x o x x",
 	"GET /api/people":                                  "- x o x o x x",
 	"GET /api/classes":                                 "- x o x o x x",
 	"GET /api/classes/{id}/progress":                   "- x o x o x x",
@@ -165,8 +168,6 @@ var rights = map[string]string{
 	"POST /api/records/exports":                      "- x x x o x x",
 	"GET /api/records/exports/{id}":                  "- x x x o x x",
 	"GET /api/records/actors":                        "- x x x o x x",
-	"POST /api/people/{id}/class":                    "- x x x o x x",
-	"POST /api/classes":                              "- x x x o x x",
 	"POST /api/classes/{id}":                         "- x x x o x x",
 	"POST /api/classes/{id}/delete":                  "- x x x o x x",
 	"GET /api/ludus":                                 "- x x x o x x",
@@ -316,7 +317,7 @@ func TestAnEndedRightOpensNoRoute(t *testing.T) {
 	a := newApp(t)
 	admin := a.adminCookie()
 	disabled := a.addPerson("disabled@example.com", true, true)
-	_, invitation, _ := strings.Cut(a.must(201, a.do("POST", "/api/invites", map[string]string{"email": "invited@example.com"}, "Cookie", admin))["url"].(string), "#")
+	_, invitation, _ := strings.Cut(a.must(201, a.invite(admin, "invited@example.com"))["url"].(string), "#")
 	author := a.author("author@example.com")
 	key := a.key(author)
 	// Set in the database, so that the login and the key are still there: what refuses them is who they belong to.

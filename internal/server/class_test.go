@@ -54,9 +54,9 @@ func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T
 	instructor := a.addPerson("instructor@example.com", false, true)
 	tid := a.personID(admin, "trainee@example.com")
 
-	// Only Admins make Classes; staff list them, Trainees do not.
-	if r := a.newClass(instructor, "SOC 2026-Q4"); r.status != 403 {
-		t.Fatalf("an Instructor makes a Class: %d %v", r.status, r.body)
+	// Staff make and list Classes, Trainees do not. What an Instructor may do with one is in the test below.
+	if r := a.newClass(trainee, "SOC 2026-Q4"); r.status != 403 {
+		t.Fatalf("a Trainee makes a Class: %d %v", r.status, r.body)
 	}
 	if status, _ := a.list(trainee, "/api/classes"); status != 403 {
 		t.Fatalf("a Trainee lists Classes: %d", status)
@@ -149,6 +149,48 @@ func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T
 	}
 	if cs := a.classes(admin); len(cs) != 1 || a.person(admin, tid)["classId"] != 0.0 {
 		t.Fatalf("after the delete: %v, %v", cs, a.person(admin, tid))
+	}
+}
+
+// An Instructor chooses who is in the Classes they made, and in no other: they neither add to another's nor take from it.
+func TestAnInstructorChoosesWhoIsInTheClassesTheyMade(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ina, ivo := a.addPerson("ina@example.com", false, true), a.addPerson("ivo@example.com", false, true)
+	a.addPerson("tom@example.com", false, false)
+	tom := a.personID(admin, "tom@example.com")
+	mine, theirs := a.must(201, a.newClass(ina, "Mine"))["id"], a.must(201, a.newClass(ivo, "Theirs"))["id"]
+	move := func(what, cookie string, to any, want int) {
+		t.Helper()
+		if r := a.joinClass(cookie, tom, to); r.status != want {
+			t.Fatalf("%s: %d %v, want %d", what, r.status, r.body, want)
+		}
+	}
+	for cookie, want := range map[string][2]bool{ina: {true, false}, ivo: {false, true}, admin: {true, true}} {
+		cs := a.classes(cookie)
+		if cs["Mine"]["yours"] != want[0] || cs["Theirs"]["yours"] != want[1] {
+			t.Errorf("whose the Classes are: %v, want %v", cs, want)
+		}
+		if g := a.must(200, a.do("GET", fmt.Sprintf("/api/classes/%v/progress", mine), nil, "Cookie", cookie)); g["yours"] != want[0] {
+			t.Errorf("whose the Class page is: %v, want %v", g["yours"], want[0])
+		}
+	}
+	move("into another's", ina, theirs, 403)
+	move("into one's own", ina, mine, 204)
+	move("out of another's into one's own", ivo, theirs, 403)
+	move("out of another's", ivo, 0, 403)
+	if p := a.person(admin, tom); p["classId"] != mine {
+		t.Fatalf("a refused move moved: %v", p)
+	}
+	move("out of one's own", ina, 0, 204)
+	move("an Admin into any", admin, theirs, 204)
+	move("from another's", ina, mine, 403)
+	move("an Admin across", admin, mine, 204)
+	for _, path := range []string{"/api/classes/%v", "/api/classes/%v/delete"} {
+		if r := a.do("POST", fmt.Sprintf(path, mine), map[string]any{"name": "X"}, "Cookie", ina); r.status != 403 {
+			t.Errorf("%s by who made it: %d", path, r.status)
+		}
 	}
 }
 

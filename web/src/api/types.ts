@@ -1400,6 +1400,10 @@ export interface ClassProgress {
   id: number /* int64 */;
   name: string;
   /**
+   * Yours is as a Class's.
+   */
+  yours: boolean;
+  /**
    * Campaigns are the Campaigns naming the Class, oldest first.
    */
   campaigns: ClassCampaign[];
@@ -1709,6 +1713,10 @@ export interface Person {
    */
   invited: boolean;
   /**
+   * YourInvite is true while the person has not used the invite and whoever asks may take it back: who made it, and an Admin.
+   */
+  yourInvite: boolean;
+  /**
    * SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
    * an earlier OIDC_ISSUER does not count.
    */
@@ -1781,6 +1789,10 @@ export interface SSOLink {
 export interface Class {
   id: number /* int64 */;
   name: string;
+  /**
+   * Yours is true for who chooses who is in it: whoever made it, and an Admin.
+   */
+  yours: boolean;
   members: ClassMember[];
 }
 /**
@@ -1812,11 +1824,74 @@ export interface PersonUpdate {
   isAuthor: boolean;
   disabled: boolean;
 }
+/**
+ * InviteRequest invites the people of a list, or with Check only says what that would do.
+ */
 export interface InviteRequest {
-  email: string;
+  /**
+   * List is the emails as they were pasted or read from a CSV file, one or more to a line. Where the first line names a
+   * column email, only that column is read.
+   */
+  list: string;
+  /**
+   * ClassID is the Class they join; 0 for none.
+   */
+  classId: number /* int64 */;
+  /**
+   * Renew also makes a new link for those whose earlier one still works, and ends that one.
+   */
+  renew: boolean;
+  check: boolean;
 }
 /**
- * Invite is a link to join, or to set a new password, which whoever made it copies and hands over; Guildhall sends no email.
+ * InviteList is what an InviteRequest did, or with Check would do.
+ */
+export interface InviteList {
+  people: Invited[];
+  wrong: WrongLine[];
+  /**
+   * ExpiresAt is when the links made stop working; absent on a Check.
+   */
+  expiresAt?: string /* RFC 3339 */;
+}
+/**
+ * Invited is one person of the list.
+ */
+export interface Invited {
+  email: string;
+  /**
+   * State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
+   * one) or deleting.
+   */
+  state: string;
+  /**
+   * Link is true when they get a link: who is new or whose invite ran out, and with Renew whose invite is open.
+   */
+  link: boolean;
+  /**
+   * URL is that link, once it is made. It is shown this once.
+   */
+  url?: string;
+  /**
+   * Was is the Class they were in; empty for none.
+   */
+  was: string;
+  /**
+   * Joins is true when they are put in the Class asked for. Why says why someone is not.
+   */
+  joins: boolean;
+  why?: string;
+}
+/**
+ * WrongLine is a line of the list nobody can be invited from.
+ */
+export interface WrongLine {
+  line: number /* int */;
+  text: string;
+  why: string;
+}
+/**
+ * Invite is a link to set a new password, which whoever made it copies and hands over; Guildhall sends no email.
  */
 export interface Invite {
   email: string;

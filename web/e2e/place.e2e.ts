@@ -9,7 +9,7 @@ import { admin, approvedCourse, approvedSeed, menu, nav, onAdminPage, page, pers
 onAdminPage(async () => {
   await approvedSeed()
   for (const folder of ["first-flag", "file-permissions"]) await post(`/api/courses/${await approvedCourse(folder)}/visibility`, { public: true })
-  for (const name of ["ana", "ben", "cy"]) await post("/api/invites", { email: `${name}@example.com` })
+  await post("/api/invites", { list: "ana@example.com, ben@example.com, cy@example.com" })
   for (let i = 1; i <= 30; i++) await post("/api/classes", { name: `Intake ${String(i).padStart(2, "0")}` })
   for (let i = 1; i <= 55; i++) await post("/api/forge/projects", { kind: "course", slug: `draft-${i}`, title: `Draft ${String(i).padStart(2, "0")}` })
 })

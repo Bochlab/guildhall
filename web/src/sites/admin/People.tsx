@@ -60,7 +60,7 @@ export function People() {
   return (
     <>
       <PageHeader title="People" line="Everyone on this install. New people join by invite link and start as learners.">
-        {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite person</Button>}
+        {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
       </PageHeader>
       {inviting && <InviteForm onClose={() => setInviting(false)} />}
       {!one && reads}

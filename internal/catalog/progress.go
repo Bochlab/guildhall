@@ -307,13 +307,13 @@ func staffAttempt(x db.ListAttemptsRow, version int32, def api.CourseUnit) (api.
 }
 
 // ClassProgress returns the Class id's members against every Course one of them is taking, on today.
-func (c *Catalog) ClassProgress(ctx context.Context, id int64, today string) (api.ClassProgress, error) {
+func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64, today string) (api.ClassProgress, error) {
 	q := db.Or(ctx, c.pool)
 	co, err := getClass(ctx, q, id)
 	if err != nil {
 		return api.ClassProgress{}, err
 	}
-	out := api.ClassProgress{ID: co.ID, Name: co.Name, Campaigns: []api.ClassCampaign{}, Courses: []api.ClassCourse{}, Members: []api.ClassMemberProgress{}}
+	out := api.ClassProgress{ID: co.ID, Name: co.Name, Yours: choosesFor(viewer, co), Campaigns: []api.ClassCampaign{}, Courses: []api.ClassCourse{}, Members: []api.ClassMemberProgress{}}
 	ms, err := q.ListClassMembers(ctx)
 	if err != nil {
 		return out, err

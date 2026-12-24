@@ -16,14 +16,14 @@ func TestInviteLinkMakesATraineeAndWorksOnce(t *testing.T) {
 	instructor := a.addPerson("instructor@example.com", false, true)
 	trainee := a.addPerson("trainee@example.com", false, false)
 
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "x@example.com"}, "Cookie", trainee); r.status != 403 {
+	if r := a.invite(trainee, "x@example.com"); r.status != 403 {
 		t.Fatalf("a Trainee invites: want 403, got %d", r.status)
 	}
 	if r := a.do("POST", "/api/invite/accept", map[string]string{"token": "made-up", "password": adminPass}); r.status != 403 {
 		t.Fatalf("made-up invite: want 403, got %d", r.status)
 	}
 	// An Instructor invites too. The link is on GUILDHALL_URL, with the token in the fragment.
-	r := a.do("POST", "/api/invites", map[string]string{"email": " New@Example.com "}, "Cookie", instructor)
+	r := a.invite(instructor, " New@Example.com ")
 	if r.status != 201 || r.body["email"] != "new@example.com" || !strings.HasPrefix(r.body["url"].(string), "https://guildhall.example.com/invite#") {
 		t.Fatalf("invite: %d %v", r.status, r.body)
 	}
@@ -53,8 +53,8 @@ func TestInviteLinkMakesATraineeAndWorksOnce(t *testing.T) {
 	if r := a.do("POST", "/api/invite/accept", map[string]string{"token": token, "password": adminPass + "!"}); r.status != 403 {
 		t.Fatalf("second use of the link: want 403, got %d", r.status)
 	}
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "new@example.com"}, "Cookie", admin); r.status != 409 {
-		t.Fatalf("inviting someone with an account: want 409, got %d", r.status)
+	if r := a.invite(admin, "new@example.com"); r.body["state"] != "account" || r.body["url"] != nil {
+		t.Fatalf("inviting someone with an account: %d %v", r.status, r.body)
 	}
 	if r := a.do("POST", "/api/login", map[string]string{"email": "new@example.com", "password": adminPass}); r.status != 200 {
 		t.Fatalf("login with the new password: %d", r.status)
@@ -66,7 +66,7 @@ func TestReinviteReplacesTheOldLink(t *testing.T) {
 	a := newApp(t)
 	admin := a.adminCookie()
 	link := func() string {
-		r := a.do("POST", "/api/invites", map[string]string{"email": "new@example.com"}, "Cookie", admin)
+		r := a.invite(admin, "new@example.com")
 		if r.status != 201 {
 			t.Fatalf("invite: %d %v", r.status, r.body)
 		}
@@ -363,7 +363,7 @@ func TestAnInvitedPersonCanBeDeletedWithoutDisablingFirst(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
-	r := a.do("POST", "/api/invites", map[string]string{"email": "new@example.com"}, "Cookie", admin)
+	r := a.invite(admin, "new@example.com")
 	if r.status != 201 {
 		t.Fatalf("invite: %d", r.status)
 	}

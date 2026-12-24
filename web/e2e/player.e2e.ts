@@ -323,14 +323,15 @@ test("the one standing on Home, Assignments, the Course list and a Course page (
 
 test("an Admin invites a person, whose link opens signed out", async () => {
   await page.goto("/admin/people")
-  await page.getByRole("button", { name: "Invite person" }).click()
-  await page.getByLabel("Email").fill("trainee@example.com")
-  await page.getByRole("button", { name: "Make link" }).click()
-  await expect(page.getByLabel(/Invite link/)).toBeVisible()
+  await page.getByRole("button", { name: "Invite people" }).click()
+  await page.getByLabel("Emails").fill("trainee@example.com")
+  await page.getByRole("button", { name: "Check the list" }).click()
+  await page.getByRole("button", { name: "Invite 1 person" }).click()
+  await expect(page.getByLabel(/^Invite link for/)).toBeVisible()
   await checkAll(page, "invite form")
 
   // The invite link, opened by someone with no session.
-  const url = await page.getByLabel(/Invite link/).inputValue()
+  const url = await page.getByLabel(/^Invite link for/).inputValue()
   const stranger = await (await page.context().browser()!.newContext()).newPage()
   await stranger.goto(url)
   await expect(stranger.getByRole("heading", { level: 1, name: "Welcome to Guildhall" })).toBeVisible()

@@ -17,6 +17,7 @@ const seconds: Record<string, number> = {
   forge: 190,
   launch: 40,
   learn: 110,
+  invites: 20,
   lifetime: 10,
   ludus: 70,
   "pages-admin": 140,

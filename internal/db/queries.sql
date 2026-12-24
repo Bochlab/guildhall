@@ -473,7 +473,7 @@ SELECT * FROM people ORDER BY email;
 
 -- name: InvitePerson :one
 -- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
-INSERT INTO people (email, password_hash, invite_hash, invite_expires_at) VALUES ($1, '', $2, $3)
+INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
 ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
 WHERE people.invite_hash IS NOT NULL
 RETURNING *;
@@ -955,7 +955,7 @@ SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleti
 SELECT * FROM classes WHERE id = $1;
 
 -- name: CreateClass :one
-INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id;
+INSERT INTO classes (name, key, made_by) VALUES ($1, $2, $3) RETURNING id;
 
 -- name: RenameClass :execrows
 UPDATE classes SET name = $2, key = $3 WHERE id = $1;

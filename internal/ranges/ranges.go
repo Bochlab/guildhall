@@ -69,6 +69,8 @@ var (
 	ErrOurLudusUser    = errors.New("that Ludus user is one Guildhall made; link only a user created outside Guildhall")
 	ErrLudusTaken      = errors.New("another person is already linked to that Ludus user")
 	ErrNotDisabled     = errors.New("disable this person first")
+	ErrInviteUsed      = errors.New("this person has used their invite: an Admin disables or deletes them")
+	ErrNotYourInvite   = errors.New("only an Admin, or whoever invited this person, takes the invite back")
 	ErrPersonGoing     = errors.New("this person is being deleted")
 	// ErrRecordsRetained refuses removing a person who has learning records: they stay until an explicit
 	// erasure decision, so Disable is how to offboard them.
@@ -2101,12 +2103,37 @@ func (r *Ranges) Link(ctx context.Context, personID int64, userID string) error 
 // With remove, the person goes too once their Ludus user is gone; an invited person needs no disable first.
 // It returns the person, for the audit line. Each of their Ranges keeps by's request as the cause of its destroy, in the
 // audit and on the Range, unless it was being destroyed already, which the audit keeps as a retry.
-func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, by Cause) (p db.Person, err error) {
+func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, by Cause) (db.Person, error) {
+	return r.deletePerson(ctx, personID, remove, by, func(db.Person) error { return nil })
+}
+
+// TakeBackInvite removes a person who has not used their invite, for whoever made it or an Admin.
+func (r *Ranges) TakeBackInvite(ctx context.Context, actor db.Person, personID int64, by Cause) (db.Person, error) {
+	return r.deletePerson(ctx, personID, true, by, func(p db.Person) error {
+		switch {
+		case !InviteOf(actor, p):
+			return ErrNotYourInvite
+		case p.InviteHash == nil:
+			return ErrInviteUsed
+		}
+		return nil
+	})
+}
+
+// InviteOf reports whether actor may take back p's invite: an Admin, and whoever made it.
+func InviteOf(actor, p db.Person) bool {
+	return actor.IsAdmin || p.InvitedBy.Valid && p.InvitedBy.Int64 == actor.ID
+}
+
+func (r *Ranges) deletePerson(ctx context.Context, personID int64, remove bool, by Cause, may func(db.Person) error) (p db.Person, err error) {
 	return p, r.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
 		p, err = q.GetPerson(ctx, personID)
 		if err != nil {
 			return db.NoRow(err, ErrNoPerson)
+		}
+		if err := may(p); err != nil {
+			return err
 		}
 		// An invited person has never signed in, so removing them needs no disable first.
 		if !p.Disabled && !(remove && p.InviteHash != nil) {

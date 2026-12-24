@@ -32,7 +32,7 @@ test("eight tabs over one address each load and act, and the one shown gets what
   await expect(shown.getByRole("heading", { level: 1, name: "People" })).toBeVisible()
   await shown.waitForTimeout(1_000) // its stream is open
   // Someone else's doing shows without a reload, where it is looked at.
-  await post("/api/invites", { email: "eighth@example.com" })
+  await post("/api/invites", { list: "eighth@example.com" })
   await expect(shown.getByText("eighth@example.com").filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 })
   expect(reads).toEqual([])
   // A tab in the back still answers a click, and shown again it follows once more.
@@ -52,7 +52,7 @@ test("an answer the server was too busy to give is asked for again, with no new 
   await p.waitForTimeout(1_000)
   let failed = 0
   await p.route("**/api/people", (r) => (failed++ ? r.continue() : r.fulfill({ status: 503, json: { error: "Guildhall is busy." } })))
-  await post("/api/invites", { email: "busy@example.com" })
+  await post("/api/invites", { list: "busy@example.com" })
   await expect(p.getByRole("alert")).toContainText("Guildhall is busy.", { timeout: 10_000 })
   await expect(p.getByText("busy@example.com").filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 })
   await expect(p.getByRole("alert")).toHaveCount(0)
@@ -67,7 +67,7 @@ test("a page whose stream is held back on its way reads by itself", async () => 
   await expect(p.getByRole("heading", { level: 1, name: "People" })).toBeVisible()
   await p.waitForTimeout(500)
   await p.clock.runFor(11_000)
-  await post("/api/invites", { email: "held@example.com" })
+  await post("/api/invites", { list: "held@example.com" })
   await p.clock.runFor(61_000)
   await expect(p.getByText("held@example.com").filter({ visible: true }).first()).toBeVisible()
   await p.close()
@@ -80,7 +80,7 @@ test("a page refused a stream reads by itself, and says nothing is wrong", async
   await p.goto("/admin/people")
   await expect(p.getByRole("heading", { level: 1, name: "People" })).toBeVisible()
   await p.waitForTimeout(500)
-  await post("/api/invites", { email: "later@example.com" })
+  await post("/api/invites", { list: "later@example.com" })
   await p.clock.runFor(61_000)
   await expect(p.getByText("later@example.com").filter({ visible: true }).first()).toBeVisible()
   await expect(p.getByRole("alert")).toHaveCount(0)

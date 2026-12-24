@@ -66,6 +66,8 @@ CREATE TABLE people (
         AND class_id IS NULL AND NOT is_admin AND NOT is_instructor AND NOT is_author))
 );
 CREATE INDEX people_class ON people (class_id);
+ALTER TABLE people ADD COLUMN invited_by bigint REFERENCES people ON DELETE SET NULL; -- who first invited them, and may take that back
+ALTER TABLE classes ADD COLUMN made_by bigint REFERENCES people ON DELETE SET NULL; -- who chooses its people, besides an Admin
 
 CREATE TABLE sessions (
     token_hash bytea PRIMARY KEY,

@@ -91,7 +91,7 @@ func TestTheAuditKeepsAllowlistedEventsWithoutSecrets(t *testing.T) {
 
 	// An invite link's token, and a long address (its target, kind and all, is longer than 256 bytes).
 	long := strings.Repeat("a", 59) + "@" + strings.Repeat(strings.Repeat("b", 60)+".", 3) + "example.com"
-	inv := a.do("POST", "/api/invites", map[string]string{"email": long}, "Cookie", admin)
+	inv := a.invite(admin, long)
 	_, inviteToken, _ := strings.Cut(inv.body["url"].(string), "#")
 	if r := a.do("POST", "/api/invite/accept", map[string]string{"token": inviteToken, "password": adminPass}); inv.status != 201 || r.status != 200 {
 		t.Fatalf("invite and accept %s: %d %d", long, inv.status, r.status)

@@ -42,9 +42,9 @@ async function json(r: Awaited<ReturnType<APIRequestContext["get"]>>, status: nu
 
 // asPerson signs a new person in, with the roles given, and returns a page of theirs.
 async function asPerson(email: string, instructorRole: boolean): Promise<[Page, number]> {
-  const invite = await json(await staff.post("/api/invites", { data: { email } }), 201)
+  const invite = await json(await staff.post("/api/invites", { data: { list: email } }), 201)
   const ctx = await request.newContext({ baseURL: app })
-  await json(await ctx.post("/api/invite/accept", { data: { token: invite.url.split("#")[1], password } }), 200)
+  await json(await ctx.post("/api/invite/accept", { data: { token: invite.people[0].url.split("#")[1], password } }), 200)
   const id = ((await json(await staff.get("/api/people"), 200)) as { id: number; email: string }[]).find((p) => p.email === email)!.id
   if (instructorRole) await json(await staff.post(`/api/people/${id}`, { data: { isAdmin: false, isInstructor: true, disabled: false } }), 200)
   const p = await (await browser.newContext({ baseURL: app, storageState: await ctx.storageState() })).newPage()

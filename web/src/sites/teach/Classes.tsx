@@ -11,7 +11,7 @@ import { levelOf } from "@/lib/level"
 import { ConfirmWindow } from "@/components/Window"
 import { Cell, FilterLine, found, NoCell, ShowMore, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
-import { PeopleTable, Who } from "@/shared/PeopleTable"
+import { PeopleTable, StateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
@@ -20,9 +20,8 @@ import { useKept } from "@/shared/place"
 
 const CLASSES = 25
 
-/** Every Class: who is in it and what is assigned to it. An Admin makes, renames and deletes them. */
+/** Every Class: who is in it and what is assigned to it. Staff make them; an Admin renames and deletes them. */
 export function Classes() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [making, setMaking] = useState(false)
   const [inviting, setInviting] = useState(false)
@@ -33,15 +32,15 @@ export function Classes() {
   return (
     <>
       <PageHeader title="Classes" line="Each intake of people as one Class: who is in it, and what is assigned to it.">
-        {!inviting && <Button variant={me?.isAdmin ? "normal" : undefined} onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite person</Button>}
-        {me?.isAdmin && !making && all.length > 0 && <Button onClick={() => setMaking(true)}><Plus aria-hidden /> New Class</Button>}
+        {!inviting && <Button variant="normal" onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
+        {!making && all.length > 0 && <Button onClick={() => setMaking(true)}><Plus aria-hidden /> New Class</Button>}
       </PageHeader>
       {inviting && <InviteForm onClose={() => setInviting(false)} />}
       {making && <ClassForm onClose={() => setMaking(false)} />}
       {classes.isError && <ReadError what="The Classes" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} stale={!!classes.data} className="mb-4" />}
       {classes.isPending && <Loading what="the Classes" />}
       <FilterLine what="Classes" total={all.length} shown={Math.min(max, shown.length)} value={search} onChange={(v) => { setSearch(v); setMax(CLASSES) }} />
-      {me && classes.data && <ClassTable classes={shown.slice(0, max)} me={me} none={all.length === 0} onMake={making ? undefined : () => setMaking(true)} />}
+      {classes.data && <ClassTable classes={shown.slice(0, max)} none={all.length === 0} onMake={making ? undefined : () => setMaking(true)} />}
       <ShowMore shown={max} total={shown.length} step={CLASSES} onMore={() => setMax(max + CLASSES)} />
     </>
   )
@@ -53,18 +52,38 @@ export function Everyone() {
   const list = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [search, setSearch] = useKept("search", "")
+  const [taking, setTaking] = useState<Person>()
+  const [gone, setGone] = useState("")
   const name = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
   const all = list.data ?? []
   const shown = all.filter((p) => found(search, [p.email, p.actor, roleOf(p), name.get(p.classId)]))
   return (
     <>
       <PageHeader title="Everyone" line="Everyone on this install, with their role and Class. An Admin changes them." />
+      <div role="status">{gone && <Note tone="ok" className="mb-4">The invite of {gone} is taken back. Their link no longer works.</Note>}</div>
       {list.isError && <ReadError what="The people" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="the people" />}
       <FilterLine what="people" total={all.length} shown={shown.length} value={search} onChange={setSearch} />
-      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined} />}
+      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
+        status={me?.isAdmin ? undefined : (p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.yourInvite && <Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button>}</span>} />}
+      {taking && <TakeBack p={taking} onDone={() => { setGone(taking.email); setTaking(undefined) }} onCancel={() => setTaking(undefined)} />}
       {all.length > 0 && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
     </>
+  )
+}
+
+/** Asks before an invite nobody has used goes, with the person it was for. */
+function TakeBack({ p, onDone, onCancel }: { p: Person; onDone: () => void; onCancel: () => void }) {
+  const qc = useQueryClient()
+  const take = useMutation({
+    mutationFn: () => api(`/api/invites/${p.id}/delete`, {}),
+    onSuccess: () => { ["people", "classes", "class-progress", "assignments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); onDone() },
+  })
+  return (
+    <ConfirmWindow title={`Take back the invite of ${p.email}?`} action="Take back" busy={take.isPending} onConfirm={() => take.mutate()} onCancel={onCancel}>
+      Their link stops working, and they leave their Class and Assignments. You can invite the email again.
+      {take.isError && <p role="alert" className="mt-2 text-danger">{take.error.message}</p>}
+    </ConfirmWindow>
   )
 }
 
@@ -93,12 +112,12 @@ function ClassForm({ onClose }: { onClose: () => void }) {
 }
 
 /** Every Class, with its members and what is assigned to it. */
-function ClassTable({ classes, me, none, onMake }: { classes: Class[]; me: Me; none: boolean; onMake?: () => void }) {
+function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean; onMake?: () => void }) {
   const assignments = useQuery({ queryKey: ["assignments"], queryFn: () => api<Assignment[]>("/api/assignments") })
   if (none) {
     return (
       <EmptyState art="/art/empty-people.png" title="No Classes yet"
-        action={me.isAdmin && onMake && <Button onClick={onMake}><Plus aria-hidden /> New Class</Button>}>
+        action={onMake && <Button onClick={onMake}><Plus aria-hidden /> New Class</Button>}>
         Make one for each intake of people, such as SOC 2026-Q4. An Assignment to a Class reaches everyone in it, and whoever joins later.
       </EmptyState>
     )
@@ -183,20 +202,23 @@ export function ClassPage() {
   const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))
   const n = g?.members.length ?? 0
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
     <>
       <PageHeader title={g?.name ?? "Class"} line={q.isSuccess ? `${n} ${n === 1 ? "member" : "members"}, and where each stands on every Course they are taking.` : "Members and their progress in Courses and Campaigns."}>
+        {g?.yours && !inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
         {g && me?.isAdmin && !renaming && <Button variant="normal" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Rename</Button>}
       </PageHeader>
       {g && renaming && <RenameForm id={id} name={g.name} onClose={() => setRenaming(false)} />}
+      {inviting && <InviteForm classId={id} onClose={() => setInviting(false)} />}
       <FilterLine what="its people" total={n} shown={shown.length} value={search} onChange={setSearch} />
       {/* A failed read offers Retry and keeps the filter; it never says the Class is empty. Retry only reads. */}
       {q.isError && <ReadError what="This Class's progress" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale={!!g} className="mb-4" />}
       {q.isPending && <Loading what="the Class's progress" />}
       {q.isSuccess && n === 0 && (
-        <EmptyState art="/art/empty-people.png" title="Nobody in this Class yet">{me?.isAdmin ? "Add someone below, and their progress shows here." : "An Admin puts people in it, and their progress shows here."}</EmptyState>
+        <EmptyState art="/art/empty-people.png" title="Nobody in this Class yet">{g?.yours ? "Invite people or add someone below, and their progress shows here." : "An Admin, or whoever made the Class, puts people in it."}</EmptyState>
       )}
       {g && n > 0 && (
         <>
@@ -263,20 +285,21 @@ export function ClassPage() {
           {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">Nobody here is taking a Course yet: assign one to the Class on the Assignments page.</p>}
         </>
       )}
-      {g && me?.isAdmin && <Members id={id} name={g.name} />}
+      {g?.yours && <Members id={id} name={g.name} />}
       {g && me?.isAdmin && <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" onClick={() => setDeleting(true)}>Delete Class</Button>}
       {g && deleting && <DeleteClass id={id} name={g.name} n={n} onCancel={() => setDeleting(false)} />}
     </>
   )
 }
 
-/** Who is in the class, for an Admin to change: a person is in one class at a time. */
+/** Who is in the class, for whoever chooses that: a person is in one class at a time, and only comes from a class of theirs. */
 function Members({ id, name }: { id: number; name: string }) {
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [adding, setAdding] = useState("")
   const add = useMoveTo()
   const all = (people.data ?? []).filter((p) => !p.deleting && !p.lms)
+  const yours = new Set([0, ...(classes.data ?? []).filter((c) => c.yours).map((c) => c.id)])
   const inIt = all.filter((p) => p.classId === id)
   const className = (p: Person) => classes.data?.find((c) => c.id === p.classId)?.name
   return (
@@ -297,7 +320,7 @@ function Members({ id, name }: { id: number; name: string }) {
           <Label htmlFor="add-member" className="mb-1.5 text-small font-semibold">Add someone</Label>
           <select id="add-member" value={adding} onChange={(e) => setAdding(e.target.value)} className="input">
             <option value="">Choose a person</option>
-            {all.filter((p) => p.classId !== id).map((p) => <option key={p.id} value={p.id}>{p.email}{className(p) ? ` (now in ${className(p)})` : ""}</option>)}
+            {all.filter((p) => p.classId !== id && yours.has(p.classId)).map((p) => <option key={p.id} value={p.id}>{p.email}{className(p) ? ` (now in ${className(p)})` : ""}</option>)}
           </select>
         </div>
         <Button type="submit" variant="normal" disabled={!adding || add.isPending}><UserPlus aria-hidden /> Add</Button>

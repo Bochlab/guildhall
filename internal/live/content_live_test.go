@@ -345,9 +345,9 @@ func blueprint(t *testing.T, cookie string, id int64) blueprintRow {
 // invite invites email as a Trainee and returns their session cookie.
 func invite(t *testing.T, admin, email string) string {
 	t.Helper()
-	var inv struct{ URL string }
-	do(t, admin, "POST", "/api/invites", map[string]string{"email": email}, &inv, 201)
-	_, token, _ := strings.Cut(inv.URL, "#")
+	var inv api.InviteList
+	do(t, admin, "POST", "/api/invites", api.InviteRequest{List: email}, &inv, 201)
+	_, token, _ := strings.Cut(inv.People[0].URL, "#")
 	b, _ := json.Marshal(map[string]string{"token": token, "password": "live-" + rand.Text()})
 	res, err := http.Post(base+"/api/invite/accept", "application/json", bytes.NewReader(b))
 	if err != nil || res.StatusCode != 200 {

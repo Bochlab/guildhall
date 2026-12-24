@@ -42,7 +42,7 @@ func TestAPersonWithRecordsIsKeptNotRemoved(t *testing.T) {
 	admin := a.adminCookie()
 	carol := a.addPerson("carol@example.com", false, false)
 	instructor := a.addPerson("teach@example.com", false, true)
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "dan@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "dan@example.com"); r.status != 201 {
 		t.Fatalf("invite dan: %d %v", r.status, r.body)
 	}
 	version := a.geoAssigned(admin, "carol@example.com")

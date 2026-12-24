@@ -13,7 +13,7 @@ let dana: Page // an Author who is no staff
 let learner = 0
 
 async function person(email: string, role?: string) {
-  const { url } = (await (await post("/api/invites", { email })).json()) as { url: string }
+  const { people: [{ url }] } = (await (await post("/api/invites", { list: email })).json()) as { people: { url: string }[] }
   const p = await (await page.context().browser()!.newContext({ baseURL: new URL(url).origin })).newPage()
   p.setDefaultTimeout(20_000)
   expect((await p.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password } })).ok()).toBe(true)

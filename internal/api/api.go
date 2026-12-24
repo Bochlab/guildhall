@@ -999,6 +999,8 @@ type StaffCheckResult struct {
 type ClassProgress struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// Yours is as a Class's.
+	Yours bool `json:"yours"`
 	// Campaigns are the Campaigns naming the Class, oldest first.
 	Campaigns []ClassCampaign `json:"campaigns"`
 	// Courses are every Course a member is taking, by title.
@@ -1218,6 +1220,8 @@ type Person struct {
 	Avatar       string `json:"avatar"`
 	// Invited is true until the person uses their invite link or signs in through OIDC.
 	Invited bool `json:"invited"`
+	// YourInvite is true while the person has not used the invite and whoever asks may take it back: who made it, and an Admin.
+	YourInvite bool `json:"yourInvite"`
 	// SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
 	// an earlier OIDC_ISSUER does not count.
 	SSOLinked bool `json:"ssoLinked"`
@@ -1265,8 +1269,10 @@ type SSOLink struct {
 
 // Class is a named group of people, as the People page lists it.
 type Class struct {
-	ID      int64         `json:"id"`
-	Name    string        `json:"name"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Yours is true for who chooses who is in it: whoever made it, and an Admin.
+	Yours   bool          `json:"yours"`
 	Members []ClassMember `json:"members"`
 }
 
@@ -1295,11 +1301,51 @@ type PersonUpdate struct {
 	Disabled     bool `json:"disabled"`
 }
 
+// InviteRequest invites the people of a list, or with Check only says what that would do.
 type InviteRequest struct {
-	Email string `json:"email"`
+	// List is the emails as they were pasted or read from a CSV file, one or more to a line. Where the first line names a
+	// column email, only that column is read.
+	List string `json:"list"`
+	// ClassID is the Class they join; 0 for none.
+	ClassID int64 `json:"classId"`
+	// Renew also makes a new link for those whose earlier one still works, and ends that one.
+	Renew bool `json:"renew"`
+	Check bool `json:"check"`
 }
 
-// Invite is a link to join, or to set a new password, which whoever made it copies and hands over; Guildhall sends no email.
+// InviteList is what an InviteRequest did, or with Check would do.
+type InviteList struct {
+	People []Invited   `json:"people"`
+	Wrong  []WrongLine `json:"wrong"`
+	// ExpiresAt is when the links made stop working; absent on a Check.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+// Invited is one person of the list.
+type Invited struct {
+	Email string `json:"email"`
+	// State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
+	// one) or deleting.
+	State string `json:"state"`
+	// Link is true when they get a link: who is new or whose invite ran out, and with Renew whose invite is open.
+	Link bool `json:"link"`
+	// URL is that link, once it is made. It is shown this once.
+	URL string `json:"url,omitempty"`
+	// Was is the Class they were in; empty for none.
+	Was string `json:"was"`
+	// Joins is true when they are put in the Class asked for. Why says why someone is not.
+	Joins bool   `json:"joins"`
+	Why   string `json:"why,omitempty"`
+}
+
+// WrongLine is a line of the list nobody can be invited from.
+type WrongLine struct {
+	Line int    `json:"line"`
+	Text string `json:"text"`
+	Why  string `json:"why"`
+}
+
+// Invite is a link to set a new password, which whoever made it copies and hands over; Guildhall sends no email.
 type Invite struct {
 	Email     string    `json:"email"`
 	URL       string    `json:"url"`

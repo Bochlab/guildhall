@@ -16,6 +16,7 @@ var (
 	ErrNoClass    = errors.New("no such Class")
 	ErrClassTaken = errors.New("another Class has that name")
 	ErrNoMember   = errors.New("no such person, or they are being deleted")
+	ErrNotYours   = errors.New("only an Admin, or whoever made a Class, chooses who is in it")
 )
 
 const maxClassName = 80
@@ -45,8 +46,13 @@ func nameTaken(err error) error {
 	return err
 }
 
-// Classes lists every Class by name, each with its members.
-func (c *Catalog) Classes(ctx context.Context) ([]api.Class, error) {
+// choosesFor reports whether p chooses who is in the Class: an Admin, and whoever made it.
+func choosesFor(p db.Person, co db.Class) bool {
+	return p.IsAdmin || co.MadeBy.Valid && co.MadeBy.Int64 == p.ID
+}
+
+// Classes lists every Class by name, each with its members, as p sees them.
+func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error) {
 	q := db.Or(ctx, c.pool)
 	rows, err := q.ListClasses(ctx)
 	if err != nil {
@@ -58,7 +64,7 @@ func (c *Catalog) Classes(ctx context.Context) ([]api.Class, error) {
 	}
 	out := make([]api.Class, 0, len(rows))
 	for _, r := range rows {
-		co := api.Class{ID: r.ID, Name: r.Name, Members: []api.ClassMember{}}
+		co := api.Class{ID: r.ID, Name: r.Name, Yours: choosesFor(p, r), Members: []api.ClassMember{}}
 		for _, m := range ms {
 			if m.ClassID == r.ID {
 				co.Members = append(co.Members, api.ClassMember{ID: m.ID, Email: m.Email, Avatar: m.Avatar})
@@ -69,13 +75,13 @@ func (c *Catalog) Classes(ctx context.Context) ([]api.Class, error) {
 	return out, nil
 }
 
-// CreateClass makes a Class and returns its ID and the name it was given, trimmed.
-func (c *Catalog) CreateClass(ctx context.Context, name string) (int64, string, error) {
+// CreateClass makes a Class of actor's and returns its ID and the name it was given, trimmed.
+func (c *Catalog) CreateClass(ctx context.Context, actor db.Person, name string) (int64, string, error) {
 	name, err := className(name)
 	if err != nil {
 		return 0, "", err
 	}
-	id, err := db.Or(ctx, c.pool).CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name)})
+	id, err := db.Or(ctx, c.pool).CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name), MadeBy: sql.NullInt64{Int64: actor.ID, Valid: true}})
 	return id, name, nameTaken(err)
 }
 
@@ -126,33 +132,48 @@ type Move struct {
 	Was   int64  // the Class they left, 0 for none
 }
 
-// SetClass puts the person in the Class classID, out of any other, or in none when classID is 0.
-func (c *Catalog) SetClass(ctx context.Context, person, classID int64) (Move, error) {
+// SetClass puts the person in the Class classID, out of any other, or in none when classID is 0. actor must choose who
+// is in the Class they come to and in the one they leave.
+func (c *Catalog) SetClass(ctx context.Context, actor db.Person, person, classID int64) (Move, error) {
 	var m Move
 	// The join and the receipts its prior work earns commit together, or neither does.
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
+		p, err := q.GetPerson(ctx, person)
+		if err != nil {
+			return db.NoRow(err, ErrNoMember)
+		}
+		var to, from db.Class
 		if classID != 0 {
-			co, err := getClass(ctx, q, classID)
-			if err != nil {
+			if to, err = getClass(ctx, q, classID); err != nil {
 				return err
 			}
-			m.Name = co.Name
 		}
-		p, err := q.GetPerson(ctx, person)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
+		if p.ClassID.Valid {
+			if from, err = getClass(ctx, q, p.ClassID.Int64); err != nil {
+				return err
+			}
 		}
-		if n, err := q.SetPersonClass(ctx, db.SetPersonClassParams{ID: person, ClassID: sql.NullInt64{Int64: classID, Valid: classID != 0}}); err != nil {
-			return err
-		} else if n == 0 {
-			return ErrNoMember
+		if classID != 0 && !choosesFor(actor, to) || from.ID != 0 && !choosesFor(actor, from) {
+			return ErrNotYours
 		}
-		m.Email, m.Was = p.Email, p.ClassID.Int64
-		if classID == 0 {
-			return nil
-		}
-		return recordReceipts(ctx, q, person, localDay())
+		m = Move{Email: p.Email, Name: to.Name, Was: from.ID}
+		return join(ctx, q, p, classID)
 	})
 	return m, err
+}
+
+// join puts p in the Class, or in none when it is 0, and records what their prior work completes there.
+func join(ctx context.Context, q *db.Queries, p db.Person, classID int64) error {
+	n, err := q.SetPersonClass(ctx, db.SetPersonClassParams{ID: p.ID, ClassID: sql.NullInt64{Int64: classID, Valid: classID != 0}})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNoMember
+	}
+	if classID == 0 || p.InviteHash != nil { // whoever has never signed in has no work yet
+		return nil
+	}
+	return recordReceipts(ctx, q, p.ID, localDay())
 }
