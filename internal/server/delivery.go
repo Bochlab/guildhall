@@ -128,7 +128,12 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		login = s.id.LoginKey(c.Value)
 	}
-	lease, entry, launch, err := s.cat.Handoff(r.Context(), label, r.PathValue("token"), login, s.deliveryWho)
+	by := "" // whose launch it is, for the audit
+	lease, entry, launch, err := s.cat.Handoff(r.Context(), label, r.PathValue("token"), login, func(ctx context.Context, login []byte) (catalog.Viewer, error) {
+		p, err := s.id.PersonByLogin(ctx, login)
+		by = p.Email
+		return s.viewer(p), err
+	})
 	if err != nil {
 		s.refused(w, r, err, launch)
 		return
@@ -139,7 +144,7 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", entry)
 	w.WriteHeader(http.StatusSeeOther)
 	s.log.Info("publisher delivery handed off", "launch", launch)
-	s.audit(r, "course.handoff", "", "launch", launch)
+	s.audit(r, "course.handoff", by, "launch", launch)
 }
 
 // leased checks the request's lease on its path.

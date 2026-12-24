@@ -1233,6 +1233,8 @@ type Person struct {
 	Invited bool `json:"invited"`
 	// YourInvite is true while the person has not used the invite and whoever asks may take it back: who made it, and an Admin.
 	YourInvite bool `json:"yourInvite"`
+	// InvitedBy is who first invited them, while that person is here: their link may have been used by whoever had it.
+	InvitedBy string `json:"invitedBy,omitempty"`
 	// SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
 	// an earlier OIDC_ISSUER does not count.
 	SSOLinked bool `json:"ssoLinked"`

@@ -31,7 +31,7 @@ The file holds the database and Guildhall's key files, so every login, all conte
 A restore goes only into an installation without accounts, of the same release or a newer one, while Guildhall is stopped. It checks the whole file first. If it fails, everything is as it was, or it says what it could not put back and where that is.
 
 - **The installation the backup came from must stay stopped.** Two copies would use one WireGuard identity and act on the same Ranges.
-- Every login and every open publisher launch ends, so everyone signs in again.
+- Every login, API key and open publisher launch ends, so everyone signs in again and makes new keys.
 - Whatever was done after the backup is undone. Check in People and Settings that a person disabled, an invite withdrawn, a password changed or reset, or a record reader removed since then is so again.
 
 **To move between SQLite and Postgres**, back up, and restore into an empty installation on the other engine.

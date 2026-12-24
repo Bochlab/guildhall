@@ -79,8 +79,13 @@ func (id *Identity) ResetPassword(ctx context.Context, client, token, password s
 	if !longEnough(password) {
 		return "", Person{}, ErrBadPassword
 	}
+	if open, err := id.q.ResetOpen(ctx, db.ResetOpenParams{ResetHash: keyHash(token), Now: db.At(id.now())}); err != nil {
+		return "", Person{}, err
+	} else if !open {
+		return "", Person{}, ErrBadReset
+	}
 	var hash string
-	if err := id.checking(ctx, nil, func() { hash = hashPassword(password) }); err != nil {
+	if err := id.checking(ctx, client, nil, func() { hash = hashPassword(password) }); err != nil {
 		return "", Person{}, err
 	}
 	// Together, so of two uses at once one wins, and a disable or a newer link comes wholly before or after.

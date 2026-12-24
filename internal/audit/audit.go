@@ -1,7 +1,8 @@
 // Package audit is Guildhall's local administrative audit: allowlisted events, each with its UTC time,
 // action, principal, target, outcome and the request it came from, kept in Guildhall's own database up to a fixed number
 // and read by Admins. Refusals have a number of their own, and one that comes again soon is counted instead of kept, so
-// whoever is refused, however often, pushes out nothing that was done. Nothing is sent anywhere, and it is no immutable
+// whoever is refused, however often, pushes out nothing that was done. What any account may do in a loop, to sign in and to
+// launch, is counted by the hour in the same way. Nothing is sent anywhere, and it is no immutable
 // record: an Admin of the database can change it, and the oldest events go once the number is reached.
 package audit
 
@@ -9,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -19,8 +21,12 @@ import (
 // most.
 const DefaultKeep = 1_000_000
 
-// again is how long the same refusal, by the same person on the same thing, is counted with the first.
+// again is how long the same refusal, by the same person on the same thing, is counted with the first, and so a sign-in or
+// launch of the same person.
 const again = time.Hour
+
+// repeats is what any account may do as often as it likes; CountRepeat and its index name the same.
+var repeats = []string{"login", "login.oidc", "logout", "course.launch", "course.handoff"}
 
 // MaxPage is the most events one read returns.
 const MaxPage = 500
@@ -44,7 +50,7 @@ type Event struct {
 	OwnerID      int64  // the person whose Range it is; 0 when not named
 	LudusRangeID string // the Range's ID in Ludus once allocated
 	Reason       string // why it went, such as owner or admin_left_queue
-	// Read back only: how often a refusal came, and when it last did.
+	// Read back only: how often a refusal, sign-in or launch came, and when it last did.
 	Times int32
 	Last  time.Time
 }
@@ -77,11 +83,16 @@ func (l *Log) Record(ctx context.Context, e Event) error { return l.RecordIn(ctx
 
 // RecordIn is Record in the transaction of q, so the event commits or rolls back with the change it describes.
 func (l *Log) RecordIn(ctx context.Context, q *db.Queries, e Event) error {
-	if e.Outcome == Denied {
-		n, err := q.CountRefusal(ctx, db.CountRefusalParams{Action: e.Action, Principal: e.Principal, Target: e.Target, Reason: e.Reason, Since: db.At(time.Now().Add(-again))})
-		if err != nil || n > 0 {
-			return err
-		}
+	var n int64
+	var err error
+	switch since := db.At(time.Now().Add(-again)); {
+	case e.Outcome == Denied:
+		n, err = q.CountRefusal(ctx, db.CountRefusalParams{Action: e.Action, Principal: e.Principal, Target: e.Target, Reason: e.Reason, Since: since})
+	case e.Outcome == OK && slices.Contains(repeats, e.Action):
+		n, err = q.CountRepeat(ctx, db.CountRepeatParams{Action: e.Action, Principal: e.Principal, Since: since})
+	}
+	if err != nil || n > 0 {
+		return err
 	}
 	if err := q.RecordAuditEvent(ctx, db.RecordAuditEventParams{Action: e.Action, Principal: e.Principal, Target: e.Target,
 		Outcome: e.Outcome, Correlation: e.Correlation, OwnerID: sql.NullInt64{Int64: e.OwnerID, Valid: e.OwnerID != 0},

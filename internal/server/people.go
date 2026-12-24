@@ -165,10 +165,14 @@ func (s *Server) everyone(ctx context.Context, viewer identity.Person) ([]api.Pe
 	if err != nil {
 		return nil, err
 	}
+	emails := make(map[int64]string, len(list))
+	for _, p := range list {
+		emails[p.ID] = p.Email
+	}
 	out := make([]api.Person, 0, len(list))
 	for _, p := range list {
 		ap := s.personOf(p)
-		ap.XP = xp[p.ID]
+		ap.XP, ap.InvitedBy = xp[p.ID], emails[p.InvitedBy.Int64]
 		ap.YourInvite = ap.Invited && !p.Deleting && catalog.InviteOf(viewer, p)
 		if rc, ok := receipts[p.ID]; ok {
 			ap.WindowsGrader = &rc

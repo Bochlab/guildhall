@@ -7,7 +7,7 @@ describe("returnTo", () => {
     expect(returnTo("/courses/geo#au-1")).toBe("/courses/geo#au-1")
   })
   it("refuses another origin, a scheme and nothing at all", () => {
-    for (const bad of ["//evil.example/x", "/\\evil.example", "https://evil.example/", "javascript:alert(1)", "courses/x", "", null, undefined]) {
+    for (const bad of ["//evil.example/x", "/\\evil.example", "https://evil.example/", "javascript:alert(1)", "courses/x", "/\t/evil.example", "/\n/evil.example", "", null, undefined]) {
       expect(returnTo(bad)).toBeUndefined()
     }
   })

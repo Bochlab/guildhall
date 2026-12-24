@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -176,8 +175,14 @@ func (id *Identity) SSOFinish(ctx context.Context, flow, state, code string) (to
 	login := func(p Person, email sql.NullString) (Person, error) {
 		var now Person
 		err := id.pool.Write(ctx, func(q *db.Queries) (err error) {
-			if now, err = q.OIDCSignIn(ctx, db.OIDCSignInParams{ID: p.ID, Issuer: iss, Subject: sub, Email: email, Now: db.At(time.Now())}); err != nil {
+			if now, err = q.OIDCSignIn(ctx, db.OIDCSignInParams{ID: p.ID, Issuer: iss, Subject: sub, Email: email, Now: db.At(id.now())}); err != nil {
 				return err
+			}
+			// Linked anew, the account is this identity's alone: what was opened or made with the password before it ends too.
+			if email.Valid && !now.KeepsPassword {
+				if err := errors.Join(q.DeletePersonSessions(ctx, now.ID), q.DeletePersonKeys(ctx, now.ID)); err != nil {
+					return err
+				}
 			}
 			// The group grants Admin, and takes away only the Admin it gave.
 			is, from := admin || now.IsAdmin && !now.AdminFromOidc, admin && (now.AdminFromOidc || !now.IsAdmin)
@@ -224,7 +229,7 @@ func (id *Identity) SSOFinish(ctx context.Context, flow, state, code string) (to
 		if !in(c.AllowedGroup) && (c.AllowedDomain == "" || !strings.HasSuffix(email, "@"+c.AllowedDomain)) {
 			return "", Person{}, nil, ErrNotAllowed
 		}
-		p, err = id.q.CreateOIDCPerson(ctx, db.CreateOIDCPersonParams{Email: email, InAdminGroup: admin, Issuer: iss, Subject: sub})
+		p, err = id.q.CreateOIDCPerson(ctx, db.CreateOIDCPersonParams{Email: email, InAdminGroup: admin, Issuer: iss, Subject: sub, Now: db.At(id.now())})
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", Person{}, nil, errors.New("OIDC: the email was taken during the sign-in")
 		}

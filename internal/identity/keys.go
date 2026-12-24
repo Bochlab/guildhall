@@ -24,8 +24,12 @@ const MaxKeyDays = 365
 
 var (
 	ErrBadKey = errors.New("a key needs a name of at most 60 characters, and 1 to 365 days to work")
-	ErrNoKey  = errors.New("this API key is unknown, has ended, or its person may not sign in")
+	ErrNoKey  = errors.New("this API key is unknown, has ended, or its person may not sign in or has not for 30 days")
 )
+
+// ssoWithin is how long an API key goes on without its person, who has no password, signing in through the identity
+// provider: who may no longer sign in there has no other way to lose it.
+const ssoWithin = 30 * 24 * time.Hour
 
 func keyHash(key string) []byte {
 	s := sha256.Sum256([]byte(key)) // random, so a fast hash is enough
@@ -46,7 +50,7 @@ func (id *Identity) NewKey(ctx context.Context, person int64, name string, days 
 // KeyPerson is who holds key now.
 func (id *Identity) KeyPerson(ctx context.Context, key string) (Person, error) {
 	now := id.now()
-	r, err := id.q.PersonOfKey(ctx, db.PersonOfKeyParams{Hash: keyHash(key), Now: db.At(now)})
+	r, err := id.q.PersonOfKey(ctx, db.PersonOfKeyParams{Hash: keyHash(key), Now: db.At(now), SsoSince: db.At(now.Add(-ssoWithin))})
 	if err != nil {
 		return Person{}, db.NoRow(err, ErrNoKey)
 	}

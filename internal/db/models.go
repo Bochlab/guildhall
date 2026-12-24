@@ -509,6 +509,7 @@ type Person struct {
 	ID                   int64
 	Email                string
 	PasswordHash         string
+	KeepsPassword        bool
 	IsAdmin              bool
 	CreatedAt            Time
 	IsInstructor         bool
@@ -527,6 +528,7 @@ type Person struct {
 	OidcIssuer           sql.NullString
 	OidcSubject          sql.NullString
 	SsoLinkIssuer        sql.NullString
+	SsoAt                Time
 	ClassRevision        int64
 	LudusUserMarker      string
 	IsAuthor             bool

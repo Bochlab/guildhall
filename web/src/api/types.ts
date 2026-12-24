@@ -1734,6 +1734,10 @@ export interface Person {
    */
   yourInvite: boolean;
   /**
+   * InvitedBy is who first invited them, while that person is here: their link may have been used by whoever had it.
+   */
+  invitedBy?: string;
+  /**
    * SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
    * an earlier OIDC_ISSUER does not count.
    */
