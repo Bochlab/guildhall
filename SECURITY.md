@@ -4,13 +4,13 @@
 
 Please report a vulnerability in private: on the repository's **Security** tab, choose [**Report a vulnerability**](https://github.com/Bochlab/guildhall/security/advisories/new). Do not open an issue for it.
 
-Say which version you run, what someone could do, and how to see it happen. Leave out real keys, WireGuard configs and people's data.
+Include the version or commit, the installation method, the impact and steps to reproduce with example data. Remove credentials, cookies, setup tokens, WireGuard configs, private addresses and personal data from logs and screenshots.
 
-You get an answer within a week. When the problem is confirmed, the fix comes in a new release with an advisory that names you, unless you would rather not be named.
+You get an answer within a week. For confirmed problems we coordinate the fix and disclosure with you. Let us know if you prefer to remain anonymous.
 
 ## Supported versions
 
-Only the newest release gets fixes.
+Guildhall has no release yet. Report problems on `main` with the commit from `git rev-parse HEAD`. After the first release, only the newest release gets fixes.
 
 ## What counts
 

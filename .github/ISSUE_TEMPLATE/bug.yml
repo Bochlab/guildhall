@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: Guildhall version
-      description: What `guildhall version` prints, in the container or on the host.
+      description: If `guildhall version` prints `dev`, include the commit from `git rev-parse --short HEAD` in your checkout.
     validations:
       required: true
   - type: dropdown
@@ -43,5 +43,5 @@ body:
     id: log
     attributes:
       label: Lines of Guildhall's log
-      description: Everyone can read this. Take out keys, passwords, people's names and emails, and addresses of your network.
+      description: Use only the lines needed to explain the problem. Remove tokens, cookies, keys, passwords, private addresses and personal data.
       render: text

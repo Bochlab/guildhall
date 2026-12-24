@@ -13,6 +13,8 @@ const packed = (): Plugin => ({
   name: "packed",
   apply: "build",
   closeBundle() {
+    // Vite empties dist. Keep the tracked placeholder that lets Go embed a fresh checkout.
+    writeFileSync(path.join(dist, ".keep"), "")
     for (const f of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
       if (!/\.(js|css|svg|html)$/.test(f)) continue
       const file = path.join(dist, f)

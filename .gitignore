@@ -6,6 +6,14 @@
 *.key
 wireguard*.conf
 *.wg.conf
+wg[0-9]*.conf
+*.p12
+*.pfx
+setup-token
+setup-token.lock
+guildhall.db
+guildhall.db-*
+guildhall.lock
 
 # Agent local state
 /AGENTS.override.md
