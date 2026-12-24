@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router"
 import type { Range, RangesPage } from "@/api/types"
 import { EmptyState, Note, PageHeader, ReadState } from "@/components/ui"
 import { ApiError } from "@/api/client"
-import { Listing, paged } from "@/shared/Listing"
+import { Listing, PAGE, paged, ShowMore } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { usePage } from "@/shared/page"
 import { Outside, RangeList } from "@/shared/Ranges"
@@ -20,8 +20,9 @@ export function Ranges() {
     <>
       <PageHeader title="Everyone's Ranges" line="Every Range on the Ludus server and whose it is." />
       {gone && <Note tone="info" role="status" className="mb-4">The Range this page was opened for is gone.</Note>}
-      <Listing what="Ranges" {...paged(l)} empty={<EmptyState small title="Nobody has a Range" />}>
-        <RangeList stale={l.list.isError && <ReadState query={l.list} what="Ranges" />} list={items} label="Everyone's Ranges" everyone at={at} far={gone ? undefined : far.data} onPick={(r) => setParams({ range: String(r.id) })} />
+      <Listing what="Ranges" {...paged(l)} onMore={undefined} empty={<EmptyState small title="Nobody has a Range" />}>
+        <RangeList stale={l.list.isError && <ReadState query={l.list} what="Ranges" />} list={items} label="Everyone's Ranges" everyone at={at} far={gone ? undefined : far.data}
+          more={<ShowMore className="mb-5" shown={items.length} total={l.data?.found ?? 0} step={PAGE} busy={l.list.isFetching} onMore={l.more} />} onPick={(r) => setParams({ range: String(r.id) })} />
       </Listing>
       <Outside all />
     </>

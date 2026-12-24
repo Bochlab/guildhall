@@ -63,7 +63,7 @@ func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error)
 	if err != nil {
 		return nil, err
 	}
-	heads, err := c.AssignmentHeads(ctx)
+	heads, err := c.AssignmentHeads(ctx, true)
 	if err != nil {
 		return nil, err
 	}

@@ -15,13 +15,11 @@ import (
 // as many as ?limit= says. To see more, a page asks for more of them, so what it shows is always one answer, which the
 // event stream can follow.
 
-const (
-	pageSize = 50
-	pageMost = 1000
-)
+// pageSize is how many rows a page has that names no limit.
+const pageSize = 50
 
 // pageOf is the page of all that r asks for. texts are what a row is found by; in says whether it is among those that a
-// name in filters picks, each of which is counted.
+// name in filters picks, each of which is counted; a list without filters has none.
 func pageOf[T any](r *http.Request, all []T, texts func(T) []string, filters []string, in func(T, string) bool) api.Page[T] {
 	search, only := strings.ToLower(strings.TrimSpace(r.FormValue("search"))), r.FormValue("only")
 	limit, err := strconv.Atoi(r.FormValue("limit"))
@@ -38,13 +36,13 @@ func pageOf[T any](r *http.Request, all []T, texts func(T) []string, filters []s
 				out.Counts[name]++
 			}
 		}
-		if only != "" && !in(x, only) {
+		if only != "" && in != nil && !in(x, only) {
 			continue
 		}
 		if search != "" && !slices.ContainsFunc(texts(x), func(t string) bool { return strings.Contains(strings.ToLower(t), search) }) {
 			continue
 		}
-		if out.Found++; len(out.Items) < min(limit, pageMost) {
+		if out.Found++; len(out.Items) < limit {
 			out.Items = append(out.Items, x)
 		}
 	}
@@ -84,7 +82,7 @@ func roleOf(p api.Person) string {
 // assignmentsPage is a page of the Assignments with how far their people are. The closed ones, whose last day is over,
 // have a filter of their own.
 func (s *Server) assignmentsPage(r *http.Request, p identity.Person) (any, error) {
-	heads, err := s.cat.AssignmentHeads(r.Context())
+	heads, err := s.cat.AssignmentHeads(r.Context(), strings.TrimSpace(r.FormValue("search")) != "")
 	if err != nil {
 		return nil, err
 	}

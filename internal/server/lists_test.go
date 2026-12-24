@@ -48,6 +48,7 @@ func TestTheLongListsComeInPages(t *testing.T) {
 		"/api/people/page?search=night+shift":    "1 of 62: p07@example.com",
 		"/api/people/page?search=instructor":     "1 of 62: teacher@example.com",
 		"/api/people/page?search=nobody":         "0 of 62: ",
+		"/api/people/page?only=x&search=p59":     "1 of 62: p59@example.com",
 		"/api/people/page?limit=0":               "62 of 62: ",
 		"/api/people/page?limit=-1&search=p59":   "1 of 62: p59@example.com",
 		"/api/people/page?search=%25&limit=1000": "0 of 62: ",

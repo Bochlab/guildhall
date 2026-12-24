@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/server"
@@ -44,6 +45,8 @@ func TestOnePersonsPageReadsNoTableOfPeopleWhole(t *testing.T) {
 	a.approvedKali(admin)
 	a.publicCourse(admin, "flags", flagCourse())
 	ana := a.addPerson("ana@example.com", false, false)
+	a.sweep, a.poll = 1<<40, time.Hour // the queries counted are the pages'
+	a.start()
 	texts, asked := queryTexts(t), map[string]bool{}
 	for _, path := range []string{"/api/home", "/api/ranges", "/api/learn/courses", "/api/learn/courses/flags", "/api/designs"} {
 		a.queries.take()

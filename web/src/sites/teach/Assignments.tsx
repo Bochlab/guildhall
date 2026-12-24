@@ -47,6 +47,7 @@ export function Assignments() {
             <Button asChild><Link to="/teach/assignments/new"><Plus aria-hidden /> New Assignment</Link></Button>
           </PageHeader>
       <Listing what="Assignments" {...paged(l)} onClear={() => pick("")}
+        none={only === "current" && !l.search && <EmptyState small title="Nothing is assigned now" action={<Button variant="normal" size="sm" onClick={() => pick("closed")}>Show closed</Button>} />}
         filters={count("closed") > 0 && (
           <div role="group" aria-label="Which Assignments" className="flex flex-wrap gap-1.5">
             {FILTERS.map(([f, name]) => <button key={f} type="button" className="chip" aria-pressed={only === f} onClick={() => pick(f)}>{name}<span className="n">{count(f)}</span></button>)}

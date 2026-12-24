@@ -12,15 +12,18 @@ export function usePage<T, A = Page<T>>(key: string, path: string, { only = "", 
   const [search, setSearch] = useKept("search", "")
   const [limit, setLimit] = useKept("max", PAGE)
   const [asked, ask] = useState(search)
+  // Another search begins at the top again, in one read.
   useEffect(() => {
-    const t = setTimeout(() => ask(search), search ? PAUSE : 0)
+    if (search === asked) return
+    const t = setTimeout(() => { ask(search); setLimit(PAGE) }, search ? PAUSE : 0)
     return () => clearTimeout(t)
-  }, [search])
+  }, [search, asked, setLimit])
   const q = `${new URLSearchParams({ ...(asked.trim() && { search: asked.trim() }), ...(only && { only }), limit: String(limit) })}${more}`
   const list = useLive<A>([key, "page", q], `${path}?${q}`, { keep: true })
   return {
-    list, answer: list.data, data: list.data && of(list.data), search,
-    /** Another search or filter begins at the top again. */
-    setSearch: (s: string) => { setSearch(s); setLimit(PAGE) }, top: () => setLimit(PAGE), more: () => setLimit(limit + PAGE),
+    list, data: list.data && of(list.data), search, setSearch,
+    /** Begins at the top again, for another filter. */
+    top: () => setLimit(PAGE),
+    more: () => setLimit(limit + PAGE),
   }
 }

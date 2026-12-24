@@ -14,21 +14,23 @@ type AssignmentHead struct {
 	Kind, Style, Slug, Title, MadeBy string
 	ClosesOn                         string
 	Classes                          []api.AssignedClass
-	// People are the addresses of everyone it reaches, and Direct how many of them it names.
+	// People are the addresses of everyone it reaches, and Direct how many of them it names, where that is asked for.
 	People []string
 	Direct int
 }
 
-// AssignmentHeads lists every Assignment, newest first.
-func (c *Catalog) AssignmentHeads(ctx context.Context) ([]AssignmentHead, error) {
+// AssignmentHeads lists every Assignment, newest first, with whom it reaches only when withPeople: that is the long part.
+func (c *Catalog) AssignmentHeads(ctx context.Context, withPeople bool) ([]AssignmentHead, error) {
 	q := db.Or(ctx, c.pool)
 	rows, err := q.ListAssignments(ctx)
 	if err != nil {
 		return nil, err
 	}
-	people, err := q.ListAssignmentPeople(ctx)
-	if err != nil {
-		return nil, err
+	var people []db.ListAssignmentPeopleRow
+	if withPeople {
+		if people, err = q.ListAssignmentPeople(ctx); err != nil {
+			return nil, err
+		}
 	}
 	classes, err := q.ListAssignmentClasses(ctx)
 	if err != nil {

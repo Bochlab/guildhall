@@ -389,8 +389,8 @@ test("Remove says whose Assignment goes when a Course has two", async () => {
   await shots(page, "assignment-remove")
   await ask.getByRole("button", { name: "Remove" }).click()
   // The other one is over, so it is under Closed.
-  await expect(page.getByText("No Assignments match this filter")).toBeVisible()
-  await page.getByRole("button", { name: /^Closed/ }).click()
+  await expect(page.getByText("Nothing is assigned now")).toBeVisible()
+  await page.getByRole("button", { name: "Show closed" }).click()
   await expect(page.getByRole("region", { name: "Assignments" }).getByText("Night shift")).toBeVisible()
   await shots(page, "assignments-only-closed")
 })
