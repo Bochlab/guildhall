@@ -40,7 +40,7 @@ One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve
 CI makes the files of a release on every pull request (`scripts/test.sh package`), so a tag finds nothing new. For a version such as v0.2.0:
 
 1. In one pull request, name the version in `compose.yaml`, `charts/guildhall/Chart.yaml`, the guides and `releaseTarget` in `deploy/compose_test.go`, and write the notes, `docs/releases/v0.2.0.md`: what is new, what it needs, its known limits.
-2. Merge it and push the tag on what the merge made. `.github/workflows/release.yml` refuses a tag whose files CI did not pass, which name another version, or which has no notes. It does not matter how the pull request was merged: the check compares files, not commits.
+2. Merge it and push the tag on what the merge made. `.github/workflows/release.yml` refuses a tag that is not on `main`, whose files CI did not pass, or which name another version, and a full release without notes. It does not matter how the pull request was merged: the check compares files, not commits.
 3. A new package on GitHub starts private. Make it public in its settings once and run the job again.
 4. Install it by each of the four guides, from the published files and without a checkout.
 5. Run the Pages workflow. It makes the site from the newest release, not from `main`.

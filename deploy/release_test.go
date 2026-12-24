@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"debug/elf"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -16,7 +17,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // The release these tests make, and the next one. No tag has their names.
@@ -45,12 +48,24 @@ func run(t *testing.T, name string, args ...string) string {
 // packed is the folder of the release files, made once by scripts/package.sh as the release workflow does.
 func packed(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(os.TempDir(), "release-files")
-	if _, err := os.Stat(filepath.Join(dir, "checksums.txt")); err != nil {
-		run(t, "scripts/package.sh", madeRelease, dir)
+	dir, err := makeRelease()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return dir
 }
+
+var makeRelease = sync.OnceValues(func() (string, error) {
+	tmp, err := os.MkdirTemp("", "release-") // in the folder scripts/test.sh deletes
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(tmp, "files")
+	if out, err := exec.Command("scripts/package.sh", madeRelease, dir).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("scripts/package.sh: %w\n%s", err, out)
+	}
+	return dir, nil
+})
 
 // unpack reads an archive into memory, by the names below its one folder.
 func unpack(t *testing.T, path string) map[string]*tarFile {
@@ -127,9 +142,24 @@ func notices(t *testing.T, where, text string) {
 			t.Errorf("%s lacks %.80q", where, w)
 		}
 	}
-	mpl := len(regexp.MustCompile(`(?m)^Mozilla Public License, version 2\.0$`).FindAllString(text, -1))
-	if parts := strings.Count(text, "It is used unchanged, under the Mozilla Public License 2.0. Its source is at https://github.com/"); parts == 0 || parts > mpl {
-		t.Errorf("%s names the source of %d Go parts under the Mozilla Public License, and holds its text %d times", where, parts, mpl)
+	parts := 0
+	heads := regexp.MustCompile(`(?m)^(\S+ v\S+) \([^)\n]+\)$`).FindAllStringSubmatchIndex(text, -1)
+	for i, h := range heads {
+		end := len(text)
+		if i+1 < len(heads) {
+			end = heads[i+1][0]
+		}
+		// The license's own name is in its first lines; a file on others' parts names it further down.
+		top := strings.Join(strings.SplitN(text[h[1]:end], "\n", 12)[:min(11, strings.Count(text[h[1]:end], "\n"))], "\n")
+		if strings.Contains(top, "Mozilla Public License") {
+			parts++
+			if !strings.Contains(top, "Its source is at https://github.com/") {
+				t.Errorf("%s does not say where the source of %s is", where, text[h[2]:h[3]])
+			}
+		}
+	}
+	if parts == 0 {
+		t.Errorf("%s has no Go part under the Mozilla Public License, which the program has", where)
 	}
 }
 
@@ -224,8 +254,8 @@ func newGuest(t *testing.T) guest {
 		t.Fatal("this needs podman: ", err)
 	}
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "Containerfile"), []byte(`FROM docker.io/library/debian:13
-RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd-sysv openssl curl ca-certificates
+	os.WriteFile(filepath.Join(dir, "Containerfile"), []byte(`FROM docker.io/library/debian:13@sha256:44d3090379a2b9c3035efbb6c4176fcd8f10c4ee8cb929b545126f6dc320b02f
+RUN apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y --no-install-recommends systemd systemd-sysv openssl curl ca-certificates
 CMD ["/sbin/init"]
 `), 0o600)
 	run(t, "podman", "build", "-q", "-t", "localhost/guildhall-test-guest", dir)
@@ -233,7 +263,16 @@ CMD ["/sbin/init"]
 	// The service gets a view of its own of the file system, for which systemd mounts, as in a container of Proxmox VE.
 	run(t, "podman", "run", "-d", "--rm", "--name", g.name, "--timeout", "900", "--systemd=always", "--cap-add", "SYS_ADMIN", "localhost/guildhall-test-guest")
 	t.Cleanup(func() { exec.Command("podman", "rm", "-f", "-t", "0", g.name).Run() })
-	g.do("timeout 60 systemctl is-system-running --wait >/dev/null || systemctl --failed")
+	var state string
+	for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		state, _ = g.try("systemctl is-system-running || true")
+		if state == "running" || state == "degraded" { // a unit of Debian's own that fails here is not ours
+			return g
+		}
+	}
+	logs, _ := exec.Command("podman", "logs", g.name).CombinedOutput()
+	info, _ := exec.Command("podman", "info", "--format", "cgroups {{.Host.CgroupsVersion}} by {{.Host.CgroupManager}}, controllers {{.Host.CgroupControllers}}").CombinedOutput()
+	t.Fatalf("systemd did not start in the guest: %s\n%s\n%s", state, logs, info)
 	return g
 }
 
@@ -383,6 +422,9 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 		t.Error("Guildhall stopped with the update")
 	}
 	backups := g.do("ls -d /root/guildhall-backup.*")
+	if g.do("ls -A /root | grep -c '^.guildhall'") != "1" {
+		t.Error("the killed update left nothing for the next one to delete")
+	}
 	if out := g.do("update"); strings.Contains(out, "already running") || !strings.Contains(out, "Guildhall "+nextRelease+" runs at https://guildhall.example.com:8080") {
 		t.Errorf("the retry: %s", out)
 	}
@@ -409,7 +451,7 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	if h.logsIn() {
 		t.Fatal("a new install knows the Admin")
 	}
-	h.do("systemctl stop guildhall && rm -r /var/lib/guildhall/* && tar -xzf /root/backup/settings.tar.gz -C /etc && guildhall restore </root/backup/data.tar.gz && systemctl start guildhall && until guildhall healthcheck >/dev/null 2>&1; do sleep 0.5; done")
+	h.do("systemctl stop guildhall && rm -r /var/lib/guildhall/* && tar -xzf /root/backup/settings.tar.gz -C /etc && guildhall restore </root/backup/data.tar.gz && systemctl start guildhall && for _ in {1..120}; do ! guildhall healthcheck >/dev/null 2>&1 || exit 0; sleep 0.5; done; journalctl -u guildhall -n 30 --no-pager; exit 1")
 	if !h.logsIn() || h.do("tail -1 /etc/guildhall/guildhall.env") != "# a line of the operator" {
 		t.Error("the restore lost the records or the settings")
 	}

@@ -7,7 +7,7 @@
 #   e2e [playwright arguments]   browser flows; use GUILDHALL_E2E_SHARD=2/4 for the CI split
 #   stack                        build and check this checkout in an isolated Compose project with fake Ludus
 #   package                      make the files of a release and its image for both processors, and check them; install, update and
-#                                restore them in guests with systemd (Podman, without root)
+#                                restore them in guests with systemd (Podman, without root, which keeps the image of Debian)
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
 #   full                         all six

@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0 # with main, which the tag must be on
       # CI runs on a pull request's last commit. The tag is on what the merge made of it, which holds the same files whether
       # it was merged, squashed or rebased.
       - name: CI passed on these files
@@ -32,13 +32,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tagged=$(git rev-parse HEAD)
-          heads=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tagged/pulls" --jq '.[] | select(.merged_at) | .head.sha')
+          git merge-base --is-ancestor "$tagged" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          heads=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tagged/pulls" --jq '.[] | select(.merged_at and .base.ref == "main") | .head.sha')
           for commit in "$tagged" $heads; do
             git cat-file -e "$commit^{commit}" 2>/dev/null || git fetch -q --depth 1 origin "$commit"
             git diff --quiet "$tagged" "$commit" || continue
             passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=test" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length')
-            [ "$passed" = 0 ] || exit 0
+            if [ "$passed" -gt 0 ]; then exit 0; fi
           done
           echo "::error::the check 'test' has not passed on the files of $TAG. Run it (gh workflow run ci.yml --ref $TAG), then rerun this job."; exit 1
       # An install takes these files at this tag, so they must name the image this run publishes.
@@ -64,6 +65,8 @@ jobs:
           case "$TAG" in *-*) ;; *) tags+=(--tag "$IMAGE:latest") ;; esac
           docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" "${tags[@]}" --metadata-file image.json --push .
           echo "digest=$(jq -r '."containerimage.digest"' image.json)" >> "$GITHUB_OUTPUT"
+      - if: env.PRIVATE == 'true'
+        run: echo "::warning::the files and the image are not signed while the repository is private."
       # Signs that this workflow made them from this commit, which `gh attestation verify` checks. GitHub offers it for
       # public repositories.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

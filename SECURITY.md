@@ -17,11 +17,12 @@ Guildhall has no release yet. Report problems on `main` with the commit from `gi
 `checksums.txt` of a release finds a file that was damaged or mixed up on its way. It does not say who made it, as whoever could replace a file could replace the list. For that, each file and the image carry a signed statement that this repository's release workflow made them, and from which commit. Check it with the [GitHub CLI](https://cli.github.com), signed in to any account:
 
 ```sh
-gh attestation verify guildhall_linux_amd64.tar.gz --repo Bochlab/guildhall
-gh attestation verify oci://ghcr.io/bochlab/guildhall:v0.1.0 --repo Bochlab/guildhall
+by=https://github.com/Bochlab/guildhall/.github/workflows/release.yml@refs/tags/v0.1.0
+gh attestation verify guildhall_linux_amd64.tar.gz --repo Bochlab/guildhall --cert-identity $by
+gh attestation verify oci://ghcr.io/bochlab/guildhall:v0.1.0 --repo Bochlab/guildhall --cert-identity $by
 ```
 
-It must end with a line for the release workflow, `.github/workflows/release.yml`, at the version's tag. `docker pull` prints the digest of the image it got, which must be the one named there.
+It fails for a file that another workflow or version made. `docker pull` prints the digest of the image it got, which must be the one named there.
 
 The licences of what is in a release are in `THIRD_PARTY_NOTICES.txt` of the archive, under `/usr/share/doc/guildhall` in the image, and at `/licenses.txt` of a running Guildhall.
 

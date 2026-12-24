@@ -24,7 +24,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ inputs.ref }}
         run: |
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select((.draft or .prerelease) | not)][0].tag_name // "main"')
+          if ! newest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>error); then
+            grep -q 'HTTP 404' error || { cat error; exit 1; }
+            newest=main
+          fi
           echo "ref=${REF:-$newest}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

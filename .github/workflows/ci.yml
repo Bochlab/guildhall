@@ -108,7 +108,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go
-      - run: docker buildx create --use # the runner's own builds for one processor at a time
+      - run: docker buildx create --use --bootstrap # the runner's own builds for one processor at a time
+      - name: Let Podman run systemd without root # it needs cgroups of its own, which a login's own systemd hands out
+        run: |
+          sudo loginctl enable-linger "$USER"
+          for _ in {1..50}; do [ ! -S "/run/user/$UID/bus" ] || break; sleep 0.2; done
+          echo "XDG_RUNTIME_DIR=/run/user/$UID" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID/bus" >> "$GITHUB_ENV"
       - run: scripts/test.sh package
 
   # The check the ruleset on main requires. It runs whatever became of the others, since a skipped check would count as

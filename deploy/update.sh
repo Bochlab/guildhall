@@ -59,7 +59,7 @@ flock -n 9 || fail "another install or update is running"
 cd "${1:-/root/guildhall-update}" || fail "stage the archive and checksums.txt first"
 file=guildhall_linux_amd64.tar.gz
 # What a killed run left: the unpacked program, and perhaps part of a backup. The lock says no other run needs it.
-rm -rf -- /root/.guildhall.????????
+rm -rf -- /root/.guildhall.[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]
 work=$(mktemp -d /root/.guildhall.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 cp "$file" "$work/"
