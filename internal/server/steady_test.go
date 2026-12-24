@@ -111,7 +111,7 @@ func TestAQuietStreamAndConsoleStayOpen(t *testing.T) {
 	a.stall, a.sweep = 500*time.Millisecond, time.Hour
 	a.start()
 	admin := a.adminCookie()
-	told := a.events("/api/events?on=/api/people", admin)
+	told := a.events("/api/events?on=/api/people/page", admin)
 	<-told
 	bs := a.submitted(admin)
 	id := int(a.testDeploy(admin, bs["kali-desktop"]["id"]))
@@ -129,7 +129,7 @@ func TestAQuietStreamAndConsoleStayOpen(t *testing.T) {
 	a.addPerson("new@example.com", false, false)
 	select {
 	case m, ok := <-told:
-		if !ok || !strings.Contains(m, "/api/people") {
+		if !ok || !strings.Contains(m, "/api/people/page") {
 			t.Fatalf("the stream said %q (open: %v)", m, ok)
 		}
 	case <-time.After(10 * time.Second):

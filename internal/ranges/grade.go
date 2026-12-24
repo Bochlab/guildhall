@@ -637,7 +637,7 @@ func (r *Ranges) Passes(ctx context.Context, personID int64) (map[string]map[str
 
 // XP returns each person's XP by person id: only personID's, or everyone's when it is 0. A person with none is absent.
 func (r *Ranges) XP(ctx context.Context, personID int64) (map[int64]int, error) {
-	rows, err := db.New(r.pool).ListXP(ctx, sql.NullInt64{Int64: personID, Valid: personID != 0})
+	rows, err := db.New(r.pool).ListXP(ctx, db.ListXPParams(db.Who(personID)))
 	out := map[int64]int{}
 	for _, x := range rows {
 		out[x.PersonID] = int(x.Xp)

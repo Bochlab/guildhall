@@ -1441,6 +1441,10 @@ export interface ClassMemberProgress {
    * Campaigns are the member's progress in each of the Class's Campaigns, in its order.
    */
   campaigns: CampaignProgress[];
+  /**
+   * Ranges are those the member holds now that the viewer may open.
+   */
+  ranges: AssignedRange[];
 }
 /**
  * CourseFiles is every file of a Course version as stored at Submit, and for a Candidate the same of the
@@ -1597,6 +1601,10 @@ export interface Range {
    */
   position?: number /* int */;
   error: string;
+  /**
+   * Since is when the Range came into its State.
+   */
+  since: string /* RFC 3339 */;
   createdAt: string /* RFC 3339 */;
   /**
    * EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
@@ -1784,7 +1792,7 @@ export interface SSOLink {
   open: boolean;
 }
 /**
- * Class is a named group of people, as the People page lists it.
+ * Class is a named group of people, as the Classes page lists it.
  */
 export interface Class {
   id: number /* int64 */;
@@ -1794,6 +1802,22 @@ export interface Class {
    */
   yours: boolean;
   members: ClassMember[];
+  /**
+   * Assigned are the Assignments that name it, newest first.
+   */
+  assigned: ClassAssignment[];
+}
+/**
+ * ClassAssignment is an Assignment that names a Class.
+ */
+export interface ClassAssignment {
+  id: number /* int64 */;
+  kind: string;
+  title: string;
+  /**
+   * Alone is true when it names nobody else, so without the Class it reaches nobody.
+   */
+  alone: boolean;
 }
 /**
  * ClassMember is one person in a Class.
@@ -1917,6 +1941,66 @@ export interface PasswordRequest {
   password: string;
 }
 /**
+ * Page is the beginning of a long list, of what a search and a filter find in it.
+ */
+export interface Page<T extends any> {
+  items: T[];
+  /**
+   * Total is how many there are, whatever is searched for, and Found how many the search and the filter find.
+   */
+  total: number /* int */;
+  found: number /* int */;
+  /**
+   * Counts are how many of Total each filter of the list takes.
+   */
+  counts: { [key: string]: number /* int */};
+}
+/**
+ * CourseRow is a Course in the list of them, once whatever its versions.
+ */
+export interface CourseRow {
+  /**
+   * Shown is the version that matters: the published one, else the newest in review, else the newest of the rest.
+   */
+  shown: Course;
+  /**
+   * Newer is a version in review that is newer than the published one.
+   */
+  newer?: Course;
+  /**
+   * Twin is true when another Course has the same title.
+   */
+  twin: boolean;
+  /**
+   * Ranks are those its Range Units launch at, by Range design: the published version's, and none until there is one.
+   */
+  ranks: { [key: string]: string};
+}
+/**
+ * DesignRow is a Range design in the list of them, as CourseRow is a Course.
+ */
+export interface DesignRow {
+  shown: Blueprint;
+  newer?: Blueprint;
+  /**
+   * Waits is true while any version of it is in review.
+   */
+  waits: boolean;
+}
+/**
+ * RangesPage is everyone's Ranges, for an Admin.
+ */
+export interface RangesPage {
+  /**
+   * Ranges counts them by state.
+   */
+  ranges: Page<Range>;
+  /**
+   * NextEnd is when the first of them all ends; absent when none does.
+   */
+  nextEnd?: string /* RFC 3339 */;
+}
+/**
  * Assignment is a Course or Blueprint for people and Classes, or a Campaign for one Class.
  */
 export interface Assignment {
@@ -1987,6 +2071,26 @@ export interface Assignment {
    * CTF): each still counts as required, so nobody finishes it until one is approved.
    */
   gaps?: string[];
+}
+/**
+ * AssignmentRow is an Assignment in the list of them: how far its people are in numbers.
+ */
+export interface AssignmentRow {
+  /**
+   * Assignment is without its People, whom only its own page lists.
+   */
+  assignment: Assignment;
+  /**
+   * People is how many it reaches now, Done how many of them passed the Course or launched the Range design, and
+   * PastDue how many are past due.
+   */
+  people: number /* int */;
+  done: number /* int */;
+  pastDue: number /* int */;
+  /**
+   * Email is the one person's, when it reaches one.
+   */
+  email?: string;
 }
 /**
  * NewerRelease is a Course release published after the one an Assignment gives.
@@ -2174,12 +2278,12 @@ export interface AssignedPerson {
    */
   campaign?: CampaignProgress;
   /**
-   * Ranges are the person's Ranges of it now: of the Course's Range Units, or of the Blueprint.
+   * Ranges are the person's Ranges of it now: of the Range Units of its Courses, or of the Blueprint.
    */
   ranges: AssignedRange[];
 }
 /**
- * AssignedRange is one Range a person holds through an Assignment, as its page shows it.
+ * AssignedRange is one Range a person holds, as the page of their Assignment or Class shows it.
  */
 export interface AssignedRange {
   id: number /* int64 */;
@@ -2188,13 +2292,17 @@ export interface AssignedRange {
    */
   state: string;
   /**
-   * Unit is the Range Unit's key; empty for a Blueprint.
+   * Title is its Range Unit's, or its Range design's name when it was launched by itself.
    */
-  unit?: string;
+  title: string;
   /**
    * EndsAt is when Guildhall destroys it; absent while Range Lifetime is off.
    */
   endsAt?: string /* RFC 3339 */;
+  /**
+   * Yours is true when the viewer may open it, read its deploy log and destroy it.
+   */
+  yours: boolean;
 }
 /**
  * AssignmentRequest creates or changes an Assignment.
@@ -2667,7 +2775,8 @@ export interface AuditEvent {
   correlation: string;
   /**
    * Range requests and observations can name the owner and, once allocated, the Ludus Range ID.
-   * Only destroys have a reason, one of owner, admin, owner_left_queue, admin_left_queue, lifetime,
+   * Only destroys have a reason, one of owner, instructor, admin, owner_left_queue,
+   * instructor_left_queue, admin_left_queue, lifetime,
    * ludus_user_removed, or person_deleted. Observations carry the initiating reason. Of a Ludus server an
    * Admin gave up: ludus_server_answered when it still answered then, else ludus_server_silent. An Exam's sign-off
    * has one too, when the person could read the answers.

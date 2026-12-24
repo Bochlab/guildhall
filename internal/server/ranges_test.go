@@ -147,19 +147,17 @@ func (a *app) approveDependency(cookie string, id any) resp {
 	return a.codeOnly(cookie, rel)
 }
 
-// ranges returns the Ranges page's list by Guildhall Range ID.
+// ranges are the Ranges a person sees by Guildhall Range ID: their own, and an Admin everyone's.
 func (a *app) ranges(cookie string) map[float64]map[string]any {
 	a.t.Helper()
-	req, _ := http.NewRequest("GET", a.url+"/api/ranges", nil)
-	req.Header.Set("Cookie", cookie)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		a.t.Fatal(err)
-	}
-	defer res.Body.Close()
-	var list []map[string]any
-	json.NewDecoder(res.Body).Decode(&list)
 	out := map[float64]map[string]any{}
+	if me := a.do("GET", "/api/me", nil, "Cookie", cookie); me.status == 200 && me.body["isAdmin"] == true {
+		for _, r := range a.page(cookie, "/api/ranges/page?limit=1000")["ranges"].(map[string]any)["items"].([]any) {
+			out[r.(map[string]any)["id"].(float64)] = r.(map[string]any)
+		}
+		return out
+	}
+	_, list := a.list(cookie, "/api/ranges")
 	for _, r := range list {
 		out[r["id"].(float64)] = r
 	}

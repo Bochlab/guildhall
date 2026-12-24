@@ -1,11 +1,12 @@
 package db
 
 import (
+	"cmp"
 	"testing"
 	"time"
 )
 
-// Every kind of write is told of, and only once a read sees it.
+// Every kind of write is told of, and only once a read sees it. One that changes nothing a page shows is not.
 func TestChangedTellsOfAWriteOnceItIsThere(t *testing.T) {
 	ctx := t.Context()
 	d, err := Open(ctx, "", t.TempDir())
@@ -45,12 +46,31 @@ func TestChangedTellsOfAWriteOnceItIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	quiet := d.Changed()
-	var got int
-	_ = d.QueryRowContext(ctx, "SELECT count(*) FROM t").Scan(&got)
-	select {
-	case <-quiet:
-		t.Fatal("a read is told of as a write")
-	case <-time.After(50 * time.Millisecond):
+	if _, err := d.ExecContext(ctx, "CREATE TABLE jobs (x INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	const job = "-- name: AddJob :exec\nINSERT INTO jobs VALUES (1)"
+	for name, do := range map[string]func() error{
+		"a read":              func() error { return d.QueryRowContext(ctx, "SELECT count(*) FROM t").Scan(new(int)) },
+		"no row":              func() error { _, err := d.ExecContext(ctx, "UPDATE t SET x = 2 WHERE x = 3"); return err },
+		"a job":               func() error { _, err := d.ExecContext(ctx, job); return err },
+		"a job that is given": func() error { return d.QueryRowContext(ctx, job+" RETURNING x").Scan(new(int)) },
+		"no row and a job": func() error {
+			return d.Tx(ctx, func(tx *Tx) error {
+				_, err := tx.ExecContext(ctx, "DELETE FROM t WHERE x = 3")
+				_, err2 := tx.ExecContext(ctx, job)
+				return cmp.Or(err, err2, tx.QueryRowContext(ctx, job+" RETURNING x").Scan(new(int)))
+			})
+		},
+	} {
+		quiet := d.Changed()
+		if err := do(); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-quiet:
+			t.Fatalf("%s is told of as news", name)
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 }

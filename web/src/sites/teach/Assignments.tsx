@@ -3,21 +3,21 @@ import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from "lucide-react"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useLocation, useSearchParams, useParams, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AssignedPerson, Assignment, AssignmentRequest, Blueprint, Class, Course, Person } from "@/api/types"
+import type { AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Person } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
-import { timeLeft } from "@/lib/countdown"
 import { courseHref, examState } from "@/lib/course"
 import { day, isoDay, kindOf, windowText } from "@/lib/format"
 import { campaignNext, evidenceOf, peopleWord } from "@/lib/home"
 import { levelOf } from "@/lib/level"
-import { Cell, FilterLine, found, Listing, NoCell, Table } from "@/shared/Listing"
+import { Cell, FilterLine, found, Listing, NoCell, paged, Table } from "@/shared/Listing"
+import { usePage } from "@/shared/page"
 import { NewerRelease } from "@/shared/MoveRelease"
 import { Who } from "@/shared/PeopleTable"
-import { StateBadge } from "@/shared/RangeState"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
+import { RangeLinks } from "./RangeLinks"
 
 export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and Classes. A Range Unit or Range design gives each person their own Range when they press Launch."
 
@@ -25,33 +25,41 @@ const STATUS: Record<string, [string, "ok" | "warn" | "dim"]> = {
   passed: ["Passed", "ok"], in_progress: ["In progress", "warn"], launched: ["Launched", "ok"], not_started: ["Not started", "dim"],
 }
 const UNIT_KIND: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", publisher: "Publisher activity" }
-const done = (a: Assignment) => a.people.filter((p) => p.doneAt).length
+const FILTERS = [["current", "Current"], ["closed", "Closed"], ["", "All"]] as const
 
-/** Every Assignment with its people's progress. */
+const notOpenYet = (a: Assignment) => a.opensOn > isoDay(new Date())
+
+/** The Assignments with how far their people are. */
 export function Assignments() {
-  const list = useLive<Assignment[]>(["assignments"], "/api/assignments")
-  const [search, setSearch] = useKept("search", "")
+  // One whose last day is over is out of the way, not gone.
+  const [only, setOnly] = useKept<string>("only", "current")
+  const l = usePage<AssignmentRow>("assignments", "/api/assignments/page", { only })
+  const pick = (f: string) => { setOnly(f); l.top() }
+  const count = (f: string) => (f ? l.data?.counts[f] : l.data?.total) ?? 0
   const navigate = useNavigate()
   // What is being made has an address of its own.
   const making = useLocation().pathname === "/teach/assignments/new"
   const kind = useSearchParams()[0].get("kind")
-  const all = list.data ?? []
-  const shown = all.filter((a) => found(search, [a.title, a.slug, kindOf(a), a.createdBy, ...a.classes.map((c) => c.name), ...a.people.map((p) => p.email)]))
   return (
     <>
           <PageHeader title="Assignments" line={ASSIGNMENTS_LINE}>
             <Button asChild variant="normal"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
             <Button asChild><Link to="/teach/assignments/new"><Plus aria-hidden /> New Assignment</Link></Button>
           </PageHeader>
-      <Listing what="Assignments" list={list} total={all.length} shown={shown.length} search={search} onSearch={setSearch}
+      <Listing what="Assignments" {...paged(l)} onClear={() => pick("")}
+        none={only === "current" && !l.search && <EmptyState small title="Nothing is assigned now" action={<Button variant="normal" size="sm" onClick={() => pick("closed")}>Show closed</Button>} />}
+        filters={count("closed") > 0 && (
+          <div role="group" aria-label="Which Assignments" className="flex flex-wrap gap-1.5">
+            {FILTERS.map(([f, name]) => <button key={f} type="button" className="chip" aria-pressed={only === f} onClick={() => pick(f)}>{name}<span className="n">{count(f)}</span></button>)}
+          </div>
+        )}
         empty={
           <EmptyState art="/art/empty-people.png" title="No Assignments yet">
             Use New Assignment above to assign a published Course or Range design to people. A Private one shows up for them only once it is assigned.
           </EmptyState>
         }>
         <Table label="Assignments" head={["Assigned", "Kind", "To", "Window", "Progress"]}>
-          {shown.map((a) => {
-            const late = a.people.filter((p) => p.pastDue).length
+          {l.data?.items.map(({ assignment: a, people, done, pastDue: late, email }) => {
             const gaps = a.gaps?.length ?? 0
             return (
               <tr key={a.id}>
@@ -66,19 +74,14 @@ export function Assignments() {
                 <Cell label="Kind">{kindOf(a)}</Cell>
                 <Cell label="To">
                   {a.classes.length > 0 && a.to}
-                  {a.people.length === 0 ? (a.classes.length > 0 ? <span className="text-muted"> · 0 people</span> : a.to)
-                    : a.people.length === 1 && a.classes.length === 0 ? <span className="[overflow-wrap:anywhere]">{a.people[0].email}</span> : (
-                      <details className="relative z-1 w-fit text-small">
-                        <summary className="py-1.5 text-accent">{peopleWord(a.people.length)}<span className="sr-only"> on {a.title}</span></summary>
-                        <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
-                      </details>
-                    )}
+                  {a.classes.length > 0 ? <span className="text-muted"> · {peopleWord(people)}</span>
+                    : people === 0 ? a.to : email ? <span className="[overflow-wrap:anywhere]">{email}</span> : peopleWord(people)}
                 </Cell>
                 {windowText(a) || !a.open || late || gaps ? (
                   <Cell label="Window">
                     <span className="flex flex-wrap items-center gap-1.5">
                       {windowText(a)}
-                      {!a.open && <Badge tone="dim">Closed now</Badge>}
+                      {!a.open && <Badge tone="dim">{notOpenYet(a) ? "Not open yet" : "Closed"}</Badge>}
                       {late > 0 && <Badge tone="bad">{late} past due</Badge>}
                     </span>
                     {gaps > 0 && (
@@ -89,7 +92,7 @@ export function Assignments() {
                     )}
                   </Cell>
                 ) : <NoCell />}
-                <Cell label="Progress" className="sm:w-56"><Progress a={a} /></Cell>
+                <Cell label="Progress" className="sm:w-56"><Progress a={a} n={done} of={people} /></Cell>
               </tr>
             )
           })}
@@ -142,10 +145,9 @@ function Ranks({ a }: { a: Assignment }) {
 }
 
 /** How many people on it passed the Course, or launched the Blueprint. */
-function Progress({ a }: { a: Assignment }) {
+function Progress({ a, n, of: t }: { a: Assignment; n: number; of: number }) {
   // A Campaign's progress is each Course's, on its own page: here, only how many it reaches and how many Courses.
-  if (a.kind === "campaign") return <span className="whitespace-nowrap">{peopleWord(a.people.length)} · {a.steps?.length ?? 0} Courses</span>
-  const n = done(a), t = a.people.length
+  if (a.kind === "campaign") return <span className="whitespace-nowrap">{peopleWord(t)} · {a.steps?.length ?? 0} Courses</span>
   const what = a.kind === "course" ? "passed" : "launched"
   return (
     <div className="flex items-center gap-2">
@@ -196,7 +198,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
             ))}
             {late > 0 && <div><dd className="text-title leading-tight font-bold text-danger">{late}</dd><dt className="text-small text-muted">Past due</dt></div>}
           </dl>
-          <Progress a={a} />
+          <Progress a={a} n={a.people.filter((p) => p.doneAt).length} of={a.people.length} />
         </section>
         <section className="panel" aria-labelledby="asg-what">
           <h2 id="asg-what" className="section-title mb-2">{kindOf(a)}{course && a.version ? `, v${a.version}` : ""}</h2>
@@ -255,15 +257,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                 )}
                 {hasRange && (p.ranges.length === 0 ? <NoCell /> : (
                   <Cell label="Range">
-                    <ul className="grid gap-1">
-                      {p.ranges.map((r) => (
-                        <li key={r.id} className="flex flex-wrap items-center gap-1.5">
-                          <StateBadge state={r.state} />
-                          {r.unit && course && <span className="text-muted">{a.units.find((u) => u.key === r.unit)?.title ?? r.unit}</span>}
-                          {r.endsAt && <span className="text-muted">{timeLeft(Date.parse(r.endsAt) - Date.now())} left</span>}
-                        </li>
-                      ))}
-                    </ul>
+                    <RangeLinks ranges={p.ranges} of={p.email} at={`/teach/assignments/${a.id}`} titled={course} />
                   </Cell>
                 ))}
                 {p.pastDue || a.dueOn ? <Cell label="Due">{p.pastDue ? <Badge tone="bad">Past due</Badge> : day(a.dueOn)}</Cell> : <NoCell />}
@@ -448,6 +442,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
   // Each member as their Home shows them: how many Courses count, the one they are at, and what comes next.
   const rows = a.people.map((p) => ({ p, c: p.campaign, next: p.campaign ? campaignNext(p.campaign, a) : undefined }))
   const shown = rows.filter(({ p, next }) => found(search, [p.email, next?.label, next?.at?.title, p.pastDue ? "past due" : ""]))
+  const ranged = a.people.some((p) => p.ranges.length > 0)
   const count = (label: string) => rows.filter((r) => r.next?.label === label).length
   return (
     <>
@@ -498,7 +493,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
           {!locked && (a.classes.length ? "Whoever joins it gets the Campaign at once." : "To assign these Courses to another Class, remove this Campaign and make a new one.")}
         </EmptyState>
       ) : shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
-        <Table label={`People on ${a.title}`} head={["Person", "Courses done", "Next", "Due"]}>
+        <Table label={`People on ${a.title}`} head={["Person", "Courses done", "Next", ...(ranged ? ["Range"] : []), "Due"]}>
           {shown.map(({ p, c, next }) => {
             const n = c?.steps.length ?? steps.length
             const at = next?.at?.slug ? next.at : undefined
@@ -522,6 +517,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
                     </span>
                   </Cell>
                 ) : <NoCell />}
+                {ranged && (p.ranges.length ? <Cell label="Range"><RangeLinks ranges={p.ranges} of={p.email} at={`/teach/assignments/${a.id}`} /></Cell> : <NoCell />)}
                 {p.pastDue || a.dueOn ? <Cell label="Due">{p.pastDue ? <Badge tone="bad">Past due</Badge> : day(a.dueOn)}</Cell> : <NoCell />}
               </tr>
             )

@@ -3,16 +3,17 @@ import { Archive, LayoutGrid, List } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams, useParams, useNavigate } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Me } from "@/api/types"
+import type { Blueprint, DesignRow, Me } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips } from "@/components/ui"
 import { Versions } from "@/components/more"
-import { filterBlueprints, STATUSES, type StatusFilter } from "@/lib/blueprintFilter"
+import { STATUSES, type StatusFilter } from "@/lib/blueprintFilter"
 import { oneEach } from "@/lib/versions"
 import { BringBack, ReplacedNote } from "@/shared/BringBack"
 import { BlueprintArt, BlueprintCard, CARDS, ORIGIN, Resources, Tags } from "@/shared/Design"
 import { NetworkMap } from "@/shared/NetworkMap"
 import { ForgeLink, isAuthor } from "@/shared/ForgeLink"
-import { Cell, Listing, Table } from "@/shared/Listing"
+import { Cell, Listing, paged, Table } from "@/shared/Listing"
+import { usePage } from "@/shared/page"
 import { ConfirmWindow } from "@/components/Window"
 import { HistorySettings, VisibilitySwitch } from "@/shared/Visibility"
 import { useTrail } from "./trail"
@@ -22,20 +23,18 @@ import { useKept } from "@/shared/place"
 /** Every Range design that has a release, once, with its versions inside it. base: the address its pages are under. */
 export function DesignList({ base, title, line }: { base: string; title: string; line: string }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
-  const list = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const [status, setStatus] = useKept<StatusFilter>("status", "all")
-  const [search, setSearch] = useKept("search", "")
   const [view, setView] = useKept<"cards" | "table">("view", "cards")
-  // One entry per design: the version that matters, with the others as its history.
-  const entries = oneEach(list.data ?? [], (b) => b.slug)
-  const { counts, shown } = filterBlueprints(entries, status, search)
+  const l = usePage<DesignRow>("blueprints", "/api/blueprints/page", { only: status === "all" ? "" : status })
+  const shown = l.data?.items ?? []
+  const pick = (s: StatusFilter) => { setStatus(s); l.top() }
   const to = (slug: string) => `${base}/${encodeURIComponent(slug)}`
 
   return (
     <>
       <PageHeader title={title} line={line} />
-      <Listing what="Range designs" list={list} total={entries.length} shown={shown.length} search={search} onSearch={setSearch} onClear={() => setStatus("all")}
-        filters={<StatusChips statuses={STATUSES} counts={counts} value={status} onChange={setStatus} />}
+      <Listing what="Range designs" {...paged(l)} onClear={() => pick("all")}
+        filters={<StatusChips statuses={STATUSES} counts={{ all: l.data?.total ?? 0, ...l.data?.counts } as Record<StatusFilter, number>} value={status} onChange={pick} />}
         after={
           <div role="group" aria-label="View" className="flex rounded-md border">
             {([["cards", "Cards", LayoutGrid], ["table", "Table", List]] as const).map(([v, label, Icon]) => (
@@ -51,8 +50,8 @@ export function DesignList({ base, title, line }: { base: string; title: string;
         }>
       {view === "cards" && (
         <ul className={CARDS}>
-          {shown.map(({ key, shown: b, newer }) => (
-            <BlueprintCard key={key} b={b} to={to(key)}>
+          {shown.map(({ shown: b, newer }) => (
+            <BlueprintCard key={b.slug} b={b} to={to(b.slug)}>
               <StatusBadge status={b.status} />
               {newer && <Badge tone="warn">New release coming: v{newer.version}</Badge>}
               {!b.public && <span className="bdg dim">Private</span>}
@@ -63,10 +62,10 @@ export function DesignList({ base, title, line }: { base: string; title: string;
       )}
       {view === "table" && (
         <Table label="Range designs" head={["Name", "Size", "Tags", "Source", "Status"]}>
-              {shown.map(({ key, shown: b, newer }) => (
-                <tr key={key} data-key={key}>
+              {shown.map(({ shown: b, newer }) => (
+                <tr key={b.slug} data-key={b.slug}>
                   <td>
-                    <Link to={to(key)} className="opens text-ui font-bold hover:text-accent">{b.name}</Link>
+                    <Link to={to(b.slug)} className="opens text-ui font-bold hover:text-accent">{b.name}</Link>
                   </td>
                   <Cell label="Size"><Resources b={b} /></Cell>
                   <Cell label="Tags"><Tags tags={b.tags} /></Cell>

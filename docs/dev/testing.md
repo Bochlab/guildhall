@@ -44,6 +44,14 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
 
+## Measure a busy day
+
+`TestLoad` fills a server with 300 people and 30 Courses, holds 100 pages open while a Range deploys, and prints queries per second, memory and the time to answer. It takes 40 seconds and runs only when asked for. Run it alone, before and after a change to what pages read:
+
+```sh
+GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v
+```
+
 ## Check the packaged app
 
 Run `scripts/test.sh stack` from a checkout on Linux with Docker and Compose. This builds the checkout, starts the packaged app with SQLite and fake Ludus, checks both ports and the record store, and removes what it started. CI does this in the package job, before a release is tagged. No live account or fixed host ports are needed. Separate runs can overlap. Each has its own project, image, temporary data and loopback ports.

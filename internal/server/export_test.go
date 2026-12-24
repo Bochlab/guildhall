@@ -8,3 +8,6 @@ func Routes() []string {
 	}
 	return all
 }
+
+// Watched is what a page may follow.
+func Watched() []string { return watched }

@@ -22,9 +22,10 @@ export function Ranges() {
   const usage = status?.usage
   const [params, setParams] = useSearchParams()
   const at = params.get("range")
-  const mine = (list.data ?? []).filter((r) => r.owner === me?.email)
-  // An Admin's list also holds other people's Ranges, which have a page of their own.
-  if (me && list.data?.some((r) => String(r.id) === at && r.owner !== me.email)) return <Navigate to={`/admin/ludus/ranges?range=${at}`} replace />
+  const mine = list.data ?? []
+  // A link may lead an Admin here to another person's Range, and those have a page of their own.
+  const other = useQuery({ queryKey: ["ranges", at], queryFn: () => api<Range>(`/api/ranges/${encodeURIComponent(at ?? "")}`), enabled: !!me?.isAdmin && at !== null && list.isSuccess && !mine.some((r) => String(r.id) === at) }).data
+  if (me && other && other.owner !== me.email) return <Navigate to={`/admin/ludus/ranges?range=${at}`} replace />
 
   return (
     <>

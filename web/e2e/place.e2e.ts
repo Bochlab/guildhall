@@ -102,6 +102,39 @@ test("the Forge's Projects come back past their first page, and People keeps its
   await expect(box(page, /people/)).toHaveValue("admin@")
 })
 
+test("People come in pages: more on request, found by the server, and as they were on the way back", async () => {
+  await post("/api/invites", { list: Array.from({ length: 60 }, (_, i) => `person${String(i + 1).padStart(2, "0")}@example.com`).join(", ") })
+  await nav(page, "Admin", /^People/)
+  const rows = page.getByRole("region", { name: "People" }).locator("tbody tr")
+  await expect(rows).toHaveCount(50)
+  await expect(page.getByText(/^Showing 50 of \d+$/)).toBeVisible()
+  await page.getByRole("button", { name: /^Show \d+ more/ }).press("Enter")
+  await expect(page.getByRole("button", { name: /^Show \d+ more/ })).toHaveCount(0)
+  const n = await rows.count()
+  expect(n).toBeGreaterThan(60)
+  await expect(rows.nth(50).getByRole("link")).toBeFocused() // the first of what came
+  await shots(page, "people-more")
+  const last = rows.nth(n - 1).getByRole("link")
+  await last.click()
+  await expect(page.getByRole("dialog", { name: "person60" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(rows).toHaveCount(n)
+
+  // Someone far down is found though no page showed them, and what they are is on the server too.
+  await menu(page, /^Home/).click()
+  await menu(page, /^People/).click()
+  await expect(rows).toHaveCount(50)
+  await box(page, /people/).fill("person60")
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByText(`Showing 1 of ${n}`)).toBeVisible()
+  await box(page, /people/).fill("nobody like this")
+  await expect(page.getByText("No people match this filter")).toBeVisible()
+  await checkAll(page, "People, none found")
+  await page.getByRole("button", { name: "Clear filter" }).click()
+  await expect(rows).toHaveCount(50)
+})
+
 test("on a phone a Course and a CTF bring the person back to their card, and the next login finds nothing of it", async ({ browser }) => {
   const someone = await person("sam@example.com", {})
   const ctx = await browser.newContext({ baseURL: app, storageState: await someone.context().storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })

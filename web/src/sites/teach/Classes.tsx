@@ -1,15 +1,16 @@
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import type { Me, Class, Person, ClassRequest, Assignment, ClassProgress } from "@/api/types"
+import type { Me, Class, Person, ClassRequest, ClassProgress } from "@/api/types"
 import { Fragment, useState } from "react"
 import { useNavigate, useParams, Link } from "react-router"
-import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, roleOf } from "@/components/ui"
+import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { Check, Pencil, Plus, UserPlus } from "lucide-react"
 import { InviteForm } from "@/shared/InviteForm"
 import { plural } from "@/lib/course"
 import { levelOf } from "@/lib/level"
 import { ConfirmWindow } from "@/components/Window"
-import { Cell, FilterLine, found, NoCell, ShowMore, Table } from "@/shared/Listing"
+import { Cell, FilterLine, found, Listing, NoCell, paged, ShowMore, Table } from "@/shared/Listing"
+import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
 import { PeopleTable, StateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
@@ -17,6 +18,7 @@ import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
 import { useMoveTo, ClassOf } from "@/shared/ClassOf"
 import { useKept } from "@/shared/place"
+import { RangeLinks } from "./RangeLinks"
 
 const CLASSES = 25
 
@@ -40,7 +42,7 @@ export function Classes() {
       {classes.isPending && <Loading what="the Classes" />}
       <FilterLine what="Classes" total={all.length} shown={Math.min(max, shown.length)} value={search} onChange={(v) => { setSearch(v); setMax(CLASSES) }} />
       {classes.data && <ClassTable classes={shown.slice(0, max)} none={all.length === 0} onMake={form ? undefined : () => setForm("make")} />}
-      <ShowMore shown={max} total={shown.length} step={CLASSES} onMore={() => setMax(max + CLASSES)} />
+      <ShowMore shown={Math.min(max, shown.length)} total={shown.length} step={CLASSES} onMore={() => setMax(max + CLASSES)} />
     </>
   )
 }
@@ -48,25 +50,20 @@ export function Classes() {
 /** Everyone on this install, to read: an Admin changes people on the Admin site. */
 export function Everyone() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
-  const list = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
+  const l = usePage<Person>("people", "/api/people/page")
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
-  const [search, setSearch] = useKept("search", "")
   const [taking, setTaking] = useState<Person>()
   const [gone, setGone] = useState("")
   const name = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
-  const all = list.data ?? []
-  const shown = all.filter((p) => found(search, [p.email, p.actor, roleOf(p), name.get(p.classId)]))
   return (
     <>
       <PageHeader title="Everyone" line="Everyone on this install, with their role and Class. An Admin changes roles." />
       <div role="status">{gone && <Note tone="ok" className="mb-4">The invite of {gone} is taken back. Their link no longer works.</Note>}</div>
-      {list.isError && <ReadError what="The people" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
-      {list.isPending && <Loading what="the people" />}
-      <FilterLine what="people" total={all.length} shown={shown.length} value={search} onChange={setSearch} />
-      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
-        status={me?.isAdmin ? undefined : (p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.yourInvite && <Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button>}</span>} />}
+      <Listing what="people" {...paged(l)} empty={null}>
+        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
+        status={me?.isAdmin ? undefined : (p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.yourInvite && <Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button>}</span>} />
+      </Listing>
       {taking && <TakeBack p={taking} onDone={() => { setGone(taking.email); setTaking(undefined) }} onCancel={() => setTaking(undefined)} />}
-      {all.length > 0 && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
     </>
   )
 }
@@ -112,7 +109,6 @@ function ClassForm({ onClose }: { onClose: () => void }) {
 
 /** Every Class, with its members and what is assigned to it. */
 function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean; onMake?: () => void }) {
-  const assignments = useQuery({ queryKey: ["assignments"], queryFn: () => api<Assignment[]>("/api/assignments") })
   if (none) {
     return (
       <EmptyState art="/art/empty-people.png" title="No Classes yet"
@@ -125,7 +121,6 @@ function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean
   return (
     <Table label="Classes" head={["Class", "Members", "Assigned"]}>
       {classes.map((c) => {
-        const assigned = (assignments.data ?? []).filter((a) => a.classes.some((x) => x.id === c.id))
         const n = c.members.length
         return (
           <tr key={c.id}>
@@ -140,7 +135,7 @@ function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean
                 </span>
               )}
             </Cell>
-            {assigned.length ? <Cell label="Assigned">{assigned.map((a) => a.title).join(", ")}</Cell> : <NoCell />}
+            {c.assigned.length ? <Cell label="Assigned">{c.assigned.map((a) => a.title).join(", ")}</Cell> : <NoCell />}
           </tr>
         )
       })}
@@ -171,10 +166,10 @@ function RenameForm({ id, name, onClose }: { id: number; name: string; onClose: 
 function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: number; onCancel: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const read = useQuery({ queryKey: ["assignments"], queryFn: () => api<Assignment[]>("/api/assignments") })
-  const assigned = read.data?.filter((a) => a.classes.some((x) => x.id === id))
+  const read = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const assigned = read.data?.find((c) => c.id === id)?.assigned
   // Assignments that name this Class and nobody else reach nobody once it is gone.
-  const emptied = assigned?.filter((a) => a.classes.length === 1 && !a.people.some((p) => p.direct)).length ?? 0
+  const emptied = assigned?.filter((a) => a.alone).length ?? 0
   const del = useMutation({
     mutationFn: () => api(`/api/classes/${id}/delete`, {}),
     onSuccess: () => { navigate("/teach/classes"); ["classes", "people", "assignments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })) },
@@ -200,6 +195,7 @@ export function ClassPage() {
   useTrail(g?.name)
   const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))
   const n = g?.members.length ?? 0
+  const ranged = !!g?.members.some((m) => m.ranges.length)
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -222,7 +218,7 @@ export function ClassPage() {
       {g && n > 0 && (
         <>
           {shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
-            <Table label={`Progress of ${g.name}`} head={["Person", "Level",
+            <Table label={`Progress of ${g.name}`} head={["Person", "Level", ...(ranged ? ["Range"] : []),
               ...g.campaigns.map((c) => (
                 <Fragment key={`campaign-${c.id}`}>
                   <Link className="text-ink hover:underline" to={`/teach/assignments/${c.id}`}>{c.title}<span className="sr-only">: open the Campaign</span></Link>
@@ -239,6 +235,7 @@ export function ClassPage() {
                 <tr key={m.id}>
                   <td className="sm:min-w-52"><Who email={m.email} avatar={m.avatar} /></td>
                   <Cell label="Level" className="whitespace-nowrap">{levelOf(m.xp)} <span className="text-muted">· {m.xp} XP</span></Cell>
+                  {ranged && (m.ranges.length ? <Cell label="Range" className="sm:min-w-44"><RangeLinks ranges={m.ranges} of={m.email} at={`/teach/classes/${id}`} /></Cell> : <NoCell />)}
                   {g.campaigns.map((c) => {
                     const p = m.campaigns.find((x) => x.id === c.id)
                     if (!p) return <NoCell key={`campaign-${c.id}`} />

@@ -209,13 +209,13 @@ func (c *Catalog) DeleteAssignment(ctx context.Context, id int64) (kind, slug st
 }
 
 // Assignments lists every Assignment, newest first, with the people on it and how far each is on today.
-func (c *Catalog) Assignments(ctx context.Context, today string) ([]api.Assignment, error) {
-	return c.assignments(ctx, today, 0)
+func (c *Catalog) Assignments(ctx context.Context, viewer db.Person, today string) ([]api.Assignment, error) {
+	return c.assignments(ctx, viewer, today)
 }
 
 // Assignment is Assignment id as Assignments lists it.
-func (c *Catalog) Assignment(ctx context.Context, id int64, today string) (api.Assignment, error) {
-	list, err := c.assignments(ctx, today, id)
+func (c *Catalog) Assignment(ctx context.Context, viewer db.Person, id int64, today string) (api.Assignment, error) {
+	list, err := c.assignments(ctx, viewer, today, id)
 	if err == nil && len(list) == 0 {
 		err = ErrNoAssignment
 	}
@@ -233,7 +233,7 @@ func (c *Catalog) TeachHome(ctx context.Context, today string) (api.TeachHome, e
 	if err != nil {
 		return h, err
 	}
-	all, err := c.Assignments(ctx, today)
+	all, err := c.Assignments(ctx, db.Person{}, today) // whose Ranges are the viewer's is not on this page
 	if err != nil {
 		return h, err
 	}
@@ -290,15 +290,15 @@ func namedOn(a api.Assignment) string {
 	return cmp.Or(strings.Join(names, " and "), "nobody")
 }
 
-// assignments lists every Assignment, or the one with ID only when that is not 0.
-func (c *Catalog) assignments(ctx context.Context, today string, only int64) ([]api.Assignment, error) {
+// assignments lists every Assignment, or those with an ID in only when it names any.
+func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today string, only ...int64) ([]api.Assignment, error) {
 	q := db.Or(ctx, c.pool)
 	rows, err := q.ListAssignments(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if only != 0 {
-		rows = slices.DeleteFunc(rows, func(a db.Assignment) bool { return a.ID != only })
+	if len(only) > 0 {
+		rows = slices.DeleteFunc(rows, func(a db.Assignment) bool { return !slices.Contains(only, a.ID) })
 	}
 	people, err := q.ListAssignmentPeople(ctx)
 	if err != nil {
@@ -321,6 +321,10 @@ func (c *Catalog) assignments(ctx context.Context, today string, only int64) ([]
 		return nil, err
 	}
 	held, err := q.ListHeldRanges(ctx)
+	if err != nil {
+		return nil, err
+	}
+	yours, err := ReachedRanges(ctx, q, viewer, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -404,13 +408,9 @@ func (c *Catalog) assignments(ctx context.Context, today string, only int64) ([]
 			ap := api.AssignedPerson{ID: p.ID, Email: p.Email, Avatar: p.Avatar, Direct: p.Direct, Status: "not_started", Ranges: []api.AssignedRange{}}
 			for _, h := range held {
 				// A Course's Range Units launch only through it; a Blueprint's Range counts once launched since it was assigned, as Launched does.
-				if h.PersonID == p.ID && ((r.Kind == "course" && h.Course == r.Slug) ||
+				if h.PersonID == p.ID && ((r.Kind == "course" && h.Course == r.Slug) || slices.Contains(slugs, h.Course) ||
 					(r.Kind == "blueprint" && h.Course == "" && h.Slug == r.Slug && !h.CreatedAt.Time.Before(a.CreatedAt))) {
-					ar := api.AssignedRange{ID: h.ID, State: h.State, Unit: h.Unit}
-					if settings.RangeLifetimeOn && h.EndsAt.Valid {
-						ar.EndsAt = &h.EndsAt.Time
-					}
-					ap.Ranges = append(ap.Ranges, ar)
+					ap.Ranges = append(ap.Ranges, f.heldRange(h, yours(h.ID), settings.RangeLifetimeOn))
 				}
 			}
 			k := key{p.ID, r.Slug}
@@ -457,6 +457,37 @@ type faces struct {
 	blueprint map[string]db.Blueprint
 	// publishers is the publisher AUs of each Course release withPublishers read.
 	publishers map[int64][]publisherAU
+}
+
+// heldRange is Range h beside its holder's name. It shows its end only while Range Lifetime is on.
+func (f *faces) heldRange(h db.ListHeldRangesRow, yours, lifetimeOn bool) api.AssignedRange {
+	out := api.AssignedRange{ID: h.ID, State: h.State, Title: f.titleOfRange(h), Yours: yours}
+	if lifetimeOn && h.EndsAt.Valid {
+		out.EndsAt = &h.EndsAt.Time
+	}
+	return out
+}
+
+// titleOfRange is what Range h is of: its Range Unit's title, or its Range design's name.
+func (f *faces) titleOfRange(h db.ListHeldRangesRow) string {
+	if h.Course == "" {
+		return h.Name
+	}
+	us, _ := units(f.course[h.Course]) // a Course that cannot be read fails where its units are shown
+	if i := slices.IndexFunc(us, func(u api.CourseUnit) bool { return u.Key == h.Unit }); i >= 0 {
+		return us[i].Title
+	}
+	return h.Unit
+}
+
+// ReachedRanges says of which Ranges viewer may see the state and the deploy log, and destroy: an Admin all, an
+// Instructor those they look after (the query says which), nobody else any. With only, it is asked of that one.
+func ReachedRanges(ctx context.Context, q *db.Queries, viewer db.Person, only int64) (func(id int64) bool, error) {
+	if viewer.IsAdmin || !viewer.IsInstructor {
+		return func(int64) bool { return viewer.IsAdmin }, nil
+	}
+	ids, err := q.ReachedRanges(ctx, db.ReachedRangesParams{InstructorID: viewer.ID, InstructorEmail: viewer.Email, OnlyRange: sql.NullInt64{Int64: only, Valid: only != 0}})
+	return func(id int64) bool { return slices.Contains(ids, id) }, err
 }
 
 // withPublishers reads the publisher AUs of Course release id, which an Assignment of a Course shows.

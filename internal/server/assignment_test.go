@@ -97,18 +97,27 @@ func (a *app) assign(cookie string, req map[string]any) resp {
 	return a.do("POST", "/api/assignments", req, "Cookie", cookie)
 }
 
-// assignments is the Assignments page's list by ID.
+// assignments is every Assignment on the Assignments page by ID, each as its own page shows it.
 func (a *app) assignments(cookie string) map[float64]map[string]any {
 	a.t.Helper()
-	status, list := a.list(cookie, "/api/assignments")
-	if status != 200 {
-		a.t.Fatalf("the Assignments page: %d", status)
-	}
 	out := map[float64]map[string]any{}
-	for _, x := range list {
-		out[x["id"].(float64)] = x
+	for _, x := range a.page(cookie, "/api/assignments/page?limit=1000")["items"].([]any) {
+		id := x.(map[string]any)["assignment"].(map[string]any)["id"].(float64)
+		if r := a.do("GET", fmt.Sprintf("/api/assignments/%v", id), nil, "Cookie", cookie); r.status == 200 { // 404 when it was removed since
+			out[id] = r.body
+		}
 	}
 	return out
+}
+
+// page is one page of a long list.
+func (a *app) page(cookie, path string) map[string]any {
+	a.t.Helper()
+	r := a.do("GET", path, nil, "Cookie", cookie)
+	if r.status != 200 {
+		a.t.Fatalf("GET %s: %d %v", path, r.status, r.body)
+	}
+	return r.body
 }
 
 // onIt maps the people on an Assignment by email.
@@ -156,7 +165,7 @@ func TestAnAssignmentGivesItsPeopleAPrivateCourseAndRemovingItKeepsWhatTheyDid(t
 	if r := a.assign(trainee, req); r.status != 403 {
 		t.Fatalf("a Trainee assigns: %d %v", r.status, r.body)
 	}
-	if status, _ := a.list(trainee, "/api/assignments"); status != 403 {
+	if status, _ := a.list(trainee, "/api/assignments/page"); status != 403 {
 		t.Fatalf("a Trainee lists Assignments: %d", status)
 	}
 	r := a.assign(instructor, req)
@@ -213,7 +222,7 @@ func TestAnAssignmentGivesItsPeopleAPrivateCourseAndRemovingItKeepsWhatTheyDid(t
 	}
 	rangeID := a.passOne(trainee, "guildhallp2", "one-flag")
 	if p := onIt(a.assignments(instructor)[id])["trainee@example.com"]; p["status"] != "passed" || p["unitsPassed"] != 1.0 || p["doneAt"] == nil ||
-		fmt.Sprint(p["ranges"]) != fmt.Sprintf("[map[id:%v state:deployed unit:one]]", rangeID) {
+		fmt.Sprint(p["ranges"]) != fmt.Sprintf("[map[id:%v state:deployed title:One yours:true]]", rangeID) {
 		t.Fatalf("after the pass: %v", p)
 	}
 

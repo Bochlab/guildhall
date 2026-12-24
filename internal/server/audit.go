@@ -148,7 +148,8 @@ var allowlist = map[string]rule{
 }
 
 // reasons is every reason a destroy event may keep.
-var reasons = []string{ranges.ReasonOwner, ranges.ReasonAdmin, ranges.ReasonOwnerLeftQueue, ranges.ReasonAdminLeftQueue,
+var reasons = []string{ranges.ReasonOwner, ranges.ReasonInstructor, ranges.ReasonAdmin, ranges.ReasonOwnerLeftQueue,
+	ranges.ReasonInstructorLeftQueue, ranges.ReasonAdminLeftQueue,
 	ranges.ReasonServerAnswered, ranges.ReasonServerSilent}
 
 // logAudit also serves requests already recorded in their own transaction.

@@ -867,7 +867,7 @@ test("a Range Unit whose Course is taken away while it is open keeps the answer,
   const checks = fay.getByRole("region", { name: "Checks" })
   await checks.getByLabel(/The answer/).fill("half an answer")
   await expect(checks.getByRole("button", { name: "Submit" })).toBeEnabled()
-  const mine = ((await json(await staff.get("/api/assignments"), 200)) as { id: number; slug: string; people: { email: string }[] }[]).filter((a) => a.slug === mixed && a.people.some((p) => p.email === "fay@example.com"))
+  const mine = ((await json(await staff.get("/api/assignments/page?search=fay@example.com"), 200)) as { items: { assignment: { id: number; slug: string } }[] }).items.map((x) => x.assignment).filter((a) => a.slug === mixed)
   for (const a of mine) await json(await staff.post(`/api/assignments/${a.id}/delete`), 204)
   await expect(fay.getByRole("alert").getByRole("link", { name: "Open Ranges" })).toBeVisible({ timeout: 10_000 })
   await expect(fay.getByRole("button", { name: /^Retry/ })).toHaveCount(0)

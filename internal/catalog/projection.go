@@ -3,7 +3,6 @@ package catalog
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"slices"
 	"time"
@@ -72,7 +71,7 @@ type projection struct {
 
 // project reads everything the standing is measured from: of one person, or everyone when person is 0.
 func project(ctx context.Context, q *db.Queries, person int64, today string) (*projection, error) {
-	who := sql.NullInt64{Int64: person, Valid: person != 0}
+	who := db.Who(person)
 	courses, err := q.ListCourses(ctx)
 	if err != nil {
 		return nil, err
@@ -83,7 +82,7 @@ func project(ctx context.Context, q *db.Queries, person int64, today string) (*p
 	for _, c := range courses {
 		p.byID[c.ID] = c
 	}
-	releases, err := q.ListPersonReleases(ctx, db.ListPersonReleasesParams{Who: who, Today: today})
+	releases, err := q.ListPersonReleases(ctx, db.ListPersonReleasesParams{FromPerson: who.FromPerson, ToPerson: who.ToPerson, Today: today})
 	if err != nil {
 		return nil, err
 	}
@@ -91,21 +90,21 @@ func project(ctx context.Context, q *db.Queries, person int64, today string) (*p
 		k := taker{x.PersonID, x.Slug}
 		p.given[k], p.started[k] = x.CourseID, x.Rule == ruleStarted
 	}
-	passes, err := q.ListVersionPasses(ctx, who)
+	passes, err := q.ListVersionPasses(ctx, db.ListVersionPassesParams(who))
 	if err != nil {
 		return nil, err
 	}
 	for _, x := range passes {
 		p.passes[pvu{x.PersonID, x.CourseID, x.Unit}] = x.At.Time
 	}
-	regs, err := q.ListRegistrationStandings(ctx, who)
+	regs, err := q.ListRegistrationStandings(ctx, db.ListRegistrationStandingsParams(who))
 	if err != nil {
 		return nil, err
 	}
 	for _, x := range regs {
 		p.regs[pvs{x.PersonID, x.CourseID, x.Sitting}] = x
 	}
-	activity, err := q.ListVersionActivity(ctx, who)
+	activity, err := q.ListVersionActivity(ctx, db.ListVersionActivityParams(who))
 	if err != nil {
 		return nil, err
 	}
@@ -113,31 +112,15 @@ func project(ctx context.Context, q *db.Queries, person int64, today string) (*p
 		p.activity[[3]int64{x.PersonID, x.CourseID, x.Sitting}] = x
 		p.worked[taker{x.PersonID, p.byID[x.CourseID].Slug}] = true
 	}
-	lifetime, err := q.ListAllUnitPasses(ctx)
+	lifetime, err := q.ListAllUnitPasses(ctx, db.ListAllUnitPassesParams(who))
 	if err != nil {
 		return nil, err
 	}
 	for _, x := range lifetime {
-		if person == 0 || x.PersonID == person {
-			p.worked[taker{x.PersonID, x.Course}] = true
-		}
+		p.worked[taker{x.PersonID, x.Course}] = true
 	}
-	asgs, err := q.ListAssignments(ctx)
-	if err != nil {
+	if err := p.assignments(person); err != nil {
 		return nil, err
-	}
-	for _, a := range asgs {
-		p.asg[a.ID] = a
-	}
-	reached, err := q.ListAssignmentPeople(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, x := range reached {
-		if a, ok := p.asg[x.AssignmentID]; ok && a.Kind == "course" && (person == 0 || x.ID == person) {
-			k := taker{x.ID, a.Slug}
-			p.reach[k] = append(p.reach[k], a)
-		}
 	}
 	if p.sits, err = sittings(ctx, q, 0, person); err != nil {
 		return nil, err
@@ -169,6 +152,42 @@ func project(ctx context.Context, q *db.Queries, person int64, today string) (*p
 		return nil, err
 	}
 	return p, nil
+}
+
+// assignments reads the Assignments, and which of a Course reach whom; for one person only what is theirs.
+func (p *projection) assignments(person int64) error {
+	reach := func(person int64, a db.Assignment) {
+		if a.Kind == "course" {
+			k := taker{person, a.Slug}
+			p.reach[k] = append(p.reach[k], a)
+		}
+	}
+	if person != 0 {
+		every, err := p.q.PersonEveryAssignment(p.ctx, person)
+		if err != nil {
+			return err
+		}
+		for _, a := range every {
+			p.asg[a.ID] = a
+		}
+		reached, err := p.q.PersonAssignments(p.ctx, person)
+		for _, a := range reached {
+			reach(person, a)
+		}
+		return err
+	}
+	every, err := p.q.ListAssignments(p.ctx)
+	if err != nil {
+		return err
+	}
+	for _, a := range every {
+		p.asg[a.ID] = a
+	}
+	reached, err := p.q.ListAssignmentPeople(p.ctx)
+	for _, x := range reached {
+		reach(x.ID, p.asg[x.AssignmentID]) // none, when it was made since
+	}
+	return err
 }
 
 // load reads the counted units of versions ids from their frozen packages.

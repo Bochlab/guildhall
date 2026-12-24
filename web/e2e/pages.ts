@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { checkAll } from "./check"
-import { approvedCourse, approvedSeed, page, person, post } from "./staff"
+import { approvedCourse, approvedSeed, failDeploy, page, person, post } from "./staff"
 
 // Every page of the five sites, on an install in use, as each role that may open it: it passes the accessibility checks
 // at phone, tablet and desktop widths, reads nothing twice, and asks no more than it did. A role is a file of its own,
@@ -34,7 +34,16 @@ const CAME = {
   },
   instructor: async () => {
     await post(`/api/assignments/${id.exam}/people/${id.person}/end`)
-    return person("instructor@example.com", { isInstructor: true })
+    const p = await person("instructor@example.com", { isInstructor: true })
+    // A Range that failed, so that its deploy log has ended and the page comes to rest.
+    await failDeploy()
+    const design = ((await (await p.request.get("/api/designs")).json()) as { id: number; slug: string }[]).find((x) => x.slug === "kali-desktop")!
+    const r = await p.request.post("/api/ranges", { data: { blueprintId: design.id } })
+    expect(r.ok(), await r.text()).toBe(true)
+    const held = async () => ((await (await p.request.get("/api/ranges")).json()) as { id: number; state: string }[])[0]
+    await expect.poll(async () => (await held()).state, { timeout: 30_000 }).toBe("failed")
+    id.range = (await held()).id
+    return p
   },
   author: async () => {
     const p = await person("author@example.com", { isAuthor: true })
@@ -65,6 +74,7 @@ export async function everyPage(role: keyof typeof CAME, pages: Record<string, n
   const p = await comeTo(role)
   const asked: string[] = []
   p.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/events") asked.push(u.pathname + u.search) })
+  await p.goto("about:blank") // what an open page still reads of the others' coming is not counted
   for (const [path, most] of Object.entries(pages)) {
     const at = path.replace(/:(\w+)/g, (_, k: string) => String(id[k]))
     asked.length = 0

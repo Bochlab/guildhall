@@ -22,7 +22,7 @@ It keeps the newest 1,000,000 events of what was done, about 200 MB, and `oldest
 
 ### What happened to a Range
 
-`/api/audit?target=range:40` tells the story of one Range. It begins with `range.destroy`, with who and a reason: `owner`, `admin`, `lifetime` (its Range Lifetime ended), `ludus_user_removed` or `person_deleted`. What Guildhall did next has the same correlation:
+`/api/audit?target=range:40` tells the story of one Range. It begins with `range.destroy`, with who and a reason: `owner`, `instructor`, `admin`, `lifetime` (its Range Lifetime ended), `ludus_user_removed` or `person_deleted`. A Range that still waited in the Launch Queue has `owner_left_queue`, `instructor_left_queue` or `admin_left_queue` instead. What Guildhall did next has the same correlation:
 
 | Event | Meaning |
 |---|---|

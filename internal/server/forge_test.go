@@ -829,7 +829,7 @@ func TestTheForgeIsForAuthorsAndAdmins(t *testing.T) {
 			t.Errorf("%s uploads: %d", who, status)
 		}
 	}
-	for _, path := range []string{"/api/people", "/api/assignments", "/api/reviews", "/api/audit", "/api/settings", "/api/ludus"} {
+	for _, path := range []string{"/api/people", "/api/assignments/page", "/api/reviews", "/api/audit", "/api/settings", "/api/ludus"} {
 		if r := a.do("GET", path, nil, "Cookie", ann); r.status != 403 {
 			t.Errorf("an Author reads %s: %d", path, r.status)
 		}

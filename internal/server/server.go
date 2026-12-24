@@ -328,6 +328,14 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 	fail(w, http.StatusInternalServerError, "internal error")
 }
 
+// readErr reports whether a read worked, and answers when it did not: nothing can be wrong with it but Guildhall.
+func (s *Server) readErr(w http.ResponseWriter, err error) bool {
+	if err != nil {
+		s.internal(w, err)
+	}
+	return err == nil
+}
+
 // answer is what a request is answered on, and whether an Admin asked (person).
 type answer struct {
 	http.ResponseWriter

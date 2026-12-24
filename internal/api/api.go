@@ -1027,6 +1027,8 @@ type ClassMemberProgress struct {
 	Courses map[string]CourseStanding `json:"courses"`
 	// Campaigns are the member's progress in each of the Class's Campaigns, in its order.
 	Campaigns []CampaignProgress `json:"campaigns"`
+	// Ranges are those the member holds now that the viewer may open.
+	Ranges []AssignedRange `json:"ranges"`
 }
 
 // CourseFiles is every file of a Course version as stored at Submit, and for a Candidate the same of the
@@ -1134,8 +1136,10 @@ type Range struct {
 	// snapshotting (a Range Unit's, before it is let in), deployed, resetting, failed, or destroying.
 	State string `json:"state"`
 	// Position is a queued Range's place in the Launch Queue, from 1; absent otherwise.
-	Position  int       `json:"position,omitempty"`
-	Error     string    `json:"error"`
+	Position int    `json:"position,omitempty"`
+	Error    string `json:"error"`
+	// Since is when the Range came into its State.
+	Since     time.Time `json:"since"`
 	CreatedAt time.Time `json:"createdAt"`
 	// EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
@@ -1267,13 +1271,24 @@ type SSOLink struct {
 	Open bool `json:"open"`
 }
 
-// Class is a named group of people, as the People page lists it.
+// Class is a named group of people, as the Classes page lists it.
 type Class struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	// Yours is true for who chooses who is in it: whoever made it, and an Admin.
 	Yours   bool          `json:"yours"`
 	Members []ClassMember `json:"members"`
+	// Assigned are the Assignments that name it, newest first.
+	Assigned []ClassAssignment `json:"assigned"`
+}
+
+// ClassAssignment is an Assignment that names a Class.
+type ClassAssignment struct {
+	ID    int64  `json:"id"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	// Alone is true when it names nobody else, so without the Class it reaches nobody.
+	Alone bool `json:"alone"`
 }
 
 // ClassMember is one person in a Class.
@@ -1369,6 +1384,44 @@ type PasswordRequest struct {
 	Password string `json:"password"`
 }
 
+// Page is the beginning of a long list, of what a search and a filter find in it.
+type Page[T any] struct {
+	Items []T `json:"items"`
+	// Total is how many there are, whatever is searched for, and Found how many the search and the filter find.
+	Total int `json:"total"`
+	Found int `json:"found"`
+	// Counts are how many of Total each filter of the list takes.
+	Counts map[string]int `json:"counts"`
+}
+
+// CourseRow is a Course in the list of them, once whatever its versions.
+type CourseRow struct {
+	// Shown is the version that matters: the published one, else the newest in review, else the newest of the rest.
+	Shown Course `json:"shown"`
+	// Newer is a version in review that is newer than the published one.
+	Newer *Course `json:"newer,omitempty"`
+	// Twin is true when another Course has the same title.
+	Twin bool `json:"twin"`
+	// Ranks are those its Range Units launch at, by Range design: the published version's, and none until there is one.
+	Ranks map[string]string `json:"ranks"`
+}
+
+// DesignRow is a Range design in the list of them, as CourseRow is a Course.
+type DesignRow struct {
+	Shown Blueprint  `json:"shown"`
+	Newer *Blueprint `json:"newer,omitempty"`
+	// Waits is true while any version of it is in review.
+	Waits bool `json:"waits"`
+}
+
+// RangesPage is everyone's Ranges, for an Admin.
+type RangesPage struct {
+	// Ranges counts them by state.
+	Ranges Page[Range] `json:"ranges"`
+	// NextEnd is when the first of them all ends; absent when none does.
+	NextEnd *time.Time `json:"nextEnd,omitempty"`
+}
+
 // Assignment is a Course or Blueprint for people and Classes, or a Campaign for one Class.
 type Assignment struct {
 	ID int64 `json:"id"`
@@ -1410,6 +1463,19 @@ type Assignment struct {
 	// Gaps alert staff to a Campaign's Courses that have no Approved ordinary version now (retired, or an Exam or a
 	// CTF): each still counts as required, so nobody finishes it until one is approved.
 	Gaps []string `json:"gaps,omitempty"`
+}
+
+// AssignmentRow is an Assignment in the list of them: how far its people are in numbers.
+type AssignmentRow struct {
+	// Assignment is without its People, whom only its own page lists.
+	Assignment Assignment `json:"assignment"`
+	// People is how many it reaches now, Done how many of them passed the Course or launched the Range design, and
+	// PastDue how many are past due.
+	People  int `json:"people"`
+	Done    int `json:"done"`
+	PastDue int `json:"pastDue"`
+	// Email is the one person's, when it reaches one.
+	Email string `json:"email,omitempty"`
 }
 
 // NewerRelease is a Course release published after the one an Assignment gives.
@@ -1537,19 +1603,21 @@ type AssignedPerson struct {
 	ExamState string `json:"examState,omitempty"`
 	// Campaign is how far a member is in a Campaign, as their Home shows it; absent for other Assignments.
 	Campaign *CampaignProgress `json:"campaign,omitempty"`
-	// Ranges are the person's Ranges of it now: of the Course's Range Units, or of the Blueprint.
+	// Ranges are the person's Ranges of it now: of the Range Units of its Courses, or of the Blueprint.
 	Ranges []AssignedRange `json:"ranges"`
 }
 
-// AssignedRange is one Range a person holds through an Assignment, as its page shows it.
+// AssignedRange is one Range a person holds, as the page of their Assignment or Class shows it.
 type AssignedRange struct {
 	ID int64 `json:"id"`
 	// State is a Range's state, as Range.State.
 	State string `json:"state"`
-	// Unit is the Range Unit's key; empty for a Blueprint.
-	Unit string `json:"unit,omitempty"`
+	// Title is its Range Unit's, or its Range design's name when it was launched by itself.
+	Title string `json:"title"`
 	// EndsAt is when Guildhall destroys it; absent while Range Lifetime is off.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
+	// Yours is true when the viewer may open it, read its deploy log and destroy it.
+	Yours bool `json:"yours"`
 }
 
 // AssignmentRequest creates or changes an Assignment.
@@ -1891,7 +1959,8 @@ type AuditEvent struct {
 	// A Range observation outside a destroy gets its own ID.
 	Correlation string `json:"correlation"`
 	// Range requests and observations can name the owner and, once allocated, the Ludus Range ID.
-	// Only destroys have a reason, one of owner, admin, owner_left_queue, admin_left_queue, lifetime,
+	// Only destroys have a reason, one of owner, instructor, admin, owner_left_queue,
+	// instructor_left_queue, admin_left_queue, lifetime,
 	// ludus_user_removed, or person_deleted. Observations carry the initiating reason. Of a Ludus server an
 	// Admin gave up: ludus_server_answered when it still answered then, else ludus_server_silent. An Exam's sign-off
 	// has one too, when the person could read the answers.

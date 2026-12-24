@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -131,21 +132,38 @@ func (s *Server) useLink(w http.ResponseWriter, r *http.Request, use func(ctx co
 	}
 }
 
-func (s *Server) people(w http.ResponseWriter, r *http.Request, viewer identity.Person) {
-	list, err := s.id.People(r.Context())
-	if err != nil {
-		s.internal(w, err)
+// people lists everyone, for what staff choose people from.
+func (s *Server) people(r *http.Request, viewer identity.Person) (any, error) {
+	return s.everyone(r.Context(), viewer)
+}
+
+// onePerson is a person as the People page lists them.
+func (s *Server) onePerson(w http.ResponseWriter, r *http.Request, viewer identity.Person, id int64) {
+	list, err := s.everyone(r.Context(), viewer)
+	if !s.readErr(w, err) {
 		return
 	}
-	xp, err := s.ranges.XP(r.Context(), 0)
-	if err != nil {
-		s.internal(w, err)
+	i := slices.IndexFunc(list, func(p api.Person) bool { return p.ID == id })
+	if i < 0 {
+		fail(w, http.StatusNotFound, identity.ErrNoPerson.Error())
 		return
 	}
-	receipts, err := s.ranges.Receipts(r.Context())
+	reply(w, http.StatusOK, list[i])
+}
+
+// everyone is every person as viewer, who is staff, sees them.
+func (s *Server) everyone(ctx context.Context, viewer identity.Person) ([]api.Person, error) {
+	list, err := s.id.People(ctx)
 	if err != nil {
-		s.internal(w, err)
-		return
+		return nil, err
+	}
+	xp, err := s.ranges.XP(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	receipts, err := s.ranges.Receipts(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]api.Person, 0, len(list))
 	for _, p := range list {
@@ -157,7 +175,7 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request, viewer identity.
 		}
 		out = append(out, ap)
 	}
-	reply(w, http.StatusOK, out)
+	return out, nil
 }
 
 func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
