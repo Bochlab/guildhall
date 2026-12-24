@@ -15,6 +15,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/certs"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/lms"
@@ -44,6 +45,8 @@ type Server struct {
 	consoles sync.Map
 	// playback is the publisher site (WithPlayback).
 	playback Playback
+	// cert is the certificate Guildhall serves HTTPS with, nil when it does not (WithCertificate).
+	cert *certs.Pair
 	// audits keeps the allowlisted events (audit.go).
 	audits *audit.Log
 	// deliveryOut receives the publisher site's handler (WithDelivery).

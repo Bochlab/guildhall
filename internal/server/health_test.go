@@ -2,16 +2,26 @@ package server_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
+	"log/slog"
 	"maps"
+	"math/big"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Bochlab/guildhall/internal/certs"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/fakevm"
 	"github.com/Bochlab/guildhall/internal/hosting"
@@ -224,7 +234,7 @@ func TestALostDeliveryListenerShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer taken.Close()
-	if err := a.hosting.Serve(&http.Server{Addr: taken.Addr().String()}, "", ""); err == nil {
+	if err := a.hosting.Serve(&http.Server{Addr: taken.Addr().String()}); err == nil {
 		t.Fatal("served on a taken port")
 	}
 	services, _ := a.healthRead(admin)
@@ -244,7 +254,7 @@ func TestALostDeliveryListenerShows(t *testing.T) {
 	a.hosting = hosting.New(appURL, "")
 	a.start()
 	srv := &http.Server{Addr: addr, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})}
-	go a.hosting.Serve(srv, "", "")
+	go a.hosting.Serve(srv)
 	t.Cleanup(func() { srv.Close() })
 	eventually(t, "the publisher site answers", func() bool {
 		res, err := http.Get("http://" + addr + "/")
@@ -531,4 +541,92 @@ func TestAnOverdueScheduledJobWaits(t *testing.T) {
 		_, oldest, state := waiting()
 		return oldest < 300 && state == "ok"
 	})
+}
+
+// A renewed certificate Guildhall refuses shows on a row of its own, which says when the one in use ends, and is well again
+// once a good pair is there. Without HTTPS of its own Guildhall has no such row (healthRead).
+func TestARefusedCertificateShowsAndRecovers(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	certFile, keyFile := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	cert, key := certificate(t, until)
+	put := func(cert, key []byte) {
+		for path, b := range map[string][]byte{certFile: cert, keyFile: key} {
+			if err := os.WriteFile(path, b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	put(cert, key)
+	pair, err := certs.Open(certFile, keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newUnstartedApp(t)
+	a.cert = pair
+	a.start()
+	go pair.Watch(t.Context(), 20*time.Millisecond, slog.New(slog.DiscardHandler))
+	admin := a.adminCookie()
+	shows := func(state, says string) (row map[string]any) {
+		t.Helper()
+		eventually(t, "the certificate's row is "+state, func() bool {
+			services, _ := a.health(admin)
+			row = services["HTTPS certificate"]
+			return row["state"] == state && strings.Contains(row["detail"].(string), says)
+		})
+		return row
+	}
+	shows("ok", until.Format(time.RFC3339))
+	other, otherKey := certificate(t, until.Add(time.Hour))
+	put(other, key)
+	row := shows("degraded", until.Format(time.RFC3339))
+	if detail := row["detail"].(string); !strings.Contains(detail, "does not match") || row["recovery"] == nil || row["recovery"] == "" {
+		t.Fatalf("a key of another certificate: %v", row)
+	}
+	put(other, otherKey)
+	shows("ok", until.Add(time.Hour).Format(time.RFC3339))
+}
+
+// An expired certificate is down: browsers refuse both ports.
+func TestAnExpiredCertificateIsDown(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	certFile, keyFile := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	cert, key := certificate(t, time.Now().Add(-time.Minute))
+	for path, b := range map[string][]byte{certFile: cert, keyFile: key} {
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pair, err := certs.Open(certFile, keyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newUnstartedApp(t)
+	a.cert = pair
+	a.start()
+	services, _ := a.health(a.adminCookie())
+	if row := services["HTTPS certificate"]; row["state"] != "down" || row["value"] != "expired" {
+		t.Fatalf("an expired certificate: %v", row)
+	}
+}
+
+// certificate is a new certificate and its key, as PEM, valid until then.
+func certificate(t *testing.T, until time.Time) (cert, key []byte) {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: until.Add(-24 * time.Hour), NotAfter: until}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: b})
 }

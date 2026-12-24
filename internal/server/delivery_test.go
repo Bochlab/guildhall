@@ -173,7 +173,7 @@ func TestPublisherPlaybackIsBlockedWithoutItsSite(t *testing.T) {
 		"Guildhall's own origin": func(*testing.T) *hosting.Hosting { return hosting.New(appURL, appURL) },
 		"a listener that stopped": func(t *testing.T) *hosting.Hosting {
 			h := hosting.New(appURL, "")
-			h.Serve(&http.Server{Addr: "192.0.2.1:1"}, "", "") // no address of this machine
+			h.Serve(&http.Server{Addr: "192.0.2.1:1"}) // no address of this machine
 			return h
 		},
 	} {
