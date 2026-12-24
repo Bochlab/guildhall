@@ -35,8 +35,22 @@ One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve
 - The Linux service may use netlink (`AF_NETLINK`), as wireguard-go watches the routes; it has no other privilege. `guildhall backup` and the other commands there run by `runuser`, not `systemd-run`: SELinux keeps systemd from a file in root's home that the output goes to. So the program reads the service's settings itself, by systemd's rules (`cmd/guildhall/settings.go`): 3,000 random files gave the same as systemd 257. The wrapper opens the file as root and hands it down open, so its rights and SELinux label stay as they are. The Proxmox helper uses the same Linux installer in a dedicated container.
 - Guildhall's own memory at rest was 27 to 36 MiB one minute after a start and 19 to 32 MiB after ten, on every way to install it, with Ludus connected. A login after a quiet start added about 20 MiB, still there three minutes later; the password's hash works in 19 MiB.
 
+## Make a release
+
+CI makes the files of a release on every pull request (`scripts/test.sh package`), so a tag finds nothing new. For a version such as v0.2.0:
+
+1. In one pull request, name the version in `compose.yaml`, `charts/guildhall/Chart.yaml`, the guides and `releaseTarget` in `deploy/compose_test.go`, and write the notes, `docs/releases/v0.2.0.md`: what is new, what it needs, its known limits.
+2. Merge it and push the tag on what the merge made. `.github/workflows/release.yml` refuses a tag whose files CI did not pass, which name another version, or which has no notes. It does not matter how the pull request was merged: the check compares files, not commits.
+3. A new package on GitHub starts private. Make it public in its settings once and run the job again.
+4. Install it by each of the four guides, from the published files and without a checkout.
+5. Run the Pages workflow. It makes the site from the newest release, not from `main`.
+
+For **v0.1.0** the pull request also takes out what says there is no release: the warning and **State of the project** in `README.md`, the notice in `site/layout.html`, **Supported versions** in `SECURITY.md`, the note in `docs/api.md`, the development builds in the install guides, and `AGENTS.md`, which also says there are no migrations. The repository's description changes on GitHub.
+
+The release workflow signs where each file and the image come from with GitHub's own action (`actions/attest`), as a checksum beside a file says nothing about who made both. That is the one action beyond the checkout it uses.
+
 ## LXC updates
 
 The host selects the guest and checks the archive against the adjacent checksum list before creating or touching a container. Only the guest unpacks it. The guest checks the transferred bytes and runs the same updater that a local operator runs as `update`. The updater takes a lock, checks a private copy, backs up the database and settings, and lets the Linux installer restart and check readiness. It never chooses a release over the network. The operator supplies a trusted build and its checksum list together.
 
-A repeated healthy build skips the restart only when the program, service, installer and updater match. The saved installer digest covers the command wrapper that the installer generates. A failed upgrade leaves the backup in place for deliberate recovery. Automatically restoring a database could erase new work.
+A repeated healthy build skips the restart only when the program, service, installer and updater match. The saved installer digest covers the command wrapper that the installer generates. An update that was killed leaves its private folder, which holds the unpacked program and perhaps part of a backup; the next one deletes it. A failed upgrade leaves the backup in place for deliberate recovery. Automatically restoring a database could erase new work.

@@ -8,7 +8,7 @@ Use another Proxmox host than the Ludus server's: Ludus manages its own.
 
 You need three files of a release: `proxmox.sh`, `guildhall_linux_amd64.tar.gz`, and `checksums.txt` to check them with.
 
-**After the first public release**, fetch them from the release you trust. The checksum list checks the transfer. It must come from a trusted source too.
+**After the first public release**, fetch them from the release you trust. The checksum list checks the transfer. It must come from a trusted source too, so [check the signature](../SECURITY.md#check-what-you-downloaded) of the files.
 
 ```bash
 base=https://github.com/Bochlab/guildhall/releases/latest/download

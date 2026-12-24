@@ -22,6 +22,8 @@ mkdir -p dist
 scripts/package.sh "$version" "dist/$version"
 ```
 
+To know that a release file comes from this repository, [check its signature](../SECURITY.md#check-what-you-downloaded) too.
+
 Then, in the folder with both files on the machine that is to run Guildhall:
 
 ```bash

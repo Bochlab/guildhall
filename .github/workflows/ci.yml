@@ -100,14 +100,25 @@ jobs:
       - name: Check the packaged app on both ports with fake Ludus
         run: scripts/test.sh stack
 
+  # The files of a release and its image, made for both processors as the release workflow makes them, then installed,
+  # updated, broken and restored in guests with systemd. The runner has Podman and Helm.
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/go
+      - run: docker buildx create --use # the runner's own builds for one processor at a time
+      - run: scripts/test.sh package
+
   # The check the ruleset on main requires. It runs whatever became of the others, since a skipped check would count as
   # a pass, and passes only when all of them did.
   test:
-    needs: [go, go-postgres, web, e2e, adl, holes, package]
+    needs: [go, go-postgres, web, e2e, adl, holes, package, release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - run: test "$RESULTS" = "success success success success success success success"
+      - run: test "$RESULTS" = "success success success success success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

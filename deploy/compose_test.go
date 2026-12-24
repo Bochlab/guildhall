@@ -109,9 +109,8 @@ const (
 	otherRelease  = "v0.0.9"
 )
 
-// releasePinCheck runs the release workflow's own "The files name this version" step on this checkout, as a push of tag
-// would.
-func releasePinCheck(t *testing.T, tag string) (string, bool) {
+// releaseStep is what a step of the release workflow runs.
+func releaseStep(t *testing.T, name string) string {
 	t.Helper()
 	var wf struct {
 		Jobs map[string]struct {
@@ -122,15 +121,22 @@ func releasePinCheck(t *testing.T, tag string) (string, bool) {
 		t.Fatal(err)
 	}
 	for _, step := range wf.Jobs["release"].Steps {
-		if step.Name == "The files name this version" {
-			cmd := exec.Command("bash", "-e", "-c", step.Run)
-			cmd.Env = append(os.Environ(), "TAG="+tag)
-			out, err := cmd.CombinedOutput()
-			return string(out), err == nil
+		if step.Name == name {
+			return step.Run
 		}
 	}
-	t.Fatal("release.yml has no pin check step")
-	return "", false
+	t.Fatalf("release.yml has no step %q", name)
+	return ""
+}
+
+// releasePinCheck runs the release workflow's own "The files name this version" step on this checkout, as a push of tag
+// would.
+func releasePinCheck(t *testing.T, tag string) (string, bool) {
+	t.Helper()
+	cmd := exec.Command("bash", "-e", "-c", releaseStep(t, "The files name this version"))
+	cmd.Env = append(os.Environ(), "TAG="+tag)
+	out, err := cmd.CombinedOutput()
+	return string(out), err == nil
 }
 
 func TestTheReleasePinsNameTheReleaseTarget(t *testing.T) {
@@ -293,5 +299,46 @@ func TestComposeStartsWithoutLudus(t *testing.T) {
 		if strings.HasPrefix(name, "LUDUS_") && v != "${"+name+":-}" {
 			t.Errorf("%s: %s", name, v)
 		}
+	}
+}
+
+// The release takes a tag whose files CI passed on a pull request, however that was merged, and no other.
+func TestTheReleaseKnowsWhatCIPassed(t *testing.T) {
+	step := releaseStep(t, "CI passed on these files")
+	for name, c := range map[string]struct {
+		merge string // makes main of the pull request's branch
+		want  bool
+	}{
+		"merged":              {"git merge -q --no-ff --no-edit pr", true},
+		"squashed":            {"git merge -q --squash pr && git commit -qm squashed", true},
+		"rebased":             {"git cherry-pick main..pr >/dev/null", true},
+		"changed on its way":  {"git merge -q --no-ff --no-edit pr && echo more >>file && git commit -qam more", false},
+		"with another change": {"git commit -q --allow-empty -m x && echo other >other && git add other && git commit -qm other && git merge -q --no-ff --no-edit pr", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			sh := func(dir, script string, env ...string) (string, error) {
+				cmd := exec.Command("bash", "-euo", "pipefail", "-c", script)
+				cmd.Dir = dir
+				cmd.Env = append([]string{"PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1",
+					"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com"}, env...)
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			// gh here knows one merged pull request, and the check on its last commit alone.
+			fake := "#!/bin/bash\ncase \"$2\" in\n*/pulls) cat \"$HOME/head\" ;;\n*/$(cat \"$HOME/head\")/check-runs*) echo 1 ;;\n*) echo 0 ;;\nesac\n"
+			os.Mkdir(filepath.Join(dir, "bin"), 0o755)
+			os.WriteFile(filepath.Join(dir, "bin/gh"), []byte(fake), 0o755)
+			if out, err := sh(dir, `git init -q -b main origin && cd origin && git config uploadpack.allowAnySHA1InWant true
+				echo one >file && git add . && git commit -qm one && git switch -qc pr && echo two >file && git commit -qam two && echo three >file && git commit -qam three
+				git rev-parse HEAD >../head && git switch -q main && `+c.merge+`
+				cd .. && git clone -q --depth 2 "file://$PWD/origin" checkout`); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			out, err := sh(dir, "cd checkout && "+step, "GITHUB_REPOSITORY=example/guildhall", "TAG=v1.0.0")
+			if (err == nil) != c.want {
+				t.Errorf("taken: %v, want %v\n%s", err == nil, c.want, out)
+			}
+		})
 	}
 }

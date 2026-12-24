@@ -1,8 +1,12 @@
 name: Pages
-# Publishes the site. It runs only by hand: turn Pages on once (Settings, Pages, Source: GitHub Actions), then press
-# "Run workflow" on main, or `gh workflow run pages.yml`.
+# Publishes the site of the newest release, so that it describes what people can install, and of main until there is one.
+# It runs only by hand: turn Pages on once (Settings, Pages, Source: GitHub Actions), then press "Run workflow" on main, or
+# `gh workflow run pages.yml`.
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Another commit, branch or tag to make it from
 
 permissions:
   contents: read
@@ -15,12 +19,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select((.draft or .prerelease) | not)][0].tag_name // "main"')
+          echo "ref=${REF:-$newest}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.source.outputs.ref }}
       - uses: ./.github/actions/web
       - run: npm run site # makes it, and publishes nothing that has a dead link or fails axe
         working-directory: web
         env:
           SITE_URL: ${{ vars.SITE_URL }} # optional: the site's address, for the picture in link previews
+          SITE_REF: ${{ steps.source.outputs.ref }} # where its links to files lead
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/site
