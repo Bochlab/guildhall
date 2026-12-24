@@ -42,7 +42,8 @@ func TestEventsAndExamsLive(t *testing.T) {
 	// Publish everything first, so what Check refuses fails the run before any deploy.
 	f := upload(t, admin, content)
 	f.publish(t, admin, "design", "live-events", "E")
-	f.publish(t, admin, "design", "live-linux", "E")
+	examDesign := f.publish(t, admin, "design", "live-linux", "E")
+	do(t, admin, "POST", fmt.Sprintf("/api/blueprints/%d/visibility", examDesign), map[string]bool{"public": false}, nil, 204) // an Exam's always is
 	eventsCourse := f.publish(t, admin, "course", "live-events", "")
 	f.publish(t, admin, "course", "live-exam", "")
 
