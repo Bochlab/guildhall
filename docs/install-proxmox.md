@@ -15,11 +15,13 @@ base=https://github.com/Bochlab/guildhall/releases/latest/download
 for f in proxmox.sh guildhall_linux_amd64.tar.gz checksums.txt; do curl -fsSLO $base/$f; done
 ```
 
-**Or make them yourself**, until v0.1.0 is out or with a change of your own, on any machine with Docker and Helm. They land in `dist`:
+**For a development build**, use a machine with Docker and Helm. Each build needs a new output folder. Use the files from that folder together.
 
 ```bash
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-scripts/package.sh "v0.0.0-dev.$(git rev-parse --short HEAD)" dist
+version="v0.0.0-dev.g$(git rev-parse --short HEAD)"
+mkdir -p dist
+scripts/package.sh "$version" "dist/$version"
 ```
 
 Then, as root on the Proxmox host, in the folder with the three files:

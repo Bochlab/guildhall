@@ -91,6 +91,7 @@ For people on other machines, give Guildhall an address and a certificate: see [
 | [Audit and records](docs/records.md) | who did what, exports, erasing a person |
 | [Windows classes](docs/windows-checks.md) | what to look at the day before |
 | [Write content](docs/authoring.md) | Range designs and Courses, from draft to release |
+| [API reference](docs/api.md) | authentication, endpoints and examples |
 | [AI agents and CI](docs/ai-agents.md) | MCP, API keys, `guildhall check` |
 | [Troubleshooting](docs/troubleshooting.md) | symptoms, causes and fixes |
 
