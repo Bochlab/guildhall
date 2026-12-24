@@ -42,6 +42,7 @@ scripts/test.sh go ./internal/server -run TestALearnerReadsNoDeployLog   # on SQ
 scripts/test.sh go-postgres ./internal/server                            # the same on Postgres
 scripts/test.sh web theme.test                                           # the UI's unit tests
 scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"                    # browser flows, against a fake Ludus
+scripts/test.sh stack                                                    # packaged app with fake Ludus, no credentials
 scripts/test.sh full                                                     # everything, the ADL conformance suites too
 ```
 

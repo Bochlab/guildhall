@@ -1,8 +1,10 @@
 package live_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -16,9 +18,8 @@ import (
 )
 
 // The whole stack of this checkout comes up healthy by itself, against the fake Ludus, and serves the app and the
-// publisher site. It takes ports 8080 and 8444 and builds the images, so it runs only when asked:
-//
-//	GUILDHALL_STACK=1 scripts/test.sh run go test -count=1 -v -run TestTheStackComesUp ./internal/live
+// publisher site. It builds the image, so it runs only when asked, with scripts/test.sh stack. Runs beside each other share
+// no project, port, network or image tag, and none reads the settings of this workstation.
 func TestTheStackComesUp(t *testing.T) {
 	if os.Getenv("GUILDHALL_STACK") != "1" {
 		t.Skip("set GUILDHALL_STACK=1 to bring the Compose stack up")
@@ -30,8 +31,6 @@ func TestTheStackComesUp(t *testing.T) {
 	}
 	server := fakeludus.New(t)
 	fake, _ := url.Parse(server.URL)
-	t.Setenv("LUDUS_TLS_FINGERPRINT", server.Fingerprint())
-	t.Setenv("LUDUS_CA_FILE", "")
 	l, err := net.Listen("tcp", net.JoinHostPort(strings.TrimSpace(string(host)), "0"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,13 +54,13 @@ func TestTheStackComesUp(t *testing.T) {
 			}()
 		}
 	}()
-	t.Setenv("LUDUS_URL", "https://"+l.Addr().String())
-	t.Setenv("LUDUS_API_KEY", fakeludus.Key)
+	s := fakeStack(testRun(t), "LUDUS_URL=https://"+l.Addr().String(), "LUDUS_API_KEY="+fakeludus.Key, "LUDUS_TLS_FINGERPRINT="+server.Fingerprint())
 
-	t.Cleanup(func() { compose(t, "down", "-v") })
-	compose(t, "up", "-d", "--wait", "--wait-timeout", "300")
-	for addr, want := range map[string]int{base + "/api/ready": 200, "http://localhost:8444/": 404} {
-		res, err := http.Get(addr)
+	t.Cleanup(func() { s.compose(t, "down", "-v") })
+	s.compose(t, "up", "-d", "--wait", "--wait-timeout", "300")
+	client := s.client(t)
+	for addr, want := range map[string]int{base + "/api/ready": 200, site + "/": 404} {
+		res, err := client.Get(addr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +69,7 @@ func TestTheStackComesUp(t *testing.T) {
 			t.Errorf("%s answers %d, want %d", addr, res.StatusCode, want)
 		}
 	}
-	out, err := exec.Command("docker", "compose", "-p", project, "ps", "-a", "--format", "{{.Service}} {{.State}} {{.Health}}").Output()
+	out, err := s.command("", "ps", "-a", "--format", "{{.Service}} {{.State}} {{.Health}}").Output()
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if err != nil || len(lines) != 1 {
 		t.Fatalf("want Guildhall alone: %v\n%s", err, out)
@@ -80,11 +79,11 @@ func TestTheStackComesUp(t *testing.T) {
 			t.Errorf("not running: %s", line)
 		}
 	}
-	ids, _ := exec.Command("docker", "compose", "-p", project, "ps", "-q").Output()
+	ids, _ := s.command("", "ps", "-q").Output()
 	stats, _ := exec.Command("docker", append([]string{"stats", "--no-stream", "--format", "{{.Name}} {{.MemUsage}}"}, strings.Fields(string(ids))...)...).CombinedOutput()
-	images, _ := exec.Command("docker", "compose", "-p", project, "images").CombinedOutput()
+	images, _ := s.command("", "images").CombinedOutput()
 	t.Logf("%s\n%s\n%s", out, stats, images)
-	cookie := login(t)
+	cookie := s.login(t, client)
 	// The record store needs none but these services: a reader made on Settings reads, on Guildhall's port alone, and the
 	// copy to another LRS can be turned on.
 	ask := func(method, url, body string, headers ...string) (int, []byte) {
@@ -92,7 +91,7 @@ func TestTheStackComesUp(t *testing.T) {
 		for i := 0; i+1 < len(headers); i += 2 {
 			req.Header.Set(headers[i], headers[i+1])
 		}
-		res, err := http.DefaultClient.Do(req)
+		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +105,7 @@ func TestTheStackComesUp(t *testing.T) {
 		t.Fatalf("a reader: %d", status)
 	}
 	auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(made.Key+":"+made.Secret))
-	for url, want := range map[string]int{base: 200, "http://localhost:8444": 404} {
+	for url, want := range map[string]int{base: 200, site: 404} {
 		if status, b := ask("GET", url+"/xapi/statements", "", "Authorization", auth, "X-Experience-API-Version", "1.0.3"); status != want {
 			t.Errorf("a reader at %s: %d %s", url, status, b)
 		}
@@ -114,4 +113,24 @@ func TestTheStackComesUp(t *testing.T) {
 	if status, b := ask("POST", base+"/api/settings/records/copy", `{"enabled":true,"url":"https://lrs.example.com/xapi","key":"k","secret":"s"}`, "Cookie", cookie, "Content-Type", "application/json"); status != 204 {
 		t.Errorf("the copy: %d %s", status, b)
 	}
+}
+
+// client takes the addresses Guildhall knows to the ports Docker chose for this stack, and dials nothing else. The Host
+// header stays, by which the publisher site knows its own requests.
+func (s stack) client(t *testing.T) *http.Client {
+	at := map[string]string{}
+	for _, port := range []string{"8080", "8444"} {
+		out, err := s.command("", "port", "guildhall", port).Output()
+		addr := strings.TrimSpace(string(out))
+		if host, _, bad := net.SplitHostPort(addr); err != nil || bad != nil || host != "127.0.0.1" {
+			t.Fatalf("port %s is published at %q: %v", port, addr, err)
+		}
+		at["localhost:"+port] = addr
+	}
+	return &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if at[addr] == "" {
+			return nil, fmt.Errorf("%s is not of this stack", addr)
+		}
+		return new(net.Dialer).DialContext(ctx, network, at[addr])
+	}}}
 }

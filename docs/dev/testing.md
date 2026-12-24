@@ -37,6 +37,12 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
 
+## Check the packaged app
+
+Run `scripts/test.sh stack` from a checkout on Linux with Docker and Compose. This builds the checkout, starts the packaged app with SQLite and fake Ludus, checks both ports and the record store, and removes what it started. CI does this in the package job, before a release is tagged. No live account or fixed host ports are needed. Separate runs can overlap. Each has its own project, image, temporary data and loopback ports.
+
+For browser work, use `scripts/test.sh e2e` with the file you changed. Use a separate checkout per concurrent edit so that builds do not overwrite one another's UI. Keep live credentials out of ordinary development. Use the read-only check below when the question is about the actual server.
+
 ## Check a live test environment
 
 The normal tests use the fake Ludus. Before the live suite in `internal/live` starts a Range on a real one, this check says whether it can. It only reads: that the certificate is the trusted one, that Ludus is new enough, that the key is an admin's, and that the templates the live tests deploy are built.

@@ -5,6 +5,7 @@
 #                                argument, the second of three parts of them all
 #   go-postgres [arguments]      same, on Postgres in memory; --shard runs only the server, which uses it
 #   e2e [playwright arguments]   browser flows; --shard=2/3 here too
+#   stack                        build and check this checkout in an isolated Compose project with fake Ludus
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
 #   full                         all six
@@ -220,6 +221,12 @@ e2e)
   web_deps
   npm --prefix web exec -- playwright install chromium
   suite npm --prefix web run e2e -- "$@"
+  ;;
+stack)
+  [ "$#" -eq 0 ] || { echo "stack takes no arguments" >&2; exit 2; }
+  # Never inherit a live connection or select a caller's database or Compose project.
+  unset "${!LUDUS_@}" "${!GUILDHALL_@}" "${!OIDC_@}" "${!COMPOSE_@}" DATABASE_URL POSTGRES_PASSWORD
+  GUILDHALL_STACK=1 suite go test -count=1 -v -run '^TestTheStackComesUp$' ./internal/live
   ;;
 full)
   rc=0

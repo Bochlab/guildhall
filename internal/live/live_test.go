@@ -12,8 +12,10 @@ package live_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -40,7 +42,49 @@ import (
 	"github.com/Bochlab/guildhall/internal/ludus"
 )
 
-const project = "guildhall-live"
+// stack is one Compose project of this checkout.
+type stack struct {
+	project, dir string   // dir holds its compose.yaml
+	env          []string // of its docker commands
+	fake         bool     // for the fake Ludus: nothing of this workstation's, and host ports that Docker chooses
+}
+
+// liveStack is the one for a real Ludus, with the caller's settings and env on top. Its name and ports are fixed: only one
+// Guildhall may use that Ludus.
+func liveStack(env ...string) stack {
+	return stack{project: "guildhall-live", dir: "../..", env: slices.Concat(os.Environ(), stackEnv(), env)}
+}
+
+// fakeStack is the one of a run against the fake Ludus. It has settings and what Docker's own client needs, and no more.
+func fakeStack(run string, settings ...string) stack {
+	env := slices.DeleteFunc(os.Environ(), func(v string) bool {
+		name, _, _ := strings.Cut(v, "=")
+		return !strings.HasPrefix(name, "DOCKER_") && !slices.Contains([]string{"PATH", "HOME", "TMPDIR", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK"}, name)
+	})
+	return stack{project: "guildhall-" + runName(run), dir: "../..", env: append(env, settings...), fake: true}
+}
+
+// runName is the run's name for a Compose project and an image tag. A project takes lower case only, and two runs may
+// differ in case alone, so it is a hash.
+func runName(run string) string {
+	sum := sha256.Sum256([]byte(run))
+	return "test-" + hex.EncodeToString(sum[:8])
+}
+
+// command is docker compose on the stack. An empty file is the checkout's own.
+func (s stack) command(file string, args ...string) *exec.Cmd {
+	all := []string{"compose", "-p", s.project}
+	if s.fake { // naming both files keeps .env and an override file out
+		all = append(all, "--env-file", os.DevNull)
+		file = cmp.Or(file, "compose.yaml")
+	}
+	if file != "" {
+		all = append(all, "-f", file)
+	}
+	cmd := exec.Command("docker", append(all, args...)...)
+	cmd.Dir, cmd.Env = s.dir, s.env
+	return cmd
+}
 
 // client uses the same trust settings as the read-only check.
 func client(t *testing.T) *ludus.Client {
@@ -99,18 +143,29 @@ func call(lc *ludus.Client, method, path string, in, out any) error {
 func stackEnv() []string { return []string{"GUILDHALL_URL=" + base} }
 
 // login sets up the first Admin from the setup token in Guildhall's setup file and returns its session cookie.
-func login(t *testing.T) string {
-	out, _ := exec.Command("docker", "compose", "-p", project, "exec", "-T", "guildhall", "/guildhall", "setup-token").Output()
-	return signUp(t, strings.TrimSpace(string(out)))
+func login(t *testing.T) string { return liveStack().login(t, http.DefaultClient) }
+
+func (s stack) login(t *testing.T, c *http.Client) string {
+	out, err := s.command("", "exec", "-T", "guildhall", "/guildhall", "setup-token").Output()
+	if err != nil {
+		t.Fatalf("setup-token: %v", err)
+	}
+	return signUpWith(t, c, strings.TrimSpace(string(out)))
 }
 
-func signUp(t *testing.T, token string) string {
+func signUp(t *testing.T, token string) string { return signUpWith(t, http.DefaultClient, token) }
+
+func signUpWith(t *testing.T, c *http.Client, token string) string {
 	creds := map[string]string{"token": token, "email": "live@guildhall.test", "password": "live-" + rand.Text()}
 	for _, path := range []string{"/api/setup", "/api/login"} {
 		b, _ := json.Marshal(creds)
-		res, err := http.Post(base+path, "application/json", bytes.NewReader(b))
-		if err != nil || res.StatusCode/100 != 2 {
-			t.Fatalf("%s: %v %v", path, err, res)
+		res, err := c.Post(base+path, "application/json", bytes.NewReader(b))
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		res.Body.Close()
+		if res.StatusCode/100 != 2 {
+			t.Fatalf("%s answers %d", path, res.StatusCode)
 		}
 		for _, c := range res.Cookies() {
 			if c.Name == "__Host-Http-guildhall_session" {
@@ -122,25 +177,29 @@ func signUp(t *testing.T, token string) string {
 	return ""
 }
 
-const base = "http://localhost:8080"
+// Guildhall's address and its publisher site's, as Guildhall itself knows them.
+const (
+	base = "http://localhost:8080"
+	site = "http://localhost:8444"
+)
 
 func compose(t *testing.T, args ...string) { composeEnv(t, nil, args...) }
 
 // composeEnv runs docker compose on the live stack, with env added to its settings.
-func composeEnv(t *testing.T, env []string, args ...string) {
-	cmd := exec.Command("docker", append([]string{"compose", "-p", project, "-f", "-"}, args...)...)
-	cmd.Dir = "../.."
-	cmd.Stdin = bytes.NewReader(disposable(t, testRun(t), built(t), slices.Concat(os.Environ(), stackEnv(), env)))
+func composeEnv(t *testing.T, env []string, args ...string) { liveStack(env...).compose(t, args...) }
+
+func (s stack) compose(t *testing.T, args ...string) {
+	cmd := s.command("-", args...)
+	cmd.Stdin = bytes.NewReader(s.disposable(t, testRun(t), built(t)))
 	if out, err := cmd.CombinedOutput(); err != nil {
-		logs, _ := exec.Command("docker", "compose", "-p", project, "logs", "--tail", "50").CombinedOutput()
+		logs, _ := s.command("", "logs", "--tail", "50").CombinedOutput()
 		t.Fatalf("docker compose %v: %v\n%s\n%s", args, err, out, logs)
 	}
 }
 
 var image string // of this checkout, once built
 
-// built is the ID of this checkout's image. It gets its one fixed tag afterwards: a build with -t deletes the image that
-// another worktree's run has under it.
+// built is the ID of this checkout's image. Its tag is the run's own, so no run takes the image of another.
 func built(t *testing.T) string {
 	if image == "" {
 		cmd := exec.Command("docker", "build", "-q", "--label", "guildhall.test="+testRun(t), ".")
@@ -152,7 +211,7 @@ func built(t *testing.T) string {
 			t.Fatalf("docker build: %v\n%s", err, errs.String())
 		}
 		image = strings.TrimSpace(string(out))
-		if out, err := exec.Command("docker", "tag", image, "guildhall:test").CombinedOutput(); err != nil {
+		if out, err := exec.Command("docker", "tag", image, "guildhall:"+runName(testRun(t))).CombinedOutput(); err != nil {
 			t.Fatalf("docker tag: %v\n%s", err, out)
 		}
 	}
@@ -170,11 +229,10 @@ func testRun(t *testing.T) string {
 
 // disposable renders the checkout's compose.yaml with every service and network labelled for run, image as Guildhall's, and
 // no named volume: one that a single service mounts becomes a tmpfs, a shared one a fresh folder in /dev/shm.
-func disposable(t *testing.T, run, image string, env []string) []byte {
+// The fake's has no folder of this workstation's either, and leaves the host ports to Docker.
+func (s stack) disposable(t *testing.T, run, image string) []byte {
 	t.Helper()
-	cmd := exec.Command("docker", "compose", "-p", project, "config", "--format", "json")
-	cmd.Dir, cmd.Env = "../..", env
-	b, err := cmd.Output()
+	b, err := s.command("", "config", "--format", "json").Output()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -188,6 +246,13 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 	}
 	label := map[string]any{"guildhall.test": run}
 	services, _ := stack["services"].(map[string]any)
+	if s.fake {
+		for _, v := range services {
+			v := v.(map[string]any)
+			vs, _ := v["volumes"].([]any)
+			v["volumes"] = slices.DeleteFunc(vs, func(m any) bool { return m.(map[string]any)["type"] == "bind" })
+		}
+	}
 	users := map[any]int{}
 	mounts := func(f func(m map[string]any)) {
 		for _, s := range services {
@@ -220,12 +285,16 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 		m["type"], m["source"] = "bind", dir
 	})
 	delete(stack, "volumes")
-	for name, s := range services {
-		s := s.(map[string]any)
+	for name, v := range services {
+		fake, s := s.fake, v.(map[string]any)
 		s["labels"] = label
 		ports, _ := s["ports"].([]any)
 		for _, p := range ports {
-			p.(map[string]any)["host_ip"] = "127.0.0.1" // a server for tests is not for the LAN, where another may hold the port
+			p := p.(map[string]any)
+			p["host_ip"] = "127.0.0.1" // a server for tests is not for the LAN, where another may hold the port
+			if fake {
+				delete(p, "published")
+			}
 		}
 		if name == "guildhall" {
 			s["image"], s["pull_policy"] = image, "never"
@@ -236,6 +305,11 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 			}
 			// A CA path on the workstation is not a path in the container.
 			settings := s["environment"].(map[string]any)
+			if fake { // Compose adds the proxies of Docker's own config file, unless the service has the names
+				for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY"} {
+					settings[name], settings[strings.ToLower(name)] = "", ""
+				}
+			}
 			if ca, _ := settings["LUDUS_CA_FILE"].(string); ca != "" {
 				if !filepath.IsAbs(ca) {
 					t.Fatal("LUDUS_CA_FILE must be an absolute path")

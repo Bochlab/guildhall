@@ -96,6 +96,9 @@ jobs:
         env:
           COMPOSE_PROFILES: postgres
           POSTGRES_PASSWORD: x
+      - uses: ./.github/actions/go
+      - name: Check the packaged app on both ports with fake Ludus
+        run: scripts/test.sh stack
 
   # The check the ruleset on main requires. It runs whatever became of the others, since a skipped check would count as
   # a pass, and passes only when all of them did.
