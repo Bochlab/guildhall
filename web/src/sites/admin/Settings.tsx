@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Save } from "lucide-react"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { api } from "@/api/client"
-import type { OutsideRange, Range, Settings as Limits, Status } from "@/api/types"
+import type { OutsideRange, RangesPage, Settings as Limits, Status } from "@/api/types"
 import { Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { useLive } from "@/shared/live"
@@ -134,12 +134,11 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
 function RightNow({ limits }: { limits: Limits }) {
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") })
   const usage = status.data?.usage
-  const list = useLive<Range[]>(["ranges"], "/api/ranges")
+  const list = useLive<RangesPage>(["ranges", "count"], "/api/ranges/page?limit=0")
   const tracked = !!limits.trackOutsideRanges
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
-  const ranges = list.data ?? []
-  const count = (...s: string[]) => ranges.filter((r) => s.includes(r.state)).length
-  const ends = ranges.map((r) => r.endsAt).filter((e): e is string => !!e).sort()[0]
+  const count = (state: string) => list.data?.ranges.counts[state] ?? 0
+  const ends = list.data?.nextEnd
   const pct = usage?.serverBudgetGB ? Math.min(100, (100 * usage.ramUsedGB) / usage.serverBudgetGB) : 0
   return (
     <section className="panel" aria-labelledby="now-title">
@@ -162,8 +161,8 @@ function RightNow({ limits }: { limits: Limits }) {
         </>
       )}
       {list.data && <dl className="mt-2 grid grid-cols-[1fr_auto] text-small [&>dd]:border-b [&>dd]:border-line [&>dd]:py-1.5 [&>dd]:text-right [&>dt]:border-b [&>dt]:border-line [&>dt]:py-1.5 [&>dt]:text-muted">
-        <dt>Ranges in Guildhall</dt><dd>{ranges.length}</dd>
-        <dt>Deploying</dt><dd>{count("launching", "deploying")}{limits.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
+        <dt>Ranges in Guildhall</dt><dd>{list.data.ranges.total}</dd>
+        <dt>Deploying</dt><dd>{count("launching") + count("deploying")}{limits.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
         <dt>In the Launch Queue</dt><dd>{count("queued")}</dd>
         <dt>Failed</dt><dd className={count("failed") ? "text-danger" : ""}>{count("failed")}</dd>
         <dt>Made outside Guildhall</dt>

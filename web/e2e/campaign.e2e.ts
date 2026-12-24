@@ -105,8 +105,8 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
 
   // Staff's roster shows each member as their Home does. Two more people named learner, one with a long
   // email and a Course with a new version, as the server would list them; the learner's own row is the server's.
-  const campaignID = ((await (await page.request.get("/api/assignments")).json()) as { id: number; kind: string; title: string }[])
-    .find((a) => a.kind === "campaign" && a.title === "Shared folders")!.id
+  const campaignID = ((await (await page.request.get("/api/assignments/page")).json()) as { items: { assignment: { id: number; kind: string; title: string } }[] })
+    .items.map((x) => x.assignment).find((a) => a.kind === "campaign" && a.title === "Shared folders")!.id
   const longEmail = `learner@${"night-shift-".repeat(5)}training.example.com`
   type Row = { id: number; email: string; direct: boolean; campaign: { stepsDone: number; waiting?: string; steps: { status?: string; locked: boolean }[] } }
   await page.route(`**/api/assignments/${campaignID}`, async (r) => {

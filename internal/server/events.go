@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/identity"
@@ -36,8 +37,8 @@ func WithStreamIdle(d time.Duration) Option { return func(s *Server) { s.streamI
 // watched are the answers a page may follow with GET /api/events. They read the database only, never Ludus, and write
 // nothing.
 var watched = []string{
-	"GET /api/home", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people", "GET /api/assignments",
-	"GET /api/teach", "GET /api/assignments/{id}", "GET /api/classes/{id}/progress", "GET /api/outside-ranges", "GET /api/settings/records",
+	"GET /api/home", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people/page", "GET /api/people/{id}",
+	"GET /api/assignments/page", "GET /api/ranges/page", "GET /api/courses/page", "GET /api/blueprints/page", "GET /api/teach", "GET /api/assignments/{id}", "GET /api/classes/{id}/progress", "GET /api/outside-ranges", "GET /api/settings/records",
 	"GET /api/learn/courses/{slug}", "GET /api/reviews/{id}/{person}", "GET /api/forge/projects/{id}/progress",
 }
 
@@ -50,13 +51,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, p identity.Perso
 	asks := map[string]*http.Request{}
 	for _, path := range paths {
 		u, err := url.ParseRequestURI(path)
-		if err != nil || u.Host != "" || u.RawQuery != "" {
+		if err != nil || u.Host != "" {
 			fail(w, http.StatusBadRequest, "this cannot be followed")
 			return
 		}
 		ask := r.Clone(r.Context())
 		ask.URL, ask.RequestURI = u, path
-		if _, pattern := s.mux.Handler(ask); !slices.Contains(watched, pattern) {
+		// A query says which page of a list. Nothing else that is watched has one.
+		if _, pattern := s.mux.Handler(ask); !slices.Contains(watched, pattern) || u.RawQuery != "" && !strings.HasSuffix(pattern, "/page") {
 			fail(w, http.StatusBadRequest, "this cannot be followed")
 			return
 		}

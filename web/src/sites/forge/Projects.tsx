@@ -89,7 +89,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
           </div>
           {found.length === 0 && <EmptyState small title="No projects match this filter" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
           <ProjectRows label={title} of={found.slice(0, max)} repo={(p) => repo.get(p.sourceId)?.url} />
-          <ShowMore shown={max} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
+          <ShowMore shown={Math.min(max, found.length)} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
         </section>
       )}
       {kind === "course" && d && d.sources.length > 0 && (

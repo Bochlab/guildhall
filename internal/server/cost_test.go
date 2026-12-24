@@ -107,6 +107,7 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 	id := a.testDeploy(admin, a.publishedDesign(admin, "kali-desktop")["id"])
 	fill := map[string]string{
 		"GET /api/ranges/{id}":                  fmt.Sprint(id),
+		"GET /api/people/{id}":                  "1",
 		"GET /api/assignments/{id}":             fmt.Sprint(a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "flags", "classIds": []any{class}}))["id"]),
 		"GET /api/classes/{id}/progress":        fmt.Sprint(class),
 		"GET /api/learn/courses/{slug}":         "flags",

@@ -229,7 +229,6 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 	if !s.catalogErr(w, err) {
 		return
 	}
-	// An Admin's list holds everyone's Ranges; the Course shows only their own.
 	list, err := s.ranges.List(r.Context(), p)
 	if err != nil {
 		s.internal(w, err)
@@ -253,7 +252,7 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 			continue // only a Range Unit has a Range and Attempts
 		}
 		for _, rg := range list {
-			if rg.Owner == p.Email && rg.Course == slug && rg.Unit == u.Key {
+			if rg.Course == slug && rg.Unit == u.Key {
 				c.Units[i].Range = &rg
 			}
 		}

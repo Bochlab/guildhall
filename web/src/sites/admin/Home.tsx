@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Range, ServiceHealth, Status } from "@/api/types"
+import type { RangesPage, ServiceHealth, Status } from "@/api/types"
 import { CheckRow, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { local, minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
@@ -13,7 +13,7 @@ export function Home() {
   const h = health.data
   const wrong = h ? [...h.services, ...h.work].filter((x) => x.state !== "ok") : []
   const u = status?.usage
-  const ranges = useLive<Range[]>(["ranges"], "/api/ranges").data // everyone's, to an Admin; the frame reads it anyway
+  const ranges = useLive<RangesPage>(["ranges", "count"], "/api/ranges/page?limit=0").data?.ranges
   return (
     <>
       <PageHeader title="Admin" line="Whether Guildhall works, and the room it has left." />
@@ -38,7 +38,7 @@ export function Home() {
           <ul className="chk">
             <li><span>Ludus</span><span className="v">{status?.ludusVersion.split("+")[0] || (status ? (status.ludusProblem ? "not connected" : "does not answer") : "-")}</span></li>
             <li><span>RAM in use</span><span className="v">{u ? (u.serverBudgetGB ? `${u.ramUsedGB} of ${u.serverBudgetGB} GB` : `${u.ramUsedGB} GB, no Server Budget`) : "-"}</span></li>
-            <li><Link to="/admin/ludus/ranges" className="font-semibold text-accent hover:underline">Everyone's Ranges</Link><span className="v">{ranges?.length ?? "-"}</span></li>
+            <li><Link to="/admin/ludus/ranges" className="font-semibold text-accent hover:underline">Everyone's Ranges</Link><span className="v">{ranges?.total ?? "-"}</span></li>
           </ul>
           <Link to="/admin/settings" className="mt-2 inline-block text-small font-semibold text-accent hover:underline">Change the limits</Link>
         </section>

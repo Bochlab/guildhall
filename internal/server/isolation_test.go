@@ -121,7 +121,7 @@ func TestATraineeSeesAndTouchesOnlyWhatIsTheirs(t *testing.T) {
 	}
 
 	// Staff views, which hold every expected answer and command and other people's progress, are refused.
-	for _, path := range []string{"/api/courses", "/api/dependencies", "/api/people", "/api/assignments", "/api/classes", fmt.Sprintf("/api/courses/%v/files", priv),
+	for _, path := range []string{"/api/courses", "/api/dependencies", "/api/people", "/api/people/page", "/api/courses/page", "/api/blueprints/page", "/api/ranges/page", "/api/assignments/page", "/api/classes", fmt.Sprintf("/api/courses/%v/files", priv),
 		fmt.Sprintf("/api/courses/%v/trainees", priv), fmt.Sprintf("/api/courses/%v/trainees/%v", priv, a.personID(admin, "other@example.com")),
 		fmt.Sprintf("/api/classes/%v/progress", a.newClass(admin, "SOC").body["id"])} {
 		if status, _, _ := a.raw("GET", path, trainee); status != 403 {

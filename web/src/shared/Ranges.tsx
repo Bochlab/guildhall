@@ -18,14 +18,15 @@ export function LudusAway({ status }: { status?: Status }) {
   )
 }
 
-/** Ranges to pick from, then the picked one with every way into it. A list of one is only that one. everyone: with whose each is. */
-export function RangeList({ list, label, at, onPick, everyone, stale }: {
-  list: Range[]; label: string; at: string | null; onPick: (r: Range) => void; everyone?: boolean; stale?: ReactNode
+/** Ranges to pick from, then the picked one with every way into it. A list of one is only that one. everyone: with whose each is.
+ * far: the picked one, when the list is only the beginning of a longer one. */
+export function RangeList({ list, label, at, far, onPick, everyone, stale }: {
+  list: Range[]; label: string; at: string | null; far?: Range; onPick: (r: Range) => void; everyone?: boolean; stale?: ReactNode
 }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data
   const rankOf = useRankOf()
-  const picked = list.find((r) => String(r.id) === at) ?? list[0]
+  const picked = list.find((r) => String(r.id) === at) ?? far ?? list[0]
   return (
     <>
       <LudusAway status={status} />

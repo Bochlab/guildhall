@@ -59,7 +59,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   // What moved here, such as an Exam signed off, may have earned XP.
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
-  const mine = (ranges.data ?? []).filter((r) => r.owner === me.email)
+  const mine = ranges.data ?? []
   const { assigned, today } = home
   // An Exam that waits for review, or is signed off, is not work left to do.
   const finished = (a: MyAssignment) => a.status === "passed" || ["review", "passed", "failed"].includes(a.examState ?? "")

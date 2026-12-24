@@ -164,4 +164,4 @@ func TestLoad(t *testing.T) {
 }
 
 // loadLists are the two long lists that staff keep open.
-var loadLists = []string{"/api/people", "/api/assignments"}
+var loadLists = []string{"/api/people/page", "/api/assignments/page"}

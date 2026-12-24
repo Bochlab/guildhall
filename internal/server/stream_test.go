@@ -70,7 +70,7 @@ func TestAStreamTellsOfAChangeToWhoMayReadIt(t *testing.T) {
 	}
 
 	// Only what is on the list can be followed, and what a person may not read is refused once, and kept once.
-	for _, q := range []string{"", "?on=/api/settings", "?on=/api/status", "?on=/api/events", "?on=/api/ranges/1/log", "?on=//evil.example/api/ranges", "?on=/api/ranges?x=1", "?on=" + strings.Repeat("/api/ranges&on=", 3)} {
+	for _, q := range []string{"", "?on=/api/settings", "?on=/api/status", "?on=/api/events", "?on=/api/ranges/1/log", "?on=//evil.example/api/ranges", "?on=/api/ranges?x=1", "?on=/api/people?search=a", "?on=" + strings.Repeat("/api/ranges&on=", 3)} {
 		if r := a.do("GET", "/api/events"+q, nil, "Cookie", bob); r.status != 400 {
 			t.Fatalf("following %q: %d", q, r.status)
 		}
@@ -188,7 +188,7 @@ func TestAQuietStreamStaysOpenOverHTTP2(t *testing.T) {
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/api/events?on=/api/people", nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/api/events?on=/api/people/page", nil)
 	req.Header.Set("Cookie", cookie)
 	res, err := srv.Client().Do(req)
 	if err != nil {

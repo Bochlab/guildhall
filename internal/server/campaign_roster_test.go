@@ -76,7 +76,7 @@ func TestCampaignRosterWhileTheCampaignIsRemoved(t *testing.T) {
 func (a *app) rosterOf(admin string, id float64) map[string]map[string]any {
 	a.t.Helper()
 	out := map[string]map[string]any{}
-	for email, p := range onIt(a.assignments(admin)[id]) {
+	for email, p := range onIt(a.page(admin, fmt.Sprintf("/api/assignments/%v", id))) {
 		c, _ := p["campaign"].(map[string]any)
 		if c == nil {
 			a.t.Fatalf("%s on the roster has no Campaign progress: %v", email, p)
@@ -219,7 +219,7 @@ func TestTheRosterAndClassGridShowEachMembersCampaignAsHomeShowsIt(t *testing.T)
 	}
 
 	// A Trainee lists no peers.
-	for _, path := range []string{"/api/assignments", fmt.Sprintf("/api/classes/%v/progress", soc)} {
+	for _, path := range []string{"/api/assignments/page", fmt.Sprintf("/api/classes/%v/progress", soc)} {
 		if r := a.do("GET", path, nil, "Cookie", sam); r.status != 403 {
 			t.Fatalf("a Trainee reads %s: %d", path, r.status)
 		}

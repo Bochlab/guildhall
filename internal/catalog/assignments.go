@@ -210,7 +210,7 @@ func (c *Catalog) DeleteAssignment(ctx context.Context, id int64) (kind, slug st
 
 // Assignments lists every Assignment, newest first, with the people on it and how far each is on today.
 func (c *Catalog) Assignments(ctx context.Context, viewer db.Person, today string) ([]api.Assignment, error) {
-	return c.assignments(ctx, viewer, today, 0)
+	return c.assignments(ctx, viewer, today)
 }
 
 // Assignment is Assignment id as Assignments lists it.
@@ -290,15 +290,15 @@ func namedOn(a api.Assignment) string {
 	return cmp.Or(strings.Join(names, " and "), "nobody")
 }
 
-// assignments lists every Assignment, or the one with ID only when that is not 0.
-func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today string, only int64) ([]api.Assignment, error) {
+// assignments lists every Assignment, or those with an ID in only when it names any.
+func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today string, only ...int64) ([]api.Assignment, error) {
 	q := db.Or(ctx, c.pool)
 	rows, err := q.ListAssignments(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if only != 0 {
-		rows = slices.DeleteFunc(rows, func(a db.Assignment) bool { return a.ID != only })
+	if len(only) > 0 {
+		rows = slices.DeleteFunc(rows, func(a db.Assignment) bool { return !slices.Contains(only, a.ID) })
 	}
 	people, err := q.ListAssignmentPeople(ctx)
 	if err != nil {

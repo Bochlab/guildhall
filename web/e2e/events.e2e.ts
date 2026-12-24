@@ -51,7 +51,7 @@ test("an answer the server was too busy to give is asked for again, with no new 
   await expect(p.getByRole("heading", { level: 1, name: "People" })).toBeVisible()
   await p.waitForTimeout(1_000)
   let failed = 0
-  await p.route("**/api/people", (r) => (failed++ ? r.continue() : r.fulfill({ status: 503, json: { error: "Guildhall is busy." } })))
+  await p.route("**/api/people/page?*", (r) => (failed++ ? r.continue() : r.fulfill({ status: 503, json: { error: "Guildhall is busy." } })))
   await post("/api/invites", { list: "busy@example.com" })
   await expect(p.getByRole("alert")).toContainText("Guildhall is busy.", { timeout: 10_000 })
   await expect(p.getByText("busy@example.com").filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 })

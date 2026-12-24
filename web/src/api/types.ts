@@ -1792,7 +1792,7 @@ export interface SSOLink {
   open: boolean;
 }
 /**
- * Class is a named group of people, as the People page lists it.
+ * Class is a named group of people, as the Classes page lists it.
  */
 export interface Class {
   id: number /* int64 */;
@@ -1802,6 +1802,22 @@ export interface Class {
    */
   yours: boolean;
   members: ClassMember[];
+  /**
+   * Assigned are the Assignments that name it, newest first.
+   */
+  assigned: ClassAssignment[];
+}
+/**
+ * ClassAssignment is an Assignment that names a Class.
+ */
+export interface ClassAssignment {
+  id: number /* int64 */;
+  kind: string;
+  title: string;
+  /**
+   * Alone is true when it names nobody else, so without the Class it reaches nobody.
+   */
+  alone: boolean;
 }
 /**
  * ClassMember is one person in a Class.
@@ -1925,6 +1941,66 @@ export interface PasswordRequest {
   password: string;
 }
 /**
+ * Page is the beginning of a long list, of what a search and a filter find in it.
+ */
+export interface Page<T extends any> {
+  items: T[];
+  /**
+   * Total is how many there are, whatever is searched for, and Found how many the search and the filter find.
+   */
+  total: number /* int */;
+  found: number /* int */;
+  /**
+   * Counts are how many of Total each filter of the list takes.
+   */
+  counts: { [key: string]: number /* int */};
+}
+/**
+ * CourseRow is a Course in the list of them, once whatever its versions.
+ */
+export interface CourseRow {
+  /**
+   * Shown is the version that matters: the published one, else the newest in review, else the newest of the rest.
+   */
+  shown: Course;
+  /**
+   * Newer is a version in review that is newer than the published one.
+   */
+  newer?: Course;
+  /**
+   * Twin is true when another Course has the same title.
+   */
+  twin: boolean;
+  /**
+   * Ranks are those its Range Units launch at, by Range design: the published version's, and none until there is one.
+   */
+  ranks: { [key: string]: string};
+}
+/**
+ * DesignRow is a Range design in the list of them, as CourseRow is a Course.
+ */
+export interface DesignRow {
+  shown: Blueprint;
+  newer?: Blueprint;
+  /**
+   * Waits is true while any version of it is in review.
+   */
+  waits: boolean;
+}
+/**
+ * RangesPage is everyone's Ranges, for an Admin.
+ */
+export interface RangesPage {
+  /**
+   * Ranges counts them by state.
+   */
+  ranges: Page<Range>;
+  /**
+   * NextEnd is when the first of them all ends; absent when none does.
+   */
+  nextEnd?: string /* RFC 3339 */;
+}
+/**
  * Assignment is a Course or Blueprint for people and Classes, or a Campaign for one Class.
  */
 export interface Assignment {
@@ -1995,6 +2071,26 @@ export interface Assignment {
    * CTF): each still counts as required, so nobody finishes it until one is approved.
    */
   gaps?: string[];
+}
+/**
+ * AssignmentRow is an Assignment in the list of them: how far its people are in numbers.
+ */
+export interface AssignmentRow {
+  /**
+   * Assignment is without its People, whom only its own page lists.
+   */
+  assignment: Assignment;
+  /**
+   * People is how many it reaches now, Done how many of them passed the Course or launched the Range design, and
+   * PastDue how many are past due.
+   */
+  people: number /* int */;
+  done: number /* int */;
+  pastDue: number /* int */;
+  /**
+   * Email is the one person's, when it reaches one.
+   */
+  email?: string;
 }
 /**
  * NewerRelease is a Course release published after the one an Assignment gives.

@@ -1,4 +1,4 @@
-import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { FRESH, tagged } from "@/api/client"
 import { Tags } from "@/lib/live"
@@ -20,7 +20,7 @@ let silent: number | undefined
 let soon: number | undefined
 const due = new Map<string, number>() // reads to come, by path
 
-const again = (path: string) => { const f = followed.get(path); if (f) void qc.invalidateQueries({ queryKey: f.key }) }
+const again = (path: string) => { const f = followed.get(path); if (f) void qc.invalidateQueries({ queryKey: f.key, exact: true }) }
 
 function follow() {
   const want = document.visibilityState === "hidden" ? "" : [...followed.keys()].sort().map((p) => `on=${encodeURIComponent(p)}`).join("&")
@@ -58,8 +58,9 @@ function follow() {
 const later = () => { clearTimeout(soon); soon = window.setTimeout(follow, 50) }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", follow)
 
-/** A GET that is read again whenever its answer changes on the server, which must list it (watched in events.go). */
-export function useLive<T>(key: QueryKey, path: string, { enabled = true } = {}) {
+/** A GET that is read again whenever its answer changes on the server, which must list it (watched in events.go).
+ * keep: while another path of it is read, what the last one answered stays. */
+export function useLive<T>(key: QueryKey, path: string, { enabled = true, keep = false } = {}) {
   const client = useQueryClient()
   const name = JSON.stringify(key)
   useEffect(() => {
@@ -72,7 +73,7 @@ export function useLive<T>(key: QueryKey, path: string, { enabled = true } = {})
     return () => { if (--f.n === 0) followed.delete(path); later() }
   }, [client, name, path, enabled])
   return useQuery({
-    queryKey: key, enabled, staleTime: () => (told ? Infinity : FRESH),
+    queryKey: key, enabled, staleTime: () => (told ? Infinity : FRESH), placeholderData: keep ? keepPreviousData : undefined,
     queryFn: () => {
       clearTimeout(due.get(path))
       return tags.read(path, () => tagged<T>(path), (after) => due.set(path, window.setTimeout(again, after, path)))

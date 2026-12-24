@@ -672,13 +672,13 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 // Changed is closed at the next write to the database.
 func (r *Ranges) Changed() <-chan struct{} { return r.pool.Changed() }
 
-// List returns p's Ranges, or every Range Guildhall created when p is an Admin.
+// List returns p's own Ranges, an Admin's too.
 func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
-	if p.IsAdmin {
-		return r.list(ctx, db.Who(0))
-	}
 	return r.list(ctx, db.Who(p.ID))
 }
+
+// Everyones lists all Ranges, for an Admin.
+func (r *Ranges) Everyones(ctx context.Context) ([]api.Range, error) { return r.list(ctx, db.Who(0)) }
 
 // list is the Ranges of who.
 func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {

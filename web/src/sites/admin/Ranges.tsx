@@ -1,19 +1,28 @@
 import { useSearchParams } from "react-router"
-import { EmptyState, PageHeader, ReadState } from "@/components/ui"
-import { Outside, RangeList } from "@/shared/Ranges"
-import type { Range } from "@/api/types"
+import type { Range, RangesPage } from "@/api/types"
+import { EmptyState, Note, PageHeader, ReadState } from "@/components/ui"
+import { ApiError } from "@/api/client"
+import { Listing, paged } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
+import { usePage } from "@/shared/page"
+import { Outside, RangeList } from "@/shared/Ranges"
 
 /** Everyone's Ranges, with what an Admin may do to them, and those made outside Guildhall. */
 export function Ranges() {
-  const list = useLive<Range[]>(["ranges"], "/api/ranges")
+  const l = usePage<Range, RangesPage>("ranges", "/api/ranges/page", { of: (a) => a.ranges })
   const [params, setParams] = useSearchParams()
+  const at = params.get("range")
+  const items = l.data?.items ?? []
+  // The Range an address names may be further down than the list shows.
+  const far = useLive<Range>(["ranges", at], `/api/ranges/${encodeURIComponent(at ?? "")}`, { enabled: at !== null && !!l.data && !items.some((r) => String(r.id) === at) })
+  const gone = far.error instanceof ApiError && far.error.status === 404
   return (
     <>
       <PageHeader title="Everyone's Ranges" line="Every Range on the Ludus server and whose it is." />
-      <ReadState query={list} what="Ranges" stale={!!list.data?.length} />
-      {list.isSuccess && list.data.length === 0 && <EmptyState small title="Nobody has a Range" />}
-      {!!list.data?.length && <RangeList stale={list.isError && <ReadState query={list} what="Ranges" />} list={list.data} label="Everyone's Ranges" everyone at={params.get("range")} onPick={(r) => setParams({ range: String(r.id) })} />}
+      {gone && <Note tone="info" role="status" className="mb-4">The Range this page was opened for is gone.</Note>}
+      <Listing what="Ranges" {...paged(l)} empty={<EmptyState small title="Nobody has a Range" />}>
+        <RangeList stale={l.list.isError && <ReadState query={l.list} what="Ranges" />} list={items} label="Everyone's Ranges" everyone at={at} far={gone ? undefined : far.data} onPick={(r) => setParams({ range: String(r.id) })} />
+      </Listing>
       <Outside all />
     </>
   )

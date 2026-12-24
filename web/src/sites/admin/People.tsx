@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { LogOut, UserPlus } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { useSearchParams } from "react-router"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { Class, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
 import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, ReadState, roleOf } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
@@ -10,10 +10,10 @@ import { minute } from "@/lib/format"
 import { retainedText } from "@/lib/retained"
 import { InviteForm, LinkToCopy } from "@/shared/InviteForm"
 import { ClassOf } from "@/shared/ClassOf"
-import { FilterLine, found } from "@/shared/Listing"
+import { Listing, paged } from "@/shared/Listing"
+import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
 import { PeopleTable, StateOf } from "@/shared/PeopleTable"
-import { useKept } from "@/shared/place"
 
 const ROLES = ["Learner", "Author", "Instructor", "Instructor and Author", "Admin"]
 
@@ -40,37 +40,35 @@ function LMSBadge({ id }: { id: number }) {
 
 export function People() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
-  const list = useLive<Person[]>(["people"], "/api/people")
+  const l = usePage<Person>("people", "/api/people/page")
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [inviting, setInviting] = useState(false)
   const [revoking, setRevoking] = useState(false)
-  const [search, setSearch] = useKept("search", "")
   // Ends every login but this Admin's own.
   const revoke = useMutation({ mutationFn: () => api<SessionsRevoked>("/api/sessions/revoke", {}), onSuccess: () => setRevoking(false) })
   const className = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
   // ?person= opens one person.
   const [params, setParams] = useSearchParams()
   const id = params.get("person")
-  const one = list.data?.find((p) => String(p.id) === id)
-  const shown = (list.data ?? []).filter((p) => found(search, [p.email, p.actor, roleOf(p), className.get(p.classId)]))
-  const reads = <>
-    <ReadState query={list} what="people" />
-    <ReadState query={classes} what="Classes" />
-  </>
+  const person = useLive<Person>(["people", id], `/api/people/${encodeURIComponent(id ?? "")}`, { enabled: id !== null })
+  const missing = person.error instanceof ApiError && person.error.status === 404
+  // Their row says enough to open the window at once.
+  const one = missing || id === null ? undefined : person.data ?? l.data?.items.find((p) => String(p.id) === id)
   return (
     <>
       <PageHeader title="People" line="Everyone on this install. New people join by invite link and start as learners.">
         {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
       </PageHeader>
       {inviting && <InviteForm onClose={() => setInviting(false)} />}
-      {!one && reads}
-      {id !== null && list.isSuccess && !list.isFetching && !one && <Note tone="warn" role="alert" className="mb-4">There is no such person here. Below is everyone there is now.</Note>}
-      {list.data && <FilterLine what="people" total={list.data.length} shown={shown.length} value={search} onChange={setSearch} />}
-      {shown.length > 0 && <PeopleTable people={shown} me={me?.email} className={(p) => className.get(p.classId) ?? (p.classId && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
+      <ReadState query={classes} what="Classes" />
+      {id !== null && !missing && !one && <ReadState query={person} what="person" />}
+      {missing && <Note tone="warn" role="alert" className="mb-4">There is no such person here. Below is everyone there is now.</Note>}
+      <Listing what="people" {...paged(l)} empty={null}>
+        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => className.get(p.classId) ?? (p.classId && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
         role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
-        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn">Windows grading held</Badge>}</span>} />}
-      {list.isSuccess && classes.isSuccess && shown.length === 0 && <p className="text-small text-muted">Nobody matches this filter.</p>}
-      {list.isSuccess && list.data.length === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
+        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn">Windows grading held</Badge>}</span>} />
+      </Listing>
+      {l.data?.total === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
       <Button variant="danger" size="sm" className="mt-8" onClick={() => { revoke.reset(); setRevoking(true) }}><LogOut aria-hidden /> Sign everyone out</Button>
       <div role="status">
         {revoke.isSuccess && <Note tone="ok" className="mt-3">Signed everyone else out: {revoke.data.ended === 1 ? "1 login" : `${revoke.data.ended} logins`} ended. Each person signs in again.</Note>}
@@ -82,7 +80,7 @@ export function People() {
           {revoke.isError && <p role="alert" className="mt-2 text-danger">{revoke.error.message}</p>}
         </ConfirmWindow>
       )}
-      {one && me && <OnePerson key={one.id} p={one} me={me} classes={classes.data} reads={reads} locked={list.isError} classLocked={!classes.isSuccess} onClose={() => setParams({}, { replace: true })} />}
+      {one && me && <OnePerson key={one.id} p={one} me={me} classes={classes.data} reads={<>{person.isError && <ReadState query={person} what="person" />}<ReadState query={classes} what="Classes" /></>} locked={person.isError} classLocked={!classes.isSuccess} onClose={() => setParams({}, { replace: true })} />}
     </>
   )
 }

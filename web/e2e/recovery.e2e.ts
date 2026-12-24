@@ -296,11 +296,11 @@ test("the publisher's holding window wears the theme, not a bare page", async ()
 test("failed lists and settings offer a Retry before showing empty states or dependent actions", async () => {
   test.setTimeout(180_000)
   for (const [path, api, what, loaded] of [
-    ["/admin/people", "people", "people", "ana@example.com"],
+    ["/admin/people", "people/page?*", "people", "ana@example.com"],
     ["/admin/people", "classes", "Classes", "ana@example.com"],
     ["/admin/settings", "settings", "settings", "Range Limit"],
     ["/admin/settings/forge", "settings", "settings", "A second person approves every release"],
-    ["/admin/ludus/ranges", "ranges", "Ranges", "Nobody has a Range"],
+    ["/admin/ludus/ranges", "ranges/page?*", "Ranges", "Nobody has a Range"],
     ["/ranges", "ranges", "Ranges", "No Ranges running"],
     ["/ranges", "designs", "Range designs", "Nothing to launch yet"],
   ]) {
@@ -313,7 +313,7 @@ test("failed lists and settings offer a Retry before showing empty states or dep
     if (api === "classes") await expect(content).toBeVisible()
     else await expect(content).toHaveCount(0)
     await checkAll(boss, path + " failed " + api)
-    await shots(boss, "retry" + path.replaceAll("/", "-") + "-" + api)
+    await shots(boss, "retry" + path.replaceAll("/", "-") + "-" + api.split("/")[0])
     await boss.unroute(route)
     await retry.press("Enter")
     await expect(retry).toHaveCount(0)
@@ -321,30 +321,26 @@ test("failed lists and settings offer a Retry before showing empty states or dep
   }
 })
 
-test("Assignment recipients and missing Courses open by keyboard and touch without leaving the list", async () => {
+test("Missing Courses open by touch without leaving the list", async () => {
   const ctx = await browser.newContext({ baseURL: app, storageState: await staff.storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })
   const p = await ctx.newPage()
-  await p.route("**/api/assignments", async (r) => {
+  await p.route("**/api/assignments/page?*", async (r) => {
     const list = await (await r.fetch()).json()
-    const a = list.find((item: { id: number }) => item.id === asg)
+    const row = list.items.find((item: { assignment: { id: number } }) => item.assignment.id === asg), a = row.assignment
     Object.assign(a, { to: "Evening Class", classes: [{ id: 5, name: "Evening Class" }], newer: { version: 2 } })
     const campaign = { ...a, id: 900, kind: "campaign", title: "Foundations", newer: undefined, gaps: ["Course 2 has no published release."] }
-    await r.fulfill({ json: [a, campaign] })
+    await r.fulfill({ json: { ...list, items: [row, { ...row, assignment: campaign }] } })
   })
   await p.goto("/teach/assignments")
   const row = p.getByRole("row").filter({ hasText: "Recovery" })
   await expect(row.getByText("Assigned v1 · Latest v2")).toBeVisible()
-  const roster = row.locator("summary")
-  await roster.press("Enter")
-  await expect(row.getByText("ana@example.com")).toBeVisible()
+  await expect(row.getByText("Evening Class · 1 person")).toBeVisible()
   const missing = p.locator("summary").filter({ hasText: "1 Course gone" })
   await missing.tap()
   await expect(p.getByText("Course 2 has no published release.")).toBeVisible()
   await expect(p).toHaveURL(/\/teach\/assignments$/)
   await checkAll(p, "expanded Assignment rows")
   await shots(p, "assignments-expanded")
-  await roster.tap()
-  await expect(row.getByText("ana@example.com")).toBeHidden()
   await missing.press("Space")
   await expect(p.getByText("Course 2 has no published release.")).toBeHidden()
   await shots(p, "assignments-closed")
@@ -360,13 +356,13 @@ test("a failed refresh keeps the person open and locks changes until Retry", asy
   await win.getByRole("button", { name: /^Link existing/ }).click()
   const input = win.getByLabel("Ludus user ID")
   await input.fill("Example")
-  await boss.route("**/api/people", (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+  await boss.route("**/api/people/*", (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
   await boss.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(win.getByRole("alert")).toContainText("could not be read again")
   await expect(input).toBeDisabled()
   await expect(win.getByLabel("Role of ana@example.com")).toBeDisabled()
   await shots(boss, "person-stale")
-  await boss.unroute("**/api/people")
+  await boss.unroute("**/api/people/*")
   await win.getByRole("button", { name: /^Retry/ }).click()
   await expect(input).toBeEnabled()
   await expect(input).toHaveValue("Example")
@@ -385,6 +381,7 @@ test("a failed refresh keeps Range details and the confirmation open without all
     await r.fulfill({ json: s })
   })
   await p.route("**/api/ranges", (r) => r.fulfill(fail ? unavailable : { json: [range] }))
+  await p.route("**/api/ranges/page?*", (r) => r.fulfill(fail ? unavailable : { json: { ranges: { items: [range], total: 1, found: 1, counts: {} } } }))
   await p.route("**/api/outside-ranges", (r) => r.fulfill(fail ? unavailable : { json: [outside] }))
   await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], interVlanDefault: "deny" } } }))
   await p.route("**/api/ranges/71/log", (r) => r.fulfill({ contentType: "text/event-stream", body: 'data: {"text":"Ready"}\n\nevent: end\ndata: {}\n\n' }))

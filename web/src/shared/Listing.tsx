@@ -1,9 +1,11 @@
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Search } from "lucide-react"
-import type { ReactNode } from "react"
-import { flushSync } from "react-dom"
+import { type ReactNode, useEffect, useRef } from "react"
+import type { Page } from "@/api/types"
 import { Button, EmptyState, Input, Loading, ReadError } from "@/components/ui"
 
+/** How many rows of a long list the server sends at first, and how many each press of Show more adds. */
+export const PAGE = 50
 const SEARCH_FROM = 3 // a search box helps only once the list outgrows a glance
 
 /** Whether a search finds one of the texts. */
@@ -12,16 +14,17 @@ export const found = (search: string, texts: (string | undefined)[]) => {
   return !q || texts.some((t) => t?.toLowerCase().includes(q))
 }
 
-/** The line over a list: how many of it show, and its search box. children: more filters, before them. after: what follows the box. */
-export function FilterLine({ what, total, shown, value, onChange, children, after }: {
-  what: string; total: number; shown: number; value: string; onChange: (s: string) => void; children?: ReactNode; after?: ReactNode
+/** The line over a list: how many of it show, and its search box. found: how many the filter finds, where fewer of them
+ * show. children: more filters, before them. after: what follows the box. */
+export function FilterLine({ what, total, shown, found = shown, value, onChange, children, after }: {
+  what: string; total: number; shown: number; found?: number; value: string; onChange: (s: string) => void; children?: ReactNode; after?: ReactNode
 }) {
   const search = total > SEARCH_FROM || value !== ""
   if (!search && !children && !after) return null
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {children}
-      {search && <span role="status" className="text-small text-muted">Showing {shown} of {total}</span>}
+      {search && <span role="status" className="text-small text-muted">Showing {shown} of {found > shown && found < total ? `${found} found` : total}</span>}
       <span className="flex-1" />
       {search && (
         <div className="relative max-w-full min-w-0">
@@ -34,34 +37,48 @@ export function FilterLine({ what, total, shown, value, onChange, children, afte
   )
 }
 
-/** Shows more of the list before it. The focus goes to the first of what came, so that nobody is left behind it. */
-export function ShowMore({ shown, total, step, onMore }: { shown: number; total: number; step: number; onMore: () => void }) {
+/** Shows more of the list before it. The focus goes to the first of what comes, so that nobody is left behind it.
+ * busy: more is on its way from the server. */
+export function ShowMore({ shown, total, step, busy, onMore }: { shown: number; total: number; step: number; busy?: boolean; onMore: () => void }) {
+  const asked = useRef<{ list: Element | null; from: number }>(undefined)
+  useEffect(() => {
+    const a = asked.current
+    if (!a || shown <= a.from) return
+    asked.current = undefined
+    a.list?.querySelectorAll("tbody tr, li")[a.from]?.querySelector<HTMLElement>("a, button")?.focus()
+  }, [shown])
   if (total <= shown) return null
   return (
-    <Button variant="normal" className="mt-3" onClick={(e) => {
-      const list = e.currentTarget.previousElementSibling
-      flushSync(onMore)
-      list?.querySelectorAll("tbody tr, li")[shown]?.querySelector("a")?.focus()
+    <Button variant="normal" className="mt-3" aria-disabled={busy} onClick={(e) => {
+      if (busy) return
+      asked.current = { list: e.currentTarget.previousElementSibling, from: shown }
+      onMore()
     }}>Show {Math.min(step, total - shown)} more</Button>
   )
 }
 
+/** What a Listing is told of a list the server sends in pages (usePage). */
+export const paged = (l: { data?: Page<unknown>; list: UseQueryResult<unknown>; search: string; setSearch: (s: string) => void; more: () => void }) => ({
+  list: l.list, total: l.data?.total ?? 0, shown: l.data?.items.length ?? 0, found: l.data?.found, search: l.search, onSearch: l.setSearch, onMore: l.more,
+})
+
 /** A list read from the server: that it is on its way or failed, its filter line, and what shows when it is empty or the filter finds nothing. */
-export function Listing({ what, list, total, shown, search, onSearch, onClear, filters, after, empty, children }: {
-  what: string; list: UseQueryResult<unknown>; total: number; shown: number; search: string; onSearch: (s: string) => void
+export function Listing({ what, list, total, shown, found, search, onSearch, onMore, onClear, filters, after, empty, children }: {
+  what: string; list: UseQueryResult<unknown>; total: number; shown: number; found?: number; search: string; onSearch: (s: string) => void; onMore?: () => void
   onClear?: () => void; filters?: ReactNode; after?: ReactNode; empty: ReactNode; children: ReactNode
 }) {
   return (
     <>
       {list.isError && <ReadError what={`The ${what}`} error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what={`the ${what}`} />}
-      {total > 0 && <FilterLine what={what} total={total} shown={shown} value={search} onChange={onSearch} after={after}>{filters}</FilterLine>}
+      {total > 0 && <FilterLine what={what} total={total} shown={shown} found={found} value={search} onChange={onSearch} after={after}>{filters}</FilterLine>}
       {list.isSuccess && total === 0 && empty}
       {total > 0 && shown === 0 && (
         <EmptyState small title={`No ${what} match this filter`}
           action={<Button variant="normal" size="sm" onClick={() => { onSearch(""); onClear?.() }}>Clear filter</Button>} />
       )}
       {shown > 0 && children}
+      {onMore && <ShowMore shown={shown} total={found ?? total} step={PAGE} busy={list.isFetching} onMore={onMore} />}
     </>
   )
 }

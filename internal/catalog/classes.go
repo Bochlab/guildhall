@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -62,17 +63,36 @@ func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error)
 	if err != nil {
 		return nil, err
 	}
+	heads, err := c.AssignmentHeads(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]api.Class, 0, len(rows))
 	for _, r := range rows {
-		co := api.Class{ID: r.ID, Name: r.Name, Yours: choosesFor(p, r), Members: []api.ClassMember{}}
+		co := api.Class{ID: r.ID, Name: r.Name, Yours: choosesFor(p, r), Members: []api.ClassMember{}, Assigned: []api.ClassAssignment{}}
 		for _, m := range ms {
 			if m.ClassID == r.ID {
 				co.Members = append(co.Members, api.ClassMember{ID: m.ID, Email: m.Email, Avatar: m.Avatar})
 			}
 		}
+		for _, a := range heads {
+			if slices.ContainsFunc(a.Classes, func(x api.AssignedClass) bool { return x.ID == r.ID }) {
+				co.Assigned = append(co.Assigned, api.ClassAssignment{ID: a.ID, Kind: a.Kind, Title: a.Title, Alone: len(a.Classes) == 1 && a.Direct == 0})
+			}
+		}
 		out = append(out, co)
 	}
 	return out, nil
+}
+
+// ClassNames is every Class's name by its ID.
+func (c *Catalog) ClassNames(ctx context.Context) (map[int64]string, error) {
+	rows, err := db.Or(ctx, c.pool).ListClasses(ctx)
+	out := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, err
 }
 
 // CreateClass makes a Class of actor's and returns its ID and the name it was given, trimmed.

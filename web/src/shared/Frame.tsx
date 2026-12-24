@@ -99,7 +99,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   const qc = useQueryClient()
   useNews(ranges.data, () => qc.invalidateQueries({ queryKey: ["status"] }))
   useNews(waiting.data, () => { for (const k of ["reviews", "forge"]) qc.invalidateQueries({ queryKey: [k], exact: true }) })
-  const ending = pathname === "/ranges" ? [] : ranges.data?.filter((r) => r.warning && r.owner === me.email) ?? []
+  const ending = pathname === "/ranges" ? [] : ranges.data?.filter((r) => r.warning) ?? []
   // The most specific of the tabs' addresses that this page is at or below.
   const tab = entry?.tabs?.filter((t) => within(t.path, pathname)).sort((a, b) => b.path.length - a.path.length)[0]
   // A page of the menu or a tab shows the tabs; one below them has the breadcrumb instead, also when what it shows is gone.

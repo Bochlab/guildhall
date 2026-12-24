@@ -3,8 +3,8 @@ import { Archive, RefreshCw, Users } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, Me, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
-import { Badge, Button, EmptyState, LABEL, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge } from "@/components/ui"
+import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, Me, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge } from "@/components/ui"
 import { Versions } from "@/components/more"
 import { plural, styleBadge } from "@/lib/course"
 import { ruleText } from "@/lib/review"
@@ -15,12 +15,12 @@ import { BringBack, ReplacedNote } from "./BringBack"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { PackageFacts, PackageOutline, SOURCE } from "./CoursePackage"
 import { ForgeLink, isAuthor } from "./ForgeLink"
-import { Cell, found, Listing, Table } from "./Listing"
+import { Cell, Listing, paged, Table } from "./Listing"
+import { usePage } from "./page"
 import { movedText, MoveWindow } from "./MoveRelease"
 import { ConfirmWindow } from "@/components/Window"
 import { useTrail } from "./trail"
 import { HistorySettings, VisibilitySwitch } from "./Visibility"
-import { useKept } from "@/shared/place"
 
 const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
 
@@ -29,24 +29,17 @@ function useCourses() {
   const list = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
   const blueprints = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const rank = (slug: string) => blueprints.data?.find((b) => b.slug === slug && b.status === "approved")?.rank
-  return { list, blueprints, rank }
+  return { list, rank }
 }
 
 /** Every Course that has a release, once, with its versions inside it. base: the address its pages are under. published: only what is or was live. */
 export function CourseList({ base, title, line, published }: { base: string; title: string; line: string; published?: boolean }) {
   const me = useMe()
-  const { list, blueprints, rank } = useCourses()
-  const [search, setSearch] = useKept("search", "")
-  const all = list.data ?? []
-  // One entry per Course: the version that matters, with the others as its history.
-  const entries = oneEach(all, (c) => c.slug).filter((e) => !published || e.shown.status !== "candidate")
-  // A pending version is part of its entry: its title, status, submitter and "new release coming" find it too.
-  const shown = entries.filter(({ shown: c, newer }) => found(search, [c.title, c.slug, c.style, LABEL[c.status], c.submittedBy, ...(newer ? [newer.title, newer.submittedBy, "new release coming"] : [])]))
-  const same = (t: string) => entries.filter((e) => e.shown.title === t).length > 1
+  const l = usePage<CourseRow>("courses", "/api/courses/page", { more: published ? "&published=1" : "" })
   return (
     <>
       <PageHeader title={title} line={line} />
-      <Listing what="Courses" list={list} total={entries.length} shown={shown.length} search={search} onSearch={setSearch}
+      <Listing what="Courses" {...paged(l)}
         empty={
           <EmptyState art="/art/empty-blueprints.png" title="No Courses yet"
             action={isAuthor(me) && <Button asChild variant="normal" size="sm"><Link to="/forge/projects">Open the Forge</Link></Button>}>
@@ -54,14 +47,14 @@ export function CourseList({ base, title, line, published }: { base: string; tit
           </EmptyState>
         }>
         <Table label="Courses" head={["Course", "Style", "Range Units", "Sent by", "Status"]}>
-                {shown.map(({ key, shown: c, newer }) => {
+                {l.data?.items.map(({ shown: c, newer, twin, ranks }) => {
                   const units = c.units.filter((u) => u.kind === "range")
-                  const unapproved = blueprints.isSuccess && units.some((u) => !rank(u.blueprint!))
+                  const unapproved = units.some((u) => !ranks[u.blueprint!])
                   return (
-                    <tr key={key} data-key={key} >
+                    <tr key={c.slug} data-key={c.slug}>
                       <td>
                         <Link to={`${base}/${encodeURIComponent(c.slug)}`} className="opens text-ui font-bold hover:text-accent">{c.title}</Link>{" "}
-                        <span className="text-small whitespace-nowrap text-muted">{same(c.title) && c.slug + " "}v{c.version}</span>
+                        <span className="text-small whitespace-nowrap text-muted">{twin && c.slug + " "}v{c.version}</span>
                         {/* Under the name, where a phone shows it. */}
                         {newer && <span className="mt-1 block"><Badge tone="warn">New release coming: v{newer.version}</Badge></span>}
                       </td>
@@ -70,11 +63,11 @@ export function CourseList({ base, title, line, published }: { base: string; tit
                         {units.length > 0 ? (
                           <details className="relative z-1 w-fit text-small">
                             <summary className="py-1 text-accent">
-                              <span className="mr-1.5 inline-flex gap-1 align-middle" aria-hidden>{units.map((u) => rank(u.blueprint!) && <RankGem key={u.key} rank={rank(u.blueprint!)!} small decorative />)}</span>
+                              <span className="mr-1.5 inline-flex gap-1 align-middle" aria-hidden>{units.map((u) => ranks[u.blueprint!] && <RankGem key={u.key} rank={ranks[u.blueprint!]} small decorative />)}</span>
                               {plural(units.length, "unit")}<span className="sr-only"> in {c.title}</span>
                             </summary>
                             <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">
-                              {units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{rank(u.blueprint!) && ` · Rank ${rank(u.blueprint!)}`}</li>)}
+                              {units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{ranks[u.blueprint!] && ` · Rank ${ranks[u.blueprint!]}`}</li>)}
                             </ul>
                           </details>
                         ) : (

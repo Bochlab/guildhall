@@ -11,11 +11,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/identity"
 )
 
-// assignments lists every Assignment with its people's progress, for staff.
-func (s *Server) assignments(r *http.Request, p identity.Person) (any, error) {
-	return s.cat.Assignments(r.Context(), p, s.viewer(p).Today)
-}
-
+// assignment is one Assignment with each of its people's progress, for staff.
 func (s *Server) assignment(r *http.Request, p identity.Person) (any, error) {
 	return s.cat.Assignment(r.Context(), p, pathID(r), s.viewer(p).Today)
 }
