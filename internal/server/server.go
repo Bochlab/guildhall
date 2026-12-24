@@ -118,7 +118,7 @@ func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *rang
 	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "cross-origin request refused")
 	}))
-	return withRequestID(withAppPolicy(s.withoutSiteHost(withSocketOrigin(s.origin, csrf.Handler(s.inner))))), nil
+	return withRequestID(withAppPolicy(u.Scheme == "https", s.withoutSiteHost(withSocketOrigin(s.origin, csrf.Handler(s.inner))))), nil
 }
 
 // pinned ties each request to the Ludus server Guildhall works with when it comes in: what it reads of people and Ranges is

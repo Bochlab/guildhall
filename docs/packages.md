@@ -2,13 +2,13 @@
 
 A cmi5 package from another publisher is a `cmi5.zip` in a Course of the Forge. It brings pages and scripts of its own. So it plays from an address of its own, the publisher site, and a browser keeps its scripts from Guildhall's pages, answers and logins.
 
-**Approve only packages you trust.** They share the publisher site, so one can read and change what another keeps in the browser, and act in another's open session for the same person.
+**Approve only packages you trust.** They share the publisher site, so one can read and change what another keeps in the browser, and act in another's open session for the same person. One can also send what a person types into it to its maker.
 
 ## Where they play
 
 By default the publisher site is **port 8444 of `GUILDHALL_URL`'s address**, with the same certificate. Let people reach that port, through a firewall too. [Your proxy](proxy.md) serves it as well.
 
-To use another address, set it in Guildhall's settings:
+A name on another domain is better, when you have one: it keeps packages furthest from Guildhall, and every browser opens them ([below](#what-a-host-name-of-its-own-changes)). Set it in Guildhall's settings:
 
 ```bash
 GUILDHALL_DELIVERY_URL=https://content.example.net

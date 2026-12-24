@@ -73,6 +73,9 @@ func TestAPackagesScriptCannotActAsThePerson(t *testing.T) {
 	if r.header.Get("Access-Control-Allow-Origin") != "" || r.header.Get("Cross-Origin-Resource-Policy") != "same-origin" {
 		t.Fatalf("a read from the publisher site: %v", r.header)
 	}
+	if got := r.header.Get("Strict-Transport-Security"); got != "max-age=2592000" {
+		t.Fatalf("an https address, and the browser is told %q", got)
+	}
 	if r := a.do("GET", "/api/me", nil, "Cookie", admin); r.status != 200 {
 		t.Fatalf("the person was signed out: %d", r.status)
 	}
