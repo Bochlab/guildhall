@@ -229,6 +229,11 @@ func disposable(t *testing.T, run, image string, env []string) []byte {
 		}
 		if name == "guildhall" {
 			s["image"], s["pull_policy"] = image, "never"
+			// Compose omits the disabled profile but keeps its optional dependency.
+			if services["postgres"] == nil {
+				deps, _ := s["depends_on"].(map[string]any)
+				delete(deps, "postgres")
+			}
 			// A CA path on the workstation is not a path in the container.
 			settings := s["environment"].(map[string]any)
 			if ca, _ := settings["LUDUS_CA_FILE"].(string); ca != "" {

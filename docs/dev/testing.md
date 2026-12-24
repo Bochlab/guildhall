@@ -23,6 +23,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 - **A fake TLS server shows httptest's certificate**: `StartTLS` adds its own when `Certificates` is empty. Wrap the listener as `internal/ludus/fakeludus` does.
 - **A wait for animations never ends**: a paused one never finishes, so keep the wait bounded.
 - **Headless Chrome never returns** from a page with an open stream when it runs with `--virtual-time-budget`, and hung copies fill the memory. Use `timeout`.
+- **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
 
 ## Check a live test environment

@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/rand"
 	"encoding/json"
@@ -28,6 +29,12 @@ func TestTheLiveStackRenders(t *testing.T) {
 		}
 	})
 	b := disposable(t, run, image, env)
+	// Compose reads its own output again when the live suite brings up the test stack.
+	cmd := exec.Command("docker", "compose", "-p", project, "-f", "-", "config", "-q")
+	cmd.Env, cmd.Stdin = env, bytes.NewReader(b)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("cannot bring up the rendered stack: %v: %s", err, out)
+	}
 	// And it is one the test script can clean up: everything labelled, no volume.
 	var stack struct {
 		Services map[string]struct {
