@@ -112,8 +112,8 @@ function VersionReport({ courseId, titleOf }: { courseId: number; titleOf: (key:
         <li className="inline-flex items-center gap-1"><Activity className="size-3.5" aria-hidden />{r.sessions} {r.sessions === 1 ? "session" : "sessions"}</li>
         <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />{r.minutes} min</li>
         <li className="inline-flex items-center gap-1"><Users className="size-3.5" aria-hidden />{r.classes.map((c) => `${c.class || "No Class"} ${c.satisfied}/${c.people}`).join(" · ") || "nobody"}</li>
-        {r.scores.map((s) => <li key={s.key} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><Target className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}/{s.total} in {s.attempts} {s.attempts === 1 ? "Attempt" : "Attempts"}{titleOf(s.key) !== s.key && <code>({s.key})</code>}</li>)}
-        {r.quizzes.map((s) => <li key={`quiz-${s.key}`} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><ListChecks className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}% in {s.submissions} {s.submissions === 1 ? "submission" : "submissions"}{titleOf(s.key) !== s.key && <code>({s.key})</code>}</li>)}
+        {r.scores.map((s) => <li key={s.key} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><Target className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}/{s.total} in {s.attempts} {s.attempts === 1 ? "Attempt" : "Attempts"}</li>)}
+        {r.quizzes.map((s) => <li key={`quiz-${s.key}`} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><ListChecks className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}% in {s.submissions} {s.submissions === 1 ? "submission" : "submissions"}</li>)}
         {r.lastActivity && <li>last {minute(r.lastActivity)}</li>}
       </ul>
       {q.isError && <ReadError what="This version's report" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale />}
