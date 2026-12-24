@@ -167,7 +167,7 @@ func TestAScoreboardStaysWithTheReleaseItsAssignmentGives(t *testing.T) {
 	files := ctfCourse()
 	files["one.md"] = "Find them again.\n"
 	v2 := a.newVersion(admin, "capture", files)
-	want := "[[]/30 alice@example.com:10*]"
+	want := "[[]/30 alice:10*]"
 	if _, bs := a.boards(alice, "capture"); fmt.Sprint(bs) != want {
 		t.Fatalf("after a release: %v", bs)
 	}

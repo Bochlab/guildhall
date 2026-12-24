@@ -206,7 +206,8 @@ export const AVATARS = [
 /** The first eight: picked from a person's email until they choose, as they always were. */
 const DEFAULT_AVATARS = ["vampire", "werewolf", "brawler", "wizard", "knight", "robot", "ninja", "ghost"]
 
-/** The avatar file a person shows: their pick, else one picked from their email so it stays the same. */
+/** The avatar file a person shows: their pick, else one picked from their email so it stays the same.
+ * A Scoreboard has no address to pick by, so the server does the same there (catalog/scoreboard.go). */
 export function avatarOf(email: string, avatar?: string) {
   if (avatar) return avatar
   let h = 0

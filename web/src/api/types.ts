@@ -2254,7 +2254,17 @@ export interface ScoreEntry {
    * Rank is the place, from 1; people with no points share the last.
    */
   rank: number /* int */;
-  email: string;
+  /**
+   * Name is what the person goes by, their email before the @, with a number when others here go by it too.
+   */
+  name: string;
+  /**
+   * Email is the address, to staff only.
+   */
+  email?: string;
+  /**
+   * Avatar is the picture they show, their pick or not.
+   */
   avatar: string;
   points: number /* int */;
   /**

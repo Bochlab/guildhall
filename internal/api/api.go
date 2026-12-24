@@ -1592,8 +1592,12 @@ type Scoreboard struct {
 // ScoreEntry is one person's place on a Scoreboard.
 type ScoreEntry struct {
 	// Rank is the place, from 1; people with no points share the last.
-	Rank   int    `json:"rank"`
-	Email  string `json:"email"`
+	Rank int `json:"rank"`
+	// Name is what the person goes by, their email before the @, with a number when others here go by it too.
+	Name string `json:"name"`
+	// Email is the address, to staff only.
+	Email string `json:"email,omitempty"`
+	// Avatar is the picture they show, their pick or not.
 	Avatar string `json:"avatar"`
 	Points int    `json:"points"`
 	// At is when the person reached their points: the first Attempt that scored the best of the last unit they

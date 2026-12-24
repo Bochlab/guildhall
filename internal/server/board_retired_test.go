@@ -49,7 +49,7 @@ func TestARetiredLatestVersionReadsItsKeptBoards(t *testing.T) {
 			t.Errorf("%s: the retired version's board after alice moved: %v, want %v", name, got, want)
 		}
 	}
-	if _, b := a.boards(bob, "capture"); fmt.Sprint(b) != "[[Red]/30 alice@example.com:30 bob@example.com:0*]" {
+	if _, b := a.boards(bob, "capture"); fmt.Sprint(b) != "[[Red]/30 alice:30 bob:0*]" {
 		t.Errorf("the retired version's board to bob: %v", b)
 	}
 }
