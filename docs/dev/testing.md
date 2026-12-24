@@ -29,6 +29,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
 - **Browser flows fail with "Unknown system error -122"**: the checkout is on a `/tmp` with a quota, and traces filled it. Use a folder on a disk.
 - **axe says nothing about contrast on a gradient**: it cannot measure there and files the text under `incomplete`. `checkAxe` in `web/e2e/check.ts` paints flat colors for it, and `web/src/look.test.ts` holds the contrast on the gradients.
+- **axe opens a blank tab on every scan**: it combines results from multiple frames there. The browser flows use the single-document mode only while there are no child frames. That mode misses cross-origin frames, so if a frame appears during the scan the check runs again with frame support.
 - **"Route is already handled!"**: a handler that calls `route.fetch()` was removed while it ran. End with `page.unrouteAll({ behavior: "wait" })`.
 - **A fake TLS server shows httptest's certificate**: `StartTLS` adds its own when `Certificates` is empty. Wrap the listener as `internal/ludus/fakeludus` does.
 - **A wait for animations never ends**: a paused one never finishes, so keep the wait bounded.

@@ -15,12 +15,16 @@ async function checkAxe(page: Page, where: string, themes?: string[]) {
   const own = await page.evaluate(() => document.documentElement.dataset.theme!)
   for (const theme of themes ?? [own]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
-    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()
+    // axe normally opens a blank tab to combine frame results. Only skip that work on a single document.
+    const scan = () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    const single = page.frames().length === 1
+    let r = await scan().setLegacyMode(single).analyze()
+    if (single && page.frames().length > 1) r = await scan().analyze()
     if (process.env.AXE_INCOMPLETE) console.log(where, theme, list(r.incomplete).join("\n"))
     expect.soft(list(r.violations), `${where}, ${theme}`).toEqual([])
   }
   await page.evaluate((t) => { document.documentElement.dataset.theme = t }, own)
-  await style.evaluate((e) => e.remove())
+  await style.evaluate((e) => (e as HTMLStyleElement).remove())
 }
 
 const WIDTHS = { phone: 390, tablet: 768, desktop: 1280 }
