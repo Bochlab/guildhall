@@ -419,8 +419,8 @@ function UnitTest({ r, unit, runs, me, canTest, lead }: { r: Release; unit: stri
         {!!range && <Button asChild variant="plain" size="sm"><Link to={`/ranges?range=${range}`}>Open its Range<span className="sr-only">{!design && ` for ${unit}`}</span></Link></Button>}
         {canTest && <Button variant={lead && !(t?.mine && t.state === "solve") ? "primary" : "normal"} size="sm" disabled={busy || run.isPending} onClick={() => run.mutate(undefined)}><Play aria-hidden /> {run.isPending ? "Launching..." : own ? "Test again" : "Start a test run"}<span className="sr-only">{!design && ` of ${unit}`}</span></Button>}
       </div>
-      {t?.by && <p className="mt-1 text-small text-muted">Started by {nameOf(t.by)} at {minute(t.at)}</p>}
-      {counted && <p className="mt-1 text-small">The approval counts the run {nameOf(counted.by)} started at {minute(counted.at)}: {counted.state === "passed" ? <span className="text-green">passed</span> : <span className="text-danger">failed{counted.problem && `. ${counted.problem}`}</span>}</p>}
+      {t?.by && <p className="mt-1 text-small text-muted">Started by {t.by} at {minute(t.at)}</p>}
+      {counted && <p className="mt-1 text-small">The approval counts the run {counted.by} started at {minute(counted.at)}: {counted.state === "passed" ? <span className="text-green">passed</span> : <span className="text-danger">failed{counted.problem && `. ${counted.problem}`}</span>}</p>}
       {!!range && t?.rangeEnds && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-small text-muted">
           <span>Its Range goes by itself at {minute(t.rangeEnds)}.</span>

@@ -61,7 +61,7 @@ export function CourseList({ base, title, line, published }: { base: string; tit
                         <Link to={`${base}/${encodeURIComponent(c.slug)}`} className="opens text-ui font-bold hover:text-accent">{c.title}</Link>{" "}
                         <span className="text-small whitespace-nowrap text-muted">{same(c.title) && c.slug + " "}v{c.version}</span>
                         {/* Under the name, where a phone shows it. */}
-                        {newer && <span className="mt-1 block"><Badge tone="warn">New release coming: v{newer.version}</Badge> <span className="text-small text-muted">In testing or review in the Forge</span></span>}
+                        {newer && <span className="mt-1 block"><Badge tone="warn">New release coming: v{newer.version}</Badge></span>}
                       </td>
                       <Cell label="Style"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span></Cell>
                       <Cell label="Range Units">

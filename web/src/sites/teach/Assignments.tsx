@@ -64,13 +64,14 @@ export function Assignments() {
                 </td>
                 <Cell label="Kind">{kindOf(a)}</Cell>
                 <Cell label="To">
-                  {a.to}
-                  {a.people.length > 0 && (a.classes.length > 0 || a.people.length > 1 || a.to !== a.people[0].email) ? (
-                    <details className="relative z-1 w-fit text-small">
-                      <summary className="py-1.5 text-accent">{peopleWord(a.people.length)}<span className="sr-only"> on {a.title}</span></summary>
-                      <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
-                    </details>
-                  ) : a.classes.length > 0 && <span className="text-muted"> · 0 people</span>}
+                  {a.classes.length > 0 && a.to}
+                  {a.people.length === 0 ? (a.classes.length > 0 ? <span className="text-muted"> · 0 people</span> : a.to)
+                    : a.people.length === 1 && a.classes.length === 0 ? <span className="[overflow-wrap:anywhere]">{a.people[0].email}</span> : (
+                      <details className="relative z-1 w-fit text-small">
+                        <summary className="py-1.5 text-accent">{peopleWord(a.people.length)}<span className="sr-only"> on {a.title}</span></summary>
+                        <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">{a.people.map((p) => <li key={p.id}>{p.email}</li>)}</ul>
+                      </details>
+                    )}
                 </Cell>
                 {windowText(a) || !a.open || late || gaps ? (
                   <Cell label="Window">
@@ -247,7 +248,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                         <i style={{ width: `${p.units ? (100 * p.unitsPassed) / p.units : 0}%` }} />
                       </div>
                       <span>{p.unitsPassed}/{p.units}</span>
-                      {other(p) && <span className="text-muted">v{p.version}</span>}
+                      {other(p) && <span className="text-muted">on v{p.version}</span>}
                     </div>
                   </Cell>
                 )}

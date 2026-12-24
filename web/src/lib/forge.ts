@@ -79,7 +79,7 @@ export function withEndings(text: string, was: string) {
     added = []
     removed = []
   }
-  for (const d of lineDiff(old.map((l) => l.text).join("\n") + "\n", text + "\n")) {
+  for (const d of lineDiff(old.map((l) => l.text).join("\n") + "\n", text + "\n", 1e6)) { // at each key: less work than a diff to look at
     if (d.op === "+") { added.push({ text: d.text }); out.push(added.at(-1)!); continue }
     const line = old[at++]
     if (d.op === " ") { pair(); out.push(line); continue }

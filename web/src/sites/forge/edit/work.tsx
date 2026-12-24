@@ -254,12 +254,18 @@ export function ClashWindow({ w }: { w: Work }) {
   const { by, revision, files: [c, ...more] } = w.clash
   const mine = w.drafts[c.path]?.text ?? null
   const who = whose(by, w.me), name = nameIn(w.d, c.path)
-  const side = (text: string | null | undefined) => (text === null ? undefined : { text: text ?? "", size: (text ?? "").length, sha256: c.sha, hidden: text === undefined ? "not text, or too large to show" : "" })
+  // A change of the line ends alone would show every line red and green with the same text.
+  const ends = typeof c.theirs === "string" && typeof mine === "string" && (c.theirs.includes("\r\n") !== mine.includes("\r\n"))
+  const side = (raw: string | null | undefined) => {
+    const text = fieldText(raw)
+    return text === null ? undefined : { text: text ?? "", size: (text ?? "").length, sha256: c.sha, hidden: text === undefined ? "not text, or too large to show" : "" }
+  }
   return (
     <Window title={<>{by === w.me.email ? "You changed" : by ? nameOf(by) + " changed" : "Someone else changed"} {name} too</>} onClose={w.later} className="max-w-3xl"
       line={<>Nothing is saved yet. Below is what saving yours would change in {who} revision {revision}: {c.theirs === null ? "there, the file is deleted." : mine === null ? "you deleted the file." : "red lines would go, and green ones come in."} Both versions stay in the history.</>}>
       <div className="mt-3">
             <Suspense fallback={<Loading what="the difference" />}><Changes key={c.path} changes={[{ path: c.path, before: side(c.theirs), after: side(mine) }]} /></Suspense>
+            {ends && <p className="mt-3 text-small text-muted">The two also end their lines differently (LF and CRLF), which does not show above.</p>}
             {more.length > 0 && <p className="mt-3 text-small">Then {plural(more.length, "more file")}: {more.map((f) => nameIn(w.d, f.path)).join(", ")}.</p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button variant="plain" onClick={w.later}>Keep editing</Button>

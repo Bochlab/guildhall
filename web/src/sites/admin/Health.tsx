@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { HealthAction, ServiceCheck, ServiceHealth, WorkCheck } from "@/api/types"
-import { Badge, Button, CheckRow, EmptyState, Note, PageHeader, type Tone } from "@/components/ui"
+import { Badge, Button, CheckRow, EmptyState, Note, PageHeader, type Tone, ShowToo } from "@/components/ui"
 import { local, minute, waited } from "@/lib/format"
 import { plural } from "@/lib/course"
 
@@ -71,9 +71,7 @@ export function Health() {
               <p className="mb-1 text-small text-muted">
                 Each is checked at once, within 3 s. <Link to="/admin/ludus" className="text-accent hover:underline">Ludus</Link> has Ludus in detail.
               </p>
-              <label className="inline-flex items-center gap-2 py-1.5 text-small">
-                <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Show details for passing checks
-              </label>
+              <ShowToo on={details} set={setDetails}>Show details for passing checks</ShowToo>
               <ul className="chk text-small">
                 {h.services.map((s) => <ServiceRow key={s.name} s={s} details={details} />)}
               </ul>

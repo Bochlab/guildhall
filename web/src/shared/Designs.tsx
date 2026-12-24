@@ -52,7 +52,7 @@ export function DesignList({ base, title, line }: { base: string; title: string;
           {shown.map(({ key, shown: b, newer }) => (
             <BlueprintCard key={key} b={b} to={to(key)}>
               <StatusBadge status={b.status} />
-              {newer && <Badge tone="warn">New release coming · v{newer.version}</Badge>}
+              {newer && <Badge tone="warn">New release coming: v{newer.version}</Badge>}
               {!b.public && <span className="bdg dim">Private</span>}
               <span className="min-w-0 text-small text-muted [overflow-wrap:anywhere]">Forge · {b.submittedBy}</span>
             </BlueprintCard>

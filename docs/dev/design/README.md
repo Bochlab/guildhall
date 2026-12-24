@@ -25,7 +25,7 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **A list** reads the soonest or newest first and shows a thing once, with its versions inside. Use `Listing` with a `Table`, or `.rows` with `.way` for things to act on. The row opens the thing; its actions are on the page or in the window it opens. Only a state that differs gets a `Badge`; the usual one is not said.
 - **On a phone** a table is a card for each row: the thing first, then a label and a value on each line (`Cell`), without what is empty (`NoCell`). A row's badge and button (`.acts`) go under its text. Nothing scrolls sideways at 320 px but a code block or a table in a lesson.
 - **Loading, failed and empty** are three states: `Loading`, `ReadError` with its one Retry, `EmptyState`. A failed read never looks empty, and locks what would rest on it. An empty part of a page is `small`; art is for a page with nothing at all.
-- **What few need is folded**: hashes, raw records, logs, other ways in. It is read when it is opened.
+- **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its people or units (`details`), which open in place. It is read when it is opened.
 - Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
 - What costs something says so before it runs: VMs, RAM, the network, how long it lives.
 
@@ -35,11 +35,11 @@ A window or drawer is a native `dialog` (`Window`, `FormWindow`, `ConfirmWindow`
 
 ## Words
 
-The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Dates are "26 Dec" and "26 Dec 14:05" in the reader's time, with the year only when it is another one, through `lib/format.ts`; where a closing time counts, it is 2026-12-26 00:00 with the zone; waits are "about 25 min". A unit that counts toward nothing is "Optional", a quiz "Practice". Plain hyphens.
+The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Dates are "26 Dec" and "26 Dec 14:05" in the reader's time, with the year only when it is another one, through `lib/format.ts`; where a closing time counts, it is 2026-12-26 00:00 with the zone; waits are "about 25 min". A unit that counts toward nothing is "Optional", a quiz "Practice". A person is the name before the @, and the whole address where they answer for something: who saved, sent, tested or approved it. Plain hyphens.
 
 ## Access
 
-WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
+WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Nothing is said by a `title` tooltip alone, as keys and fingers cannot open one: what a choice leads to is written beside it. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
 
 ## Adding or changing a page
 

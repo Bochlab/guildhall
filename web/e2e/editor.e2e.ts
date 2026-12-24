@@ -710,6 +710,19 @@ test("a YAML edit keeps mixed line endings through a draft reload and a second s
   await dana.reload()
   await expect(field).toHaveValue(again.replaceAll("\r\n", "\n"))
   expect(await read(c.id, 5, path)).toBe(again)
+  // Someone else saves it with LF alone: the window shows the one line that differs, not all of them, and Dana's keep their ends.
+  const mine = again.replace("002", "003")
+  await field.fill(mine.replaceAll("\r\n", "\n"))
+  await put(c.id, 5, path, again.replaceAll("\r\n", "\n"))
+  await expect(dana.getByText("Someone saved another version of notes.yml while you work on it.", { exact: false })).toBeVisible({ timeout: 10_000 })
+  await button(dana, "Save").click()
+  const both = dana.getByRole("dialog", { name: "admin changed notes.yml too" })
+  await expect(both).toContainText("- name: '002'")
+  await expect(both).not.toContainText("- active")
+  await expect(both).toContainText("end their lines differently")
+  await both.getByRole("button", { name: "Save mine over admin's revision 6" }).click()
+  await saved(dana, 7)
+  expect(await read(c.id, 7, path)).toBe(mine)
 })
 
 test("a linked project can be read and not changed", async () => {

@@ -3,7 +3,7 @@ import { Check, Download, Eye, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { api, ApiError } from "@/api/client"
 import type { Dependency, DependencyFiles, InstallRequest } from "@/api/types"
-import { Badge, Button, EmptyState, nameOf, Note, PageHeader, StatusBadge, StatusChips } from "@/components/ui"
+import { Badge, Button, EmptyState, Note, PageHeader, StatusBadge, StatusChips } from "@/components/ui"
 import { ORIGIN, replaces } from "@/shared/Design"
 import { bySlug, hasStatus, oneEach, type Entry } from "@/lib/versions"
 import { minute } from "@/lib/format"
@@ -81,7 +81,7 @@ const DRIFT: Record<string, { tone: string; text: (d: Dependency) => string }> =
 const label = (d: Dependency) => (d.version.length > 16 ? d.version.slice(0, 12) : d.version) || ORIGIN[d.origin]
 
 /** Who brought a version and when, or that Guildhall did not record who. */
-const provenance = (d: Dependency) => `${minute(d.submittedAt)} · ${d.submittedBy ? nameOf(d.submittedBy) : "submitter unknown"}`
+const provenance = (d: Dependency) => `${minute(d.submittedAt)} · ${d.submittedBy || "submitter unknown"}`
 
 /** One role, collection, or template once: the version that matters, then every version with its own actions, each
  * naming its version: install, repair, or restore. History has no Install action; a Candidate has none either, as it is
@@ -154,7 +154,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         {d.testOnly && <span className="mt-1 block text-small text-gold">{d.testOnly}</span>}
         {drift && <span className={`mt-1 block text-small ${drift.tone}`}>{drift.text(d)}</span>}
         {d.managed && <span className="mt-1 block text-small text-muted">Managed by Guildhall: installed at the launch that needs it</span>}
-        {newer && <span className="mt-1 block"><Badge tone="warn">New version coming</Badge> <span className="text-gold">{label(newer)}</span> <span className="text-muted">Pending Range design approval in the Forge</span></span>}
+        {newer && <span className="mt-1 block"><Badge tone="warn">New version coming</Badge> <span className="text-gold">{label(newer)}</span><span className="block text-small text-muted">Waits for its Range design in the Forge</span></span>}
       </Cell>
       <td className="whitespace-nowrap sm:text-right">
         <Action key={d.id} d={d} />

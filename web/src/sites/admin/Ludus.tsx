@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check as CheckIcon, KeyRound, Plug, RefreshCw } from "lucide-react"
 import { useState, type ReactNode } from "react"
-import { Button, CheckRow, CopyButton, EmptyState, Note, PageHeader } from "@/components/ui"
+import { Button, CheckRow, CopyButton, EmptyState, Note, PageHeader, ShowToo } from "@/components/ui"
 import { api } from "@/api/client"
 import type { HealthCheck, LudusLink as Link } from "@/api/types"
 import { local } from "@/lib/format"
@@ -99,13 +99,11 @@ export function LudusLink() {
             <section className="panel" aria-labelledby="health-h">
               <h2 id="health-h" className="section-title mb-2">Health</h2>
               <p className="mb-1 text-small text-muted">{failing ? `${failing} of ${l.checks.length} need attention.` : `All ${l.checks.length} checks pass.`}</p>
-              <label className="inline-flex items-center gap-2 py-1.5 text-small">
-                <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Show details for passing checks
-              </label>
+              <ShowToo on={details} set={setDetails}>Show details for passing checks</ShowToo>
               <ul className="chk text-small">
                 {l.checks.map((c: HealthCheck) => (
                   <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={local(c.value)}>
-                    {details || c.state !== "ok" ? local(c.detail) : <span className="sr-only">{local(c.detail)}</span>}
+                    <span className={details || c.state !== "ok" ? "" : "sr-only"}>{local(c.detail)}</span>
                   </CheckRow>
                 ))}
               </ul>

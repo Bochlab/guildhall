@@ -128,7 +128,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
       <fieldset className="min-w-0" disabled={locked}>
         <Line label="Role">
           {p.lms ? <>
-            <span><LMSBadge id={p.lms} /></span>
+            <LMSBadge id={p.lms} />
             <p className="text-small text-muted">They can open only what their LMS launches. They cannot have a role, a Class or an Assignment here.</p>
           </> : self ? <span>{roleOf(p)}. Another Admin changes yours.</span> : (
             <select aria-label={`Role of ${p.email}`} value={roleOf(p)} disabled={update.isPending || p.deleting} className="input"

@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
 import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, ProjectCreate, Source, SourceLink } from "@/api/types"
-import { Button, EmptyState, Input, Label, Loading, LongId, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { Button, EmptyState, Input, Label, Loading, LongId, Note, PageHeader, ReadError } from "@/components/ui"
 import { KIND, plain, projectPath, stateOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
@@ -175,7 +175,7 @@ function SourceRow({ s, projects, onPulled }: { s: Source; projects: number; onP
       <div className="min-w-[min(100%,16rem)] flex-1 [overflow-wrap:anywhere]">
         <b className="font-mono text-small">{s.url}</b>
         <div className="text-small text-muted">
-          {s.ref || "default branch"} · {plural(projects, "project")} · linked by {nameOf(s.linkedBy)}{s.hasCredential && " · private, with a kept credential"}
+          {s.ref || "default branch"} · {plural(projects, "project")} · linked by {s.linkedBy}{s.hasCredential && " · private, with a kept credential"}
         </div>
         {s.commit && (
           <div className="text-small text-muted">

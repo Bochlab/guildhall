@@ -12,6 +12,7 @@ import { isUnsaved } from "@/lib/unsaved"
 
 /** Projects in one panel, each a link to its page. step: the step of its path the link opens, else where it is; repo names its repository. */
 export function ProjectRows({ label, of, step, repo }: { label: string; of: Project[]; step?: (p: Project) => string; repo?: (p: Project) => string | undefined }) {
+  const from = (p: Project) => { const url = repo?.(p); return url && ` · from ${url.replace(/^https?:\/\//, "")}` }
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   return (
     <div className="@container"><ul aria-label={label} className="rows @min-[90rem]:grid @min-[90rem]:grid-cols-2 @min-[90rem]:*:-mt-px @min-[90rem]:*:border-t">
@@ -21,7 +22,7 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
             <span className="min-w-0 flex-1 max-sm:basis-full">
               <b className="block [overflow-wrap:anywhere]">{p.title}</b>
               <span className="block text-small [overflow-wrap:anywhere] text-muted">
-                {KIND[p.kind]} · saved by {p.savedBy}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{p.live > 0 && stepOf(p) < 4 && ` · release ${p.live} is live`}{repo?.(p) && ` · from ${repo(p)!.replace(/^https?:\/\//, "")}`}
+                {KIND[p.kind]} · saved by {p.savedBy}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{p.live > 0 && stepOf(p) < 4 && ` · release ${p.live} is live`}{from(p)}
               </span>
               {p.waits && <span className="block text-small text-gold">{p.state === "review" ? "Waits for your review" : p.state === "returned" ? "Sent back to you" : "Yours, approved and not live yet"}</span>}
             </span>

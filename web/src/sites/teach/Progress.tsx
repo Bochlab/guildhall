@@ -3,7 +3,7 @@ import { Activity, Check, Clock, ListChecks, Target, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api } from "@/api/client"
 import type { Course, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts, Me } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError, ShowToo } from "@/components/ui"
 import { STANDING } from "@/lib/course"
 import { day, minute } from "@/lib/format"
 import { isoLasted, lasted, linkStep } from "@/lib/timeline"
@@ -21,7 +21,7 @@ export function StandingBadges({ s, version }: { s: CourseStanding; version?: nu
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className={`bdg ${tone}`}>{s.status === "passed" && <Check aria-hidden />}{label}</span>
       {s.pastDue && <span className="bdg bad">Past due</span>}
-      {version !== undefined && <span className="text-small text-muted">Measured on <span>v{version}</span></span>}
+      {version !== undefined && <span className="text-small text-muted">Measured on v{version}</span>}
     </span>
   )
 }
@@ -161,7 +161,6 @@ function TimelineItem({ e, go, titleOf, details }: { e: TimelineEvent; details: 
           {e.unit && <div>Unit key · <code>{e.unit}</code></div>}
           {e.verb && <div>Verb · <code>{e.verb}</code></div>}
           {e.class && <div>Statement class · {e.class}</div>}
-          {e.duration && <div>Duration · {e.duration}</div>}
           {e.session && <div>Session · <code>{e.session}</code></div>}
         </div>
       )}
@@ -223,9 +222,7 @@ function TimelineView({ courseId, personId }: { courseId: number; personId: numb
       {qs.isPending && <Loading what="the Timeline" />}
       {qs.data && events.length === 0 && <p className="text-small text-muted">Nothing yet.</p>}
       {events.length > 0 && <>
-        <label className="inline-flex items-center gap-2 py-1.5 text-small">
-          <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Show unit keys and statement details
-        </label>
+        <ShowToo on={details} set={setDetails}>Show unit keys and statement details</ShowToo>
         <ul className="rounded-md border border-line bg-control">{events.map((e) => <TimelineItem key={e.key} e={e} go={setWant} titleOf={titleOf} details={details} />)}</ul>
       </>}
       {absent && <Note tone="warn" role="status" className="mt-2">{absent.replace("/", " #")} is not on this version's Timeline.</Note>}

@@ -1,23 +1,23 @@
 // "@" stands for unchanged lines left out of a diff.
 export type DiffLine = { op: " " | "-" | "+" | "@"; text: string }
 
+const MAX_CELLS = 4e6
+
 /** A line diff of before and after. */
-export function lineDiff(before: string, after: string): DiffLine[] {
+export function lineDiff(before: string, after: string, most = MAX_CELLS): DiffLine[] {
   const a = before.replace(/\n$/, "").split("\n")
   const b = after.replace(/\n$/, "").split("\n")
   const same = (lines: string[]): DiffLine[] => lines.map((text) => ({ op: " ", text }))
   let start = 0, end = 0
   while (start < a.length && start < b.length && a[start] === b[start]) start++
   while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++
-  return [...same(a.slice(0, start)), ...between(a.slice(start, a.length - end), b.slice(start, b.length - end)), ...same(a.slice(a.length - end))]
+  return [...same(a.slice(0, start)), ...between(a.slice(start, a.length - end), b.slice(start, b.length - end), most), ...same(a.slice(a.length - end))]
 }
 
-const MAX_CELLS = 4e6
-
-/** The lines between the first and the last change, by longest common subsequence; past MAX_CELLS, which would hold the
+/** The lines between the first and the last change, by longest common subsequence; past most cells, which would hold the
  * browser up, every old line and then every new one. */
-function between(a: string[], b: string[]): DiffLine[] {
-  if (a.length * b.length > MAX_CELLS) return [...a.map((text): DiffLine => ({ op: "-", text })), ...b.map((text): DiffLine => ({ op: "+", text }))]
+function between(a: string[], b: string[], most: number): DiffLine[] {
+  if (a.length * b.length > most) return [...a.map((text): DiffLine => ({ op: "-", text })), ...b.map((text): DiffLine => ({ op: "+", text }))]
   // lcs[i][j]: length of the longest common subsequence of a[i:] and b[j:]
   const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
   for (let i = a.length - 1; i >= 0; i--)
