@@ -16,7 +16,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 ## How CI splits the work
 
-Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows.
+Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows. Locally, `scripts/test.sh full` runs all Go packages on SQLite and only the server again on Postgres.
 
 Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. The estimate uses file length and the number of page checks. Compare the test times in the CI logs before changing it. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
 
@@ -25,7 +25,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 ## Traps in the tests
 
 - **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.
-- **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs asked for so far, `waitsForWriter` for a write that waits for another, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
+- **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs due on the runner's own clock, `waitsForWriter` for a new HTTP request waiting to write, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Advancing the app's clock leaves the job runner's clock alone. Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
 - **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
 - **Browser flows fail with "Unknown system error -122"**: the checkout is on a `/tmp` with a quota, and traces filled it. Use a folder on a disk.
 - **axe says nothing about contrast on a gradient**: it cannot measure there and files the text under `incomplete`. `checkAxe` in `web/e2e/check.ts` paints flat colors for it, and `web/src/look.test.ts` holds the contrast on the gradients.

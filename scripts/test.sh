@@ -4,7 +4,7 @@
 #   go [go test arguments]       Go tests on SQLite; every package unless you name some, or with --shard=2/3 as the only
 #                                argument, the second of three parts of them all
 #   go-postgres [arguments]      same, on Postgres in memory; --shard runs only the server, which uses it
-#   e2e [playwright arguments]   browser flows; --shard=2/3 here too
+#   e2e [playwright arguments]   browser flows; use GUILDHALL_E2E_SHARD=2/4 for the CI split
 #   stack                        build and check this checkout in an isolated Compose project with fake Ludus
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
@@ -231,7 +231,9 @@ stack)
 full)
   rc=0
   for s in web go go-postgres e2e adl-all adl-postgres; do
-    scripts/test.sh "$s" || rc=$?
+    set -- "$s"
+    if [ "$s" = go-postgres ]; then set -- "$s" ./internal/server; fi
+    scripts/test.sh "$@" || rc=$?
     [ "$rc" -lt 128 ] || break # interrupted
   done
   exit "$rc"

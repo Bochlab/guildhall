@@ -458,8 +458,8 @@ func TestTwoPasswordChangesAtOnceOneWins(t *testing.T) {
 	}
 }
 
-// waitsForWriter waits, at most ten seconds, until a write waits for the one under way; answer must not arrive first.
-func (a *app) waitsForWriter(before int, answer <-chan resp) {
+// waitsForWriter waits, at most ten seconds, until a new HTTP request waits for the write under way.
+func (a *app) waitsForWriter(before int64, answer <-chan resp) {
 	a.t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		select {
@@ -467,7 +467,7 @@ func (a *app) waitsForWriter(before int, answer <-chan resp) {
 			a.t.Fatalf("it did not wait for the write under way: %d %v", r.status, r.body)
 		default:
 		}
-		if a.waiting() > before {
+		if a.queries.waitingHTTP.Load() > before {
 			return
 		}
 	}
@@ -490,7 +490,7 @@ func TestTwoAdminsDisablingEachOtherLeaveOne(t *testing.T) {
 	}()
 	a.awaitHold(reached, firstAnswer)
 	secondAnswer := make(chan resp, 1)
-	waiting := a.waiting()
+	waiting := a.queries.waitingHTTP.Load()
 	go func() {
 		secondAnswer <- a.do("POST", fmt.Sprintf("/api/people/%v", firstID), map[string]any{"isAdmin": true, "disabled": true}, "Cookie", second)
 	}()

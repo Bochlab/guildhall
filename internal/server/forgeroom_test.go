@@ -424,7 +424,7 @@ func TestAReleaseIsNeverOfAClearedRevision(t *testing.T) {
 	made := make(chan resp)
 	if err := a.pool.Write(t.Context(), func(q *db.Queries) error {
 		// It reads revision 3 as the newest, and waits for its turn to write.
-		waiting := a.waiting()
+		waiting := a.queries.waitingHTTP.Load()
 		go func() {
 			made <- a.do("POST", fmt.Sprintf("/api/forge/projects/%v/release", id), map[string]any{"base": 3}, "Cookie", ann)
 		}()

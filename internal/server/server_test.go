@@ -251,14 +251,15 @@ type app struct {
 
 // queryCount counts the queries sent to the database by their sqlc name.
 type queryCount struct {
-	mu      sync.Mutex
-	n       map[string]int
-	holds   map[string]queryHold  // the next query of each name waits here once
-	fails   map[string]*queryFail // and each one of these names fails
-	writes  int                   // write transactions, and writes outside one
-	waiting int                   // writes waiting for the one under way
-	after   string                // the hold or failure of the next commit
-	takes   map[string]int        // tries for each claim, by its name
+	mu          sync.Mutex
+	n           map[string]int
+	holds       map[string]queryHold  // the next query of each name waits here once
+	fails       map[string]*queryFail // and each one of these names fails
+	writes      int                   // write transactions, and writes outside one
+	waiting     int                   // writes waiting for the one under way
+	waitingHTTP atomic.Int64          // of those, only HTTP requests, so a sweep cannot stand in for one
+	after       string                // the hold or failure of the next commit
+	takes       map[string]int        // tries for each claim, by its name
 }
 
 // queryHold is one held query: reached closes when it is about to run, and it runs once release closes.
@@ -310,8 +311,14 @@ func (a *app) hook(dead <-chan struct{}) func(context.Context, string) error {
 			name = query
 		case query == "waits":
 			c.waiting++
+			if ctx.Value(http.ServerContextKey) != nil {
+				c.waitingHTTP.Add(1)
+			}
 		case query == "waited":
 			c.waiting--
+			if ctx.Value(http.ServerContextKey) != nil {
+				c.waitingHTTP.Add(-1)
+			}
 		case strings.HasPrefix(query, "claim "):
 			c.takes[strings.TrimPrefix(query, "claim ")]++
 			name = query
