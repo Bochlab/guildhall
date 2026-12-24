@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -139,4 +140,16 @@ func In[E int64 | int32 | string](list []E) string {
 		fmt.Fprint(&b, "//", e)
 	}
 	return b.String() + "//"
+}
+
+// People are the persons a query is about: one, or everyone. It is a range, as a database reads that by its index either
+// way.
+type People struct{ FromPerson, ToPerson int64 }
+
+// Who is one person, or everyone when it is 0.
+func Who(person int64) People {
+	if person == 0 {
+		return People{0, math.MaxInt64}
+	}
+	return People{person, person}
 }

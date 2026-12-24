@@ -64,7 +64,7 @@ func (s Sitting) usedAll(units []api.CourseUnit) bool {
 
 // sittings maps the Sittings through Assignment asg of person by Assignment and person; 0 for either means any.
 func sittings(ctx context.Context, q *db.Queries, asg, person int64) (map[[2]int64]Sitting, error) {
-	a, p := sql.NullInt64{Int64: asg, Valid: asg != 0}, sql.NullInt64{Int64: person, Valid: person != 0}
+	a, who := sql.NullInt64{Int64: asg, Valid: asg != 0}, db.Who(person)
 	out := map[[2]int64]Sitting{}
 	get := func(k [2]int64) Sitting {
 		s, ok := out[k]
@@ -73,7 +73,7 @@ func sittings(ctx context.Context, q *db.Queries, asg, person int64) (map[[2]int
 		}
 		return s
 	}
-	subs, err := q.ListExamSubmits(ctx, db.ListExamSubmitsParams{OnlyAssignment: a, OnlyPerson: p})
+	subs, err := q.ListExamSubmits(ctx, db.ListExamSubmitsParams{OnlyAssignment: a, FromPerson: who.FromPerson, ToPerson: who.ToPerson})
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func sittings(ctx context.Context, q *db.Queries, asg, person int64) (map[[2]int
 		}
 		out[k] = s
 	}
-	takes, err := q.ListExamTakes(ctx, db.ListExamTakesParams{AssignmentID: a, PersonID: p})
+	takes, err := q.ListExamTakes(ctx, db.ListExamTakesParams{AssignmentID: a, FromPerson: who.FromPerson, ToPerson: who.ToPerson})
 	if err != nil {
 		return nil, err
 	}

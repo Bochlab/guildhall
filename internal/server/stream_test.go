@@ -61,6 +61,14 @@ func TestAStreamTellsOfAChangeToWhoMayReadIt(t *testing.T) {
 	}
 	quiet(t, his, 5000*time.Millisecond)
 
+	// The deploy goes on, and what Guildhall writes to follow it shows on no page.
+	before, was := a.asked("ListRanges"), a.asked("PutOffJob")
+	a.adminLogin()
+	time.Sleep(3 * time.Second)
+	if n := a.asked("ListRanges") - before; n != 0 || a.asked("PutOffJob") == was {
+		t.Fatalf("%d reads while a Range deploys, in %d rounds of its job", n, a.asked("PutOffJob")-was)
+	}
+
 	// Only what is on the list can be followed, and what a person may not read is refused once, and kept once.
 	for _, q := range []string{"", "?on=/api/settings", "?on=/api/status", "?on=/api/events", "?on=/api/ranges/1/log", "?on=//evil.example/api/ranges", "?on=/api/ranges?x=1", "?on=" + strings.Repeat("/api/ranges&on=", 3)} {
 		if r := a.do("GET", "/api/events"+q, nil, "Cookie", bob); r.status != 400 {
@@ -70,14 +78,14 @@ func TestAStreamTellsOfAChangeToWhoMayReadIt(t *testing.T) {
 	denied := func() int {
 		return len(slices.DeleteFunc(a.auditActions(), func(x string) bool { return x != "access.denied" }))
 	}
-	was := denied()
+	refused := denied()
 	no := a.events("/api/events?on=/api/waiting", bob)
 	if m := <-no; !strings.Contains(m, `"tag":"403"`) {
 		t.Fatalf("a Trainee follows what waits for staff: %s", m)
 	}
-	a.adminLogin() // a write, after which it would look again
+	a.newClass(admin, "Night shift") // a write, after which it would look again
 	quiet(t, no, 5000*time.Millisecond)
-	if n := denied() - was; n != 1 {
+	if n := denied() - refused; n != 1 {
 		t.Fatalf("%d refusals kept", n)
 	}
 	// A right that ends while the page is open.

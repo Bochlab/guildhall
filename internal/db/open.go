@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -234,7 +235,15 @@ func (d *DB) whole(ctx context.Context, on *sql.DB) context.Context {
 	return ctx
 }
 
-// Changed is closed at the next write. All of them go through this process (Serve), so it misses none.
+// quiet are the writes no page shows anything of: the job queue's bookkeeping, the audit, and what a new login leaves.
+// A test holds that no answer a page may follow reads them.
+var quiet = regexp.MustCompile(`^(?:INSERT INTO|UPDATE|DELETE FROM) (?:jobs|audit_events|sign_in_places)\b|^INSERT INTO sessions\b`)
+
+// Quiet reports whether query is a write of which Changed tells nobody.
+func Quiet(query string) bool { return quiet.MatchString(statement(query)) }
+
+// Changed is closed at the next write that changed a row a page may show (Quiet). All of them go through this process
+// (Serve), so it misses none.
 func (d *DB) Changed() <-chan struct{} {
 	d.news.Lock()
 	defer d.news.Unlock()
@@ -255,8 +264,8 @@ func (d *DB) wrote() {
 
 // returns tells of a write that gives rows back, which is done once its caller has read them: only then is the one
 // connection that writes free again.
-func (d *DB) returns(on *sql.DB) {
-	if on == d.write {
+func (d *DB) returns(on *sql.DB, query string) {
+	if on == d.write && !Quiet(query) {
 		go func() {
 			if c, err := on.Conn(context.Background()); err == nil {
 				c.Close()
@@ -266,15 +275,27 @@ func (d *DB) returns(on *sql.DB) {
 	}
 }
 
+// news reports whether a write changed a row a page may show. One whose end is not known may have.
+func news(res sql.Result, err error, query string) bool {
+	if Quiet(query) {
+		return false
+	} else if err != nil {
+		return true
+	}
+	n, err := res.RowsAffected()
+	return err != nil || n > 0
+}
+
 func (d *DB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	on, err := d.on(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	if on == d.write {
-		defer d.wrote()
+	res, err := on.ExecContext(d.whole(ctx, on), query, args...)
+	if on == d.write && news(res, err, query) {
+		d.wrote()
 	}
-	return on.ExecContext(d.whole(ctx, on), query, args...)
+	return res, err
 }
 
 func (d *DB) PrepareContext(ctx context.Context, query string) (*sql.Stmt, error) {
@@ -290,7 +311,7 @@ func (d *DB) QueryContext(ctx context.Context, query string, args ...any) (*sql.
 	if err != nil {
 		return nil, err
 	}
-	defer d.returns(on)
+	defer d.returns(on, query)
 	return on.QueryContext(d.whole(ctx, on), query, args...)
 }
 
@@ -299,7 +320,7 @@ func (d *DB) QueryRowContext(ctx context.Context, query string, args ...any) *sq
 	if err != nil {
 		return failed(ctx, d.read, err)
 	}
-	defer d.returns(on)
+	defer d.returns(on, query)
 	return on.QueryRowContext(d.whole(ctx, on), query, args...)
 }
 
@@ -319,6 +340,7 @@ type Tx struct {
 	on    *sql.DB
 	after []func()
 	ended bool // someone may have lost access (accessEnds)
+	news  bool // it changed what a page may show
 }
 
 // see is called with each statement before it runs, and returns the context it runs with.
@@ -332,7 +354,9 @@ func (t *Tx) ExecContext(ctx context.Context, query string, args ...any) (sql.Re
 	if err != nil {
 		return nil, err
 	}
-	return t.Tx.ExecContext(ctx, query, args...)
+	res, err := t.Tx.ExecContext(ctx, query, args...)
+	t.news = t.news || news(res, err, query)
+	return res, err
 }
 
 func (t *Tx) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
@@ -340,6 +364,7 @@ func (t *Tx) QueryContext(ctx context.Context, query string, args ...any) (*sql.
 	if err != nil {
 		return nil, err
 	}
+	t.news = t.news || !isRead(query) && !Quiet(query)
 	return t.Tx.QueryContext(ctx, query, args...)
 }
 
@@ -348,6 +373,7 @@ func (t *Tx) QueryRowContext(ctx context.Context, query string, args ...any) *sq
 	if err != nil {
 		return failed(ctx, t.d.read, err)
 	}
+	t.news = t.news || !isRead(query) && !Quiet(query)
 	return t.Tx.QueryRowContext(ctx, query, args...)
 }
 
@@ -448,7 +474,7 @@ func (d *DB) tx(ctx context.Context, on *sql.DB, opts *sql.TxOptions, f func(*Tx
 	if err := cmp.Or(raw.Commit(), say(ctx, "committed")); err != nil {
 		return err
 	}
-	if on == d.write {
+	if on == d.write && tx.news {
 		d.wrote()
 	}
 	for _, f := range tx.after {

@@ -674,17 +674,20 @@ func (r *Ranges) Changed() <-chan struct{} { return r.pool.Changed() }
 
 // List returns p's Ranges, or every Range Guildhall created when p is an Admin.
 func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
-	return r.list(ctx, sql.NullInt64{Int64: p.ID, Valid: !p.IsAdmin})
+	if p.IsAdmin {
+		return r.list(ctx, db.Who(0))
+	}
+	return r.list(ctx, db.Who(p.ID))
 }
 
-// list is the Ranges of one person, or everyone's.
-func (r *Ranges) list(ctx context.Context, person sql.NullInt64) ([]api.Range, error) {
+// list is the Ranges of who.
+func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {
 	q := db.New(r.pool)
 	s, err := q.GetSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.ListRanges(ctx, person)
+	rows, err := q.ListRanges(ctx, db.ListRangesParams(who))
 	if err != nil {
 		return nil, err
 	}
@@ -722,7 +725,7 @@ func (r *Ranges) Get(ctx context.Context, p db.Person, id int64) (api.Range, err
 	if err != nil {
 		return api.Range{}, err
 	}
-	list, err := r.list(ctx, sql.NullInt64{Int64: row.PersonID, Valid: true})
+	list, err := r.list(ctx, db.Who(row.PersonID))
 	if err != nil {
 		return api.Range{}, err
 	}

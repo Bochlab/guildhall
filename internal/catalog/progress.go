@@ -322,7 +322,7 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	if err != nil {
 		return out, err
 	}
-	xp, err := q.ListXP(ctx, sql.NullInt64{})
+	xp, err := q.ListXP(ctx, db.ListXPParams(db.Who(0)))
 	if err != nil {
 		return out, err
 	}

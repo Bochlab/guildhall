@@ -239,6 +239,8 @@ type app struct {
 	dclient          *http.Client
 	// sweep is how often the Lifetime sweep runs; 0 is every 50 ms.
 	sweep time.Duration
+	// poll is how long a Range's job waits before it asks Ludus again; 0 is 20 ms.
+	poll time.Duration
 	// streamIdle is how often a quiet event stream speaks; 0 is the default.
 	streamIdle time.Duration
 	// stall is how long a client may leave a connection standing; 0 is the default.
@@ -619,7 +621,7 @@ func (a *app) start() {
 	}
 	launches := lms.New(pool, cat, lms.Config{Secret: []byte(a.secret), Dial: a.dialLMS, Sweep: sweep, Fenced: a.fenced,
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }}, log)
-	a.rg, err = ranges.New(pool, lc, ranges.Config{Reserved: reserved, Poll: 20 * time.Millisecond, Sweep: sweep, Timeout: a.timeout,
+	a.rg, err = ranges.New(pool, lc, ranges.Config{Reserved: reserved, Poll: cmp.Or(a.poll, 20*time.Millisecond), Sweep: sweep, Timeout: a.timeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }, Grader: grader, Tunnel: a.vm, OutsidePublishing: a.publishing, Results: launches,
 		Audit: audit.New(pool, a.auditKeep), Sweeps: id.Sweeps()}, log)
 	if err != nil {
@@ -643,7 +645,7 @@ func (a *app) start() {
 	if !a.fenced {
 		cctx, stop := context.WithCancel(ctx)
 		done := make(chan struct{})
-		go func() { records.Run(cctx, 50*time.Millisecond); close(done) }()
+		go func() { records.Run(cctx, max(50*time.Millisecond, a.poll/2)); close(done) }()
 		a.stopCopy = sync.OnceFunc(func() { stop(); <-done })
 		a.t.Cleanup(a.stopCopy)
 	}

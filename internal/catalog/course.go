@@ -311,7 +311,7 @@ func (c *Catalog) LearnCourseFile(ctx context.Context, v Viewer, id int64, path 
 		return nil, db.NoRow(err, ErrNoCourseFile)
 	}
 	sees := face.ID
-	releases, err := q.ListPersonReleases(ctx, db.ListPersonReleasesParams{Who: sql.NullInt64{Int64: v.ID, Valid: true}, Today: v.Today})
+	releases, err := q.ListPersonReleases(ctx, db.ListPersonReleasesParams{FromPerson: v.ID, ToPerson: v.ID, Today: v.Today})
 	if err != nil {
 		return nil, err
 	}

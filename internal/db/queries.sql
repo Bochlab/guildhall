@@ -212,10 +212,10 @@ SELECT EXISTS (SELECT 1 FROM ranges WHERE person_id = $1 AND course = $2 AND uni
 SELECT * FROM ranges WHERE id = $1;
 
 -- name: ListRanges :many
--- Every Range when person_id is NULL (an Admin), else only that person's.
+-- The Ranges of some people (db.Who).
 SELECT r.*, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
-WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(person_id)
+WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 ORDER BY r.created_at, r.id;
 
 -- name: ReachedRanges :many
@@ -743,7 +743,7 @@ SELECT * FROM range_checks WHERE range_id = $1 ORDER BY check_key;
 SELECT * FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3;
 
 -- name: ListPersonReleases :many
--- The release of each Course every person, or person who, is on, the one that decides last: of those an Assignment or
+-- The release of each Course that each of some people (db.Who) is on, the one that decides last: of those an Assignment or
 -- Campaign that has not closed gives them the newest, then the one they started.
 SELECT CAST(x.person_id AS bigint) AS person_id, x.slug, CAST(x.course_id AS bigint) AS course_id, CAST(x.rule AS bigint) AS rule FROM (
     SELECT p.id AS person_id, cc.slug, cc.course_id, 1 AS rule FROM campaign_courses cc JOIN assignments a ON a.id = cc.assignment_id
@@ -756,7 +756,7 @@ SELECT CAST(x.person_id AS bigint) AS person_id, x.slug, CAST(x.course_id AS big
     WHERE a.kind = 'course' AND (a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text))
     UNION ALL
     SELECT person_id, slug, course_id, 2 FROM course_people
-) x WHERE CAST(sqlc.narg(who) AS bigint) IS NULL OR x.person_id = sqlc.narg(who) ORDER BY x.rule, x.course_id;
+) x WHERE x.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint) ORDER BY x.rule, x.course_id;
 
 -- name: StartRelease :exec
 -- The person starts the Course on release id, unless they started it on one before.
@@ -848,6 +848,7 @@ ON CONFLICT DO NOTHING;
 -- A person's Attempts at one Course's Range Units, newest first; earned when it is the first pass of its unit.
 SELECT sqlc.embed(attempts), CAST(unit_passes.attempt_id IS NOT NULL AS boolean) AS earned
 FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
+    AND unit_passes.person_id = attempts.person_id AND unit_passes.course = attempts.course AND unit_passes.unit = attempts.unit -- its key
 WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
 
 -- name: ListUnitPasses :many
@@ -855,10 +856,10 @@ SELECT unit_passes.course, unit_passes.unit, unit_passes.passed_at, attempts.xp
 FROM unit_passes JOIN attempts ON attempts.id = unit_passes.attempt_id WHERE unit_passes.person_id = $1;
 
 -- name: ListXP :many
--- Each person's XP, earned by the Attempts that first passed their Range Units; everyone's when person_id is NULL.
+-- Each person's XP, earned by the Attempts that first passed their Range Units; of some people (db.Who).
 SELECT unit_passes.person_id, CAST(sum(attempts.xp) AS integer) AS xp
 FROM unit_passes JOIN attempts ON attempts.id = unit_passes.attempt_id
-WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR unit_passes.person_id = sqlc.narg(person_id)
+WHERE unit_passes.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY unit_passes.person_id;
 
 -- name: GetDependencyVersion :one
@@ -928,6 +929,15 @@ SELECT a.* FROM assignments a WHERE a.id IN (
     SELECT ac.assignment_id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE p.id = $1
 );
 
+-- name: PersonEveryAssignment :many
+-- The Assignments that reach one person, and those they sat an Exam through that no longer do.
+SELECT a.* FROM assignments a WHERE a.id IN (
+    SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
+    UNION SELECT ac.assignment_id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE p.id = $1
+    UNION SELECT assignment_id FROM exam_takes WHERE exam_takes.person_id = $1
+    UNION SELECT assignment_id FROM attempts WHERE attempts.person_id = $1 AND assignment_id IS NOT NULL
+);
+
 -- name: RecordLaunch :exec
 INSERT INTO blueprint_launches (person_id, slug) VALUES ($1, $2)
 ON CONFLICT (person_id, slug) DO UPDATE SET launched_at = now();
@@ -947,7 +957,8 @@ SELECT person_id, slug, launched_at FROM blueprint_launches;
 SELECT * FROM assignments WHERE id = $1;
 
 -- name: ListAllUnitPasses :many
-SELECT person_id, course, unit, passed_at FROM unit_passes;
+-- The first pass of each Range Unit by some people (db.Who).
+SELECT person_id, course, unit, passed_at FROM unit_passes WHERE person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint);
 
 -- name: ListHeldRanges :many
 -- Every Range held now, with the Blueprint it was launched from, for the Assignments page.
@@ -1019,10 +1030,10 @@ ON CONFLICT (assignment_id, person_id) DO UPDATE SET ended_at = now(), ended_by 
     course_id = coalesce(exam_takes.course_id, EXCLUDED.course_id) WHERE exam_takes.ended_at IS NULL;
 
 -- name: ListExamTakes :many
--- The sittings of one Assignment, of one person, of both, or every one when neither is given, with who sits each.
+-- The sittings of some people (db.Who), through one Assignment when it is given, with who sits each.
 SELECT sqlc.embed(exam_takes), people.email, people.avatar FROM exam_takes JOIN people ON people.id = exam_takes.person_id
 WHERE (CAST(sqlc.narg(assignment_id) AS bigint) IS NULL OR exam_takes.assignment_id = sqlc.narg(assignment_id))
-    AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR exam_takes.person_id = sqlc.narg(person_id));
+    AND exam_takes.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint);
 
 -- name: ExamStarted :one
 -- Whether anyone has started a sitting of an Exam through the Assignment.
@@ -1032,11 +1043,11 @@ SELECT EXISTS (SELECT 1 FROM exam_takes WHERE assignment_id = $1);
 SELECT DISTINCT assignment_id FROM exam_takes;
 
 -- name: ListExamSubmits :many
--- How many Submits each person used at each Range Unit through each Assignment, and when the last was.
+-- How many Submits each of some people (db.Who) used at each Range Unit through each Assignment, and when the last was.
 SELECT CAST(assignment_id AS bigint) AS assignment_id, person_id, unit, CAST(count(*) AS integer) AS submits, CAST(max(created_at) AS timestamptz) AS last_at
 FROM attempts WHERE assignment_id IS NOT NULL AND NOT given_back
     AND (CAST(sqlc.narg(only_assignment) AS bigint) IS NULL OR assignment_id = sqlc.narg(only_assignment))
-    AND (CAST(sqlc.narg(only_person) AS bigint) IS NULL OR person_id = sqlc.narg(only_person))
+    AND person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY assignment_id, person_id, unit;
 
 -- name: CountReviews :many
@@ -1348,16 +1359,16 @@ SELECT at FROM audit_events WHERE outcome <> 'denied' ORDER BY id LIMIT 1;
 
 -- name: ListVersionPasses :many
 -- Each committed pass of a Range Unit on an exact Course version, outside Exams: the first graded passing Attempt of
--- each person, version and unit. One person's only when person_id is given.
+-- each person, version and unit; of some people (db.Who).
 SELECT person_id, CAST(course_id AS bigint) AS course_id, unit, CAST(min(graded_at) AS timestamptz) AS at FROM attempts
 WHERE passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
-    AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR person_id = sqlc.narg(person_id))
+    AND person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY person_id, course_id, unit;
 
 -- name: ListRegistrationStandings :many
--- Every registration with how far it is; one person's only when person_id is given.
+-- Each registration of some people (db.Who) with how far it is.
 SELECT id, person_id, course_id, sitting, progress, satisfied_at FROM registrations
-WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR person_id = sqlc.narg(person_id);
+WHERE person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint);
 
 -- name: ListManifests :many
 -- The frozen package manifests of versions @ids, an In list.
@@ -1401,13 +1412,13 @@ FROM attempts WHERE person_id = $1 AND course_id = $2 ORDER BY id;
 -- name: ListVersionActivity :many
 -- Each person's work on each Course version: Attempts at it, launches of its Range Units and launches of its AUs, with
 -- how many Attempts that count and when last, by sitting: an Exam's work is its sitting's (the Assignment it is sat through), 0 for
--- ordinary learning. One person's only when person_id is given.
+-- ordinary learning; of some people (db.Who).
 SELECT CAST(x.person_id AS bigint) AS person_id, CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(sum(x.attempts) AS integer) AS attempts, CAST(max(x.at) AS timestamptz) AS last_at FROM (
     SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts
     UNION ALL SELECT person_id, course_id, 0, 0, launched_at FROM course_version_launches
     UNION ALL SELECT g.person_id, g.course_id, g.sitting, 0, coalesce(l.settled_at, l.created_at) FROM launches l
         JOIN registrations g ON g.id = l.registration_id
-) x WHERE CAST(sqlc.narg(person_id) AS bigint) IS NULL OR x.person_id = sqlc.narg(person_id)
+) x WHERE x.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY x.person_id, x.course_id, x.sitting;
 
 -- name: Ready :one
