@@ -65,6 +65,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const finished = (a: MyAssignment) => a.status === "passed" || ["review", "passed", "failed"].includes(a.examState ?? "")
   const left = assigned.filter((a) => !finished(a))
   const next = home.continue
+  const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
   const waiting = assigned.find((a) => a.examState === "review")
   const groups = soonestFirst(byCourse(assigned), today)
   // What is behind the person is folded away; an Exam that waits for its review is not.
@@ -76,9 +77,9 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
       {assigned.length === 0 ? (
         <EmptyState small title="Nothing assigned"
-          action={mayEnter(me, "forge") && <Button asChild variant="normal" size="sm"><Link to="/forge/projects">Open Projects in the Forge</Link></Button>}>
-          {mayEnter(me, "forge")
-            ? "Preview drafts in the Forge. After publication, an Instructor can assign a Course to you in Teach."
+          action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
+          {firstProject
+            ? "An Instructor can assign a published Course in Teach. You can also browse Public Courses."
             : "When an Instructor assigns you a Course or a Range design, it shows up here."}
         </EmptyState>
       ) : (
@@ -130,6 +131,15 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
                 <div className="text-small text-muted">Your passes and results are on your Courses. XP is on your Profile.</div>
               </div>
               <Button asChild className="max-sm:w-full"><Link to="/courses"><Check aria-hidden /> View your Courses</Link></Button>
+            </>
+          ) : firstProject ? (
+            <>
+              <div className="min-w-[min(100%,12rem)] flex-1">
+                <div className="slot-label">Get started</div>
+                <b className="text-body">Try a Course in the Forge</b>
+                <div className="text-small text-muted">Open a draft and choose Preview. Your progress here stays separate from learner records.</div>
+              </div>
+              <Button asChild className="max-sm:w-full"><Link to="/forge/projects">Open Projects in the Forge</Link></Button>
             </>
           ) : (
             <>

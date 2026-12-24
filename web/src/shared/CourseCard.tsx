@@ -16,7 +16,7 @@ export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }
   const item = arena ? "CTF" : "Course"
   return (
     <EmptyState art={arena ? "/art/empty-ranges.png" : "/art/empty-blueprints.png"} title={arena ? "No CTFs yet" : "No Courses yet"}
-      action={<>
+      action={(author || instructor) && <>
         {author && <Button asChild><Link to="/forge/projects">Open Projects in the Forge</Link></Button>}
         {instructor && <Button asChild variant={author ? "normal" : "primary"}><Link to="/teach/courses">Open Courses in Teach</Link></Button>}
       </>}>

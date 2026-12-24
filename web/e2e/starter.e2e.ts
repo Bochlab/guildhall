@@ -70,3 +70,16 @@ test("the empty Forge offers the starter content, and adds it once as drafts", a
   }
   await learner.context().close()
 })
+
+test("empty lists direct Authors to the Forge and Instructors to Teach", async () => {
+  for (const isAuthor of [true, false]) {
+    const staff = await person(isAuthor ? "author@example.com" : "instructor@example.com", { isAuthor, isInstructor: !isAuthor })
+    for (const path of ["/courses", "/arena"]) {
+      await staff.goto(path)
+      await expect(staff.getByText(path === "/arena" ? "No CTFs yet" : "No Courses yet")).toBeVisible()
+      await expect(staff.getByRole("link", { name: "Open Projects in the Forge" })).toHaveCount(isAuthor ? 1 : 0)
+      await expect(staff.getByRole("link", { name: "Open Courses in Teach" })).toHaveCount(isAuthor ? 0 : 1)
+    }
+    await staff.context().close()
+  }
+})
