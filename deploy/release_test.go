@@ -410,9 +410,9 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	same("an update whose backup failed")
 
 	// It is killed once the new program is in place and before the restart. systemctl is the installer's next step.
-	g.do(`printf '#!/bin/sh\nkill -9 -- $(cat /run/update.pid) $PPID\n' >/usr/local/sbin/systemctl && chmod 0755 /usr/local/sbin/systemctl`)
-	if out, err := g.try("setsid -w bash -c 'echo $$ >/run/update.pid; exec update'"); err == nil {
-		t.Fatalf("the update went through: %s", out)
+	g.do(`printf '#!/bin/sh\nkill -9 $(cat /run/update.pid) $PPID\n' >/usr/local/sbin/systemctl && chmod 0755 /usr/local/sbin/systemctl`)
+	if out, err := g.try("setsid -w bash -c 'echo $$ >/run/update.pid; exec update'"); err == nil || !strings.Contains(out, "did not exit normally") {
+		t.Fatalf("the update was not killed: %v\n%s", err, out)
 	}
 	g.do("rm /usr/local/sbin/systemctl")
 	if n := g.do("cmp -s /usr/local/libexec/guildhall /proc/$(systemctl show -P MainPID guildhall)/exe && echo same || echo other"); n != "other" {
