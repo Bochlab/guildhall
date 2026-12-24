@@ -35,7 +35,7 @@ It prints the container's number and address. With `105` as the number, show the
 pct exec 105 -- /usr/local/bin/guildhall setup-token
 ```
 
-Open the address, enter the token, and choose the first Admin's email and password. The page then asks for [the Ludus URL and key](ludus.md) and leads to the Forge, where **Add starter content** brings two Range designs and a first Course as [drafts to publish](authoring.md#the-path). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Open the Forge and choose **Add starter content** to get two Range designs and a first Course as [drafts to publish](authoring.md#the-path). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 The address comes from DHCP and is in Guildhall's settings, so give the container a fixed one. Set what you need in front of `bash`:
 

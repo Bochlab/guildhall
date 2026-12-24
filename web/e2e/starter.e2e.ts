@@ -24,6 +24,19 @@ test("the empty Forge offers the starter content, and adds it once as drafts", a
   await expect(offer).toHaveCount(0)
   await checkAll(page, "the Forge with the starter content")
 
+  // The last read saw an empty Forge, but someone else saved a project before the click.
+  // The next read hides the offer. The reason for the refusal must stay.
+  await page.route("**/api/forge", async (r) => {
+    const current = await (await r.fetch()).json()
+    await r.fulfill({ json: { ...current, projects: [] } })
+  }, { times: 1 })
+  await page.route("**/api/forge/starter", (r) => r.fulfill({ status: 409, json: { error: "Nothing was added: the Forge has other files already in kali-desktop" } }), { times: 1 })
+  await page.reload()
+  await offer.click()
+  await expect(offer).toHaveCount(0)
+  await expect(page.getByRole("alert")).toContainText("Nothing was added")
+  await checkAll(page, "the Forge after a conflicting save")
+
   await page.reload()
   await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(3)
   await expect(offer).toHaveCount(0)

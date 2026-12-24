@@ -18,9 +18,9 @@ export function Starter({ empty }: { empty: boolean }) {
             <p className="text-small text-muted">Add editable drafts without internet access. Learners see them only after publication.</p>
           </div>
           <Button type="button" variant="normal" disabled={add.isPending} onClick={() => add.mutate(undefined)}>{add.isPending ? "Adding..." : "Add starter content"}</Button>
-          {add.isError && <Note tone="bad" role="alert" className="w-full">{add.error.message}</Note>}
         </section>
       )}
+      {add.isError && <Note tone="bad" role="alert" className="mb-4">{add.error.message}</Note>}
       <div role="status">{add.data && <Brought from="The starter content" list={add.data}>Test and publish the Range designs first: a Course needs those it launches.</Brought>}</div>
     </>
   )
