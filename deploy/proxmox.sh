@@ -49,7 +49,7 @@ fi
 # Stage in a new directory. Only the guest extracts the package, after rechecking the bytes that arrived.
 stage=$(pct exec "$id" -- mktemp -d /root/.guildhall-stage.XXXXXXXX)
 [[ $stage =~ ^/root/\.guildhall-stage\.[a-zA-Z0-9]{8}$ ]] || fail "cannot stage the archive"
-trap 'pct exec "$id" -- rm -rf -- "$stage"' EXIT
+trap 'pct exec "$id" -- rm -rf -- "$stage" || echo "Check the staging directory $stage in container $id" >&2' EXIT
 pct push "$id" "$archive" "$stage/guildhall_linux_amd64.tar.gz"
 # shellcheck disable=SC2016 # for the shell inside
 pct exec "$id" -- bash -euc '
@@ -58,4 +58,4 @@ pct exec "$id" -- bash -euc '
   sha256sum --check --strict checksums.txt
   tar -xOzf guildhall_linux_amd64.tar.gz --wildcards "*/update.sh" >update.sh
   URL=$3 bash ./update.sh "$1"' bash "$stage" "$sum" "${URL:-}"
-echo "Guildhall is in container $id. For first setup: pct exec $id -- /usr/local/bin/guildhall setup-token"
+echo "Guildhall is in container $id."

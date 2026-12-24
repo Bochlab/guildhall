@@ -71,3 +71,11 @@ Inside the guest as root, `update` reads the same folder. You can give it anothe
 Before a change, the updater saves a Guildhall backup and a copy of `/etc/guildhall` together under `/root/guildhall-backup.*`. The two archives contain secrets. Move them to protected storage, check free disk space before updating again and follow [the recovery guide](database.md#go-back-to-an-older-release) if the new version fails. No second instance should connect to the same Ludus account.
 
 `pct destroy 105 --force --purge` deletes the container with its data.
+
+### Recovery and development builds
+
+A failed first install can leave a partially configured guest. Read the service log. If the guest has never held work, correct the installation problem and create a fresh guest. Check the ID and the contents before removing anything. Keep a guest with existing data for recovery.
+
+For development builds that change the initial database schema, use a fresh installation with fake Ludus. Readiness alone cannot detect an incompatible change within the same schema version.
+
+For a rollback, stop Guildhall and protect the current state. Follow [the Linux restore procedure](install-linux.md#back-up-restore-upgrade-remove) with the previous binary and an empty database. Restore the matching settings archive as root with `tar -xzf settings.tar.gz -C /etc` before restoring `data.tar.gz`. Keep the original instance stopped until only one copy has access to Ludus.
