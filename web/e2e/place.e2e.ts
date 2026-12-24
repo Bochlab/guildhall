@@ -8,7 +8,7 @@ import { admin, approvedCourse, approvedSeed, menu, nav, onAdminPage, page, pers
 
 onAdminPage(async () => {
   await approvedSeed()
-  await post(`/api/courses/${await approvedCourse("first-flag")}/visibility`, { public: true })
+  for (const folder of ["first-flag", "file-permissions"]) await post(`/api/courses/${await approvedCourse(folder)}/visibility`, { public: true })
   for (const name of ["ana", "ben", "cy"]) await post("/api/invites", { email: `${name}@example.com` })
   for (let i = 1; i <= 30; i++) await post("/api/classes", { name: `Intake ${String(i).padStart(2, "0")}` })
   for (let i = 1; i <= 55; i++) await post("/api/forge/projects", { kind: "course", slug: `draft-${i}`, title: `Draft ${String(i).padStart(2, "0")}` })
@@ -60,6 +60,22 @@ test("Classes come back filtered, as long as they were, on the row that was open
   await menu(page, /^Classes/).click()
   await expect(rows).toHaveCount(25)
   await expect(box(page, /Classes/)).toHaveValue("")
+})
+
+test("a link within a lesson does not make the breadcrumb go anywhere but up", async () => {
+  await page.goto("/courses/file-permissions")
+  const course = heading(page, "File permissions")
+  await expect(course).toBeVisible()
+  await page.evaluate(() => { location.hash = "part" }) // as a link to a part of a lesson does: an entry React Router did not make
+  const unit = page.getByRole("list", { name: /^Outline/ }).getByRole("link").first()
+  await unit.click()
+  await expect(course).toHaveCount(0)
+  await page.evaluate(() => { location.hash = "part" })
+  await page.getByRole("link", { name: /^Next/ }).first().click()
+  await expect(page).not.toHaveURL(/#/)
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "File permissions" }).click()
+  await expect(page).toHaveURL(/\/courses\/file-permissions(#part)?$/)
+  await expect(course).toBeVisible()
 })
 
 test("the Forge's Projects come back past their first page, and People keeps its filter behind a person", async () => {

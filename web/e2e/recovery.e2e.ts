@@ -248,7 +248,7 @@ test("staff read what counts: each unit's mark, the window apart, each activity'
   version = 2
   await boss.reload()
   await expect(boss.getByText(/^On v2, 2 of 3 units count toward passing; the rest are practice or optional\. Anyone on v1 counts that version's units/)).toBeVisible()
-  await expect(boss.getByRole("region", { name: "People on Recovery" }).getByText("v1", { exact: true }).locator("visible=true")).toBeVisible()
+  await expect(boss.getByRole("region", { name: "People on Recovery" }).getByText("on v1", { exact: true }).locator("visible=true")).toBeVisible()
   await boss.unrouteAll({ behavior: "wait" })
 
   await boss.goto("/teach/courses")
@@ -263,7 +263,7 @@ test("staff read what counts: each unit's mark, the window apart, each activity'
   const drawer = boss.getByRole("main")
   await drawer.getByRole("link", { name: /^People/ }).click()
   const roster = drawer.getByRole("region", { name: "People taking Recovery" })
-  await expect(roster.getByText(/^v\d+$/).locator("visible=true").first()).toBeVisible()
+  await expect(roster.getByText(/^Measured on v\d+$/).locator("visible=true").first()).toBeVisible()
   await roster.getByRole("link", { name: /^ana/ }).click()
   const acts = drawer.getByRole("region", { name: "Activities" })
   await expect(acts.getByRole("listitem").filter({ hasText: "Final quiz" })).toContainText(/best 100% in \d+ submissions?/)

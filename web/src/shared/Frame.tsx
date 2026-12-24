@@ -59,8 +59,8 @@ function useHeadingFocus(pathname: string) {
       const now = document.activeElement
       // Back in a list, the row they had opened. It may come after the heading, or go once the list is read again.
       const row = back && (now === document.body || now === h1) && opened()
-      if (row) return row.focus()
-      if (!h1 || now !== document.body) return
+      if (row) row.focus()
+      if (!h1 || document.activeElement !== document.body) return
       h1.tabIndex = -1
       h1.focus({ preventScroll: true })
     }
