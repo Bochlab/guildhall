@@ -48,6 +48,10 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 
 Run `scripts/test.sh stack` from a checkout on Linux with Docker and Compose. This builds the checkout, starts the packaged app with SQLite and fake Ludus, checks both ports and the record store, and removes what it started. CI does this in the package job, before a release is tagged. No live account or fixed host ports are needed. Separate runs can overlap. Each has its own project, image, temporary data and loopback ports.
 
+## Check the files of a release
+
+Run `scripts/test.sh package` on Linux on amd64 with Docker, Helm and Podman. It makes the archives, the chart and the image for both processors as the release workflow does, and checks their contents, versions, checksums and licences. Then it installs the archive in a guest with systemd, a Podman container without root, and does what goes wrong there: a damaged or incomplete package, a second update at once, a backup that fails, and a kill between the new program and the restart. Each must leave the records, the settings and a running Guildhall, and the same command must finish the work afterwards. A second guest takes over from the backup. The host's half, `deploy/proxmox.sh`, needs a Proxmox VE host and is not covered. CI does this in the release job of every pull request.
+
 For browser work, use `scripts/test.sh e2e` with the file you changed. Use a separate checkout per concurrent edit so that builds do not overwrite one another's UI. Keep live credentials out of ordinary development. Use the read-only check below when the question is about the actual server.
 
 ## Check a live test environment

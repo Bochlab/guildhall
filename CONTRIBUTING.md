@@ -35,12 +35,13 @@ Pick the checks that cover your change. The examples below run from the reposito
 | Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
 | README, guides, API reference or public site | `npm --prefix web run site` |
 | Container and Compose setup | `scripts/test.sh stack` |
+| Installer, updater, release files or their licences | `scripts/test.sh package` |
 
 Replace the example filters with a test that exercises your change. Check the test name and count in the output. A Go filter can pass without running a test.
 
 The SQLite and web unit tests work without Docker. Start Docker for the PostgreSQL, browser, stack and conformance checks. Each browser test file gets its own server and database. Use `--workers=1` to run files one at a time.
 
-`scripts/test.sh full` runs six suites, including both ADL conformance suites. The stack check runs separately. See [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
+`scripts/test.sh full` runs six suites, including both ADL conformance suites. The stack and package checks run separately. The package check also needs Helm and [Podman](https://podman.io), which runs its guests without root. See [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
 
 ## Where to work
 
