@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, Me, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
-import { Badge, Button, EmptyState, LABEL, Loading, nameOf, Note, PageHeader, RankGem, ReadError, StatusBadge, Versions } from "@/components/ui"
+import { Badge, Button, EmptyState, LABEL, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge, Versions } from "@/components/ui"
 import { plural, styleBadge } from "@/lib/course"
 import { ruleText } from "@/lib/review"
 import { mayEnter } from "@/lib/sites"
@@ -61,20 +61,28 @@ export function CourseList({ base, title, line, published }: { base: string; tit
                         <Link to={`${base}/${encodeURIComponent(c.slug)}`} className="opens text-ui font-bold hover:text-accent">{c.title}</Link>{" "}
                         <span className="text-small whitespace-nowrap text-muted">{same(c.title) && c.slug + " "}v{c.version}</span>
                         {/* Under the name, where a phone shows it. */}
-                        {newer && <span className="mt-1 block"><Badge tone="warn" title={`v${newer.version} is tested or reviewed in the Forge`}>New release coming: v{newer.version}</Badge></span>}
+                        {newer && <span className="mt-1 block"><Badge tone="warn">New release coming: v{newer.version}</Badge> <span className="text-small text-muted">In testing or review in the Forge</span></span>}
                       </td>
                       <Cell label="Style"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span></Cell>
                       <Cell label="Range Units">
                         <span className="inline-flex flex-wrap items-center gap-1">
                           {units.map((u) => rank(u.blueprint!)
-                            ? <span key={u.key} title={`${u.title}: ${u.blueprint}`}><RankGem rank={rank(u.blueprint!)!} small decorative /></span>
+                            ? <RankGem key={u.key} rank={rank(u.blueprint!)!} small decorative />
                             : <span key={u.key} className="text-small text-muted" aria-hidden>{u.blueprint}</span>)}
                           {units.length > 0 && <span className="sr-only">{plural(units.length, "Range Unit")}: {units.map((u) => `${u.blueprint}${rank(u.blueprint!) ? `, Rank ${rank(u.blueprint!)}` : ""}`).join("; ")}</span>}
                           {/* A Course with no Range Unit counts what it has instead, as its learners' card does, for every reader. */}
                           {units.length === 0 && <span className="text-small text-muted">{activityCount(c) === "-" ? <><span aria-hidden>-</span><span className="sr-only">0 Range Units</span></> : activityCount(c)}</span>}
                         </span>
+                        {units.length > 0 && (
+                          <details className="relative z-1 w-fit text-small">
+                            <summary className="py-1.5 text-accent">Units<span className="sr-only"> in {c.title}</span></summary>
+                            <ul className="grid gap-1 text-muted [overflow-wrap:anywhere]">
+                              {units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{rank(u.blueprint!) && ` · Rank ${rank(u.blueprint!)}`}</li>)}
+                            </ul>
+                          </details>
+                        )}
                       </Cell>
-                      <Cell label="Sent by" title={c.submittedBy}>{nameOf(c.submittedBy)}</Cell>
+                      <Cell label="Sent by" className="text-small [overflow-wrap:anywhere]">{c.submittedBy}</Cell>
                       <Cell label="Status">
                         <span className="inline-flex flex-wrap items-center gap-1.5">
                           {c.status !== "approved" && <StatusBadge status={c.status} />}

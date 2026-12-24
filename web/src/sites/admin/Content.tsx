@@ -136,8 +136,14 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         {d.build === "not built" && <Badge tone="dim">Not built</Badge>}
         {!d.build && <span className="text-muted">-</span>}
       </Cell>
-      <Cell label="Used by" className="text-muted sm:max-w-56" title={usedBy.join("; ")}>
-        {usedBy.slice(0, 3).join("; ") || "-"}{usedBy.length > 3 && ` and ${usedBy.length - 3} more`}
+      <Cell label="Used by" className="text-muted sm:max-w-56">
+        {usedBy.slice(0, 3).join("; ") || "-"}
+        {usedBy.length > 3 && (
+          <details className="relative z-1 text-small">
+            <summary className="py-1.5 text-accent">{usedBy.length - 3} more<span className="sr-only"> using {d.name}</span></summary>
+            {usedBy.slice(3).join("; ")}
+          </details>
+        )}
       </Cell>
       <Cell label="Status">
         <span title={d.status === "approved" && d.approvedAt ? `Approved ${minute(d.approvedAt)}` : replacedNotes(d, e.versions)[0]?.text}>
@@ -150,7 +156,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         {d.testOnly && <span className="mt-1 block text-small text-gold">{d.testOnly}</span>}
         {drift && <span className={`mt-1 block text-small ${drift.tone}`}>{drift.text(d)}</span>}
         {d.managed && <span className="mt-1 block text-small text-muted">Managed by Guildhall: installed at the launch that needs it</span>}
-        {newer && <span className="mt-1 block"><Badge tone="warn" title={`Version ${label(newer)} is approved with its Range design in the Forge`}>New version coming</Badge> <span className="text-gold">{label(newer)}</span></span>}
+        {newer && <span className="mt-1 block"><Badge tone="warn">New version coming</Badge> <span className="text-gold">{label(newer)}</span> <span className="text-muted">Pending Range design approval in the Forge</span></span>}
       </Cell>
       <td className="whitespace-nowrap sm:text-right">
         <Action key={d.id} d={d} />

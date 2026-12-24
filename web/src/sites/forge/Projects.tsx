@@ -179,7 +179,7 @@ function SourceRow({ s, projects, onPulled }: { s: Source; projects: number; onP
         </div>
         {s.commit && (
           <div className="text-small text-muted">
-            At <span className="font-mono" title={s.commit}>{s.commit.slice(0, 12)}</span> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
+            At <code>{s.commit}</code> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
           </div>
         )}
       </div>

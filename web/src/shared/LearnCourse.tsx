@@ -176,11 +176,17 @@ const useScoreboards = (slug: string, enabled = true) => useQuery({ queryKey: ["
 /** A CTF's Scoreboards: one for each Assignment of it the person is on, or every one to staff. */
 function Scoreboards({ slug }: { slug: string }) {
   const boards = useScoreboards(slug)
+  const [emails, setEmails] = useState(false)
   const list = boards.data ?? []
   if (list.length === 0 && !boards.isError) return null
   return (
     <section aria-labelledby="scoreboard-title">
-      <h2 id="scoreboard-title" className="section-title mb-2.5">Scoreboard</h2>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="scoreboard-title" className="section-title">Scoreboard</h2>
+        {list.length > 0 && <label className="inline-flex items-center gap-2 py-1.5 text-small">
+          <input type="checkbox" checked={emails} onChange={(e) => setEmails(e.target.checked)} /> Show email addresses
+        </label>}
+      </div>
       {boards.isError && <ReadError what="The Scoreboard" error={boards.error} onRetry={() => boards.refetch()} retrying={boards.isFetching} stale={list.length > 0} className="mb-3" />}
       <div className="grid gap-3">
         {list.map((b) => {
@@ -200,7 +206,7 @@ function Scoreboards({ slug }: { slug: string }) {
                         <td>
                           <span className="flex items-center gap-2">
                             <Avatar email={e.email} avatar={e.avatar} size={24} />
-                            <span title={e.email}>{nameOf(e.email)}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{emails ? e.email : nameOf(e.email)}</span>
                             {e.you && <Badge tone="info">You</Badge>}
                           </span>
                         </td>

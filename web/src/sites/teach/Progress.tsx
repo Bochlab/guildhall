@@ -21,7 +21,7 @@ export function StandingBadges({ s, version }: { s: CourseStanding; version?: nu
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className={`bdg ${tone}`}>{s.status === "passed" && <Check aria-hidden />}{label}</span>
       {s.pastDue && <span className="bdg bad">Past due</span>}
-      {version !== undefined && <span className="text-small text-muted" title={`Measured on version ${version}`}>v{version}</span>}
+      {version !== undefined && <span className="text-small text-muted">Measured on <span>v{version}</span></span>}
     </span>
   )
 }
@@ -111,8 +111,8 @@ function VersionReport({ courseId, titleOf }: { courseId: number; titleOf: (key:
         <li className="inline-flex items-center gap-1"><Activity className="size-3.5" aria-hidden />{r.sessions} {r.sessions === 1 ? "session" : "sessions"}</li>
         <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />{r.minutes} min</li>
         <li className="inline-flex items-center gap-1"><Users className="size-3.5" aria-hidden />{r.classes.map((c) => `${c.class || "No Class"} ${c.satisfied}/${c.people}`).join(" · ") || "nobody"}</li>
-        {r.scores.map((s) => <li key={s.key} className="inline-flex items-center gap-1" title={s.key}><Target className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}/{s.total} in {s.attempts} {s.attempts === 1 ? "Attempt" : "Attempts"}</li>)}
-        {r.quizzes.map((s) => <li key={`quiz-${s.key}`} className="inline-flex items-center gap-1" title={s.key}><ListChecks className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}% in {s.submissions} {s.submissions === 1 ? "submission" : "submissions"}</li>)}
+        {r.scores.map((s) => <li key={s.key} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><Target className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}/{s.total} in {s.attempts} {s.attempts === 1 ? "Attempt" : "Attempts"}{titleOf(s.key) !== s.key && <code>({s.key})</code>}</li>)}
+        {r.quizzes.map((s) => <li key={`quiz-${s.key}`} className="inline-flex flex-wrap items-center gap-1 [overflow-wrap:anywhere]"><ListChecks className="size-3.5" aria-hidden />{titleOf(s.key)}: best {s.best}% in {s.submissions} {s.submissions === 1 ? "submission" : "submissions"}{titleOf(s.key) !== s.key && <code>({s.key})</code>}</li>)}
         {r.lastActivity && <li>last {minute(r.lastActivity)}</li>}
       </ul>
       {q.isError && <ReadError what="This version's report" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale />}
@@ -126,7 +126,7 @@ const EVENT: Record<string, string> = {
 
 /** One line of a person's timeline: what happened, its state, links to the launch, Attempt and sitting it belongs to,
  * and for a statement its class, session, score, completion and duration. */
-function TimelineItem({ e, go, titleOf }: { e: TimelineEvent; go: (key: string) => void; titleOf: (key: string) => string }) {
+function TimelineItem({ e, go, titleOf, details }: { e: TimelineEvent; details: boolean; go: (key: string) => void; titleOf: (key: string) => string }) {
   const tone = e.passed === false ? "bad"
     : e.state === "passed" || e.passed ? "ok" : "dim"
   const link = (key: string, text: string) => (
@@ -136,15 +136,14 @@ function TimelineItem({ e, go, titleOf }: { e: TimelineEvent; go: (key: string) 
     <li id={`tl-${e.key}`} tabIndex={-1} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-line px-2 py-1.5 text-small first:border-t-0">
       <span className="text-small text-muted">{minute(e.at)}</span>
       <span className="bdg info">{EVENT[e.kind] ?? e.kind}</span>
-      {/* The activity by its title; the author's key and the statement's class are in the title. */}
-      {e.unit && <span className="text-small font-semibold" title={e.unit}>{titleOf(e.unit)}</span>}
+      {e.unit && <span className="text-small font-semibold">{titleOf(e.unit)}</span>}
       {e.kind === "statement" ? (
         <>
-          <span className="text-small" title={`${e.verb ?? ""} · ${e.class ?? ""} statement`}>{e.verb?.split("/").pop()}</span>
+          <span className="text-small">{e.verb?.split("/").pop()}</span>
           {e.passed != null && <Badge tone={e.passed ? "ok" : "bad"}>{e.passed ? "Passed" : "Failed"}</Badge>}
           {e.score != null && <span className="text-small">score {Math.round(e.score * 100)}%</span>}
           {e.completion != null && <span className="text-small">{e.completion ? "completed" : "not completed"}</span>}
-          {e.duration && <span className="text-small text-muted" title={e.duration}>{isoLasted(e.duration)}</span>}
+          {e.duration && <span className="text-small text-muted">{isoLasted(e.duration)}</span>}
         </>
       ) : (
         <>
@@ -153,10 +152,19 @@ function TimelineItem({ e, go, titleOf }: { e: TimelineEvent; go: (key: string) 
           {e.seconds != null && <span className="text-small text-muted">{lasted(e.seconds)}</span>}
         </>
       )}
-      {e.session && <span className="text-small text-muted" title={`Session ${e.session}`}>session …{e.session.slice(-6)}</span>}
+      {e.session && !details && <span className="text-small text-muted">session …{e.session.slice(-6)}</span>}
       {e.kind !== "launch" && !!e.launchId && link(`launch/${e.launchId}`, `Launch #${e.launchId}`)}
       {e.kind !== "attempt" && !!e.attemptId && link(`attempt/${e.attemptId}`, `Attempt #${e.attemptId}`)}
       {e.kind !== "review" && !!e.sitting && link(`review/${e.sitting}`, `Sitting ${e.sitting}`)}
+      {details && (
+        <div className="basis-full text-muted [overflow-wrap:anywhere]">
+          {e.unit && <div>Unit key · <code>{e.unit}</code></div>}
+          {e.verb && <div>Verb · <code>{e.verb}</code></div>}
+          {e.class && <div>Statement class · {e.class}</div>}
+          {e.duration && <div>Duration · {e.duration}</div>}
+          {e.session && <div>Session · <code>{e.session}</code></div>}
+        </div>
+      )}
     </li>
   )
 }
@@ -189,6 +197,7 @@ function TimelineView({ courseId, personId }: { courseId: number; personId: numb
   const titles = Object.assign({}, ...all.map((p) => p.titles ?? {})) as Record<string, string>
   const titleOf = (k: string) => titles[k] ?? k
   // A link to an event shows it, loading older pages until it is there; one not on this Timeline says so.
+  const [details, setDetails] = useState(false)
   const [want, setWant] = useState<string | null>(null)
   const [absent, setAbsent] = useState<string | null>(null)
   useEffect(() => {
@@ -213,7 +222,12 @@ function TimelineView({ courseId, personId }: { courseId: number; personId: numb
         onRetry={() => (qs.data ? qs.fetchNextPage() : qs.refetch())} className="mb-2" />}
       {qs.isPending && <Loading what="the Timeline" />}
       {qs.data && events.length === 0 && <p className="text-small text-muted">Nothing yet.</p>}
-      {events.length > 0 && <ul className="rounded-md border border-line bg-control">{events.map((e) => <TimelineItem key={e.key} e={e} go={setWant} titleOf={titleOf} />)}</ul>}
+      {events.length > 0 && <>
+        <label className="inline-flex items-center gap-2 py-1.5 text-small">
+          <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Show unit keys and statement details
+        </label>
+        <ul className="rounded-md border border-line bg-control">{events.map((e) => <TimelineItem key={e.key} e={e} go={setWant} titleOf={titleOf} details={details} />)}</ul>
+      </>}
       {absent && <Note tone="warn" role="status" className="mt-2">{absent.replace("/", " #")} is not on this version's Timeline.</Note>}
       {qs.hasNextPage && !(qs.isError && qs.data) && <Button variant="normal" size="sm" className="mt-2" disabled={qs.isFetchingNextPage} onClick={() => qs.fetchNextPage()}>Older</Button>}
     </>

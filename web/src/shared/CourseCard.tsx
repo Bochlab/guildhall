@@ -5,7 +5,7 @@ import type { LearnCourse, Me } from "@/api/types"
 import { Badge, Button, EmptyState, Input, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
-import { day, days } from "@/lib/format"
+import { days } from "@/lib/format"
 import { BlueprintArt } from "@/shared/Design"
 import { Passed } from "@/shared/Outline"
 
@@ -90,7 +90,7 @@ export function CourseCard({ c, staff, when }: { c: LearnCourse; staff: boolean;
             ) : <span>{units.length > 0 ? "Nothing in it counts toward passing" : activities > 0 ? "No Range to launch: its activities play here" : "Reading only: no Range to launch"}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {c.passedAt ? <><Passed at={c.passedAt} /><span className="text-small text-muted">{day(c.passedAt)}</span></>
+            {c.passedAt ? <Passed at={c.passedAt} />
               : (c.exam || !!c.progress?.units) && <Badge tone={tone}>{state}</Badge>}
             {c.style === "exam" && <Badge tone="warn">Exam</Badge>}
             {staff && <span className={`bdg ${c.public ? "info" : "dim"}`}>{c.public ? "Public" : "Private"}</span>}

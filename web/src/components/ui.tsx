@@ -249,8 +249,8 @@ export function Versions({ versions, current, onOpen, detail }: { versions: Vers
           <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line pb-1 text-small last:border-0 last:pb-0">
             <span className="w-16">v{v.version}</span>
             <StatusBadge status={v.status} />
-            <span className="order-last basis-full text-small text-muted" title={v.submittedBy || undefined}>
-              {minute(v.submittedAt)} · {v.submittedBy ? nameOf(v.submittedBy) : "unknown"}{detail && ` · ${detail(v.id)}`}
+            <span className="order-last min-w-0 basis-full text-small text-muted [overflow-wrap:anywhere]">
+              {minute(v.submittedAt)} · {v.submittedBy || "unknown"}{detail && ` · ${detail(v.id)}`}
             </span>
             {v.id === current
               ? <span className="ml-auto px-2 text-small text-accent">Showing</span>

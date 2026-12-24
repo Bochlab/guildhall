@@ -160,16 +160,17 @@ function Revisions({ d, at, linked, dirty }: { d: ProjectDetail; at: string; lin
   )
   return (
     <Panel id="revisions-title" title="Revisions">
+      {dirty && !linked && all.length > 1 && <p className="mb-2 text-small text-muted">Save or discard your changes before restoring a revision.</p>}
       <ul aria-label="Revisions" className="grid grid-cols-[minmax(0,1fr)]">
         {all.map((r) => (
           <li key={r.number} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 text-small last:border-0">
             <span className="w-8">{r.number}</span>
             <span className="min-w-[min(100%,14rem)] flex-1 [overflow-wrap:anywhere]">
               {r.note || <span className="text-muted">No note</span>}
-              <span className="block text-small text-muted"><span title={r.by}>{nameOf(r.by)}</span>{r.byKey && " with an API key"} · {minute(r.at)}{r.commit && <> · commit <span className="font-mono" title={r.commit}>{r.commit.slice(0, 12)}</span></>}</span>
+              <span className="block text-small text-muted">{r.by}{r.byKey && " with an API key"} · {minute(r.at)}{r.commit && <> · commit <code>{r.commit}</code></>}</span>
             </span>
             <Button variant="plain" size="sm" onClick={() => setCompare({ from: r.before, to: r.number })}>Changes<span className="sr-only"> in revision {r.number}</span></Button>
-            {!linked && r.number !== newest && <Button variant="plain" size="sm" disabled={dirty} title={dirty ? "Save or discard your changes first" : undefined} onClick={() => { restore.reset(); setBack(r) }}><Undo2 aria-hidden /> Restore<span className="sr-only"> revision {r.number}</span></Button>}
+            {!linked && r.number !== newest && <Button variant="plain" size="sm" disabled={dirty} onClick={() => { restore.reset(); setBack(r) }}><Undo2 aria-hidden /> Restore<span className="sr-only"> revision {r.number}</span></Button>}
           </li>
         ))}
       </ul>
@@ -506,7 +507,7 @@ function Reviewing({ d, at, open: r, me, go }: StepProps) {
           <p className="mb-2.5"><StateBadge r={r} /></p>
           <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-small [&>dd]:[overflow-wrap:anywhere] [&>dt]:text-muted">
             <dt>Files</dt><dd>revision {r.revision}{r.since ? `, since revision ${r.since}` : ", the first release"}</dd>
-            <dt>Digest</dt><dd className="font-mono text-small" title={r.digest}>{r.digest.slice(0, 16)}</dd>
+            <dt>Digest</dt><dd className="font-mono text-small">{r.digest}</dd>
             <dt>Made by</dt><dd>{r.makers.join(", ")}</dd>
             {r.state !== "testing" && <><dt>Sent by</dt><dd>{r.submittedBy}</dd></>}
             {r.note && <><dt>Note</dt><dd className="whitespace-pre-wrap">{r.note}</dd></>}

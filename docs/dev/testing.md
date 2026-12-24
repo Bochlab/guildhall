@@ -24,6 +24,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 
 ## Traps in the tests
 
+- **Health expects a 5 GB storage limit.** The tracking case in `admin.e2e.ts` sets it. Include both with `-g 'an Admin tracks Ranges|Health counts'` when filtering.
 - **The disabled person test cannot find its account.** The logout case in `recovery.e2e.ts` creates that person. When filtering, include both with `-g 'a logout leaves|on a phone every control'`.
 - **The phone test scrolls to the bottom but Save is still off screen.** Settings shows its heading while the Limits form loads. Wait for the form before scrolling so the browser measures the full page.
 - **A dialog's keyboard check lists missed links from the page behind it.** Wait for the named dialog to be visible before calling `checkAll`. If the dialog loads during the check, the test has already counted the page's controls and the browser now keeps focus inside the dialog.

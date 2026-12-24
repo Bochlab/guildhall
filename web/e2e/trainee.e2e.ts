@@ -163,7 +163,12 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await expect(learner).toHaveURL(/\/arena\/first-flag$/)
   const board = learner.getByRole("region", { name: /^Scoreboard: / })
   await expect(board.getByText(/learner/).first()).toBeVisible()
+  const emails = learner.getByRole("checkbox", { name: "Show email addresses" })
+  await emails.press("Space")
+  await expect(board.getByText(/learner@/).first()).toBeVisible()
   await checkAll(learner, "a CTF's Scoreboard")
+  await shots(learner, "arena-scoreboard")
+  await emails.uncheck()
 
   // A Submit given back shows why, and no result.
   await learner.route("**/api/learn/courses/linux-first-steps", async (route) => {

@@ -26,8 +26,8 @@ export function Countdown({ endsAt }: { endsAt: string }) {
     return () => clearInterval(t)
   }, [])
   return (
-    <span className="text-small text-muted" title={`Destroyed at ${minute(endsAt)}`}>
-      <span className="sr-only">Time left: </span>{timeLeft(new Date(endsAt).getTime() - now)}
+    <span className="text-small text-muted">
+      <span className="sr-only">Time left: </span>{timeLeft(new Date(endsAt).getTime() - now)} · Ends {minute(endsAt)}
     </span>
   )
 }

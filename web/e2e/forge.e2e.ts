@@ -75,6 +75,10 @@ test("a new project is drafted, checked, compared and restored", async () => {
   await page.getByRole("button", { name: "courses/linux-triage/course.yml" }).first().click()
   const yaml = page.getByRole("textbox", { name: "courses/linux-triage/course.yml" })
   await yaml.fill(`${await yaml.inputValue()}bogus: 1\n`)
+  await outline("Revisions").click()
+  await expect(page.getByText("Save or discard your changes before restoring a revision.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Restore revision 2" })).toBeDisabled()
+  await shots(page, "forge-dirty-revisions")
   await save().click()
   await expect(page.getByText("Saved as revision 4.")).toBeVisible()
   await step("Check").click()
@@ -301,9 +305,9 @@ test("a pull of a linked repository says what it brought, and the project shows 
 
   const row = page.getByRole("list", { name: "Linked repositories" }).getByRole("listitem").filter({ hasText: url })
   const pull = row.getByRole("button", { name: `Pull ${url}` })
-  const commit = row.locator("[title]").first()
-  const first = (await commit.getAttribute("title"))!
-  expect(first).toMatch(/^[0-9a-f]{40}$/)
+  const commit = row.locator("code")
+  await expect(commit).toHaveText(/^[0-9a-f]{40}$/)
+  const first = await commit.innerText()
   await pull.click()
   await expect(page.getByText(`${url} holds nothing new.`)).toBeVisible()
 
@@ -312,8 +316,10 @@ test("a pull of a linked repository says what it brought, and the project shows 
   const brought = page.getByRole("link", { name: "pulled", exact: true })
   await expect(page.getByText(`${url} brought a new revision to 1 project.`)).toBeVisible()
   await expect(page.getByText("Course, revision 2")).toBeVisible()
-  await expect(commit).not.toHaveAttribute("title", first)
-  const second = (await commit.getAttribute("title"))!
+  await expect(commit).not.toHaveText(first)
+  await expect(commit).toHaveText(/^[0-9a-f]{40}$/)
+  const second = await commit.innerText()
+  await shots(page, "linked-commit")
   await checkAll(page, "what a pull brought")
 
   // The project has the commit as its revision, and says line by line what is new in it.
@@ -322,7 +328,8 @@ test("a pull of a linked repository says what it brought, and the project shows 
   await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Look at the audit log.")
   await outline("Revisions").click()
   const newest = page.getByRole("list", { name: "Revisions" }).getByRole("listitem").first()
-  await expect(newest).toContainText(`commit ${second.slice(0, 12)}`)
+  await expect(newest).toContainText(`commit ${second}`)
+  await shots(page, "linked-revision")
   await newest.getByRole("button", { name: "Changes in revision 2" }).click()
   const changes = page.getByRole("region", { name: "Changes to courses/pulled/start.md" })
   await expect(changes).toContainText("- Look at the logs.")

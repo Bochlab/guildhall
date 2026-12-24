@@ -20,6 +20,7 @@ export function LudusLink() {
     mutationFn: (fingerprint: string) => api("/api/ludus/trust", { fingerprint }),
     onSuccess: () => qc.invalidateQueries(),
   })
+  const [details, setDetails] = useState(false)
   const [changing, setChanging] = useState(false)
   const l = link.data
   const unset = !!l && (!l.url || !l.keyPresent)
@@ -98,10 +99,13 @@ export function LudusLink() {
             <section className="panel" aria-labelledby="health-h">
               <h2 id="health-h" className="section-title mb-2">Health</h2>
               <p className="mb-1 text-small text-muted">{failing ? `${failing} of ${l.checks.length} need attention.` : `All ${l.checks.length} checks pass.`}</p>
+              <label className="inline-flex items-center gap-2 py-1.5 text-small">
+                <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Show details for passing checks
+              </label>
               <ul className="chk text-small">
                 {l.checks.map((c: HealthCheck) => (
-                  <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={<span title={local(c.detail)}>{local(c.value)}</span>}>
-                    {c.state !== "ok" ? local(c.detail) : <span className="sr-only">{local(c.detail)}</span>}
+                  <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={local(c.value)}>
+                    {details || c.state !== "ok" ? local(c.detail) : <span className="sr-only">{local(c.detail)}</span>}
                   </CheckRow>
                 ))}
               </ul>

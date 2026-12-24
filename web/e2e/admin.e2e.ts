@@ -184,6 +184,13 @@ test("Health counts what needs attention, and a failed read shows neither succes
   await nav(page, "Admin", /^Health/)
   await expect(page.getByText("of the 5.0 GB it may")).toBeVisible()
   await expect(page.getByText(/^until (25|26) Dec( 2035)? \d{2}:\d{2}$/)).toBeVisible()
+  const details = page.getByRole("checkbox", { name: "Show details for passing checks" })
+  await details.press("Space")
+  await expect(details).toBeChecked()
+  await expect(page.getByText(/Both ports use a certificate/)).not.toHaveClass(/sr-only/)
+  await checkAll(page, "Health with details")
+  await shots(page, "health-details")
+  await details.uncheck()
   const status = page.getByRole("status").first()
   await expect(status).toContainText("Every service Guildhall uses answers")
 

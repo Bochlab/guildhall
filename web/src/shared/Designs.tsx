@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Link, useSearchParams, useParams, useNavigate } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Me } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips, Versions } from "@/components/ui"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips, Versions } from "@/components/ui"
 import { filterBlueprints, STATUSES, type StatusFilter } from "@/lib/blueprintFilter"
 import { oneEach } from "@/lib/versions"
 import { BringBack, ReplacedNote } from "@/shared/BringBack"
@@ -52,9 +52,9 @@ export function DesignList({ base, title, line }: { base: string; title: string;
           {shown.map(({ key, shown: b, newer }) => (
             <BlueprintCard key={key} b={b} to={to(key)}>
               <StatusBadge status={b.status} />
-              {newer && <Badge tone="warn" title={`v${newer.version} is tested or reviewed in the Forge`}>New release coming</Badge>}
+              {newer && <Badge tone="warn">New release coming · v{newer.version}</Badge>}
               {!b.public && <span className="bdg dim">Private</span>}
-              <span className="min-w-0 truncate text-small text-muted" title={source(b)}>Forge · {nameOf(b.submittedBy)}</span>
+              <span className="min-w-0 text-small text-muted [overflow-wrap:anywhere]">Forge · {b.submittedBy}</span>
             </BlueprintCard>
           ))}
         </ul>
