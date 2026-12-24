@@ -103,6 +103,52 @@ func TestAnExamStaysPrivateAndItsAssignmentNeedsDays(t *testing.T) {
 	}
 }
 
+// What an Exam launches is launched for it alone: its Range design is Private from its approval until the Exam is over.
+func TestAnExamsRangeDesignIsLaunchedOnlyInTheExam(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	trainee := a.addPerson("trainee@example.com", false, false)
+	a.approvedKali(admin)
+	kali := a.submitted(admin)["kali-desktop"]["id"]
+	a.writeCourse("exam", examCourse())
+	exam := a.submitCourse(admin, "exam").body["courseId"]
+	approve := func() resp { return a.approve(admin, a.releaseOf("course_id", exam), "") }
+	if r := approve(); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "make the Range design Private first") {
+		t.Fatalf("approve an Exam on a Public Range design: %d %v", r.status, r.body)
+	}
+	if r := a.setBlueprintVisibility(admin, kali, false); r.status != 204 {
+		t.Fatalf("make the Range design Private: %d %v", r.status, r.body)
+	}
+	if r := approve(); r.status != 200 {
+		t.Fatalf("approve the Exam: %d %v", r.status, r.body)
+	}
+	public := func() resp { return a.setBlueprintVisibility(admin, kali, true) }
+	if r := public(); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "an Exam launches this Range design") {
+		t.Fatalf("make the Range design of a live Exam Public: %d %v", r.status, r.body)
+	}
+	if r := a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{a.personID(admin, "trainee@example.com")}, "opensOn": dayFrom(0), "closesOn": dayFrom(1)}); r.status != 201 {
+		t.Fatalf("assign: %d %v", r.status, r.body)
+	}
+	if r := a.do("POST", "/api/ranges", map[string]any{"blueprintId": kali}, "Cookie", trainee); r.status != 404 {
+		t.Fatalf("launch the Exam's Range design from the Ranges page: %d %v", r.status, r.body)
+	}
+	if r := a.launchUnit(trainee, "exam", "one"); r.status != 202 {
+		t.Fatalf("launch it in the Exam: %d %v", r.status, r.body)
+	}
+	// Retired, it still goes on for whom it is assigned to, until its last day.
+	if r := a.do("POST", fmt.Sprintf("/api/courses/%v/retire", exam), nil, "Cookie", admin); r.status/100 != 2 {
+		t.Fatalf("retire the Exam: %d %v", r.status, r.body)
+	}
+	if r := public(); r.status != 409 {
+		t.Fatalf("make the Range design of an Exam that still runs Public: %d %v", r.status, r.body)
+	}
+	a.offset.Store(int64(3 * 24 * time.Hour))
+	if r := public(); r.status != 204 {
+		t.Fatalf("make the Range design Public once the Exam is over: %d %v", r.status, r.body)
+	}
+}
+
 func TestTheCourseFileTakesTheExamStyleAndSubmitsOnlyForAnExam(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)

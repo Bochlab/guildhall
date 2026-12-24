@@ -33,6 +33,7 @@ const (
 var (
 	ErrNoCourseFolder    = errors.New("the project holds no Course")
 	ErrNoCourse          = errors.New("no such Course")
+	ErrExamDesign        = errors.New("an Exam launches this Range design, so it stays Private: anyone could else try it outside the Exam")
 	ErrCourseNotApproved = errors.New("only an Approved Course can be retired")
 	ErrNoCourseFile      = errors.New("no such file in this Course version")
 	ErrCourseRetired     = errors.New("this Course is retired, so it cannot be started")
@@ -99,9 +100,27 @@ func (c *Catalog) Courses(ctx context.Context) ([]api.Course, error) {
 			style[r.Slug], were[r.Slug] = cmp.Or(style[r.Slug], r.Style), append(were[r.Slug], us)
 		}
 	}
+	private, err := q.ListPrivateBlueprints(ctx)
+	if err != nil {
+		return nil, err
+	}
 	approved := map[string]bool{}
 	for _, b := range bs {
 		approved[b.Slug] = approved[b.Slug] || b.Status == "approved"
+	}
+	also := map[string][]string{} // the live Courses but Exams that launch each Range design
+	for _, r := range rows {
+		if r.Status == "approved" && r.Style != "exam" {
+			us, err := Units(r.Units)
+			if err != nil {
+				return nil, fmt.Errorf("Course %s v%d: %w", r.Slug, r.Version, err)
+			}
+			for _, u := range us {
+				if u.Kind == KindRange && !slices.Contains(also[u.Blueprint], r.Title) {
+					also[u.Blueprint] = append(also[u.Blueprint], r.Title)
+				}
+			}
+		}
 	}
 	srcs, err := q.CourseSources(ctx)
 	if err != nil {
@@ -147,6 +166,16 @@ func (c *Catalog) Courses(ctx context.Context) ([]api.Course, error) {
 			for _, u := range co.Units {
 				if u.Kind == KindRange && !approved[u.Blueprint] {
 					co.Blocks = append(co.Blocks, fmt.Sprintf("Range Unit %q launches the Range design %s, which is not published: publish it first.", u.Key, u.Blueprint))
+				}
+				if u.Kind == KindRange && r.Style == "exam" && !slices.Contains(private, u.Blueprint) {
+					co.Blocks = append(co.Blocks, fmt.Sprintf("This version is an Exam and its Range Unit %q launches the Range design %s, which is Public, so anyone could try it outside the Exam: make the Range design Private first.", u.Key, u.Blueprint))
+				}
+			}
+			if r.Style == "exam" {
+				for _, u := range co.Units {
+					if in := also[u.Blueprint]; u.Kind == KindRange && len(in) > 0 {
+						co.Warnings = append(co.Warnings, fmt.Sprintf("Range Unit %q launches the Range design %s, and so does %s: whoever takes that can try it outside the Exam.", u.Key, u.Blueprint, strings.Join(in, ", ")))
+					}
 				}
 			}
 			if n := external[r.ID]; n > 0 {

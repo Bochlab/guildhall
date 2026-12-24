@@ -113,7 +113,7 @@ func (s *Server) catalogErr(w http.ResponseWriter, err error) bool {
 		fail(w, http.StatusBadRequest, err.Error())
 	case errors.As(err, &blocked), errors.As(err, &closed), errors.Is(err, catalog.ErrNotCandidate), errors.Is(err, catalog.ErrReplaced), errors.Is(err, catalog.ErrNotApproved),
 		errors.Is(err, catalog.ErrNotApprovedDependency), errors.Is(err, catalog.ErrManaged), errors.As(err, &installBlocked),
-		errors.Is(err, catalog.ErrCourseNotApproved), errors.Is(err, catalog.ErrExamPublic), errors.Is(err, catalog.ErrNotCurrent):
+		errors.Is(err, catalog.ErrCourseNotApproved), errors.Is(err, catalog.ErrExamPublic), errors.Is(err, catalog.ErrExamDesign), errors.Is(err, catalog.ErrNotCurrent):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &refused):
 		fail(w, http.StatusBadGateway, "Ludus refused: "+err.Error())

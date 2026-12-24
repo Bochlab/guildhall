@@ -485,7 +485,8 @@ func TestAnAdminGivesUpALudusServerThatIsGone(t *testing.T) {
 					t.Fatalf("called the new server with what is the old one's: %+v", c)
 				}
 			}
-			// The person starts afresh, as a Ludus user of their own.
+			// The person starts afresh, as a Ludus user of their own, on a Range design that was the Exam's.
+			a.sql(`UPDATE blueprint_settings SET public = true WHERE slug = 'kali-desktop'`)
 			fresh, err := db.New(a.pool).GetPerson(t.Context(), int64(tid.(float64)))
 			if err != nil || fresh.LudusUserID.Valid {
 				t.Fatalf("the person: %+v %v", fresh, err)
