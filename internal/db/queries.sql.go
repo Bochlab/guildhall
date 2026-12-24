@@ -4810,7 +4810,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, theme, forge_limit_gb, forge_limit_on FROM settings
+SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, theme, forge_limit_gb, forge_limit_on, instructor_keys FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -4832,6 +4832,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.Theme,
 		&i.ForgeLimitGb,
 		&i.ForgeLimitOn,
+		&i.InstructorKeys,
 	)
 	return i, err
 }
@@ -5575,6 +5576,35 @@ type KeyUsedParams struct {
 func (q *Queries) KeyUsed(ctx context.Context, arg KeyUsedParams) error {
 	_, err := q.db.ExecContext(ctx, keyUsed, arg.ID, arg.UsedAt)
 	return err
+}
+
+const keysToEnd = `-- name: KeysToEnd :many
+SELECT p.id FROM ludus_keys_shown k JOIN people p ON p.id = k.person_id AND p.ludus_user_id = k.ludus_user_id
+WHERE NOT k.ended AND (p.disabled OR p.deleting OR NOT (p.is_admin OR (p.is_instructor AND (SELECT instructor_keys FROM settings)))) ORDER BY p.id
+`
+
+// Who holds a key to their Ludus user and may no longer (mayHoldKey).
+func (q *Queries) KeysToEnd(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, keysToEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lMSCourses = `-- name: LMSCourses :many
@@ -11535,9 +11565,19 @@ func (q *Queries) SetInstallUnsure(ctx context.Context, arg SetInstallUnsurePara
 	return err
 }
 
+const setKeyEnded = `-- name: SetKeyEnded :exec
+UPDATE ludus_keys_shown SET ended = true WHERE person_id = $1
+`
+
+// The row stays: what was done with the key does not end with it, so KeyShown goes on.
+func (q *Queries) SetKeyEnded(ctx context.Context, personID int64) error {
+	_, err := q.db.ExecContext(ctx, setKeyEnded, personID)
+	return err
+}
+
 const setKeyShown = `-- name: SetKeyShown :exec
 INSERT INTO ludus_keys_shown (person_id, ludus_user_id) VALUES ($1, $2)
-ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id
+ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id, ended = false
 `
 
 type SetKeyShownParams struct {
@@ -11854,7 +11894,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 
 const setSettings = `-- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14
 `
 
 type SetSettingsParams struct {
@@ -11871,6 +11911,7 @@ type SetSettingsParams struct {
 	SecondPerson       bool
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
+	InstructorKeys     bool
 }
 
 func (q *Queries) SetSettings(ctx context.Context, arg SetSettingsParams) error {
@@ -11888,6 +11929,7 @@ func (q *Queries) SetSettings(ctx context.Context, arg SetSettingsParams) error 
 		arg.SecondPerson,
 		arg.ForgeLimitGb,
 		arg.ForgeLimitOn,
+		arg.InstructorKeys,
 	)
 	return err
 }

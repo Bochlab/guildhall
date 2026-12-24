@@ -60,6 +60,7 @@ const outsideConfig = "ludus:\n  - vm_name: probe\n    hostname: probe\n    temp
 func TestRangesMadeOutsideGuildhallAreNotTrackedUntilAnAdminTurnsItOn(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	alice := a.addPerson("alice@example.com", false, true)
 	au := a.ludusUser(alice)
@@ -184,6 +185,7 @@ func (a *app) track(admin string, lifetimeOn bool) {
 func TestRangesMadeOutsideGuildhallAreTheirOwnersToSeeAndNeverDestroyed(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	a.ludus.SetCreateDefaultRange(true) // each Ludus user comes with an empty default Range, which is not shown
 	admin := a.adminCookie()
 	alice := a.addPerson("alice@example.com", false, true)

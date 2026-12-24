@@ -54,6 +54,12 @@ Every Range is a `10.N.0.0/16`. If your LAN, Docker or Kubernetes use addresses 
 
 The key is stored encrypted and never shown or logged. What it is encrypted with is `secret.key` in Guildhall's data, or `GUILDHALL_SECRET_KEY` when you set that. So a copy of the database alone does not give the key away. Anyone with the data folder too, or a whole backup, or root on the machine, has it, and is then an admin of your Ludus server. The logins of Guildhall's grader on the VMs come from the same key: when it changes, Ranges launched before can no longer be graded and need a new launch.
 
+## Keys for staff
+
+An Admin can show the key of their own Ludus user on their Profile, to work with the `ludus` CLI or the Ludus MCP server. Instructors can only when an Admin turns on **Instructors may have a Ludus key** in Settings. A key works in Ludus itself, past Guildhall's limits, and an account that asked for one can no longer sit an Exam with a Range Unit.
+
+When someone is disabled, loses the role, or the setting is turned off, Guildhall has Ludus make another key within minutes, which nobody sees, so the shown one ends. It cannot take back a WireGuard config someone downloaded: that reaches their Ranges until you delete their Ludus user on People. The key of a Ludus user you linked is not Guildhall's to end.
+
 ## Move to another server
 
 Destroy Guildhall's Ranges first: another server is refused while there are any, as Guildhall would lose track of them. The same server under another name or address is recognised.

@@ -64,6 +64,10 @@ export interface Me {
    * Launched is true for a login another LMS's launch opened: it reaches one Range Unit.
    */
   launched?: boolean;
+  /**
+   * LudusKey: the person may have the key of their own Ludus user.
+   */
+  ludusKey?: boolean;
 }
 /**
  * ViewAs has this login work in one of the person's roles (POST /api/view-as), empty for all; the answer is Me.
@@ -231,6 +235,11 @@ export interface Settings {
    */
   forgeLimitGB: number /* int */;
   forgeLimitOn?: boolean;
+  /**
+   * InstructorKeys: an Instructor may have the key of their own Ludus user, as an Admin always may. Turned off, the keys
+   * Instructors hold end. A change without it leaves it as it is.
+   */
+  instructorKeys?: boolean;
 }
 /**
  * RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.

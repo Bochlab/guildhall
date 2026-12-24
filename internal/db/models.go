@@ -489,6 +489,7 @@ type LudusConnection struct {
 type LudusKeysShown struct {
 	PersonID    int64
 	LudusUserID string
+	Ended       bool
 }
 
 type LudusUnbound struct {
@@ -695,6 +696,7 @@ type Setting struct {
 	Theme              string
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
+	InstructorKeys     bool
 }
 
 type SignInPlace struct {

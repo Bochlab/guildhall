@@ -186,6 +186,7 @@ func TestAQueuedExamLaunchGetsTheExamsChecksWhenItLeaves(t *testing.T) {
 func TestAShownLudusKeyKeepsTheAccountOutOfExams(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2, an Instructor
 	trainee := a.addPerson("trainee@example.com", false, false)

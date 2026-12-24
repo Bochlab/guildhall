@@ -140,7 +140,16 @@ UPDATE people SET ludus_user_id = $2 WHERE id = $1 AND ludus_user_id IS NULL;
 -- name: SetKeyShown :exec
 -- Before a Ludus user's key is shown: it counts while the person holds that Ludus user.
 INSERT INTO ludus_keys_shown (person_id, ludus_user_id) VALUES ($1, $2)
-ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id;
+ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id, ended = false;
+
+-- name: KeysToEnd :many
+-- Who holds a key to their Ludus user and may no longer (mayHoldKey).
+SELECT p.id FROM ludus_keys_shown k JOIN people p ON p.id = k.person_id AND p.ludus_user_id = k.ludus_user_id
+WHERE NOT k.ended AND (p.disabled OR p.deleting OR NOT (p.is_admin OR (p.is_instructor AND (SELECT instructor_keys FROM settings)))) ORDER BY p.id;
+
+-- name: SetKeyEnded :exec
+-- The row stays: what was done with the key does not end with it, so KeyShown goes on.
+UPDATE ludus_keys_shown SET ended = true WHERE person_id = $1;
 
 -- name: KeyShown :one
 -- Whether a key to the Ludus user the person holds now was shown.
@@ -379,7 +388,7 @@ SELECT * FROM settings;
 
 -- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13;
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14;
 
 -- name: ListRangeUse :many
 -- Every Range counts until it is destroyed, whatever its state; a queued one toward its owner's Range Limit only.

@@ -50,7 +50,7 @@ export function Profile() {
         <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="access-title">
           <h2 id="access-title" className="section-title mb-3">Access</h2>
           <ul className="grid gap-2">
-            {(me.isAdmin || me.isInstructor) && <LudusKeyCard />}
+            {me.ludusKey && <LudusKeyCard />}
             {isAuthor(me) && <KeysCard />}
             <li className="way flex-wrap">
               <span className="ic"><Lock aria-hidden /></span>
@@ -108,7 +108,7 @@ function LudusKeyCard() {
           <b id="ludus-key-title">Ludus key</b>
           <p id="ludus-key-about" className="text-small text-muted">
             Your own Ludus user, for the <span className="font-mono">ludus</span> CLI or the Ludus MCP server. Showing it makes a new key; the old one stops working.
-            With your own key you can change what Guildhall's grader runs on Windows, so once you ask for a key, this account can no longer sit a graded Exam on a Windows VM, even if no key appears.
+            A key can read the answers of a graded Exam on your Ranges, so once you ask for one, this account can no longer sit such an Exam, even if no key appears.
           </p>
         </div>
         {!k && <Button type="button" variant="normal" disabled={key.isPending} onClick={() => key.mutate()} aria-describedby="ludus-key-about">Show my Ludus key</Button>}

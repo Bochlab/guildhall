@@ -101,6 +101,7 @@ CREATE TABLE settings (
     theme text NOT NULL DEFAULT 'guildhall', -- the look of whoever chose none
     forge_limit_gb integer NOT NULL DEFAULT 3, -- what the Forge may keep (ForgeUse)
     forge_limit_on boolean NOT NULL DEFAULT true,
+    instructor_keys boolean NOT NULL DEFAULT false, -- whether an Instructor may have the key of their own Ludus user
     CHECK (forge_limit_gb >= 1),
     CHECK ((NOT server_budget_on) OR (server_budget_gb IS NOT NULL)),
     CHECK (id),
@@ -124,7 +125,8 @@ CREATE TABLE ludus_connection (
 
 CREATE TABLE ludus_keys_shown (
     person_id bigint PRIMARY KEY REFERENCES people ON DELETE CASCADE,
-    ludus_user_id text NOT NULL
+    ludus_user_id text NOT NULL,
+    ended boolean NOT NULL DEFAULT false -- Guildhall had Ludus make another since, which nobody saw
 );
 
 CREATE TABLE ludus_unbound (

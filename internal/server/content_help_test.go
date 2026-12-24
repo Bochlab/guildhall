@@ -218,6 +218,12 @@ func (a *app) secondPerson(on bool) {
 	a.sql("UPDATE settings SET second_person = $1", on)
 }
 
+// instructorKeys lets Instructors have the key of their own Ludus user, or not, which is so on a new install.
+func (a *app) instructorKeys(on bool) {
+	a.t.Helper()
+	a.sql("UPDATE settings SET instructor_keys = $1", on)
+}
+
 // author adds a person with the Author role.
 func (a *app) author(email string) string {
 	a.t.Helper()

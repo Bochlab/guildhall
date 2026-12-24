@@ -188,6 +188,11 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
               <Button type="button" variant="plain" onClick={() => setLinking(false)}>Cancel</Button>
             </form>
           )}
+          {!self && p.disabled && p.ludusUserID && !p.deleting && (
+            <p className="text-small text-muted">{p.ludusUserLinked
+              ? "Disabled here, they still have this Ludus user's own key and reach their Ranges over WireGuard, until you take both away in Ludus."
+              : "A Ludus key they were shown stops working within minutes. A WireGuard config they downloaded reaches their Ranges until the Ludus user is deleted."}</p>
+          )}
           {!self && p.disabled && (p.ludusUserID || p.ludusUserUnsure) && !p.deleting && (
             <Button size="sm" variant="danger" className="w-fit" onClick={() => setConfirm(true)}>{p.ludusUserLinked ? "Destroy Ranges and unlink" : "Delete Ludus user and Ranges"}</Button>
           )}
