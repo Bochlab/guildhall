@@ -156,8 +156,10 @@ test("a login that ran out says so, keeps what was typed, and signing in leads b
   await expect(typed).toHaveValue("ana@example.com")
   await checkAll(ivy, "a page whose login ran out")
   await shots(ivy, "login-ended")
-  // So is a read, on the next page.
+  // So is a read. The way back is the page they went to, also while its code still loads.
+  await ivy.route(/teach\.Reviews-.*\.js$/, async (r) => { await new Promise((go) => setTimeout(go, 1500)); await r.continue().catch(() => {}) })
   await nav(ivy, "Teach", /^Reviews/)
+  await expect(ivy).toHaveURL(/\/teach\/reviews$/)
   await expect(ended).toBeVisible()
   await ended.getByRole("link", { name: "Sign in again" }).press("Enter")
   await expect(ivy).toHaveURL(/\/login\?next=/)

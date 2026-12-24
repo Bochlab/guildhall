@@ -541,6 +541,10 @@ SELECT id, state, number, ludus_range_id FROM ranges WHERE person_id = $1 ORDER 
 -- An Admin deleted the person; they cannot sign in while the job removes what they have.
 UPDATE people SET deleting = true, disabled = true WHERE id = $1;
 
+-- name: MarkInvitedDeleting :execrows
+-- Someone who has not used their invite, which ends here. Whoever uses it first stays.
+UPDATE people SET deleting = true, disabled = true WHERE id = $1 AND invite_hash IS NOT NULL;
+
 -- name: RemovePerson :exec
 -- Their sessions go with them.
 DELETE FROM people WHERE id = $1;

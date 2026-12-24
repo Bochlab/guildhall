@@ -1,11 +1,16 @@
 package server_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 // inviteList sends a list, and returns the people it names by email.
@@ -139,7 +144,23 @@ func TestAnInviteIsTakenBackByWhoMadeIt(t *testing.T) {
 	a.must(201, a.invite(ina, "used@example.com"))
 	used := a.must(201, a.invite(ina, "used@example.com"))["url"]
 	a.must(201, a.invite(ina, "admins@example.com"))
-	a.must(201, a.invite(ivo, "typo@example.com")) // a new link leaves it Ina's
+	// Whoever holds a link gets the account, so another Instructor makes no new one: not while it works, nor once it ran out.
+	refused := func(state string) {
+		t.Helper()
+		if _, ps := a.inviteList(ivo, map[string]any{"list": "typo@example.com", "renew": true}); ps["typo@example.com"]["state"] != state ||
+			ps["typo@example.com"]["renews"] != false || ps["typo@example.com"]["link"] != false || ps["typo@example.com"]["url"] != nil {
+			t.Errorf("a new link for another's %s invite: %v", state, ps)
+		}
+	}
+	refused("open")
+	a.sql("UPDATE people SET invite_expires_at = $1 WHERE email = $2", time.Now().Add(-time.Hour), "typo@example.com")
+	refused("expired")
+	link = a.must(201, a.invite(admin, "typo@example.com"))["url"] // an Admin's new link leaves it Ina's
+	a.sql("UPDATE people SET disabled = true WHERE email = $1", "typo@example.com")
+	if p := a.must(201, a.invite(ina, "typo@example.com")); p["state"] != "disabled" || p["link"] != false {
+		t.Errorf("a link that would not work: %v", p)
+	}
+	a.sql("UPDATE people SET disabled = false WHERE email = $1", "typo@example.com")
 	take := func(cookie, email string) int {
 		return a.do("POST", fmt.Sprintf("/api/invites/%v/delete", a.personID(admin, email)), nil, "Cookie", cookie).status
 	}
@@ -178,5 +199,61 @@ func TestAnInviteIsTakenBackByWhoMadeIt(t *testing.T) {
 	})
 	if a.accept(link) == 200 {
 		t.Error("the link of an invite taken back still works")
+	}
+}
+
+// Someone may use their invite at the very moment it is renewed or taken back. They then have an account like any other:
+// the rest of the list still goes through, and nothing removes them.
+func TestAnInviteUsedMeanwhileStays(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	class := int64(a.must(201, a.newClass(admin, "SOC"))["id"].(float64))
+	a.must(201, a.invite(admin, "ana@example.com"))
+	q := db.New(a.pool)
+	boss, err := q.GetPersonByEmail(t.Context(), adminEmail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := func(_ context.Context, email string) (string, db.Person, error) {
+		if email == "ana@example.com" {
+			return "", db.Person{}, identity.ErrHasAccount
+		}
+		return "", db.Person{}, fmt.Errorf("nobody else is on the list: %s", email)
+	}
+	got, _, err := catalog.New(a.pool, nil, nil).Invite(t.Context(), boss, []string{"ana@example.com"}, class, true, late)
+	if err != nil || len(got) != 1 || got[0].State != "account" || got[0].Link || !got[0].Joins || members(a.classes(admin)["SOC"]) != "ana@example.com" {
+		t.Fatalf("renewed: %v %+v", err, got)
+	}
+	a.addPerson("ben@example.com", false, false)
+	ben := int64(a.personID(admin, "ben@example.com").(float64))
+	a.write(func(q *db.Queries) error {
+		if n, err := q.MarkInvitedDeleting(t.Context(), ben); err != nil || n != 0 {
+			return fmt.Errorf("taken back: %d %w", n, err)
+		}
+		return nil
+	})
+}
+
+// Whom an Instructor invited and the Classes they made are no learning records: the Instructor can go, and both stay.
+func TestAnInstructorWhoInvitedAClassCanBeDeleted(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ina := a.addPerson("ina@example.com", false, true)
+	class := a.must(201, a.newClass(ina, "SOC"))["id"]
+	if r, _ := a.inviteList(ina, map[string]any{"list": "ana@example.com", "classId": class}); r.status != 201 {
+		t.Fatalf("invite: %d %v", r.status, r.body)
+	}
+	id := a.personID(admin, "ina@example.com")
+	a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{"disabled": true}, "Cookie", admin)
+	if r := a.do("POST", fmt.Sprintf("/api/people/%v/delete", id), map[string]any{}, "Cookie", admin); r.status != 202 {
+		t.Fatalf("delete: %d %v", r.status, r.body)
+	}
+	eventually(t, "she is gone", func() bool {
+		return !slices.ContainsFunc(a.people(admin), func(p map[string]any) bool { return p["email"] == "ina@example.com" })
+	})
+	if members(a.classes(admin)["SOC"]) != "ana@example.com" {
+		t.Fatal("the Class or who is in it went with her")
 	}
 }

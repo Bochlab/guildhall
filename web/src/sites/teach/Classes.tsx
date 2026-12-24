@@ -58,7 +58,7 @@ export function Everyone() {
   const shown = all.filter((p) => found(search, [p.email, p.actor, roleOf(p), name.get(p.classId)]))
   return (
     <>
-      <PageHeader title="Everyone" line="Everyone on this install, with their role and Class. An Admin changes them." />
+      <PageHeader title="Everyone" line="Everyone on this install, with their role and Class. An Admin changes roles." />
       <div role="status">{gone && <Note tone="ok" className="mb-4">The invite of {gone} is taken back. Their link no longer works.</Note>}</div>
       {list.isError && <ReadError what="The people" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="the people" />}

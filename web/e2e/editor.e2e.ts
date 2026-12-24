@@ -284,9 +284,9 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   // It ran out: Save says so and leads to the sign-in, and the same person finds it again.
   await dana.context().clearCookies()
   await button(dana, "Save").click()
-  await expect(dana.getByRole("region", { name: "Unsaved work" }).getByRole("alert")).toContainText("Your login ran out, so nothing was saved. Your work is still in this tab")
+  await expect(dana.getByRole("region", { name: "Unsaved work" }).getByRole("alert")).toContainText("Nothing was saved. Your work is still in this tab")
   await checkAll(dana, "a save after the login ran out")
-  await dana.getByRole("link", { name: "Sign in to save" }).click()
+  await dana.getByRole("link", { name: "Sign in again" }).click()
   await signIn("dana@example.com")
   await expect(text).toHaveValue("The answer is 42.\n")
 

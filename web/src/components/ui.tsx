@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, CircleAlert, CircleCheck, Copy, Info, RefreshCw, XCircle, type LucideIcon } from "lucide-react"
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cloneElement, lazy, Suspense, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { SetupStatus } from "@/api/types"
 import { dropUnsaved, unsavedTitles } from "@/lib/unsaved"
 
@@ -105,15 +105,18 @@ export function Note({ tone, children, role, className = "", id }: { tone: "warn
 
 /**
  * A read that failed, named, with one Retry: the one pattern for every failed read (never an empty state). stale says
- * what still shows is as it was last read, so the page keeps it beside the failure.
+ * what still shows is as it was last read, so the page keeps it beside the failure. After a login ran out no Retry works,
+ * and the page says so once (LoginEnded).
  */
 export function ReadError({ what, error, onRetry, retrying, stale, className = "" }: {
   what: string; error: Error | null; onRetry: () => void; retrying?: boolean; stale?: boolean; className?: string
 }) {
+  const says = stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`
+  if (error instanceof ApiError && error.status === 401) return <Note tone="warn" className={className}>{says}</Note>
   return (
     <Note tone={stale ? "warn" : "bad"} role="alert" className={className}>
       <p>
-        {stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`}
+        {says}
         {error?.message && <span className="text-muted"> {error.message}</span>}
       </p>
       {/* type="button": a Retry inside a form only reads again, never submits it. */}

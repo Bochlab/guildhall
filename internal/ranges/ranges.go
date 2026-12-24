@@ -163,9 +163,11 @@ type Ranges struct {
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
-// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. Every other table with a foreign
-// key to people holds history, so a row there keeps the person, a table added later included.
-var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places"}
+// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. A table.column is one key alone:
+// whom they invited and which Classes they made stay without them. Every other table with a foreign key to people holds
+// history, so a row there keeps the person, a table added later included.
+var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places",
+	"people.invited_by", "classes.made_by"}
 
 // heldQuery makes, of the foreign keys to people, the one query that names, for person $1, each table other than
 // Ephemeral that holds a row of them.
@@ -176,7 +178,7 @@ func heldQuery(ctx context.Context, pool *db.DB) (string, error) {
 	}
 	var parts []string
 	for _, x := range refs {
-		if !slices.Contains(Ephemeral, x.Table) {
+		if !slices.Contains(Ephemeral, x.Table) && !slices.Contains(Ephemeral, x.Table+"."+x.Column) {
 			parts = append(parts, fmt.Sprintf("CASE WHEN EXISTS (SELECT 1 FROM %s WHERE %s = $1) THEN '%s ' ELSE '' END", x.Table, x.Column, x.Table))
 		}
 	}
@@ -2111,18 +2113,13 @@ func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, 
 func (r *Ranges) TakeBackInvite(ctx context.Context, actor db.Person, personID int64, by Cause) (db.Person, error) {
 	return r.deletePerson(ctx, personID, true, by, func(p db.Person) error {
 		switch {
-		case !InviteOf(actor, p):
+		case !catalog.InviteOf(actor, p):
 			return ErrNotYourInvite
 		case p.InviteHash == nil:
 			return ErrInviteUsed
 		}
 		return nil
 	})
-}
-
-// InviteOf reports whether actor may take back p's invite: an Admin, and whoever made it.
-func InviteOf(actor, p db.Person) bool {
-	return actor.IsAdmin || p.InvitedBy.Valid && p.InvitedBy.Int64 == actor.ID
 }
 
 func (r *Ranges) deletePerson(ctx context.Context, personID int64, remove bool, by Cause, may func(db.Person) error) (p db.Person, err error) {
@@ -2145,8 +2142,14 @@ func (r *Ranges) deletePerson(ctx context.Context, personID int64, remove bool, 
 			} else if len(held) > 0 {
 				return ErrRecordsRetained
 			}
-			if err := q.MarkPersonDeleting(ctx, personID); err != nil {
+			if p.Disabled {
+				if err := q.MarkPersonDeleting(ctx, personID); err != nil {
+					return err
+				}
+			} else if n, err := q.MarkInvitedDeleting(ctx, personID); err != nil {
 				return err
+			} else if n == 0 {
+				return ErrInviteUsed // just now, since it was read
 			}
 		}
 		reason := ReasonLudusUserRemoved

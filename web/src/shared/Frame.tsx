@@ -185,13 +185,15 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
 /** Says that the login ran out while the page is open. The page stays, as it may hold what someone typed; one press leads to
  * the sign-in and back here. Any other failure to read who this is says nothing about the login. */
 function LoginEnded() {
-  const { pathname, search, hash } = useLocation()
+  useLocation() // the way back is of the page that shows
+  const here = () => loginPath(location.pathname + location.search + location.hash)
   const { error } = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") })
   if (!(error instanceof ApiError && error.status === 401)) return null
   return (
     <div role="alert" className="sticky top-[calc(var(--top)+0.5rem)] z-20 mb-4"><Note tone="warn">
       <b>Your login ran out.</b> Nothing more is read or saved until you sign in again.{" "}
-      <a href={loginPath(pathname + search + hash)} className="font-semibold underline">Sign in again</a>
+      {/* Read again as it is pressed: the address is ahead of the page while the next one loads. */}
+      <a href={here()} onClick={(e) => { e.currentTarget.href = here() }} className="font-semibold underline">Sign in again</a>
     </Note></div>
   )
 }

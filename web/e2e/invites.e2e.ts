@@ -94,6 +94,13 @@ test("the same list again makes nobody twice, and new links are asked for", asyn
   await expect(button(ina, "Invite 2 people")).toBeVisible()
   await button(ina, "Change the list").click()
   await expect(ina.getByLabel("Emails")).toHaveValue("ana@example.com\nben@example.com")
+  // Someone else's invite is not theirs to make a link for.
+  await post("/api/invites", { list: "theirs@example.com" })
+  await ina.getByLabel("Emails").fill("theirs@example.com")
+  await button(ina, "Check the list").click()
+  await expect(main(ina).getByRole("row", { name: /^theirs@example\.com/ })).toContainText("Invited already, and their link still works")
+  await expect(ina.getByRole("checkbox")).toHaveCount(0)
+  await button(ina, "Change the list").click()
   await button(ina, "Close").first().click()
 })
 

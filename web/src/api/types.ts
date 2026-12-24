@@ -1861,13 +1861,17 @@ export interface Invited {
   email: string;
   /**
    * State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
-   * one) or deleting.
+   * one), disabled (before they used their invite) or deleting.
    */
   state: string;
   /**
-   * Link is true when they get a link: who is new or whose invite ran out, and with Renew whose invite is open.
+   * Link is true when they get a link: who is new, and of those who Renews, whose invite ran out, or with Renew every one.
    */
   link: boolean;
+  /**
+   * Renews is true when they have not used their invite and whoever asks may make a new link: who invited them, and an Admin.
+   */
+  renews: boolean;
   /**
    * URL is that link, once it is made. It is shown this once.
    */

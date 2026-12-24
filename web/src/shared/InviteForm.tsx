@@ -89,9 +89,10 @@ export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; clas
 /** What happens to one person of the list, in words. */
 function fate(p: Invited, renew: boolean, name: string) {
   const link = p.state === "new" ? "New" : p.state === "account" ? "Has an account"
-    : p.state === "expired" ? "Their invite ran out: gets a new link"
+    : p.state === "expired" ? p.link ? "Their invite ran out: gets a new link" : "Their invite ran out. Whoever invited them, or an Admin, makes a new link"
+    : p.state === "disabled" ? "Is disabled, so no link would work"
     : p.state === "deleting" ? "No link"
-    : renew ? "Gets a new link, and the one before stops working" : "Invited already, and their link still works"
+    : renew && p.renews ? "Gets a new link, and the one before stops working" : "Invited already, and their link still works"
   const move = p.why ?? (p.joins ? (p.was ? `Moves from ${p.was} to ${name}.` : `Joins ${name}.`) : p.was && p.was === name ? `Is in ${name}.` : "")
   return `${link}. ${move}`.trim()
 }
@@ -101,10 +102,10 @@ function Plan({ plan, name, busy, error, onGo, onBack }: {
   plan: InviteList; name: string; busy: boolean; error?: string; onGo: (renew: boolean) => void; onBack: () => void
 }) {
   const [renew, setRenew] = useState(false)
-  const gets = (p: Invited) => p.link || renew && p.state === "open"
+  const gets = (p: Invited) => p.link || renew && p.renews
   const links = plan.people.filter(gets).length
   const joins = plan.people.filter((p) => p.joins).length
-  const open = plan.people.filter((p) => p.state === "open").length
+  const open = plan.people.filter((p) => p.renews && !p.link).length
   return (
     <div className="grid gap-3">
       <p role="status" className="text-small text-muted">
@@ -154,7 +155,7 @@ function Links({ done, name, onClose }: { done: InviteList; name: string; onClos
     const csv = "email,link\r\n" + made.map((p) => `${field(p.email)},${field(p.url!)}\r\n`).join("")
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "guildhall-invites.csv" })
     a.click()
-    URL.revokeObjectURL(a.href)
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000) // some browsers read it only after the click
   }
   return (
     <div className="grid gap-3">

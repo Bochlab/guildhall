@@ -8,6 +8,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 // Inviter makes a person's invite in the transaction ctx carries, and returns the link to hand over.
@@ -15,9 +16,9 @@ type Inviter func(ctx context.Context, email string) (url string, p db.Person, e
 
 // Invite invites the people of emails and puts them in the Class classID, or in none when it is 0, all of them or, on an
 // error, nobody. Without an Inviter it only says what it would do. Whose invite still works gets a new link with renew
-// alone. Who has an account, or is in a Class actor does not choose for, is left as they are, and the answer says so.
-func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, classID int64, renew bool, invite Inviter) ([]api.Invited, error) {
-	var out []api.Invited
+// alone, and only whoever invited them, or an Admin, makes one: whoever holds a link gets the account. Who has an account, or is in a Class actor does not choose for, is left as they are, and the answer says so.
+// It also returns the name of the Class.
+func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, classID int64, renew bool, invite Inviter) (out []api.Invited, class string, err error) {
 	do := func(ctx context.Context, q *db.Queries) error {
 		classes, err := q.ListClasses(ctx)
 		if err != nil {
@@ -32,6 +33,7 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 		} else if classID != 0 && !choosesFor(actor, to) {
 			return ErrNotYours
 		}
+		class = byID[classID].Name
 		for _, email := range emails {
 			p, err := q.GetPersonByEmail(ctx, email)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -39,7 +41,8 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 			}
 			from := byID[p.ClassID.Int64]
 			i := api.Invited{Email: email, State: inviteState(p, time.Now()), Was: from.Name}
-			i.Link = i.State == "new" || i.State == "expired" || i.State == "open" && renew
+			i.Renews = (i.State == "open" || i.State == "expired") && InviteOf(actor, p)
+			i.Link = i.State == "new" || i.Renews && (i.State == "expired" || renew)
 			i.Joins = classID != 0 && classID != from.ID
 			switch {
 			case i.State == "deleting":
@@ -50,8 +53,13 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 				i.Joins, i.Why = false, "They stay in "+from.Name+". An Admin, or whoever made that Class, can move them."
 			}
 			if invite != nil && i.Link {
-				if i.URL, p, err = invite(ctx, email); err != nil {
+				made, by, err := invite(ctx, email)
+				if errors.Is(err, identity.ErrHasAccount) { // they used their invite since it was read
+					i.State, i.Link, i.Renews = "account", false, false
+				} else if err != nil {
 					return err
+				} else {
+					i.URL, p = made, by
 				}
 			}
 			if invite != nil && i.Joins {
@@ -64,11 +72,16 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 		return nil
 	}
 	if invite == nil {
-		err := do(ctx, db.New(c.pool))
-		return out, err
+		err = do(ctx, db.New(c.pool))
+		return out, class, err
 	}
-	err := c.pool.Tx(ctx, func(tx *db.Tx) error { return do(db.InTx(ctx, tx), db.New(tx)) })
-	return out, err
+	err = c.pool.Tx(ctx, func(tx *db.Tx) error { return do(db.InTx(ctx, tx), db.New(tx)) })
+	return out, class, err
+}
+
+// InviteOf reports whether actor may take back p's invite, or make a new link for it: an Admin, and whoever invited them.
+func InviteOf(actor, p db.Person) bool {
+	return actor.IsAdmin || p.InvitedBy.Valid && p.InvitedBy.Int64 == actor.ID
 }
 
 // inviteState is how the person of an email stands: new when there is none.
@@ -80,6 +93,8 @@ func inviteState(p db.Person, now time.Time) string {
 		return "deleting"
 	case p.InviteHash == nil:
 		return "account"
+	case p.Disabled:
+		return "disabled"
 	case p.InviteExpiresAt.Time.After(now):
 		return "open"
 	}

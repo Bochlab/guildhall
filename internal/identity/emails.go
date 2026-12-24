@@ -17,6 +17,7 @@ type Wrong struct {
 // names a column email, that column alone is read, so another one (their manager's address) invites nobody.
 func Emails(list string) (emails []string, wrong []Wrong) {
 	list = strings.TrimPrefix(strings.ReplaceAll(strings.ReplaceAll(list, "\r\n", "\n"), "\r", "\n"), "\ufeff")
+	seen := map[string]bool{}
 	comma, column, first := ',', -1, true
 	for i, line := range strings.Split(list, "\n") {
 		if strings.TrimSpace(line) == "" {
@@ -38,7 +39,8 @@ func Emails(list string) (emails []string, wrong []Wrong) {
 			e, err := cleanEmail(w)
 			if err != nil {
 				wrong = append(wrong, Wrong{i + 1, short(w), "not an email address"})
-			} else if !slices.Contains(emails, e) {
+			} else if !seen[e] {
+				seen[e] = true
 				emails = append(emails, e)
 			}
 			found++

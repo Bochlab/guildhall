@@ -1325,10 +1325,12 @@ type InviteList struct {
 type Invited struct {
 	Email string `json:"email"`
 	// State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
-	// one) or deleting.
+	// one), disabled (before they used their invite) or deleting.
 	State string `json:"state"`
-	// Link is true when they get a link: who is new or whose invite ran out, and with Renew whose invite is open.
+	// Link is true when they get a link: who is new, and of those who Renews, whose invite ran out, or with Renew every one.
 	Link bool `json:"link"`
+	// Renews is true when they have not used their invite and whoever asks may make a new link: who invited them, and an Admin.
+	Renews bool `json:"renews"`
 	// URL is that link, once it is made. It is shown this once.
 	URL string `json:"url,omitempty"`
 	// Was is the Class they were in; empty for none.

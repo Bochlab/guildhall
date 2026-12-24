@@ -9341,6 +9341,19 @@ func (q *Queries) MarkDestroyAttempt(ctx context.Context, arg MarkDestroyAttempt
 	return result.RowsAffected()
 }
 
+const markInvitedDeleting = `-- name: MarkInvitedDeleting :execrows
+UPDATE people SET deleting = true, disabled = true WHERE id = $1 AND invite_hash IS NOT NULL
+`
+
+// Someone who has not used their invite, which ends here. Whoever uses it first stays.
+func (q *Queries) MarkInvitedDeleting(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markInvitedDeleting, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const markLudusUserAttempt = `-- name: MarkLudusUserAttempt :execrows
 UPDATE people SET ludus_user_attempted_at = $1 WHERE id = $2 AND ludus_user_id IS NULL
 `

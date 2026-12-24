@@ -35,7 +35,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 	if req.Check {
 		link = nil
 	}
-	people, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
+	people, class, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
 	if errors.Is(err, catalog.ErrNotYours) {
 		s.forbid(w, r, actor, err.Error())
 		return
@@ -53,7 +53,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 			s.audit(r, "person.invite", actor.Email, "person", p.Email)
 		}
 		if p.Joins {
-			s.audit(r, "person.class", actor.Email, "person", p.Email, "class", req.ClassID)
+			s.audit(r, "person.class", actor.Email, "person", p.Email, "class", req.ClassID, "name", class, "was", p.Was)
 		}
 	}
 	reply(w, http.StatusCreated, out)
@@ -151,7 +151,7 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request, viewer identity.
 	for _, p := range list {
 		ap := s.personOf(p)
 		ap.XP = xp[p.ID]
-		ap.YourInvite = ap.Invited && !p.Deleting && ranges.InviteOf(viewer, p)
+		ap.YourInvite = ap.Invited && !p.Deleting && catalog.InviteOf(viewer, p)
 		if rc, ok := receipts[p.ID]; ok {
 			ap.WindowsGrader = &rc
 		}
@@ -247,7 +247,7 @@ func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request, actor iden
 	switch {
 	case errors.Is(err, ranges.ErrNoPerson):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ranges.ErrNotDisabled):
+	case errors.Is(err, ranges.ErrNotDisabled), errors.Is(err, ranges.ErrInviteUsed):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ranges.ErrRecordsRetained):
 		s.audit(r, "person.delete_refused", actor.Email, "person_id", id)

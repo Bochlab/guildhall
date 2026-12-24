@@ -1,7 +1,9 @@
 package catalog
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/db"
 )
@@ -29,5 +31,26 @@ func TestTheDefaultPictureIsTheOneTheUIPicks(t *testing.T) {
 	}
 	if got := avatarOf("ana@example.com", "pirate"); got != "pirate" {
 		t.Errorf("a picture they picked: %s", got)
+	}
+}
+
+// Who is level goes by address, as staff read them, though learners read names alone.
+func TestALevelBoardIsInTheOrderOfTheAddresses(t *testing.T) {
+	at := db.Time{Time: time.Unix(1, 0), Valid: true}
+	people := []db.ListAssignmentPeopleRow{{ID: 1, Email: "bob@example.com"}, {ID: 2, Email: "bob.a@example.com"}, {ID: 3, Email: "ana@b.example"}, {ID: 4, Email: "ana@a.example"}}
+	for name, scores := range map[string][]db.ListVersionScoresRow{
+		"nothing scored": nil,
+		"at one time":    {{PersonID: 1, Unit: "u", Points: 5, CreatedAt: at}, {PersonID: 2, Unit: "u", Points: 5, CreatedAt: at}, {PersonID: 3, Unit: "u", Points: 5, CreatedAt: at}, {PersonID: 4, Unit: "u", Points: 5, CreatedAt: at}},
+	} {
+		var got []string
+		for _, e := range ranking(people, 0, scores, map[string]int{"u": 5}, false) {
+			if e.Email != "" {
+				t.Errorf("%s: a learner reads %s", name, e.Email)
+			}
+			got = append(got, e.Name)
+		}
+		if want := []string{"ana (2)", "ana", "bob.a", "bob"}; !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
 	}
 }

@@ -200,7 +200,7 @@ function Scoreboards({ slug }: { slug: string }) {
                         <td>
                           <span className="flex items-center gap-2">
                             <Avatar email={e.name} avatar={e.avatar} size={24} />
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{e.name}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{e.name}{e.email && !e.email.startsWith(`${e.name}@`) && <span className="text-muted"> {e.email}</span>}</span>
                             {e.you && <Badge tone="info">You</Badge>}
                           </span>
                         </td>

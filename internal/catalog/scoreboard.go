@@ -257,6 +257,8 @@ func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.Lis
 	}
 	names := namesOf(members)
 	out := []api.ScoreEntry{}
+	members = slices.Clone(members) // by address, so what is left of a tie is in that order
+	slices.SortFunc(members, func(x, y db.ListAssignmentPeopleRow) int { return cmp.Compare(x.Email, y.Email) })
 	for _, p := range members {
 		e := api.ScoreEntry{Name: names[p.ID], Avatar: avatarOf(p.Email, p.Avatar), You: p.ID == viewer}
 		if staff {
@@ -278,11 +280,11 @@ func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.Lis
 		}
 		out = append(out, e)
 	}
-	slices.SortFunc(out, func(x, y api.ScoreEntry) int {
+	slices.SortStableFunc(out, func(x, y api.ScoreEntry) int {
 		if c := cmp.Compare(y.Points, x.Points); c != 0 || x.At == nil || y.At == nil {
-			return cmp.Or(c, cmp.Compare(x.Name, y.Name))
+			return c
 		}
-		return cmp.Or(x.At.Compare(*y.At), cmp.Compare(x.Name, y.Name))
+		return x.At.Compare(*y.At)
 	})
 	for i := range out {
 		out[i].Rank = i + 1
