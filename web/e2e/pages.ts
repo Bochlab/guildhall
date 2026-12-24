@@ -74,6 +74,7 @@ export async function everyPage(role: keyof typeof CAME, pages: Record<string, n
   const p = await comeTo(role)
   const asked: string[] = []
   p.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/events") asked.push(u.pathname + u.search) })
+  await p.goto("about:blank") // what an open page still reads of the others' coming is not counted
   for (const [path, most] of Object.entries(pages)) {
     const at = path.replace(/:(\w+)/g, (_, k: string) => String(id[k]))
     asked.length = 0
