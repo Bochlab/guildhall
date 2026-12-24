@@ -16,7 +16,7 @@ By sending a change you agree to license it under [Apache-2.0](LICENSE), as sect
 | `cmd/guildhall`, `internal/` | the Go program |
 | `web/` | its UI, which the program embeds |
 | `charts/`, `deploy/`, `compose.yaml` | the ways to install it |
-| `starter/` | the first content for an install, a repository of its own to be |
+| `starter/` | the first content for an install, a repository of its own to be; `starter.go` puts it in the program |
 | `test/` | the conformance suites, and sample content the browser tests load |
 | `docs/`, `docs/dev/` | guides for who runs or teaches with it, and for who works on it |
 | `site/` | the public site, made from the README and the guides |

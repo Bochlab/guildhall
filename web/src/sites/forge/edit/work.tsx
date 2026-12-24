@@ -9,7 +9,7 @@ import { fileOf, fileUrl, MAX_TEXT, textOf } from "@/lib/forge"
 import { loginPath } from "@/lib/signin"
 import { unsavedKey } from "@/lib/unsaved"
 import { ConfirmWindow, Window } from "@/components/Window"
-import { useForgeAct } from "../Projects"
+import { useForgeAct } from "../act"
 
 const Changes = lazy(() => import("@/shared/Changes"))
 

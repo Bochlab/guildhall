@@ -3,9 +3,10 @@ import { ArrowRight, GitBranch } from "lucide-react"
 import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Me, Project } from "@/api/types"
-import { Badge, nameOf } from "@/components/ui"
+import type { Imported, Me, Project } from "@/api/types"
+import { Badge, nameOf, Note } from "@/components/ui"
 import { KIND, projectPath, STATE, stateOf, stepOf } from "@/lib/forge"
+import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { isUnsaved } from "@/lib/unsaved"
 
@@ -41,4 +42,20 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
 export function ProjectSection({ title, none, of, step }: { title: string; none?: ReactNode; of: Project[]; step?: (p: Project) => string }) {
   const id = useId()
   return <section aria-labelledby={id}><h2 id={id} className="section-title mb-2.5">{title}</h2>{of.length === 0 ? none : <ProjectRows label={title} of={of} step={step} />}</section>
+}
+
+/** What an archive, a repository or the starter content brought. children: what to do next. */
+export function Brought({ from, list, children }: { from: string; list: Imported[]; children?: ReactNode }) {
+  const changed = list.filter((i) => i.new)
+  return (
+    <Note tone={changed.length ? "ok" : "info"} className="mb-4">
+      <p className="[overflow-wrap:anywhere]">{changed.length ? `${from} brought a new revision to ${plural(changed.length, "project")}.` : `${from} holds nothing new.`}</p>
+      {changed.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+          {changed.map((i) => <li key={i.projectId}><Link to={projectPath(i.projectId)} className="font-semibold underline">{i.slug}</Link> <span className="text-muted">{KIND[i.kind]}, revision {i.revision}</span></li>)}
+        </ul>
+      )}
+      {changed.length > 0 && children && <p className="mt-1">{children}</p>}
+    </Note>
+  )
 }

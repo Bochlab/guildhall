@@ -6,6 +6,7 @@ How an Author makes a Range design or a Course in the Forge. This page is the su
 
 One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own.
 
+- **Add the starter content** with one button while the Forge is empty: two Range designs and a first Course, as drafts. Guildhall has them with it, so this needs no internet access. Publish `kali-desktop` before the Course, which launches it.
 - **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page shows beside it what the learner reads, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
 - **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
 - **Link** a Git repository over HTTPS or SSH, by branch or tag, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.

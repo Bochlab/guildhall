@@ -1,0 +1,27 @@
+import { expect } from "@playwright/test"
+import { checkAll } from "./check"
+import { test } from "./server"
+import { onAdminPage, page } from "./staff"
+
+// The starter content, added on an install that has nothing yet.
+
+onAdminPage(async () => {})
+
+test("the empty Forge offers the starter content, and adds it once as drafts", async () => {
+  await page.goto("/forge/ranges")
+  await expect(page.getByRole("button", { name: "Add starter content" })).toBeVisible()
+  await page.goto("/forge")
+  const offer = page.getByRole("button", { name: "Add starter content" })
+  await offer.click()
+  await expect(page.getByText("The starter content brought a new revision to 3 projects.")).toBeVisible()
+  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(3)
+  await expect(offer).toHaveCount(0)
+  await checkAll(page, "the Forge with the starter content")
+
+  await page.reload()
+  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(3)
+  await expect(offer).toHaveCount(0)
+  await page.goto("/forge/projects")
+  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(1)
+  await expect(offer).toHaveCount(0)
+})
