@@ -2,6 +2,9 @@ name: An idea
 description: Something Guildhall should do, or do better.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: Use fictional examples. Leave out credentials, private addresses and personal data.
   - type: textarea
     id: problem
     attributes:

@@ -1,73 +1,79 @@
 # Contributing to Guildhall
 
-Bug reports, fixes, ideas and better docs are welcome. For a question or a larger change, open an issue first, so nobody builds something that does not fit. Report a security problem [in private](SECURITY.md), never in an issue.
+You can fix a typo or a small bug directly. For a larger change, [check the open issues](https://github.com/Bochlab/guildhall/issues) and discuss the problem before you build it. Please follow the [code of conduct](.github/CODE_OF_CONDUCT.md) and [report security problems privately](SECURITY.md).
 
-By sending a change you agree to license it under [Apache-2.0](LICENSE), as section 5 of that licence says.
+By submitting a contribution you agree to license it under [Apache-2.0](LICENSE), as described in section 5.
 
-## Where to start
+## Local development
 
-- [Architecture](docs/dev/architecture.md): the parts, and a page for each area with the decisions that hold there.
-- [What Ludus does](docs/dev/ludus.md) and [traps in the tests](docs/dev/testing.md).
-- [Glossary](docs/dev/glossary.md): the words of the code and of the pages.
-- [Look and feel](docs/dev/design/README.md): build a page to it.
+To try the application, follow the [Docker quick start](README.md#try-the-development-version). You can preview the **File permissions** Course without a Ludus server. For development, the tests supply a fake Ludus. You do not need an API key.
 
-| Folder | What is in it |
+To build from source, use the Go version in [go.mod](go.mod) and Node.js 24 with npm. Run these commands from the repository root. Go embeds the built UI, so build it first.
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+go build ./cmd/guildhall
+./guildhall version
+```
+
+A local build prints `dev`. Include the output of `git rev-parse --short HEAD` in bug reports so others can reproduce the same build. For UI work, run `npm --prefix web run dev` alongside a local Guildhall server. Vite forwards `/api` requests to port 8080.
+
+## Tests
+
+Pick the checks that cover your change. The examples below run from the repository root in Bash. The browser test script installs Chromium. To check the public site separately, install the Chromium shell after `npm --prefix web ci`, as CI does.
+
+```sh
+(cd web && npx playwright install chromium --only-shell)
+```
+
+| Change | Example check |
 | --- | --- |
-| `cmd/guildhall`, `internal/` | the Go program |
-| `web/` | its UI, which the program embeds |
-| `charts/`, `deploy/`, `compose.yaml` | the ways to install it |
-| `starter/` | the first content for an install, a repository of its own to be; `starter.go` puts it in the program |
-| `test/` | the conformance suites, and sample content the browser tests load |
-| `docs/`, `docs/dev/` | guides for who runs or teaches with it, and for who works on it |
-| `site/` | the public site, made from the README and the guides |
+| Go server with SQLite | `scripts/test.sh go ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v` |
+| Same test on disposable PostgreSQL | `scripts/test.sh go-postgres ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v` |
+| UI helpers | `scripts/test.sh web theme.test` |
+| Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
+| README, guides, API reference or public site | `npm --prefix web run site` |
+| Container and Compose setup | `scripts/test.sh stack` |
 
-## Build and run
+Replace the example filters with a test that exercises your change. Check the test name and count in the output. A Go filter can pass without running a test.
 
-You need Go, Node 24, and Docker.
+The SQLite and web unit tests work without Docker. Start Docker for the PostgreSQL, browser, stack and conformance checks. Each browser test file gets its own server and database. Use `--workers=1` to run files one at a time.
 
-```sh
-npm --prefix web ci && npm --prefix web run build && go build ./cmd/guildhall   # the program embeds web/dist
-echo GUILDHALL_IMAGE=guildhall:dev >> .env                                      # or run it in a container: this once,
-docker build -t guildhall:dev . && docker compose up                            # and this after each change
-```
+`scripts/test.sh full` runs six suites, including both ADL conformance suites. The stack check runs separately. See [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
 
-Run `go generate ./...` after changing `internal/db/queries.sql`, the schema or `internal/api`.
+## Where to work
 
-## Test
+| Area | Files and guides |
+| --- | --- |
+| Server and API | `cmd/guildhall/`, `internal/`, [architecture](docs/dev/architecture.md) |
+| React UI | `web/`, [design](docs/dev/design/README.md), [glossary](docs/dev/glossary.md) |
+| Starter content | [Authoring instructions](starter/AGENTS.md) and skills in `starter/.agents/`. `starter.go` embeds the Courses, blueprints and roles. |
+| Test runner and packaging | `scripts/` and [CI workflows](.github/workflows) |
+| Installation | `charts/`, `deploy/`, `compose.yaml`, `Dockerfile` |
+| Conformance suites and sample packages | `test/` |
+| Public site | `site/` builds pages from the README and `docs/` into `dist/site/` |
 
-While you work, run what your change affects. CI runs every suite on the pull request. Go passes when `-run` matches no test, so see that yours ran.
+Run `go generate ./...` after changing `internal/api`, the database schema or `internal/db/queries.sql`. Review and commit the generated changes alongside their inputs.
 
-```sh
-scripts/test.sh go ./internal/server -run TestALearnerReadsNoDeployLog   # on SQLite, without Docker
-scripts/test.sh go-postgres ./internal/server                            # the same on Postgres
-scripts/test.sh web theme.test                                           # the UI's unit tests
-scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"                    # browser flows, against a fake Ludus
-scripts/test.sh stack                                                    # packaged app with fake Ludus, no credentials
-scripts/test.sh full                                                     # all six suites including ADL. Run stack separately
-```
+### Local files
 
-- Each file in `web/e2e` has a server and a database of its own and runs beside the others, so it makes the state it needs and counts on no other file. `--workers=N` changes how many run at once, and `--trace retain-on-failure` keeps a trace.
-- Tests leave nothing behind. The script cleans up after itself and fails when the number of Docker volumes, containers or networks changed. A new Docker-based suite runs through `scripts/test.sh run`, labels all it makes `guildhall.test=$GUILDHALL_TEST_RUN`, and makes no volume.
+Compose mounts `certs/` read-only. Its only tracked file is an empty placeholder so Docker can mount the directory on a fresh checkout. Keep certificates, private keys and `.env` local. If you set `GUILDHALL_DATA_DIR`, choose a directory outside the checkout. The Go code for loading certificates lives in `internal/certs/`.
 
-## What a change should look like
+The public site's search index is generated at `dist/site/search.json`. Edit the guides or `site/build.mjs` to change it. Keep build output and personal agent settings out of commits.
 
-- **Small and simple.** Find the real constraint and build the smallest thing that makes the right behavior unsurprising. Add an abstraction when something needs it now. Delete before you add.
-- **One container.** No new service. A new dependency needs a reason in [Architecture](docs/dev/architecture.md).
-- **Light.** The targets are under 64 MiB of memory at rest on SQLite and an image under 50 MB. Send the browser only what the page shows, page long lists, and push a change where you would poll.
-- No request holds a database transaction across a network call, and no page makes one query per row.
-- Every way in has a way out: assign and unassign, publish and retire, launch and destroy.
-- **Safeguards and grading rules stay**, and so do the tests that prove them. Change one only on purpose, and say so in the pull request.
-- Add a test when it protects a behavior, a safeguard or a grading rule. Prefer one test through the public interface to several of the internals.
-- A page is built from the shared components, has one job, and meets WCAG AA. Look at it at 390, 1440 and 2560 pixels wide.
-- When a decision changes, change its page in `docs/dev` in the same commit. A comment says why the code is so, not how it came about.
+## Project constraints
 
-## Ludus
+- Keep Guildhall in one container. Explain any new dependency in the [architecture guide](docs/dev/architecture.md). The targets are under 64 MiB at rest on SQLite and an image under 50 MB.
+- Load heavy browser features only where needed. Paginate long lists. Avoid a database query per row or holding a transaction across a network call.
+- Preserve permissions, grading rules and the tests that prove them. Test changes through the public interface, including the case where someone lacks access.
+- Use the shared UI components and meet WCAG AA. Check changed pages at 390, 1440 and 2560 pixels wide.
+- Guildhall manages Ranges through the [Ludus API](docs/dev/ludus.md). Review third-party roles, templates and sources before use and pin their versions. They can run with access to host credentials.
+- Docker tests must clean up their resources. Run new suites through `scripts/test.sh run`, label their objects `guildhall.test=$GUILDHALL_TEST_RUN` and avoid persistent volumes.
 
-- Guildhall uses only Ludus's API, never Proxmox. Develop against the fake Ludus of the tests, or a Ludus server you can afford to lose.
-- Roles, templates and sources from others run on the Ludus host with Proxmox credentials in reach. Review them first, and pin the version or the commit.
-- Never commit keys, WireGuard configs or Range credentials, not in a test either.
+## Pull requests
 
-## Commits and pull requests
-
-- [Conventional Commits](https://www.conventionalcommits.org), such as `feat(catalog): import a Git source`.
-- One pull request does one thing, and says what changed for whom and how you tested it. The check `test` has to pass.
+1. Fork the repository and create a branch from `main`. Keep each pull request focused on one change.
+2. Include tests for the behavior you changed. Update the relevant guide in the same commit. Use [Conventional Commits](https://www.conventionalcommits.org), for example `fix(learn): restore focus after closing a lesson`.
+3. Review the diff, logs and screenshots for credentials and personal data. Use fictional examples. Explain who benefits, how to verify the change and any effect on permissions, grading or stored data.
+4. Open the pull request against `main`. A maintainer approves workflow runs from outside contributors. The required `test` check collects the results of all CI jobs.

@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="#try-the-development-version"><strong>Try it</strong></a> ·
+  <a href="https://guildhall.bochlab.dev/docs/">Docs</a> ·
+  <a href="https://guildhall.bochlab.dev/api/">API reference</a> ·
   <a href="#install">Install</a> ·
-  <a href="docs/authoring.md">Write content</a> ·
-  <a href="docs/ai-agents.md">AI agents</a> ·
-  <a href="docs/troubleshooting.md">Troubleshooting</a>
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 > [!WARNING]
@@ -54,22 +54,27 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ## Try the development version
 
-You need Docker Engine 28 or later with Compose. For Ranges you also need a [Ludus](https://docs.ludus.cloud) server, 2.3.11 or later; its Community tier is enough. You can look around without one.
+Try the **File permissions** lesson and quiz with Git and Docker Engine 28 or later with Compose. You only need [Ludus](https://docs.ludus.cloud) for Ranges (2.3.11 or later, including Community).
+
+Run these commands in a new terminal. The `unset` line keeps Compose from connecting to a Ludus server configured in your shell.
 
 ```sh
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-docker build -t guildhall:dev . && echo GUILDHALL_IMAGE=guildhall:dev >> .env
-docker compose up -d --wait
+unset LUDUS_URL LUDUS_API_KEY
+docker build -t guildhall:dev .
+GUILDHALL_IMAGE=guildhall:dev docker compose up -d --wait
 docker compose exec guildhall /guildhall setup-token
 ```
 
-If you use the `ludus` CLI on this machine, run `unset LUDUS_URL LUDUS_API_KEY` first: Compose would hand them to Guildhall, and tie it to that server.
+Keep the setup token private. It lets the first person who uses it create an Admin.
 
 1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
 3. In the Forge, press **Add starter content**. Open **File permissions** and choose **Preview** to try a lesson and quiz without Ludus. See [how to bring your own content](docs/authoring.md#the-files).
 
-For people on other machines, give Guildhall an address and a certificate: see [Docker](docs/install-docker.md#install).
+Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line with the same image.
+
+For access from other machines, [configure an address and a certificate](docs/install-docker.md#install).
 
 ## Install
 
@@ -105,7 +110,7 @@ Known limits: one Guildhall runs at a time for one Ludus server, and grading nee
 
 ## Taking part
 
-Bug reports, ideas and changes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem [in private](SECURITY.md).
+[Report a bug or suggest a feature](https://github.com/Bochlab/guildhall/issues/new/choose), [make a change](CONTRIBUTING.md) or read the [code of conduct](.github/CODE_OF_CONDUCT.md). Please [report security problems privately](SECURITY.md).
 
 ## Licence
 

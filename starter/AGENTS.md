@@ -1,7 +1,9 @@
 # Content for Guildhall
 
-This repository holds Range designs, the Ansible roles they use, and Courses for Guildhall, in Ludus's source layout plus `courses/`.
+These instructions apply to the starter content. Use this directory as the working directory, whether you have a Guildhall checkout or a standalone copy of the content.
+
+For a change to Guildhall itself, use the repository's tests with fake Ludus. The steps below apply only when the owner has authorized a connection to a Guildhall installation.
 
 - Read the rules first: `GET $GUILDHALL_URL/api/forge/instructions` with the header `Authorization: Bearer $GUILDHALL_API_KEY`. Never print the key or commit it.
 - Write a Course with the skill `.agents/skills/guildhall-course-authoring/SKILL.md`, and a banner with `.agents/skills/guildhall-art/SKILL.md`.
-- `guildhall check .` saves everything here as drafts and prints what is wrong. A person publishes.
+- Confirm the destination before running `guildhall check .`. It uploads this directory and writes drafts to the server. A person reviews and publishes them.
