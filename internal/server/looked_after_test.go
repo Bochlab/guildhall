@@ -243,8 +243,11 @@ func TestADestroyByAnInstructorCostsNobodyASubmit(t *testing.T) {
 	instructor := w.addPerson("instructor@example.com", false, true)
 	class := w.must(201, w.newClass(instructor, "Night shift"))["id"]
 	w.joinClass(instructor, w.tid, class)
+	reached, goOn := w.holdQuery("GetAttempt") // between two gradings, or one could still read its VMs
+	<-reached
 	w.must(202, w.destroyRange(instructor, w.id))
 	w.tunnelBack()
+	goOn()
 	w.waitGone(w.trainee, w.id)
 	w.notCounted("")
 	if u := w.examUnit(w.trainee, "one"); u["submitsUsed"] != 0.0 && u["submitsUsed"] != nil {
