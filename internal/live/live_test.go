@@ -7,6 +7,7 @@
 //
 // TestContentFolderLive needs only Debian 13; TestCoursesLive needs Kali and
 // Windows Server 2022.
+// TestLiveEnvironment only reads, and has an opt-in of its own.
 package live_test
 
 import (
