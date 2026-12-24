@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/hosting"
 )
 
@@ -409,6 +411,32 @@ func TestExactlyOneFetchOfManySucceeds(t *testing.T) {
 	var session string
 	if err := a.pool.QueryRowContext(context.Background(), "SELECT session FROM launches").Scan(&session); err != nil || strings.Contains(session, tokens[0]) {
 		t.Fatalf("the stored session: %v %s", err, session)
+	}
+}
+
+func TestAPublisherLaunchSurvivesALoginReadError(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	trainee := a.addPerson("trainee@example.com", false, false)
+	a.geoAssigned(admin, "trainee@example.com")
+	lease, entry, origin := a.handedOver(trainee, 0)
+
+	// Fail only the login read, after the delivery itself was found.
+	unavailable := errors.New("could not read the login")
+	c := catalog.New(a.pool, nil, nil)
+	d, err := c.Lease(t.Context(), strings.TrimPrefix(origin, siteOrigin+"/"), lease, func(context.Context, []byte) (catalog.Viewer, error) {
+		return catalog.Viewer{}, unavailable
+	})
+	if !errors.Is(err, unavailable) || d.Serves("shared/player.js") {
+		t.Fatalf("failed login read gave access or lost the error: %v", err)
+	}
+	if r := a.deliver("GET", entry, lease); r.status != 200 {
+		t.Fatalf("retry on the same launch: %d", r.status)
+	}
+	a.do("POST", "/api/logout", nil, "Cookie", trainee)
+	if r := a.deliver("GET", entry, lease); r.status != 403 {
+		t.Fatalf("after signing out: %d", r.status)
 	}
 }
 
