@@ -1,0 +1,828 @@
+# API reference
+
+What your own programs, agents and other systems may use of Guildhall. Everything is below `<GUILDHALL_URL>`, the address people open.
+
+| You want to | Use | It signs in with |
+|---|---|---|
+| let an AI agent write content | [MCP](#mcp) | an API key |
+| check content from CI | [`guildhall check`](ai-agents.md#check-a-folder-from-ci) | an API key |
+| work on drafts, releases and Test runs from a script | [the Forge API](#forge-api) | an API key |
+| read learning records from another system | [xAPI](#learning-records) | a record reader |
+| see who did what, or export results | [the audit and exports](#audit-and-exports) | an Admin's own login |
+| open Range Units from another LMS | [cmi5](#launch-from-another-lms) | an LMS an Admin listed |
+| watch that Guildhall runs | [health](#health) | nothing |
+
+People can also sign in through your own identity provider, over OpenID Connect. Register Guildhall there with the redirect URL `<GUILDHALL_URL>/api/oidc/callback`, and see the `OIDC_` settings in [`.env.example`](../.env.example).
+
+Any other address under `/api/` belongs to Guildhall's own pages and changes without notice. Guildhall is in development: until the first release, what is on this page may change too.
+
+## Before you begin
+
+### Make an API key
+
+An Author or an Admin makes a key on their Profile. It works for 1 to 365 days, is shown once, and starts with `guildhall_key_`. It acts as that person, in the Forge alone, and stops when they are disabled or are no Author any more. No key can send a release to review, approve or publish it, or read anyone's results.
+
+[Keep it in a file](ai-agents.md#connect-an-agent). This function sends it without showing it in the list of processes, and the examples below use it:
+
+```bash
+export GUILDHALL_URL=https://guildhall.example.com
+hall() {
+  local path=$1; shift
+  printf 'Authorization: Bearer %s\n' "$(cat ~/.config/guildhall/key)" |
+    curl -sS --fail-with-body -H @- "$@" "$GUILDHALL_URL$path"
+}
+```
+
+Send a key over https only. When the certificate is one Guildhall made itself, name it with `--cacert`; never turn the check off.
+
+### Who the key is
+
+`GET /api/me`
+
+Try a new key with it. `isAdmin` and `isAuthor` say what its person may do. A key that ended answers 401.
+
+```bash
+hall /api/me
+```
+
+```json
+{
+  "email": "sam@example.com",
+  "roles": ["learner", "author"],
+  "isAdmin": false,
+  "isAuthor": true
+}
+```
+
+### Requests and answers
+
+- Bodies and answers are JSON, but for files, archives, the instructions and what xAPI says otherwise. Times are RFC 3339, in UTC.
+- Answers here are shortened to what a program needs. More fields can come, so ignore those you do not know.
+- Every answer has an `X-Request-Id`. An Admin finds what the request did by it, as `correlation` in [the audit](records.md#the-audit).
+- Guildhall sends no CORS headers: call it from a program, not from another site's page.
+
+### Errors
+
+A refusal says why in `error`, in words for people. Go by the status, and by `code` where there is one.
+
+| Status | Meaning |
+|---|---|
+| 400, 422 | something in the request or the archive is wrong |
+| 401 | no key or login, or one that ended |
+| 403 | this key or role may not do it |
+| 404 | there is no such thing, or it is not yours |
+| 409 | not in its present state. With the code `moved`, someone saved a newer revision: read it, then save on top of it |
+| 413 | too large |
+| 503 | with `Retry-After`: busy, and nothing was kept, so send it again after that many seconds. Without it: Guildhall or its Ludus is not ready |
+
+```json
+{
+  "error": "sam@example.com saved revision 2 since you opened this project: compare it with yours, then save again",
+  "code": "moved"
+}
+```
+
+### Limits
+
+| What | Most |
+|---|---|
+| an archive | 64 MB packed, 128 MB unpacked, 5,000 files |
+| uploads, saves over 1 MB and Git pulls at once, for everyone | 2 |
+| a request over MCP | 1 MB |
+| a page of statements | 100, or 10 with attachments |
+| a page of the audit, an export or the actors | 500 |
+| one export | 200,000 items, kept for 24 hours |
+
+## Health
+
+Neither probe says more than its status. What is wrong is on the Admin page Health. A probe behind [your own proxy](proxy.md) uses `GUILDHALL_URL`'s name.
+
+### Is it running
+
+`GET /api/live`
+
+Answers 200 while the program runs. Restart Guildhall when this fails.
+
+```json
+{"status": "live"}
+```
+
+### Is it ready
+
+`GET /api/ready`
+
+Answers 200 when the database answers too, else 503. Send people elsewhere while this fails, but do not restart for it. A lost Ludus server does not count.
+
+```bash
+curl -fsS https://guildhall.example.com/api/ready
+```
+
+```json
+{"status": "ready"}
+```
+
+## Forge API
+
+Everything an API key opens besides MCP. A project is one Course or Range design. Each save makes a revision of it, and a release fixes one revision to test, review and publish. What the files hold is in [Write content](authoring.md#the-files).
+
+A script goes this way: upload or save, read what Check found, make a release, start its Test run, follow it. Then a person reviews and publishes.
+
+### List the projects
+
+`GET /api/forge`
+
+Every Course and Range design, with its newest revision and release. `live` is the number of the release people get, 0 for none.
+
+```bash
+hall /api/forge
+```
+
+```json
+{
+  "projects": [
+    {
+      "id": 12,
+      "kind": "course",
+      "slug": "first-steps",
+      "title": "First steps",
+      "revision": 3,
+      "savedBy": "sam@example.com",
+      "savedAt": "2026-12-20T09:14:02Z",
+      "releaseId": 7,
+      "state": "testing",
+      "live": 0
+    }
+  ],
+  "secondPerson": true
+}
+```
+
+### Read the instructions
+
+`GET /api/forge/instructions`
+
+How to write content for this installation, as Markdown: the rules, and the templates, roles and networks it has.
+
+```bash
+hall /api/forge/instructions -o instructions.md
+```
+
+### Create a project
+
+`POST /api/forge/projects`
+
+Begins a draft with a first file or two.
+
+| Body | Type | What it is |
+|---|---|---|
+| `kind` | string, required | `course`, `ctf`, `exam` or `design` (a Range design) |
+| `slug` | string, required | its folder's name: up to 64 letters, digits, `.`, `_` and `-`. It never changes |
+| `title` | string, required | one line, which people see |
+
+```bash
+hall /api/forge/projects -d '{"kind": "course", "slug": "first-steps", "title": "First steps"}'
+```
+
+```json
+{
+  "projectId": 12,
+  "kind": "course",
+  "slug": "first-steps",
+  "revision": 1,
+  "new": true
+}
+```
+
+### Upload an archive
+
+`POST /api/forge/archives`
+
+Saves each project in a zip, tar or tar.gz as a new revision. The body is the archive itself. `new` is false when nothing changed.
+
+| Query | Type | What it is |
+|---|---|---|
+| `base` | `<folder>@<revision>` | the revision your files were made from, once for each project that is here already |
+
+A project somebody saved since is refused with `moved`, and then nothing in the archive is saved: read the newer revision first. [`guildhall check`](ai-agents.md#check-a-folder-from-ci) does all of this for a folder.
+
+```bash
+tar czf content.tar.gz -C my-content courses
+hall '/api/forge/archives?base=courses/first-steps@3' \
+  --data-binary @content.tar.gz
+```
+
+```json
+[
+  {
+    "projectId": 12,
+    "kind": "course",
+    "slug": "first-steps",
+    "revision": 4,
+    "new": true
+  }
+]
+```
+
+### Read a project
+
+`GET /api/forge/projects/{id}`
+
+Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first.
+
+```bash
+hall /api/forge/projects/12
+```
+
+```json
+{
+  "project": {"id": 12, "slug": "first-steps", "revision": 4},
+  "files": [
+    {"path": "courses/first-steps/course.yml", "size": 175}
+  ],
+  "problems": [
+    {
+      "path": "courses/first-steps/course.yml",
+      "line": 0,
+      "message": "unit 1: start.md is missing"
+    }
+  ],
+  "warnings": [],
+  "releases": []
+}
+```
+
+### Follow a project
+
+`GET /api/forge/projects/{id}/progress`
+
+The small answer to ask again and again: the project, and the Test runs of its newest release.
+
+```bash
+hall /api/forge/projects/12/progress
+```
+
+```json
+{
+  "project": {"id": 12, "revision": 4, "releaseId": 7, "state": "testing"},
+  "problem": "",
+  "tests": []
+}
+```
+
+### List the revisions
+
+`GET /api/forge/projects/{id}/revisions`
+
+The newest 50. `byKey` says that an agent or a script saved it.
+
+| Query | Type | What it is |
+|---|---|---|
+| `below` | number | only revisions older than this one, for the next page |
+
+```bash
+hall '/api/forge/projects/12/revisions?below=51'
+```
+
+```json
+[
+  {
+    "number": 4,
+    "by": "sam@example.com",
+    "byKey": true,
+    "note": "Shorter first page",
+    "commit": "",
+    "at": "2026-12-20T09:14:02Z",
+    "before": 3
+  }
+]
+```
+
+### Read a file
+
+`GET /api/forge/projects/{id}/files/{revision}/{path...}`
+
+One file of one revision, as its bytes. The path is as the project lists it.
+
+```bash
+hall /api/forge/projects/12/files/4/courses/first-steps/course.yml
+```
+
+### Compare two revisions
+
+`GET /api/forge/projects/{id}/compare`
+
+The files that differ. `before` or `after` is null when the file was not there, and `hidden` says why a text is left out: no text, or too large.
+
+| Query | Type | What it is |
+|---|---|---|
+| `from` | number, required | the older revision, 0 for an empty project |
+| `to` | number, required | the newer one |
+
+```bash
+hall '/api/forge/projects/12/compare?from=3&to=4'
+```
+
+```json
+[
+  {
+    "path": "courses/first-steps/start.md",
+    "before": {"text": "# Start\n", "size": 8, "hidden": ""},
+    "after": {"text": "# Start here\n", "size": 13, "hidden": ""}
+  }
+]
+```
+
+### Save files
+
+`POST /api/forge/projects/{id}/save`
+
+Writes and removes files as one new revision; the others stay. A project from a Git repository is read-only here.
+
+| Body | Type | What it is |
+|---|---|---|
+| `base` | number, required | the newest revision, which you read |
+| `files` | object | each path with its whole new content, in base64 |
+| `deleted` | list of strings | paths to remove |
+| `note` | string | one line on what changed |
+
+```bash
+hall /api/forge/projects/12/save -d '{
+  "base": 4,
+  "note": "A shorter title",
+  "files": {"courses/first-steps/start.md": "IyBTdGFydAo="}
+}'
+```
+
+```json
+{"revision": 5}
+```
+
+### Bring back a revision
+
+`POST /api/forge/projects/{id}/restore`
+
+Saves an older revision's files as the newest one. Nothing is lost by it.
+
+| Body | Type | What it is |
+|---|---|---|
+| `base` | number, required | the newest revision |
+| `revision` | number, required | the one to bring back |
+
+```bash
+hall /api/forge/projects/12/restore -d '{"base": 5, "revision": 3}'
+```
+
+```json
+{"revision": 6}
+```
+
+### Make a release
+
+`POST /api/forge/projects/{id}/release`
+
+Fixes the newest revision, so that what is tested is what is reviewed. Check must have found nothing wrong. This publishes nothing.
+
+| Body | Type | What it is |
+|---|---|---|
+| `base` | number, required | the newest revision |
+
+```bash
+hall /api/forge/projects/12/release -d '{"base": 6}'
+```
+
+```json
+{
+  "id": 7,
+  "projectId": 12,
+  "kind": "course",
+  "slug": "first-steps",
+  "revision": 6,
+  "number": 1,
+  "state": "testing",
+  "untested": "",
+  "tests": []
+}
+```
+
+### Read a release
+
+`GET /api/forge/releases/{id}`
+
+Where it is, and how its Test runs go. `untested` says what they did not show yet, and `problem` why an approved release is not live.
+
+| `state` | Meaning |
+|---|---|
+| `testing` | made, and not sent to review |
+| `review` | waits for a second person |
+| `approved` | goes live once Ludus holds what it needs |
+| `published` | people get it |
+| `returned`, `replaced` | sent back, or a newer one took its place |
+
+```bash
+hall /api/forge/releases/7
+```
+
+```json
+{
+  "id": 7,
+  "state": "testing",
+  "problem": "",
+  "tests": [
+    {
+      "id": 3,
+      "unit": "find-the-file",
+      "state": "solve",
+      "rangeId": 41,
+      "untouched": [
+        {"key": "owner", "passed": false}
+      ],
+      "solved": []
+    }
+  ]
+}
+```
+
+### Start a Test run
+
+`POST /api/forge/releases/{id}/test`
+
+**Deploys real virtual machines** on the Ludus server, as a Range of the key's person, and counts toward their limits. A small Linux Range takes about five minutes, and one with Windows half an hour or more. Answers 202 with the Range.
+
+| Body | Type | What it is |
+|---|---|---|
+| `unit` | string | the key of the Course's Range Unit to test; empty for a Range design |
+
+Then read the release every few minutes. Its Test run goes from `launching` over `grading` to `solve`, where every Check failed on the untouched Range as it should, and ends as `passed` or `failed`.
+
+```bash
+hall /api/forge/releases/7/test -d '{"unit": "find-the-file"}'
+```
+
+```json
+{
+  "id": 41,
+  "blueprint": "one-linux",
+  "state": "launching",
+  "course": "first-steps",
+  "unit": "find-the-file"
+}
+```
+
+### Grade the solved Range
+
+`POST /api/forge/tests/{id}/solved`
+
+Has a Test run in `solve` graded again, once someone did what a learner should do on its Range. Now every Check must pass. Answers 202 without a body.
+
+| Body | Type | What it is |
+|---|---|---|
+| `answers` | object | the typed answer for each Check that asks for one, by the Check's key |
+
+```bash
+hall /api/forge/tests/3/solved -d '{"answers": {"owner": "sam"}}'
+```
+
+### Destroy a Test run's Range
+
+`POST /api/forge/ranges/{id}/destroy`
+
+Removes the Range of a Test run the key's person started, and no other. What the Test run showed stays. Answers 202 without a body, and the Range goes a little later.
+
+```bash
+hall /api/forge/ranges/41/destroy -X POST
+```
+
+## MCP
+
+AI agents speak the Model Context Protocol with Guildhall at one address. [AI agents and CI](ai-agents.md#connect-an-agent) has the line for each agent. This part is for whoever writes a client.
+
+### Call a tool
+
+`POST /mcp`
+
+JSON-RPC over Streamable HTTP, with an API key as the bearer token. Each request gets one JSON answer: there is no session to keep, no stream to open and no other method than POST. Guildhall speaks the versions 2026-07-28, 2025-11-25 and 2025-06-18.
+
+What Guildhall refuses, such as a save on an old revision, is an answer with `isError` and the reason as text, not an error of the protocol. A long text ends by saying with which `from` to ask for the rest.
+
+```bash
+hall /mcp -H 'Content-Type: application/json' -d '{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "list_projects",
+    "arguments": {"search": "first"}
+  }
+}'
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Project 12: course first-steps, \"First steps\", revision 6"
+      }
+    ],
+    "isError": false
+  }
+}
+```
+
+### Tools
+
+`tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `read_instructions` | optional: `from` | how to write content here. An agent reads it first |
+| `list_projects` | optional: `search` | the Courses and Range designs, with their ids |
+| `read_project` | `project` | its files, what Check finds, and its releases |
+| `read_file` | `project`, `path`; optional: `revision`, `from` | a text file of a project |
+| `create_project` | `kind`, `name`, `title` | begins a Course, CTF, Exam or Range design |
+| `save_files` | `project`, `revision`, `files`; optional: `deleted`, `note` | saves text files as one new revision, and answers with what Check finds |
+| `make_release` | `project`, `revision` | fixes the newest revision as a release |
+| `start_test_run` | `release`; optional: `unit` | deploys a real Range, so an agent asks its person first |
+| `read_release` | `release` | where a release is, and how its Test runs go |
+| `send_test_answers` | `test_run`; optional: `answers` | has the solved Range graded |
+| `destroy_test_range` | `range` | removes the Range of a Test run |
+
+## Learning records
+
+Guildhall keeps what people do in Courses as xAPI 1.0.3 statements in its own record store. Another system can read them, and never write.
+
+### Make a record reader
+
+On **Settings > Learning records** an Admin adds a reader for each system, for all Courses or for one. It has a key and a secret, shown once, for HTTP Basic. Removing it ends it at its next request. Every request but the first below also needs the header `X-Experience-API-Version: 1.0.3`.
+
+Statements tell what a person did, so treat a reader as access to personal data. To a reader of one Course, the others do not exist. Keep its credential in a file only you can read, here `~/.config/guildhall/records`, with the line `machine guildhall.example.com login <key> password <secret>`:
+
+```bash
+records() {
+  local path=$1; shift
+  curl -sS --fail-with-body --netrc-file ~/.config/guildhall/records \
+    -H 'X-Experience-API-Version: 1.0.3' "$@" "$GUILDHALL_URL/xapi$path"
+}
+```
+
+### Ask for the version
+
+`GET /xapi/about`
+
+The versions of xAPI it speaks. It needs no credential.
+
+```json
+{"version": ["1.0.0", "1.0.1", "1.0.2", "1.0.3"]}
+```
+
+### Read statements
+
+`GET /xapi/statements`
+
+Newest first. `more` is the address of the next page on the same host, and empty on the last. Other keys are refused, as xAPI asks.
+
+| Query | Type | What it is |
+|---|---|---|
+| `statementId`, `voidedStatementId` | UUID | one statement, asked for alone |
+| `agent` | JSON | what this person did, by the actor of their statements |
+| `verb`, `activity` | IRI | with this verb, or about this activity |
+| `registration` | UUID | of one person's one go at a Course |
+| `related_agents`, `related_activities` | `true`, `false` | look for them in the whole statement |
+| `since`, `until` | time | stored after, and up to |
+| `ascending` | `true`, `false` | oldest first |
+| `limit` | number | up to 100 |
+| `format` | string | `exact`, `ids` or `canonical` |
+| `attachments` | `true`, `false` | with their files, as `multipart/mixed` |
+
+To follow what is new, ask with `ascending=true` and go through `more`. Nothing is missing up to the time in the first answer's `X-Experience-API-Consistent-Through`, so that is the next `since`. Skip an `id` you have already.
+
+```bash
+records /statements -G -d ascending=true -d limit=100 \
+  --data-urlencode since=2026-12-20T00:00:00Z
+```
+
+```json
+{
+  "statements": [
+    {
+      "id": "559f1169-ed15-452a-87d2-e5998122c04c",
+      "actor": {
+        "objectType": "Agent",
+        "account": {
+          "homePage": "https://guildhall.invalid/person",
+          "name": "c30ff30b-cc99-4f43-82d8-dda25966d8b0"
+        }
+      },
+      "verb": {
+        "id": "http://adlnet.gov/expapi/verbs/completed",
+        "display": {"en-US": "completed"}
+      },
+      "object": {
+        "objectType": "Activity",
+        "id": "https://guildhall.invalid/cmi5/lms/a24ef6b3-c88a-40e0-9260-e38f4923c0da/au/0"
+      },
+      "result": {"completion": true, "duration": "PT4M12S"},
+      "stored": "2026-12-20T09:31:44.213Z"
+    }
+  ],
+  "more": ""
+}
+```
+
+### Look up an activity
+
+`GET /xapi/activities`
+
+What the statements say an activity is: its name, description and type, when one gave them.
+
+| Query | Type | What it is |
+|---|---|---|
+| `activityId` | IRI, required | the `id` of a statement's object |
+
+```bash
+records /activities -G \
+  --data-urlencode activityId=https://guildhall.invalid/cmi5/lms/a24ef6b3-c88a-40e0-9260-e38f4923c0da/au/0
+```
+
+### Look up a person
+
+`GET /xapi/agents`
+
+The identifiers you gave, as an xAPI Person. Guildhall adds no name or email: the actor of a statement is an account that tells nothing by itself, and only an Admin [matches it to a person](#match-ids-to-people).
+
+| Query | Type | What it is |
+|---|---|---|
+| `agent` | JSON, required | an xAPI agent |
+
+### Send statements on
+
+To have records come to you instead, an Admin turns on **Forward to another LRS** beside the readers and gives an https address, a key and a secret. Guildhall then sends each new statement there with `PUT <address>/statements` and HTTP Basic, in order, and tries again while the other store is away. Older statements are not sent. Grades never wait for it.
+
+## Audit and exports
+
+For an Admin signed in to Guildhall in a browser. No API key opens them. A `GET` opens by its address. For the one `POST`, open the browser's console on a page of Guildhall, as the example shows. Each read is itself in the audit.
+
+### Read the audit
+
+`GET /api/audit`
+
+Who did what, newest first. [Audit and records](records.md#the-audit) says what is kept, and what the events of a Range mean.
+
+| Query | Type | What it is |
+|---|---|---|
+| `action` | string | whole, or up to a dot: `catalog.` |
+| `principal` | string | who did it |
+| `target` | string | what it was done to: `range:40` |
+| `outcome` | string | `ok`, `denied` or `failed` |
+| `correlation` | string | the `X-Request-Id` of an answer |
+| `since`, `until` | time | when |
+| `limit` | number | up to 500; 100 when left out |
+| `before` | number | `next` of the last answer, which is 0 on the last page |
+
+```text
+https://guildhall.example.com/api/audit?action=forge.&limit=1
+```
+
+```json
+{
+  "events": [
+    {
+      "id": 1841,
+      "at": "2026-12-20T09:14:02Z",
+      "action": "forge.save",
+      "principal": "sam@example.com (API key)",
+      "target": "project:12",
+      "outcome": "ok",
+      "correlation": "YXD35NLYR4ZOHYKI2KCGFTXFQF"
+    }
+  ],
+  "next": 1841,
+  "oldest": "2026-12-01T08:00:11Z"
+}
+```
+
+### Start an export
+
+`POST /api/records/exports`
+
+Fixes every item at once, so its pages never change while you read them. It is gone after 24 hours.
+
+| Body | Type | What it is |
+|---|---|---|
+| `kind` | string, required | `results` (Submits, signed Exams, Course standings, Campaigns) or `statements` (of one person) |
+| `filters` | object | each optional: `person`, `course`, `version`, `since`, `until` |
+
+`person` and `version` are IDs, and `course` is a Course's folder name. A `statements` export needs `person` and takes no `course`.
+
+```js
+const answer = await fetch("/api/records/exports", {
+  method: "POST",
+  body: JSON.stringify({ kind: "results", filters: { course: "first-steps" } }),
+})
+await answer.json()
+```
+
+```json
+{
+  "id": 5,
+  "kind": "results",
+  "filters": {"course": "first-steps"},
+  "counts": {"attempt": 36, "standing": 12},
+  "total": 48,
+  "created": "2026-12-20T10:02:00Z",
+  "expires": "2026-12-21T10:02:00Z"
+}
+```
+
+### Read an export
+
+`GET /api/records/exports/{id}`
+
+One page of it. People are there by ID only. In a `statements` export each item holds the statement as text, just as it is stored.
+
+| Query | Type | What it is |
+|---|---|---|
+| `after` | number | `next` of the last page; 0 for the first |
+| `limit` | number | up to 500; 100 when left out |
+
+```json
+{
+  "export": {"id": 5, "kind": "results", "total": 48},
+  "items": [
+    {
+      "seq": 1,
+      "kind": "attempt",
+      "id": 210,
+      "person": 9,
+      "course": "first-steps",
+      "version": 1,
+      "unit": "find-the-file",
+      "at": "2026-12-19T14:20:31Z",
+      "state": "graded",
+      "points": 10,
+      "total": 10,
+      "passed": true
+    }
+  ],
+  "next": 1,
+  "complete": false
+}
+```
+
+### Match IDs to people
+
+`GET /api/records/actors`
+
+The email and xAPI actor of each ID. This is personal data: share results without it.
+
+| Query | Type | What it is |
+|---|---|---|
+| `person` | number | only this one |
+| `after` | string | `next` of the last page |
+| `limit` | number | up to 500; 100 when left out |
+
+```json
+{
+  "people": [
+    {
+      "person": 9,
+      "email": "lee@example.com",
+      "disabled": false,
+      "actor": {
+        "homePage": "https://guildhall.invalid/person",
+        "name": "c30ff30b-cc99-4f43-82d8-dda25966d8b0"
+      }
+    }
+  ],
+  "complete": true
+}
+```
+
+## Launch from another LMS
+
+Another cmi5 LMS can open Guildhall's Range Units. The work and the grading stay here, and the LMS gets the result.
+
+1. An Admin lists the LMS on **Settings > Other LMSs**, with the addresses its launches name. Guildhall calls no other.
+2. Download a published Course for it with **For another LMS**. The package holds a `cmi5.xml` and no answers. An Exam has none.
+3. Import it in the LMS, and leave the pass marks as they are.
+
+A newer release is another package, and the old one goes on working. When a launch is refused, see [Troubleshooting](troubleshooting.md#another-lmss-launch-is-refused-or-its-result-does-not-arrive).
+
+### Open a Range Unit
+
+`GET /launch/{release}/{unit}`
+
+The package has this address for each Range Unit, and the LMS adds what cmi5 asks for. It opens in the learner's browser: it is no call for a program.
+
+| Query | Type | What it is |
+|---|---|---|
+| `endpoint` | URL | the LMS's record store, below an address an Admin listed |
+| `fetch` | URL | where Guildhall gets the launch's token, once; listed too |
+| `actor` | JSON | the learner, an agent with an account |
+| `registration` | UUID | of this learner and Course |
+| `activityId` | IRI | the activity, as the LMS names it |
+
+Guildhall reads the LMS's launch data with that token and refuses the launch when it does not match. A pass is sent at once. Of failed Submits the best is sent when the launch ends.

@@ -11,7 +11,7 @@
   {{social}}
   <link rel="icon" href="{{root}}favicon.svg">
   <link rel="stylesheet" href="{{root}}style.css">
-  <script src="{{root}}site.js" defer></script>
+  <script type="module" src="{{root}}site.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -21,16 +21,29 @@
       <a class="wide" href="{{root}}#features">Features</a>
       <a class="wide" href="{{root}}#install">Install</a>
       <a href="{{root}}docs/"{{docs}}>Docs</a>
-      <a href="{{repo}}">GitHub</a>
+      <a href="{{root}}api/"{{api}}>API</a>
+      <a class="hub" href="{{repo}}">GitHub</a>
     </nav>
+    <button class="find" type="button" aria-label="Search the docs" aria-keyshortcuts="/" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="m10.5 10.5 5 5"/></svg>
+      <span>Search</span> <kbd>/</kbd>
+    </button>
   </header>
   <aside class="notice" aria-label="State of the project"><b>In development, and not in a working state yet.</b> There is no release. Do not use it for real classes, or keep data in it that you need.</aside>
   <main id="main" tabindex="-1">
 {{body}}
   </main>
+  <dialog id="search" aria-label="Search the docs" closedby="any">
+    <form role="search">
+      <input type="search" aria-label="Search the docs and the API" placeholder="Search the docs and the API" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+      <button type="button">Close</button>
+    </form>
+    <p role="status"></p>
+    <ul aria-label="Found"></ul>
+  </dialog>
   <footer>
     <p>Guildhall is open source under the <a href="{{repo}}/blob/main/LICENSE">Apache License 2.0</a>.</p>
-    <p><a href="{{root}}docs/">Docs</a> <a href="{{repo}}/issues">Issues</a> <a href="{{root}}licenses.txt">Fonts and notices</a></p>
+    <p><a href="{{root}}docs/">Docs</a> <a href="{{root}}api/">API</a> <a href="{{repo}}">GitHub</a> <a href="{{repo}}/issues">Issues</a> <a href="{{root}}licenses.txt">Fonts and notices</a></p>
   </footer>
 </body>
 </html>
