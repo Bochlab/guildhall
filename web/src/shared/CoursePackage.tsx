@@ -63,7 +63,8 @@ export function LMSPackage({ id, name, what }: { id: number; name: string; what:
   })
   return (
     <>
-      <Button size="sm" variant="normal" disabled={get.isPending} onClick={() => get.mutate()} title="Its Range Units for another cmi5 LMS. They run here, so the package holds no answers."><Download aria-hidden /> For another LMS<span className="sr-only">: {what}</span></Button>
+      <Button size="sm" variant="normal" disabled={get.isPending} onClick={() => get.mutate()}><Download aria-hidden /> For another LMS<span className="sr-only">: {what}</span></Button>
+      <span className="basis-full text-small text-muted">The package for another cmi5 LMS has no answers. Its Range Units run here.</span>
       {get.isError && <Note tone="warn" role="alert" className="basis-full">{get.error.message}</Note>}
     </>
   )
@@ -84,7 +85,7 @@ export function PackageOutline({ p }: { p: CoursePackage }) {
       <OutlineLines label="Outline" lines={p.outline.map((i) => ({
         key: i.id, kind: i.kind, title: i.title || i.id, depth: i.depth,
         // What counts first, in words and the same percentage as a pass mark; then the rule as written, in mono.
-        note: i.kind !== "block" && <span title={i.id}>{auRule(i).words} <span>({auRule(i).mono})</span></span>,
+        note: i.kind !== "block" && <span>{auRule(i).words} <span>({auRule(i).mono})</span>{i.title && <code className="block [overflow-wrap:anywhere]">{i.id}</code>}</span>,
       }))} />
     </section>
   )

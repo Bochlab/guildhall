@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, LaunchRequest, Me, Range, Status } from "@/api/types"
@@ -12,6 +12,7 @@ import { LaunchPreview } from "@/shared/Launch"
 import { FilterLine } from "@/shared/Listing"
 import { LudusAway, Outside, RangeList } from "@/shared/Ranges"
 import { useLive } from "@/shared/live"
+import { useKept } from "@/shared/place"
 
 /** The person's own Ranges and every way into them, then what they may launch. */
 export function Ranges() {
@@ -43,8 +44,8 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
   const list = useQuery({ queryKey: ["designs"], queryFn: () => api<Blueprint[]>("/api/designs") })
   const [params, setParams] = useSearchParams()
   const { hash } = useLocation()
-  const [rank, setRank] = useState("all")
-  const [search, setSearch] = useState("")
+  const [rank, setRank] = useKept("rank", "all")
+  const [search, setSearch] = useKept("search", "")
   const all = list.data ?? []
   const shown = filterByRank(all, rank, search)
   const counts = Object.fromEntries(RANKS.map((r) => [r, all.filter((b) => b.rank === r).length]))

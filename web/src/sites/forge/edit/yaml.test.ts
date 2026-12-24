@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { fileOf, textOf } from "@/lib/forge"
+import { fileOf, textOf, withEndings } from "@/lib/forge"
 import { addItem, BY_HAND, CannotWrite, lineAt, moveItem, numberAt, anyAt, removeItem, says, setAt, values, yesAt, type Path, type Value } from "./yaml"
 
 // Every file as a data: URL, so that a picture's bytes stay as they are.
@@ -77,7 +77,10 @@ test("every file of starter/ comes back as it was, and a picture is never text",
   expect(files.length).toBeGreaterThan(20)
   for (const f of files) {
     if (f.endsWith(".png")) expect(text(f), f).toBeUndefined()
-    else expect(fileOf(text(f)!, text(f)), f).toBe(base64(f))
+    else {
+      const raw = text(f)!
+      expect(fileOf(withEndings(raw.replaceAll("\r\n", "\n"), raw)), f).toBe(base64(f))
+    }
   }
 })
 

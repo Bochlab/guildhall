@@ -1,4 +1,5 @@
 import type { FileChange, Project, ProjectDetail, ProjectProgress, Release } from "@/api/types"
+import { lineDiff } from "./lineDiff"
 
 /** The one path of a project, in order. */
 export const STEPS = ["Draft", "Check", "Test run", "Review", "Published"] as const
@@ -60,12 +61,44 @@ export function textOf(b: ArrayBuffer): string | undefined {
   }
 }
 
-/** Text as the API takes a file: UTF-8 in base64. A textarea turns every line end into \n, so a file that had \r\n
- * gets it back. */
-export function fileOf(text: string, was = ""): string {
-  const lines = was.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text
+/** Each line with how it ends; the last one has no end. */
+const linesOf = (s: string) => s.split("\n").map((l, i, all): { text: string; end?: string } =>
+  i === all.length - 1 ? { text: l } : l.endsWith("\r") ? { text: l.slice(0, -1), end: "\r\n" } : { text: l, end: "\n" })
+
+/** The text of a field, which only has \n, with the line ends of was, the file as stored. A line that stays or moves
+ * keeps its own end; a changed one takes that of the line it replaces, and a new one that of the line above. */
+export function withEndings(text: string, was: string) {
+  if (!was.includes("\r\n")) return text
+  const old = linesOf(was)
+  const out: { text: string; end?: string; was?: string }[] = []
+  // The ends of the lines that did not stay where they were, by their text.
+  const moved = new Map<string, string[]>()
+  let at = 0, added: typeof out = [], removed: typeof old = []
+  const pair = () => {
+    added.forEach((l, i) => { l.was = removed[i]?.end })
+    added = []
+    removed = []
+  }
+  for (const d of lineDiff(old.map((l) => l.text).join("\n") + "\n", text + "\n", 1e6)) { // at each key: less work than a diff to look at
+    if (d.op === "+") { added.push({ text: d.text }); out.push(added.at(-1)!); continue }
+    const line = old[at++]
+    if (d.op === " ") { pair(); out.push(line); continue }
+    removed.push(line)
+    if (line.end) moved.set(line.text, [...(moved.get(line.text) ?? []), line.end])
+  }
+  pair()
+  let above = old[0].end
+  return out.map((l, i) => {
+    if (i === out.length - 1) return l.text
+    above = l.end ?? moved.get(l.text)?.shift() ?? l.was ?? above
+    return l.text + above
+  }).join("")
+}
+
+/** Text as the API takes a file: UTF-8 in base64. */
+export function fileOf(text: string) {
   let s = ""
-  for (const b of new TextEncoder().encode(lines)) s += String.fromCharCode(b)
+  for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b)
   return btoa(s)
 }
 

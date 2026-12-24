@@ -4,7 +4,8 @@ import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
 import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, ProjectCreate, Source, SourceLink } from "@/api/types"
-import { Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { Button, EmptyState, Input, Label, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { LongId } from "@/components/more"
 import { KIND, plain, projectPath, stateOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
@@ -14,6 +15,7 @@ import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { useForgeAct } from "./act"
 import { Brought, ProjectRows } from "./Rows"
 import { Starter } from "./Starter"
+import { useKept } from "@/shared/place"
 
 export const FORGE_LINE = "Where Courses and Range designs are made: draft, check, test on a real Range, review, publish."
 
@@ -28,8 +30,8 @@ export const Ranges = () => <ProjectList kind="design" title="Ranges" line="Rang
 function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: string; line: string }) {
   const navigate = useNavigate()
   const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<ForgeData>("/api/forge") })
-  const [search, setSearch] = useState("")
-  const [max, setMax] = useState(PAGE)
+  const [search, setSearch] = useKept("search", "")
+  const [max, setMax] = useKept("max", PAGE)
   const [params, setParams] = useSearchParams()
   const [making, setMaking] = useState<"project" | "link" | null>(params.has("new") ? "project" : null)
   const [brought, setBrought] = useState<{ from: string; list: Imported[] } | null>(null)
@@ -175,11 +177,11 @@ function SourceRow({ s, projects, onPulled }: { s: Source; projects: number; onP
       <div className="min-w-[min(100%,16rem)] flex-1 [overflow-wrap:anywhere]">
         <b className="font-mono text-small">{s.url}</b>
         <div className="text-small text-muted">
-          {s.ref || "default branch"} · {plural(projects, "project")} · linked by {nameOf(s.linkedBy)}{s.hasCredential && " · private, with a kept credential"}
+          {s.ref || "default branch"} · {plural(projects, "project")} · linked by {s.linkedBy}{s.hasCredential && " · private, with a kept credential"}
         </div>
         {s.commit && (
           <div className="text-small text-muted">
-            At <span className="font-mono" title={s.commit}>{s.commit.slice(0, 12)}</span> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
+            At <LongId id={s.commit} what="the commit" /> "{s.commitMessage}" by {s.commitAuthor} (not checked){s.pulledAt && <>, pulled {minute(s.pulledAt)}</>}
           </div>
         )}
       </div>

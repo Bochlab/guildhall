@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check as CheckIcon, KeyRound, Plug, RefreshCw } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Button, CheckRow, CopyButton, EmptyState, Note, PageHeader } from "@/components/ui"
+import { ShowToo } from "@/components/more"
 import { api } from "@/api/client"
 import type { HealthCheck, LudusLink as Link } from "@/api/types"
 import { local } from "@/lib/format"
@@ -20,6 +21,7 @@ export function LudusLink() {
     mutationFn: (fingerprint: string) => api("/api/ludus/trust", { fingerprint }),
     onSuccess: () => qc.invalidateQueries(),
   })
+  const [details, setDetails] = useState(false)
   const [changing, setChanging] = useState(false)
   const l = link.data
   const unset = !!l && (!l.url || !l.keyPresent)
@@ -98,10 +100,11 @@ export function LudusLink() {
             <section className="panel" aria-labelledby="health-h">
               <h2 id="health-h" className="section-title mb-2">Health</h2>
               <p className="mb-1 text-small text-muted">{failing ? `${failing} of ${l.checks.length} need attention.` : `All ${l.checks.length} checks pass.`}</p>
+              <ShowToo on={details} set={setDetails}>Show details for passing checks</ShowToo>
               <ul className="chk text-small">
                 {l.checks.map((c: HealthCheck) => (
-                  <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={<span title={local(c.detail)}>{local(c.value)}</span>}>
-                    {c.state !== "ok" ? local(c.detail) : <span className="sr-only">{local(c.detail)}</span>}
+                  <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={local(c.value)}>
+                    <span className={details || c.state !== "ok" ? "" : "sr-only"}>{local(c.detail)}</span>
                   </CheckRow>
                 ))}
               </ul>

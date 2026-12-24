@@ -5,7 +5,7 @@ import { api, ApiError, bytes } from "@/api/client"
 import type { Me, ProjectDetail, ProjectRevision, ProjectSave, Revision } from "@/api/types"
 import { Button, Input, Loading, nameOf, Note } from "@/components/ui"
 import { plural } from "@/lib/course"
-import { fileOf, fileUrl, MAX_TEXT, textOf } from "@/lib/forge"
+import { fileOf, fileUrl, MAX_TEXT, textOf, withEndings } from "@/lib/forge"
 import { loginPath } from "@/lib/signin"
 import { unsavedKey } from "@/lib/unsaved"
 import { ConfirmWindow, Window } from "@/components/Window"
@@ -18,12 +18,13 @@ const Changes = lazy(() => import("@/shared/Changes"))
 
 /** A changed file: its text, or null when it is deleted. was is the digest of the file it began from, "" for a new one,
  * and since the revision that was in. */
-export type Draft = { text: string | null; was: string; since: number; crlf?: boolean }
+export type Draft = { text: string | null; was: string; since: number }
 export type Drafts = Record<string, Draft>
 /** A file that someone else changed too: their text, null when they deleted it, undefined when it is no text. */
 type Clash = { path: string; theirs: string | null | undefined; sha: string }
 
 const lines = (s: string) => s.replaceAll("\r\n", "\n")
+const fieldText = (s: string | null | undefined) => typeof s === "string" ? lines(s) : s
 const shaOf = (d: ProjectDetail, path: string) => d.files.find((f) => f.path === path)?.sha256 ?? ""
 const nameIn = (d: ProjectDetail, path: string) => path.replace(rootOf(d), "")
 export const rootOf = (d: ProjectDetail) => (d.project.kind === "course" ? "courses" : "blueprints") + "/" + d.project.slug + "/"
@@ -62,14 +63,13 @@ export function useWork(d: ProjectDetail, me: Me, reread: () => Promise<ProjectD
     const draft = now.current[path] ?? { was: shaOf(d, path), since: d.project.revision }
     const saved = qc.getQueryData<string | null>(["forge-file", id, path, draft.was])
     if (text === null ? !draft.was : text === (typeof saved === "string" ? lines(saved) : undefined)) return drop(path)
-    put({ ...now.current, [path]: { ...draft, text, crlf: draft.crlf ?? (saved?.includes("\r\n") || undefined) } })
+    put({ ...now.current, [path]: { ...draft, text: text === null ? null : withEndings(text, saved ?? now.current[path]?.text ?? "") } })
   }
 
   const theirs = async (p: ProjectDetail, path: string) => {
     const f = p.files.find((f) => f.path === path)
     if (!f) return null
-    const text = f.size > MAX_TEXT ? undefined : textOf(await bytes(fileUrl(id, p.project.revision, path)))
-    return text === undefined ? undefined : lines(text)
+    return f.size > MAX_TEXT ? undefined : textOf(await bytes(fileUrl(id, p.project.revision, path)))
   }
 
   /** Saves what make answers on top of the newest revision, again when someone saved meanwhile; undefined when there is
@@ -115,7 +115,7 @@ export function useWork(d: ProjectDetail, me: Me, reread: () => Promise<ProjectD
       const all = Object.entries(now.current)
       if (!all.length) return
       const files: Record<string, string> = {}
-      for (const [path, x] of all) if (x.text !== null) files[path] = fileOf(x.text, x.crlf ? "\r\n" : "")
+      for (const [path, x] of all) if (x.text !== null) files[path] = fileOf(x.text)
       return { note: (note.trim() || changed(d, now.current)).slice(0, 200), files, deleted: all.filter(([, x]) => x.text === null).map(([p]) => p) }
     })
     if (!r) { if (!stopped) setSaid("Everything is saved."); return }
@@ -123,9 +123,9 @@ export function useWork(d: ProjectDetail, me: Me, reread: () => Promise<ProjectD
     const rest: Drafts = {}
     for (const [path, x] of Object.entries(now.current)) {
       const sent = r.body.files[path]
-      const same = x.text === null ? r.body.deleted.includes(path) : sent === fileOf(x.text, x.crlf ? "\r\n" : "")
+      const same = x.text === null ? r.body.deleted.includes(path) : sent === fileOf(x.text)
       const mine = r.newest?.project.revision === r.revision
-      if (same && x.text !== null && mine) qc.setQueryData(["forge-file", id, path, shaOf(r.newest!, path)], x.crlf ? x.text.replaceAll("\n", "\r\n") : x.text)
+      if (same && x.text !== null && mine) qc.setQueryData(["forge-file", id, path, shaOf(r.newest!, path)], x.text)
       if (!same) rest[path] = mine ? { ...x, was: shaOf(r.newest!, path), since: r.revision } : x
     }
     put(rest)
@@ -151,7 +151,7 @@ export function useWork(d: ProjectDetail, me: Me, reread: () => Promise<ProjectD
     /** the files with work in them that someone saved another version of meanwhile */
     behind: Object.entries(drafts).filter(([p, x]) => shaOf(d, p) !== x.was).map(([p]) => p),
     /** the unsaved text of a file as it is this moment, for who waited for something meanwhile */
-    latest: (path: string) => now.current[path]?.text,
+    latest: (path: string) => fieldText(now.current[path]?.text),
     undo: drop,
     discard: () => { save.reset(); setSaid(""); put({}) },
     clash, later: () => setClash(null),
@@ -197,7 +197,7 @@ export function useText(w: Work, path: string) {
   const draft = w.drafts[path]
   return {
     saved: f, q, gone: draft ? draft.text === null : !f,
-    text: draft ? draft.text : f && !small ? null : typeof q.data === "string" ? lines(q.data) : q.data,
+    text: fieldText(draft ? draft.text : f && !small ? null : q.data),
   }
 }
 
@@ -254,12 +254,20 @@ export function ClashWindow({ w }: { w: Work }) {
   const { by, revision, files: [c, ...more] } = w.clash
   const mine = w.drafts[c.path]?.text ?? null
   const who = whose(by, w.me), name = nameIn(w.d, c.path)
-  const side = (text: string | null | undefined) => (text === null ? undefined : { text: text ?? "", size: (text ?? "").length, sha256: c.sha, hidden: text === undefined ? "not text, or too large to show" : "" })
+  // A change of the line ends alone would show every line red and green with the same text.
+  const kinds = (s: string) => [...new Set(s.match(/\r?\n/g))].sort().join()
+  const both = [c.theirs, mine].map((s) => (typeof s === "string" ? kinds(s) : ""))
+  const ends = both.every(Boolean) && both[0] !== both[1] // a single line has no end to differ
+  const side = (raw: string | null | undefined) => {
+    const text = fieldText(raw)
+    return text === null ? undefined : { text: text ?? "", size: (text ?? "").length, sha256: c.sha, hidden: text === undefined ? "not text, or too large to show" : "" }
+  }
   return (
     <Window title={<>{by === w.me.email ? "You changed" : by ? nameOf(by) + " changed" : "Someone else changed"} {name} too</>} onClose={w.later} className="max-w-3xl"
       line={<>Nothing is saved yet. Below is what saving yours would change in {who} revision {revision}: {c.theirs === null ? "there, the file is deleted." : mine === null ? "you deleted the file." : "red lines would go, and green ones come in."} Both versions stay in the history.</>}>
       <div className="mt-3">
             <Suspense fallback={<Loading what="the difference" />}><Changes key={c.path} changes={[{ path: c.path, before: side(c.theirs), after: side(mine) }]} /></Suspense>
+            {ends && <p className="mt-3 text-small text-muted">The two also end their lines differently (LF and CRLF), which does not show above.</p>}
             {more.length > 0 && <p className="mt-3 text-small">Then {plural(more.length, "more file")}: {more.map((f) => nameIn(w.d, f.path)).join(", ")}.</p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button variant="plain" onClick={w.later}>Keep editing</Button>

@@ -16,6 +16,7 @@ import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
 import { useMoveTo, ClassOf } from "@/shared/ClassOf"
+import { useKept } from "@/shared/place"
 
 const CLASSES = 25
 
@@ -25,8 +26,8 @@ export function Classes() {
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [making, setMaking] = useState(false)
   const [inviting, setInviting] = useState(false)
-  const [search, setSearch] = useState("")
-  const [max, setMax] = useState(CLASSES)
+  const [search, setSearch] = useKept("search", "")
+  const [max, setMax] = useKept("max", CLASSES)
   const all = classes.data ?? []
   const shown = all.filter((c) => found(search, [c.name, ...c.members.map((m) => m.email)]))
   return (
@@ -51,7 +52,7 @@ export function Everyone() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const list = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const name = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
   const all = list.data ?? []
   const shown = all.filter((p) => found(search, [p.email, p.actor, roleOf(p), name.get(p.classId)]))
@@ -176,7 +177,7 @@ function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: n
 export function ClassPage() {
   const id = Number(useParams().id)
   const q = useLive<ClassProgress>(["class-progress", id], `/api/classes/${id}/progress`)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const g = q.data
   useTrail(g?.name)
   const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))

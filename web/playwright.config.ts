@@ -24,6 +24,7 @@ const seconds: Record<string, number> = {
   "pages-instructor": 110,
   "pages-learner": 60,
   password: 30,
+  place: 30,
   player: 90,
   publisher: 20,
   recovery: 40,

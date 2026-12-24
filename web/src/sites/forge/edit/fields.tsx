@@ -102,7 +102,7 @@ export function useRemove(y: Yaml) {
 /** In place of item i of a list, while it is the last change: the way to bring it back. */
 export function Undo({ y, list, i, go, as: Box = "div" }: { y: Yaml; list: Path; /** any item, when left out */ i?: number; go?: Go; as?: "div" | "li" }) {
   const { w, removed: r, setRemoved, focus } = useContext(Editing)
-  const is = (path: string, text: string | null) => (path === y.file ? y.text === text : w.drafts[path] ? w.drafts[path].text === text : !w.d.files.some((f) => f.path === path))
+  const is = (path: string, text: string | null) => (path === y.file ? y.text === text : w.drafts[path] ? w.latest(path) === text : !w.d.files.some((f) => f.path === path))
   if (!r || r.list !== id(list) || (i !== undefined && r.i !== i) || !r.after.every(([p, t]) => is(p, t))) return null
   const at = r.list + "/" + r.i
   return (

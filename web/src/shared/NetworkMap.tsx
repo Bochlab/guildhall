@@ -21,7 +21,7 @@ export function NetworkMap({ vms, network, live, wide }: { vms: VM[]; network: N
                 <li key={vm.name} className={`flex items-start gap-2.5 border-b border-line px-2.5 py-2 last:border-0`}>
                   <OSTile template={vm.template} />
                   <div className="min-w-0 flex-1">
-                    <b className="[overflow-wrap:anywhere]" title={vm.hostname}>{shortHost(vm.hostname)}</b>
+                    <b className="[overflow-wrap:anywhere]">{shortHost(vm.hostname)}</b>
                     {vm.workstation && <span className="ml-1.5 rounded border border-accent px-1.5 text-count text-accent">Workstation</span>}
                     <div className="text-small [overflow-wrap:anywhere] text-muted">{vm.template}</div>
                     <div className="text-small text-muted"><span className="font-mono">{vm.ip ?? `.${vm.ipLastOctet}`}</span> · {vm.cpus} CPU · {vm.ramGB} GB</div>
@@ -51,7 +51,7 @@ export function NetworkMap({ vms, network, live, wide }: { vms: VM[]; network: N
 function OSTile({ template }: { template: string }) {
   const win = /^win/i.test(template)
   return (
-    <span className={`grid size-7 flex-none place-items-center rounded-md bg-active ${win ? "text-blue" : "text-violet"}`} title={template} aria-hidden>
+    <span className={`grid size-7 flex-none place-items-center rounded-md bg-active ${win ? "text-blue" : "text-violet"}`} aria-hidden>
       {win ? <Monitor className="size-4" /> : <Terminal className="size-4" />}
     </span>
   )

@@ -3,7 +3,7 @@ import { Check, Download, Eye, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { api, ApiError } from "@/api/client"
 import type { Dependency, DependencyFiles, InstallRequest } from "@/api/types"
-import { Badge, Button, EmptyState, nameOf, Note, PageHeader, StatusBadge, StatusChips } from "@/components/ui"
+import { Badge, Button, EmptyState, Note, PageHeader, StatusBadge, StatusChips } from "@/components/ui"
 import { ORIGIN, replaces } from "@/shared/Design"
 import { bySlug, hasStatus, oneEach, type Entry } from "@/lib/versions"
 import { minute } from "@/lib/format"
@@ -11,6 +11,7 @@ import { Link } from "react-router"
 import { Cell, found, Listing, Table } from "@/shared/Listing"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { historyText, replacedNotes } from "@/lib/replacedNotes"
+import { useKept } from "@/shared/place"
 
 const STATUSES = ["all", "candidate", "approved", "replaced"] as const
 type StatusFilter = (typeof STATUSES)[number]
@@ -25,10 +26,10 @@ export function Content() {
   const all = list.data ?? []
   // One entry per role, collection, or template: the version that matters, with the others inside it.
   const entries = oneEach(all, (d) => `${d.kind} ${d.name}`)
-  const [status, setStatus] = useState<StatusFilter>("all")
+  const [status, setStatus] = useKept<StatusFilter>("status", "all")
   const [openID, setOpenID] = useState<number | null>(null)
   const open = all.find((d) => d.id === openID)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const counts = Object.fromEntries(STATUSES.map((s) => [s, entries.filter((e) => hasStatus(e, s)).length])) as Record<StatusFilter, number>
   const shown = entries.filter((e) => hasStatus(e, status) && found(search, [e.shown.name, e.shown.kind, ORIGIN[e.shown.origin]]))
   const count = (f: (x: Dependency) => boolean) => entries.filter((e) => e.versions.some(f)).length
@@ -81,7 +82,7 @@ const DRIFT: Record<string, { tone: string; text: (d: Dependency) => string }> =
 const label = (d: Dependency) => (d.version.length > 16 ? d.version.slice(0, 12) : d.version) || ORIGIN[d.origin]
 
 /** Who brought a version and when, or that Guildhall did not record who. */
-const provenance = (d: Dependency) => `${minute(d.submittedAt)} · ${d.submittedBy ? nameOf(d.submittedBy) : "submitter unknown"}`
+const provenance = (d: Dependency) => `${minute(d.submittedAt)} · ${d.submittedBy || "submitter unknown"}`
 
 /** One role, collection, or template once: the version that matters, then every version with its own actions, each
  * naming its version: install, repair, or restore. History has no Install action; a Candidate has none either, as it is
@@ -105,7 +106,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
             <ul aria-label={`Other versions of ${d.name}`} className="mt-1 grid gap-1.5">
               {others.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-ink" title={v.version}>{label(v)}</span>
+                  <span className="text-ink">{label(v)}</span>
                   <StatusBadge status={v.status} />
                   {v.installed && <span className="text-green">installed</span>}
                   {DRIFT[v.drift] && <span className={DRIFT[v.drift].tone}>{DRIFT[v.drift].text(v)}</span>}
@@ -127,7 +128,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
       <Cell label="Source" className="text-muted">
         {ORIGIN[d.origin]}
         {d.version && (d.version.length > 16
-          ? <span className="text-ink" title={d.version}> @ {d.version.slice(0, 12)}<span className="sr-only">{d.version.slice(12)}</span></span>
+          ? <span className="text-ink"> @ {d.version.slice(0, 12)}<span className="sr-only">{d.version.slice(12)}</span></span>
           : <span className="text-ink"> @ {d.version}</span>)}
       </Cell>
       <Cell label="Build">
@@ -136,13 +137,17 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         {d.build === "not built" && <Badge tone="dim">Not built</Badge>}
         {!d.build && <span className="text-muted">-</span>}
       </Cell>
-      <Cell label="Used by" className="text-muted sm:max-w-56" title={usedBy.join("; ")}>
-        {usedBy.slice(0, 3).join("; ") || "-"}{usedBy.length > 3 && ` and ${usedBy.length - 3} more`}
+      <Cell label="Used by" className="text-muted sm:max-w-56">
+        {usedBy.slice(0, 3).join("; ") || "-"}
+        {usedBy.length > 3 && (
+          <details className="relative z-1 text-small">
+            <summary className="py-1.5 text-accent">{usedBy.length - 3} more<span className="sr-only"> using {d.name}</span></summary>
+            {usedBy.slice(3).join("; ")}
+          </details>
+        )}
       </Cell>
       <Cell label="Status">
-        <span title={d.status === "approved" && d.approvedAt ? `Approved ${minute(d.approvedAt)}` : replacedNotes(d, e.versions)[0]?.text}>
-          <StatusBadge status={d.status} />
-        </span>
+        <StatusBadge status={d.status} />
         {d.status === "approved" && d.approvedAt && <span className="ml-2 text-small text-muted">{ago(d.approvedAt)}<span className="sr-only">, {minute(d.approvedAt)}</span></span>}
         {replacedNotes(d, e.versions).map((n) => <span key={n.text} className={`mt-1 block text-small ${n.tone}`}>{n.text}</span>)}
         {d.status === "approved" && d.installedAt && <span className="mt-1 block text-small text-green">Installed {ago(d.installedAt)}<span className="sr-only">, {minute(d.installedAt)}</span></span>}
@@ -150,7 +155,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
         {d.testOnly && <span className="mt-1 block text-small text-gold">{d.testOnly}</span>}
         {drift && <span className={`mt-1 block text-small ${drift.tone}`}>{drift.text(d)}</span>}
         {d.managed && <span className="mt-1 block text-small text-muted">Managed by Guildhall: installed at the launch that needs it</span>}
-        {newer && <span className="mt-1 block"><Badge tone="warn" title={`Version ${label(newer)} is approved with its Range design in the Forge`}>New version coming</Badge> <span className="text-gold">{label(newer)}</span></span>}
+        {newer && <span className="mt-1 block"><Badge tone="warn">New version coming</Badge> <span className="text-gold">{label(newer)}</span><span className="block text-small text-muted">Waits for its Range design in the Forge</span></span>}
       </Cell>
       <td className="whitespace-nowrap sm:text-right">
         <Action key={d.id} d={d} />
@@ -254,7 +259,7 @@ function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: D
             <ul aria-label="Versions" className="grid gap-1">
               {versions.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line pb-1 text-small last:border-0 last:pb-0">
-                  <span title={v.version}>{label(v)}</span>
+                  <span>{label(v)}</span>
                   <StatusBadge status={v.status} />
                   <span className="min-w-0 flex-1 basis-full text-small text-muted sm:basis-0">{provenance(v)}</span>
                   {v.id === d.id

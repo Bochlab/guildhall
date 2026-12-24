@@ -1,13 +1,14 @@
 import { CalendarDays, FileText, ListChecks, Network, Search } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { LearnCourse, Me } from "@/api/types"
 import { Badge, Button, EmptyState, Input, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
-import { day, days } from "@/lib/format"
+import { days } from "@/lib/format"
 import { BlueprintArt } from "@/shared/Design"
 import { Passed } from "@/shared/Outline"
+import { useKept } from "@/shared/place"
 
 /** An empty personal list says nothing about what is already in the Catalog. */
 export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }) {
@@ -30,7 +31,7 @@ export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }
 
 /** Courses as cards, with a filter once there are enough to look through. children draws those that match. */
 export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun: string; children: (shown: LearnCourse[]) => ReactNode }) {
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   const q = search.trim().toLowerCase()
   const shown = all.filter((c) => [c.title, c.description, ...c.units.map((u) => u.title)].some((s) => s.toLowerCase().includes(q)))
   return (
@@ -90,7 +91,7 @@ export function CourseCard({ c, staff, when }: { c: LearnCourse; staff: boolean;
             ) : <span>{units.length > 0 ? "Nothing in it counts toward passing" : activities > 0 ? "No Range to launch: its activities play here" : "Reading only: no Range to launch"}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {c.passedAt ? <><Passed at={c.passedAt} /><span className="text-small text-muted">{day(c.passedAt)}</span></>
+            {c.passedAt ? <Passed at={c.passedAt} />
               : (c.exam || !!c.progress?.units) && <Badge tone={tone}>{state}</Badge>}
             {c.style === "exam" && <Badge tone="warn">Exam</Badge>}
             {staff && <span className={`bdg ${c.public ? "info" : "dim"}`}>{c.public ? "Public" : "Private"}</span>}

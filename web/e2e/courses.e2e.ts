@@ -212,6 +212,8 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   await timeline.locator("summary").click()
   await expect(timeline.getByText("Launch", { exact: true }).first()).toBeVisible()
   await expect(timeline.getByText("Attempt", { exact: true }).first()).toBeVisible()
+  await timeline.getByRole("checkbox", { name: "Show unit keys and statement details" }).press("Space")
+  await expect(timeline.getByText("find-your-way", { exact: true }).first()).toBeVisible()
   await checkAll(page, "a Trainee's Attempts")
   await shots(page, "trainee-attempts-drawer", () => timeline.scrollIntoViewIfNeeded())
   await page.keyboard.press("Escape")

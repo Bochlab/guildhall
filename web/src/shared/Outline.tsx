@@ -10,17 +10,17 @@ import { day } from "@/lib/format"
 
 /** A Course, or a Range Unit, that the person passed. */
 export function Passed({ at }: { at: string }) {
-  return <Badge tone="ok" title={`Passed on ${day(at)}`}><Check aria-hidden /> Passed</Badge>
+  return <><Badge tone="ok"><Check aria-hidden /> Passed</Badge> <span className="text-small text-muted">{day(at)}</span></>
 }
 
 /** Where a unit stands for a person: its rule met or not, apart from any result; or that it counts for nothing (satisfied
  * is then absent). at is when the rule was met. */
 export function UnitState({ kind, satisfied, started = true, at }: { kind: string; satisfied?: boolean; started?: boolean; at?: string }) {
   if (satisfied) return <Badge tone="ok"><Check aria-hidden /> Requirement met{at ? ` ${day(at)}` : ""}</Badge>
-  // One word for a unit that counts toward nothing: Practice for questions, Optional for anything else.
-  if (satisfied === undefined) return <Badge tone="dim" title="Counts toward nothing">{kind === "quiz" || kind === "knowledge_check" ? "Practice" : "Optional"}<span className="sr-only">, counts toward nothing</span></Badge>
+  // What counts toward nothing says so: Practice for questions, Optional for anything else.
+  if (satisfied === undefined) return <span className="text-small text-muted"><Badge tone="dim">{kind === "quiz" || kind === "knowledge_check" ? "Practice" : "Optional"}</Badge> · does not count</span>
   // Required work never opened is not started; once worked on, its rule is what is still to meet.
-  if (!started) return <Badge tone="dim" title="Required to pass the Course">Not started<span className="sr-only">, required</span></Badge>
+  if (!started) return <Badge tone="dim">Not started · required</Badge>
   return <Badge tone="dim">Requirement not met</Badge>
 }
 

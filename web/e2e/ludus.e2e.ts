@@ -93,7 +93,12 @@ test("the setup step shows the fingerprint before the key is sent", async ({ pag
 test("the Admin page Ludus replaces the key, sets the WireGuard address, and trusts a changed certificate", async ({ page }) => {
   await page.goto("/admin/ludus")
   await expect(page.getByText("Stored, encrypted")).toBeVisible()
+  const details = page.getByRole("checkbox", { name: "Show details for passing checks" })
+  await details.press("Space")
+  await expect(page.getByRole("region", { name: "Health" }).locator(".chk .sr-only")).toHaveCount(0)
+  await checkAll(page, "Ludus with details")
   await shots(page, "ludus-link")
+  await details.uncheck()
   await page.getByRole("button", { name: "Replace the key or server" }).click()
   await expect(page.getByLabel("Admin API key")).toHaveValue("") // never shown again
   await checkAll(page, "the Ludus page, replacing the key")

@@ -57,7 +57,7 @@ export function BlueprintArt({ b, src, className = "" }: { b: Blueprint; src?: s
 export function Resources({ b }: { b: Blueprint }) {
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted">
-      <span className="inline-flex items-center gap-1" title="Totals include the router"><Server className="size-3.5" aria-hidden />{b.vms.length} VMs</span>
+      <span className="inline-flex items-center gap-1"><Server className="size-3.5" aria-hidden />{b.vms.length} VMs</span>
       <span className="inline-flex items-center gap-1"><Cpu className="size-3.5" aria-hidden />{b.cpus} CPU</span>
       <span className="inline-flex items-center gap-1"><MemoryStick className="size-3.5" aria-hidden />{b.ramGB} GB</span>
     </div>

@@ -248,7 +248,7 @@ test("staff read what counts: each unit's mark, the window apart, each activity'
   version = 2
   await boss.reload()
   await expect(boss.getByText(/^On v2, 2 of 3 units count toward passing; the rest are practice or optional\. Anyone on v1 counts that version's units/)).toBeVisible()
-  await expect(boss.getByRole("region", { name: "People on Recovery" }).getByText("v1", { exact: true }).locator("visible=true")).toBeVisible()
+  await expect(boss.getByRole("region", { name: "People on Recovery" }).getByText("on v1", { exact: true }).locator("visible=true")).toBeVisible()
   await boss.unrouteAll({ behavior: "wait" })
 
   await boss.goto("/teach/courses")
@@ -263,7 +263,7 @@ test("staff read what counts: each unit's mark, the window apart, each activity'
   const drawer = boss.getByRole("main")
   await drawer.getByRole("link", { name: /^People/ }).click()
   const roster = drawer.getByRole("region", { name: "People taking Recovery" })
-  await expect(roster.getByText(/^v\d+$/).locator("visible=true").first()).toBeVisible()
+  await expect(roster.getByText(/^Measured on v\d+$/).locator("visible=true").first()).toBeVisible()
   await roster.getByRole("link", { name: /^ana/ }).click()
   const acts = drawer.getByRole("region", { name: "Activities" })
   await expect(acts.getByRole("listitem").filter({ hasText: "Final quiz" })).toContainText(/best 100% in \d+ submissions?/)
@@ -319,6 +319,40 @@ test("failed lists and settings offer a Retry before showing empty states or dep
     await expect(retry).toHaveCount(0)
     await expect(content).toBeVisible()
   }
+})
+
+test("Assignment recipients and missing Courses open by keyboard and touch without leaving the list", async () => {
+  const ctx = await browser.newContext({ baseURL: app, storageState: await staff.storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })
+  const p = await ctx.newPage()
+  await p.route("**/api/assignments", async (r) => {
+    const list = await (await r.fetch()).json()
+    const a = list.find((item: { id: number }) => item.id === asg)
+    Object.assign(a, { to: "Evening Class", classes: [{ id: 5, name: "Evening Class" }], newer: { version: 2 } })
+    const campaign = { ...a, id: 900, kind: "campaign", title: "Foundations", newer: undefined, gaps: ["Course 2 has no published release."] }
+    await r.fulfill({ json: [a, campaign] })
+  })
+  await p.goto("/teach/assignments")
+  const row = p.getByRole("row").filter({ hasText: "Recovery" })
+  await expect(row.getByText("Assigned v1 · Latest v2")).toBeVisible()
+  const roster = row.locator("summary")
+  await roster.press("Enter")
+  await expect(row.getByText("ana@example.com")).toBeVisible()
+  const missing = p.locator("summary").filter({ hasText: "1 Course gone" })
+  await missing.tap()
+  await expect(p.getByText("Course 2 has no published release.")).toBeVisible()
+  await expect(p).toHaveURL(/\/teach\/assignments$/)
+  await checkAll(p, "expanded Assignment rows")
+  await shots(p, "assignments-expanded")
+  await roster.tap()
+  await expect(row.getByText("ana@example.com")).toBeHidden()
+  await missing.press("Space")
+  await expect(p.getByText("Course 2 has no published release.")).toBeHidden()
+  await shots(p, "assignments-closed")
+  await row.getByRole("link", { name: "Recovery" }).tap()
+  await expect(p.getByRole("heading", { name: "Recovery", level: 1 })).toBeVisible()
+  await checkAll(p, "Assignment detail")
+  await shots(p, "assignment-detail")
+  await ctx.close()
 })
 
 test("a failed refresh keeps the person open and locks changes until Retry", async () => {

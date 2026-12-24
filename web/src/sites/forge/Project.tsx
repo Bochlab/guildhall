@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { CheckResult, Cleared, FileChange, Me, ProjectDetail, ProjectProgress, ProjectRevision, Range, Release, Revision, TestRun } from "@/api/types"
 import { Badge, Button, Input, Label, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import { LongId } from "@/components/more"
 import { fileUrl, isNewest, isOpen, reviewOrder, runsOnHost, STATE, stepOf, STEPS, unitsOf, type Step, KIND } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute, size } from "@/lib/format"
@@ -74,7 +75,7 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   const marks: Partial<Record<Step, string>> = { 1: d.problems.length ? plural(d.problems.length, "problem") : "", 4: p.live ? `release ${p.live}` : "" }
   return (
     <>
-      <PageHeader title={p.title} line={<>{KIND[p.kind]}, revision {p.revision}, saved by <span title={p.savedBy}>{nameOf(p.savedBy)}</span>{p.savedByKey && " with an API key"} <span className="whitespace-nowrap">at {minute(p.savedAt)}</span></>}>
+      <PageHeader title={p.title} line={<>{KIND[p.kind]}, revision {p.revision}, saved by <span className="[overflow-wrap:anywhere]">{p.savedBy}</span>{p.savedByKey && " with an API key"} <span className="whitespace-nowrap">at {minute(p.savedAt)}</span></>}>
         {p.kind === "course" && <Button variant="normal" disabled={preview.isPending || w.save.isPending || (!w.dirty && d.problems.length > 0)} onClick={() => (w.dirty ? w.save.mutate("", { onSuccess: (r) => { if (r) preview.mutate(p.id) } }) : preview.mutate(p.id))}><FlaskConical aria-hidden /> {preview.isPending ? "Opening..." : w.dirty ? "Save and preview" : "Preview"}</Button>}
         {/* The step to take now. With unsaved work that is Save, below, or saving and checking at once. */}
         {view === 0 && (w.dirty ? <SaveAndCheck w={w} go={go} /> : <Button onClick={() => go(1)}><Check aria-hidden /> Check it</Button>)}
@@ -160,16 +161,17 @@ function Revisions({ d, at, linked, dirty }: { d: ProjectDetail; at: string; lin
   )
   return (
     <Panel id="revisions-title" title="Revisions">
+      {dirty && !linked && all.length > 1 && <p className="mb-2 text-small text-muted">Save or discard your changes before restoring a revision.</p>}
       <ul aria-label="Revisions" className="grid grid-cols-[minmax(0,1fr)]">
         {all.map((r) => (
           <li key={r.number} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 text-small last:border-0">
             <span className="w-8">{r.number}</span>
             <span className="min-w-[min(100%,14rem)] flex-1 [overflow-wrap:anywhere]">
               {r.note || <span className="text-muted">No note</span>}
-              <span className="block text-small text-muted"><span title={r.by}>{nameOf(r.by)}</span>{r.byKey && " with an API key"} · {minute(r.at)}{r.commit && <> · commit <span className="font-mono" title={r.commit}>{r.commit.slice(0, 12)}</span></>}</span>
+              <span className="block text-small text-muted">{r.by}{r.byKey && " with an API key"} · {minute(r.at)}{r.commit && <> · commit <LongId id={r.commit} what={`the commit of revision ${r.number}`} /></>}</span>
             </span>
             <Button variant="plain" size="sm" onClick={() => setCompare({ from: r.before, to: r.number })}>Changes<span className="sr-only"> in revision {r.number}</span></Button>
-            {!linked && r.number !== newest && <Button variant="plain" size="sm" disabled={dirty} title={dirty ? "Save or discard your changes first" : undefined} onClick={() => { restore.reset(); setBack(r) }}><Undo2 aria-hidden /> Restore<span className="sr-only"> revision {r.number}</span></Button>}
+            {!linked && r.number !== newest && <Button variant="plain" size="sm" disabled={dirty} onClick={() => { restore.reset(); setBack(r) }}><Undo2 aria-hidden /> Restore<span className="sr-only"> revision {r.number}</span></Button>}
           </li>
         ))}
       </ul>
@@ -418,8 +420,8 @@ function UnitTest({ r, unit, runs, me, canTest, lead }: { r: Release; unit: stri
         {!!range && <Button asChild variant="plain" size="sm"><Link to={`/ranges?range=${range}`}>Open its Range<span className="sr-only">{!design && ` for ${unit}`}</span></Link></Button>}
         {canTest && <Button variant={lead && !(t?.mine && t.state === "solve") ? "primary" : "normal"} size="sm" disabled={busy || run.isPending} onClick={() => run.mutate(undefined)}><Play aria-hidden /> {run.isPending ? "Launching..." : own ? "Test again" : "Start a test run"}<span className="sr-only">{!design && ` of ${unit}`}</span></Button>}
       </div>
-      {t?.by && <p className="mt-1 text-small text-muted">Started by {nameOf(t.by)} at {minute(t.at)}</p>}
-      {counted && <p className="mt-1 text-small">The approval counts the run {nameOf(counted.by)} started at {minute(counted.at)}: {counted.state === "passed" ? <span className="text-green">passed</span> : <span className="text-danger">failed{counted.problem && `. ${counted.problem}`}</span>}</p>}
+      {t?.by && <p className="mt-1 text-small text-muted">Started by {t.by} at {minute(t.at)}</p>}
+      {counted && <p className="mt-1 text-small">The approval counts the run {counted.by} started at {minute(counted.at)}: {counted.state === "passed" ? <span className="text-green">passed</span> : <span className="text-danger">failed{counted.problem && `. ${counted.problem}`}</span>}</p>}
       {!!range && t?.rangeEnds && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-small text-muted">
           <span>Its Range goes by itself at {minute(t.rangeEnds)}.</span>
@@ -506,7 +508,7 @@ function Reviewing({ d, at, open: r, me, go }: StepProps) {
           <p className="mb-2.5"><StateBadge r={r} /></p>
           <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-small [&>dd]:[overflow-wrap:anywhere] [&>dt]:text-muted">
             <dt>Files</dt><dd>revision {r.revision}{r.since ? `, since revision ${r.since}` : ", the first release"}</dd>
-            <dt>Digest</dt><dd className="font-mono text-small" title={r.digest}>{r.digest.slice(0, 16)}</dd>
+            <dt>Digest</dt><dd><LongId id={r.digest} what="the digest" keep={16} /></dd>
             <dt>Made by</dt><dd>{r.makers.join(", ")}</dd>
             {r.state !== "testing" && <><dt>Sent by</dt><dd>{r.submittedBy}</dd></>}
             {r.note && <><dt>Note</dt><dd className="whitespace-pre-wrap">{r.note}</dd></>}

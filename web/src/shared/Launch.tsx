@@ -47,6 +47,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
     <>
       <p className="mb-2.5 text-small text-muted">{b.description}</p>
       <Resources b={b} />
+      <p className="mt-1 text-small text-muted">Its router is included.</p>
       <h3 className="mt-4 mb-1 text-small font-semibold">How you get in</h3>
       <p className="text-small text-muted">
         {b.workstation ? "The Workstation's screen in your browser, with nothing to install, or WireGuard and your own remote desktop client." : "WireGuard only: bring the tunnel up and use your own tools."}
@@ -69,6 +70,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
           {allowed.map((t) => <option key={t} value={t}>{t}{t === b.workstation?.default ? " (default)" : ""}</option>)}
         </select>
       ))}
+      {allowed.length > 1 && allowed.length <= 3 && workstation && <p className="mt-1.5 text-small text-muted [overflow-wrap:anywhere]">Template · {workstation}</p>}
       {drawer ? <NetworkMap vms={b.vms} network={b.network} /> : (
         <details className="mt-3 rounded-md border bg-control px-3 py-2">
           <summary className="cursor-pointer text-small font-semibold">Network map</summary>

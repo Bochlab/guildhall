@@ -41,6 +41,6 @@ export function PeopleTable({ people, me, className, role, status, to }: {
 }
 
 /** Whether the person can sign in. */
-export const StateOf = ({ p, title }: { p: Person; title?: string }) => (
-  <Badge tone={p.disabled ? "bad" : p.invited ? "warn" : "ok"} title={title}>{p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : "Active"}</Badge>
+export const StateOf = ({ p }: { p: Person }) => (
+  <Badge tone={p.disabled ? "bad" : p.invited ? "warn" : "ok"}>{p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : "Active"}</Badge>
 )

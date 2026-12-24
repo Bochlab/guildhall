@@ -21,9 +21,14 @@ test("an Admin links their own single sign-on on purpose", async ({ browser }) =
   await visitor.context().close()
 
   const people = await openPerson(page, "admin@example.com")
-  await people.getByRole("button", { name: "Allow SSO link for admin@example.com" }).click()
+  const allow = people.getByRole("button", { name: "Allow SSO link for admin@example.com" })
+  await expect(allow).toHaveAccessibleDescription(/their next single sign-on/)
+  await allow.press("Enter")
   await expect(people.getByText("SSO link open")).toBeVisible()
+  await expect(people.getByText(/The next unlinked identity/)).toBeVisible()
+  await expect(people.getByRole("button", { name: /^Close SSO link/ })).toHaveAccessibleDescription(/until you close the link/)
   await checkAll(page, "a person with an SSO link open")
+  await shots(page, "people-sso-open")
 
   visitor = await sso()
   await expect(visitor).toHaveURL(/:\d+\/$/)
@@ -32,6 +37,8 @@ test("an Admin links their own single sign-on on purpose", async ({ browser }) =
   await page.reload()
   await expect(people.getByText("SSO linked")).toBeVisible()
   await expect(people.getByText("SSO link open")).toBeHidden()
+  await expect(allow).toHaveAccessibleDescription(/different identity with this verified email/)
+  await shots(page, "people-sso-linked")
 })
 
 test("an Admin tracks Ranges made outside Guildhall, which show read-only", async () => {
@@ -177,6 +184,13 @@ test("Health counts what needs attention, and a failed read shows neither succes
   await nav(page, "Admin", /^Health/)
   await expect(page.getByText("of the 5.0 GB it may")).toBeVisible()
   await expect(page.getByText(/^until (25|26) Dec( 2035)? \d{2}:\d{2}$/)).toBeVisible()
+  const details = page.getByRole("checkbox", { name: "Show details for passing checks" })
+  await details.press("Space")
+  await expect(details).toBeChecked()
+  await expect(page.getByText(/Both ports use a certificate/)).not.toHaveClass(/sr-only/)
+  await checkAll(page, "Health with details")
+  await shots(page, "health-details")
+  await details.uncheck()
   const status = page.getByRole("status").first()
   await expect(status).toContainText("Every service Guildhall uses answers")
 

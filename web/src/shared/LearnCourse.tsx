@@ -200,7 +200,7 @@ function Scoreboards({ slug }: { slug: string }) {
                         <td>
                           <span className="flex items-center gap-2">
                             <Avatar email={e.email} avatar={e.avatar} size={24} />
-                            <span title={e.email}>{nameOf(e.email)}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(e.email)}</span>
                             {e.you && <Badge tone="info">You</Badge>}
                           </span>
                         </td>

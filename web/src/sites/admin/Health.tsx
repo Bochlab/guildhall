@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
+import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { HealthAction, ServiceCheck, ServiceHealth, WorkCheck } from "@/api/types"
 import { Badge, Button, CheckRow, EmptyState, Note, PageHeader, type Tone } from "@/components/ui"
+import { ShowToo } from "@/components/more"
 import { local, minute, waited } from "@/lib/format"
 import { plural } from "@/lib/course"
 
@@ -21,6 +23,7 @@ const stateOf = (s: string) => STATE[s] ?? STATE.down
 const ACTION: Record<string, string> = { grades: "Grade again" }
 
 export function Health() {
+  const [details, setDetails] = useState(false)
   const qc = useQueryClient()
   // It asks other services, whose trouble nothing here is told of: read again while the page is looked at.
   const health = useQuery({ queryKey: ["health"], queryFn: () => api<ServiceHealth>("/api/health"), refetchInterval: 30_000 })
@@ -69,8 +72,9 @@ export function Health() {
               <p className="mb-1 text-small text-muted">
                 Each is checked at once, within 3 s. <Link to="/admin/ludus" className="text-accent hover:underline">Ludus</Link> has Ludus in detail.
               </p>
+              <ShowToo on={details} set={setDetails}>Show details for passing checks</ShowToo>
               <ul className="chk text-small">
-                {h.services.map((s) => <ServiceRow key={s.name} s={s} />)}
+                {h.services.map((s) => <ServiceRow key={s.name} s={s} details={details} />)}
               </ul>
             </section>
             <section className="panel" aria-labelledby="work-h">
@@ -87,12 +91,12 @@ export function Health() {
   )
 }
 
-function ServiceRow({ s }: { s: ServiceCheck }) {
+function ServiceRow({ s, details }: { s: ServiceCheck; details: boolean }) {
   const st = stateOf(s.state)
   const detail = local(s.detail)
   return (
-    <CheckRow state={st.row} name={s.name} value={<span className="inline-flex items-center gap-2">{st.row !== "ok" && <Badge tone={st.tone}>{st.word}</Badge>}{s.value !== st.word.toLowerCase() && <span title={detail}>{local(s.value)}</span>}</span>}>
-      {s.state === "ok" ? <span className="sr-only">{detail}</span> : (
+    <CheckRow state={st.row} name={s.name} value={<span className="inline-flex items-center gap-2">{st.row !== "ok" && <Badge tone={st.tone}>{st.word}</Badge>}{s.value !== st.word.toLowerCase() && <span>{local(s.value)}</span>}</span>}>
+      {s.state === "ok" ? <span className={details ? "" : "sr-only"}>{detail}</span> : (
         <>
           <span className="block">{detail}</span>
           {s.recovery && <span className="block text-ink">{s.recovery}</span>}

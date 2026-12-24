@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { expect, type Locator } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedSeed, editContent, failLudusOnce, finishBuild, inReview, nav, onAdminPage, page, post } from "./staff"
+import { approvedSeed, editContent, failLudusOnce, finishBuild, inReview, nav, onAdminPage, page, post, shots } from "./staff"
 
 // Several versions of one Range design, Course or Dependency, and a template whose replacement failed.
 
@@ -39,6 +39,8 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   const card = page.getByRole("listitem").getByRole("link", { name: /^Kali desktop/ })
   await expect(card).toHaveCount(1)
   await expect(card.getByText("New release coming")).toBeVisible()
+  await checkAll(page, "Range design cards with a newer release")
+  await shots(page, "design-list")
   await once(page.locator("li[data-key]"), keysOf("/api/blueprints", (b) => b.slug), "the Range design cards")
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^In review/ }).click()
   await expect(card).toHaveCount(1)
@@ -54,6 +56,7 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await expect(versions.getByRole("listitem")).toHaveCount(3)
   await expect(drawer.getByRole("group", { name: "Visibility" })).toBeVisible()
   await checkAll(page, "Range design drawer with its versions")
+  await shots(page, "design-versions")
   // Any other version opens in the same drawer, as it was recorded. A replaced one changes nothing live.
   await versions.getByRole("button", { name: "Open v1.0.1" }).click()
   await expect(drawer.getByText("kali-desktop v1.0.1")).toBeVisible()
@@ -80,12 +83,18 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   const submitted = page.getByRole("region", { name: "Courses", exact: true })
   await expect(submitted.locator("tbody tr").first()).toBeVisible()
   await once(submitted.locator("tbody tr"), keysOf("/api/courses", (c) => c.slug), "the Courses table")
+  const units = submitted.locator("summary").first()
+  await units.press("Enter")
+  await expect(submitted.locator("details[open] li").first()).toBeVisible()
+  await checkAll(page, "Range Units on the Courses list")
+  await shots(page, "course-list-units")
   await submitted.getByRole("link", { name: "Linux first steps, once more" }).click()
   const course = page.getByRole("main")
   const courseVersions = course.getByRole("list", { name: "Versions" })
   await expect(courseVersions.getByRole("listitem")).toHaveCount(3)
   await expect(courseVersions.getByRole("listitem").filter({ hasText: "v2" }).getByText("Replaced", { exact: true })).toBeVisible()
   await checkAll(page, "Course drawer with its versions")
+  await shots(page, "course-versions")
   await courseVersions.getByRole("button", { name: "Open v2" }).click()
   const replacedCourse = page.getByRole("main")
   await expect(replacedCourse.getByText("These hold for every version")).toBeVisible()
@@ -103,6 +112,7 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await expect(xrdp.getByText("New version coming")).toBeVisible()
   await once(page.getByRole("region", { name: "Roles and templates" }).locator("tbody tr"), keysOf("/api/dependencies", (d) => `${d.kind} ${d.name}`), "the Dependencies table")
   await checkAll(page, "Dependencies with a newer version")
+  await shots(page, "dependency-list")
   // The name opens the version waiting for review, with every version to move between.
   await xrdp.getByRole("button", { name: /, open version/ }).click()
   const revision = page.getByRole("dialog", { name: "role guildhall_xrdp" })

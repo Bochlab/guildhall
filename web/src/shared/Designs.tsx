@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Link, useSearchParams, useParams, useNavigate } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Me } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips, Versions } from "@/components/ui"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips, Versions } from "@/components/ui"
 import { filterBlueprints, STATUSES, type StatusFilter } from "@/lib/blueprintFilter"
 import { oneEach } from "@/lib/versions"
 import { BringBack, ReplacedNote } from "@/shared/BringBack"
@@ -16,14 +16,15 @@ import { ConfirmWindow } from "@/components/Window"
 import { HistorySettings, VisibilitySwitch } from "@/shared/Visibility"
 import { useTrail } from "./trail"
 import { mayEnter } from "@/lib/sites"
+import { useKept } from "@/shared/place"
 
 /** Every Range design that has a release, once, with its versions inside it. base: the address its pages are under. */
 export function DesignList({ base, title, line }: { base: string; title: string; line: string }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const list = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
-  const [status, setStatus] = useState<StatusFilter>("all")
-  const [search, setSearch] = useState("")
-  const [view, setView] = useState<"cards" | "table">("cards")
+  const [status, setStatus] = useKept<StatusFilter>("status", "all")
+  const [search, setSearch] = useKept("search", "")
+  const [view, setView] = useKept<"cards" | "table">("view", "cards")
   // One entry per design: the version that matters, with the others as its history.
   const entries = oneEach(list.data ?? [], (b) => b.slug)
   const { counts, shown } = filterBlueprints(entries, status, search)
@@ -52,9 +53,9 @@ export function DesignList({ base, title, line }: { base: string; title: string;
           {shown.map(({ key, shown: b, newer }) => (
             <BlueprintCard key={key} b={b} to={to(key)}>
               <StatusBadge status={b.status} />
-              {newer && <Badge tone="warn" title={`v${newer.version} is tested or reviewed in the Forge`}>New release coming</Badge>}
+              {newer && <Badge tone="warn">New release coming: v{newer.version}</Badge>}
               {!b.public && <span className="bdg dim">Private</span>}
-              <span className="min-w-0 truncate text-small text-muted" title={source(b)}>Forge · {nameOf(b.submittedBy)}</span>
+              <span className="min-w-0 text-small text-muted [overflow-wrap:anywhere]">Forge · {b.submittedBy}</span>
             </BlueprintCard>
           ))}
         </ul>

@@ -75,6 +75,10 @@ test("a new project is drafted, checked, compared and restored", async () => {
   await page.getByRole("button", { name: "courses/linux-triage/course.yml" }).first().click()
   const yaml = page.getByRole("textbox", { name: "courses/linux-triage/course.yml" })
   await yaml.fill(`${await yaml.inputValue()}bogus: 1\n`)
+  await outline("Revisions").click()
+  await expect(page.getByText("Save or discard your changes before restoring a revision.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Restore revision 2" })).toBeDisabled()
+  await shots(page, "forge-dirty-revisions")
   await save().click()
   await expect(page.getByText("Saved as revision 4.")).toBeVisible()
   await step("Check").click()
@@ -301,9 +305,12 @@ test("a pull of a linked repository says what it brought, and the project shows 
 
   const row = page.getByRole("list", { name: "Linked repositories" }).getByRole("listitem").filter({ hasText: url })
   const pull = row.getByRole("button", { name: `Pull ${url}` })
-  const commit = row.locator("[title]").first()
-  const first = (await commit.getAttribute("title"))!
-  expect(first).toMatch(/^[0-9a-f]{40}$/)
+  const commit = row.getByRole("button", { name: /, the commit$/ })
+  const whole = row.getByText(/^[0-9a-f]{40}\s*$/)
+  await expect(commit).toHaveText(/^[0-9a-f]{12}\.\.\., the commit$/)
+  await commit.press("Enter")
+  await expect(commit).toBeFocused()
+  const first = (await whole.textContent())!
   await pull.click()
   await expect(page.getByText(`${url} holds nothing new.`)).toBeVisible()
 
@@ -312,8 +319,9 @@ test("a pull of a linked repository says what it brought, and the project shows 
   const brought = page.getByRole("link", { name: "pulled", exact: true })
   await expect(page.getByText(`${url} brought a new revision to 1 project.`)).toBeVisible()
   await expect(page.getByText("Course, revision 2")).toBeVisible()
-  await expect(commit).not.toHaveAttribute("title", first)
-  const second = (await commit.getAttribute("title"))!
+  await expect(whole).not.toHaveText(first)
+  const second = (await whole.textContent())!.trim()
+  await shots(page, "linked-commit")
   await checkAll(page, "what a pull brought")
 
   // The project has the commit as its revision, and says line by line what is new in it.
@@ -322,7 +330,10 @@ test("a pull of a linked repository says what it brought, and the project shows 
   await expect(page.getByRole("region", { name: "What the learner reads" })).toContainText("Look at the audit log.")
   await outline("Revisions").click()
   const newest = page.getByRole("list", { name: "Revisions" }).getByRole("listitem").first()
-  await expect(newest).toContainText(`commit ${second.slice(0, 12)}`)
+  await expect(newest).toContainText(`commit ${second.slice(0, 12)}...`)
+  await newest.getByRole("button", { name: /the commit of revision 2$/ }).click()
+  await expect(newest).toContainText(`commit ${second}`)
+  await shots(page, "linked-revision")
   await newest.getByRole("button", { name: "Changes in revision 2" }).click()
   const changes = page.getByRole("region", { name: "Changes to courses/pulled/start.md" })
   await expect(changes).toContainText("- Look at the logs.")
@@ -383,11 +394,11 @@ test("an agent is set up from the Forge with lines that work, and what it saves 
   }
   const project = Number(/^Project (\d+)/.exec(await call("create_project", { kind: "course", name: "by-agent", title: "By an agent" }))![1])
   await page.goto(`/forge/projects/${project}`)
-  await expect(page.getByText(/revision 1, saved by admin with an API key/)).toBeVisible()
+  await expect(page.getByText(/revision 1, saved by admin@example.com with an API key/)).toBeVisible()
   await call("save_files", { project, revision: 1, files: [{ path: "courses/by-agent/start.md", text: "# Start here\n\nRead this.\n" }], note: "The first page" })
-  await expect(page.getByText(/revision 2, saved by admin with an API key/)).toBeVisible()
+  await expect(page.getByText(/revision 2, saved by admin@example.com with an API key/)).toBeVisible()
   await outline("Revisions").click()
-  await expect(page.getByRole("list", { name: "Revisions" })).toContainText(/The first page.*admin with an API key/)
+  await expect(page.getByRole("list", { name: "Revisions" })).toContainText(/The first page.*admin@example.com with an API key/)
   await shots(page, "forge-agent-saved")
   await agent.dispose()
 
