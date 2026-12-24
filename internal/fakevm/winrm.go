@@ -188,6 +188,13 @@ func (vm *VM) winrm(w http.ResponseWriter, r *http.Request, c *ntlmConn) {
 		})
 		return
 	}
+	if vm.flood() == "names" { // small, and large once parsed: every element is below every name
+		names := new(strings.Builder)
+		for i := range 2000 {
+			fmt.Fprintf(names, ` xmlns:n%d="u"`, i)
+		}
+		reply = "<r" + names.String() + ">" + strings.Repeat("<a/>", 10_000) + "</r>"
+	}
 	enc := c.session.encrypt([]byte(reply))
 	w.Header().Set("Content-Type", `multipart/encrypted;protocol="application/HTTP-SPNEGO-session-encrypted";boundary="Encrypted Boundary"`)
 	w.Write(enc)

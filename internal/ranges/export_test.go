@@ -22,6 +22,9 @@ func GraderLine(key string) string {
 // NewGraderSecrets is what a launch gives the grader of a Range.
 func NewGraderSecrets() (key, password string) { return newGraderSecrets() }
 
+// BoundedXML says whether the WinRM library may parse an answer.
+func BoundedXML(answer string) error { return boundedXML(answer) }
+
 // GradeOn grades every Check of u, as an Attempt is graded, on a Range of config that dial reaches; events Checks read
 // the last hour.
 func GradeOn(config string, u api.CourseUnit, key, password string, dial func(ctx context.Context, network, addr string) (net.Conn, error)) ([]api.CheckResult, error) {

@@ -430,7 +430,7 @@ func (tg gradeTarget) streamWinRM(ctx context.Context, ip, command string, timeo
 	ep := winrm.NewEndpoint(ip, 5986, false, false, nil, nil, nil, timeout+5*time.Second) // plain HTTP, to the relay; ctx ends it first, and says so
 	params := *winrm.DefaultParameters
 	params.TransportDecorator = func() winrm.Transporter {
-		return winrm.NewClientNTLMWithDial(func(string, string) (net.Conn, error) { return relay.dial() })
+		return boundedTransport{winrm.NewClientNTLMWithDial(func(string, string) (net.Conn, error) { return relay.dial() }), relay}
 	}
 	c, err := winrm.NewClientWithParameters(ep, graderUser, tg.password, &params)
 	if err != nil {

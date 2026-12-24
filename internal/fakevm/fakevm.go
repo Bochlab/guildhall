@@ -59,7 +59,8 @@ type VM struct {
 	MarksFault string
 	// Flood makes the VM send without end, as one its Trainee controls could, up to maxFlood, at which it only holds the
 	// connection: over SSH "stdout", "stderr", "line" (stdout without a line end), "channels" (it opens them) or "banner";
-	// over WinRM "body" (one answer), "gzip" (a small answer that unpacks to a large one) or "drip" (a byte at a time).
+	// over WinRM "body" (one answer), "gzip" (a small answer that unpacks to a large one), "drip" (a byte at a time) or
+	// "names" (a small answer, sealed as it should be, whose XML is large once parsed).
 	Flood string
 	sent  atomic.Int64
 	// Hold, when set, keeps every SSH command waiting until it is closed: grading that has not finished.
