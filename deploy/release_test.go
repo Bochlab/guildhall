@@ -367,6 +367,11 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	next := repack(t, first, "cp "+program+" guildhall")
 
 	g := newGuest(t)
+	// Without an address to give people, nothing is set up that a second try would stumble over.
+	g.stage(first)
+	g.do("printf '#!/bin/sh\\necho fd00::1\\n' >/usr/local/sbin/hostname && chmod 0755 /usr/local/sbin/hostname")
+	g.refused("cd "+staged+" && tar -xOzf guildhall_linux_amd64.tar.gz --wildcards '*/update.sh' >update.sh && bash ./update.sh "+staged, "this machine has no IPv4 address")
+	g.do("rm /usr/local/sbin/hostname")
 	g.install(first)
 	if v := g.version(); v != madeRelease {
 		t.Fatalf("installed %s", v)

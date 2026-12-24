@@ -13,6 +13,18 @@ fail() { echo "proxmox.sh: $*" >&2; exit 1; }
 if [ "$(id -u)" != 0 ] || ! command -v pct >/dev/null; then fail "run it as root on a Proxmox VE host"; fi
 [[ $# == 1 || ( $# == 2 && $2 =~ ^[1-9][0-9]{2,8}$ ) ]] || fail "usage: bash proxmox.sh guildhall_linux_amd64.tar.gz [container ID]"
 archive=$1 id=${2:-}
+
+# However this ends, also by Ctrl-C: nothing is left staged, and a container made here is named.
+made='' stage=''
+finish() {
+  local code=$?
+  [ -z "$stage" ] || pct exec "$id" -- rm -rf -- "$stage" || echo "Check the staging directory $stage in container $id" >&2
+  [ "$code" = 0 ] || [ -z "$made" ] ||
+    echo "Container $made is new and Guildhall is not ready in it. To delete it: pct destroy $made --force --purge" >&2
+}
+trap finish EXIT
+trap 'exit 130' HUP INT TERM
+
 [[ ${archive##*/} == guildhall_linux_amd64.tar.gz && -f $archive ]] || fail "name the amd64 release archive"
 dir=$(dirname -- "$archive")
 sum=$(awk '$2 == "guildhall_linux_amd64.tar.gz" {print $1}' "$dir/checksums.txt")
@@ -24,10 +36,10 @@ storage() { pvesm status --enabled 1 --content "$1" | awk 'NR > 1 && $3 == "acti
 if [ -z "$id" ]; then
   disk=${STORAGE:-$(storage rootdir)} templates=$(storage vztmpl)
   [ -n "$disk" ] && [ -n "$templates" ] || fail "no storage here takes containers and one their templates"
-  template=$(pveam list "$templates" | awk '/debian-13-standard/ {print $1}' | tail -1)
+  template=$(pveam list "$templates" | awk '/debian-13-standard_.*_amd64/ {print $1}' | tail -1)
   if [ -z "$template" ]; then
     pveam update >/dev/null
-    name=$(pveam available --section system | awk '/debian-13-standard/ {print $2}' | tail -1)
+    name=$(pveam available --section system | awk '/debian-13-standard_.*_amd64/ {print $2}' | tail -1)
     [ -n "$name" ] || fail "Proxmox offers no Debian 13 template"
     pveam download "$templates" "$name"
     template=$templates:vztmpl/$name
@@ -36,20 +48,23 @@ if [ -z "$id" ]; then
   # Nesting lets systemd inside give the service a view of its own of the file system. The container stays unprivileged.
   pct create "$id" "$template" --hostname guildhall --unprivileged 1 --features nesting=1 --cores 1 --memory 1024 \
     --rootfs "$disk:4" --net0 "${NET:-name=eth0,bridge=vmbr0,ip=dhcp}" --onboot 1
-  trap 'echo "Container $id is still there to look at. To delete it: pct destroy $id --force --purge" >&2' ERR
+  made=$id
   pct start "$id"
-  for _ in {1..60}; do
-    [ -z "$(pct exec "$id" -- hostname -I 2>/dev/null | tr -d '[:space:]')" ] || break
-    sleep 1
-  done
+  # Its systemd first, and then its address, which is the one people will open unless URL names another.
+  # shellcheck disable=SC2016 # for the shell inside
+  pct exec "$id" -- bash -c '
+    for _ in {1..60}; do
+      [[ ! -d /run/systemd/system || ( -z $1 && $(hostname -I) != *.* ) ]] || exit 0
+      sleep 1
+    done
+    exit 1' bash "${URL:-}" || fail "the container has no IPv4 address after a minute: give it one with NET, or name the address with URL"
 elif ! pct exec "$id" -- test -x /usr/local/libexec/guildhall 2>/dev/null; then
   fail "container $id is not running, or has no Guildhall to upgrade"
 fi
 
 # Stage in a new directory. Only the guest extracts the package, after rechecking the bytes that arrived.
 stage=$(pct exec "$id" -- mktemp -d /root/.guildhall-stage.XXXXXXXX)
-[[ $stage =~ ^/root/\.guildhall-stage\.[a-zA-Z0-9]{8}$ ]] || fail "cannot stage the archive"
-trap 'pct exec "$id" -- rm -rf -- "$stage" || echo "Check the staging directory $stage in container $id" >&2' EXIT
+[[ $stage =~ ^/root/\.guildhall-stage\.[a-zA-Z0-9]{8}$ ]] || { stage=''; fail "cannot stage the archive"; }
 pct push "$id" "$archive" "$stage/guildhall_linux_amd64.tar.gz"
 # shellcheck disable=SC2016 # for the shell inside
 pct exec "$id" -- bash -euc '

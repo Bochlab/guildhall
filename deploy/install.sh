@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs Guildhall on a Linux machine with systemd, or upgrades it, from the unpacked release archive this file is in:
 #   ./install.sh [https://guildhall.example.com:8080]
-# The address is the one people will open; without it, it is this machine's first IP address. It counts only at the first
+# The address is the one people will open; without it, it is this machine's first IPv4 address. It counts only at the first
 # install: after that it is in /etc/guildhall/guildhall.env.
 #   ./install.sh remove
 # removes the program and keeps the settings and the data. It needs no network.
@@ -29,7 +29,11 @@ id guildhall >/dev/null 2>&1 || useradd --system --user-group --home-dir "$data"
 install -d -m 0750 -g guildhall "$etc"
 
 if [ ! -e "$etc/guildhall.env" ]; then
-  url=${1:-https://$(hostname -I | cut -d' ' -f1):8080}
+  url=${1:-}
+  if [ -z "$url" ]; then
+    ip=$(hostname -I | tr ' ' '\n' | grep -m1 -F .) || fail "this machine has no IPv4 address: name the address people will open, such as https://guildhall.example.com:8080"
+    url=https://$ip:8080
+  fi
   case $url in https://?*) ;; *) fail "the address must start with https://, not $url" ;; esac
   (umask 077 && cat >"$etc/guildhall.env") <<EOF
 # Guildhall's settings. After a change: systemctl restart guildhall
