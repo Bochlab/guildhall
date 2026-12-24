@@ -15,7 +15,7 @@ const { default: gfm } = web("remark-gfm")
 const { default: hljs } = web("highlight.js")
 
 const REPO = "https://github.com/Bochlab/guildhall"
-const REF = process.env.SITE_REF || "main" // the commit, branch or tag this is made from
+const REF = encodeURI(process.env.SITE_REF || "main").replace(/[?#'&]/g, encodeURIComponent) // the commit, branch or tag this is made from, as an address holds it
 const out = "dist/site"
 const read = (path) => readFileSync(path, "utf8")
 

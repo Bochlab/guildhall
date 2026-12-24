@@ -1,0 +1,23 @@
+# Known holes in Go, the modules as far as we call them, and the packages of the UI and its tools: for each pull request, from
+# ci.yml, and each week on main, as a hole becomes known without a change here. GitHub mails a failed weekly run to whoever
+# last changed the schedule.
+name: Holes
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  holes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/go
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - run: npm audit --audit-level=high
+        working-directory: web

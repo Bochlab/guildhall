@@ -1,6 +1,6 @@
 # Behind your own proxy
 
-For Guildhall on Docker. The Helm chart sets up its Ingress itself.
+For Guildhall on Docker, and [on Linux or Proxmox VE](#without-docker). The Helm chart sets up its Ingress itself.
 
 Guildhall serves plain HTTP on port 8080, and [packages of other publishers](packages.md) on 8444, and your proxy does HTTPS. The proxy must:
 
@@ -26,6 +26,18 @@ Then run `docker compose down` once, as the network changes, and `docker compose
 Guildhall takes a client's address, by which it limits failed logins, from `X-Forwarded-For` only when the connection comes from `GUILDHALL_TRUSTED_PROXIES`. It reads no other `X-Forwarded-*` header.
 
 **A proxy on the host itself** reaches Guildhall as the network's gateway. Keep the `networks` block, trust `172.30.0.1`, and publish the ports on loopback only: `ports: !override ["127.0.0.1:8080:8080", "127.0.0.1:18444:8444"]`.
+
+### Without Docker
+
+With the proxy on the same machine, have Guildhall listen there alone, in `/etc/guildhall/guildhall.env`:
+
+```bash
+GUILDHALL_LISTEN=127.0.0.1:8080
+GUILDHALL_DELIVERY_LISTEN=127.0.0.1:18444
+GUILDHALL_TRUSTED_PROXIES=127.0.0.1
+```
+
+The proxy then serves 443, and 8444 for packages. With the proxy on another machine, Guildhall speaks plain HTTP over the network between them, so keep that network private, and let the firewall take TCP 8080 and 8444 from the proxy's address alone. Whoever reaches them directly goes around the proxy.
 
 ### Traefik
 

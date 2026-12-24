@@ -73,16 +73,8 @@ jobs:
           key: adl-${{ steps.pinned.outputs.commits }}
       - run: scripts/test.sh ${{ matrix.suite }}
 
-  # Known holes in Go, the modules as far as we call them, and the packages of the UI and its tools.
   holes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/go
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
-      - run: npm audit --audit-level=high
-        working-directory: web
+    uses: ./.github/workflows/holes.yml
 
   # What the release is packed with. The runner has Helm, ShellCheck and Compose.
   package:

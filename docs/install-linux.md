@@ -44,7 +44,7 @@ Open the address, enter the token, and choose the first Admin's email and passwo
 | Data: the SQLite file and Guildhall's keys | `/var/lib/guildhall` |
 | Log | `journalctl -u guildhall` |
 
-Behind a proxy, leave `GUILDHALL_TLS_CERT` and `GUILDHALL_TLS_KEY` empty and set [`GUILDHALL_TRUSTED_PROXIES`](proxy.md). Open TCP 8080 and 8444 in the machine's firewall.
+Behind a proxy, leave `GUILDHALL_TLS_CERT` and `GUILDHALL_TLS_KEY` empty and set [`GUILDHALL_TRUSTED_PROXIES`](proxy.md). Open TCP 8080 and 8444 in the machine's firewall, behind a proxy [for the proxy alone](proxy.md#without-docker).
 
 The service runs as the user `guildhall` without any privilege, also with SELinux enforcing, sees the file system read-only, and writes to its data folder alone.
 

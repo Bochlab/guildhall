@@ -24,6 +24,11 @@ has 'secretKeyRef: { name: db-app, key: uri }' "$postgres"
 has 'value: verify-full' "$postgres"
 has 'items: [{ key: ca.crt, path: ca.crt }]' "$postgres"
 
+[[ $sqlite != *NetworkPolicy* ]] || { echo "a NetworkPolicy nobody asked for" >&2; exit 1; }
+policy=$(render --set-json 'allowFrom=[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"kube-system"}}}]')
+has 'kind: NetworkPolicy' "$policy"
+has 'kubernetes.io/metadata.name: kube-system' "$policy"
+
 for name in host publisherHost; do
   if render --set "$name=" >/dev/null 2>&1; then echo "the chart installs without $name" >&2; exit 1; fi
 done

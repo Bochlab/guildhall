@@ -23,6 +23,12 @@ trustedProxies:
   - 10.42.0.0/16
   - 10.244.0.0/16
 
+# Who in the cluster may open a connection to Guildhall, when the cluster's network enforces a NetworkPolicy. Empty makes
+# none, and every pod may. As it speaks plain HTTP to the ingress controller, name that one alone, such as Traefik of k3s:
+#   - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+#     podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+allowFrom: []
+
 # The volume holds the SQLite file and Guildhall's keys. With Postgres it holds the keys alone. An uninstall keeps it.
 storage:
   className: "" # the cluster's default

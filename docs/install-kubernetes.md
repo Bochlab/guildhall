@@ -44,6 +44,7 @@ Open the address, enter the token, and choose the first Admin's email and passwo
 
 - **Networks**: a Range is a `10.N.0.0/16`, and none may be one your cluster uses. `reservedNetworks` has the defaults of k3s and Talos. If your LAN is in `10.0.0.0/8`, add it. If your cluster has others, set it, and `trustedProxies` to the network the ingress controller connects from.
 - **Trusted proxies**: every pod in `trustedProxies` can name any address as a person's, and so get around the limit on failed logins. By default that is the whole pod network. If other people's pods run in the cluster, narrow it to the ingress controller: its node's part of the pod network, or the nodes' addresses when it uses the host's network.
+- **Other pods**: without more, every pod in the cluster can open Guildhall past the ingress. Set `allowFrom` to the ingress controller, as `values.yaml` shows, and the chart adds a NetworkPolicy for it. It works only where the cluster's network enforces such policies: k3s does, Flannel alone, as on Talos by default, does not.
 - **People's addresses**: after ten failed logins from one address, or from one IPv6 network, Guildhall stops an account there for 15 minutes. k3s hides all addresses behind one, so a stranger could keep a person out. This lets the real ones through:
 
   ```bash
