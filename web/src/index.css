@@ -414,11 +414,19 @@
   .md pre { padding: 0.875rem; overflow-x: auto; font-size: 0.875rem; line-height: 1.7; }
   .md .command { font-weight: 600; }
   .md .prompt { color: var(--accent); user-select: none; }
-  .md :is(.hljs-built_in, .hljs-attr, .hljs-title) { color: var(--blue); }
-  .md :is(.hljs-keyword, .hljs-literal, .hljs-meta) { color: var(--violet); }
-  .md :is(.hljs-string, .hljs-regexp) { color: var(--green); }
-  .md :is(.hljs-number, .hljs-variable) { color: var(--gold); }
-  .md .hljs-comment { color: var(--muted); }
+  /* The field and its copy share dimensions and scrollbars, including the final empty line. */
+  .yaml-layer, .yaml-layer + textarea { font-variant-ligatures: none; tab-size: 4; }
+  .yaml-layer { border-color: transparent; scrollbar-color: transparent transparent; }
+  @media (forced-colors: none) {
+    .yaml-layer + textarea.input { background: transparent; color: transparent; caret-color: var(--ink); }
+    .yaml-layer + textarea::selection { color: var(--on-primary); background: var(--primary); }
+  }
+  @media (forced-colors: active) { .yaml-layer { visibility: hidden; } }
+  :is(.md, .yaml-layer) :is(.hljs-built_in, .hljs-attr, .hljs-title) { color: var(--blue); }
+  :is(.md, .yaml-layer) :is(.hljs-keyword, .hljs-literal, .hljs-meta) { color: var(--violet); }
+  :is(.md, .yaml-layer) :is(.hljs-string, .hljs-regexp) { color: var(--green); }
+  :is(.md, .yaml-layer) :is(.hljs-number, .hljs-variable) { color: var(--gold); }
+  :is(.md, .yaml-layer) .hljs-comment { color: var(--muted); }
   .md blockquote { padding-left: 0.875rem; border-left: 3px solid var(--border); color: var(--muted); }
   .md .callout { --tone: var(--blue); padding: 0.75rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--tone); border-radius: 6px; background: var(--control); color: var(--ink); }
   .md .tip { --tone: var(--green); }

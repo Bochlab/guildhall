@@ -636,6 +636,44 @@ test("a file that no form can show is opened as text at its line, and what is wr
   expect(await read(c.id, 3, c.yml)).toBe(hand.replace("'By hand'", '"By a form"'))
 })
 
+test("YAML highlighting follows the field and saves the original spelling and line endings", async () => {
+  const c = await course("highlight")
+  const path = "courses/highlight/notes.yaml"
+  const text = "# Montréal <b> & notes\nname: '001'  # keep\n" + "items:\n" + "  - false\n".repeat(80) + "long: " + "x".repeat(200) + "\n"
+  await put(c.id, 1, path, text.replaceAll("\n", "\r\n"))
+  await dana.goto(c.at)
+  await outline(dana).getByRole("button", { name: "Files" }).click()
+  await dana.getByRole("button", { name: path }).click()
+  const field = dana.getByRole("textbox", { name: path })
+  const layer = dana.locator(".yaml-layer")
+  await expect(field).toHaveValue(text)
+  await expect(layer.locator(".hljs-attr").first()).toContainText("name")
+  await expect(layer.locator(".hljs-comment").first()).toHaveText("# Montréal <b> & notes")
+  await expect(layer.locator("b")).toHaveCount(0)
+  await field.press("ControlOrMeta+End")
+  await field.pressSequentially("ok: true")
+  await expect(layer.locator(".hljs-literal").last()).toContainText("true")
+  await field.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight))
+  await expect.poll(() => field.evaluate((e) => {
+    const copy = e.previousElementSibling!
+    return e.scrollLeft > 0 && e.scrollTop > 0 && copy.scrollTop === e.scrollTop && copy.scrollLeft === e.scrollLeft
+  })).toBe(true)
+  await field.press("Tab")
+  await expect(field).not.toBeFocused()
+  await dana.emulateMedia({ forcedColors: "active" })
+  await expect(layer).toBeHidden()
+  await expect(field).toBeVisible()
+  await dana.emulateMedia({ forcedColors: "none" })
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, path)).toBe((text + "ok: true").replaceAll("\n", "\r\n"))
+  await dana.reload()
+  await expect(field).toHaveValue(text + "ok: true")
+  await dana.getByRole("button", { name: c.start }).click()
+  await expect(dana.getByRole("textbox", { name: c.start })).toBeVisible()
+  await expect(layer).toHaveCount(0)
+})
+
 test("a linked project can be read and not changed", async () => {
   test.setTimeout(240_000)
   const c = await course("linked")
@@ -651,6 +689,8 @@ test("a linked project can be read and not changed", async () => {
   await checkAll(dana, "a linked project")
   await outline(dana).getByRole("button", { name: "Files" }).click()
   await expect(dana.getByRole("textbox", { name: c.yml })).not.toBeEditable()
+  await expect(dana.locator(".yaml-layer .hljs-attr").first()).toBeVisible()
+  await shots(dana, "linked-yaml")
   await expect(button(dana, "New file")).toHaveCount(0)
   await dana.unrouteAll({ behavior: "wait" })
 })
@@ -671,6 +711,7 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   // The YAML changes the form, a comment in it stays, and half a line drops nothing.
   await yaml.fill("# by hand\n" + (await yaml.inputValue()).replace("ram_gb: 6", "ram_gb: 8 # more"))
   await expect(dana.getByLabel("Memory, in GB")).toHaveValue("8")
+  await expect(dana.locator(".yaml-layer .hljs-comment").first()).toHaveText("# by hand")
   const good = await yaml.inputValue()
   await yaml.fill(good + "x: [\n")
   await expect(dana.getByText("The range config cannot be read as it is now")).toBeVisible()
