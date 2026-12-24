@@ -18,6 +18,7 @@ archive=$1 id=${2:-}
 made='' stage=''
 finish() {
   local code=$?
+  trap '' HUP INT TERM
   [ -z "$stage" ] || pct exec "$id" -- rm -rf -- "$stage" || echo "Check the staging directory $stage in container $id" >&2
   [ "$code" = 0 ] || [ -z "$made" ] ||
     echo "Container $made is new and Guildhall is not ready in it. To delete it: pct destroy $made --force --purge" >&2
@@ -45,10 +46,15 @@ if [ -z "$id" ]; then
     template=$templates:vztmpl/$name
   fi
   id=$(pvesh get /cluster/nextid)
+  # The ID is this container's only once pct has made it: another could take it first. So a signal waits until that is known.
+  stopped=''
+  trap 'stopped=1' HUP INT TERM
   # Nesting lets systemd inside give the service a view of its own of the file system. The container stays unprivileged.
   pct create "$id" "$template" --hostname guildhall --unprivileged 1 --features nesting=1 --cores 1 --memory 1024 \
     --rootfs "$disk:4" --net0 "${NET:-name=eth0,bridge=vmbr0,ip=dhcp}" --onboot 1
   made=$id
+  trap 'exit 130' HUP INT TERM
+  [ -z "$stopped" ] || exit 130
   pct start "$id"
   # Its systemd first, and then its address, which is the one people will open unless URL names another.
   # shellcheck disable=SC2016 # for the shell inside
@@ -57,7 +63,7 @@ if [ -z "$id" ]; then
       [[ ! -d /run/systemd/system || ( -z $1 && $(hostname -I) != *.* ) ]] || exit 0
       sleep 1
     done
-    exit 1' bash "${URL:-}" || fail "the container has no IPv4 address after a minute: give it one with NET, or name the address with URL"
+    exit 1' bash "${URL:-}" || fail "the container did not start with an IPv4 address in a minute: give it one with NET, or name the address with URL"
 elif ! pct exec "$id" -- test -x /usr/local/libexec/guildhall 2>/dev/null; then
   fail "container $id is not running, or has no Guildhall to upgrade"
 fi
