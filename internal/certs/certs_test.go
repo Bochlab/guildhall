@@ -94,7 +94,7 @@ func TestABrokenPairIsRefusedAndTheLastGoodOneStays(t *testing.T) {
 			}
 		}
 		p.reload(quiet)
-		if _, refused := p.Status(); refused == nil || !strings.Contains(refused.Error(), tc.says) {
+		if _, _, refused := p.Status(); refused == nil || !strings.Contains(refused.Error(), tc.says) {
 			t.Errorf("%s: refused with %v, want %q", tc.name, refused, tc.says)
 		}
 		if got := serves(t, p); got != "first" {
@@ -105,13 +105,13 @@ func TestABrokenPairIsRefusedAndTheLastGoodOneStays(t *testing.T) {
 	write(t, certFile, cert) // back to the pair in use
 	write(t, keyFile, key)
 	p.reload(quiet)
-	if _, refused := p.Status(); refused != nil || serves(t, p) != "first" {
+	if _, _, refused := p.Status(); refused != nil || serves(t, p) != "first" {
 		t.Fatalf("the pair in use, put back: %v, serves %q", refused, serves(t, p))
 	}
 	write(t, certFile, next)
 	write(t, keyFile, nextKey)
 	p.reload(quiet)
-	if _, refused := p.Status(); refused != nil || serves(t, p) != "second" {
+	if _, _, refused := p.Status(); refused != nil || serves(t, p) != "second" {
 		t.Fatalf("a good pair after broken ones: %v, serves %q", refused, serves(t, p))
 	}
 }
@@ -150,7 +150,7 @@ func TestARenewedKubernetesSecretIsServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.reload(quiet)
-	if _, refused := p.Status(); refused != nil || serves(t, p) != "second" {
+	if _, _, refused := p.Status(); refused != nil || serves(t, p) != "second" {
 		t.Fatalf("after the Secret changed: %v, serves %q", refused, serves(t, p))
 	}
 }

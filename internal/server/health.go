@@ -174,14 +174,16 @@ func WithCertificate(p *certs.Pair) Option { return func(s *Server) { s.cert = p
 
 // certService is the row of Guildhall's own certificate: whether it is still valid, and whether a newer one was refused.
 func (s *Server) certService(context.Context) api.ServiceCheck {
-	expires, refused := s.cert.Status()
+	from, expires, refused := s.cert.Status()
 	at := expires.UTC().Format(time.RFC3339)
 	why := ""
 	if refused != nil {
 		why = " The files on disk are refused: " + refused.Error() + "."
 	}
-	switch {
-	case time.Now().After(expires):
+	switch now := time.Now(); {
+	case now.Before(from):
+		return unwell("down", "not valid yet", "The certificate in use on both ports is not valid until "+from.UTC().Format(time.RFC3339)+"."+why)
+	case now.After(expires):
 		return unwell("down", "expired", "The certificate in use on both ports expired at "+at+"."+why)
 	case refused != nil:
 		return unwell("degraded", "renewal refused", "Both ports go on with the last good certificate, which expires at "+at+"."+why)

@@ -55,7 +55,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 ### Health says "renewal refused", or browsers still get the old certificate
 
 - **Cause**: the files at `GUILDHALL_TLS_CERT` and `GUILDHALL_TLS_KEY` are not a whole pair that is valid now, or Guildhall's user cannot read them, as when an ACME client writes the key for root alone. Guildhall goes on with the last good pair. When the row is OK with the old date, the new files never reached Guildhall: a container that mounts one file, or a Kubernetes Secret with `subPath`, keeps the old one.
-- **Fix**: the row HTTPS certificate says what is wrong. Put the certificate with its chain and its key there, readable by Guildhall's user (65532 in the container, the group `guildhall` on Linux). Mount the folder or the whole Secret, not single files. No restart is needed.
+- **Fix**: the row HTTPS certificate says what is wrong. Put the certificate with its chain and its key there, readable by Guildhall's user (65532 in the container, the group `guildhall` on Linux). Write the whole chain to a temporary file and rename it into place. A write that stops between two certificates looks like a complete shorter chain. Mount the folder or the whole Secret, not single files. No restart is needed.
 - **Check**: within a minute the row is OK and has the new date. Kubernetes itself may take a minute or two more to bring a changed Secret into the pod.
 
 ## The database

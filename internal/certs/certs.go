@@ -28,7 +28,7 @@ type Pair struct {
 	refused error // why what the files hold now is not served; nil when it is
 }
 
-// Open reads the pair. An expired one is served, as the program could not start otherwise; Service health says so.
+// Open reads the pair. At startup a pair outside its validity dates is served and Service health says so.
 func Open(certFile, keyFile string) (*Pair, error) {
 	p := &Pair{certFile: certFile, keyFile: keyFile}
 	cert, certPEM, keyPEM, err := p.read()
@@ -115,9 +115,9 @@ func (p *Pair) TLS() *tls.Config {
 	}}
 }
 
-// Status is when the certificate in use expires, and why the files' present content is refused, if it is.
-func (p *Pair) Status() (expires time.Time, refused error) {
+// Status gives the validity dates of the certificate in use and any reason for refusing the files on disk.
+func (p *Pair) Status() (from, expires time.Time, refused error) {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return p.cert.Leaf.NotAfter, p.refused
+	return p.cert.Leaf.NotBefore, p.cert.Leaf.NotAfter, p.refused
 }

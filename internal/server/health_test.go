@@ -590,12 +590,22 @@ func TestARefusedCertificateShowsAndRecovers(t *testing.T) {
 	shows("ok", until.Add(time.Hour).Format(time.RFC3339))
 }
 
-// An expired certificate is down: browsers refuse both ports.
+// Browsers refuse both ports when the certificate loaded at startup is outside its validity dates.
 func TestAnExpiredCertificateIsDown(t *testing.T) {
 	t.Parallel()
+	checkCertificateDown(t, time.Now().Add(-time.Minute), "expired")
+}
+
+func TestAFutureCertificateIsDown(t *testing.T) {
+	t.Parallel()
+	checkCertificateDown(t, time.Now().Add(25*time.Hour), "not valid yet")
+}
+
+func checkCertificateDown(t *testing.T, until time.Time, reason string) {
+	t.Helper()
 	dir := t.TempDir()
 	certFile, keyFile := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
-	cert, key := certificate(t, time.Now().Add(-time.Minute))
+	cert, key := certificate(t, until)
 	for path, b := range map[string][]byte{certFile: cert, keyFile: key} {
 		if err := os.WriteFile(path, b, 0o600); err != nil {
 			t.Fatal(err)
@@ -609,8 +619,8 @@ func TestAnExpiredCertificateIsDown(t *testing.T) {
 	a.cert = pair
 	a.start()
 	services, _ := a.health(a.adminCookie())
-	if row := services["HTTPS certificate"]; row["state"] != "down" || row["value"] != "expired" {
-		t.Fatalf("an expired certificate: %v", row)
+	if row := services["HTTPS certificate"]; row["state"] != "down" || row["value"] != reason {
+		t.Fatalf("want certificate down (%s), got %v", reason, row)
 	}
 }
 
