@@ -37,7 +37,7 @@ export function CodeArea({ id, label, value, set, line, show, yaml = /\.ya?ml$/i
     // Only when it is another place: the line of the same one moves while the text above it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spot])
-  const field = "input rounded-l-none font-mono text-small leading-[1.5] " + className
+  const fieldStyle = "input rounded-l-none font-mono text-small leading-[1.5] " + className
   return (
     <div>
       <div className="relative flex min-w-0">
@@ -46,13 +46,13 @@ export function CodeArea({ id, label, value, set, line, show, yaml = /\.ya?ml$/i
         </pre>
         <div className="relative min-w-0 flex-1">
           {yaml && (
-            <pre ref={layer} aria-hidden className={field + " yaml-layer pointer-events-none absolute inset-0 overflow-auto bg-control select-none"}>
+            <pre ref={layer} aria-hidden className={fieldStyle + " yaml-layer pointer-events-none absolute inset-0 overflow-auto bg-control select-none"}>
               <Suspense fallback={value}><Highlight source={value} language="yaml" /></Suspense>{value.endsWith("\n") && "\u200b"}
             </pre>
           )}
           <textarea ref={area} id={id} aria-label={label} aria-describedby={id + "-line"} wrap="off" spellCheck={false} readOnly={!set} value={value}
             onChange={(e) => set?.(e.target.value)} onSelect={(e) => setAt(e.currentTarget.value.slice(0, e.currentTarget.selectionStart).split("\n").length)}
-            onScroll={sync} className={field + " relative block resize-none"} />
+            onScroll={sync} className={fieldStyle + " relative block resize-none"} />
         </div>
       </div>
       <p id={id + "-line"} className="mt-1 text-small text-muted">Line {Math.min(at, count)} of {count}</p>
