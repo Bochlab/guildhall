@@ -91,7 +91,7 @@ A refusal says why in `error`, in words for people. Go by the status, and by `co
 | a request over MCP | 1 MB |
 | a page of statements | 100, or 10 with attachments |
 | a page of the audit, an export or the actors | 500 |
-| one export | 200,000 items, kept for 24 hours |
+| one export | 200,000 items, readable for 24 hours |
 
 ## Health
 
@@ -708,7 +708,7 @@ https://guildhall.example.com/api/audit?action=forge.&limit=1
 
 `POST /api/records/exports`
 
-Fixes every item at once, so its pages never change while you read them. It is gone after 24 hours.
+Fixes every item at once, so its pages never change while you read them. The API stops serving the export after 24 hours. See [how long the data stays in the database](records.md#export).
 
 | Body | Type | What it is |
 |---|---|---|
