@@ -26,7 +26,6 @@ func TestLoad(t *testing.T) {
 	}
 	const people, courses, classes, window = 300, 30, 10, 25 * time.Second
 	a := newUnstartedApp(t)
-	a.sweep, a.poll = time.Minute, 10*time.Second // as Guildhall runs
 	a.start()
 	admin := a.adminCookie()
 	a.approvedKali(admin)
@@ -87,6 +86,8 @@ func TestLoad(t *testing.T) {
 
 	id := a.launch(learners[0], map[string]any{"blueprintId": a.publishedDesign(admin, "kali-desktop")["id"]})["id"].(float64)
 	a.waitState(learners[0], id, "deploying")
+	a.sweep, a.poll = time.Minute, 10*time.Second // from here on as Guildhall runs
+	a.start()
 
 	ctx, stop := context.WithCancel(t.Context())
 	var wg sync.WaitGroup
