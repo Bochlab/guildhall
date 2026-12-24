@@ -213,13 +213,23 @@ func TestAZipAloneIsOneCourseWithItsTreeAndIdentifiersKept(t *testing.T) {
 	}
 }
 
+// findXMLLint is the path of xmllint, or "" on a machine without it. CI must have it.
+func findXMLLint(t *testing.T) string {
+	t.Helper()
+	path, err := exec.LookPath("xmllint")
+	if err != nil && os.Getenv("CI") != "" {
+		t.Fatal("xmllint is not installed, and CI must check against the schema")
+	}
+	return path
+}
+
 // schemaValid checks a cmi5.xml against the pinned CourseStructure.xsd with xmllint, in a subtest of its own, so a
-// machine without xmllint skips only that check.
+// developer's machine without xmllint skips only that check.
 func schemaValid(t *testing.T, x string) {
 	t.Helper()
 	t.Run("schema", func(t *testing.T) {
-		xmllint, err := exec.LookPath("xmllint")
-		if err != nil {
+		xmllint := findXMLLint(t)
+		if xmllint == "" {
 			t.Skip("xmllint is not installed")
 		}
 		f := filepath.Join(t.TempDir(), "cmi5.xml")
@@ -1014,7 +1024,7 @@ func TestTheComposedPackageNamesAreCanonicalAndDistinct(t *testing.T) {
 // these schema violations are refused by both.
 func TestTheXMLCheckAgreesWithThePinnedSchema(t *testing.T) {
 	t.Parallel()
-	xmllint, lintErr := exec.LookPath("xmllint")
+	xmllint := findXMLLint(t)
 	sub := func(old, new string) string {
 		if !strings.Contains(geologyXML, old) {
 			t.Fatalf("no %q", old)
@@ -1070,7 +1080,7 @@ func TestTheXMLCheckAgreesWithThePinnedSchema(t *testing.T) {
 		{"out of order", sub("<url>wrap.html</url>", "<url>wrap.html</url><objectives><objective idref=\"https://publisher.example/geology/objective/rocks\"/></objectives>"), false, false},
 	} {
 		// The xmllint of macOS takes no decimal as long as this one.
-		lint := lintErr == nil && (runtime.GOOS != "darwin" || c.name != "masteryScore too small for a float64")
+		lint := xmllint != "" && (runtime.GOOS != "darwin" || c.name != "masteryScore too small for a float64")
 		p, err := catalog.FolderPackage(importFolder(t, geologyFiles(t, c.x), nil), nil)
 		if c.ok != (err == nil) || err != nil && !strings.Contains(err.Error(), "cmi5.xml") {
 			t.Errorf("%s: Guildhall says %v, want accepted=%v", c.name, err, c.ok)

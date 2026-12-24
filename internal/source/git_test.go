@@ -223,6 +223,9 @@ func openSSH(t *testing.T) Remote {
 	sshd, err := exec.LookPath("sshd")
 	if err != nil {
 		if sshd = "/usr/sbin/sshd"; exec.Command("test", "-x", sshd).Run() != nil {
+			if os.Getenv("CI") != "" {
+				t.Fatal("sshd is not installed, and CI must test the client against OpenSSH")
+			}
 			t.Skip("sshd is not installed; the client is not tested against OpenSSH")
 		}
 	}
