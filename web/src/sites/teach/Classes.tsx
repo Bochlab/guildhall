@@ -23,8 +23,7 @@ const CLASSES = 25
 /** Every Class: who is in it and what is assigned to it. Staff make them; an Admin renames and deletes them. */
 export function Classes() {
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
-  const [making, setMaking] = useState(false)
-  const [inviting, setInviting] = useState(false)
+  const [form, setForm] = useState<"make" | "invite">() // one at a time, so the page keeps one primary action
   const [search, setSearch] = useKept("search", "")
   const [max, setMax] = useKept("max", CLASSES)
   const all = classes.data ?? []
@@ -32,15 +31,15 @@ export function Classes() {
   return (
     <>
       <PageHeader title="Classes" line="Each intake of people as one Class: who is in it, and what is assigned to it.">
-        {!inviting && <Button variant="normal" onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
-        {!making && all.length > 0 && <Button onClick={() => setMaking(true)}><Plus aria-hidden /> New Class</Button>}
+        {!form && <Button variant="normal" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
+        {!form && all.length > 0 && <Button onClick={() => setForm("make")}><Plus aria-hidden /> New Class</Button>}
       </PageHeader>
-      {inviting && <InviteForm onClose={() => setInviting(false)} />}
-      {making && <ClassForm onClose={() => setMaking(false)} />}
+      {form === "invite" && <InviteForm onClose={() => setForm(undefined)} />}
+      {form === "make" && <ClassForm onClose={() => setForm(undefined)} />}
       {classes.isError && <ReadError what="The Classes" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} stale={!!classes.data} className="mb-4" />}
       {classes.isPending && <Loading what="the Classes" />}
       <FilterLine what="Classes" total={all.length} shown={Math.min(max, shown.length)} value={search} onChange={(v) => { setSearch(v); setMax(CLASSES) }} />
-      {classes.data && <ClassTable classes={shown.slice(0, max)} none={all.length === 0} onMake={making ? undefined : () => setMaking(true)} />}
+      {classes.data && <ClassTable classes={shown.slice(0, max)} none={all.length === 0} onMake={form ? undefined : () => setForm("make")} />}
       <ShowMore shown={max} total={shown.length} step={CLASSES} onMore={() => setMax(max + CLASSES)} />
     </>
   )

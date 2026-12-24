@@ -6,11 +6,11 @@ import { ApiError, FRESH } from "@/api/client"
 import { App } from "./App"
 import "./index.css"
 
-// A role can be taken away while a page is open. A refusal reads again who this is, which closes a site they may no
-// longer enter.
-const refused = (e: Error) => { if (e instanceof ApiError && e.status === 403) queryClient.invalidateQueries({ queryKey: ["me"] }) }
+// A role can be taken away while a page is open, and a login runs out. A refusal reads again who this is, which closes a
+// site they may no longer enter, or says that the login ended (Frame.tsx).
+const refused = (e: Error) => { if (e instanceof ApiError && (e.status === 401 || e.status === 403)) queryClient.invalidateQueries({ queryKey: ["me"] }) }
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: FRESH, refetchOnWindowFocus: "always" } }, queryCache: new QueryCache({ onError: refused }),
+  defaultOptions: { queries: { retry: false, staleTime: FRESH, refetchOnWindowFocus: "always" } }, queryCache: new QueryCache({ onError: (e, q) => { if (q.queryKey[0] !== "me") refused(e) } }),
   // Whatever was changed, what the next page asks for is read again.
   mutationCache: new MutationCache({ onError: refused, onSuccess: () => { void queryClient.invalidateQueries({ refetchType: "none" }) } }),
 })

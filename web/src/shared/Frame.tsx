@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, GraduationCap, Hammer, House, LogOut, type LucideIcon, School, Swords, Wrench } from "lucide-react"
 import { type ComponentType, lazy, Suspense, useEffect, useState } from "react"
 import { Link, matchPath, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { Me, Range, Status, Waiting } from "@/api/types"
 import { Avatar, Button, Loading, nameOf, Note, PlainHTTPBanner, roleOf, useLogout } from "@/components/ui"
+import { loginPath } from "@/lib/signin"
 import { levelProgress } from "@/lib/level"
 import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
 import { useLive, useNews } from "./live"
@@ -156,6 +157,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
               ))}
             </nav>
           )}
+          <LoginEnded />
           {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
             <Note tone="warn" role="status" className="mb-4">
               <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}
@@ -177,6 +179,20 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
         </main>
       </div>
     </>
+  )
+}
+
+/** Says that the login ran out while the page is open. The page stays, as it may hold what someone typed; one press leads to
+ * the sign-in and back here. Any other failure to read who this is says nothing about the login. */
+function LoginEnded() {
+  const { pathname, search, hash } = useLocation()
+  const { error } = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") })
+  if (!(error instanceof ApiError && error.status === 401)) return null
+  return (
+    <div role="alert" className="sticky top-[calc(var(--top)+0.5rem)] z-20 mb-4"><Note tone="warn">
+      <b>Your login ran out.</b> Nothing more is read or saved until you sign in again.{" "}
+      <a href={loginPath(pathname + search + hash)} className="font-semibold underline">Sign in again</a>
+    </Note></div>
   )
 }
 

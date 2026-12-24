@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from "react-router"
 import { ApiError, api } from "@/api/client"
 import type { LMSLaunchLook, LMSLaunchRequest, LMSSession } from "@/api/types"
 import { Button, Loading, Note } from "@/components/ui"
+import { LAUNCHED } from "@/lib/signin"
 import { dropUnsaved, unsavedTitles } from "@/lib/unsaved"
 import { SystemPage } from "@/shared/Form"
 
@@ -43,10 +44,6 @@ export function LaunchPage() {
 }
 
 export const unitOf = (s: LMSSession) => `/courses/${encodeURIComponent(s.slug)}/${encodeURIComponent(s.unit)}`
-
-const LAUNCHED = "guildhall.launched"
-/** Whether another LMS opened Guildhall in this tab. */
-export const wasLaunched = () => sessionStorage.getItem(LAUNCHED) !== null
 
 /** A launched person's page once their login has ended: Guildhall's own sign-in is not for them. */
 export function LaunchOver() {
