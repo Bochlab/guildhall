@@ -13,7 +13,7 @@ docker buildx build --platform linux/amd64,linux/arm64 --target files --build-ar
 for arch in amd64 arm64; do
   dir=guildhall-$version-linux-$arch
   mkdir "$work/$dir"
-  install -m 0755 "$work/linux_$arch/guildhall" deploy/install.sh "$work/$dir"
+  install -m 0755 "$work/linux_$arch/guildhall" deploy/install.sh deploy/update.sh "$work/$dir"
   install -m 0644 deploy/guildhall.service LICENSE NOTICE "$work/$dir"
   gunzip -c "$work/linux_$arch/licenses.txt.gz" >"$work/$dir/THIRD_PARTY_NOTICES.txt"
   tar czf "$out/guildhall_linux_$arch.tar.gz" -C "$work" --owner=0 --group=0 "$dir"

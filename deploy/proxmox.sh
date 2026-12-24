@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs Guildhall in an unprivileged Debian 13 container on this Proxmox VE host. As root on the host, with the release's
-# archive beside it:
+# archive and checksums.txt beside it:
 #   bash proxmox.sh guildhall_linux_amd64.tar.gz              makes the container
 #   bash proxmox.sh guildhall_linux_amd64.tar.gz 105          upgrades Guildhall in container 105
 # Settings, from the environment, with what they are otherwise:
@@ -11,8 +11,13 @@ set -euo pipefail
 
 fail() { echo "proxmox.sh: $*" >&2; exit 1; }
 if [ "$(id -u)" != 0 ] || ! command -v pct >/dev/null; then fail "run it as root on a Proxmox VE host"; fi
-archive=${1:-} id=${2:-}
-[ -f "$archive" ] || fail "name the release's archive, such as guildhall_linux_amd64.tar.gz"
+[[ $# == 1 || ( $# == 2 && $2 =~ ^[1-9][0-9]{2,8}$ ) ]] || fail "usage: bash proxmox.sh guildhall_linux_amd64.tar.gz [container ID]"
+archive=$1 id=${2:-}
+[[ ${archive##*/} == guildhall_linux_amd64.tar.gz && -f $archive ]] || fail "name the amd64 release archive"
+dir=$(dirname -- "$archive")
+sum=$(awk '$2 == "guildhall_linux_amd64.tar.gz" {print $1}' "$dir/checksums.txt")
+[[ $sum =~ ^[0-9a-f]{64}$ ]] || fail "need exactly one checksum for the archive"
+(cd "$dir" && echo "$sum  guildhall_linux_amd64.tar.gz" | sha256sum --check --strict -)
 
 storage() { pvesm status --enabled 1 --content "$1" | awk 'NR > 1 && $3 == "active" {print $1; exit}'; }
 
@@ -41,12 +46,16 @@ elif ! pct exec "$id" -- test -x /usr/local/libexec/guildhall 2>/dev/null; then
   fail "container $id is not running, or has no Guildhall to upgrade"
 fi
 
-pct push "$id" "$archive" /root/guildhall.tar.gz
+# Stage in a new directory. Only the guest extracts the package, after rechecking the bytes that arrived.
+stage=$(pct exec "$id" -- mktemp -d /root/.guildhall-stage.XXXXXXXX)
+[[ $stage =~ ^/root/\.guildhall-stage\.[a-zA-Z0-9]{8}$ ]] || fail "cannot stage the archive"
+trap 'pct exec "$id" -- rm -rf -- "$stage"' EXIT
+pct push "$id" "$archive" "$stage/guildhall_linux_amd64.tar.gz"
 # shellcheck disable=SC2016 # for the shell inside
-pct exec "$id" -- sh -ec '
-  rm -rf /root/guildhall
-  mkdir /root/guildhall
-  tar xzf /root/guildhall.tar.gz -C /root/guildhall --strip-components=1 --no-same-owner
-  /root/guildhall/install.sh "$@"
-  rm -r /root/guildhall /root/guildhall.tar.gz' sh ${URL:+"$URL"}
-echo "It is in container $id. For its commands: pct exec $id -- /usr/local/bin/guildhall setup-token"
+pct exec "$id" -- bash -euc '
+  cd "$1"
+  echo "$2  guildhall_linux_amd64.tar.gz" >checksums.txt
+  sha256sum --check --strict checksums.txt
+  tar -xOzf guildhall_linux_amd64.tar.gz --wildcards "*/update.sh" >update.sh
+  URL=$3 bash ./update.sh "$1"' bash "$stage" "$sum" "${URL:-}"
+echo "Guildhall is in container $id. For first setup: pct exec $id -- /usr/local/bin/guildhall setup-token"

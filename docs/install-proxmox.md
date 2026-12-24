@@ -8,7 +8,7 @@ Use another Proxmox host than the Ludus server's: Ludus manages its own.
 
 You need three files of a release: `proxmox.sh`, `guildhall_linux_amd64.tar.gz`, and `checksums.txt` to check them with.
 
-**Fetch them:**
+**After the first public release**, fetch them from the release you trust. The checksum list checks the transfer. It must come from a trusted source too.
 
 ```bash
 base=https://github.com/Bochlab/guildhall/releases/latest/download
@@ -19,7 +19,7 @@ for f in proxmox.sh guildhall_linux_amd64.tar.gz checksums.txt; do curl -fsSLO $
 
 ```bash
 git clone https://github.com/Bochlab/guildhall && cd guildhall
-scripts/package.sh v0.1.0 dist
+scripts/package.sh "v0.0.0-dev.$(git rev-parse --short HEAD)" dist
 ```
 
 Then, as root on the Proxmox host, in the folder with the three files:
@@ -49,10 +49,25 @@ The script downloads the Debian 13 template from Proxmox if the host has none.
 
 Back up the container with Proxmox, or Guildhall alone as [on Linux](install-linux.md#back-up-restore-upgrade-remove), inside `pct enter 105`.
 
-To upgrade, get the new release's three files, check them as above, and name the container:
+To upgrade from the host, use the same three files from the new build, check them as above and name the running container. This also installs the guest command on a container that lacks it. Replace `105` with the ID of your dedicated Guildhall container. Omitting the ID creates a new container.
 
 ```bash
 bash proxmox.sh guildhall_linux_amd64.tar.gz 105
 ```
+
+For repeatable tests, stage the exact build in the guest and run **update** there. On the Proxmox host, from the folder with the verified files, run
+
+```bash
+pct exec 105 -- install -d -m 0700 /root/guildhall-update
+pct push 105 guildhall_linux_amd64.tar.gz /root/guildhall-update/guildhall_linux_amd64.tar.gz
+pct push 105 checksums.txt /root/guildhall-update/checksums.txt
+pct exec 105 -- /usr/local/sbin/update
+pct exec 105 -- /usr/local/bin/guildhall version
+pct exec 105 -- /usr/local/bin/guildhall healthcheck
+```
+
+Inside the guest as root, `update` reads the same folder. You can give it another trusted folder as its only argument. It installs the staged version, even an older one. Check your target before updating. An unchanged, healthy build skips the restart. Nothing is fetched from GitHub. Keep the staged files private and replace both together for each build.
+
+Before a change, the updater saves a Guildhall backup and a copy of `/etc/guildhall` together under `/root/guildhall-backup.*`. The two archives contain secrets. Move them to protected storage, check free disk space before updating again and follow [the recovery guide](database.md#go-back-to-an-older-release) if the new version fails. No second instance should connect to the same Ludus account.
 
 `pct destroy 105 --force --purge` deletes the container with its data.
