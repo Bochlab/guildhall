@@ -36,10 +36,20 @@ func (a *app) addPerson(email string, admin, instructor bool) string {
 	return cookie
 }
 
+// invite invites one person, with a new link where they hold an open one, and answers with that person's entry.
+func (a *app) invite(cookie, email string) resp {
+	a.t.Helper()
+	r := a.do("POST", "/api/invites", map[string]any{"list": email, "renew": true}, "Cookie", cookie)
+	if people, _ := r.body["people"].([]any); len(people) == 1 {
+		r.body = people[0].(map[string]any)
+	}
+	return r
+}
+
 // invited invites email as inviterCookie, sets a password from the link, and returns the new person's cookie and ID.
 func (a *app) invited(inviterCookie, email string) (string, any) {
 	a.t.Helper()
-	r := a.do("POST", "/api/invites", map[string]string{"email": email}, "Cookie", inviterCookie)
+	r := a.invite(inviterCookie, email)
 	if r.status != 201 {
 		a.t.Fatalf("invite %s: %d %v", email, r.status, r.body)
 	}

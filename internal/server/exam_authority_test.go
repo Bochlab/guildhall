@@ -72,16 +72,16 @@ func TestACTFBoardCountsItsCurrentVersionOnly(t *testing.T) {
 	}
 	a.deployUnit(alice, "guildhallp2", "capture")
 	a.graded(alice, "capture", map[string]string{"big": "def"})
-	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice@example.com:20*") {
+	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice:20*") {
 		t.Fatalf("the board on v1: %v", b)
 	}
 	f["one.md"] = "Find them, again.\n"
 	a.moved(admin, a.newVersion(admin, "capture", f), 0, true)
-	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice@example.com:0*") {
+	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice:0*") {
 		t.Fatalf("the board on v2 before any Attempt on it: %v", b)
 	}
 	a.graded(alice, "capture", map[string]string{"small": "abc"})
-	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice@example.com:10*") {
+	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice:10*") {
 		t.Fatalf("the board on v2: %v", b)
 	}
 }

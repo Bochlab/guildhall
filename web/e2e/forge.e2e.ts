@@ -134,7 +134,7 @@ test("whoever made a release cannot approve it, and an install with nobody else 
 
 test("an Author who is no staff works in the Forge, and approves what someone else made", async ({ browser }) => {
   test.setTimeout(240_000)
-  const { url } = (await (await post("/api/invites", { email: "ann@example.com" })).json()) as { url: string }
+  const { people: [{ url }] } = (await (await post("/api/invites", { list: "ann@example.com" })).json()) as { people: { url: string }[] }
   const ann: Page = await (await browser.newContext()).newPage()
   const password = "author horse battery"
   expect((await ann.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password } })).ok()).toBe(true)

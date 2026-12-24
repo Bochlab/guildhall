@@ -4,12 +4,11 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { api } from "@/api/client"
 import type { Me, SetupStatus } from "@/api/types"
 import { Button, PlainHTTPBanner } from "@/components/ui"
-import { loginPath, returnTo } from "@/lib/signin"
+import { loginPath, returnTo, wasLaunched } from "@/lib/signin"
 import { mayEnter, ROLE, type Site, siteOf, SITES } from "@/lib/sites"
 import { dropUnsaved } from "@/lib/unsaved"
 import { SystemPage } from "@/shared/Form"
 import { SwitchTo } from "@/shared/ViewAs"
-import { LaunchOver, LaunchPage, wasLaunched } from "@/start/Launch"
 
 // Each site is loaded only by someone on it who may enter it, and the login page loads none.
 const SITE: Record<Site, ComponentType<{ me: Me }>> = {
@@ -26,6 +25,9 @@ const SetupLudus = lazy(() => import("@/start/Setup").then((m) => ({ default: m.
 const Invite = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Invite })))
 const Launched = lazy(() => import("@/sites/launched").then((m) => ({ default: m.LaunchedRoutes })))
 const Reset = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Reset })))
+// Only who another LMS sends is launched.
+const LaunchPage = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchPage })))
+const LaunchOver = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchOver })))
 // Only a console tab loads noVNC.
 const Console = lazy(() => import("@/shared/Console").then((m) => ({ default: m.Console })))
 

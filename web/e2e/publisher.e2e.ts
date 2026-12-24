@@ -44,9 +44,9 @@ test.beforeAll(async () => {
   await json(await staff.post("/api/login", { data: admin }), 200)
   await approveAlone(staff)
   for (const who of ["ada", "bo"]) {
-    const invite = await json(await staff.post("/api/invites", { data: { email: `${who}@example.com` } }), 201)
+    const invite = await json(await staff.post("/api/invites", { data: { list: `${who}@example.com` } }), 201)
     people[who] = await request.newContext({ baseURL: app })
-    await json(await people[who].post("/api/invite/accept", { data: { token: invite.url.split("#")[1], password } }), 200)
+    await json(await people[who].post("/api/invite/accept", { data: { token: invite.people[0].url.split("#")[1], password } }), 200)
   }
   await release("v1")
   const all = await json(await staff.get("/api/people"), 200)

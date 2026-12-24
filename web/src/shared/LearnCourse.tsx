@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Me, Scoreboard, Status } from "@/api/types"
-import { Avatar, Badge, Button, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import { Avatar, Badge, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { cookiesApart } from "@/lib/cookies"
 import { auRow, duration, examState, KIND_WORD, LEARN_LINE, outlineUnits, passAt, plural, rangeUnits, requirements, segments, styleBadge, submitsLeft, summaryOf, unitHref } from "@/lib/course"
 import { day, days, minute, until } from "@/lib/format"
@@ -196,11 +196,11 @@ function Scoreboards({ slug }: { slug: string }) {
                   <thead><tr><th>Person</th><th className="text-right">Rank</th><th className="text-right">Points</th><th className="text-right">Reached</th></tr></thead>
                   <tbody>
                     {b.entries.map((e) => (
-                      <tr key={e.email} className={e.you ? "bg-active" : ""} aria-current={e.you || undefined}>
+                      <tr key={e.name} className={e.you ? "bg-active" : ""} aria-current={e.you || undefined}>
                         <td>
                           <span className="flex items-center gap-2">
-                            <Avatar email={e.email} avatar={e.avatar} size={24} />
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(e.email)}</span>
+                            <Avatar email={e.name} avatar={e.avatar} size={24} />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{e.name}{e.email && !e.email.startsWith(`${e.name}@`) && <span className="text-muted"> {e.email}</span>}</span>
                             {e.you && <Badge tone="info">You</Badge>}
                           </span>
                         </td>

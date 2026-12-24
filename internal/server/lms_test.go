@@ -514,7 +514,7 @@ func TestALaunchedPersonIsNeverAnotherAccountNorStaff(t *testing.T) {
 			t.Errorf("%s: %d %v", role, r.status, r.body)
 		}
 	}
-	if r := a.do("POST", "/api/invites", map[string]any{"email": me["email"]}, "Cookie", admin); r.status != 409 {
+	if r := a.invite(admin, me["email"].(string)); r.body["state"] != "account" || r.body["url"] != nil {
 		t.Errorf("an invite: %d", r.status)
 	}
 	if r := a.do("POST", path+"/reset-link", nil, "Cookie", admin); r.status != 409 {

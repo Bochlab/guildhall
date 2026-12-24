@@ -184,6 +184,7 @@ type Class struct {
 	Name      string
 	Key       string
 	CreatedAt Time
+	MadeBy    sql.NullInt64
 }
 
 type Cmi5Attachment struct {
@@ -532,6 +533,7 @@ type Person struct {
 	LmsID                sql.NullInt64
 	LmsHome              sql.NullString
 	LmsName              sql.NullString
+	InvitedBy            sql.NullInt64
 }
 
 type Project struct {

@@ -209,14 +209,14 @@ func TestANewVersionsBoardStartsFresh(t *testing.T) {
 		t.Fatalf("approve v2: %d %v", r.status, r.body)
 	}
 	a.moved(admin, v2, 0, true)
-	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice@example.com:0*") {
+	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice:0*") {
 		t.Fatalf("the board on v2: %v", b)
 	}
 	if u := a.unit(alice, "capture"); u["passedAt"] != nil || u["xp"] != nil {
 		t.Fatalf("v2 counts v1's pass, or offers its XP again: %v", u)
 	}
 	a.graded(alice, "capture", map[string]string{"small": "abc", "big": "def"})
-	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice@example.com:30*") {
+	if _, b := a.boards(alice, "capture"); len(b) != 1 || !strings.HasSuffix(b[0], "alice:30*") {
 		t.Fatalf("the board once worked on again: %v", b)
 	}
 	if a.xp(alice) != xp {

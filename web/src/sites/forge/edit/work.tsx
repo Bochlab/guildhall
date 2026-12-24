@@ -6,7 +6,6 @@ import type { Me, ProjectDetail, ProjectRevision, ProjectSave, Revision } from "
 import { Button, Input, Loading, nameOf, Note } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { fileOf, fileUrl, MAX_TEXT, textOf, withEndings } from "@/lib/forge"
-import { loginPath } from "@/lib/signin"
 import { unsavedKey } from "@/lib/unsaved"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { useForgeAct } from "../act"
@@ -221,8 +220,7 @@ export function SaveBar({ w, always }: { w: Work; always: boolean }) {
     <section aria-label="Unsaved work" className={"panel mt-4.5 px-3.5 py-3" + (w.dirty || w.said ? " sm:sticky sm:bottom-[calc(var(--bottom)+0.5rem)] sm:z-10" : "")}>
       {w.save.isError && (w.save.error instanceof ApiError && w.save.error.status === 401 ? (
         <Note tone="warn" role="alert" className="mb-2.5">
-          Your login ran out, so nothing was saved. Your work is still in this tab: sign in here, then save.
-          <Button asChild size="sm" className="mt-2 flex w-fit"><a href={loginPath(location.pathname + location.search + location.hash)}>Sign in to save</a></Button>
+          Nothing was saved. Your work is still in this tab: sign in again, then save.
         </Note>
       ) : <Note tone="bad" role="alert" className="mb-2.5">{w.save.error.message}</Note>)}
       {w.behind.length > 0 && !w.save.isPending && <Note tone="warn" role="status" className="mb-2.5">Someone saved another version of {w.behind.map((p) => nameIn(w.d, p)).join(", ")} while you work on it. When you save, you see both and choose.</Note>}

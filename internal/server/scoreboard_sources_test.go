@@ -94,11 +94,11 @@ func TestACTFRanksTheSameForBothSources(t *testing.T) {
 				}
 				eventually(t, "graded", func() bool {
 					_, b := a.boards(alice, "capture")
-					return len(b) == 1 && strings.Contains(b[0], fmt.Sprintf(" alice@example.com:%d*", src.worth))
+					return len(b) == 1 && strings.Contains(b[0], fmt.Sprintf(" alice:%d*", src.worth))
 				})
 				a.attemptSettled(who, "capture", src.key, s.body["id"])
 			}
-			board(fmt.Sprintf(" alice@example.com:%d* bob@example.com:%d", src.worth, src.worth))
+			board(fmt.Sprintf(" alice:%d* bob:%d", src.worth, src.worth))
 			xp := [2]float64{a.xp(alice), a.xp(bob)}
 
 			// A self-reported grade is refused; the board and XP stay.
@@ -118,7 +118,7 @@ func TestACTFRanksTheSameForBothSources(t *testing.T) {
 			if _, b := a.boards(admin, "capture"); len(b) != 1 || strings.Contains(b[0], "@") {
 				t.Fatalf("the Assignment's board on the new version, which nobody is on: %q", b)
 			}
-			board(fmt.Sprintf(" alice@example.com:%d* bob@example.com:%d", src.worth, src.worth)) // who passed stays, and keeps their board
+			board(fmt.Sprintf(" alice:%d* bob:%d", src.worth, src.worth)) // who passed stays, and keeps their board
 			if got := [2]float64{a.xp(alice), a.xp(bob)}; got != xp {
 				t.Fatalf("XP %v, was %v", got, xp)
 			}

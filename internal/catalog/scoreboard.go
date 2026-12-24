@@ -5,8 +5,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -232,7 +235,7 @@ func during(scores []db.ListVersionScoresRow, a db.Assignment) []db.ListVersionS
 
 // ranking orders the members by the points of their best Attempt at each Range Unit worth something, oldest first
 // on a tie; those with none share the last place.
-// Staff also read each entry's sources.
+// Staff also read each entry's address and sources.
 func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.ListVersionScoresRow, worth map[string]int, staff bool) []api.ScoreEntry {
 	type score struct {
 		points int
@@ -252,9 +255,15 @@ func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.Lis
 			best[s.PersonID][s.Unit] = score{p, s.CreatedAt.Time, s.ID}
 		}
 	}
+	names := namesOf(members)
 	out := []api.ScoreEntry{}
+	members = slices.Clone(members) // by address, so what is left of a tie is in that order
+	slices.SortFunc(members, func(x, y db.ListAssignmentPeopleRow) int { return cmp.Compare(x.Email, y.Email) })
 	for _, p := range members {
-		e := api.ScoreEntry{Email: p.Email, Avatar: p.Avatar, You: p.ID == viewer}
+		e := api.ScoreEntry{Name: names[p.ID], Avatar: avatarOf(p.Email, p.Avatar), You: p.ID == viewer}
+		if staff {
+			e.Email = p.Email
+		}
 		var last time.Time
 		for unit, s := range best[p.ID] {
 			e.Points += s.points
@@ -271,11 +280,11 @@ func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.Lis
 		}
 		out = append(out, e)
 	}
-	slices.SortFunc(out, func(x, y api.ScoreEntry) int {
+	slices.SortStableFunc(out, func(x, y api.ScoreEntry) int {
 		if c := cmp.Compare(y.Points, x.Points); c != 0 || x.At == nil || y.At == nil {
-			return cmp.Or(c, cmp.Compare(x.Email, y.Email))
+			return c
 		}
-		return cmp.Or(x.At.Compare(*y.At), cmp.Compare(x.Email, y.Email))
+		return x.At.Compare(*y.At)
 	})
 	for i := range out {
 		out[i].Rank = i + 1
@@ -284,4 +293,36 @@ func ranking(members []db.ListAssignmentPeopleRow, viewer int64, scores []db.Lis
 		}
 	}
 	return out
+}
+
+// namesOf is what each member goes by on a board, by ID: their email before the @. Of several who go by one name, whoever
+// has been here longest has it alone and the others a number after it, so that a learner tells them apart and reads no
+// address.
+func namesOf(members []db.ListAssignmentPeopleRow) map[int64]string {
+	byID := slices.Clone(members)
+	slices.SortFunc(byID, func(x, y db.ListAssignmentPeopleRow) int { return cmp.Compare(x.ID, y.ID) })
+	out, seen := map[int64]string{}, map[string]int{}
+	for _, m := range byID {
+		name, _, _ := strings.Cut(m.Email, "@")
+		if seen[name]++; seen[name] > 1 {
+			out[m.ID] = fmt.Sprintf("%s (%d)", name, seen[name])
+		} else {
+			out[m.ID] = name
+		}
+	}
+	return out
+}
+
+var defaultAvatars = []string{"vampire", "werewolf", "brawler", "wizard", "knight", "robot", "ninja", "ghost"}
+
+// avatarOf is the picture a person shows, as the UI's avatarOf picks it where it has the address.
+func avatarOf(email, avatar string) string {
+	if avatar != "" {
+		return avatar
+	}
+	var h uint32
+	for _, c := range email {
+		h = h*31 + uint32(utf16.AppendRune(nil, c)[0])
+	}
+	return defaultAvatars[h%uint32(len(defaultAvatars))]
 }

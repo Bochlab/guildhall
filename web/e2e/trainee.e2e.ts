@@ -22,10 +22,11 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
 
   // Invite the Trainee, and assign them the Course and the CTF.
   await page.goto("/admin/people")
-  await page.getByRole("button", { name: "Invite person" }).click()
-  await page.getByLabel("Email").fill("learner@example.com")
-  await page.getByRole("button", { name: "Make link" }).click()
-  const invite = await page.getByLabel(/Invite link/).inputValue()
+  await page.getByRole("button", { name: "Invite people" }).click()
+  await page.getByLabel("Emails").fill("learner@example.com")
+  await page.getByRole("button", { name: "Check the list" }).click()
+  await page.getByRole("button", { name: "Invite 1 person" }).click()
+  const invite = await page.getByLabel(/^Invite link for/).inputValue()
   for (const title of ["Linux first steps", "First flag (Private)"]) { // a new Course is Private
     await nav(page, "Teach", /^Assignments/)
     await page.getByRole("link", { name: "New Assignment" }).first().click()

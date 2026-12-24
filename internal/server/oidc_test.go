@@ -306,7 +306,7 @@ func TestWithNoAllowedGroupOrDomainOnlyExistingAccountsUseSSO(t *testing.T) {
 		t.Fatalf("a stranger: sent to %s, cookie %q", to, c)
 	}
 	// An invited person signs in through SSO instead of setting a password, and the invite ends.
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "pat@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "pat@example.com"); r.status != 201 {
 		t.Fatalf("invite: %d %v", r.status, r.body)
 	}
 	_, c := a.sso(idp, map[string]any{"email": "pat@example.com"})
@@ -399,7 +399,7 @@ func TestAnAccountMadeBeforeSSOLinksOnlyWhenAnAdminAllowsIt(t *testing.T) {
 	}
 
 	// Only an Admin opens a link.
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "ina@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "ina@example.com"); r.status != 201 {
 		t.Fatalf("invite: %d %v", r.status, r.body)
 	}
 	_, ic := a.sso(idp, map[string]any{"email": "ina@example.com"})
@@ -490,7 +490,7 @@ func TestAnInviteLinksOnlyThePersonWhoseEmailItNames(t *testing.T) {
 	a, idp := newOIDCApp(t, identity.OIDCConfig{})
 	admin := a.adminCookie()
 	for _, e := range []string{"kim@example.com", "pat@example.com"} {
-		if r := a.do("POST", "/api/invites", map[string]string{"email": e}, "Cookie", admin); r.status != 201 {
+		if r := a.invite(admin, e); r.status != 201 {
 			t.Fatalf("invite: %d %v", r.status, r.body)
 		}
 	}
@@ -510,7 +510,7 @@ func TestAnInviteLinksOnlyThePersonWhoseEmailItNames(t *testing.T) {
 		t.Fatalf("Pat after the invite was used: %v", p)
 	}
 	// An invite cannot be sent again to take over a linked account.
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "pat@example.com"}, "Cookie", admin); r.status != 409 {
+	if r := a.invite(admin, "pat@example.com"); r.body["state"] != "account" || r.body["url"] != nil {
 		t.Fatalf("re-invite a linked person: %d %v", r.status, r.body)
 	}
 	if n := len(a.people(admin)); n != 3 {
@@ -563,7 +563,7 @@ func TestTheLocalAdminAllowsEachLinkOfAnUnlinkedAccount(t *testing.T) {
 		t.Fatalf("make Pat Admin: %d %v", r.status, r.body)
 	}
 	a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "boss@example.com", "groups": []string{"guildhall-admins"}}))
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "ina@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "ina@example.com"); r.status != 201 {
 		t.Fatalf("invite: %d %v", r.status, r.body)
 	}
 
@@ -621,7 +621,7 @@ func TestAnExpiredInviteDoesNotLinkASignIn(t *testing.T) {
 	t.Parallel()
 	a, idp := newOIDCApp(t, identity.OIDCConfig{})
 	admin := a.adminCookie()
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "pat@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "pat@example.com"); r.status != 201 {
 		t.Fatalf("invite: %d %v", r.status, r.body)
 	}
 	// Seven days pass; the clock is the database's.
@@ -629,7 +629,7 @@ func TestAnExpiredInviteDoesNotLinkASignIn(t *testing.T) {
 	to, c := a.sso(idp, map[string]any{"email": "pat@example.com"})
 	refused(t, to, c, "not-linked")
 	// A fresh invite links them.
-	if r := a.do("POST", "/api/invites", map[string]string{"email": "pat@example.com"}, "Cookie", admin); r.status != 201 {
+	if r := a.invite(admin, "pat@example.com"); r.status != 201 {
 		t.Fatalf("invite again: %d %v", r.status, r.body)
 	}
 	if a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"})) != "pat@example.com" {

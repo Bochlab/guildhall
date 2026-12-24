@@ -13,7 +13,7 @@ let dana: Page // an Author who is no staff
 let learner = 0
 
 async function person(email: string, role?: string) {
-  const { url } = (await (await post("/api/invites", { email })).json()) as { url: string }
+  const { people: [{ url }] } = (await (await post("/api/invites", { list: email })).json()) as { people: { url: string }[] }
   const p = await (await page.context().browser()!.newContext({ baseURL: new URL(url).origin })).newPage()
   p.setDefaultTimeout(20_000)
   expect((await p.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password } })).ok()).toBe(true)
@@ -284,9 +284,9 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   // It ran out: Save says so and leads to the sign-in, and the same person finds it again.
   await dana.context().clearCookies()
   await button(dana, "Save").click()
-  await expect(dana.getByRole("region", { name: "Unsaved work" }).getByRole("alert")).toContainText("Your login ran out, so nothing was saved. Your work is still in this tab")
+  await expect(dana.getByRole("region", { name: "Unsaved work" }).getByRole("alert")).toContainText("Nothing was saved. Your work is still in this tab")
   await checkAll(dana, "a save after the login ran out")
-  await dana.getByRole("link", { name: "Sign in to save" }).click()
+  await dana.getByRole("link", { name: "Sign in again" }).click()
   await signIn("dana@example.com")
   await expect(text).toHaveValue("The answer is 42.\n")
 

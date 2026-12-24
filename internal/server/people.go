@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -13,20 +14,69 @@ import (
 	"github.com/Bochlab/guildhall/internal/ranges"
 )
 
-// invite makes an invite link for a new person, who starts as a Trainee. Guildhall sends no email.
+// invite makes invite links for a list of people, who start as Trainees, or only says what that would do. Guildhall sends
+// no email.
 func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.Person, req api.InviteRequest) {
-	token, p, err := s.id.Invite(r.Context(), req.Email)
+	emails, wrong := identity.Emails(req.List)
+	if len(emails) > maxInvites {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("a list has at most %d people: this one has %d", maxInvites, len(emails)))
+		return
+	}
+	out := api.InviteList{People: []api.Invited{}, Wrong: []api.WrongLine{}}
+	for _, l := range wrong {
+		out.Wrong = append(out.Wrong, api.WrongLine{Line: l.Line, Text: l.Text, Why: l.Why})
+	}
+	link := func(ctx context.Context, email string) (string, identity.Person, error) {
+		token, p, err := s.id.Invite(ctx, actor, email)
+		out.ExpiresAt = &p.InviteExpiresAt.Time
+		// The token rides in the fragment, so it never reaches a proxy's access log.
+		return strings.TrimSuffix(s.url, "/") + "/invite#" + token, p, err
+	}
+	if req.Check {
+		link = nil
+	}
+	people, class, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
+	if errors.Is(err, catalog.ErrNotYours) {
+		s.forbid(w, r, actor, err.Error())
+		return
+	}
+	if !s.classErr(w, err) {
+		return
+	}
+	out.People = append(out.People, people...)
+	if req.Check {
+		reply(w, http.StatusOK, out)
+		return
+	}
+	for _, p := range people {
+		if p.Link {
+			s.audit(r, "person.invite", actor.Email, "person", p.Email)
+		}
+		if p.Joins {
+			s.audit(r, "person.class", actor.Email, "person", p.Email, "class", req.ClassID, "name", class, "was", p.Was)
+		}
+	}
+	reply(w, http.StatusCreated, out)
+}
+
+// maxInvites is how many people one list may name.
+const maxInvites = 200
+
+// takeBackInvite removes someone who has not used their invite, once the work that deletes a person is done.
+func (s *Server) takeBackInvite(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	p, err := s.ranges.TakeBackInvite(r.Context(), actor, id, ranges.Cause{Principal: bounded(actor.Email), Correlation: requestID(r)})
 	switch {
-	case errors.Is(err, identity.ErrBadEmail):
-		fail(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, identity.ErrHasAccount):
+	case errors.Is(err, ranges.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrNotYourInvite):
+		s.forbid(w, r, actor, err.Error())
+	case errors.Is(err, ranges.ErrInviteUsed), errors.Is(err, ranges.ErrRecordsRetained):
 		fail(w, http.StatusConflict, err.Error())
 	case err != nil:
 		s.internal(w, err)
 	default:
-		s.audit(r, "person.invite", actor.Email, "person", p.Email)
-		// The token rides in the fragment, so it never reaches a proxy's access log.
-		reply(w, http.StatusCreated, api.Invite{Email: p.Email, URL: strings.TrimSuffix(s.url, "/") + "/invite#" + token, ExpiresAt: p.InviteExpiresAt.Time})
+		s.audit(r, "person.take_back_invite", actor.Email, "person", p.Email)
+		w.WriteHeader(http.StatusAccepted)
 	}
 }
 
@@ -81,7 +131,7 @@ func (s *Server) useLink(w http.ResponseWriter, r *http.Request, use func(ctx co
 	}
 }
 
-func (s *Server) people(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+func (s *Server) people(w http.ResponseWriter, r *http.Request, viewer identity.Person) {
 	list, err := s.id.People(r.Context())
 	if err != nil {
 		s.internal(w, err)
@@ -101,6 +151,7 @@ func (s *Server) people(w http.ResponseWriter, r *http.Request, _ identity.Perso
 	for _, p := range list {
 		ap := s.personOf(p)
 		ap.XP = xp[p.ID]
+		ap.YourInvite = ap.Invited && !p.Deleting && catalog.InviteOf(viewer, p)
 		if rc, ok := receipts[p.ID]; ok {
 			ap.WindowsGrader = &rc
 		}
@@ -196,7 +247,7 @@ func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request, actor iden
 	switch {
 	case errors.Is(err, ranges.ErrNoPerson):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ranges.ErrNotDisabled):
+	case errors.Is(err, ranges.ErrNotDisabled), errors.Is(err, ranges.ErrInviteUsed):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ranges.ErrRecordsRetained):
 		s.audit(r, "person.delete_refused", actor.Email, "person_id", id)

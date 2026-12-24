@@ -69,6 +69,8 @@ var (
 	ErrOurLudusUser    = errors.New("that Ludus user is one Guildhall made; link only a user created outside Guildhall")
 	ErrLudusTaken      = errors.New("another person is already linked to that Ludus user")
 	ErrNotDisabled     = errors.New("disable this person first")
+	ErrInviteUsed      = errors.New("this person has used their invite: an Admin disables or deletes them")
+	ErrNotYourInvite   = errors.New("only an Admin, or whoever invited this person, takes the invite back")
 	ErrPersonGoing     = errors.New("this person is being deleted")
 	// ErrRecordsRetained refuses removing a person who has learning records: they stay until an explicit
 	// erasure decision, so Disable is how to offboard them.
@@ -161,9 +163,11 @@ type Ranges struct {
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
-// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. Every other table with a foreign
-// key to people holds history, so a row there keeps the person, a table added later included.
-var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places"}
+// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. A table.column is one key alone:
+// whom they invited and which Classes they made stay without them. Every other table with a foreign key to people holds
+// history, so a row there keeps the person, a table added later included.
+var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places",
+	"people.invited_by", "classes.made_by"}
 
 // heldQuery makes, of the foreign keys to people, the one query that names, for person $1, each table other than
 // Ephemeral that holds a row of them.
@@ -174,7 +178,7 @@ func heldQuery(ctx context.Context, pool *db.DB) (string, error) {
 	}
 	var parts []string
 	for _, x := range refs {
-		if !slices.Contains(Ephemeral, x.Table) {
+		if !slices.Contains(Ephemeral, x.Table) && !slices.Contains(Ephemeral, x.Table+"."+x.Column) {
 			parts = append(parts, fmt.Sprintf("CASE WHEN EXISTS (SELECT 1 FROM %s WHERE %s = $1) THEN '%s ' ELSE '' END", x.Table, x.Column, x.Table))
 		}
 	}
@@ -2101,12 +2105,32 @@ func (r *Ranges) Link(ctx context.Context, personID int64, userID string) error 
 // With remove, the person goes too once their Ludus user is gone; an invited person needs no disable first.
 // It returns the person, for the audit line. Each of their Ranges keeps by's request as the cause of its destroy, in the
 // audit and on the Range, unless it was being destroyed already, which the audit keeps as a retry.
-func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, by Cause) (p db.Person, err error) {
+func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, by Cause) (db.Person, error) {
+	return r.deletePerson(ctx, personID, remove, by, func(db.Person) error { return nil })
+}
+
+// TakeBackInvite removes a person who has not used their invite, for whoever made it or an Admin.
+func (r *Ranges) TakeBackInvite(ctx context.Context, actor db.Person, personID int64, by Cause) (db.Person, error) {
+	return r.deletePerson(ctx, personID, true, by, func(p db.Person) error {
+		switch {
+		case !catalog.InviteOf(actor, p):
+			return ErrNotYourInvite
+		case p.InviteHash == nil:
+			return ErrInviteUsed
+		}
+		return nil
+	})
+}
+
+func (r *Ranges) deletePerson(ctx context.Context, personID int64, remove bool, by Cause, may func(db.Person) error) (p db.Person, err error) {
 	return p, r.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
 		p, err = q.GetPerson(ctx, personID)
 		if err != nil {
 			return db.NoRow(err, ErrNoPerson)
+		}
+		if err := may(p); err != nil {
+			return err
 		}
 		// An invited person has never signed in, so removing them needs no disable first.
 		if !p.Disabled && !(remove && p.InviteHash != nil) {
@@ -2118,8 +2142,14 @@ func (r *Ranges) DeletePerson(ctx context.Context, personID int64, remove bool, 
 			} else if len(held) > 0 {
 				return ErrRecordsRetained
 			}
-			if err := q.MarkPersonDeleting(ctx, personID); err != nil {
+			if p.Disabled {
+				if err := q.MarkPersonDeleting(ctx, personID); err != nil {
+					return err
+				}
+			} else if n, err := q.MarkInvitedDeleting(ctx, personID); err != nil {
 				return err
+			} else if n == 0 {
+				return ErrInviteUsed // just now, since it was read
 			}
 		}
 		reason := ReasonLudusUserRemoved

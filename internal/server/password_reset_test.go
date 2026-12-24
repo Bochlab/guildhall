@@ -156,9 +156,9 @@ func TestAResetLinkIsRefused(t *testing.T) {
 	refused("someone with single sign-on alone", 409, a.personID(admin, "dee@example.com"))
 
 	// Whoever never used their invite gets a new one.
-	a.must(201, a.do("POST", "/api/invites", map[string]string{"email": "cat@example.com"}, "Cookie", admin))
+	a.must(201, a.invite(admin, "cat@example.com"))
 	refused("an invited person", 409, a.personID(admin, "cat@example.com"))
-	_, invite, _ := strings.Cut(a.must(201, a.do("POST", "/api/invites", map[string]string{"email": "cat@example.com"}, "Cookie", admin))["url"].(string), "#")
+	_, invite, _ := strings.Cut(a.must(201, a.invite(admin, "cat@example.com"))["url"].(string), "#")
 	ended("being an invite's", invite)
 	a.must(200, a.do("POST", "/api/invite/accept", map[string]string{"token": invite, "password": adminPass}))
 }

@@ -134,7 +134,7 @@ export const advance = (by: string) => fakeLudus("/advance", { by })
 
 /** learner@example.com, who took an invite and set a password. Returns their ID. */
 export async function invitedLearner() {
-  const { url } = (await (await post("/api/invites", { email: "learner@example.com" })).json()) as { url: string }
+  const { people: [{ url }] } = (await (await post("/api/invites", { list: "learner@example.com" })).json()) as { people: { url: string }[] }
   const visitor = await page.context().browser()!.newContext()
   const r = await visitor.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password: "learner horse battery" } })
   expect(r.ok(), await r.text()).toBe(true)
@@ -145,7 +145,7 @@ export async function invitedLearner() {
 
 /** The page of a new person, signed in, who has these roles. */
 export async function person(email: string, roles: { isInstructor?: boolean; isAuthor?: boolean }) {
-  const { url } = (await (await post("/api/invites", { email })).json()) as { url: string }
+  const { people: [{ url }] } = (await (await post("/api/invites", { list: email })).json()) as { people: { url: string }[] }
   const p = await (await page.context().browser()!.newContext()).newPage()
   expect((await p.request.post("/api/invite/accept", { data: { token: url.split("#")[1], password: "learner horse battery" } })).ok()).toBe(true)
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]

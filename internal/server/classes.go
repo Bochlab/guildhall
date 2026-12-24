@@ -10,17 +10,17 @@ import (
 )
 
 // classes lists every Class with its members, for staff, who assign to them.
-func (s *Server) classes(r *http.Request, _ identity.Person) (any, error) {
-	return s.cat.Classes(r.Context())
+func (s *Server) classes(r *http.Request, p identity.Person) (any, error) {
+	return s.cat.Classes(r.Context(), p)
 }
 
 // classProgress is a Class's members against the Courses they are taking, for staff.
 func (s *Server) classProgress(r *http.Request, p identity.Person) (any, error) {
-	return s.cat.ClassProgress(r.Context(), pathID(r), s.viewer(p).Today)
+	return s.cat.ClassProgress(r.Context(), p, pathID(r), s.viewer(p).Today)
 }
 
 func (s *Server) createClass(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ClassRequest) {
-	id, name, err := s.cat.CreateClass(r.Context(), req.Name)
+	id, name, err := s.cat.CreateClass(r.Context(), p, req.Name)
 	if s.classErr(w, err) {
 		s.audit(r, "class.create", p.Email, "class", id, "name", name)
 		reply(w, http.StatusCreated, api.Created{ID: id})
@@ -48,13 +48,17 @@ func (s *Server) deleteClass(w http.ResponseWriter, r *http.Request, p identity.
 	}
 }
 
-// moveToClass puts a person in a Class, out of the one they were in, or in none.
+// moveToClass puts a person in a Class, out of the one they were in, or in none. Whose Classes those are, SetClass asks.
 func (s *Server) moveToClass(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
 	var req api.ClassMove
 	if !decode(w, r, &req) {
 		return
 	}
-	m, err := s.cat.SetClass(r.Context(), id, req.ClassID)
+	m, err := s.cat.SetClass(r.Context(), p, id, req.ClassID)
+	if errors.Is(err, catalog.ErrNotYours) {
+		s.forbid(w, r, p, err.Error())
+		return
+	}
 	if s.classErr(w, err) {
 		s.audit(r, "person.class", p.Email, "person", m.Email, "class", req.ClassID, "name", m.Name, "was", m.Was)
 		w.WriteHeader(http.StatusNoContent)

@@ -35,9 +35,9 @@ test.beforeAll(async () => {
   await json(await staff.post("/api/login", { data: admin }), 200)
   await approveAlone(staff)
   boss = await (await browser.newContext({ baseURL: app, storageState: await staff.storageState() })).newPage()
-  const invite = await json(await staff.post("/api/invites", { data: { email: "ana@example.com" } }), 201)
+  const invite = await json(await staff.post("/api/invites", { data: { list: "ana@example.com" } }), 201)
   const ctx = await request.newContext({ baseURL: app })
-  await json(await ctx.post("/api/invite/accept", { data: { token: invite.url.split("#")[1], password } }), 200)
+  await json(await ctx.post("/api/invite/accept", { data: { token: invite.people[0].url.split("#")[1], password } }), 200)
   anaID = ((await json(await staff.get("/api/people"), 200)) as { id: number; email: string }[]).find((p) => p.email === "ana@example.com")!.id
   ana = await (await browser.newContext({ baseURL: app, storageState: await ctx.storageState() })).newPage()
   const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/${slug}`
@@ -582,9 +582,9 @@ async function signIn(p: Page, email: string) {
 }
 
 test("a logout leaves the next person on the tab nothing: no page to return to, no Course read, no launch", async () => {
-  const invite = await json(await staff.post("/api/invites", { data: { email: "bea@example.com" } }), 201)
+  const invite = await json(await staff.post("/api/invites", { data: { list: "bea@example.com" } }), 201)
   const c = await request.newContext({ baseURL: app })
-  await json(await c.post("/api/invite/accept", { data: { token: invite.url.split("#")[1], password } }), 200)
+  await json(await c.post("/api/invite/accept", { data: { token: invite.people[0].url.split("#")[1], password } }), 200)
   const ctx = await browser.newContext({ baseURL: app })
   const p = await ctx.newPage()
   const launches: string[] = []

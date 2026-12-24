@@ -43,7 +43,7 @@ func (a *app) setScoreboard(cookie string, id any, on bool) resp {
 	return a.do("POST", fmt.Sprintf("/api/courses/%v/scoreboard", id), map[string]any{"on": on}, "Cookie", cookie)
 }
 
-// boards is the scoreboards the person sees on a Course, each written as its ranking: email:points, best first.
+// boards is the scoreboards the person sees on a Course, each written as its ranking: name:points, best first.
 func (a *app) boards(cookie, slug string) (int, []string) {
 	a.t.Helper()
 	status, list := a.list(cookie, "/api/learn/courses/"+slug+"/scoreboards")
@@ -52,7 +52,7 @@ func (a *app) boards(cookie, slug string) (int, []string) {
 		var rows []string
 		for _, e := range b["entries"].([]any) {
 			e := e.(map[string]any)
-			row := fmt.Sprintf("%v:%v", e["email"], e["points"])
+			row := fmt.Sprintf("%v:%v", e["name"], e["points"])
 			if e["you"] == true {
 				row += "*"
 			}
@@ -132,17 +132,26 @@ func TestACTFAssignmentRanksItsPeopleByBestPointsThenWhoGotThereFirst(t *testing
 	a.graded(alice, "capture", map[string]string{"small": "abc", "big": "def"})
 	a.graded(alice, "capture", map[string]string{"small": "nope"})
 
-	want := "[[Red]/30 bob@example.com:30 alice@example.com:30* erin@example.com:0]"
+	want := "[[Red]/30 bob:30 alice:30* erin:0]"
 	if _, bs := a.boards(alice, "capture"); fmt.Sprint(bs) != want {
 		t.Fatalf("Alice's scoreboard:\n got %v\nwant %v", bs, want)
 	}
+	// A learner reads names and no address, not even their own; staff read whose each entry is.
+	_, theirs := a.list(alice, "/api/learn/courses/capture/scoreboards")
+	if strings.Contains(fmt.Sprint(theirs), "@") {
+		t.Fatalf("a learner reads an address: %v", theirs)
+	}
+	_, staffs := a.list(instructor, "/api/learn/courses/capture/scoreboards")
+	if !strings.Contains(fmt.Sprint(staffs), "email:bob@example.com") {
+		t.Fatalf("staff read no address: %v", staffs)
+	}
 	// Carol is on another Assignment of the same CTF: her own board, nobody from Red on it.
-	if _, bs := a.boards(carol, "capture"); fmt.Sprint(bs) != "[[]/30 carol@example.com:0*]" {
+	if _, bs := a.boards(carol, "capture"); fmt.Sprint(bs) != "[[]/30 carol:0*]" {
 		t.Fatalf("Carol's scoreboard: %v", bs)
 	}
 	// A new Assignment is a new event: what Bob did before it was made does not count on it.
 	a.assign(admin, map[string]any{"kind": "course", "slug": "capture", "personIds": []any{a.personID(admin, "bob@example.com")}})
-	if _, bs := a.boards(bob, "capture"); fmt.Sprint(bs) != "[[]/30 bob@example.com:0* [Red]/30 bob@example.com:30* alice@example.com:30 erin@example.com:0]" {
+	if _, bs := a.boards(bob, "capture"); fmt.Sprint(bs) != "[[]/30 bob:0* [Red]/30 bob:30* alice:30 erin:0]" {
 		t.Fatalf("Bob's scoreboards after a new Assignment: %v", bs)
 	}
 	// Staff see every Assignment's.

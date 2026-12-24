@@ -57,6 +57,7 @@ CREATE TABLE people (
     lms_id bigint REFERENCES lms, -- whose account this is, with the actor's account there
     lms_home text,
     lms_name text,
+    invited_by bigint REFERENCES people ON DELETE SET NULL, -- who first invited them, and may take that back
     UNIQUE (oidc_issuer, oidc_subject),
     UNIQUE (lms_id, lms_home, lms_name),
     CHECK ((oidc_issuer IS NULL) = (oidc_subject IS NULL)),
@@ -66,6 +67,7 @@ CREATE TABLE people (
         AND class_id IS NULL AND NOT is_admin AND NOT is_instructor AND NOT is_author))
 );
 CREATE INDEX people_class ON people (class_id);
+ALTER TABLE classes ADD COLUMN made_by bigint REFERENCES people ON DELETE SET NULL; -- who chooses its people, besides an Admin
 
 CREATE TABLE sessions (
     token_hash bytea PRIMARY KEY,

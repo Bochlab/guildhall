@@ -1,9 +1,8 @@
-import { AlertTriangle, Check, CircleAlert, CircleCheck, Copy, Eye, Info, RefreshCw, XCircle, type LucideIcon } from "lucide-react"
+import { AlertTriangle, Check, CircleAlert, CircleCheck, Copy, Info, RefreshCw, XCircle, type LucideIcon } from "lucide-react"
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cloneElement, lazy, Suspense, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { SetupStatus } from "@/api/types"
-import { minute } from "@/lib/format"
 import { dropUnsaved, unsavedTitles } from "@/lib/unsaved"
 
 const SignOut = lazy(() => import("@/shared/SignOut"))
@@ -106,15 +105,18 @@ export function Note({ tone, children, role, className = "", id }: { tone: "warn
 
 /**
  * A read that failed, named, with one Retry: the one pattern for every failed read (never an empty state). stale says
- * what still shows is as it was last read, so the page keeps it beside the failure.
+ * what still shows is as it was last read, so the page keeps it beside the failure. After a login ran out no Retry works,
+ * and the page says so once (LoginEnded).
  */
 export function ReadError({ what, error, onRetry, retrying, stale, className = "" }: {
   what: string; error: Error | null; onRetry: () => void; retrying?: boolean; stale?: boolean; className?: string
 }) {
+  const says = stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`
+  if (error instanceof ApiError && error.status === 401) return <Note tone="warn" className={className}>{says}</Note>
   return (
     <Note tone={stale ? "warn" : "bad"} role="alert" className={className}>
       <p>
-        {stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`}
+        {says}
         {error?.message && <span className="text-muted"> {error.message}</span>}
       </p>
       {/* type="button": a Retry inside a form only reads again, never submits it. */}
@@ -206,7 +208,8 @@ export const AVATARS = [
 /** The first eight: picked from a person's email until they choose, as they always were. */
 const DEFAULT_AVATARS = ["vampire", "werewolf", "brawler", "wizard", "knight", "robot", "ninja", "ghost"]
 
-/** The avatar file a person shows: their pick, else one picked from their email so it stays the same. */
+/** The avatar file a person shows: their pick, else one picked from their email so it stays the same.
+ * A Scoreboard has no address to pick by, so the server does the same there (catalog/scoreboard.go). */
 export function avatarOf(email: string, avatar?: string) {
   if (avatar) return avatar
   let h = 0
@@ -234,33 +237,6 @@ export const nameOf = (email: string) => email.split("@")[0]
 /** A person's role in words. An Author may be an Instructor too; an Admin may do both. */
 export const roleOf = (p: { isAdmin: boolean; isInstructor: boolean; isAuthor: boolean }) =>
   p.isAdmin ? "Admin" : [p.isInstructor && "Instructor", p.isAuthor && "Author"].filter(Boolean).join(" and ") || "Learner"
-
-type Version = { id: number; version: string | number; status: string; submittedAt: string; submittedBy: string }
-
-/** The versions of one Blueprint or Course, newest first, in its drawer: each opens there as it was recorded, so
- * the list itself shows the Blueprint or Course once. Nothing when there is only the one shown. */
-export function Versions({ versions, current, onOpen, detail }: { versions: Version[]; current: number; onOpen: (id: number) => void; detail?: (id: number) => string }) {
-  if (versions.length < 2) return null
-  return (
-    <section aria-labelledby="versions-title" className="mb-4 rounded-md border border-line bg-control px-3 py-2">
-      <h2 id="versions-title" className="section-title mb-1.5">Versions</h2>
-      <ul aria-label="Versions" className="grid gap-1">
-        {versions.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line pb-1 text-small last:border-0 last:pb-0">
-            <span className="w-16">v{v.version}</span>
-            <StatusBadge status={v.status} />
-            <span className="order-last min-w-0 basis-full text-small text-muted [overflow-wrap:anywhere]">
-              {minute(v.submittedAt)} · {v.submittedBy || "unknown"}{detail && ` · ${detail(v.id)}`}
-            </span>
-            {v.id === current
-              ? <span className="ml-auto px-2 text-small text-accent">Showing</span>
-              : <Button size="sm" variant="plain" className="ml-auto" onClick={() => onOpen(v.id)}><Eye aria-hidden /> Open<span className="sr-only"> v{v.version}</span></Button>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
 
 /** The warning every page shows while GUILDHALL_URL is plain http://. */
 export function PlainHTTPBanner() {

@@ -429,15 +429,16 @@ func (id *Identity) Person(ctx context.Context, token string) (Person, error) {
 }
 
 // Invite records a new person, a Trainee, and returns the token for their invite link.
-// Inviting someone again who has not set a password yet replaces their link.
-func (id *Identity) Invite(ctx context.Context, email string) (string, Person, error) {
+// Inviting someone again who has not set a password yet replaces their link; they stay the invite of whoever made the first.
+// It takes part in the transaction ctx carries (db.InTx).
+func (id *Identity) Invite(ctx context.Context, actor Person, email string) (string, Person, error) {
 	email, err := cleanEmail(email)
 	if err != nil {
 		return "", Person{}, err
 	}
 	token := rand.Text()
-	p, err := id.q.InvitePerson(ctx, db.InvitePersonParams{Email: email, InviteHash: id.hash(token),
-		InviteExpiresAt: db.At(time.Now().Add(InviteTTL))})
+	p, err := db.Or(ctx, id.pool).InvitePerson(ctx, db.InvitePersonParams{Email: email, InviteHash: id.hash(token),
+		InviteExpiresAt: db.At(time.Now().Add(InviteTTL)), InvitedBy: sql.NullInt64{Int64: actor.ID, Valid: true}})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", Person{}, ErrHasAccount
 	}

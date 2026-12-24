@@ -63,6 +63,7 @@ var allowlist = map[string]rule{
 	"login.oidc_refused":             {kind: "sso", outcome: audit.Denied},
 	"sessions.revoke_all":            {kind: "sessions"},
 	"person.invite":                  {key: "person", kind: "person"},
+	"person.take_back_invite":        {key: "person", kind: "person"},
 	"person.accept_invite":           {kind: "invite"},
 	"person.accept_invite_refused":   {kind: "invite", outcome: audit.Denied},
 	"person.reset_link":              {key: "person", kind: "person"},

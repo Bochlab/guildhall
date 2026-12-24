@@ -13,3 +13,7 @@ export function loginPath(here: string) {
   const back = returnTo(here)
   return back ? `/login?${new URLSearchParams({ next: back })}` : "/login"
 }
+
+export const LAUNCHED = "guildhall.launched"
+/** Whether another LMS opened Guildhall in this tab. */
+export const wasLaunched = () => sessionStorage.getItem(LAUNCHED) !== null
