@@ -24,6 +24,7 @@ func TestTheStackComesUp(t *testing.T) {
 	if os.Getenv("GUILDHALL_STACK") != "1" {
 		t.Skip("set GUILDHALL_STACK=1 to bring the Compose stack up")
 	}
+	built(t) // Compose needs the image even for down. A failed build has nothing to tear down.
 	// The fake listens on the loopback only; Docker's own bridge address is one the containers reach.
 	host, err := exec.Command("docker", "network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}").Output()
 	if err != nil {

@@ -226,7 +226,7 @@ stack)
   [ "$#" -eq 0 ] || { echo "stack takes no arguments" >&2; exit 2; }
   # Never inherit a live connection or select a caller's database or Compose project.
   unset "${!LUDUS_@}" "${!GUILDHALL_@}" "${!OIDC_@}" "${!COMPOSE_@}" DATABASE_URL POSTGRES_PASSWORD
-  GUILDHALL_STACK=1 suite go test -count=1 -v -run '^TestTheStackComesUp$' ./internal/live
+  GUILDHALL_STACK=1 suite go test -count=1 -timeout 20m -v -run '^TestTheStackComesUp$' ./internal/live
   ;;
 full)
   rc=0
