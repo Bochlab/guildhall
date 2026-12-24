@@ -125,10 +125,11 @@ func TestTurningTrackingOffEmptiesTheListAtOnceEvenDuringASweep(t *testing.T) {
 	a.track(admin, false)
 	<-paused
 	saved := make(chan resp)
+	waiting := a.waiting()
 	go func() {
 		saved <- a.setSettings(admin, map[string]any{"rangeLimit": 2, "maxDeploys": 3, "rangeLifetimeHours": 4, "trackOutsideRanges": false})
 	}()
-	a.waitsForWriter(saved) // the sweep
+	a.waitsForWriter(waiting, saved) // the sweep
 	close(resume)
 	if r := <-saved; r.status != 204 {
 		t.Fatalf("settings: %d %v", r.status, r.body)

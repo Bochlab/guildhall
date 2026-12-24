@@ -891,7 +891,7 @@ func TestAnLMSThatHangsHoldsUpNoOther(t *testing.T) {
 	for _, x := range class {
 		wait.Go(func() { a.do("POST", "/api/launched", x) })
 	}
-	eventually(t, "the class in line", func() bool { return a.ran("LMSSessionByFetch") == was+len(class) }) // the last query before it
+	eventually(t, "the class in line", func() bool { return a.ran("LMSSessionByFetch") >= was+len(class) }) // the last query before it
 	began := time.Now()
 	a.opened(l.launch("kim", 0))
 	if took := time.Since(began); took > 5*time.Second { // a call that hangs is given up after 10
@@ -1187,11 +1187,11 @@ func TestTheLineOfAnLMSHasAnEnd(t *testing.T) {
 	defer free()
 	l.setAnswer(func(http.ResponseWriter, *http.Request) bool { <-release; return false })
 	var wait sync.WaitGroup
-	var refused atomic.Int64
+	var answered atomic.Int64
 	for _, x := range all[:119] {
-		wait.Go(func() { a.do("POST", "/api/launched", x); refused.Add(1) })
+		wait.Go(func() { a.do("POST", "/api/launched", x); answered.Add(1) })
 	}
-	eventually(t, "the line is full", func() bool { return refused.Load() >= 119-4-100 }) // four talk to the LMS, a hundred wait
+	eventually(t, "the line is full", func() bool { return answered.Load() >= 119-4-100 }) // four talk to the LMS, a hundred wait
 	began := time.Now()
 	r := a.do("POST", "/api/launched", all[119])
 	if took := time.Since(began); r.status != 409 || took > 3*time.Second {

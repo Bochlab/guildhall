@@ -23,23 +23,6 @@ func (a *app) runner(limit int, timeout time.Duration, run func(context.Context,
 	return r
 }
 
-// looksOf returns a func that waits until r, not started yet, has looked for due jobs and started them, all after the call.
-func looksOf(r *jobs.Runner) (wait func()) {
-	looks := make(chan struct{})
-	r.Looked = func() {
-		select {
-		case looks <- struct{}{}:
-		default:
-		}
-	}
-	// The first look may have read the jobs before the call, and the third begins once the second started its jobs.
-	return func() {
-		for range 3 {
-			<-looks
-		}
-	}
-}
-
 func (a *app) ask(r *jobs.Runner, targets ...int64) {
 	a.t.Helper()
 	if err := a.pool.Write(a.t.Context(), func(q *db.Queries) error { return r.Add(a.t.Context(), q, "test", targets...) }); err != nil {
@@ -146,16 +129,23 @@ func TestAJobAskedForWhileItRunsRunsAgain(t *testing.T) {
 	a := newUnstartedApp(t)
 	started, goOn := make(chan struct{}, 8), make(chan struct{})
 	r := a.runner(4, time.Minute, func(context.Context, jobs.Job) error { started <- struct{}{}; <-goOn; return nil })
-	looks := looksOf(r)
+	release := sync.OnceFunc(func() { close(goOn) })
+	defer release()
+	var looks atomic.Int64
+	r.Looked = func() { looks.Add(1) }
 	r.Start(t.Context())
 	a.ask(r, 1)
+	eventually(t, "the first run starts", func() bool { return len(started) > 0 })
 	<-started
 	a.ask(r, 1)
-	looks()
+	// The first look may already have read the jobs. The third begins after the second has started its jobs.
+	was := looks.Load()
+	eventually(t, "the runner has checked for more work", func() bool { return looks.Load() >= was+3 })
 	if len(started) != 0 {
 		t.Fatal("one job ran twice at the same time")
 	}
-	close(goOn)
+	release()
+	eventually(t, "the second run starts", func() bool { return len(started) > 0 })
 	<-started
 	eventually(t, "nothing left to do", func() bool { return len(a.jobs("test")) == 0 })
 	if len(started) != 0 {

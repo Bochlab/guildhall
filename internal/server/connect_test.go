@@ -576,17 +576,18 @@ func (a *app) spared(admin string, next *fakeludus.Server, userID string) {
 	}
 }
 
-// waitsToMove waits until Guildhall says that it is moving to another server; the move's answer must not arrive first.
+// Guildhall sets the moving flag before it waits for the old claims. There is no hook for that wait, so keep the
+// old call open for a second and check both that the move has not answered and that other calls are refused.
 func (a *app) waitsToMove(admin string, answer <-chan resp) {
 	a.t.Helper()
-	eventually(a.t, "Guildhall moves, and refuses other calls", func() bool {
-		select {
-		case r := <-answer:
-			a.t.Fatalf("moved with a call to the old server under way: %d %v", r.status, r.body)
-		default:
-		}
-		return strings.Contains(fmt.Sprint(a.do("GET", "/api/status", nil, "Cookie", admin).body["ludusProblem"]), "moving to another Ludus server")
-	})
+	select {
+	case r := <-answer:
+		a.t.Fatalf("moved with a call to the old server under way: %d %v", r.status, r.body)
+	case <-time.After(time.Second):
+	}
+	if m := fmt.Sprint(a.do("GET", "/api/status", nil, "Cookie", admin).body["ludusProblem"]); !strings.Contains(m, "moving to another Ludus server") {
+		a.t.Fatalf("a call meanwhile: %q", m)
+	}
 }
 
 // Work under way while an Admin connects another server read its IDs before: Guildhall lets it end, and no call of it

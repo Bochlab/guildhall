@@ -33,7 +33,7 @@ test("a Range's owner is warned on every page an hour before it ends, extends it
   await expect(range.getByText(/^Time left: 1 ?h/)).toBeVisible()
   await expect(owner.getByRole("alert")).toHaveCount(0)
   await owner.goto("/")
-  await expect(owner.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(owner.getByRole("region", { name: "Your Ranges" }).getByText("Kali desktop", { exact: true })).toBeVisible()
   const warned = owner.getByRole("alert").filter({ hasText: "Kali desktop ends within the hour and Guildhall then destroys it." })
   await expect(warned).toHaveCount(0)
 
@@ -45,7 +45,7 @@ test("a Range's owner is warned on every page an hour before it ends, extends it
   await owner.goto("/courses")
   await expect(warned).toBeVisible()
   await page.goto("/")
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Your Ranges" }).getByText("No Ranges running")).toBeVisible()
   await expect(page.getByText("ends within the hour")).toHaveCount(0) // an Admin is not warned of someone else's
 
   await warned.getByRole("link", { name: "Open Ranges" }).click()

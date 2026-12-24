@@ -231,10 +231,11 @@ func TestABlueprintRetirementWaitsForACourseApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, id) }()
 	<-reached
 	retired := make(chan resp)
+	waiting := a.waiting()
 	go func() {
 		retired <- a.do("POST", fmt.Sprintf("/api/blueprints/%v/retire", kali[len(kali)-1]["id"]), nil, "Cookie", admin)
 	}()
-	a.waitsForWriter(retired)
+	a.waitsForWriter(waiting, retired)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve: %d %v", r.status, r.body)
@@ -259,10 +260,11 @@ func TestAnUndatedAssignmentWaitsForAnExamsApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, exam) }()
 	<-reached
 	assigned := make(chan resp)
+	waiting := a.waiting()
 	go func() {
 		assigned <- a.assign(admin, map[string]any{"kind": "course", "slug": "x", "personIds": []any{a.personID(admin, "trainee@example.com")}})
 	}()
-	a.waitsForWriter(assigned)
+	a.waitsForWriter(waiting, assigned)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve the Exam: %d %v", r.status, r.body)
@@ -350,8 +352,9 @@ func TestVisibilityWaitsForAnExamsApproval(t *testing.T) {
 	go func() { done <- a.approveCourse(admin, exam) }()
 	<-reached
 	public := make(chan resp)
+	waiting := a.waiting()
 	go func() { public <- a.setVisibility(admin, exam, true) }()
-	a.waitsForWriter(public)
+	a.waitsForWriter(waiting, public)
 	release()
 	if r := <-done; r.status != 200 {
 		t.Fatalf("approve the Exam: %d %v", r.status, r.body)
