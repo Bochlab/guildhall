@@ -14,6 +14,14 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 `node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `npm --prefix web run site` builds it and checks it.
 
+## How CI splits the work
+
+Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows.
+
+Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. The estimate uses file length and the number of page checks. Compare the test times in the CI logs before changing it. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
+
+The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
+
 ## Traps in the tests
 
 - **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.

@@ -1,0 +1,16 @@
+name: Set up Go and cache only module downloads
+description: Set up Go and cache only module downloads
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+    - shell: bash
+      id: modules
+      run: echo "path=$(go env GOMODCACHE)/cache/download" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.modules.outputs.path }}
+        key: modules-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
