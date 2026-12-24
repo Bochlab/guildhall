@@ -79,7 +79,7 @@ export function DesignFrame({ x, at, children }: { x: Design; at: Path; children
         <section className="panel min-w-0 [&_h3]:mt-0" aria-label="Map"><NetworkMap vms={x.map.vms} network={x.map.network} wide /></section>
         {wide && (
           <Panel id="yaml-title" title="Range config">
-            <CodeArea id="config-text" label={y.file} value={y.text!} set={x.w.linked ? undefined : (v) => x.w.set(y.file, v)} show={{ spot: at.join("/"), line: at.length && y.data ? lineAt(y.text!, at) : 1 }} className="h-[44dvh]" />
+            <CodeArea yaml id="config-text" label={y.file} value={y.text!} set={x.w.linked ? undefined : (v) => x.w.set(y.file, v)} show={{ spot: at.join("/"), line: at.length && y.data ? lineAt(y.text!, at) : 1 }} className="h-[44dvh]" />
           </Panel>
         )}
       </div>

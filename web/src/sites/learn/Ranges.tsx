@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, LaunchRequest, Me, Range, Status } from "@/api/types"
-import { Button, EmptyState, Note, PageHeader, RankFilter, RankGem } from "@/components/ui"
+import { Button, EmptyState, Note, PageHeader, RankFilter, RankGem, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { filterByRank, RANKS } from "@/lib/blueprintFilter"
 import { mayEnter } from "@/lib/sites"
@@ -28,10 +28,10 @@ export function Ranges() {
   return (
     <>
       <PageHeader title="Ranges" line={usage?.rangeLimit ? `You hold ${usage.rangesUsed} of the ${usage.rangeLimit} Ranges you may have at once.` : "The Ranges you hold, how to reach them, and what you can launch."} />
-      {list.isError && <Note tone="bad" role="alert" className="mb-4">{list.error.message}</Note>}
-      {list.isSuccess && (mine.length > 0
-        ? <RangeList list={mine} label="Your Ranges" at={at} onPick={(r) => setParams({ range: String(r.id) })} />
-        : <><LudusAway status={status} /><EmptyState small title="No Ranges running">Pick one below to launch it, or open a Range Unit of a Course.</EmptyState></>)}
+      <ReadState query={list} what="Ranges" stale={mine.length > 0} />
+      {mine.length > 0
+        ? <RangeList stale={list.isError && <ReadState query={list} what="Ranges" />} list={mine} label="Your Ranges" at={at} onPick={(r) => setParams({ range: String(r.id) })} />
+        : list.isSuccess && <><LudusAway status={status} /><EmptyState small title="No Ranges running">Pick one below to launch it, or open a Range Unit of a Course.</EmptyState></>}
       <Outside />
       <LaunchList staff={mayEnter(me, "teach")} usage={usage} />
     </>
@@ -57,7 +57,7 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
   return (
     <section id="launch" ref={at} aria-labelledby="launch-list-title" className="mt-8 scroll-mt-16">
       <h2 id="launch-list-title" className="section-title mb-3">Launch a Range</h2>
-      {list.isError && <Note tone="bad" role="alert" className="mb-4">{list.error.message}</Note>}
+      <ReadState query={list} what="Range designs" stale={all.length > 0} />
       {slug && list.isSuccess && !open && <Note tone="warn" role="alert" className="mb-4">You cannot launch {slug}: it is not published, or not for you.</Note>}
       {list.isSuccess && all.length === 0 ? (
         <EmptyState art="/art/empty-ranges.png" title="Nothing to launch yet"
@@ -66,12 +66,12 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
             ? "Only what is published shows up here. An Author makes a Range design in the Forge, and someone else approves its release with a Rank."
             : "Nothing is published yet. Ask an Instructor or an Admin."}
         </EmptyState>
-      ) : (
+      ) : all.length > 0 && (
         <>
           <FilterLine what="what you can launch" total={all.length} shown={shown.length} value={search} onChange={setSearch}>
             <RankFilter ranks={RANKS} counts={counts} total={all.length} value={rank} onChange={setRank} />
           </FilterLine>
-          {list.isSuccess && shown.length === 0 && (
+          {shown.length === 0 && (
             <EmptyState small title="Nothing matches this filter"
               action={<Button variant="normal" size="sm" onClick={() => { setRank("all"); setSearch("") }}>Clear filters</Button>} />
           )}
@@ -85,14 +85,17 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
       {open && (
         <Window side title={<span className="flex items-center gap-2"><RankGem rank={open.rank} decorative />{open.name}</span>} line="Its network, what it uses, and your Workstation."
           before={<BlueprintArt b={open} className="-mx-4.5 -mt-4.5 mb-3.5" />} onClose={() => show()}>
-          <div className="mt-3"><LaunchDrawer key={open.id} b={open} usage={usage} /></div>
+          <div className="mt-3">
+            <ReadState query={list} what="Range designs" />
+            <LaunchDrawer key={open.id} b={open} usage={usage} stale={list.isError} />
+          </div>
         </Window>
       )}
     </section>
   )
 }
 
-function LaunchDrawer({ b, usage }: { b: Blueprint; usage?: Status["usage"] }) {
+function LaunchDrawer({ b, usage, stale }: { b: Blueprint; usage?: Status["usage"]; stale: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const launch = useMutation({
@@ -104,5 +107,5 @@ function LaunchDrawer({ b, usage }: { b: Blueprint; usage?: Status["usage"] }) {
       window.scrollTo(0, 0)
     },
   })
-  return <LaunchPreview b={b} usage={usage} blocked={b.blocked} choose drawer launch={(w, done) => launch.mutate(w, { onSettled: done })} busy={launch.isPending} error={launch.error} />
+  return <LaunchPreview b={b} usage={usage} stale={stale} blocked={stale ? "Read the Range designs again before launching." : b.blocked} choose drawer launch={(w, done) => launch.mutate(w, { onSettled: done })} busy={launch.isPending} error={launch.error} />
 }

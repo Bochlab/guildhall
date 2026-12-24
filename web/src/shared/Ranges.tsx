@@ -1,7 +1,8 @@
+import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { Me, OutsideRange, Range, Status } from "@/api/types"
-import { Note, RankGem } from "@/components/ui"
+import { Note, RankGem, ReadState } from "@/components/ui"
 import { Detail } from "./Range"
 import { useLive } from "./live"
 import { Countdown, QueuePlace, RangeFor, StateBadge, useRankOf } from "./RangeState"
@@ -18,8 +19,8 @@ export function LudusAway({ status }: { status?: Status }) {
 }
 
 /** Ranges to pick from, then the picked one with every way into it. A list of one is only that one. everyone: with whose each is. */
-export function RangeList({ list, label, at, onPick, everyone }: {
-  list: Range[]; label: string; at: string | null; onPick: (r: Range) => void; everyone?: boolean
+export function RangeList({ list, label, at, onPick, everyone, stale }: {
+  list: Range[]; label: string; at: string | null; onPick: (r: Range) => void; everyone?: boolean; stale?: ReactNode
 }) {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data
@@ -31,7 +32,7 @@ export function RangeList({ list, label, at, onPick, everyone }: {
       {list.length > 1 && <ul className="rows mb-5" aria-label={label}>
         {list.map((r) => (
           <li key={r.id}>
-            <button type="button" className="way" aria-pressed={picked?.id === r.id} onClick={() => onPick(r)}>
+            <button type="button" disabled={!!stale} className="way" aria-pressed={picked?.id === r.id} onClick={() => onPick(r)}>
               <RankGem rank={rankOf(r)} small decorative />
               <span className="min-w-[min(100%,12rem)] flex-1">
                 <b className="block">{r.blueprint}</b>
@@ -47,7 +48,7 @@ export function RangeList({ list, label, at, onPick, everyone }: {
           </li>
         ))}
       </ul>}
-      {picked && <Detail key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={!!status?.usage.rangeExtension && !picked.extended} />}
+      {picked && <Detail stale={stale} key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={!!status?.usage.rangeExtension && !picked.extended} />}
     </>
   )
 }
@@ -59,12 +60,13 @@ export function Outside({ all }: { all?: boolean }) {
   const tracked = !!useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage.outsideTracked
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
   const list = ((tracked && outside.data) || []).filter((r) => all || r.owner === me?.email)
-  if (tracked && outside.isError) return <Note tone="bad" role="alert" className="mt-2">{outside.error.message}</Note>
-  if (list.length === 0) return null
+  const feedback = tracked && <ReadState query={outside} what="Ranges made outside Guildhall" stale={list.length > 0} />
+  if (list.length === 0) return feedback
   return (
     <section className="mt-6" aria-labelledby="outside-title">
       <h2 id="outside-title" className="section-title mb-1.5">Made outside Guildhall</h2>
       <p className="mb-3 text-small text-muted">Ranges made directly in Ludus, shown read-only: manage them in Ludus. They count in the server's RAM, not toward your Range Limit.</p>
+      {feedback}
       <ul className="rows" aria-label="Ranges made outside Guildhall">
         {list.map((r) => (
           <li key={r.rangeId} className="way">

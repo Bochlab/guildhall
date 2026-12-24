@@ -21,6 +21,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/hosting"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 // HandoffTTL is how long a launch's handoff may be redeemed: long enough for a browser to open a window.
@@ -115,6 +116,9 @@ func (c *Catalog) delivered(ctx context.Context, row db.DeliveryRow, find db.Del
 // holds says why a delivery's login or access no longer holds; empty while they do.
 func (c *Catalog) holds(ctx context.Context, row db.DeliveryRow, who func(context.Context, []byte) (Viewer, error)) (launchTarget, string, error) {
 	v, err := who(ctx, row.Login)
+	if err != nil && !errors.Is(err, identity.ErrNoSession) {
+		return launchTarget{}, "", err
+	}
 	if err != nil || v.ID != row.PersonID {
 		return launchTarget{}, "login over", nil
 	}

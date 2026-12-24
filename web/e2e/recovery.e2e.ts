@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page, type Route } from "@playwright/test"
+import { checkAll } from "./check"
 import { app, test } from "./server"
 import { admin, approveAlone, inReview, publish, openPerson } from "./staff"
 
@@ -292,6 +293,151 @@ test("the publisher's holding window wears the theme, not a bare page", async ()
   await w.close()
 })
 
+test("failed lists and settings offer a Retry before showing empty states or dependent actions", async () => {
+  test.setTimeout(180_000)
+  for (const [path, api, what, loaded] of [
+    ["/admin/people", "people", "people", "ana@example.com"],
+    ["/admin/people", "classes", "Classes", "ana@example.com"],
+    ["/admin/settings", "settings", "settings", "Range Limit"],
+    ["/admin/settings/forge", "settings", "settings", "A second person approves every release"],
+    ["/admin/ludus/ranges", "ranges", "Ranges", "Nobody has a Range"],
+    ["/ranges", "ranges", "Ranges", "No Ranges running"],
+    ["/ranges", "designs", "Range designs", "Nothing to launch yet"],
+  ]) {
+    const route = "**/api/" + api
+    await boss.route(route, (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+    await boss.goto(path)
+    const retry = boss.getByRole("button", { name: "Retry The " + what, exact: true })
+    await expect(retry).toBeVisible()
+    const content = boss.getByText(loaded, { exact: true }).first()
+    if (api === "classes") await expect(content).toBeVisible()
+    else await expect(content).toHaveCount(0)
+    await checkAll(boss, path + " failed " + api)
+    await shots(boss, "retry" + path.replaceAll("/", "-") + "-" + api)
+    await boss.unroute(route)
+    await retry.press("Enter")
+    await expect(retry).toHaveCount(0)
+    await expect(content).toBeVisible()
+  }
+})
+
+test("a failed refresh keeps the person open and locks changes until Retry", async () => {
+  const win = await openPerson(boss, "ana@example.com")
+  await win.getByRole("button", { name: /^Link existing/ }).click()
+  const input = win.getByLabel("Ludus user ID")
+  await input.fill("Example")
+  await boss.route("**/api/people", (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+  await boss.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(win.getByRole("alert")).toContainText("could not be read again")
+  await expect(input).toBeDisabled()
+  await expect(win.getByLabel("Role of ana@example.com")).toBeDisabled()
+  await shots(boss, "person-stale")
+  await boss.unroute("**/api/people")
+  await win.getByRole("button", { name: /^Retry/ }).click()
+  await expect(input).toBeEnabled()
+  await expect(input).toHaveValue("Example")
+  await boss.keyboard.press("Escape")
+})
+
+test("a failed refresh keeps Range details and the confirmation open without allowing changes", async () => {
+  const p = await boss.context().newPage()
+  const range = { id: 71, number: 71, blueprint: "Practice", owner: admin.email, blueprintVersion: "1", state: "deployed", course: slug, unit: "intro" }
+  const outside = { rangeId: "Example", number: 72, owner: admin.email, state: "deployed" }
+  let fail = false
+  const unavailable = { status: 500, json: { error: "unavailable" } }
+  await p.route("**/api/status", async (r) => {
+    const s = await (await r.fetch()).json()
+    s.usage.outsideTracked = true
+    await r.fulfill({ json: s })
+  })
+  await p.route("**/api/ranges", (r) => r.fulfill(fail ? unavailable : { json: [range] }))
+  await p.route("**/api/outside-ranges", (r) => r.fulfill(fail ? unavailable : { json: [outside] }))
+  await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], interVlanDefault: "deny" } } }))
+  await p.route("**/api/ranges/71/log", (r) => r.fulfill({ contentType: "text/event-stream", body: 'data: {"text":"Ready"}\n\nevent: end\ndata: {}\n\n' }))
+  for (const [path, action] of [["/ranges", "Reset"], ["/admin/ludus/ranges", "Destroy"]]) {
+    await p.goto(path)
+    const log = p.getByRole("region", { name: "Deploy log" })
+    await expect(log).toHaveText("Ready")
+    await expect(p.getByText("Example", { exact: true })).toBeVisible()
+    await p.getByRole("button", { name: action, exact: true }).click()
+    const win = p.getByRole("dialog")
+    const confirm = win.getByRole("button", { name: action, exact: true })
+    await expect(confirm).toBeEnabled()
+    fail = true
+    await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+    await expect(win.getByRole("alert")).toContainText("could not be read again")
+    await expect(confirm).toBeDisabled()
+    await expect(win.getByRole("button", { name: "Cancel" })).toBeEnabled()
+    await shots(p, "confirm-stale-" + action)
+    await win.getByRole("button", { name: "Cancel" }).click()
+    await expect(log).toHaveText("Ready")
+    const destroy = p.getByRole("button", { name: "Destroy", exact: true })
+    const reset = p.getByRole("button", { name: "Reset", exact: true })
+    await expect(destroy).toBeDisabled()
+    await expect(reset).toBeDisabled()
+    await expect(p.getByRole("button", { name: "Power on" })).toBeDisabled()
+    await expect(destroy).toHaveCSS("color", await reset.evaluate((el) => getComputedStyle(el).color))
+    await expect(p.getByRole("button", { name: "WireGuard config" })).toBeDisabled()
+    await expect(p.getByText("Example", { exact: true })).toBeVisible()
+    const retry = p.getByRole("button", { name: "Retry The Ranges", exact: true })
+    const again = p.getByRole("button", { name: /Retry The Ranges made outside/ })
+    await expect(again).toBeVisible()
+    await shots(p, "range-stale-" + action)
+    // Live reads also retry on their own.
+    fail = false
+    await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+    await expect(retry).toHaveCount(0)
+    await expect(again).toHaveCount(0)
+    await expect(p.getByRole("button", { name: action, exact: true })).toBeEnabled()
+  }
+  await p.close()
+})
+
+test("a failed refresh keeps the selected Workstation and locks Launch until Retry", async () => {
+  const p = await boss.context().newPage()
+  const b = { id: 71, slug: "sample", name: "Sample", tags: [], version: "1", vms: [], cpus: 2, ramGB: 4,
+    network: { rules: [], interVlanDefault: "deny" }, workstation: { default: "one", allowed: ["one", "two"] } }
+  let fail = false
+  await p.route("**/api/designs", (r) => r.fulfill(fail ? { status: 500, json: { error: "unavailable" } } : { json: [b] }))
+  await p.goto("/ranges?launch=sample")
+  const win = p.getByRole("dialog")
+  const choice = win.getByRole("group", { name: "Workstation" }).getByRole("button").last()
+  await choice.click()
+  const launch = win.getByRole("button", { name: "Launch Range" })
+  await expect(launch).toBeEnabled()
+  fail = true
+  await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(launch).toBeDisabled()
+  await expect(choice).toHaveAttribute("aria-pressed", "true")
+  await shots(p, "launch-stale")
+  fail = false
+  await win.getByRole("button", { name: /^Retry/ }).click()
+  await expect(launch).toBeEnabled()
+  await expect(choice).toHaveAttribute("aria-pressed", "true")
+  await p.close()
+})
+
+test("a failed refresh keeps unsaved settings and locks Save until Retry", async () => {
+  const p = await boss.context().newPage()
+  await p.goto("/admin/settings")
+  const toggle = p.getByRole("switch", { name: "Range Limit", exact: true })
+  await toggle.setChecked(true)
+  const limit = p.getByLabel("Range Limit in per person")
+  await limit.fill("7")
+  const save = p.getByRole("button", { name: "Save", exact: true })
+  await expect(save).toBeEnabled()
+  await p.route("**/api/settings", (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+  await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(save).toBeDisabled()
+  await expect(limit).toHaveValue("7")
+  await shots(p, "settings-stale")
+  await p.unroute("**/api/settings")
+  await p.getByRole("button", { name: "Retry The settings" }).click()
+  await expect(limit).toHaveValue("7")
+  await expect(save).toBeEnabled()
+  await p.close()
+})
+
 test("Retry in the New Assignment window reads again and never assigns", async () => {
   await boss.goto("/teach/assignments")
   await expect(boss.getByRole("heading", { level: 1, name: "Assignments" })).toBeVisible()
@@ -481,6 +627,12 @@ test("Mark as read hands focus on: to Next, to the Course result once it arrives
   })
   await ana.goto(`/courses/${read}`)
   await ana.getByRole("link", { name: "Open Page one", exact: true }).click()
+  const outline = ana.getByRole("navigation", { name: "Course", exact: true })
+  await outline.getByText("Outline", { exact: true }).press("Enter")
+  await expect(outline.locator("li[aria-current]")).toContainText("Page one")
+  await expect(outline.getByRole("link", { name: "Page three", exact: true })).toBeVisible()
+  await shots(ana, "phone-outline")
+  await outline.getByText("Outline", { exact: true }).press("Space")
   await ana.getByRole("button", { name: "Mark as read" }).click()
   await expect(ana.getByRole("button", { name: "Close and go back" })).toBeFocused()
   // Focus can move while the Course refresh is still inside route.fetch(). Let it finish before navigating.

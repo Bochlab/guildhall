@@ -1,5 +1,5 @@
 import { Check } from "lucide-react"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { Link } from "react-router"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { OutlineLines } from "./Outline"
@@ -24,7 +24,19 @@ export function ActivityNav({ around: a, lock = false, ahead = false }: { around
       <span className="flex-1" />
       {way("Previous", a.units[at - 1])}
       {!ahead && way("Next", a.units[at + 1])}
+      {a.units.length > 1 && <PhoneOutline key={a.here} around={a} lock={lock} />}
     </nav>
+  )
+}
+
+/** Keep a long outline out of the page until someone opens it on a narrow screen. */
+function PhoneOutline({ around, lock }: { around: Around; lock: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="basis-full lg:hidden" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="w-fit cursor-pointer py-1.5 font-semibold text-accent">Outline</summary>
+      {open && <UnitList around={around} lock={lock} />}
+    </details>
   )
 }
 
@@ -34,13 +46,19 @@ export function ActivityOutline({ around: a, lock = false }: { around: Around; l
   return (
     <nav aria-label="Outline" className="panel hidden lg:block">
       <h2 className="section-title mb-1.5">Outline</h2>
-      <div className="max-h-[45vh] overflow-y-auto">
-        <OutlineLines label="Outline" lines={a.units.map((u) => ({
-          key: u.key, kind: u.kind, title: u.title, to: lock ? undefined : u.to, here: u.key === a.here,
-          state: u.done && <span className="text-green"><Check className="size-4" aria-hidden /><span className="sr-only">Done</span></span>,
-        }))} />
-      </div>
+      <UnitList around={a} lock={lock} />
     </nav>
+  )
+}
+
+function UnitList({ around: a, lock }: { around: Around; lock: boolean }) {
+  return (
+    <div className="max-h-[45dvh] overflow-y-auto text-ink">
+      <OutlineLines label="Outline" lines={a.units.map((u) => ({
+        key: u.key, kind: u.kind, title: u.title, to: lock ? undefined : u.to, here: u.key === a.here,
+        state: u.done && <span className="text-green"><Check className="size-4" aria-hidden /><span className="sr-only">Done</span></span>,
+      }))} />
+    </div>
   )
 }
 

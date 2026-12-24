@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedSeed, destroy, nav, onAdminPage, page, person, post, shots, upload, openPerson } from "./staff"
+import { approvedCourse, approvedSeed, destroy, editContent, nav, onAdminPage, page, person, post, shots, upload, openPerson } from "./staff"
 
 // Staff assign a Course and follow it, an Admin takes it, and a draft is previewed.
 
@@ -60,13 +60,15 @@ test("group people in a Class and assign a Course to it", async () => {
   const classes = page.getByRole("region", { name: "Classes" })
   await expect(classes.getByText("SOC 2026-Q4")).toBeVisible()
 
-  // A person joins from their row, and the Class lists them.
+  // A person joins from their row, and the list counts them. The roster belongs on the Class page.
   await openPerson(page, "admin@example.com")
   await page.getByLabel("Class of admin@example.com").selectOption({ label: "SOC 2026-Q4" })
   await expect(page.getByLabel("Class of admin@example.com")).toHaveValue(/\d+/)
   await checkAll(page, "a person with a Class")
   await page.goto("/teach/classes")
-  await expect(classes.getByText(/1 member/)).toBeVisible()
+  await expect(classes.getByText("1 member", { exact: true })).toBeVisible()
+  await checkAll(page, "Classes with a member")
+  await shots(page, "classes-summary")
   // An Admin also changes who is in a class on its own page.
   await classes.getByRole("link", { name: /^SOC 2026-Q4/ }).click()
   const members = page.getByRole("list", { name: "People in SOC 2026-Q4" })
@@ -385,4 +387,28 @@ test("Remove says whose Assignment goes when a Course has two", async () => {
   await shots(page, "assignment-remove")
   await ask.getByRole("button", { name: "Remove" }).click()
   await expect(page.getByRole("region", { name: "Assignments" }).getByText("Night shift")).toBeVisible()
+})
+
+test("a phone opens the Arena outline and moves to another challenge", async () => {
+  editContent("courses/first-flag/course.yml", (s) => s + `
+  - key: second
+    title: Second challenge
+    blueprint: kali-desktop
+    instructions: flag.md
+    checks:
+      - {key: second, kind: flag, description: The second flag, points: 10, answer: two}
+`)
+  const courseId = await approvedCourse("first-flag")
+  await post(`/api/courses/${courseId}/visibility`, { public: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/arena/first-flag/flag")
+  const nav = page.getByRole("navigation", { name: "Course", exact: true })
+  await nav.getByText("Outline", { exact: true }).click()
+  const next = nav.getByRole("link", { name: "Second challenge", exact: true })
+  await expect(next).toBeVisible()
+  await checkAll(page, "open Arena outline")
+  await shots(page, "arena-outline")
+  await next.click()
+  await expect(page.getByRole("heading", { level: 1, name: "Second challenge" })).toBeVisible()
+  await expect(nav.getByRole("list", { name: "Outline" })).toHaveCount(0)
 })

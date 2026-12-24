@@ -3,7 +3,7 @@ import { Save } from "lucide-react"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { api } from "@/api/client"
 import type { OutsideRange, Range, Settings as Limits, Status } from "@/api/types"
-import { Button, Input, Note, PageHeader } from "@/components/ui"
+import { Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { useLive } from "@/shared/live"
 
@@ -36,15 +36,15 @@ export function LaunchLimits() {
   return (
     <>
       <PageHeader title="Settings" line={LINE} />
-      {settings.isError && <Note tone="bad" role="alert" className="mb-4">{settings.error.message}</Note>}
+      <ReadState query={settings} what="settings" />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.4fr)]">
         {s && (
-          <LimitsForm key={JSON.stringify(limitsOf(s))} saved={limitsOf(s)} onSave={(v) => save.mutate(v)} busy={save.isPending}>
+          <LimitsForm key={JSON.stringify(limitsOf(s))} saved={limitsOf(s)} onSave={(v) => save.mutate(v)} busy={save.isPending} locked={settings.isError}>
             {save.isError && <Note tone="bad" role="alert">{save.error.message}</Note>}
             {save.isSuccess && <p role="status" className="text-small text-green">Saved.</p>}
           </LimitsForm>
         )}
-        <RightNow limits={s} />
+        {s && <RightNow limits={s} />}
       </div>
     </>
   )
@@ -56,8 +56,8 @@ export function Publishing() {
   return (
     <>
       <PageHeader title="Settings" line={LINE} />
-      {settings.isError && <Note tone="bad" role="alert" className="mb-4">{settings.error.message}</Note>}
-      {settings.data && <SecondPerson s={settings.data} />}
+      <ReadState query={settings} what="settings" />
+      {settings.data && <SecondPerson s={settings.data} locked={settings.isError} />}
     </>
   )
 }
@@ -66,13 +66,13 @@ export function Publishing() {
 const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined })
 
 /** Whether someone who did not make a release approves it. It applies at once, on its own. */
-function SecondPerson({ s }: { s: Limits }) {
+function SecondPerson({ s, locked }: { s: Limits; locked: boolean }) {
   const qc = useQueryClient()
   const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
   return (
     <section className="panel max-w-3xl" aria-labelledby="publishing-title">
       <h2 id="publishing-title" className="section-title mb-2">Publishing</h2>
-      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make, or signs off an Exam they sat. New code for the Ludus host always needs an Admin." on={!!s.secondPerson} disabled={set.isPending} set={set.mutate} /></ul>
+      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make, or signs off an Exam they sat. New code for the Ludus host always needs an Admin." on={!!s.secondPerson} disabled={locked || set.isPending} set={set.mutate} /></ul>
       {set.isError && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
     </section>
   )
@@ -92,13 +92,13 @@ function Setting({ id, label, hint, on, disabled, set, children }: { id: string;
   )
 }
 
-function LimitsForm({ saved, onSave, busy, children }: { saved: Limits; onSave: (s: Limits) => void; busy: boolean; children: ReactNode }) {
+function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean; saved: Limits; onSave: (s: Limits) => void; busy: boolean; children: ReactNode }) {
   const [v, setV] = useState(saved)
   const set = (patch: Partial<Limits>) => setV({ ...v, ...patch })
   const dirty = JSON.stringify(v) !== JSON.stringify(saved)
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    onSave(v)
+    if (!locked) onSave(v)
   }
   const field = (f: Field) => (
     <Setting key={f.key} id={f.on} label={f.label} hint={f.hint} on={!!v[f.on]} set={(on) => set({ [f.on]: on })}>
@@ -121,7 +121,7 @@ function LimitsForm({ saved, onSave, busy, children }: { saved: Limits; onSave: 
         ? "Of the Ranges made outside Guildhall it counts those with exactly one direct holder that it manages, and those nobody has access to, by the whole GB Ludus lists. Keep RAM free for the rest."
         : "Ranges made outside Guildhall are not counted: keep their RAM free below the Server Budget."}</Note>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || !dirty}><Save aria-hidden /> {busy ? "Saving..." : "Save"}</Button>
+        <Button type="submit" disabled={busy || locked || !dirty}><Save aria-hidden /> {busy ? "Saving..." : "Save"}</Button>
         {dirty && <Button type="button" variant="plain" onClick={() => setV(saved)}>Discard changes</Button>}
         {!dirty && <span className="text-small text-muted">No unsaved changes.</span>}
         {children}
@@ -131,17 +131,22 @@ function LimitsForm({ saved, onSave, busy, children }: { saved: Limits; onSave: 
 }
 
 /** What the limits look like on the server now. */
-function RightNow({ limits }: { limits?: Limits }) {
-  const usage = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage
-  const ranges = useLive<Range[]>(["ranges"], "/api/ranges").data ?? []
-  const tracked = !!limits?.trackOutsideRanges
+function RightNow({ limits }: { limits: Limits }) {
+  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") })
+  const usage = status.data?.usage
+  const list = useLive<Range[]>(["ranges"], "/api/ranges")
+  const tracked = !!limits.trackOutsideRanges
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
+  const ranges = list.data ?? []
   const count = (...s: string[]) => ranges.filter((r) => s.includes(r.state)).length
   const ends = ranges.map((r) => r.endsAt).filter((e): e is string => !!e).sort()[0]
   const pct = usage?.serverBudgetGB ? Math.min(100, (100 * usage.ramUsedGB) / usage.serverBudgetGB) : 0
   return (
     <section className="panel" aria-labelledby="now-title">
       <h2 id="now-title" className="section-title mb-3">Right now</h2>
+      <ReadState query={status} what="server status" />
+      <ReadState query={list} what="Ranges" />
+      {tracked && <ReadState query={outside} what="Ranges made outside Guildhall" />}
       {usage && (
         <>
           <div className="flex justify-between text-small">
@@ -156,15 +161,15 @@ function RightNow({ limits }: { limits?: Limits }) {
           )}
         </>
       )}
-      <dl className="mt-2 grid grid-cols-[1fr_auto] text-small [&>dd]:border-b [&>dd]:border-line [&>dd]:py-1.5 [&>dd]:text-right [&>dt]:border-b [&>dt]:border-line [&>dt]:py-1.5 [&>dt]:text-muted">
+      {list.data && <dl className="mt-2 grid grid-cols-[1fr_auto] text-small [&>dd]:border-b [&>dd]:border-line [&>dd]:py-1.5 [&>dd]:text-right [&>dt]:border-b [&>dt]:border-line [&>dt]:py-1.5 [&>dt]:text-muted">
         <dt>Ranges in Guildhall</dt><dd>{ranges.length}</dd>
-        <dt>Deploying</dt><dd>{count("launching", "deploying")}{limits?.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
+        <dt>Deploying</dt><dd>{count("launching", "deploying")}{limits.maxDeploysOn ? ` of ${limits.maxDeploys}` : ""}</dd>
         <dt>In the Launch Queue</dt><dd>{count("queued")}</dd>
         <dt>Failed</dt><dd className={count("failed") ? "text-danger" : ""}>{count("failed")}</dd>
         <dt>Made outside Guildhall</dt>
-        <dd className={tracked && outside.isError ? "text-danger" : ""}>{!tracked ? "not tracked" : outside.isError ? "cannot read" : (outside.data?.length ?? "-")}</dd>
+        <dd>{tracked ? outside.data?.length ?? "-" : "not tracked"}</dd>
         <dt>Next to end</dt><dd>{ends ? timeLeft(new Date(ends).getTime() - Date.now()) : "-"}</dd>
-      </dl>
+      </dl>}
       {usage?.serverBudgetGB ? <p className="mt-2.5 text-small text-muted">A launch that would go past the budget waits in the Launch Queue and starts by itself when room frees up.</p> : null}
     </section>
   )

@@ -117,7 +117,7 @@ function ClassTable({ classes, me, none, onMake }: { classes: Class[]; me: Me; n
                   <span className="flex -space-x-1.5" aria-hidden>
                     {c.members.slice(0, AVATARS_SHOWN).map((m) => <Avatar key={m.id} email={m.email} avatar={m.avatar} size={24} />)}
                   </span>
-                  <span>{n} {n === 1 ? "member" : "members"}: {c.members.map((m) => nameOf(m.email)).join(", ")}</span>
+                  <span>{n} {n === 1 ? "member" : "members"}</span>
                 </span>
               )}
             </Cell>
