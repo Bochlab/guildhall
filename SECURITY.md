@@ -12,6 +12,20 @@ You get an answer within a week. For confirmed problems we coordinate the fix an
 
 Guildhall has no release yet. Report problems on `main` with the commit from `git rev-parse HEAD`. After the first release, only the newest release gets fixes.
 
+## Check what you downloaded
+
+`checksums.txt` of a release finds a file that was damaged or mixed up on its way. It does not say who made it, as whoever could replace a file could replace the list. For that, each file and the image carry a signed statement that this repository's release workflow made them, and from which commit. Check it with the [GitHub CLI](https://cli.github.com), signed in to any account:
+
+```sh
+by=https://github.com/Bochlab/guildhall/.github/workflows/release.yml@refs/tags/v0.1.0
+gh attestation verify guildhall_linux_amd64.tar.gz --repo Bochlab/guildhall --cert-identity $by
+gh attestation verify oci://ghcr.io/bochlab/guildhall:v0.1.0 --repo Bochlab/guildhall --cert-identity $by
+```
+
+It fails for a file that another workflow or version made. `docker pull` prints the digest of the image it got, which must be the one named there.
+
+The licences of what is in a release are in `THIRD_PARTY_NOTICES.txt` of the archive, under `/usr/share/doc/guildhall` in the image, and at `/licenses.txt` of a running Guildhall.
+
 ## What counts
 
 Guildhall holds an admin key of a Ludus server, runs other people's course packages and grades exams. These matter most:

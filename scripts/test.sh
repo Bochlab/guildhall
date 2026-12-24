@@ -6,6 +6,8 @@
 #   go-postgres [arguments]      same, on Postgres in memory; --shard runs only the server, which uses it
 #   e2e [playwright arguments]   browser flows; use GUILDHALL_E2E_SHARD=2/4 for the CI split
 #   stack                        build and check this checkout in an isolated Compose project with fake Ludus
+#   package                      make the files of a release and its image for both processors, and check them; install, update and
+#                                restore them in guests with systemd (Podman, without root, which keeps the image of Debian)
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
 #   full                         all six
@@ -227,6 +229,10 @@ stack)
   # Never inherit a live connection or select a caller's database or Compose project.
   unset "${!LUDUS_@}" "${!GUILDHALL_@}" "${!OIDC_@}" "${!COMPOSE_@}" DATABASE_URL POSTGRES_PASSWORD
   GUILDHALL_STACK=1 suite go test -count=1 -timeout 20m -v -run '^TestTheStackComesUp$' ./internal/live
+  ;;
+package)
+  [ "$#" -eq 0 ] || { echo "package takes no arguments" >&2; exit 2; }
+  GUILDHALL_RELEASE=1 suite go test -count=1 -timeout 25m -v -run '^(TestTheReleaseFilesAreWhole|TestTheImageHoldsTheProgramOfTheArchives|TestAnUpdateKeepsWhatIsThere)$' ./deploy
   ;;
 full)
   rc=0

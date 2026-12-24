@@ -1,6 +1,6 @@
 // Makes the public site in dist/site from the README, the guides and the API reference in docs/ and the pages here: node site/build.mjs
 // Plain files. Every link is relative, so they work at any address and below any path. SITE_URL, when the address is known,
-// adds the picture that a link to the site shows elsewhere.
+// adds the picture that a link to the site shows elsewhere. SITE_REF is where its links to files of the repository lead.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, relative } from "node:path"
@@ -15,6 +15,7 @@ const { default: gfm } = web("remark-gfm")
 const { default: hljs } = web("highlight.js")
 
 const REPO = "https://github.com/Bochlab/guildhall"
+const REF = process.env.SITE_REF || "main" // the commit, branch or tag this is made from
 const out = "dist/site"
 const read = (path) => readFileSync(path, "utf8")
 
@@ -35,7 +36,7 @@ function link(href, from, root) {
   const guide = path.match(/^docs\/([\w-]+)\.md$/)?.[1]
   if (guide === "api") return root + "api/" + to
   if (guides.some(([name]) => name && name === guide)) return root + "docs/" + guide + "/" + to
-  return REPO + "/blob/main/" + path + to
+  return REPO + "/blob/" + REF + "/" + path + to
 }
 
 const text = (node) => (Array.isArray(node) ? node.map(text).join("") : node?.props ? text(node.props.children) : String(node ?? ""))
@@ -127,7 +128,7 @@ function page(path, { title, description, body }) {
   const folder = join(out, path)
   mkdirSync(folder, { recursive: true })
   const root = path ? relative(path, "") + "/" : "./"
-  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, docs: here(path.startsWith("docs")), api: here(path === "api") }))
+  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, ref: REF, docs: here(path.startsWith("docs")), api: here(path === "api") }))
 }
 
 rmSync(out, { recursive: true, force: true })

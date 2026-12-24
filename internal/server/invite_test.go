@@ -186,7 +186,8 @@ func TestAnInviteIsTakenBackByWhoMadeIt(t *testing.T) {
 	if s := take(ina, "typo@example.com"); s != 202 {
 		t.Fatalf("by who made it: %d", s)
 	}
-	if l := a.lastAudit(); l["action"] != "person.take_back_invite" || l["person"] != "typo@example.com" || l["actor"] != "ina@example.com" {
+	// The job that removes them writes its own line, before or after.
+	if l := a.auditOf("person.take_back_invite"); len(l) != 1 || l[0]["person"] != "typo@example.com" || l[0]["actor"] != "ina@example.com" {
 		t.Errorf("audit line: %v", l)
 	}
 	if s := take(admin, "admins@example.com"); s != 202 {

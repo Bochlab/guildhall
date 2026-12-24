@@ -27,6 +27,7 @@ const WIDTHS = { phone: 390, tablet: 768, desktop: 1280 }
 /** Runs every check at phone, tablet, and desktop widths. */
 export async function checkAll(page: Page, where: string) {
   const size = page.viewportSize()!
+  await page.locator("h1").first().waitFor() // the address changes before the code of its page has loaded
   for (const [name, width] of Object.entries(WIDTHS)) {
     await page.setViewportSize({ width, height: 800 })
     // A drawer or dialog fades in; measured mid-way its text is dimmer than it ends up.

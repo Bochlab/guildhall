@@ -9,6 +9,9 @@ permissions:
   contents: write # the GitHub release
   packages: write
   checks: read # that CI passed
+  pull-requests: read # on which pull request
+  id-token: write # to sign where the files come from
+  attestations: write
 
 jobs:
   release:
@@ -21,17 +24,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2 # with the pull request's last commit
-      # CI runs on a pull request's last commit. The tag is on its merge, which holds the same files.
+          fetch-depth: 0 # with main, which the tag must be on
+      # CI runs on a pull request's last commit. The tag is on what the merge made of it, which holds the same files whether
+      # it was merged, squashed or rebased.
       - name: CI passed on these files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for commit in HEAD $(git rev-parse --verify --quiet HEAD^2); do
-            git diff --quiet HEAD "$commit" || continue
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$(git rev-parse "$commit")/check-runs?check_name=test" \
+          tagged=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$tagged" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          heads=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tagged/pulls" --jq '.[] | select(.merged_at and .base.ref == "main") | .head.sha')
+          for commit in "$tagged" $heads; do
+            git cat-file -e "$commit^{commit}" 2>/dev/null || git fetch -q --depth 1 origin "$commit"
+            git diff --quiet "$tagged" "$commit" || continue
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?check_name=test" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length')
-            [ "$passed" = 0 ] || exit 0
+            if [ "$passed" -gt 0 ]; then exit 0; fi
           done
           echo "::error::the check 'test' has not passed on the files of $TAG. Run it (gh workflow run ci.yml --ref $TAG), then rerun this job."; exit 1
       # An install takes these files at this tag, so they must name the image this run publishes.
@@ -41,6 +49,7 @@ jobs:
             grep -qx "version: ${TAG#v}" charts/guildhall/Chart.yaml &&
             grep -qx "appVersion: $TAG" charts/guildhall/Chart.yaml ||
             { echo "compose.yaml and charts/guildhall/Chart.yaml do not both name $TAG"; exit 1; }
+          case "$TAG" in *-*) ;; *) [ -s "docs/releases/$TAG.md" ] || { echo "docs/releases/$TAG.md, the release notes, is missing"; exit 1; } ;; esac
       - run: docker buildx create --use # the runner's own builds for one processor at a time
       - name: Make the files
         run: scripts/package.sh "$TAG" dist
@@ -49,11 +58,28 @@ jobs:
           TOKEN: ${{ github.token }}
         run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build and push the image
+        id: image
         run: |
           tags=(--tag "$IMAGE:$TAG")
           # A tag with a hyphen is a prerelease and does not move latest; latest is the last full release pushed, not the highest.
           case "$TAG" in *-*) ;; *) tags+=(--tag "$IMAGE:latest") ;; esac
-          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" "${tags[@]}" --push .
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" "${tags[@]}" --metadata-file image.json --push .
+          echo "digest=$(jq -r '."containerimage.digest"' image.json)" >> "$GITHUB_OUTPUT"
+      - if: env.PRIVATE == 'true'
+        run: echo "::warning::the files and the image are not signed while the repository is private."
+      # Signs that this workflow made them from this commit, which `gh attestation verify` checks. GitHub offers it for
+      # public repositories.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: env.PRIVATE != 'true'
+        with:
+          subject-path: dist/*
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: env.PRIVATE != 'true'
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false # a list of an organization's images, which takes one more right
       # An install pulls without logging in. GitHub makes a new package private: make it public once in its settings, then
       # rerun this job. Checked before the release, so that never points at an image no one can pull.
       - name: Anyone can pull the image
@@ -66,8 +92,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$TAG" in *-*) pre=--prerelease ;; *) pre= ;; esac
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes $pre
+          case "$TAG" in *-*) how=(--prerelease --generate-notes) ;; *) how=(--notes-file "docs/releases/$TAG.md") ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag "${how[@]}"
           gh release upload "$TAG" dist/* --clobber
       - name: Anyone can download the files
         run: |

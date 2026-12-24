@@ -59,8 +59,8 @@ for (const [path, html] of pages) {
     const url = new URL(href, base + path)
     if (!url.href.startsWith(base)) {
       if (tag !== "a") wrong(path, "loads " + href + " from elsewhere")
-      const repo = url.href.match(/^https:\/\/github\.com\/Bochlab\/guildhall\/blob\/main\/([^#]+)/)
-      if (repo && !existsSync(repo[1])) wrong(path, "no file " + href)
+      const files = `https://github.com/Bochlab/guildhall/blob/${process.env.SITE_REF || "main"}/`
+      if (url.href.startsWith(files) && !existsSync(url.href.slice(files.length).split("#")[0])) wrong(path, "no file " + href)
       continue
     }
     const to = url.href.slice(base.length).split("#")[0].replace(/(^|\/)$/, "$1index.html")

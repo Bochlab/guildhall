@@ -109,9 +109,8 @@ const (
 	otherRelease  = "v0.0.9"
 )
 
-// releasePinCheck runs the release workflow's own "The files name this version" step on this checkout, as a push of tag
-// would.
-func releasePinCheck(t *testing.T, tag string) (string, bool) {
+// releaseStep is what a step of the release workflow runs.
+func releaseStep(t *testing.T, name string) string {
 	t.Helper()
 	var wf struct {
 		Jobs map[string]struct {
@@ -122,15 +121,22 @@ func releasePinCheck(t *testing.T, tag string) (string, bool) {
 		t.Fatal(err)
 	}
 	for _, step := range wf.Jobs["release"].Steps {
-		if step.Name == "The files name this version" {
-			cmd := exec.Command("bash", "-e", "-c", step.Run)
-			cmd.Env = append(os.Environ(), "TAG="+tag)
-			out, err := cmd.CombinedOutput()
-			return string(out), err == nil
+		if step.Name == name {
+			return step.Run
 		}
 	}
-	t.Fatal("release.yml has no pin check step")
-	return "", false
+	t.Fatalf("release.yml has no step %q", name)
+	return ""
+}
+
+// releasePinCheck runs the release workflow's own "The files name this version" step on this checkout, as a push of tag
+// would.
+func releasePinCheck(t *testing.T, tag string) (string, bool) {
+	t.Helper()
+	cmd := exec.Command("bash", "-e", "-c", releaseStep(t, "The files name this version"))
+	cmd.Env = append(os.Environ(), "TAG="+tag)
+	out, err := cmd.CombinedOutput()
+	return string(out), err == nil
 }
 
 func TestTheReleasePinsNameTheReleaseTarget(t *testing.T) {
@@ -293,5 +299,67 @@ func TestComposeStartsWithoutLudus(t *testing.T) {
 		if strings.HasPrefix(name, "LUDUS_") && v != "${"+name+":-}" {
 			t.Errorf("%s: %s", name, v)
 		}
+	}
+}
+
+// The release takes a tag whose files CI passed on a pull request, however that was merged, and no other.
+func TestTheReleaseKnowsWhatCIPassed(t *testing.T) {
+	step := releaseStep(t, "CI passed on these files")
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("no jq")
+	}
+	const merge = "git merge -q --no-ff --no-edit pr"
+	for name, c := range map[string]struct {
+		merge         string // makes main of the pull request's branch
+		want          bool
+		pulls, checks string // what GitHub answers, when not a merged pull request that passed
+	}{
+		"merged":              {merge: merge, want: true},
+		"squashed":            {merge: "git merge -q --squash pr && git commit -qm squashed", want: true},
+		"rebased":             {merge: "git cherry-pick main..pr >/dev/null", want: true},
+		"never merged":        {merge: merge, pulls: `[{"merged_at":null,"base":{"ref":"main"},"head":{"sha":"HEAD"}}]`},
+		"merged elsewhere":    {merge: merge, pulls: `[{"merged_at":"2027-01-01T00:00:00Z","base":{"ref":"side"},"head":{"sha":"HEAD"}}]`},
+		"failed":              {merge: merge, checks: `{"check_runs":[{"conclusion":"failure","app":{"slug":"github-actions"}}]}`},
+		"another app's check": {merge: merge, checks: `{"check_runs":[{"conclusion":"success","app":{"slug":"someone"}}]}`},
+		"changed on its way":  {merge: "git merge -q --no-ff --no-edit pr && echo more >>file && git commit -qam more"},
+		"on another branch":   {merge: "git switch -qc side && git merge -q --no-ff --no-edit pr"},
+		"with another change": {merge: "git commit -q --allow-empty -m x && echo other >other && git add other && git commit -qm other && git merge -q --no-ff --no-edit pr"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			sh := func(dir, script string, env ...string) (string, error) {
+				cmd := exec.Command("bash", "-euo", "pipefail", "-c", script)
+				cmd.Dir = dir
+				cmd.Env = append([]string{"PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1",
+					"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com"}, env...)
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			// gh here answers as GitHub does and takes the step's own filter: the commit's pull request, and the checks of the
+			// pull request's last commit.
+			fake := `#!/bin/bash
+head=$(cat "$HOME/head")
+case "$2" in
+*/pulls) cat "$HOME/pulls" ;;
+*/$head/check-runs*) cat "$HOME/checks" ;;
+*) echo '{"check_runs":[]}' ;;
+esac | sed "s/HEAD/$head/" | jq -r "$4"
+`
+			pulls, checks := cmp.Or(c.pulls, `[{"merged_at":"2027-01-01T00:00:00Z","base":{"ref":"main"},"head":{"sha":"HEAD"}}]`), cmp.Or(c.checks, `{"check_runs":[{"conclusion":"success","app":{"slug":"github-actions"}}]}`)
+			os.WriteFile(filepath.Join(dir, "pulls"), []byte(pulls), 0o644)
+			os.WriteFile(filepath.Join(dir, "checks"), []byte(checks), 0o644)
+			os.Mkdir(filepath.Join(dir, "bin"), 0o755)
+			os.WriteFile(filepath.Join(dir, "bin/gh"), []byte(fake), 0o755)
+			if out, err := sh(dir, `git init -q -b main origin && cd origin && git config uploadpack.allowAnySHA1InWant true
+				echo one >file && git add . && git commit -qm one && git switch -qc pr && echo two >file && git commit -qam two && echo three >file && git commit -qam three
+				git rev-parse HEAD >../head && git switch -q main && `+c.merge+` && git branch -D pr >/dev/null
+				cd .. && git clone -q "file://$PWD/origin" checkout`); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			out, err := sh(dir, "cd checkout && "+step, "GITHUB_REPOSITORY=example/guildhall", "TAG=v1.0.0")
+			if (err == nil) != c.want {
+				t.Errorf("taken: %v, want %v\n%s", err == nil, c.want, out)
+			}
+		})
 	}
 }
