@@ -134,6 +134,8 @@ func (g graph) newCode(b db.Blueprint, last *db.Blueprint) ([]string, error) {
 		case d.Origin == "galaxy" && !pinned.MatchString(d.Version):
 			out = append(out, fmt.Sprintf("the %s %s at %q, which can be other code each time", d.Kind, d.Name, d.Version))
 		case published[d.ID] && (d.InstalledAt.Valid || g.historical(d)): // history: its Ranges run the approved copy there now
+		case d.Origin == "galaxy" && d.Kind == "role": // Galaxy serves a role from its Git repository
+			out = append(out, fmt.Sprintf("the role %s %s from Ansible Galaxy, a Git tag its owner can move to other code", d.Name, d.Version))
 		default:
 			out = append(out, fmt.Sprintf("the %s %s %s", d.Kind, d.Name, d.Version))
 		}
