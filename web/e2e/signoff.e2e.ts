@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedCourse, approvedSeed, onAdminPage, page, person, post } from "./staff"
+import { approvedExam, approvedSeed, onAdminPage, page, person, post } from "./staff"
 
 // Who may sign off an Exam. trainee.e2e.ts has the sign-off itself.
 
 onAdminPage(async () => {
   await approvedSeed()
-  await approvedCourse("final-exam")
+  await approvedExam()
   const s = (await (await page.request.get("/api/settings")).json()) as object
   await post("/api/settings", { ...s, secondPerson: true }) // as on a fresh install; approveAlone turned it off
 })

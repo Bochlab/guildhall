@@ -120,6 +120,13 @@ export async function approvedSeed() {
 /** A Course of the content folder published. Returns its ID. */
 export const approvedCourse = async (folder: string) => (await publish(page.request, `courses/${folder}`)).courseId
 
+/** The Course final-exam published. Its Range design becomes Private first: an Exam's is launched in the Exam alone. */
+export async function approvedExam() {
+  const designs = (await (await page.request.get("/api/blueprints")).json()) as { id: number; slug: string; status: string }[]
+  await post(`/api/blueprints/${designs.find((d) => d.slug === "kali-desktop" && d.status === "approved")!.id}/visibility`, { public: false })
+  return approvedCourse("final-exam")
+}
+
 /** A request to what stands around the server (vmFiles in e2e_test.go). */
 async function fakeLudus(what: string, q: Record<string, string>) {
   expect((await fetch(`${new URL(what, vmFilesURL)}?${new URLSearchParams(q)}`, { method: "POST" })).status).toBe(204)
