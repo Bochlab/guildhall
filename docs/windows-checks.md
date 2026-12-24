@@ -22,9 +22,9 @@ A `changed` copy refuses that person's Windows launches, and `missing` or `unkno
 ludus --user <userID> ansible collection add ansible.windows --version 2.7.0 --force
 ```
 
-## Who sits a Windows Exam
+## Who sits an Exam
 
-An Exam graded on Windows needs a Ludus user that Guildhall made and whose key nobody has. Guildhall refuses one that an Admin linked, and one whose key was asked for on Profile. Give such a person a fresh one:
+Every Exam with a Range Unit, on Linux too, needs a Ludus user that Guildhall made and whose key nobody has. Guildhall refuses one that an Admin linked, and one whose key was asked for on Profile. Give such a person a fresh one:
 
 1. On People, disable them.
 2. Press the button by their Ludus user: **Delete Ludus user and Ranges**, or **Destroy Ranges and unlink** for a linked one. Work on those Ranges is lost. Do not press Delete, which removes the person.

@@ -33,10 +33,9 @@ func floodGrade(t *testing.T, windows bool, k api.Check, flood string) (res api.
 	}
 	k.Key, k.VM, k.Points = "check", "{{ range_id }}-box", 10
 	u := api.CourseUnit{Key: "one", Checks: []api.Check{k}}
-	key, password := ranges.NewGraderSecrets()
 	vm := fakevm.New(t)
 	vm.Set(func(vm *fakevm.VM) {
-		vm.Key, vm.WinPassword, vm.Flood = ranges.GraderLine(key), password, flood
+		vm.Key, vm.WinPasswords, vm.Flood = ranges.GraderLine(), map[string]string{"10.11": ranges.GraderPassword(k.VM)}, flood
 	})
 
 	// Collected often, so that what is measured is held and not garbage, on a busy machine too.
@@ -60,7 +59,7 @@ func floodGrade(t *testing.T, windows bool, k api.Check, flood string) (res api.
 		}
 	}()
 	began := time.Now()
-	rs, err := ranges.GradeOn(config, u, key, password, vm.Dial)
+	rs, err := ranges.GradeOn(config, u, vm.Dial)
 	took = time.Since(began)
 	close(stop)
 	<-stopped

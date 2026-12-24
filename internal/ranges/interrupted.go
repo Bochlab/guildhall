@@ -59,7 +59,7 @@ func (tg gradeTarget) interruptions(ctx context.Context, vmKey string, sources [
 		}
 		read = &winTraceRead{marks: w.marks[vmKey], sysmon: slices.Contains(sources, "sysmon"), seen: map[string]bool{}}
 		lines.fn = read.line
-		exit, err = tg.streamWinRM(ctx, ip, winTracesCommand(w.marks[vmKey], ends), eventsTimeout, lines, &errOut)
+		exit, err = tg.streamWinRM(ctx, vm, ip, winTracesCommand(w.marks[vmKey], ends), eventsTimeout, lines, &errOut)
 	} else {
 		mark := "#guildhall-" + strings.ToLower(rand.Text()[:10])
 		audit := slices.Contains(sources, "auditd")

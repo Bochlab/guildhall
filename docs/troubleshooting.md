@@ -208,9 +208,9 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### "Guildhall cannot take this Range for the Exam"
 
-No Submit was used, and the person is told to keep the Range and ask staff. The log's line `unit.submit_refused` has the reason: the Range came from another Range design or other Checks, or, on Windows, the person's Ludus user is not Guildhall's alone.
+No Submit was used, and the person is told to keep the Range and ask staff. The log's line `unit.submit_refused` has the reason: the Range came from another Range design or other Checks, or the person's Ludus user is not Guildhall's alone.
 
-Before you tell them to destroy it and launch again, see that a launch would work: the Exam is not retired, its Range design has a published release that can run its Checks, and for Windows the person passes [the checks before a class](windows-checks.md).
+Before you tell them to destroy it and launch again, see that a launch would work: the Exam is not retired, its Range design has a published release that can run its Checks, and the person's Ludus user is one [an Exam accepts](windows-checks.md#who-sits-an-exam), for Windows with [the right ansible.windows](windows-checks.md#each-persons-ansiblewindows).
 
 ### A Check on Windows events does not match what the person did
 

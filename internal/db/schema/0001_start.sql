@@ -394,8 +394,7 @@ CREATE TABLE ranges (
     extended boolean NOT NULL DEFAULT false,
     course text NOT NULL DEFAULT '',
     unit text NOT NULL DEFAULT '',
-    grader_key text NOT NULL DEFAULT '',
-    grader_password text NOT NULL DEFAULT '',
+    grader boolean NOT NULL DEFAULT false, -- its VMs have the grader's account, whose credential Guildhall works out (graderSecret)
     logs_since timestamptz,
     log_marks text NOT NULL DEFAULT '{}',
     ludus_marker text NOT NULL,

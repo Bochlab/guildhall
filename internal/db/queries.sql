@@ -169,8 +169,8 @@ ORDER BY d.kind, d.name;
 UPDATE test_runs SET state = $2, problem = $3 WHERE range_id = $1 AND unit = '' AND state = 'launching';
 
 -- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *;
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *;
 
 -- name: CountTestRanges :one
 SELECT count(*) FROM ranges WHERE person_id = $1 AND test_of <> 0;
@@ -869,6 +869,12 @@ SELECT * FROM dependencies WHERE kind = $1 AND name = $2 AND version = $3 AND di
 -- Through a current version only, checked in the same statement: none when version id is replaced or retired.
 INSERT INTO blueprint_settings (slug, public) SELECT slug, @public FROM blueprints WHERE id = @id AND status IN ('candidate', 'approved')
 ON CONFLICT (slug) DO UPDATE SET public = EXCLUDED.public;
+
+-- name: ExamDesign :one
+-- Whether an Exam launches the Blueprint slug: one that is live, or that an Assignment still gives on day @today.
+SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
+    WHERE d.slug = @slug AND c.style = 'exam' AND (c.status = 'approved'
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.kind = 'course' AND a.slug = c.slug AND a.closes_on >= CAST(@today AS text)))) AS boolean) AS exam;
 
 -- name: ListPrivateBlueprints :many
 SELECT slug FROM blueprint_settings WHERE NOT public ORDER BY slug;

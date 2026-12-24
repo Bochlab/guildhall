@@ -380,6 +380,8 @@ type VM struct {
 	Workstation bool    `json:"workstation"`
 	// Windows: the grader reaches it over WinRM, not SSH.
 	Windows bool `json:"windows,omitempty"`
+	// Controls is the domain it is a domain controller of, in lower case.
+	Controls string `json:"-"`
 	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
 	IP        string `json:"ip,omitempty"`
 	PoweredOn bool   `json:"poweredOn,omitempty"`

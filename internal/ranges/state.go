@@ -5,9 +5,11 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
-	"encoding/base64"
+	"encoding/base32"
 	"errors"
 	"fmt"
 	"io"
@@ -83,29 +85,44 @@ type stateRun struct {
 // newFlag makes a seeded flag Check's flag for one Range.
 func newFlag() string { return "guildhall-" + strings.ToLower(rand.Text()) }
 
-// newGraderSecrets makes a Range's grader credential: an ed25519 key's seed, base64, and a password that
-// meets Windows' default complexity rule (upper and lower case, digits, a symbol).
-func newGraderSecrets() (key, password string) {
-	seed := make([]byte, ed25519.SeedSize)
-	rand.Read(seed)
-	return base64.StdEncoding.EncodeToString(seed), "Guildhall-" + rand.Text()
+// graderSecret is what the credentials of one Range's grader accounts are worked out from. Neither it nor they are
+// stored: a copy of the database opens no VM.
+type graderSecret []byte
+
+// graderSecret is rg's: another for every Range, and nobody's to work out without Guildhall's key file.
+func (r *Ranges) graderSecret(rg db.Range) graderSecret {
+	return graderSecret(r.cfg.Secret).derive("grader\x00" + rg.LudusRangeID + "\x00" + rg.LudusMarker)
 }
 
-func graderSigner(key string) (ssh.Signer, error) {
-	seed, err := base64.StdEncoding.DecodeString(key)
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, errors.New("the Range's grader key is damaged")
-	}
-	return ssh.NewSignerFromKey(ed25519.NewKeyFromSeed(seed))
+func (s graderSecret) derive(what string) []byte {
+	m := hmac.New(sha256.New, s)
+	m.Write([]byte(what))
+	return m.Sum(nil)
 }
 
-// graderPublicKey is the authorized_keys line the grader role installs for key.
-func graderPublicKey(key string) (string, error) {
-	s, err := graderSigner(key)
+// signer is the grader's SSH key, the same on every Linux VM of the Range, which hold its public half.
+func (s graderSecret) signer() (ssh.Signer, error) {
+	return ssh.NewSignerFromKey(ed25519.NewKeyFromSeed(s.derive("ssh")))
+}
+
+// publicKey is the authorized_keys line the grader role installs.
+func (s graderSecret) publicKey() (string, error) {
+	k, err := s.signer()
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.PublicKey()))), nil
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k.PublicKey()))), nil
+}
+
+// password is the grader's on Windows VM vm, and no other VM's: a Trainee who administers one can read what it keeps of
+// it, which must not open the next. The controllers of one domain share its account, and so its password. It meets
+// Windows' default complexity rule (upper and lower case, digits, a symbol).
+func (s graderSecret) password(vm api.VM) string {
+	of := "vm\x00" + vm.Name
+	if vm.Controls != "" {
+		of = "domain\x00" + vm.Controls
+	}
+	return "Guildhall-7" + base32.StdEncoding.EncodeToString(s.derive(of))[:26]
 }
 
 // gradeTarget is the Range a grading reads: its ID and number in Ludus, the grader's credential there, and how to
@@ -114,15 +131,15 @@ type gradeTarget struct {
 	rangeID string // what a VM name's {{ range_id }} stands for
 	number  int32  // Ludus addresses a VM as 10.<number>.<vlan>.<ip_last_octet>
 	// addrs are VMs' addresses by their name in the Course file, where guildhall check was given them.
-	addrs         map[string]string
-	key, password string // the grader's ed25519 key's seed (Linux) and password (Windows)
+	addrs  map[string]string
+	secret graderSecret
 	// dial opens a connection to an address in the Range: through the tunnel, or the author's own network.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 // gradeTarget is how Guildhall grades rg, a Range it launched.
 func (r *Ranges) gradeTarget(rg db.Range) gradeTarget {
-	return gradeTarget{rangeID: rg.LudusRangeID, number: rg.Number.Int32, key: rg.GraderKey, password: rg.GraderPassword, dial: r.cfg.Tunnel.Dial}
+	return gradeTarget{rangeID: rg.LudusRangeID, number: rg.Number.Int32, secret: r.graderSecret(rg), dial: r.cfg.Tunnel.Dial}
 }
 
 // connect opens a connection to addr in the Range; a failure is errUnreachable.
@@ -176,7 +193,7 @@ func (r *Ranges) states(ctx context.Context, u api.CourseUnit, rg db.Range, w wi
 	switch {
 	case gone:
 		reason = reasonGone
-	case rg.GraderKey == "":
+	case !rg.Grader:
 		reason = reasonNoGrader
 	default:
 		q := db.New(r.pool)
@@ -324,7 +341,7 @@ func (tg gradeTarget) state(ctx context.Context, k api.Check, vms []api.VM, live
 	var stdout, stderr string
 	var err error
 	if vm.Windows {
-		exit, stdout, stderr, err = tg.runWinRM(ctx, ip, k.Command)
+		exit, stdout, stderr, err = tg.runWinRM(ctx, vm, ip, k.Command)
 	} else {
 		exit, stdout, stderr, err = tg.runSSH(ctx, ip, k.Command)
 	}
@@ -366,7 +383,7 @@ func (tg gradeTarget) runSSH(ctx context.Context, ip, command string) (exit int,
 
 // streamSSH runs command on a Linux VM over SSH with the grader's key, writing what it prints to stdout and stderr.
 func (tg gradeTarget) streamSSH(ctx context.Context, ip, command string, stdout, stderr io.Writer) (exit int, err error) {
-	signer, err := graderSigner(tg.key)
+	signer, err := tg.secret.signer()
 	if err != nil {
 		return 0, err
 	}
@@ -411,15 +428,15 @@ func (tg gradeTarget) streamSSH(ctx context.Context, ip, command string, stdout,
 
 // runWinRM runs command as PowerShell on a Windows VM over WinRM, NTLM over HTTPS on 5986, the only listener a Ludus
 // Windows VM lets through its firewall. PowerShell's exit code is 0 or 1.
-func (tg gradeTarget) runWinRM(ctx context.Context, ip, command string) (exit int, stdout, stderr string, err error) {
+func (tg gradeTarget) runWinRM(ctx context.Context, vm api.VM, ip, command string) (exit int, stdout, stderr string, err error) {
 	var out, errOut capped
-	exit, err = tg.streamWinRM(ctx, ip, command, stateTimeout, &out, &errOut)
+	exit, err = tg.streamWinRM(ctx, vm, ip, command, stateTimeout, &out, &errOut)
 	return exit, out.String(), errOut.String(), err
 }
 
 // streamWinRM runs command as PowerShell on a Windows VM over WinRM, writing what it prints to stdout and stderr;
 // one WinRM request may take up to timeout.
-func (tg gradeTarget) streamWinRM(ctx context.Context, ip, command string, timeout time.Duration, stdout, stderr io.Writer) (exit int, err error) {
+func (tg gradeTarget) streamWinRM(ctx context.Context, vm api.VM, ip, command string, timeout time.Duration, stdout, stderr io.Writer) (exit int, err error) {
 	relay, stop := newWinRMRelay(ctx, net.JoinHostPort(ip, "5986"), tg.connect)
 	defer stop()
 	defer func() {
@@ -432,7 +449,7 @@ func (tg gradeTarget) streamWinRM(ctx context.Context, ip, command string, timeo
 	params.TransportDecorator = func() winrm.Transporter {
 		return boundedTransport{winrm.NewClientNTLMWithDial(func(string, string) (net.Conn, error) { return relay.dial() }), relay}
 	}
-	c, err := winrm.NewClientWithParameters(ep, graderUser, tg.password, &params)
+	c, err := winrm.NewClientWithParameters(ep, graderUser, tg.secret.password(vm), &params)
 	if err != nil {
 		return 0, err
 	}

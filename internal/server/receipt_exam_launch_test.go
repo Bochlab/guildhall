@@ -183,7 +183,7 @@ func TestAQueuedExamLaunchGetsTheExamsChecksWhenItLeaves(t *testing.T) {
 
 // A shown Ludus key can change the account's own collections, so that account is not controlled: a graded Windows
 // Exam is refused on it, even after its holder stops being staff, and no key is shown while an Exam's Range is held.
-func TestAShownLudusKeyKeepsTheAccountOutOfWindowsExams(t *testing.T) {
+func TestAShownLudusKeyKeepsTheAccountOutOfExams(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
@@ -203,6 +203,16 @@ func TestAShownLudusKeyKeepsTheAccountOutOfWindowsExams(t *testing.T) {
 	}
 	if r := a.launchWin(staff, "exam"); r.status != 409 || !strings.Contains(r.body["error"].(string), "key") {
 		t.Fatalf("an Exam launch on an account whose key was shown: %d %v", r.status, r.body)
+	}
+
+	// Whatever the VMs run: the key reads a Range's seeded flags.
+	a.approvedKali(admin)
+	a.privateCourse(admin, "linux", unitCourse("exam", "kali-desktop", "      - {key: flag, kind: seeded_flag, description: The flag, points: 5, vm: \"{{ range_id }}-desktop\", path: /root/flag.txt}\n"))
+	if r := a.assign(admin, map[string]any{"kind": "course", "slug": "linux", "personIds": []any{sid}, "opensOn": dayFrom(0), "closesOn": dayFrom(1)}); r.status != 201 {
+		t.Fatalf("assign: %d %v", r.status, r.body)
+	}
+	if r := a.launchWin(staff, "linux"); r.status != 409 || !strings.Contains(r.body["error"].(string), "key") {
+		t.Fatalf("a Linux Exam's launch on an account whose key was shown: %d %v", r.status, r.body)
 	}
 
 	// Made an Instructor while she holds an Exam's Range, she cannot have its key shown.

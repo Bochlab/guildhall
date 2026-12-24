@@ -46,7 +46,7 @@ func TestTheWorkstationTemplateCountsWhenAnExamIsChecked(t *testing.T) {
 	a.waitState(trainee, id, "deploying")
 	rg := rangeOf(t, a.ludus, "guildhallp2")
 	a.vm.Set(func(vm *fakevm.VM) {
-		vm.WinPassword = graderAccess(t, rg.Config)["client"].Password
+		vm.WinPasswords = winPasswords(t, rg.Config)
 		vm.WinLogs = map[string][]fakevm.WinEvent{"Microsoft-Windows-Sysmon/Operational": {{Record: 1, ID: 1, Text: "whoami"}}}
 	})
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")

@@ -91,10 +91,10 @@ func (vm *VM) winrm(w http.ResponseWriter, r *http.Request, c *ntlmConn) {
 			w.WriteHeader(http.StatusUnauthorized)
 		case 3:
 			vm.mu.Lock()
-			password := vm.WinPassword
+			password, known := vm.WinPasswords[vm.winFrom[r.RemoteAddr]]
 			vm.mu.Unlock()
 			s, err := ntlmAuthenticate(token, c.challenge, "guildhallgrader", password)
-			if err != nil {
+			if err != nil || !known {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}

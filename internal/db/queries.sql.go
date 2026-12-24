@@ -2441,28 +2441,27 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 }
 
 const createRange = `-- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 type CreateRangeParams struct {
-	LudusRangeID   string
-	PersonID       int64
-	BlueprintID    int64
-	Workstation    string
-	EndsAt         Time
-	Course         string
-	Unit           string
-	GraderKey      string
-	GraderPassword string
-	State          string
-	LudusMarker    string
-	Exam           bool
-	CourseID       sql.NullInt64
-	Sitting        int64
-	TestRun        int64
-	TestOf         int64
-	LookUntil      Time
+	LudusRangeID string
+	PersonID     int64
+	BlueprintID  int64
+	Workstation  string
+	EndsAt       Time
+	Course       string
+	Unit         string
+	Grader       bool
+	State        string
+	LudusMarker  string
+	Exam         bool
+	CourseID     sql.NullInt64
+	Sitting      int64
+	TestRun      int64
+	TestOf       int64
+	LookUntil    Time
 }
 
 func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range, error) {
@@ -2474,8 +2473,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		arg.EndsAt,
 		arg.Course,
 		arg.Unit,
-		arg.GraderKey,
-		arg.GraderPassword,
+		arg.Grader,
 		arg.State,
 		arg.LudusMarker,
 		arg.Exam,
@@ -2503,8 +2501,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -2720,7 +2717,7 @@ func (q *Queries) DeleteProjectCourses(ctx context.Context, projectID int64) err
 }
 
 const deleteRange = `-- name: DeleteRange :one
-DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
@@ -2743,8 +2740,7 @@ func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -3003,7 +2999,7 @@ func (q *Queries) DropLooseFiles(ctx context.Context, projectID int64) error {
 }
 
 const dropRangesInLudus = `-- name: DropRangesInLudus :many
-DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
@@ -3032,8 +3028,7 @@ func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
 			&i.Extended,
 			&i.Course,
 			&i.Unit,
-			&i.GraderKey,
-			&i.GraderPassword,
+			&i.Grader,
 			&i.LogsSince,
 			&i.LogMarks,
 			&i.LudusMarker,
@@ -3337,6 +3332,25 @@ func (q *Queries) EnsureActor(ctx context.Context, arg EnsureActorParams) (strin
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const examDesign = `-- name: ExamDesign :one
+SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
+    WHERE d.slug = $1 AND c.style = 'exam' AND (c.status = 'approved'
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.kind = 'course' AND a.slug = c.slug AND a.closes_on >= CAST($2 AS text)))) AS boolean) AS exam
+`
+
+type ExamDesignParams struct {
+	Slug  string
+	Today string
+}
+
+// Whether an Exam launches the Blueprint slug: one that is live, or that an Assignment still gives on day @today.
+func (q *Queries) ExamDesign(ctx context.Context, arg ExamDesignParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, examDesign, arg.Slug, arg.Today)
+	var exam bool
+	err := row.Scan(&exam)
+	return exam, err
 }
 
 const examStarted = `-- name: ExamStarted :one
@@ -4606,7 +4620,7 @@ func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
 }
 
 const getRange = `-- name: GetRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
 `
 
 func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
@@ -4629,8 +4643,7 @@ func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -8221,7 +8234,7 @@ func (q *Queries) ListRangeUse(ctx context.Context) ([]ListRangeUseRow, error) {
 }
 
 const listRanges = `-- name: ListRanges :many
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader_key, r.grader_password, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 WHERE r.person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
 ORDER BY r.created_at, r.id
@@ -8249,8 +8262,7 @@ type ListRangesRow struct {
 	Extended           bool
 	Course             string
 	Unit               string
-	GraderKey          string
-	GraderPassword     string
+	Grader             bool
 	LogsSince          Time
 	LogMarks           JSON
 	LudusMarker        string
@@ -8299,8 +8311,7 @@ func (q *Queries) ListRanges(ctx context.Context, arg ListRangesParams) ([]ListR
 			&i.Extended,
 			&i.Course,
 			&i.Unit,
-			&i.GraderKey,
-			&i.GraderPassword,
+			&i.Grader,
 			&i.LogsSince,
 			&i.LogMarks,
 			&i.LudusMarker,
@@ -12279,7 +12290,7 @@ func (q *Queries) UninstallName(ctx context.Context, arg UninstallNameParams) er
 }
 
 const unitRange = `-- name: UnitRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
 `
 
 type UnitRangeParams struct {
@@ -12309,8 +12320,7 @@ func (q *Queries) UnitRange(ctx context.Context, arg UnitRangeParams) (Range, er
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,

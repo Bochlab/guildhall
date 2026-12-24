@@ -233,8 +233,7 @@ func TestADeployThatNeedsTheLogsReadWaitsForTheTunnel(t *testing.T) {
 	id := a.launchUnit(trainee, "win", "one").body["id"].(float64)
 	a.waitState(trainee, id, "deploying")
 	rg := rangeOf(t, a.ludus, "guildhallp2")
-	_, _, password := winVars(t, rg.Config)
-	a.vm.Set(func(vm *fakevm.VM) { vm.WinPassword = password })
+	a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(t, rg.Config) })
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 	eventually(t, "the reason it waits", func() bool {
 		return strings.Contains(fmt.Sprint(a.ranges(trainee)[id]["error"]), "no connection to it yet")

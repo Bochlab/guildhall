@@ -65,7 +65,7 @@ A Check that reads a log on a Range VM at Submit (auditd or the journal on Linux
 _Avoid_: Telemetry Check, sensor, detection
 
 **Grader account**:
-The account Guildhall's grader role makes on a Range VM that a state or events Check names, with a credential random to that Range; a state Check's command and an events Check's log query run as it, and what it does itself never counts.
+The account Guildhall's grader role makes on a Range VM that a state or events Check names, with a login only that VM takes (the controllers of one domain share theirs); a state Check's command and an events Check's log query run as it, and what it does itself never counts.
 _Avoid_: Service account, checker user
 
 **Tunnel**:

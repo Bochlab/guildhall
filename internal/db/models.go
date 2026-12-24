@@ -569,8 +569,7 @@ type Range struct {
 	Extended           bool
 	Course             string
 	Unit               string
-	GraderKey          string
-	GraderPassword     string
+	Grader             bool
 	LogsSince          Time
 	LogMarks           JSON
 	LudusMarker        string

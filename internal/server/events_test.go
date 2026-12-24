@@ -435,7 +435,7 @@ func (a *app) deployedWinUnit(cookie, ludusUser, slug string) float64 {
 	if !slices.Contains(roles, "guildhall_grader") || !slices.Equal(events, []string{"powershell", "security", "sysmon"}) || len(password) < 20 {
 		a.t.Fatalf("the domain controller's roles %v and events %v", roles, events)
 	}
-	a.vm.Set(func(vm *fakevm.VM) { vm.WinPassword = password })
+	a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(a.t, rg.Config) })
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 	a.waitState(cookie, id, "deployed")
 	return id
@@ -643,8 +643,7 @@ func TestATestRunOfEventsKnowsWhatMustNotHappen(t *testing.T) {
 		a.waitState(admin, id, "deploying")
 		for _, r := range a.ludus.Ranges() {
 			if r.RangeState == "DEPLOYING" {
-				_, _, password := winVars(t, r.Config)
-				a.vm.Set(func(vm *fakevm.VM) { vm.WinPassword = password })
+				a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(t, r.Config) })
 				a.ludus.FinishDeploy(r.RangeID, "SUCCESS")
 			}
 		}

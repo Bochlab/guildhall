@@ -41,7 +41,7 @@ var (
 	ErrWorkstation      = errors.New("that system is not one this Range design allows for its Workstation")
 	ErrNoFreeNumber     = errors.New("no free Range number: every number up to " + fmt.Sprint(ludus.MaxRangeNumber) + " is in use or overlaps GUILDHALL_RESERVED_NETWORKS")
 	ErrLudusAdmin       = errors.New("a Ludus admin user already has this person's Ludus user ID; Guildhall will not act as an admin")
-	ErrExamKey          = errors.New("you hold a Range of an Exam, so Guildhall does not show your Ludus key now: with it you could change what the Exam's grader runs. Destroy that Range first")
+	ErrExamKey          = errors.New("you hold a Range of an Exam, so Guildhall does not show your Ludus key now: with it you could read its answers and change what its grader runs. Destroy that Range first")
 	ErrNoKey            = errors.New("only an enabled Admin or Instructor sees their Ludus key")
 	ErrLudusUserChanged = errors.New("your Ludus user changed while Guildhall was getting its key; try again")
 	ErrLinkedKey        = errors.New("an Admin linked your account to a Ludus user that Guildhall did not create, so Guildhall does not reset its key: whoever uses that key would lose access. Use that Ludus user's own key")
@@ -124,6 +124,7 @@ type Config struct {
 	Sweep    time.Duration    // how often Guildhall looks for Ranges whose Range Lifetime ended
 	Now      func() time.Time // Guildhall's clock for Range Lifetimes; tests move it on
 	Grader   catalog.Role     // Guildhall's grader role, from the binary
+	Secret   []byte           // Guildhall's key file, from which the grader's credentials come
 	Tunnel   Tunnel           // the grader's way into Ranges
 	Results  Results          // files a graded Attempt with the Course; nil is off
 	// Audit keeps why each Range is destroyed and what became of it; nil keeps the default number
@@ -207,6 +208,9 @@ func New(pool *db.DB, lc *ludus.Client, cfg Config, log *slog.Logger) (*Ranges, 
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if len(cfg.Secret) == 0 {
+		return nil, errors.New("Guildhall has no key file to work out the grader's credentials from")
 	}
 	r := &Ranges{pool: pool, ludus: lc, cfg: cfg, log: log, audits: cfg.Audit}
 	if r.audits == nil {
@@ -333,7 +337,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			checkVMs = append(checkVMs, k.VM)
 		}
 	}
-	if err := r.checkWindowsGrader(ctx, q, p, config, checkVMs, unit.Exam); err != nil && !errors.As(err, &read) {
+	if err := r.checkGrader(ctx, q, p, config, checkVMs, unit.Exam); err != nil && !errors.As(err, &read) {
 		return api.Range{}, err
 	}
 	var row db.Range
@@ -372,11 +376,6 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 				return err
 			}
 		}
-		var key, password string
-		// The grader account is made only where a state or events Check logs in with it; seeded flags need none.
-		if slices.ContainsFunc(unit.Checks, func(k api.Check) bool { return k.Kind == "state" || k.Kind == "events" }) {
-			key, password = newGraderSecrets()
-		}
 		// Kept while Range Lifetime is off too; turning it on restarts every Range's lifetime.
 		end := r.cfg.Now().Add(time.Duration(s.RangeLifetimeHours) * time.Hour)
 		// A letter first and random after, so it never names a Range Guildhall did not create. Short, as Blueprints name
@@ -404,7 +403,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 		row, err = q.CreateRange(ctx, db.CreateRangeParams{
 			LudusRangeID: "r" + strings.ToLower(rand.Text()[:5]), LudusMarker: strings.ToLower(rand.Text()[:12]), PersonID: p.ID, BlueprintID: b.ID, Workstation: workstation,
 			EndsAt: db.At(end), Course: unit.Course, Unit: courseUnit(unit),
-			GraderKey: key, GraderPassword: password, State: state, Exam: unit.Exam,
+			Grader: slices.ContainsFunc(unit.Checks, onVM), State: state, Exam: unit.Exam,
 			CourseID: sql.NullInt64{Int64: unit.CourseID, Valid: unit.CourseID != 0}, Sitting: unit.Sitting, TestRun: test, TestOf: unit.Release, LookUntil: look,
 		})
 		if err != nil {
@@ -1536,7 +1535,7 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 	// D6 again before the config goes: this step may resume long after the Range was made (a failed config send,
 	// a restart), and the person's own ansible.windows may have changed since.
 	var receipt ReceiptError
-	if err := r.checkWindowsGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
+	if err := r.checkGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
 		return r.fail(ctx, row, err.Error())
 	} else if err != nil {
 		return wait, err
@@ -1545,7 +1544,7 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 		if err := r.installGrader(ctx); err != nil {
 			return wait, err
 		}
-		if config, err = withGrader(config, checks, row.GraderKey, row.GraderPassword); err != nil {
+		if config, err = withGrader(config, checks, r.graderSecret(row)); err != nil {
 			return wait, err
 		}
 	}
@@ -1682,7 +1681,7 @@ func (r *Ranges) create(ctx context.Context, row db.Range, owner db.Person, b db
 	// D6 again here, before anything is made in Ludus, as the launch may have waited in the Launch Queue and the
 	// person's own ansible.windows may have changed meanwhile. A failed look-up is tried again.
 	var receipt ReceiptError
-	if err := r.checkWindowsGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
+	if err := r.checkGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
 		return r.fail(ctx, row, err.Error())
 	} else if err != nil {
 		return wait, err
@@ -2507,8 +2506,8 @@ func (r *Ranges) LudusKey(ctx context.Context, p db.Person) (userID, key string,
 	} else if u.IsAdmin {
 		return "", "", ErrLudusAdmin
 	}
-	// A shown key can change the account's own collections, which an Exam's Windows grader runs: never
-	// while the person holds an Exam's Range, and recorded first, so the account is taken as uncontrolled from now.
+	// A shown key reads a Range's seeded flags and can change the account's own collections, which an Exam's Windows
+	// grader runs: never while the person holds an Exam's Range, and recorded first, so the account is taken as uncontrolled from now.
 	// Both in one transaction: a launch that commits first is seen, and one after sees the record.
 	err = r.pool.Write(ctx, func(q *db.Queries) error {
 		if err := keyAllowed(ctx, q, p); err != nil {
