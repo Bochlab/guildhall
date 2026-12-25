@@ -12,11 +12,25 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 ## The site
 
-`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `npm --prefix web run site` builds it and checks it.
+`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `scripts/test.sh site` builds it and checks it.
+
+## What runs where
+
+| When | What runs |
+| --- | --- |
+| Before a push, on your machine | `scripts/test.sh ci`: every suite a pull request runs |
+| A pull request | The same suites, side by side. The check `test` passes when each passed, or was not needed |
+| A merge to `main` | No tests: the ruleset asks for an up-to-date branch, so these files passed. `cache.yml` fills the caches of downloads when they change. `pages.yml` publishes the site, until there is a release |
+| Each week | `holes.yml`: known holes in what we depend on |
+| A version tag | `release.yml`: that `test` passed on these files, the known holes, and that what it built starts. [How to make one](operations.md#make-a-release) |
+
+`scripts/test.sh needed` holds the one list of suites, and says which of them a change needs. Text alone (`docs/`, `site/`, Markdown at the top) needs the site's checks and the Go tests that read the guides. The holes are looked for when a dependency changes. A path it does not know runs everything. `deploy/ci_test.go` fails when a job in `ci.yml` runs something that is not on the list, so a new check is a new suite in `scripts/test.sh`.
+
+A browser test that fails on GitHub leaves its trace, its picture and the server's log in the run's artifacts, for two weeks: `gh run download <run> -n e2e-<part>`, then `cd web && npx playwright show-trace <folder>/<test>/trace.zip`. Read them before anything is run again. A failure that comes and goes gets an issue with its trace. There are no automatic retries: they hide what is wrong.
 
 ## How CI splits the work
 
-Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows. Locally, `scripts/test.sh full` runs all Go packages on SQLite and only the server again on Postgres.
+Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs four server tests at a time, within the eight slots the test harness allows. `scripts/test.sh ci` does the same in one go each.
 
 Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. When a job keeps finishing last, add up the times Playwright prints for each file and round to ten seconds in `web/playwright.config.ts`. New files get a minute until measured. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
 
@@ -32,8 +46,10 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **Forge snapshots fail after a change to starter YAML**. The editor tests read the files in path order, including examples under `.agents/`. Moving a file can change the edits tested on other files. Review the differences, regenerate with `scripts/test.sh web yaml.test --update`, then run `scripts/test.sh go ./internal/catalog -run 'TestTheServerReadsWhatTheFormsWrote|TestAFormShowsWhatTheServerReads'` to check both readers agree. Commit the changed `.made.json` files with the content.
 - **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.
 - **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs due on the runner's own clock, `waitsForWriter` for a new HTTP request waiting to write, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Advancing the app's clock leaves the job runner's clock alone. Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
-- **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
+- **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Only on GitHub, where nobody else has any, does it fail the run. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
 - **Browser flows fail with "Unknown system error -122"**: the checkout is on a `/tmp` with a quota, and traces filled it. Use a folder on a disk.
+- **A click on Retry times out, though the button was there**: the page reads again by itself after an error of the server, so a failure that a test ends before the click can heal first, and Retry is gone. `failUntilRetry` in `web/e2e/staff.ts` ends it with the press.
+- **A click waits "to be visible, enabled and stable" until the test ends**: the browser draws no frames, and Playwright compares two. It happened once on CI, after `checkAll` had changed the page's size and colors, and 700 rounds of those changes on two busy cores did not bring it back. `checkAll` now waits for a frame after each change, tries to wake a browser that draws none, and fails at once with the reason.
 - **axe says nothing about contrast on a gradient**: it cannot measure there and files the text under `incomplete`. `checkAxe` in `web/e2e/check.ts` paints flat colors for it, and `web/src/look.test.ts` holds the contrast on the gradients.
 - **axe opens a blank tab on every scan**: it combines results from multiple frames there. The browser flows use the single-document mode only while there are no child frames. That mode misses cross-origin frames, so if a frame appears during the scan the check runs again with frame support.
 - **"Route is already handled!"**: a handler that calls `route.fetch()` was removed while it ran. End with `page.unrouteAll({ behavior: "wait" })`.

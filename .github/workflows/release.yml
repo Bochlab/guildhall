@@ -14,10 +14,17 @@ permissions:
   pull-requests: read # on which pull request
   id-token: write # to sign where the files come from
   attestations: write
+  actions: write # to start the one that publishes the site
 
 jobs:
+  # A list that grows by itself, so this is news even though CI passed. The tests are not: they passed on these files.
+  holes:
+    uses: ./.github/workflows/holes.yml
+
   release:
+    needs: holes
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       TAG: ${{ github.ref_name }}
       IMAGE: ghcr.io/bochlab/guildhall
@@ -66,6 +73,15 @@ jobs:
       - run: docker buildx create --use # the runner's own builds for one processor at a time
       - name: Make the files
         run: scripts/package.sh "$TAG" dist
+      # CI tested the code. This is about the build that people get: it says its version and serves.
+      - name: What was built starts
+        run: |
+          tar xzf dist/guildhall_linux_amd64.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/guildhall-$TAG-linux-amd64/guildhall" version | grep -xF "$TAG"
+          docker buildx build --build-arg "VERSION=$TAG" --tag guildhall:built --load .
+          docker run --rm guildhall:built version | grep -xF "$TAG"
+          GUILDHALL_IMAGE=guildhall:built docker compose up -d --wait --wait-timeout 180 # as an install does, until it is healthy
+          docker compose down -v
       - name: Log in to the registry
         env:
           TOKEN: ${{ github.token }}
@@ -73,10 +89,7 @@ jobs:
       - name: Build and push the image
         id: image
         run: |
-          tags=(--tag "$IMAGE:$TAG")
-          # A tag with a hyphen is a prerelease and does not move latest; latest is the last full release pushed, not the highest.
-          case "$TAG" in *-*) ;; *) tags+=(--tag "$IMAGE:latest") ;; esac
-          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" "${tags[@]}" --metadata-file image.json --push .
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" --tag "$IMAGE:$TAG" --metadata-file image.json --push .
           echo "digest=$(jq -r '."containerimage.digest"' image.json)" >> "$GITHUB_OUTPUT"
       - if: env.PRIVATE == 'true'
         run: echo "::warning::the files and the image are not signed while the repository is private."
@@ -114,3 +127,18 @@ jobs:
           curl -fsSL -o /dev/null "https://github.com/Bochlab/guildhall/releases/download/$TAG/checksums.txt" && exit
           [ "$PRIVATE" = true ] && { echo "::warning::the files need a login while the repository is private."; exit; }
           echo "::error::the files cannot be downloaded without a login. Make the repository public."; exit 1
+      # Last, so that whoever takes latest, or reads the site, gets a release that is out. A tag with a hyphen is a prerelease
+      # and moves neither. latest is the last full release pushed, not the highest.
+      - name: latest is this release
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+      - name: Publish the site of this release
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

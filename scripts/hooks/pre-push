@@ -1,0 +1,12 @@
+#!/bin/sh
+# Says when what you push has not passed `scripts/test.sh ci`. It only looks, and takes no time. To use it:
+#   git config core.hooksPath scripts/hooks
+# To push all the same, such as a branch without a pull request: git push --no-verify
+log=$(git rev-parse --git-common-dir)/guildhall-ci
+while read -r _ commit to _; do
+  case "$commit$to" in *[!0]*refs/heads/*) ;; *) continue ;; esac # a deleted branch, or a tag
+  tree=$(git rev-parse "$commit^{tree}") || exit 1
+  [ -e "$log/$tree/all.passed" ] && continue
+  echo "$to has not passed scripts/test.sh ci on these files. Run it first, or push with --no-verify." >&2
+  exit 1
+done

@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page, type Route } from "@playwright/test"
 import { checkAll } from "./check"
 import { app, test } from "./server"
-import { admin, approveAlone, inReview, publish, openPerson } from "./staff"
+import { admin, approveAlone, failUntilRetry, inReview, publish, openPerson } from "./staff"
 
 // The recovery paths: a Retry inside a form, a reply landing after the learner moved on, a Submit in doubt, Enter on a window that would discard, the publisher's holding window, and
 // staff and learner pages whose second read failed. Mocks only the reads each case needs to fail.
@@ -288,7 +288,7 @@ test("failed lists and settings offer a Retry before showing empty states or dep
     ["/ranges", "designs", "Range designs", "Nothing to launch yet"],
   ]) {
     const route = "**/api/" + api
-    await boss.route(route, (r) => r.fulfill({ status: 500, json: { error: "unavailable" } }))
+    const press = await failUntilRetry(boss, route, { status: 500, json: { error: "unavailable" } })
     await boss.goto(path)
     const retry = boss.getByRole("button", { name: "Retry The " + what, exact: true })
     await expect(retry).toBeVisible()
@@ -297,8 +297,7 @@ test("failed lists and settings offer a Retry before showing empty states or dep
     else await expect(content).toHaveCount(0)
     await checkAll(boss, path + " failed " + api)
     await shots(boss, "retry" + path.replaceAll("/", "-") + "-" + api.split("/")[0])
-    await boss.unroute(route)
-    await retry.press("Enter")
+    await press(retry, () => retry.press("Enter"))
     await expect(retry).toHaveCount(0)
     await expect(content).toBeVisible()
   }
@@ -339,17 +338,14 @@ test("a failed refresh keeps the person open and locks changes until Retry", asy
   await win.getByRole("button", { name: /^Link existing/ }).click()
   const input = win.getByLabel("Ludus user ID")
   await input.fill("Example")
-  // The page may read again by itself, so nothing but the press ends the failure.
-  await boss.route("**/api/people/*", async (r) => await boss.evaluate(() => "pressed" in window) ? r.fallback() : r.fulfill({ status: 500, json: { error: "unavailable" } }))
+  const press = await failUntilRetry(boss, "**/api/people/*", { status: 500, json: { error: "unavailable" } })
   await boss.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(win.getByRole("alert")).toContainText("could not be read again")
   await expect(input).toBeDisabled()
   await expect(win.getByLabel("Role of ana@example.com")).toBeDisabled()
   await shots(boss, "person-stale")
-  await boss.evaluate(() => addEventListener("click", () => Object.assign(window, { pressed: true }), { capture: true, once: true }))
-  await win.getByRole("button", { name: /^Retry/ }).click()
+  await press(win.getByRole("button", { name: /^Retry/ }))
   await expect(input).toBeEnabled()
-  await boss.unroute("**/api/people/*")
   await expect(input).toHaveValue("Example")
   await boss.keyboard.press("Escape")
 })
@@ -478,11 +474,10 @@ test("Retry in the New Assignment window reads again and never assigns", async (
   await boss.unroute("**/api/classes")
 })
 
-/** The Assignments read, the one Assignment's first person given a sitting, or failing when state is "fail". */
-async function sitting(p: Page, get: () => { state: string; status?: string; doneAt?: string } | "fail") {
+/** The Assignments read, the one Assignment's first person given a sitting. */
+async function sitting(p: Page, get: () => { state: string; status?: string; doneAt?: string }) {
   await p.route(`**/api/assignments/${asg}`, async (route) => {
     const s = get()
-    if (s === "fail") return route.fulfill({ status: 503, json: { error: "unavailable" } })
     const a = (await (await route.fetch()).json()) as { id: number; people: Record<string, unknown>[] }
     if (s.state) Object.assign(a.people[0], { examState: s.state, ...(s.status ? { status: s.status, doneAt: s.doneAt } : {}) })
     return route.fulfill({ json: a })
@@ -512,19 +507,17 @@ test("on a phone an Exam's sitting, its End Exam and a dated pass show as on a d
 })
 
 test("while the Assignment's read is failing, nothing on it can be changed, and a good read gives the controls back", async () => {
-  let s: { state: string } | "fail" = { state: "open" }
-  await sitting(boss, () => s)
+  await sitting(boss, () => ({ state: "open" }))
   await boss.goto(`/teach/assignments/${asg}`)
   await expect(boss.getByRole("button", { name: "Change" })).toBeEnabled()
-  s = "fail"
+  const press = await failUntilRetry(boss, `**/api/assignments/${asg}`)
   await boss.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(boss.getByRole("alert")).toContainText("could not be read again just now")
   await expect(boss.getByRole("button", { name: "Change" })).toBeDisabled()
   await expect(boss.getByRole("button", { name: "Remove Assignment" })).toBeDisabled()
   await expect(boss.getByRole("button", { name: /^End Exam for / })).toBeDisabled()
   await expect(boss.getByRole("link", { name: /: open their evidence$/ })).toBeVisible()
-  s = { state: "open" }
-  await boss.getByRole("button", { name: /^Retry/ }).click()
+  await press(boss.getByRole("button", { name: /^Retry/ }))
   await expect(boss.getByRole("alert")).toHaveCount(0)
   await expect(boss.getByRole("button", { name: "Change" })).toBeEnabled()
   await expect(boss.getByRole("button", { name: "Remove Assignment" })).toBeEnabled()
@@ -534,19 +527,17 @@ test("while the Assignment's read is failing, nothing on it can be changed, and 
 
 test("a submitted Exam on Home shows its receipt, and a Home that cannot be read guesses nothing", async () => {
   // Home's own read as for an Exam submitted and waiting: nothing to continue, its one Assignment an Exam.
-  let fail = true
   await ana.route("**/api/home", async (route) => {
-    if (fail) return route.fulfill({ status: 503, json: { error: "unavailable" } })
     const h = await (await route.fetch()).json()
     h.continue = undefined
     h.assigned = h.assigned.filter((a: { slug: string }) => a.slug === slug).map((a: object) => ({ ...a, style: "exam", examState: "review", status: undefined, passedAt: undefined, unitsPassed: 0, unitsTotal: 1 }))
     return route.fulfill({ json: h })
   })
+  const press = await failUntilRetry(ana, "**/api/home")
   await ana.goto("/")
   await expect(ana.getByRole("alert")).toContainText("Your Home could not be loaded")
   await expect(ana.getByText(/cannot be started today|required done|with an Instructor/)).toHaveCount(0)
-  fail = false
-  await ana.getByRole("button", { name: /^Retry/ }).click()
+  await press(ana.getByRole("button", { name: /^Retry/ }))
   const next = ana.getByRole("region", { name: "Your progress and what to do next" })
   const row = ana.locator("section[aria-labelledby='assigned-title']").getByRole("listitem").filter({ hasText: "Recovery" })
   await expect(next).toContainText("Your Exam is with an Instructor")
@@ -675,9 +666,7 @@ test("an outline whose read failed again offers no launch, the fallback link inc
   const first = ana.getByRole("listitem").filter({ has: ana.getByRole("heading", { name: "How rocks form", exact: true }) })
   await first.getByRole("button", { name: /^Open How rocks form/ }).click()
   await expect(first.getByRole("link", { name: "Open How rocks form in a new window" })).toBeVisible()
-  // The page reads again by itself too, so the read fails until Retry is pressed.
-  await ana.evaluate(() => addEventListener("click", (e) => { if ((e.target as Element).closest("button")?.textContent?.includes("Retry")) document.documentElement.dataset.pressed = "yes" }, true))
-  await ana.route(`**/api/learn/courses/${pub}`, async (r) => (await ana.evaluate(() => document.documentElement.dataset.pressed)) ? r.continue() : r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  const press = await failUntilRetry(ana, `**/api/learn/courses/${pub}`)
   await ana.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(ana.locator("#outline-stale")).toBeVisible()
   const outline = ana.locator("#outline")
@@ -686,7 +675,7 @@ test("an outline whose read failed again offers no launch, the fallback link inc
   await expect(outline.getByText("Waiting for a fresh read").first()).toBeVisible()
   await expect(ana.getByRole("link", { name: /^(Start|Continue|Review):/ })).toHaveCount(0)
   await shots(ana, "course-outline-stale")
-  await ana.getByRole("button", { name: /^Retry/ }).click()
+  await press(ana.getByRole("button", { name: /^Retry/ }))
   await expect(ana.locator("#outline-stale")).toHaveCount(0)
   await ana.unrouteAll({ behavior: "wait" })
   await expect(first.getByRole("button", { name: /^Open How rocks form/ }).or(first.getByRole("link", { name: /in a new window$/ })).first()).toBeVisible()

@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process"
+import { mkdirSync } from "node:fs"
+import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { test as base } from "@playwright/test"
 
@@ -12,11 +14,13 @@ export let site = ""
 export let vmFilesURL = ""
 
 export const test = base.extend<object, { server: void }>({
-  server: [async ({}, use) => {
+  server: [async ({}, use, { project }) => {
+    if (process.env.CI) mkdirSync(project.outputDir, { recursive: true })
     // globalSetup built the binary; it finds the run's folder in the environment.
     const p = spawn(process.env.GUILDHALL_E2E_BINARY!, ["-test.run=^TestE2EServer$", "-test.v", "-test.timeout=0"], {
       cwd: new URL("../../internal/server", import.meta.url).pathname,
-      env: { ...process.env, GUILDHALL_E2E_LISTEN: "localhost:0", GUILDHALL_E2E_VM_LISTEN: "localhost:0", GUILDHALL_E2E_DELIVERY_LISTEN: "localhost:0" },
+      env: { ...process.env, GUILDHALL_E2E_LISTEN: "localhost:0", GUILDHALL_E2E_VM_LISTEN: "localhost:0", GUILDHALL_E2E_DELIVERY_LISTEN: "localhost:0",
+        ...(process.env.CI && { GUILDHALL_E2E_LOG: join(project.outputDir, `server-${project.name}.log`) }) },
       stdio: ["ignore", "pipe", "inherit"],
     })
     const at = await serving(p)

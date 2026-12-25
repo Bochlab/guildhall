@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
-import { expect, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, type APIRequestContext, type Locator, type Page, type Route } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
 
@@ -219,4 +219,20 @@ export async function shots(p: Page, name: string, prep?: () => Promise<void>) {
     })
   }
   if (was) await p.setViewportSize(was)
+}
+
+/** Reads of url fail until the function it returns has pressed Retry, by a click unless told otherwise. A page that the
+ * server could not answer reads again by itself, so with a failure that ends before the press, Retry may be gone. */
+export async function failUntilRetry(p: Page, url: string, answer: { status: number; json: object } = { status: 503, json: { error: "unavailable" } }) {
+  await p.evaluate(() => { delete (window as { retried?: boolean }).retried })
+  const fail = async (r: Route) => {
+    const over = await p.evaluate(() => "retried" in window).catch(() => false) // it is going to another page
+    return over || r.request().method() !== "GET" ? r.fallback() : r.fulfill(answer)
+  }
+  await p.route(url, fail)
+  return async (button: Locator, press = () => button.click()) => {
+    await button.evaluate(() => addEventListener("click", () => Object.assign(window, { retried: true }), { capture: true, once: true }))
+    await press()
+    await p.unroute(url, fail)
+  }
 }

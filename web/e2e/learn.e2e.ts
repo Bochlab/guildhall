@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { app, site, test } from "./server"
-import { admin, approveAlone, publish, publishToAll } from "./staff"
+import { admin, approveAlone, failUntilRetry, publish, publishToAll } from "./staff"
 
 // One outline and one Continue for every kind of AU: a Course of generated activities and a
 // publisher's Course, through Home's Continue, a publisher's AU in a window of its own (status, a blocked window, a
@@ -662,7 +662,7 @@ test("a Range Unit whose Course read failed again launches nothing, from its pag
   await eve.goto(`/courses/${mixed}`)
   const row = eve.getByRole("listitem").filter({ has: eve.getByRole("heading", { name: "Find the flag" }) })
   await expect(row).toBeVisible()
-  await eve.route(`**/api/learn/courses/${mixed}`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  let press = await failUntilRetry(eve, `**/api/learn/courses/${mixed}`)
   await eve.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(eve.locator("#outline-stale")).toBeVisible()
   await expect(row.getByText("Waiting for a fresh read")).toBeVisible()
@@ -673,8 +673,7 @@ test("a Range Unit whose Course read failed again launches nothing, from its pag
   await expect(eve.getByText(/Launch waits until the Course is read again/)).toBeVisible()
   await expect(eve.getByRole("button", { name: "Launch Range" })).toBeDisabled()
   await expect(eve.getByRole("button", { name: /^Retry/ }).first()).toBeEnabled() // that read has failed too
-  await eve.unroute(`**/api/learn/courses/${mixed}`)
-  await eve.getByRole("button", { name: /^Retry/ }).first().click()
+  await press(eve.getByRole("button", { name: /^Retry/ }).first())
   await expect(eve.getByText(/Launch waits until the Course is read again/)).toHaveCount(0)
 
   // The last-slot window open, with the quiz after it: the read fails, and neither its Launch nor Next to the quiz
@@ -689,7 +688,7 @@ test("a Range Unit whose Course read failed again launches nothing, from its pag
   await eve.getByRole("button", { name: "Launch Range" }).click()
   const ask = eve.getByRole("dialog", { name: "Use your last Range slot?" })
   await expect(ask).toBeVisible()
-  await eve.route(`**/api/learn/courses/${mixed}`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  press = await failUntilRetry(eve, `**/api/learn/courses/${mixed}`)
   await eve.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
   await expect(eve.getByText(/Launch waits until the Course is read again/)).toBeVisible()
   await expect(ask).toHaveCount(0)
@@ -698,8 +697,7 @@ test("a Range Unit whose Course read failed again launches nothing, from its pag
   await expect(units.getByRole("link", { name: "Closing quiz" })).toHaveCount(0)
   await eve.waitForTimeout(500)
   expect(launches).toEqual([])
-  await eve.unroute(`**/api/learn/courses/${mixed}`)
-  await eve.getByRole("button", { name: /^Retry/ }).first().click()
+  await press(eve.getByRole("button", { name: /^Retry/ }).first())
   await expect(units.getByRole("link", { name: "Closing quiz" })).toBeVisible()
   await expect(eve.getByRole("button", { name: "Launch Range" })).toBeEnabled()
   await eve.unrouteAll({ behavior: "wait" })

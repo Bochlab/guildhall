@@ -1,8 +1,11 @@
 name: Pages
-# Publishes the site of the newest release, so that it describes what people can install, and of main until there is one.
-# It runs only by hand: turn Pages on once (Settings, Pages, Source: GitHub Actions), then press "Run workflow" on main, or
-# `gh workflow run pages.yml`.
+# Publishes the site of the newest release, so that it describes what people can install, and of main until there is one. The
+# release workflow starts it as its last step. A push of text to main publishes only while there is no release.
+# Turn Pages on once: Settings, Pages, Source: GitHub Actions. By hand: `gh workflow run pages.yml`.
 on:
+  push:
+    branches: [main]
+    paths: [README.md, 'docs/**', 'site/**']
   workflow_dispatch:
     inputs:
       ref:
@@ -16,8 +19,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # What to make it from, or nothing after a push once there is a release.
+  source:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.source.outputs.ref }}
     steps:
       - id: source
         env:
@@ -28,16 +35,27 @@ jobs:
             grep -q 'HTTP 404' error || { cat error; exit 1; }
             newest=main
           fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$newest" != main ]; then newest=; fi
           echo "ref=${REF:-$newest}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
+    if: needs.source.outputs.ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.source.outputs.ref }}
-      - uses: ./.github/actions/web
-      - run: npm run site # makes it, and publishes nothing that has a dead link or fails axe
+          ref: ${{ needs.source.outputs.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit
         working-directory: web
+      - run: node site/build.mjs # its links and axe were checked on the pull request
         env:
           SITE_URL: ${{ vars.SITE_URL }} # optional: the site's address, for the picture in link previews
-          SITE_REF: ${{ steps.source.outputs.ref }} # where its links to files lead
+          SITE_REF: ${{ needs.source.outputs.ref }} # where its links to files lead
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/site

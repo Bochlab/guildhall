@@ -75,6 +75,6 @@ export default defineConfig({
   timeout: 120_000, // each check runs at three widths and tabs through every control
   forbidOnly: !!process.env.CI,
   ...(process.env.CI && { reporter: "list" as const }), // show how long each test took
-  // A trace costs more than the flows themselves; ask for one with --trace retain-on-failure.
-  use: { screenshot: "only-on-failure" },
+  // CI uploads test-results when a test fails. Here, ask for a trace with --trace retain-on-failure.
+  use: { screenshot: "only-on-failure", trace: process.env.CI ? "retain-on-failure" : "off" },
 })

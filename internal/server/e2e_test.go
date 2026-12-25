@@ -47,6 +47,13 @@ func TestE2EServer(t *testing.T) {
 		t.Skip("set GUILDHALL_E2E_LISTEN to serve the UI for Playwright: scripts/test.sh e2e")
 	}
 	a := newUnstartedApp(t)
+	if path := os.Getenv("GUILDHALL_E2E_LOG"); path != "" { // what the server logged, beside the traces of a failed flow
+		t.Cleanup(func() {
+			if err := os.WriteFile(path, []byte(a.logs.String()), 0o644); err != nil {
+				t.Error(err)
+			}
+		})
+	}
 	a.ui = web.UI
 	a.listener, a.listen = listenAt(t, os.Getenv("GUILDHALL_E2E_LISTEN"))
 	at := map[string]string{"app": "http://" + a.listen, "content": a.content}

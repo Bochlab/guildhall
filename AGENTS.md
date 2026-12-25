@@ -14,20 +14,16 @@ npm --prefix web run build
 go build ./cmd/guildhall
 ```
 
-For the site checks, install the Chromium shell using the project’s Playwright version. The browser test script installs Chromium itself.
-
-```sh
-(cd web && npx playwright install chromium --only-shell)
-```
-
 Pick the [tests that cover the change](CONTRIBUTING.md#tests) and adjust these example filters.
 
 ```sh
 scripts/test.sh go ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v
 scripts/test.sh web theme.test
 scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"
-npm --prefix web run site
+scripts/test.sh site
 ```
+
+Before the first push, commit and run `scripts/test.sh ci`: everything a pull request runs on GitHub, so that it is green the first time. Never push to see whether CI passes.
 
 Confirm that the intended tests ran. Report what passed, what failed and what you could not verify. Run `go generate ./...` after changing `internal/api`, the database schema or `internal/db/queries.sql`. Never edit generated files by hand.
 

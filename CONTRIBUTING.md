@@ -21,11 +21,7 @@ A local build prints `dev`. Include the output of `git rev-parse --short HEAD` i
 
 ## Tests
 
-Pick the checks that cover your change. The examples below run from the repository root in Bash. The browser test script installs Chromium. To check the public site separately, install the Chromium shell after `npm --prefix web ci`, as CI does.
-
-```sh
-(cd web && npx playwright install chromium --only-shell)
-```
+Pick the checks that cover your change. The examples below run from the repository root in Bash. The browser test script installs Chromium.
 
 | Change | Example check |
 | --- | --- |
@@ -33,7 +29,7 @@ Pick the checks that cover your change. The examples below run from the reposito
 | Same test on disposable PostgreSQL | `scripts/test.sh go-postgres ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v` |
 | UI helpers | `scripts/test.sh web theme.test` |
 | Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
-| README, guides, API reference or public site | `npm --prefix web run site` |
+| README, guides, API reference or public site | `scripts/test.sh site` |
 | Container and Compose setup | `scripts/test.sh stack` |
 | Installer, updater, release files or their licences | `scripts/test.sh package` |
 
@@ -41,7 +37,17 @@ Replace the example filters with a test that exercises your change. Check the te
 
 The SQLite and web unit tests work without Docker. Start Docker for the PostgreSQL, browser, stack and conformance checks. Each browser test file gets its own server and database. Use `--workers=1` to run files one at a time.
 
-`scripts/test.sh full` runs six suites, including both ADL conformance suites. The stack and package checks run separately. The package check also needs Helm and [Podman](https://podman.io), which runs its guests without root. See [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
+### Before you push
+
+Commit, then run everything that a pull request runs on GitHub:
+
+```sh
+scripts/test.sh ci
+```
+
+It needs the tools of all the suites: Docker with Buildx and Compose, Helm, ShellCheck, `sshd`, `xmllint` and [Podman](https://podman.io), which runs its guests without root. It goes on after a failure, so that you see them all at once, and it does not run a suite again that passed on the same files. A change of text alone takes the short way: the site's checks and the tests that read the guides. If you cannot run it all, run what covers your change and say in the pull request what you left out: GitHub runs the rest.
+
+`git config core.hooksPath scripts/hooks` adds a reminder to `git push`. See the [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
 
 ## Where to work
 
