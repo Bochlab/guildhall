@@ -60,7 +60,7 @@ func TestATestDeployVerifiesOnlyTheWorkstationTemplateItUsed(t *testing.T) {
 }
 
 // Ludus runs a user's own collection before the global one, so a launch is refused while the person holds one
-// of a collection the Blueprint uses, as for a role.
+// of a collection the Blueprint uses, as for a role, or a role named like one of that collection.
 func TestALaunchIsRefusedWhileTheLudusUserHoldsItsOwnCopyOfACollection(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -78,6 +78,13 @@ func TestALaunchIsRefusedWhileTheLudusUserHoldsItsOwnCopyOfACollection(t *testin
 	r := a.tryLaunch(cookie, map[string]any{"blueprintId": bs["colls"]["id"]})
 	if r.status != 409 || !strings.Contains(r.body["error"].(string), "community.general") {
 		t.Fatalf("launch with a shadowing collection: %d %v", r.status, r.body)
+	}
+	// Nor a role named like one that the collection holds. One of another collection is not in the way.
+	a.ludus.SetUserCollections("guildhallp1")
+	a.ludus.SetUserRoles("guildhallp1", "community.general.sudo", "community.general_extra.sudo")
+	r = a.tryLaunch(cookie, map[string]any{"blueprintId": bs["colls"]["id"]})
+	if said, _ := r.body["error"].(string); r.status != 409 || !strings.Contains(said, "the role community.general.sudo,") {
+		t.Fatalf("launch with a copy of a collection's role: %d %v", r.status, r.body)
 	}
 	if td := a.testDeployOf(cookie, "colls"); td["state"] != "none" {
 		t.Fatalf("a refused launch is no test deploy: %v", td)
