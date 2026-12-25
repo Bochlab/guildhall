@@ -41,7 +41,7 @@ type entry struct {
 	kind       byte // a tar type; 0 is a file
 }
 
-func makeTar(t *testing.T, entries ...entry) []byte {
+func makeTar(t testing.TB, entries ...entry) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	w := tar.NewWriter(&b)
@@ -76,7 +76,7 @@ func gz(raw []byte) []byte {
 }
 
 // makeZip writes each entry as change leaves it, so a header can say what is not true.
-func makeZip(t *testing.T, change func(*zip.FileHeader), entries ...entry) []byte {
+func makeZip(t testing.TB, change func(*zip.FileHeader), entries ...entry) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
@@ -198,4 +198,32 @@ func TestArchiveRefuses(t *testing.T) {
 			refused(t, err, c.want)
 		})
 	}
+}
+
+// Whatever is uploaded, what comes out of it is within the limits and has plain paths.
+func FuzzArchive(f *testing.F) {
+	small(f)
+	a, b := entry{name: "x-1/courses/a", body: "1"}, entry{name: "x-1/.git/config", body: "2"}
+	link := entry{name: "x-1/courses/l", kind: tar.TypeSymlink}
+	f.Add(makeZip(f, nil, a, b))
+	f.Add(makeTar(f, a, b, link))
+	f.Add(gz(makeTar(f, a)))
+	f.Add(makeTar(f, entry{name: "courses/../../a", body: "1"}))
+	f.Add(gz(make([]byte, 1<<18)))
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		files, _, err := Archive(raw)
+		if err != nil {
+			return
+		}
+		total := 0
+		for name, data := range files {
+			total += len(data)
+			if CheckPath(name) != nil || strings.Contains("/"+strings.ToLower(name)+"/", "/.git/") {
+				t.Errorf("the path %q is accepted", name)
+			}
+		}
+		if len(files) > limits.files || int64(total) > limits.unpacked {
+			t.Errorf("%d files of %d bytes are more than the limit", len(files), total)
+		}
+	})
 }

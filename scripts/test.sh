@@ -14,6 +14,8 @@
 #   guides                       the Go tests that read the guides
 #   lint                         ShellCheck, the Helm chart, the Compose file, and whether the generated files are current
 #   holes                        known holes in Go, its modules as far as we call them, and the packages of the UI
+#   races [go test arguments]    the Go tests with Go's race detector, on SQLite. Each week, as it takes three times as long
+#   fuzz [time]                  every fuzz test with new made-up input, for a minute each unless you say. Each week too
 #   ci                           all that a pull request runs on GitHub, before the first push. It takes what is committed,
 #                                keeps the logs in .git, and runs no suite again that passed on the same files
 #   needed [commit]              the suites a pull request runs: for what changed since a commit, or all
@@ -27,7 +29,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 BASE=/var/tmp/guildhall-test-$(id -u) # it outlives a reboot, as a container can
 TMP=/tmp
-cmd=${1:-} RUN='' before=''
+cmd=${1:-} RUN='' before='' docker=yes
+case $cmd in go | races | fuzz) docker='' ;; esac # they start no container, and Docker need not be there
 
 # owned <run>: the processes of a run, by their environment.
 owned() { grep -lszx "GUILDHALL_TEST_RUN=$1" /proc/[0-9]*/environ | cut -d/ -f3; }
@@ -51,7 +54,7 @@ remove() {
     kill -KILL $pids 2>/dev/null || true
     sleep 0.1
   done
-  if [ "$cmd" = go ]; then # it starts no container, and Docker need not be there
+  if [ -z "$docker" ]; then
     rm -rf "$TMP/${1:?}" && rmdir "$BASE/$1"
     return
   fi
@@ -85,7 +88,7 @@ sweep() {
 begin() {
   (umask 077; mkdir -p "$BASE")
   [ -O "$BASE" ] || { echo "$BASE belongs to someone else" >&2; exit 1; }
-  [ "$cmd" = go ] || sweep
+  [ -z "$docker" ] || sweep
   local d
   d=$(mktemp -d "$BASE/new.XXXXXX")
   exec 9<"$d"
@@ -138,7 +141,7 @@ finish() {
 # it is free as soon as this script is gone.
 suite() {
   begin
-  if [ "$cmd" != go ]; then
+  if [ -n "$docker" ]; then
     before=$(snapshot)
     echo "$RUN  $(counts "$before")"
   fi
@@ -203,6 +206,18 @@ generated() {
   [ "$was" = "$(cat $files | git hash-object --stdin)" ] || { echo "The generated files were not current. They are now: commit them." >&2; return 1; }
 }
 
+# fuzz runs every fuzz test within a suite, one after another, as Go takes one at a time. What makes one fail is kept in a
+# testdata folder beside it: commit that with the fix, and every run of the Go tests tries it.
+fuzz() {
+  local found file name rc=0
+  found=$(grep -rE --include='*_test.go' --exclude-dir=node_modules '^func Fuzz' . | sed -E 's/^([^:]+):func (Fuzz[A-Za-z0-9_]*).*/\1 \2/')
+  [ -n "$found" ] || { echo "no fuzz tests" >&2; return 1; }
+  while read -r file name; do
+    go test -run '^$' -fuzz "^$name\$" -fuzztime "$1" "./${file%/*}" || rc=$?
+  done <<<"$found"
+  return "$rc"
+}
+
 # adl runs the ADL suites within a suite.
 adl() {
   local s rc=0
@@ -212,7 +227,7 @@ adl() {
   done
   return "$rc"
 }
-export -f on_postgres go_tests adl
+export -f on_postgres go_tests adl fuzz
 
 web_deps() { [ web/node_modules/.package-lock.json -nt web/package-lock.json ] || npm --prefix web ci; }
 
@@ -299,6 +314,12 @@ web)
 go)
   suite bash -c 'go_tests "$@"' go "$@"
   ;;
+races)
+  [ "$#" -gt 0 ] || set -- ./...
+  # SQLite is C made into Go, with pointers that the detector takes for faults.
+  suite bash -c 'go_tests "$@"' go "$@" -race -gcflags=modernc.org/sqlite/lib=-race=false -parallel 8 -timeout 40m
+  ;;
+fuzz) suite bash -c 'fuzz "$1"' fuzz "${1:-1m}" ;;
 go-postgres)
   suite bash -c 'on_postgres go_tests "$@"' go-postgres "$@"
   ;;

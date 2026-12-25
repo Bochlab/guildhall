@@ -6,15 +6,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/server"
 )
 
 // dbRows is every row the query gives, each as text, bytes included.
@@ -340,4 +344,31 @@ func (a *app) useRoom(code string, used cmi5.Used) {
 func decoded(b []byte) (v any) {
 	json.Unmarshal(b, &v)
 	return v
+}
+
+// What a large upload took is given back once it is done, as two in a row would not fit into the 1 GB that a small
+// installation has. A small save does not pay for that. Not in parallel: it counts for the whole program.
+func TestOnlyALargeUseOfASlotGivesItsMemoryBack(t *testing.T) {
+	forced := func() uint32 {
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.NumForcedGC
+	}
+	use := func(bytes int) {
+		release, ok := server.Slot(httptest.NewRecorder(), make(chan struct{}, 1))
+		if !ok {
+			t.Fatal("no slot")
+		}
+		held := make([]byte, bytes)
+		release()
+		runtime.KeepAlive(held)
+	}
+	before := forced()
+	use(1 << 20)
+	time.Sleep(200 * time.Millisecond) // nothing is to happen
+	if n := forced(); n != before {
+		t.Errorf("1 MB made Guildhall read all of its memory %d times", n-before)
+	}
+	use(40 << 20)
+	eventually(t, "40 MB given back", func() bool { return forced() > before })
 }

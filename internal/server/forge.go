@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/http"
 	"runtime/debug"
+	"runtime/metrics"
 	"slices"
 	"strconv"
 	"strings"
@@ -268,14 +269,28 @@ func slot(w http.ResponseWriter, slots chan struct{}) (release func(), ok bool) 
 	select {
 	case slots <- struct{}{}:
 		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Minute))
+		before := allocated()
 		return func() {
 			<-slots
-			go debug.FreeOSMemory() // Go would keep hundreds of MB for later
+			if allocated()-before >= largeUse {
+				go debug.FreeOSMemory() // Go would keep hundreds of MB for later
+			}
 		}, true
 	default:
 		tryAgain(w, "Guildhall is busy reading other files. Try again in a minute.")
 		return nil, false
 	}
+}
+
+// largeUse is how much is allocated while a slot is taken before its memory is given back at once. Doing so reads all
+// memory in use, which was half of the work of the server's tests when each small save did it.
+const largeUse = 32 << 20
+
+// allocated counts the bytes that Guildhall ever took for its objects.
+func allocated() uint64 {
+	m := []metrics.Sample{{Name: "/gc/heap/allocs:bytes"}}
+	metrics.Read(m)
+	return m[0].Value.Uint64()
 }
 
 // importArchive saves the projects in the archive that is the request's body, each on top of the revision the query

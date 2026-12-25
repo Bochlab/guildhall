@@ -247,6 +247,7 @@ func TestTheTunnelFollowsTheServersNameToANewAddress(t *testing.T) {
 	const before = "192.0.2.1" // nobody
 	dns.set("2001:db8::1", before)
 	c.set("guildhall", conf, "")
+	<-c.changed // it is there from the start: a change closes a tunnel whose name nobody knows
 	tn := run(t, c, slog.New(slog.NewTextHandler(logs, nil)), logs, func(tn *tunnel.Tunnel) { tn.SetLookup(dns.lookup, 50*time.Millisecond) })
 	eventually(t, "open to the first address, the IPv4 one", func() bool { return tn.Status().Endpoint == before+":"+port })
 

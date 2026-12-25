@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "ca.crt")
 	t.Setenv("PGSSLMODE", "verify-full")
 	t.Setenv("PGSSLROOTCERT", file)
-	var server tls.Certificate
+	var server atomic.Pointer[tls.Certificate]
 	renew := func() []byte {
 		key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		cert := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}}
@@ -36,7 +37,7 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		server = tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+		server.Store(&tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key})
 		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	}
 	os.WriteFile(file, renew(), 0o600)
@@ -52,13 +53,13 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 			if err != nil {
 				return
 			}
-			go func(cert tls.Certificate) {
+			go func(cert *tls.Certificate) {
 				defer c.Close()
 				if _, err := pgproto3.NewBackend(c, c).ReceiveStartupMessage(); err != nil { // asks for TLS
 					return
 				}
 				c.Write([]byte("S"))
-				s := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{cert}})
+				s := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{*cert}})
 				b := pgproto3.NewBackend(s, s)
 				if _, err := b.ReceiveStartupMessage(); err != nil {
 					return
@@ -79,7 +80,7 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 						b.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
 					}
 				}
-			}(server)
+			}(server.Load())
 		}
 	}()
 

@@ -21,7 +21,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 | Before a push, on your machine | `scripts/test.sh ci`: every suite a pull request runs |
 | A pull request | The same suites, side by side. The check `test` passes when each passed, or was not needed |
 | A merge to `main` | No tests: the ruleset asks for an up-to-date branch, so these files passed. `cache.yml` fills the caches of downloads when they change. `pages.yml` publishes the site, until there is a release |
-| Each week | `holes.yml`: known holes in what we depend on |
+| Each week | `holes.yml`: known holes in what we depend on. `weekly.yml`: all Go tests with the race detector, and five minutes of made-up input for each fuzz test |
 | A version tag | `release.yml`: that `test` passed on these files, the known holes, and that what it built starts. [How to make one](operations.md#make-a-release) |
 
 `scripts/test.sh needed` holds the one list of suites, and says which of them a change needs. Text alone (`docs/`, `site/`, Markdown at the top) needs the site's checks, the UI's tests, which try the editor on every page of text here, and the Go tests that read the guides. The holes are looked for when a dependency or that look itself changes, and for a new version. A path it does not know runs everything. `deploy/ci_test.go` fails when a job in `ci.yml` runs something that is not on the list, so a new check is a new suite in `scripts/test.sh`.
