@@ -364,11 +364,14 @@ func repack(t *testing.T, archive, script string) string {
 func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	needsRelease(t)
 	first := filepath.Join(packed(t), "guildhall_linux_amd64.tar.gz")
+	// The next version is the same program under another name of the same length: a build of its own would compile everything again.
+	b := unpack(t, first)["guildhall"].data
+	if len(madeRelease) != len(nextRelease) || !bytes.Contains(b, []byte(madeRelease)) {
+		t.Fatalf("the program of %s cannot be renamed to %s", madeRelease, nextRelease)
+	}
 	program := filepath.Join(t.TempDir(), "guildhall")
-	build := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w -X main.version="+nextRelease, "-o", program, "./cmd/guildhall")
-	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOARCH=amd64")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("the next version: %v\n%s", err, out)
+	if err := os.WriteFile(program, bytes.ReplaceAll(b, []byte(madeRelease), []byte(nextRelease)), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	next := repack(t, first, "cp "+program+" guildhall")
 
