@@ -132,7 +132,11 @@ func notices(t *testing.T, where, text string) {
 	t.Helper()
 	want := []string{"Go, its runtime and standard library (go", read(t, "web/public/licenses.txt")}
 	list := "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}"
-	for _, m := range strings.Split(strings.TrimSpace(run(t, "go", "list", "-deps", "-f", list, "./cmd/guildhall")), "\n") {
+	mods, err := exec.Command("go", "list", "-deps", "-f", list, "./cmd/guildhall").Output() // what it downloads first goes to stderr
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	for _, m := range strings.Split(strings.TrimSpace(string(mods)), "\n") {
 		if m != "" {
 			want = append(want, "\n"+m+" (")
 		}
