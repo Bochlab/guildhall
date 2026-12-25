@@ -74,7 +74,7 @@ const version = read("compose.yaml").match(/ghcr\.io\/bochlab\/guildhall:v([^\s}
 const chart = read("charts/guildhall/Chart.yaml")
 if (!chart.includes("\nversion: " + version + "\n") || !chart.includes("\nappVersion: v" + version + "\n")) wrong("charts/guildhall/Chart.yaml", "is not " + version)
 for (const file of ["README.md", "site/home.html", ...globSync("docs/*.md")]) {
-  for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+)(?!\d|-dev)/g)) { // a build of a checkout is -dev
+  for (const [, named] of read(file).matchAll(/(?:\bv|guildhall-|guildhall:v)(\d+\.\d+\.\d+(?:-rc\.\d+)?)(?!\d|-dev)/g)) { // a build of a checkout is -dev
     if (named !== version) wrong(file, "names " + named + ", and compose.yaml " + version)
   }
 }

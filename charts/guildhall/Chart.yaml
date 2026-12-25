@@ -2,6 +2,6 @@ apiVersion: v2
 name: guildhall
 description: A self-hosted cyber range platform on Ludus, for Courses, CTFs and Exams
 type: application
-version: 0.1.0
-appVersion: v0.1.0
+version: 0.1.0-rc.1
+appVersion: v0.1.0-rc.1
 home: https://github.com/Bochlab/guildhall

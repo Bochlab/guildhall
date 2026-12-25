@@ -108,7 +108,7 @@ For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [archi
 
 ## State of the project
 
-**In development, and not in a working state yet.** The first release will be v0.1.0. Until it is out, the only way to look at Guildhall is to build a checkout as above, and nothing is promised to keep working or to keep its data. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
+**In development, and not in a working state yet.** There is no full release yet, only release candidates to try an installation with. Nothing is promised to keep working or to keep its data. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
 
 Known limits: one Guildhall runs at a time for one Ludus server, and grading needs UDP 51820 from Guildhall to that server.
 
