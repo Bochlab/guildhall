@@ -15,6 +15,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/jobs"
 )
 
 // The records exports: an Admin's results, the raw xAPI statements of one person, and the identity map
@@ -118,10 +119,10 @@ func (c *Catalog) StartExport(ctx context.Context, kind string, f api.RecordFilt
 		blocks = append(blocks, string(bytes.Join(raw(b), []byte("\n"))))
 	}
 	err = c.pool.Write(ctx, func(q *db.Queries) error {
-		if err := q.DeleteExpiredRecordExports(ctx, db.At(time.Now())); err != nil {
+		if err := q.DeleteExpiredRecordExports(ctx, db.At(c.Now())); err != nil {
 			return err
 		}
-		x, err := q.AddRecordExport(ctx, db.AddRecordExportParams{Kind: kind, Filters: fb, Counts: cb, Total: int32(len(items)), ExpiresAt: db.At(time.Now().Add(24 * time.Hour))})
+		x, err := q.AddRecordExport(ctx, db.AddRecordExportParams{Kind: kind, Filters: fb, Counts: cb, Total: int32(len(items)), ExpiresAt: db.At(c.Now().Add(24 * time.Hour))})
 		if err != nil {
 			return err
 		}
@@ -136,6 +137,65 @@ func (c *Catalog) StartExport(ctx context.Context, kind string, f api.RecordFilt
 	return out, err
 }
 
+// Sweeps deletes the exports whose day is over, whether or not anybody starts another. The API stops serving one on time
+// by itself.
+func (c *Catalog) Sweeps() []jobs.Sweep {
+	return []jobs.Sweep{{Name: "expired exports", Every: 10 * time.Minute, Run: func(ctx context.Context) error {
+		return c.pool.Write(ctx, func(q *db.Queries) error { return q.DeleteExpiredRecordExports(ctx, db.At(c.Now())) })
+	}}}
+}
+
+// Exports are the exports still served, the newest first.
+func (c *Catalog) Exports(ctx context.Context) ([]api.RecordExport, error) {
+	rows, err := db.New(c.pool).ListRecordExports(ctx, db.At(c.Now()))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.RecordExport, len(rows))
+	for i, x := range rows {
+		if out[i], err = exportOf(x); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func exportOf(x db.RecordExport) (api.RecordExport, error) {
+	out := api.RecordExport{ID: x.ID, Kind: x.Kind, Total: int(x.Total), Created: x.CreatedAt.Time, Expires: x.ExpiresAt.Time}
+	if json.Unmarshal(x.Filters, &out.Filters) != nil || json.Unmarshal(x.Counts, &out.Counts) != nil {
+		return out, errors.New("an export's filters or counts do not read")
+	}
+	return out, nil
+}
+
+// ExportFile gives write every item of export id, a line each, in order. head is called first, once the export is
+// known to be there.
+func (c *Catalog) ExportFile(ctx context.Context, id int64, head func(api.RecordExport), write func(lines string) error) error {
+	q := db.New(c.pool)
+	x, err := q.GetRecordExport(ctx, db.GetRecordExportParams{ID: id, Now: db.At(c.Now())})
+	if err != nil {
+		return db.NoRow(err, ErrNoExport)
+	}
+	out, err := exportOf(x)
+	if err != nil {
+		return err
+	}
+	head(out)
+	for after := int32(0); after < x.Total; {
+		rows, err := q.RecordExportItems(ctx, db.RecordExportItemsParams{ExportID: id, After: after, Lim: 1})
+		if err != nil {
+			return err
+		} else if len(rows) == 0 {
+			return ErrNoExport // it expired, or a person was erased, meanwhile
+		}
+		if err := write(rows[0].Body + "\n"); err != nil {
+			return err
+		}
+		after = rows[0].Seq
+	}
+	return nil
+}
+
 // ExportPage is at most limit items (100 by default) of export id after item after.
 func (c *Catalog) ExportPage(ctx context.Context, id int64, after, limit int) (api.RecordExportPage, error) {
 	if limit <= 0 {
@@ -143,14 +203,13 @@ func (c *Catalog) ExportPage(ctx context.Context, id int64, after, limit int) (a
 	}
 	limit = min(limit, MaxExportRows)
 	q := db.New(c.pool)
-	x, err := q.GetRecordExport(ctx, db.GetRecordExportParams{ID: id, Now: db.At(time.Now())})
+	x, err := q.GetRecordExport(ctx, db.GetRecordExportParams{ID: id, Now: db.At(c.Now())})
 	if err != nil {
 		return api.RecordExportPage{}, db.NoRow(err, ErrNoExport)
 	}
-	out := api.RecordExportPage{Export: api.RecordExport{ID: x.ID, Kind: x.Kind, Total: int(x.Total), Created: x.CreatedAt.Time, Expires: x.ExpiresAt.Time},
-		Items: []json.RawMessage{}}
-	if json.Unmarshal(x.Filters, &out.Export.Filters) != nil || json.Unmarshal(x.Counts, &out.Export.Counts) != nil {
-		return out, errors.New("an export's filters or counts do not read")
+	out := api.RecordExportPage{Items: []json.RawMessage{}}
+	if out.Export, err = exportOf(x); err != nil {
+		return out, err
 	}
 	if after < 0 || after > int(x.Total) {
 		return out, fmt.Errorf("%w: after is 0 to %d", ErrBadExport, x.Total)

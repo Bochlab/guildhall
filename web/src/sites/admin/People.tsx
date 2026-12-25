@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { LogOut, UserPlus } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Class, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
+import type { Class, EraseRequest, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
 import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, ReadState, roleOf } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { minute } from "@/lib/format"
-import { retainedText } from "@/lib/retained"
+import { goesText, retainedText, staysText } from "@/lib/retained"
 import { InviteForm, LinkToCopy } from "@/shared/InviteForm"
 import { ClassOf } from "@/shared/ClassOf"
 import { Listing, paged } from "@/shared/Listing"
@@ -98,6 +98,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
   const sso = useQuery({ queryKey: ["setup"], queryFn: () => api<SetupStatus>("/api/setup") }).data?.sso ?? false
   const [confirm, setConfirm] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [erasing, setErasing] = useState(false)
   const [linking, setLinking] = useState(false)
   const done = () => qc.invalidateQueries({ queryKey: ["people"] })
   const update = useMutation({ mutationFn: (u: PersonUpdate) => api<Person>(`/api/people/${p.id}`, u), onSuccess: done })
@@ -117,7 +118,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
     onSuccess: () => { onClose(); qc.invalidateQueries() },
   })
   // What a removal would take, read before the Delete is offered: learning records keep the person.
-  const impact = useQuery({ queryKey: ["impact", p.id], queryFn: () => api<PersonImpact>(`/api/people/${p.id}/impact`), enabled: removing, staleTime: 0 })
+  const impact = useQuery({ queryKey: ["impact", p.id], queryFn: () => api<PersonImpact>(`/api/people/${p.id}/impact`), enabled: removing || erasing, staleTime: 0 })
   const self = p.email === me.email
   const roles = { isAdmin: p.isAdmin, isInstructor: p.isInstructor, isAuthor: p.isAuthor, disabled: p.disabled }
   const error = update.error ?? link.error ?? ssoLink.error ?? reset.error
@@ -198,13 +199,17 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
             <Button size="sm" variant="danger" className="w-fit" onClick={() => setConfirm(true)}>{p.ludusUserLinked ? "Destroy Ranges and unlink" : "Delete Ludus user and Ranges"}</Button>
           )}
         </Line>
+        <Line label="Audit"><Link to={`/admin/audit?by=${encodeURIComponent(p.email)}`} className="w-fit text-small font-semibold text-accent hover:underline">What they did</Link></Line>
         {error && <Note tone="bad" role="alert" className="mb-3">{error.message}</Note>}
         {!self && (
           <Line label="Account">
             {p.disabled || p.invited ? (
-              // Delete again sends the destroys once more, should a Range or Ludus stop the first try.
-              <Button size="sm" variant="danger" className="w-fit" onClick={() => setRemoving(true)} aria-label={`${p.deleting ? "Delete again" : "Delete"} ${p.email}`}>{p.deleting ? "Delete again" : "Delete"}</Button>
-            ) : <span className="text-small text-muted">Disable them first to delete the account.</span>}
+              <span className="flex flex-wrap gap-1.5">
+                {/* Again sends the work once more, should a Range or Ludus stop the first try. */}
+                {!p.erasing && <Button size="sm" variant="danger" onClick={() => setRemoving(true)} aria-label={`${p.deleting ? "Delete again" : "Delete"} ${p.email}`}>{p.deleting ? "Delete again" : "Delete"}</Button>}
+                {p.disabled && <Button size="sm" variant="danger" onClick={() => setErasing(true)} aria-label={`${p.erasing ? "Erase again" : "Erase"} ${p.email}`}>{p.erasing ? "Erase again" : "Erase with records"}</Button>}
+              </span>
+            ) : <span className="text-small text-muted">Disable them first to delete or erase the account.</span>}
           </Line>
         )}
         {confirm && (
@@ -217,6 +222,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
             {del.isError && <p role="alert" className="mt-2 text-danger">{del.error.message}</p>}
           </ConfirmWindow>
         )}
+        {erasing && <EraseWindow p={p} impact={impact} locked={locked} onCancel={() => setErasing(false)} onDone={() => { onClose(); qc.invalidateQueries() }} />}
         {/* Delete says what it would do only once Guildhall has read what they hold: checking, unreadable and kept say so
             in neutral words, and only a person who can be deleted reads the irreversible ones. */}
         {removing && impact.data?.retained && !impact.isFetching && !impact.isError && (
@@ -236,12 +242,49 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
                   ? "Guildhall destroys every Range it made for them and unlinks their Ludus user, which stays, then removes them."
                   : "Guildhall destroys every Range it made for them and deletes their Ludus user, then removes them. Work on those Ranges is lost. Every other Range they hold in Ludus stays, their default Range too: remove those in Ludus if no one needs them."
                 : p.invited ? "Their invite link stops working." : "Guildhall removes them."}{" "}
-              The audit log keeps its lines about them. The email can be invited again, and someone who signs in with SSO comes back as a new person.
+              The audit keeps its lines about them. The email can be invited again, and someone who signs in with SSO comes back as a new person.
             </>}
             {remove.isError && <p role="alert" className="mt-2 text-danger">{remove.error.message}</p>}
           </ConfirmWindow>
         )}
       </fieldset>
     </Window>
+  )
+}
+
+/** Erases a person with their records, once the Admin has read what goes and what stays and typed whom it is about. */
+function EraseWindow({ p, impact, locked, onCancel, onDone }: { p: Person; impact: UseQueryResult<PersonImpact>; locked: boolean; onCancel: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState("")
+  const erase = useMutation({ mutationFn: () => api(`/api/people/${p.id}/erase`, { email: typed } satisfies EraseRequest), onSuccess: onDone })
+  const n = impact.isFetching || impact.isError ? undefined : impact.data
+  if (n?.eraseWaits) return <ConfirmWindow title={`Erase ${p.email}: not yet`} onCancel={onCancel} extra={<Note tone="warn" role="status" className="mt-3">{n.eraseWaits[0].toUpperCase() + n.eraseWaits.slice(1)}.</Note>}>Nothing has changed.</ConfirmWindow>
+  const goes = n && goesText(n), stays = n && staysText(n)
+  const same = typed.trim().toLowerCase() === p.email.toLowerCase()
+  return (
+    <ConfirmWindow title={`Erase ${p.email} for good?`} action="Erase" busy={erase.isPending} disabled={locked || !n || !same} onConfirm={() => erase.mutate()} onCancel={onCancel}
+      extra={<>
+        {impact.isError && <ReadError what={`${p.email}'s records`} error={impact.error} onRetry={() => impact.refetch()} retrying={impact.isFetching} className="mt-3" />}
+        {n && <div className="mt-3 grid gap-3 text-small">
+          <section aria-labelledby="goes"><h3 id="goes" className="slot-label">Goes</h3>
+            <ul className="grid list-disc gap-0.5 pl-4.5">
+              <li>Their account{goes!.length > 0 && `, with ${goes!.join(", ")}`} and every statement</li>
+              <li>{p.ludusUserLinked && p.ludusUserID ? "The link to their Ludus user, which stays in Ludus" : "The Ludus user Guildhall made for them"}</li>
+              <li>Their places in Classes, Assignments and Scoreboards</li>
+              <li>Every export kept here, as any may hold them</li>
+            </ul></section>
+          <section aria-labelledby="stays"><h3 id="stays" className="slot-label">Stays</h3>
+            <ul className="grid list-disc gap-0.5 pl-4.5">
+              <li>{stays!.length > 0 ? `What others use, as made by an "erased person": ${stays!.join(", ")}` : "Nothing they made that others use"}</li>
+              <li>The audit of what they did, without their email</li>
+              <li><b>Backups made before today still hold them</b>, and restoring one brings them back</li>
+              <li>What left Guildhall: files you downloaded, another record store, an LMS that launched them, Git repositories</li>
+            </ul></section>
+          <div><label htmlFor="erase-email" className="slot-label">Type {p.email} to confirm</label>
+            <Input id="erase-email" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} /></div>
+        </div>}
+        {erase.isError && <p role="alert" className="mt-2 text-small text-danger">{erase.error.message}</p>}
+      </>}>
+      {impact.isError ? "Nothing changes until Guildhall can say what they hold." : !n ? <span role="status">Checking {p.email}'s records...</span> : "This cannot be undone."}
+    </ConfirmWindow>
   )
 }

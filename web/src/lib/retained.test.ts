@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { retainedText } from "./retained"
 
-const none = { held: [] as string[], attempts: 0, examRecords: 0, reviews: 0, registrations: 0, launches: 0, deliveries: 0, actor: false, retained: false }
+const none = { held: [] as string[], attempts: 0, examRecords: 0, reviews: 0, registrations: 0, launches: 0, deliveries: 0, actor: false, retained: false, revisions: 0, releases: 0, assignments: 0, signOffs: 0, eraseWaits: "" }
 
 describe("retainedText", () => {
   it("names each kind of record a person has, singular or plural, and how to offboard them", () => {

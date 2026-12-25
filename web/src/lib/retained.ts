@@ -22,6 +22,19 @@ export function retainedText(n: PersonImpact, disabled = false): string {
     if (name && !parts.some((p) => p.endsWith(name)) && !parts.includes(name) && !(name === "Course launches" && n.launches > 0)) parts.push(name)
   }
   const held = parts.length ? parts.join(", ") : "Course statements"
-  const kept = `They have learning records (${held}), which Guildhall keeps until an explicit erasure decision, so they cannot be deleted.`
+  const kept = `They have learning records (${held}), which Delete does not take, so they stay. Erase takes the person with their records.`
   return disabled ? `${kept} They are already disabled: nothing more is needed to offboard them.` : `${kept} Disable them to offboard: they can no longer sign in, and their records stay.`
 }
+
+const several = (rows: [number, string, string][]) => rows.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
+
+/** What of a person others still use, so that it stays when they are erased, without their name. */
+export const staysText = (n: PersonImpact) => several([
+  [n.revisions, "save in the Forge", "saves in the Forge"], [n.releases, "release they made or approved", "releases they made or approved"],
+  [n.assignments, "Assignment", "Assignments"], [n.signOffs, "Exam sign-off", "Exam sign-offs"],
+])
+
+/** The learning records that go with them. */
+export const goesText = (n: PersonImpact) => several([
+  [n.attempts, "Attempt", "Attempts"], [n.examRecords, "signed Exam result", "signed Exam results"], [n.registrations, "Course registration", "Course registrations"],
+])

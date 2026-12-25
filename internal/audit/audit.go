@@ -26,8 +26,8 @@ const DefaultKeep = 1_000_000
 // launch of the same person.
 const again = time.Hour
 
-// repeats is what any account may do as often as it likes; CountRepeat and its index name the same.
-var repeats = []string{"login", "login.oidc", "logout", "course.launch", "course.handoff"}
+// repeats is what any account may do as often as it likes, and reads of the audit itself; CountRepeat and its index name the same.
+var repeats = []string{"login", "login.oidc", "logout", "course.launch", "course.handoff", "audit.read"}
 
 // MaxPage is the most events one read returns.
 const MaxPage = 500
@@ -56,7 +56,8 @@ type Event struct {
 	Last  time.Time
 }
 
-// Filter narrows a read; empty fields do not filter. An Action ending in "." is a prefix (catalog.).
+// Filter narrows a read; empty fields do not filter. An Action ending in "." is a prefix (catalog.), and finds
+// the action of that name alone too (login.).
 type Filter struct {
 	Action, Principal, Target, Outcome, Correlation string
 	Since, Until                                    time.Time

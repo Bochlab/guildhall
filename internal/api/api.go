@@ -1249,6 +1249,8 @@ type Person struct {
 	LudusUserLinked bool `json:"ludusUserLinked"`
 	// Deleting is true from an Admin's Delete until the person is gone, once their Ranges and Ludus user are.
 	Deleting bool `json:"deleting"`
+	// Erasing is true from an Admin's Erase until they are gone, with their records and their name.
+	Erasing bool `json:"erasing"`
 	// XP is what the person earned; only staff see another person's.
 	XP int `json:"xp"`
 	// ClassID is the Class the person is in; 0 when they are in none.
@@ -2130,7 +2132,7 @@ type HealthAction struct {
 // Reviews, registrations and launches, and whether they have an xAPI actor; and Held, every table that holds history
 // of them (any table with a foreign key to people but the ephemeral ones, such as logins), by name. Retained is true
 // when Held names any: Guildhall then refuses the removal and keeps the person, since learning records stay until an
-// explicit erasure decision. Disable is how to offboard them.
+// Admin erases them. Disable is how to offboard them.
 type PersonImpact struct {
 	Held          []string `json:"held"`
 	Attempts      int      `json:"attempts"`
@@ -2140,6 +2142,19 @@ type PersonImpact struct {
 	Launches      int      `json:"launches"`
 	Actor         bool     `json:"actor"`
 	Retained      bool     `json:"retained"`
+	// What stays when they are erased, without their name: the saves and releases they made or approved in the Forge, the
+	// Assignments they made, and the Exam results of others they signed off.
+	Revisions   int `json:"revisions"`
+	Releases    int `json:"releases"`
+	Assignments int `json:"assignments"`
+	SignOffs    int `json:"signOffs"`
+	// EraseWaits is why they cannot be erased now, empty when they can.
+	EraseWaits string `json:"eraseWaits"`
+}
+
+// EraseRequest erases a person for good. Email is theirs, typed to confirm it.
+type EraseRequest struct {
+	Email string `json:"email"`
 }
 
 // RecordFilters are the bounds of a records export, as the request gave them: one person, a Course by slug or one

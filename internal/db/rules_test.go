@@ -50,7 +50,7 @@ func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
 		"SetLudusUserID": "the Ludus user only", "LinkLudusUser": "the Ludus user only",
 		"AcceptInvite": "the sign-in only", "SetPassword": "the sign-in only", "SetResetLink": "the sign-in only", "ResetPassword": "the sign-in only", "OIDCSignIn": "the sign-in only", "SetSSOLink": "the sign-in only",
 		"SetAvatar": "a picture", "KeepPerson": "gives back", "RemovePerson": "their launches go too",
-		"CreateClass": "gives none yet", "RenameClass": "a name", "CreateAssignment": "gives", "CreateCampaign": "gives",
+		"CreateClass": "gives none yet", "RenameClass": "a name", "EraseFromCourses": "a name", "EraseFromExams": "a name", "CreateAssignment": "gives", "CreateCampaign": "gives",
 		"AddAssignmentPeople": "gives", "AddAssignmentClasses": "gives", "AddCampaignCourse": "gives",
 		"InsertCourse": "a Candidate, which nobody plays", "DropCourse": "a Candidate, which nobody plays", "ApproveCourse": "gives",
 		"RetireCourse": "who started it goes on", "BringBackCourse": "gives back", "ReplaceLiveCourse": "who started it goes on", "DeleteProjectCourses": "refused while anyone used it",
@@ -94,10 +94,13 @@ func TestNoQueryComparesWithTheDatabasesClock(t *testing.T) {
 
 // A release never changes once made, nor a revision: its files, its package, the Range design it launches and what that
 // installs. A version's package and files never change once stored: what people were graded on stays what it was. No trigger
-// guards that, so nothing in Guildhall may hold a statement that does it.
+// guards that, so nothing in Guildhall may hold a statement that does it. Erasing a person changes who made a revision, and
+// nothing else of it.
 func TestNothingChangesFrozenContent(t *testing.T) {
+	const rows = `course_packages|course_files|course_designs|project_files|revision_files|dependency_archives|blueprint_dependencies`
 	const frozen = `course_packages|course_files|course_designs|project_files|revisions|revision_files|dependency_archives|blueprint_dependencies`
-	changes := regexp.MustCompile(`(?i)\bUPDATE\s+(` + frozen + `)\b|\bINTO\s+(` + frozen + `)\b[^;\x60]*\bDO\s+UPDATE\b|` +
+	changes := regexp.MustCompile(`(?i)\bUPDATE\s+(` + rows + `)\b|\bINTO\s+(` + frozen + `)\b[^;\x60]*\bDO\s+UPDATE\b|` +
+		`\bUPDATE\s+revisions\s+(AS\s+\w+\s+)?SET\b[^;\x60]*\b(project_id|number|person|note|commit_id|linked_by|title|left_out|by_key|created_at)\s*=[^;\x60]*\bWHERE\b|` +
 		`\bUPDATE\s+releases\s+SET\b[^;\x60]*\b(project_id|revision|course_id|blueprint_id|number|digest)\s*=[^;\x60]*\bWHERE\b|` +
 		`\bUPDATE\s+(courses|blueprints)\s+SET\b[^;\x60]*\b(slug|digest|version|units|style|range_config|requirements|workstation)\s*=[^;\x60]*\bWHERE\b`)
 	var files []string

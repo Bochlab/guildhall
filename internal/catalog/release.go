@@ -341,8 +341,15 @@ func (c *Catalog) mayApprove(ctx context.Context, q *db.Queries, id int64, r db.
 		return forbidden("%s helped to make this release, so someone else approves it", p.Email)
 	case slices.Contains(commits, p.Email):
 		return forbidden("a commit in this release names %s as its author or committer, so someone else approves it", p.Email)
+	case !p.IsAdmin && erasedMaker(ms, commits):
+		return forbidden("a person who was erased helped to make this release, and may be back with another account, so an Admin approves it")
 	}
 	return nil
+}
+
+// erasedMaker reports whether someone who helped is known no more: a new account of theirs looks like anybody's.
+func erasedMaker(makers []db.ContributorsRow, commits []string) bool {
+	return slices.Contains(commits, db.Erased) || slices.ContainsFunc(makers, func(m db.ContributorsRow) bool { return m.Email == db.Erased })
 }
 
 // mayApproveNow is mayApprove for person p, who asks: an Admin who works as an Author lets no code in either.
@@ -1187,8 +1194,10 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 	if err != nil {
 		return out, err
 	}
-	for _, m := range ms {
-		out.Makers = append(out.Makers, m.Email)
+	for _, m := range ms { // in order, so two who were erased are one
+		if !slices.Contains(out.Makers, m.Email) {
+			out.Makers = append(out.Makers, m.Email)
+		}
 	}
 	if out.Tests, err = tests(ctx, q, p, r); err != nil {
 		return out, err
@@ -1208,7 +1217,7 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 		return out, err
 	}
 	out.NoApprover = !slices.ContainsFunc(people, func(x db.ListApproversRow) bool {
-		return (x.IsAdmin || len(out.Code) == 0) && !(s.SecondPerson && (helped(x.ID, x.Email, ms) || slices.Contains(commits, x.Email)))
+		return (x.IsAdmin || len(out.Code) == 0) && !(s.SecondPerson && (helped(x.ID, x.Email, ms) || slices.Contains(commits, x.Email) || !x.IsAdmin && erasedMaker(ms, commits)))
 	})
 	return out, nil
 }

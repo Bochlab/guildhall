@@ -528,6 +528,7 @@ type Person struct {
 	Avatar               string
 	Theme                string
 	Deleting             bool
+	Erasing              bool
 	ClassID              sql.NullInt64
 	OidcIssuer           sql.NullString
 	OidcSubject          sql.NullString

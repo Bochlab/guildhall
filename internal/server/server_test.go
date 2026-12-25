@@ -623,7 +623,7 @@ func (a *app) start() {
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }}, log)
 	a.rg, err = ranges.New(pool, lc, ranges.Config{Reserved: reserved, Secret: []byte(a.secret), Poll: cmp.Or(a.poll, 20*time.Millisecond), Sweep: sweep, Timeout: a.timeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }, Grader: grader, Tunnel: a.vm, OutsidePublishing: a.publishing, Results: launches,
-		Audit: audit.New(pool, a.auditKeep), Sweeps: id.Sweeps()}, log)
+		Audit: audit.New(pool, a.auditKeep), Sweeps: append(id.Sweeps(), cat.Sweeps()...)}, log)
 	if err != nil {
 		a.t.Fatal(err)
 	}

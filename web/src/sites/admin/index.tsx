@@ -1,4 +1,4 @@
-import { Activity, Server, SlidersHorizontal, Users } from "lucide-react"
+import { Activity, ScrollText, Server, SlidersHorizontal, Users } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
@@ -10,6 +10,8 @@ const Ranges = onOpen(() => import("./Ranges"), "Ranges")
 const Limits = onOpen(() => import("./Settings"), "LaunchLimits")
 const Publishing = onOpen(() => import("./Settings"), "Publishing")
 const Records = onOpen(() => import("./Records"), "Records")
+const Audit = onOpen(() => import("./Audit"), "Audit")
+const Exports = onOpen(() => import("./Exports"), "Exports")
 const LMSs = onOpen(() => import("./LMSs"), "LMSs")
 const Health = onOpen(() => import("./Health"), "Health")
 
@@ -17,6 +19,7 @@ const MENU: MenuEntry[] = [
   { path: "/admin/people", label: "People", icon: Users },
   { path: "/admin/ludus", label: "Ludus", icon: Server, count: true, tabs: [{ path: "/admin/ludus", label: "Connection" }, { path: "/admin/ludus/ranges", label: "Everyone's Ranges" }, { path: "/admin/ludus/content", label: "Roles and templates" }] },
   { path: "/admin/settings", label: "Settings", icon: SlidersHorizontal, tabs: [{ path: "/admin/settings", label: "Limits" }, { path: "/admin/settings/forge", label: "Publishing" }, { path: "/admin/settings/records", label: "Learning records" }, { path: "/admin/settings/lms", label: "Other LMSs" }] },
+  { path: "/admin/audit", label: "Records", icon: ScrollText, tabs: [{ path: "/admin/audit", label: "Audit" }, { path: "/admin/audit/exports", label: "Exports" }] },
   { path: "/admin/health", label: "Health", icon: Activity },
 ]
 
@@ -30,6 +33,8 @@ const PAGES: SitePage[] = [
   { path: "/admin/settings/forge", title: "Publishing", Page: Publishing },
   { path: "/admin/settings/records", title: "Learning records", Page: Records },
   { path: "/admin/settings/lms", title: "Other LMSs", Page: LMSs },
+  { path: "/admin/audit", title: "Audit", Page: Audit, wide: true },
+  { path: "/admin/audit/exports", title: "Exports", Page: Exports, wide: true },
   { path: "/admin/health", title: "Health", Page: Health },
 ]
 

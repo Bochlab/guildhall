@@ -75,6 +75,8 @@ var allowlist = map[string]rule{
 	"person.delete_ludus_user":       {key: "person", kind: "person"},
 	"person.delete":                  {key: "person", kind: "person"},
 	"person.delete_refused":          {key: "person_id", kind: "person", outcome: audit.Denied},
+	"person.erase":                   {key: "person_id", kind: "person"},
+	"person.erase_refused":           {key: "person_id", kind: "person", outcome: audit.Denied},
 	"person.change_password":         {kind: "password"},
 	"person.change_password_refused": {kind: "password", outcome: audit.Denied},
 	"person.show_ludus_key":          {key: "user_id", kind: "ludus_user"},

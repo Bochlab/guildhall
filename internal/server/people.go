@@ -282,6 +282,29 @@ func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request, actor iden
 	}
 }
 
+// erasePerson removes a disabled person with their records, and their email from all that stays. The audit names them by
+// their ID alone.
+func (s *Server) erasePerson(w http.ResponseWriter, r *http.Request, actor identity.Person, id int64) {
+	var req api.EraseRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	switch err := s.ranges.ErasePerson(r.Context(), id, req.Email); {
+	case errors.Is(err, ranges.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ranges.ErrNotTheirEmail):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ranges.ErrNotDisabled), errors.Is(err, ranges.ErrErasingRange), errors.Is(err, ranges.ErrErasingSubmit):
+		s.audit(r, "person.erase_refused", actor.Email, "person_id", id)
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.erase", actor.Email, "person_id", id)
+		w.WriteHeader(http.StatusAccepted)
+	}
+}
+
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, p identity.Person, req api.PasswordRequest) {
 	c, _ := r.Cookie(sessionCookie) // present: person() found the session
 	err := s.id.ChangePassword(r.Context(), p, c.Value, req.Current, req.Password)
@@ -335,6 +358,6 @@ func (s *Server) ludusKey(w http.ResponseWriter, r *http.Request, p identity.Per
 func (s *Server) personOf(p identity.Person) api.Person {
 	return api.Person{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Disabled: p.Disabled, Avatar: p.Avatar,
 		Invited: p.InviteHash != nil, SSOLinked: s.id.SSOLinked(p), SSOLinkOpen: s.id.SSOLinkOpen(p), LudusUserID: p.LudusUserID.String, LudusUserLinked: p.LudusUserLinked,
-		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, ClassID: p.ClassID.Int64,
+		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, Erasing: p.Erasing, ClassID: p.ClassID.Int64,
 		LMS: p.LmsID.Int64, Actor: p.LmsName.String}
 }

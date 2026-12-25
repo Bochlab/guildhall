@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/ranges"
 )
@@ -17,9 +19,15 @@ import (
 // The retained records: what removing a person would take, and the Admin's exports. Every export page is
 // audited, the identity map under its own action.
 
-// personImpact is what removing a person would take with it, for the Admin to read before a Delete.
+// personImpact is what removing a person would take with it, for the Admin to read before a Delete, and what erasing them
+// would leave.
 func (s *Server) personImpact(w http.ResponseWriter, r *http.Request, _ identity.Person, id int64) {
 	n, held, err := s.ranges.Impact(r.Context(), id)
+	var made db.PersonMadeRow
+	var waits string
+	if err == nil {
+		made, waits, err = s.ranges.EraseLeaves(r.Context(), id)
+	}
 	if errors.Is(err, ranges.ErrNoPerson) {
 		fail(w, http.StatusNotFound, err.Error())
 		return
@@ -28,7 +36,8 @@ func (s *Server) personImpact(w http.ResponseWriter, r *http.Request, _ identity
 		return
 	}
 	reply(w, http.StatusOK, api.PersonImpact{Attempts: int(n.Attempts), ExamRecords: int(n.ExamRecords), Reviews: int(n.Reviews),
-		Registrations: int(n.Registrations), Launches: int(n.Launches), Actor: n.Actor, Held: append([]string{}, held...), Retained: len(held) > 0})
+		Registrations: int(n.Registrations), Launches: int(n.Launches), Actor: n.Actor, Held: append([]string{}, held...), Retained: len(held) > 0,
+		Revisions: int(made.Revisions), Releases: int(made.Releases), Assignments: int(made.Assignments), SignOffs: int(made.SignOffs), EraseWaits: waits})
 }
 
 // recordFilters reads an export's filters: person and version are IDs, course a slug, since and until RFC 3339 times
@@ -181,6 +190,36 @@ func (s *Server) exportPage(w http.ResponseWriter, r *http.Request, p identity.P
 		return
 	}
 	reply(w, http.StatusOK, out)
+}
+
+// exports are the exports an Admin can still read.
+func (s *Server) exports(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.Exports(r.Context())
+}
+
+// exportFile is a whole export as one file, an item to a line. What fails halfway breaks the answer off, so that a browser
+// says so and keeps no half a file.
+func (s *Server) exportFile(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	begun := false
+	err := s.cat.ExportFile(r.Context(), id, func(x api.RecordExport) {
+		s.audit(r, "records.export_read", p.Email, "export", id)
+		begun = true
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="guildhall-%s-%d.jsonl"`, x.Kind, x.ID))
+		w.Header().Set("Cache-Control", "no-store")
+	}, func(lines string) error {
+		_, err := io.WriteString(w, lines)
+		return err
+	})
+	switch {
+	case err == nil:
+	case begun:
+		s.log.Warn("an export's download stopped", "export", id, "err", err)
+		panic(http.ErrAbortHandler)
+	default:
+		s.audit(r, "records.export_read", p.Email, "export", id, "outcome", exportOutcome(err))
+		s.exportErr(w, err)
+	}
 }
 
 // exportActors is a page of the identity map, for Admins, under its own audit action.

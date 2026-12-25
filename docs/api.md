@@ -663,7 +663,7 @@ To have records come to you instead, an Admin turns on **Forward to another LRS*
 
 ## Audit and exports
 
-For an Admin signed in to Guildhall in a browser. No API key opens them. A `GET` opens by its address. For the one `POST`, open the browser's console on a page of Guildhall, as the example shows. Each read is itself in the audit.
+For an Admin signed in to Guildhall in a browser. No API key opens them. A `GET` opens by its address. To start an export, open the browser's console on a page of Guildhall, as the example shows. Each read is itself in the audit.
 
 ### Read the audit
 
@@ -673,7 +673,7 @@ Who did what, newest first. [Audit and records](records.md#the-audit) says what 
 
 | Query | Type | What it is |
 |---|---|---|
-| `action` | string | whole, or up to a dot: `catalog.` |
+| `action` | string | whole, or with a dot at the end for all that begin with it: `catalog.` |
 | `principal` | string | who did it |
 | `target` | string | what it was done to: `range:40` |
 | `outcome` | string | `ok`, `denied` or `failed` |
@@ -771,6 +771,18 @@ One page of it. People are there by ID only. In a `statements` export each item 
   "complete": false
 }
 ```
+
+### List exports
+
+`GET /api/records/exports`
+
+The exports still kept, the newest first, each as its start answered it. **Admin > Records > Exports** shows the same.
+
+### Download an export
+
+`GET /api/records/exports/{id}/file`
+
+One export whole: a JSON item to a line, the same items as its pages.
 
 ### Match IDs to people
 

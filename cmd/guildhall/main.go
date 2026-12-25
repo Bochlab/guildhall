@@ -172,7 +172,7 @@ func run(sctx context.Context, log *slog.Logger, certEvery time.Duration) error 
 	launches := lms.New(pool, cat, lms.Config{Secret: secret, Fenced: fenced}, log)
 	audits := audit.New(pool, audit.DefaultKeep) // one audit for requests and the Range workers' observations
 	rg, err := ranges.New(pool, lc, ranges.Config{Reserved: reserved, Grader: role, Secret: secret,
-		Tunnel: way, Results: launches, Audit: audits, Sweeps: id.Sweeps()}, log)
+		Tunnel: way, Results: launches, Audit: audits, Sweeps: append(id.Sweeps(), cat.Sweeps()...)}, log)
 	if err != nil {
 		return err
 	}

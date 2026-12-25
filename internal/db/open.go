@@ -134,8 +134,9 @@ func Open(ctx context.Context, databaseURL, dir string) (*DB, error) {
 		f.Close()
 		d.name = "the SQLite file " + file
 		dsn := (&url.URL{Scheme: "file", Path: file}).String() + "?_busy_timeout=10000&_foreign_keys=1&_time_integer_format=unix_micro&_dqs=0"
-		// WAL lets reads run beside a write; FULL keeps every committed grade through a power cut.
-		if d.write, err = sql.Open("sqlite", dsn+"&_journal_mode=WAL&_synchronous=FULL&_txlock=immediate"); err != nil {
+		// WAL lets reads run beside a write; FULL keeps every committed grade through a power cut. secure_delete writes zeros
+		// over what is deleted, so an erased person is not left in the file's free space.
+		if d.write, err = sql.Open("sqlite", dsn+"&_journal_mode=WAL&_synchronous=FULL&_txlock=immediate&_pragma=secure_delete(1)"); err != nil {
 			return nil, err
 		}
 		if d.read, err = sql.Open("sqlite", dsn+"&_query_only=1"); err != nil {

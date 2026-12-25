@@ -1764,6 +1764,10 @@ export interface Person {
    */
   deleting: boolean;
   /**
+   * Erasing is true from an Admin's Erase until they are gone, with their records and their name.
+   */
+  erasing: boolean;
+  /**
    * XP is what the person earned; only staff see another person's.
    */
   xp: number /* int */;
@@ -2988,7 +2992,7 @@ export interface HealthAction {
  * Reviews, registrations and launches, and whether they have an xAPI actor; and Held, every table that holds history
  * of them (any table with a foreign key to people but the ephemeral ones, such as logins), by name. Retained is true
  * when Held names any: Guildhall then refuses the removal and keeps the person, since learning records stay until an
- * explicit erasure decision. Disable is how to offboard them.
+ * Admin erases them. Disable is how to offboard them.
  */
 export interface PersonImpact {
   held: string[];
@@ -2999,6 +3003,24 @@ export interface PersonImpact {
   launches: number /* int */;
   actor: boolean;
   retained: boolean;
+  /**
+   * What stays when they are erased, without their name: the saves and releases they made or approved in the Forge, the
+   * Assignments they made, and the Exam results of others they signed off.
+   */
+  revisions: number /* int */;
+  releases: number /* int */;
+  assignments: number /* int */;
+  signOffs: number /* int */;
+  /**
+   * EraseWaits is why they cannot be erased now, empty when they can.
+   */
+  eraseWaits: string;
+}
+/**
+ * EraseRequest erases a person for good. Email is theirs, typed to confirm it.
+ */
+export interface EraseRequest {
+  email: string;
 }
 /**
  * RecordFilters are the bounds of a records export, as the request gave them: one person, a Course by slug or one
