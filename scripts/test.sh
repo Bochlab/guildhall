@@ -29,7 +29,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 BASE=/var/tmp/guildhall-test-$(id -u) # it outlives a reboot, as a container can
 TMP=/tmp
-cmd=${1:-} RUN='' before=''
+cmd=${1:-} RUN='' before='' docker=yes
+case $cmd in go | races | fuzz) docker='' ;; esac # they start no container, and Docker need not be there
 
 # owned <run>: the processes of a run, by their environment.
 owned() { grep -lszx "GUILDHALL_TEST_RUN=$1" /proc/[0-9]*/environ | cut -d/ -f3; }
@@ -53,7 +54,7 @@ remove() {
     kill -KILL $pids 2>/dev/null || true
     sleep 0.1
   done
-  if [ "$cmd" = go ]; then # it starts no container, and Docker need not be there
+  if [ -z "$docker" ]; then
     rm -rf "$TMP/${1:?}" && rmdir "$BASE/$1"
     return
   fi
@@ -87,7 +88,7 @@ sweep() {
 begin() {
   (umask 077; mkdir -p "$BASE")
   [ -O "$BASE" ] || { echo "$BASE belongs to someone else" >&2; exit 1; }
-  [ "$cmd" = go ] || sweep
+  [ -z "$docker" ] || sweep
   local d
   d=$(mktemp -d "$BASE/new.XXXXXX")
   exec 9<"$d"
@@ -140,7 +141,7 @@ finish() {
 # it is free as soon as this script is gone.
 suite() {
   begin
-  if [ "$cmd" != go ]; then
+  if [ -n "$docker" ]; then
     before=$(snapshot)
     echo "$RUN  $(counts "$before")"
   fi
@@ -209,7 +210,7 @@ generated() {
 # testdata folder beside it: commit that with the fix, and every run of the Go tests tries it.
 fuzz() {
   local found file name rc=0
-  found=$(grep -rE --include='*_test.go' '^func Fuzz' internal cmd deploy | sed -E 's/^([^:]+):func (Fuzz[A-Za-z0-9_]*).*/\1 \2/')
+  found=$(grep -rE --include='*_test.go' --exclude-dir=node_modules '^func Fuzz' . | sed -E 's/^([^:]+):func (Fuzz[A-Za-z0-9_]*).*/\1 \2/')
   [ -n "$found" ] || { echo "no fuzz tests" >&2; return 1; }
   while read -r file name; do
     go test -run '^$' -fuzz "^$name\$" -fuzztime "$1" "./${file%/*}" || rc=$?

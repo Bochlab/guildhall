@@ -1266,7 +1266,7 @@ func FuzzPackage(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		err := catalog.CheckArchive(data)
 		if err != nil {
-			if strings.Contains(err.Error(), "runtime error") {
+			if strings.HasPrefix(err.Error(), "cmi5.zip: cannot be read: ") { // a panic that CheckArchive caught
 				t.Fatal(err)
 			}
 			return
