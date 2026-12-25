@@ -103,6 +103,13 @@ func TestHintsOpenOneAtATimeAndTheDebriefAfterThePass(t *testing.T) {
 			if u["debrief"] != "CANARY-debrief: why it **worked**." || u["range"] == nil {
 				t.Fatalf("the debrief beside the Range: %v", u["debrief"])
 			}
+			// Passed once, it stays theirs to read, though a later try fails.
+			if at := a.graded(trainee, "hinted", map[string]string{"fixed": "no", "other": "no"}); at["passed"] != false {
+				t.Fatalf("the later try: %v", at)
+			}
+			if u := a.unit(trainee, "hinted"); u["debrief"] != "CANARY-debrief: why it **worked**." {
+				t.Fatalf("the debrief after a later try that failed: %v", u["debrief"])
+			}
 			// Another person has opened nothing.
 			if body := fmt.Sprint(a.learn(a.addPerson("other@example.com", false, false), "hinted").body); strings.Contains(body, "CANARY") {
 				t.Fatalf("another person reads them: %s", body)
