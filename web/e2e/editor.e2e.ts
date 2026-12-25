@@ -430,6 +430,30 @@ test("what is cut or copied in a page comes back whole", async () => {
   // Blocks that a page cannot hold are not taken from what another site put there: its text is.
   await paste(`<p data-blocks='{"content":[{"type":"raw","attrs":{"source":{"evil":1}}}]}'>, and more</p>`, ", and more")
   await expect(text).toContainText("From the office, and more")
+  const x = '{"type":"paragraph","content":[{"type":"text","text":"x"}]}'
+  const hostile = [
+    "null", "{}", "[", '{"content":[{"type":"paragraph"}],"openStart":9,"openEnd":9}',
+    `{"content":[{"type":"bulletList","content":[${x}]}]}`,
+    `{"content":[{"type":"blockquote","content":[{"type":"listItem","content":[${x}]}]}]}`,
+    `{"content":[{"type":"bulletList","content":[${x}]}],"openStart":1,"openEnd":1}`,
+    `{"content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","attrs":{"colspan":20000000},"content":[${x}]}]}]}]}`,
+  ]
+  for (const [i, data] of hostile.entries()) {
+    await paste(`<div data-blocks='${data}'><p>, safe ${i}</p></div>`, `, safe ${i}`)
+    await expect(text, data).toContainText(`, safe ${i}`)
+  }
+  // Nor are blocks that hide beside other text.
+  await paste(`<div data-blocks='{"content":[${x}]}'></div><p>, the last</p>`, ", the last")
+  await expect(text).toContainText(", safe 7, the last")
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, c.start)).toContain("The end.From the office, and more, safe 0")
+  // A word from a list, a box or a cell is that word elsewhere, without the marks of what it stood in.
+  for (const word of ["two", "Mind", "x"]) {
+    await (word === "x" ? text.getByRole("cell", { name: "x", exact: true }).locator("code") : text.getByText(word === "Mind" ? /^Mind/ : /^two$/)).dblclick(word === "Mind" ? { position: { x: 8, y: 8 } } : {})
+    await dana.keyboard.press("ControlOrMeta+c")
+    expect((await dana.evaluate(() => navigator.clipboard.readText())).trim()).toMatch(new RegExp("^`?" + word + "`?$"))
+  }
 })
 
 test("pictures go in together, with words for who cannot see them", async () => {

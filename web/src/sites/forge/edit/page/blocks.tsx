@@ -120,6 +120,9 @@ const Tables = Table.extend({
   renderHTML: () => ["div", { class: "table-scroll", role: "region", "aria-label": "Scrollable table", tabindex: "0" }, ["table", ["tbody", 0]]],
 }).configure({ resizable: false, View: null })
 
+// A table of Markdown has no cell over two columns or rows, wherever it was copied from.
+const one = { default: 1, rendered: false, parseHTML: () => 1, validate: (n: unknown) => { if (n !== 1) throw new RangeError("no such cell") } }
+const cell = { content: "paragraph", addAttributes(this: { parent: (() => object) | undefined }) { return { ...this.parent?.(), colspan: one, rowspan: one, colwidth: { default: null, rendered: false, parseHTML: () => null, validate: "null" } } } }
 const loose = { loose: kept(false, "boolean") }, item = { spread: kept(false, "boolean"), gap: kept(null, "boolean|null") }
 /** Every block and mark that a page can hold. */
 export const blocks = [
@@ -130,7 +133,7 @@ export const blocks = [
   }),
   BulletList.extend({ addAttributes: () => loose }), OrderedList.extend({ addAttributes() { return { ...this.parent?.(), ...loose } } }), TaskList.extend({ addAttributes: () => loose }),
   ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), ...item } } }).configure({ nested: true }),
-  Tables, TableRow, TableCell.extend({ content: "paragraph" }), TableHeader.extend({ content: "paragraph" }),
+  Tables, TableRow, TableCell.extend(cell), TableHeader.extend(cell),
   Headings, CodeMark.extend({ excludes: "" }), SoftBreak, Alert, Picture, Code,
   asText("diagram", "Diagram", (s) => "```diagram\n" + s + "\n```"), asText("raw", "Markdown", (s) => s),
   Extension.create({ name: "leave", addKeyboardShortcuts() { return { Escape: () => this.editor.commands.blur() } } }), // Tab moves on in a list and a table
