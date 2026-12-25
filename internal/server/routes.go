@@ -138,6 +138,8 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"/mcp", author, s.mcp},
 		{"GET /api/forge", author, s.forge},
 		{"GET /api/forge/instructions", author, s.forgeInstructions},
+		{"GET /api/forge/skills", author, s.forgeSkills},
+		{"GET /api/forge/skills/{name}", author, s.forgeSkill},
 		{"GET /api/forge/templates", author, s.templates},
 		{"GET /api/forge/config-schema", author, s.configSchema},
 		{"POST /api/forge/projects", author, sent(s.createProject)},

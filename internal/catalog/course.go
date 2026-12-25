@@ -694,7 +694,7 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 		f, ok := snap[dir+"/"+p]
 		switch {
 		case !ok:
-			return "", fmt.Errorf("%s is missing", p)
+			return "", fmt.Errorf("%s is missing: write that file in the Course folder, or correct the name", p)
 		case len(f.Data) > maxCourseFile:
 			return "", fmt.Errorf("%s is %.1f MB; a Course file may be at most %d MB", p, float64(len(f.Data))/(1<<20), maxCourseFile>>20)
 		}
@@ -725,7 +725,7 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 	if _, err := take("", "course.yml"); err != nil && snap[dir+"/course.yml"] != nil {
 		return fail("%v", err) // there, but over the file cap
 	} else if err != nil && !imported {
-		return co, &FolderError{Reason: dir + " has no course.yml"}
+		return co, &FolderError{Reason: dir + " has no course.yml: write one, with a title and units"}
 	}
 	// A banner.png beside course.yml is the Course card's art, held to the same limits as a Blueprint's.
 	if b, err := readBanner(snap, dir+"/banner.png"); err != nil {
@@ -944,7 +944,7 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 	case u.Title == "":
 		return on("title", "Range Unit %q needs a title", u.Key)
 	case u.Blueprint == "":
-		return on("blueprint", "Range Unit %q needs a blueprint", u.Key)
+		return on("blueprint", "Range Unit %q needs a blueprint, the id of a published Range design", u.Key)
 	case bvms[u.Blueprint] == nil:
 		return within("blueprint", &unknownBlueprint{u.Key, u.Blueprint})
 	case u.Instructions == "":
@@ -952,7 +952,7 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 	case !(u.PassMark >= 0 && u.PassMark <= 1): // NaN too
 		return on("pass_mark", "Range Unit %q: pass_mark %v is not a share of points above 0 and at most 1; leave it out for 1, all of them", u.Key, u.PassMark)
 	case len(u.Checks) == 0:
-		return on("checks", "Range Unit %q has no checks", u.Key)
+		return on("checks", "Range Unit %q has no checks: it needs at least one, or nothing could pass it", u.Key)
 	case u.Summary != "" && !oneLine(strings.TrimSpace(u.Summary)):
 		return on("summary", "Range Unit %q: summary is more than one line or longer than %d characters", u.Key, maxLine)
 	case u.Minutes < 0 || u.Minutes > maxMinutes:
@@ -995,27 +995,22 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 		case k.Expect != "" && k.Expect != "match" && k.Expect != "no_match":
 			return on(field+"expect", "%s: expect %q is neither match nor no_match", where, k.Expect)
 		case k.Kind == "flag" && k.Answer == "":
-			return on(field+"answer", "%s: a flag check needs an answer", where)
+			return on(field+"answer", "%s: a flag check needs an answer, what the learner must type", where)
 		case k.Kind == "flag" && len(strings.TrimSpace(k.Answer)) > MaxAnswer:
 			return on(field+"answer", "%s: the answer is %d bytes, and Submit takes at most %d", where, len(strings.TrimSpace(k.Answer)), MaxAnswer)
 		case k.Kind == "seeded_flag" && k.Path == "":
-			return on(field+"path", "%s: a seeded_flag check needs a path", where)
+			return on(field+"path", "%s: a seeded_flag check needs a path, the file Guildhall writes the secret to, such as /root/flag.txt", where)
 		case k.Kind == "seeded_flag" && strings.ContainsAny(k.Path, "{}\r\n\x00"):
 			// The path reaches Ansible on the Ludus host as a role variable, which would run a {{ }} in it there.
 			return on(field+"path", "%s: a seeded_flag path may not hold braces or line breaks", where)
 		case k.Kind == "seeded_flag" && !absPath.MatchString(k.Path):
 			return on(field+"path", "%s: path %q is not a whole path, such as /root/flag.txt or C:\\Users\\Public\\flag.txt", where, k.Path)
 		case k.Kind == "state" && k.Command == "":
-			return on(field+"command", "%s: a state check needs a command", where)
+			return on(field+"command", "%s: a state check needs a command, which exits 0 once the work is done", where)
 		case k.Kind != "flag" && !slices.Contains(names, k.VM):
 			return on(field+"vm", "%s: the VM %q is not in the Range design %s, whose VMs are %s", where, k.VM, u.Blueprint, strings.Join(names, ", "))
-		case k.Kind == "flag" && (k.VM != "" || k.Path != "" || k.Command != "" || k.Output != ""),
-			k.Kind != "flag" && k.Answer != "",
-			k.Kind == "seeded_flag" && (k.Command != "" || k.Output != ""),
-			k.Kind == "state" && k.Path != "",
-			k.Kind != "events" && (k.Source != "" || k.EventID != 0 || k.Pattern != ""),
-			k.Kind == "events" && (k.Path != "" || k.Command != "" || k.Output != ""):
-			return on(field+"kind", "%s has fields a %s check does not take", where, k.Kind)
+		case foreign(*k) != "":
+			return on(field+"kind", "%s has fields a %s check does not take: remove %s, or change its kind", where, k.Kind, foreign(*k))
 		case k.Kind == "events":
 			if err := checkEvents(*k, bvms[u.Blueprint]); err != nil {
 				return within(field, fmt.Errorf("%s: %w", where, err))
@@ -1050,6 +1045,25 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 		}
 	}
 	return nil
+}
+
+// foreign names the fields of k that only another kind of Check takes.
+func foreign(k api.Check) string {
+	var out []string
+	for _, x := range []struct {
+		name  string
+		set   bool
+		kinds string
+	}{
+		{"answer", k.Answer != "", "flag"}, {"vm", k.VM != "", "seeded_flag state events"}, {"path", k.Path != "", "seeded_flag"},
+		{"command", k.Command != "", "state"}, {"output", k.Output != "", "state"},
+		{"source", k.Source != "", "events"}, {"event_id", k.EventID != 0, "events"}, {"pattern", k.Pattern != "", "events"},
+	} {
+		if x.set && !slices.Contains(strings.Fields(x.kinds), k.Kind) {
+			out = append(out, x.name)
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // ChecksFit reports why a Range Unit's Checks cannot run on a Blueprint's range config, as at Course approval: a

@@ -611,15 +611,16 @@ func TestTheStatementsExportGivesEveryStatementOnce(t *testing.T) {
 		}
 	}
 	// Past one page of anything: 1,001 more of alice's own interactions.
+	ids := make([]string, 1001)
+	for i := range ids {
+		ids[i] = "('" + stmtID() + "')"
+	}
 	if err := a.pool.Tx(t.Context(), func(tx *db.Tx) error {
-		for range 1001 {
-			if _, err := tx.ExecContext(t.Context(), `INSERT INTO cmi5_statements (id, registration_id, session, au_index, lms, verb, body, stored_at)
-				SELECT $2, s.registration_id, s.session, s.au_index, s.lms, s.verb, s.body, s.stored_at FROM cmi5_statements s
-				JOIN registrations r ON r.id = s.registration_id WHERE r.person_id = $1 AND s.verb LIKE '%/answered' LIMIT 1`, aid, stmtID()); err != nil {
-				return err
-			}
-		}
-		return nil
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO cmi5_statements (id, registration_id, session, au_index, lms, verb, body, stored_at)
+			SELECT v.column1, s.registration_id, s.session, s.au_index, s.lms, s.verb, s.body, s.stored_at FROM (SELECT s.* FROM cmi5_statements s
+			JOIN registrations r ON r.id = s.registration_id WHERE r.person_id = $1 AND s.verb LIKE '%/answered' LIMIT 1) s
+			CROSS JOIN (VALUES `+strings.Join(ids, ", ")+`) v`, aid)
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}

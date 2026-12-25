@@ -71,7 +71,7 @@ func checkDiagram(text string) error {
 	}
 	switch {
 	case !alt || len(boxes) == 0:
-		return fmt.Errorf("it needs alt: and at least one box")
+		return fmt.Errorf("it needs a first line such as alt: The learner reaches the server, and below it at least one box")
 	case len(boxes) > maxBoxes || links > maxLinks:
 		return fmt.Errorf("it has %d boxes and %d lines, more than %d and %d; make two smaller ones", len(boxes), links, maxBoxes, maxLinks)
 	}
