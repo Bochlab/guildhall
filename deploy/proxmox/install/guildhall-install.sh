@@ -55,7 +55,7 @@ echo "${GUILDHALL_TAG#v}" >"$HOME/.guildhall" # the wizard compares this with th
 msg_ok "Installed Guildhall"
 
 motd_ssh
-# The login banner would call this a test build by Community Scripts, who did not make it.
-sed -i '/DEVELOPMENT version/d; /DevScripts/d; /Provided by/d; s/ - DEV Repository//' /etc/motd /etc/profile.d/00_lxc-details.sh 2>/dev/null || true
+# The login banner would name Community Scripts as the provider, who did not make this.
+sed -i '/Provided by/d' /etc/profile.d/00_lxc-details.sh
 customize
 cleanup_lxc
