@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, Clock, Eye, FileText, FlaskConical, ListChecks, LogIn, RotateCcw, Save, Send, X } from "lucide-react"
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { AUMedia, AUQuestion, AUView } from "@/api/types"
@@ -12,12 +12,16 @@ import { CourseMarkdown } from "./CourseMarkdown"
 import { ConfirmWindow } from "@/components/Window"
 import { useMe } from "./me"
 
+const Flashcards = lazy(() => import("./Flashcards"))
+const Sheet = lazy(() => import("./Sheet"))
+
 const PLAY_LINE = "One activity of a Course, played and recorded by Guildhall."
 
 const KIND: Record<string, [string, string]> = {
   page: ["Page", "Read it, then mark it as read."],
   media: ["Page", "Watch or listen, and read along. Nothing to mark."],
   knowledge_check: ["Knowledge check", "Answer each question once to finish. You can change your answers: each shows its feedback, and nothing is scored."],
+  flashcards: ["Flashcards", "Turn each card and say whether you knew it. Nothing is scored, and the cards come again on later days."],
   quiz: ["Quiz", "Answer every question, then submit. Your score is recorded."],
   range: ["Range Unit", "A Preview deploys no Range: a simulated grader stands in for its Checks."],
 }
@@ -27,11 +31,11 @@ const pct = (n: number) => `${Math.round(n * 100)}%`
 /** What finishing the unit takes, from its moveOn rule. */
 function toFinish(v: AUView): string {
   switch (v.moveOn) {
-    case "Completed": return v.kind === "page" ? "read it" : v.kind === "knowledge_check" ? "answer every question" : "complete it"
+    case "Completed": return v.kind === "page" ? "read it" : v.kind === "knowledge_check" ? "answer every question" : v.kind === "flashcards" ? "see every card once" : "complete it"
     case "Passed": return v.kind === "quiz" ? `score ${pct(v.passMark ?? 1)} or more` : "pass its Checks"
     case "CompletedAndPassed": return `submit it and score ${pct(v.passMark ?? 1)} or more`
     case "CompletedOrPassed": return "submit it, or pass"
-    default: return v.kind === "quiz" || v.kind === "knowledge_check" ? "nothing: it is practice" : v.media?.length ? "nothing: it is there to watch and read" : "nothing: it is there to read"
+    default: return v.questions || v.cards ? "nothing: it is practice" : v.media?.length ? "nothing: it is there to watch and read" : "nothing: it is there to read"
   }
 }
 
@@ -46,6 +50,9 @@ export type PlayTarget = {
   launch: (review: boolean) => Promise<string>
   path: (review: boolean) => string
   files?: string
+  /** the Course's name and version, as a printed sheet says them */
+  course: string
+  edition: string
   preview?: boolean
   /** what to do once this unit is done: the Course's next step, or its result once nothing is left */
   after?: { title: string; to: string; result?: boolean }
@@ -159,7 +166,7 @@ function Activity({ v, base, target, onView, onAgain, onState, onClose }: {
   const readOnly = v.kind === "page" && v.moveOn === "NotApplicable"
   const practice = target.practice
   // Uncounted work with no questions (a page, a video) is optional: nothing about it is scored, so never "Practice".
-  const optional = !!practice && !v.questions?.length
+  const optional = !!practice && !v.questions?.length && !v.cards
   const [kind, line] = KIND[readOnly && v.media?.length ? "media" : v.kind] ?? [v.kind, ""]
   const [busy, setBusy] = useState("") // the action on its way: state, responses, complete, grade or close
   const [error, setError] = useState("")
@@ -318,7 +325,7 @@ function Activity({ v, base, target, onView, onAgain, onState, onClose }: {
       </ActivityHead>
       {preview && !review && <Note tone="info" className="mb-4.5">A staff Preview of a draft: nothing here is kept or is anyone's record, and it ends when the draft changes.</Note>}
       {/* Practice speaks of a score only where there are questions; anything else is optional, there to read or watch. */}
-      {practice && !review && <Note tone="info" className="mb-4.5">{optional ? `Optional: nothing to mark or score. ${practice}` : `Practice: what you score here is feedback for you. ${practice}`}</Note>}
+      {practice && !review && <Note tone="info" className="mb-4.5">{optional ? `Optional: nothing to mark or score. ${practice}` : `Practice: ${v.cards ? "nothing is scored" : "what you score here is feedback for you"}. ${practice}`}</Note>}
       {!v.open && !review && (
         <Note tone="warn" role={trouble === "closed" ? "alert" : undefined} className="mb-4.5">
           <p>This activity is closed here{trouble === "closed" ? ": it was opened again, in another tab or window, or closed" : ""}, so this page records nothing more.{quiz && dirty ? " Your unsaved answers stay in this browser." : ""}</p>
@@ -328,6 +335,8 @@ function Activity({ v, base, target, onView, onAgain, onState, onClose }: {
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.42fr)]">
         <div className="grid min-w-0 gap-5">
+          {v.sheet && <Suspense><Sheet course={target.course} edition={target.edition} title={v.title} courseId={v.courseId} files={target.files} path={v.page ?? ""} text={v.text ?? ""} /></Suspense>}
+          {v.cards && <Suspense><Flashcards cards={v.cards} review={review} calm={!!after} disabled={!!busy || !v.open} onSay={(k, knew) => act("responses", { responses: { [k]: knew ? "knew" : "missed" } })} /></Suspense>}
           {v.text && <Reading heading={v.kind === "range" ? "Instructions" : "Read"} title={v.title} courseId={v.courseId} files={target.files} path={v.page ?? ""} text={v.text} />}
           {v.media?.map((m, i) => <Media key={m.file} m={m} n={i + 1} courseId={v.courseId} files={target.files} lang={v.preferences.language} muted={v.preferences.audio === "off"} />)}
           {!!v.questions?.length && (
@@ -413,6 +422,7 @@ const HINT: Record<string, string> = {
   page: "Guildhall records that you read it in your Course record. Close it when you are done; you can come back to it.",
   media: "Nothing to mark: watch or listen, read along, then go on. You can come back to it.",
   knowledge_check: "Guildhall checks each answer and records it in your Course record. You can come back to it.",
+  flashcards: "Guildhall keeps which cards you knew, to plan when each comes again. Open this on a later day for those that are due.",
   quiz: "Guildhall checks your answers and records them in your Course record. Save for later keeps them until you come back.",
 }
 

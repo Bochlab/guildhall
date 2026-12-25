@@ -2,9 +2,10 @@ import { isValidElement, lazy, Suspense, type ReactNode } from "react"
 import type { Root } from "mdast"
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { CopyButton } from "@/components/ui"
+import { CopyButton } from "@/components/more"
 
 const Highlight = lazy(() => import("./Highlight"))
+const Diagram = lazy(() => import("./Diagram"))
 
 // Read markers only at the start of a quote. Leave fenced text and the rest of the Markdown alone.
 function callouts() {
@@ -60,6 +61,7 @@ const CodeBlock: Components["pre"] = ({ node, children }) => {
   if (code?.type !== "element" || code.children[0]?.type !== "text") return <pre tabIndex={0}>{children}</pre>
   const source = code.children[0].value.replace(/\n$/, "")
   const language = String(code.properties.className ?? "").replace(/^language-/, "").toLowerCase()
+  if (language === "diagram") return <Suspense fallback={<pre tabIndex={0}>{source}</pre>}><Diagram source={source} /></Suspense>
   const session = language === "console" || language === "shell-session"
   const { body, commands } = session ? consoleSession(source) : { body: highlight(source, language), commands: [] }
   return (

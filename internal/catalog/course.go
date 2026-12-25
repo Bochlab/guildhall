@@ -547,8 +547,8 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 			lu := api.LearnUnit{Kind: u.Kind, Page: u.Page, Key: u.Key, Title: u.Title, Instructions: u.Instructions, Text: text[textFile(u)],
 				Summary: u.Summary, Minutes: u.Minutes, PassMark: u.PassMark, Submits: u.Submits, MoveOn: u.MoveOn}
 			// An activity a Trainee opens in the Course player: not a Range Unit, which launches from its own page, nor a
-			// page there only to read, which the Course page shows, unless it has media, which plays only in the player.
-			if i, ok := aus[u.Key]; ok && u.Kind != KindRange && (u.Kind != KindPage || u.MoveOn != MoveOnNotApplicable || len(u.Media) > 0) {
+			// page there only to read, which the Course page shows, unless it has media or is a sheet to print, which only the player does.
+			if i, ok := aus[u.Key]; ok && u.Kind != KindRange && (u.Kind != KindPage || u.MoveOn != MoveOnNotApplicable || len(u.Media) > 0 || u.Sheet) {
 				lu.AU = &i
 			}
 			if i, ok := aus[u.Key]; ok && u.Kind == KindRange {
@@ -703,6 +703,9 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 		p, err := take("", ref)
 		if err != nil {
 			return "", err
+		}
+		if err := checkDiagrams(co.files[p]); err != nil {
+			return "", fmt.Errorf("%s: %w", p, err)
 		}
 		text := mdCode.ReplaceAll(co.files[p], nil)
 		if m := mdRefImage.Find(text); m != nil {
@@ -958,6 +961,9 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 	}
 	if text := mdCode.ReplaceAll([]byte(u.Debrief), nil); mdImage.Match(text) || mdRefImage.Match(text) {
 		return on("debrief", "Range Unit %q: the debrief shows an image, and it is text only; put the image on a page", u.Key)
+	}
+	if err := checkDiagrams([]byte(u.Debrief)); err != nil {
+		return on("debrief", "Range Unit %q: %w", u.Key, err)
 	}
 	keys[u.Key] = true
 	if u.PassMark == 0 {

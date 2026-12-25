@@ -197,7 +197,9 @@ type learnerUnit struct {
 	MoveOn       string            `json:"move_on"`
 	Page         string            `json:"page,omitempty"`
 	Media        []learnerMedia    `json:"media,omitempty"`
+	Sheet        bool              `json:"sheet,omitempty"`
 	Questions    []learnerQuestion `json:"questions,omitempty"`
+	Cards        []api.Card        `json:"cards,omitempty"`
 	PassMark     float64           `json:"pass_mark,omitempty"`
 	Summary      string            `json:"summary,omitempty"`
 	Minutes      int               `json:"minutes,omitempty"`
@@ -313,7 +315,7 @@ func auDir(key string) string {
 	return auRoot + hex.EncodeToString(s[:8]) + "/"
 }
 
-var kindNames = map[string]string{KindPage: "Page", KindKnowledgeCheck: "Knowledge check", KindQuiz: "Quiz", KindRange: "Range Unit"}
+var kindNames = map[string]string{KindPage: "Page", KindKnowledgeCheck: "Knowledge check", KindQuiz: "Quiz", KindFlashcards: "Flashcards", KindRange: "Range Unit"}
 
 // buildPackage renders in as a cmi5 package and checks the result with VerifyPackage.
 func buildPackage(in packageInput) (Package, error) {
@@ -436,7 +438,7 @@ func learnerIn(u api.CourseUnit, moveOn, root string) learnerUnit {
 		}
 		return root + p
 	}
-	l := learnerUnit{Format: unitFormat, Kind: u.Kind, Key: u.Key, Title: u.Title, MoveOn: moveOn}
+	l := learnerUnit{Format: unitFormat, Kind: u.Kind, Key: u.Key, Title: u.Title, MoveOn: moveOn, Sheet: u.Sheet, Cards: u.Cards}
 	if u.Kind == KindPage {
 		l.Page = in(textFile(u))
 	}

@@ -50,6 +50,17 @@ _Avoid_: Quiz (for the unscored kind), question set
 An assignable unit of a Course with scored questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
 _Avoid_: Test, exam (for a quiz)
 
+**Flashcards**:
+An assignable unit of a Course for practice apart from questions: cards the learner turns, saying whether they knew each. Never scored. A missed card comes again the next day, a known one after a longer time each time. Satisfied once every card was seen by default.
+_Avoid_: Deck, quiz (for these)
+
+**Sheet**:
+A page marked as made to be printed, such as a list of commands. The Player prints it alone, with the Course's name and version.
+_Avoid_: Handout, cheat sheet
+
+**Diagram**:
+A small picture of boxes and lines that an Author writes as text in a page. It always comes with one line on what it shows, and the same as text.
+
 **Question**:
 Part of a Knowledge check or a Quiz: a single choice, a fill-in (a short typed answer, compared without its capital letters and extra spaces) or an ordering (steps put in order). It may have more than one right answer or order.
 

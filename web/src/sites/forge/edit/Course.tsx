@@ -55,6 +55,7 @@ const KINDS: [string, string][] = [
   ["page", "Page: something to read"],
   ["knowledge_check", "Knowledge check: questions with feedback, not scored"],
   ["quiz", "Quiz: questions with a score to pass"],
+  ["flashcards", "Flashcards: practice that comes again on later days"],
   ["range", "Range Unit: work on a Range that Guildhall grades"],
 ]
 
@@ -67,7 +68,7 @@ export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose
     const root = rootOf(w.d), n = rows(y.get(["units"])).length
     const key = keyFrom(title, takenIn(w, "", keysOf(y.get(["units"]))), "unit")
     const file = keyFrom(key, [...w.d.files.map((f) => f.path), ...Object.keys(w.drafts)].map((p) => p.slice(root.length).replace(/\.md$/, ""))) + ".md"
-    const unit = { page: { page: file }, knowledge_check: { questions: [question()] }, quiz: { pass_mark: 0.8, questions: [question()] }, range: { blueprint: "", instructions: file, checks: [] } }[kind]
+    const unit = { page: { page: file }, knowledge_check: { questions: [question()] }, quiz: { pass_mark: 0.8, questions: [question()] }, flashcards: { cards: [{ key: "c1", front: "", back: "" }] }, range: { blueprint: "", instructions: file, checks: [] } }[kind]
     const done = y.run((s) => {
       const out = addItem(s, ["units"], { kind, key, title: title.trim(), ...unit })
       return after + 1 < n ? moveItem(out, ["units"], n, after + 1) : out
@@ -87,6 +88,7 @@ export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose
 
 const RULES: Record<string, [string, string][]> = {
   page: [["Completed", "They mark it as read"], ["NotApplicable", "Nothing: it is there to read"]],
+  flashcards: [["Completed", "They see every card once"], ["NotApplicable", "Nothing: it is practice"]],
   knowledge_check: [["Completed", "They answer every question"], ["NotApplicable", "Nothing: it is practice"]],
   quiz: [["CompletedAndPassed", "They submit it and pass"], ["Passed", "They pass"], ["Completed", "They submit it"], ["CompletedOrPassed", "They submit it, or pass"], ["NotApplicable", "Nothing: it is practice"]],
 }
@@ -102,7 +104,7 @@ function settingsLine(kind: string, u: unknown) {
   ].filter(Boolean).join(", ")
 }
 // What is under a unit's settings: a problem in one of them opens them.
-const SETTINGS = ["title", "key", "summary", "minutes", "pass_mark", "submits", "move_on"]
+const SETTINGS = ["title", "key", "summary", "minutes", "pass_mark", "submits", "move_on", "sheet"]
 
 export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const { w, go } = useContext(Editing)
@@ -132,7 +134,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
               : <Panel id="text-title" title="Instructions"><Button variant="normal" size="sm" onClick={() => { const f = (str(u, "key") || "unit") + ".md"; if (y.set([...at, "instructions"], f) && !w.d.files.some((x) => x.path === root + f)) w.set(root + f, "") }}>Write instructions</Button></Panel>}
             <Checks y={y} at={at} />
             <Debrief y={y} at={[...at, "debrief"]} />
-          </> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
+          </> : kind === "flashcards" ? <Cards y={y} at={[...at, "cards"]} /> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
         <section className="panel" aria-labelledby="item-title">
           <details open={open}>
             <summary><h2 id="item-title" className="section-title inline">{(KIND_WORD[kind] ?? "Unit") + " settings"}</h2>{!written && <span className="ml-2 text-small text-muted">{settingsLine(kind, u)}</span>}</summary>
@@ -140,6 +142,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
               <TextField y={y} at={[...at, "title"]} label="Title" max={200} />
               {kind === "range" && <RangeSettings y={y} at={at} />}
               {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}
+              {!old && kind === "page" && <CheckField y={y} at={[...at, "sheet"]} label="A sheet to print" hint="Learners get a button that prints it with the Course's name and version." />}
               {!old && RULES[kind] && <SelectField y={y} at={[...at, "move_on"]} label="It is done when" options={RULES[kind].slice(1)} none={RULES[kind][0][1]} />}
               {!old && <KeyField y={y} at={[...at, "key"]} />}
             </div>}
@@ -169,6 +172,36 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
         <Undo y={y} list={at} i={all.length} as="li" />
       </ol>
       {!w.linked && all.length < 100 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, question(all.length + 1, takenIn(w, within, keysOf(all)))), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a question</Button>}
+    </Panel>
+  )
+}
+
+/** The cards of a flashcard unit. */
+function Cards({ y, at }: { y: Yaml; at: Path }) {
+  const { w, focus } = useContext(Editing)
+  const all = rows(y.get(at)), ids = useIds(keysOf(all))
+  return (
+    <Panel id="cards-title" title="Flashcards">
+      <p className="mb-3 text-small text-muted">Learners turn each card and say whether they knew it. One they missed comes again the next day. Nothing is scored.</p>
+      <ol className="grid gap-4" aria-label="Cards">
+        {all.map((c, i) => (
+          <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
+          <li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>
+            {c === BY_HAND ? <p className="text-small">Card {i + 1} is written by hand: change it in the file.</p> : (
+              <fieldset className="min-w-0">
+                <legend className="sr-only">Card {i + 1}</legend>
+                <div className="flex items-center justify-between"><b>Card {i + 1}</b>{!w.linked && <Small y={y} list={at} i={i} n={all.length} name={"card " + (i + 1)} />}</div>
+                <div className="grid gap-x-3 sm:grid-cols-2">
+                  <TextField y={y} at={[...at, i, "front"]} label="Front" rows={2} max={500} />
+                  <TextField y={y} at={[...at, i, "back"]} label="Back" rows={2} max={1000} />
+                </div>
+              </fieldset>
+            )}
+          </li></Fragment>
+        ))}
+        <Undo y={y} list={at} i={all.length} as="li" />
+      </ol>
+      {!w.linked && all.length < 200 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("c", all.length + 1, keysOf(all)), front: "", back: "" }), at)) focus([...at, all.length, "front"].join("/")) }}><Plus aria-hidden /> Add a card</Button>}
     </Panel>
   )
 }

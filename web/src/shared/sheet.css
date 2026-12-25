@@ -1,0 +1,22 @@
+/* A page marked as a sheet, on paper (Sheet.tsx). Nothing else is printed while one is open. */
+.sheet { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html:has(.sheet), html:has(.sheet) body { background: #fff; min-height: 0; }
+  body:has(> .sheet) > :not(.sheet) { display: none; }
+  .sheet {
+    color-scheme: light; display: block; color: var(--ink); font-size: 10.5pt;
+    --bg: #fff; --panel: #fff; --control: #fff; --ink: #000; --muted: #333; --accent: #000; --line: #999; --border: #444;
+    --blue: #000; --green: #000; --violet: #000; --gold: #000; --danger: #000;
+  }
+  .sheet .from { padding-bottom: 4pt; border-bottom: 1pt solid var(--line); color: var(--muted); font-size: 9pt; }
+  .sheet .title { margin: 8pt 0; font-size: 18pt; font-weight: 700; }
+  .sheet .md { font-size: 10.5pt; line-height: 1.45; }
+  .sheet .md :is(p, ul, ol) { max-width: none; }
+  .sheet .md pre { font-size: 9pt; white-space: pre-wrap; }
+  .sheet .md :is(th, td) { min-width: 0; padding: 3pt 6pt; font-size: 9.5pt; overflow-wrap: normal; }
+  .sheet .md td code { white-space: nowrap; }
+  .sheet .md :is(.example, .callout, .diagram, tr, img) { break-inside: avoid; }
+  .sheet .md :is(h4, h5, h6) { break-after: avoid; }
+  .sheet :is(button, details), .sheet .example > div:first-child { display: none; }
+}

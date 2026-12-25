@@ -35,6 +35,22 @@ units:
           - {key: group, text: Group}
           - {key: others, text: Everyone else}
         feedback: "A listing shows the owner's set, then the group's, then the one for everyone else."
+  - kind: flashcards
+    key: cards
+    title: Modes to know by heart
+    move_on: NotApplicable
+    cards:
+      - {key: read, front: "What is read worth?", back: "4"}
+      - {key: write, front: "What is write worth?", back: "2"}
+      - {key: execute, front: "What is execute worth?", back: "1"}
+      - {key: private, front: "Which mode lets only the owner read and write a file?", back: "600"}
+      - {key: public, front: "Which mode lets everyone read a file and only its owner write it?", back: "644"}
+  - kind: page
+    key: sheet
+    title: Permissions on one page
+    move_on: NotApplicable
+    page: sheet.md
+    sheet: true
   - kind: quiz
     key: quiz
     title: Check a handoff

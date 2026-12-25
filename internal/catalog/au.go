@@ -32,7 +32,7 @@ import (
 type LearnerUnit = learnerUnit
 
 // generated are the kinds of unit Guildhall generates an AU for and plays itself; a publisher's AU is not one of them.
-var generated = []string{KindPage, KindKnowledgeCheck, KindQuiz, KindRange}
+var generated = []string{KindPage, KindKnowledgeCheck, KindQuiz, KindFlashcards, KindRange}
 
 // LoadEntry loads AU au of a generated package z as Guildhall ships it: its entry must be exactly the entry this build
 // writes, and its learner data must describe this AU. It returns the learner data and the Markdown and WebVTT files
@@ -103,6 +103,7 @@ type auDoc struct {
 	Responses map[string]string `json:"responses,omitempty"`
 	Draft     map[string]string `json:"draft,omitempty"`
 	Result    *auDocResult      `json:"result,omitempty"`
+	Cards     map[string]auCard `json:"cards,omitempty"` // the flashcards seen
 }
 
 type auDocResult struct {
@@ -515,6 +516,9 @@ func (c *Catalog) RespondAU(ctx context.Context, who func(context.Context) (View
 }
 
 func (r *auRun) answer(ctx context.Context, responses map[string]string) error {
+	if r.st.Learner.Kind == KindFlashcards {
+		return r.turn(ctx, responses)
+	}
 	if err := r.writable(ctx); err != nil {
 		return err
 	}
@@ -712,6 +716,7 @@ func (r *auRun) view(ctx context.Context) (api.AUView, error) {
 		}
 		v.Questions = append(v.Questions, aq)
 	}
+	v.Sheet, v.Cards = l.Sheet, r.cards()
 	d, done := r.doc, r.progress()
 	v.Saved = api.AUSaved{Responses: map[string]string{}, Completed: done.Completed, Passed: done.Passed, Satisfied: done.Satisfied}
 	maps.Copy(v.Saved.Responses, d.Responses)

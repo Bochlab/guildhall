@@ -24,7 +24,7 @@ export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and
 const STATUS: Record<string, [string, "ok" | "warn" | "dim"]> = {
   passed: ["Passed", "ok"], in_progress: ["In progress", "warn"], launched: ["Launched", "ok"], not_started: ["Not started", "dim"],
 }
-const UNIT_KIND: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", publisher: "Publisher activity" }
+const UNIT_KIND: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", flashcards: "Flashcards", publisher: "Publisher activity" }
 const FILTERS = [["current", "Current"], ["closed", "Closed"], ["", "All"]] as const
 
 const notOpenYet = (a: Assignment) => a.opensOn > isoDay(new Date())
@@ -216,7 +216,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
               <li key={i} className="flex items-center gap-2.5">
                 <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b><span className="block text-small text-muted">{UNIT_KIND[u.kind] ?? "Activity"} · no Range</span></span>
                 {/* As the learner's outline marks it: a unit that counts toward nothing is practice, or optional. */}
-                {!u.counted && <span className="bdg dim">{u.kind === "quiz" || u.kind === "knowledge_check" ? "Practice" : "Optional"}</span>}
+                {!u.counted && <span className="bdg dim">{["quiz", "knowledge_check", "flashcards"].includes(u.kind) ? "Practice" : "Optional"}</span>}
               </li>
             ))}
           </ul>

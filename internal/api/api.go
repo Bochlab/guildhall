@@ -1084,7 +1084,7 @@ type CourseFiles struct {
 // CourseUnit is one activity of a Course, in course.yml's words, in JSON too: a page, a knowledge check, a quiz, or
 // a Range Unit, by Kind. The yaml tags also name the generated TypeScript fields, so the two must agree.
 type CourseUnit struct {
-	// Kind is page, knowledge_check, quiz, or range. A unit written without one is a short page (Page set) or Range
+	// Kind is page, knowledge_check, quiz, flashcards, or range. A unit written without one is a short page (Page set) or Range
 	// Unit; once read, every unit has its Kind and its Key.
 	Kind string `json:"kind" yaml:"kind,omitempty"`
 	// Page is a Markdown file in the Course folder.
@@ -1098,6 +1098,10 @@ type CourseUnit struct {
 	MoveOn string `json:"move_on,omitempty" yaml:"move_on,omitempty"`
 	// Media is a page's audio and video, each with its text alternatives.
 	Media []Media `json:"media,omitempty" yaml:"media,omitempty"`
+	// Sheet marks a page made to be printed, such as a list of commands.
+	Sheet bool `json:"sheet,omitempty" yaml:"sheet,omitempty"`
+	// Cards are the flashcards of a unit of that kind, in order.
+	Cards []Card `json:"cards,omitempty" yaml:"cards,omitempty"`
 	// Questions are a knowledge check's or a quiz's, in order.
 	Questions []Question `json:"questions,omitempty" yaml:"questions,omitempty"`
 	// Blueprint is the id of the Blueprint whose Approved version the Range Unit launches.
@@ -1124,6 +1128,13 @@ type Media struct {
 	Alt        string `json:"alt" yaml:"alt"`
 	Captions   string `json:"captions,omitempty" yaml:"captions,omitempty"`
 	Transcript string `json:"transcript,omitempty" yaml:"transcript,omitempty"`
+}
+
+// Card is one flashcard: what it asks, and what is on its back.
+type Card struct {
+	Key   string `json:"key" yaml:"key"`
+	Front string `json:"front" yaml:"front"`
+	Back  string `json:"back" yaml:"back"`
 }
 
 // Question is one question of a knowledge check or a quiz. Weight is what it counts in a quiz, 1 unless set.
@@ -1917,6 +1928,9 @@ type AUView struct {
 	Text      string       `json:"text,omitempty"`
 	Media     []AUMedia    `json:"media,omitempty"`
 	Questions []AUQuestion `json:"questions,omitempty"`
+	// Sheet is set on a page made to be printed.
+	Sheet bool     `json:"sheet,omitempty"`
+	Cards []AUCard `json:"cards,omitempty"`
 	// PassMark is a quiz's share of the questions' weight that passes.
 	PassMark float64 `json:"passMark,omitempty"`
 	// Summary and Minutes are a Range Unit's own.
@@ -1936,6 +1950,18 @@ type AUMedia struct {
 	Transcript string `json:"transcript,omitempty"`
 	// TranscriptPath is the transcript's path in the Course, which images in it are relative to.
 	TranscriptPath string `json:"transcriptPath,omitempty"`
+}
+
+// AUCard is one flashcard and when its learner sees it again.
+type AUCard struct {
+	Key   string `json:"key"`
+	Front string `json:"front"`
+	Back  string `json:"back"`
+	// Due is whether to show it now: it was not seen yet, or its time to come again is here. Next is that time, once
+	// it was seen, and Missed whether they did not know it the last time.
+	Due    bool       `json:"due"`
+	Next   *time.Time `json:"next,omitempty"`
+	Missed bool       `json:"missed,omitempty"`
 }
 
 // AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer. An

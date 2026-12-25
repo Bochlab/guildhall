@@ -4,8 +4,8 @@ import { type ReactNode, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge } from "@/components/ui"
-import { Versions } from "@/components/more"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import { StatusBadge, Versions } from "@/components/more"
 import { plural, styleBadge } from "@/lib/course"
 import { ruleText } from "@/lib/review"
 import { mayEnter } from "@/lib/sites"
@@ -195,7 +195,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
       u.kind === "page" ? (
         <section key={u.key} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
           <h2 className="section-title mb-0.5">{u.title || "Page"}</h2>
-          <p className="mb-2 text-small text-muted">{u.page}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
+          <p className="mb-2 text-small text-muted">{u.page}{u.sheet && " · a sheet to print"}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
           {md(u.page!)}
           {(u.media ?? []).length > 0 && (
             <ul className="mt-2 grid gap-2" aria-label={`Media of ${u.title || u.page}`}>
@@ -209,6 +209,14 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
               ))}
             </ul>
           )}
+        </section>
+      ) : u.kind === "flashcards" ? (
+        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`Flashcards: ${u.title}`}>
+          <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold"><span className="bdg info">Flashcards</span>{u.title}</h3>
+          <p className="mb-3 text-small text-muted">{u.key} · {rule(u.key, u.move_on)}</p>
+          <ul className="grid gap-2">{u.cards!.map((k) => (
+            <li key={k.key} className="rounded-md border border-line bg-control p-2.5 text-small whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="font-semibold">{k.front}</span><br /><span className="text-muted">{k.back}</span></li>
+          ))}</ul>
         </section>
       ) : u.kind === "knowledge_check" || u.kind === "quiz" ? (
         <section key={u.key} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
@@ -339,7 +347,7 @@ function ScoreboardSwitch({ c, readOnly, onRefused }: { c: Course; readOnly?: bo
 /** What a Course with no Range Unit holds, as its learners' card counts it: its activities, else its pages. */
 function activityCount(c: Course) {
   // An imported package's activities are its publisher's AUs, which its units do not list.
-  const acts = c.units.filter((u) => u.kind === "quiz" || u.kind === "knowledge_check" || u.kind === "publisher").length + (c.activities ?? 0)
+  const acts = c.units.filter((u) => ["quiz", "knowledge_check", "flashcards", "publisher"].includes(u.kind ?? "")).length + (c.activities ?? 0)
   const pages = c.units.filter((u) => u.kind === "page").length
   return acts ? (acts === 1 ? "1 activity" : `${acts} activities`) : pages ? plural(pages, "page") : "-"
 }

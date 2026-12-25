@@ -1,0 +1,61 @@
+[
+  {
+    "text": "alt: Kali reaches the server through the router.\nKali (10.2.99.1) -> Router -> Server: SSH\nServer -- Router\n",
+    "boxes": 3,
+    "links": 3
+  },
+  {
+    "text": "\nalt: One box.\nKali\n",
+    "boxes": 1,
+    "links": 0
+  },
+  {
+    "text": "alt: Names with hyphens and dots.\nWS-01.corp -- DC--01\r\nDC--01 -> WS-01.corp: LDAP, SMB\n",
+    "boxes": 2,
+    "links": 2
+  },
+  {
+    "text": "Kali -> Router\n",
+    "error": "starts with alt:"
+  },
+  {
+    "text": "alt:\nKali\n",
+    "error": "starts with alt:"
+  },
+  {
+    "text": "alt: Nothing.\n",
+    "error": "at least one box"
+  },
+  {
+    "text": "alt: Loop.\nKali -> Kali\n",
+    "error": "to itself"
+  },
+  {
+    "text": "alt: Half.\nKali ->\n",
+    "error": "is not a box"
+  },
+  {
+    "text": "alt: Colon.\nKali: SSH\n",
+    "error": "after the colon"
+  },
+  {
+    "text": "alt: Colon.\nKali -> Router:SSH\n",
+    "error": "is not a box"
+  },
+  {
+    "text": "alt: Long.\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    "error": "is not a box"
+  },
+  {
+    "text": "alt: Long.\nA -> B: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    "error": "after the colon"
+  },
+  {
+    "text": "alt: Many.\nb0\nb1\nb2\nb3\nb4\nb5\nb6\nb7\nb8\nb9\nb10\nb11\nb12\nb13\nb14\nb15\nb16\nb17\nb18\nb19\nb20\nb21\nb22\nb23\nb24\nb25\nb26\nb27\nb28\nb29\nb30\n",
+    "error": "make two smaller ones"
+  },
+  {
+    "text": "alt: Many.\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\nA -> B\n",
+    "error": "make two smaller ones"
+  }
+]

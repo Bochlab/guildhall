@@ -69,6 +69,35 @@ A knowledge check or a quiz asks three kinds of questions:
 
 In a knowledge check these two need their own `feedback`, shown after each answer. Once a release is in use, the editor shows under each question the wrong answers people gave and how many people gave each, without names. If one of them is right after all, press **Accept it** and make a new release; scores that were recorded stay as they are.
 
+## Diagrams
+
+Write a small diagram as text in a page, in the instructions or in a debrief. Guildhall draws it as a still picture and gives the same as text below it, for a screen reader or a small phone.
+
+````markdown
+```diagram
+alt: The attacker reaches the server only through the workstation.
+Attacker (10.2.99.1) -> Workstation: RDP
+Workstation (10.2.10.21) -> Server: SMB
+Workstation -- Printer
+```
+````
+
+The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. The page beside the editor shows the drawing while you write.
+
+## Flashcards and sheets
+
+**Flashcards** are practice for what people should know by heart. A learner turns each card and says whether they knew it. One they missed comes back in the same round and again the next day; one they knew comes back after 3 days, then 7, 21 and 60. Nothing is scored, and a new release starts them afresh.
+
+```yaml
+  - kind: flashcards
+    key: cards
+    title: Commands to know by heart
+    cards:
+      - {key: ls, front: "Which command lists files?", back: ls}
+```
+
+**A sheet** is a page to print and keep beside the keyboard: tick **A sheet to print** in the page's settings, or write `sheet: true`. The learner's **Print this sheet** prints that page alone, black on white, with the Course's name and version at the top.
+
 ## Hints and the debrief
 
 A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.

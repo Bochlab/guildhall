@@ -350,7 +350,7 @@
   }
  },
  {
-  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n            new: \"x\\n\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"say \\\"hi\\\"\"\n            choices:\n              - key: a\n                text: \"C:\\\\Users\\\\x\"\n              - key: b\n                text: b\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers:\n          - writers\n          - the writers group\n          - writers group\n          - key: new\n            prompt: \"end:\"\n            choices:\n              - key: a\n                text: \"=\"\n              - key: b\n                text: b\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n        new: \"say \\\"hi\\\"\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner}\n          - {key: group, text: Group}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access}\n          - {key: edit, text: Read and write}\n          - {key: read, text: Read only}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \">\"\n              - key: b\n                text: b\n        answer: owner\n        new: \"%d\"\n",
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n            new: \"%d\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \">\"\n              - key: b\n                text: b\n                new: \"x\\n\"\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers: [writers, the writers group, writers group]\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner}\n          - {key: group, text: Group}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n        new: \"&x\"\n      - key: new\n        prompt: \"end:\"\n        choices:\n          - key: a\n            text: \"=\"\n          - key: b\n            text: b\n      - key: new\n        prompt: \"say \\\"hi\\\"\"\n        choices:\n          - key: a\n            text: \"C:\\\\Users\\\\x\"\n          - key: b\n            text: b\n    new: \"say \\\"hi\\\"\"\n  - kind: flashcards\n    key: cards\n    title: Modes to know by heart\n    move_on: NotApplicable\n    cards:\n      - {key: read, front: \"What is read worth?\", back: \"4\"}\n      - {key: write, front: \"What is write worth?\", back: \"2\"}\n      - {key: execute, front: \"What is execute worth?\", back: \"1\"}\n      - {key: private, front: \"Which mode lets only the owner read and write a file?\", back: \"600\"}\n      - {key: public, front: \"Which mode lets everyone read a file and only its owner write it?\", back: \"644\"}\n  - kind: page\n    key: sheet\n    title: Permissions on one page\n    move_on: NotApplicable\n    page: sheet.md\n    sheet: true\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access}\n          - {key: edit, text: Read and write}\n          - {key: read, text: Read only}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\"}\n        answer: owner\n",
   "says": {
    "title": "File permissions",
    "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
@@ -373,13 +373,13 @@
         {
          "key": "read",
          "text": "Read only",
-         "feedback": "Look at the middle set for editors. Which permission follows r?",
-         "new": "x\n"
+         "feedback": "Look at the middle set for editors. Which permission follows r?"
         },
         {
          "key": "edit",
          "text": "Read and edit",
-         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write.",
+         "new": "%d"
         },
         {
          "key": "neither",
@@ -388,15 +388,16 @@
         },
         {
          "key": "new",
-         "prompt": "say \"hi\"",
+         "prompt": "- dash",
          "choices": [
           {
            "key": "a",
-           "text": "C:\\Users\\x"
+           "text": ">"
           },
           {
            "key": "b",
-           "text": "b"
+           "text": "b",
+           "new": "x\n"
           }
          ]
         }
@@ -410,24 +411,9 @@
        "answers": [
         "writers",
         "the writers group",
-        "writers group",
-        {
-         "key": "new",
-         "prompt": "end:",
-         "choices": [
-          {
-           "key": "a",
-           "text": "="
-          },
-          {
-           "key": "b",
-           "text": "b"
-          }
-         ]
-        }
+        "writers group"
        ],
-       "feedback": "The name after the owner is the group: lee owns the file, and writers is its group.",
-       "new": "say \"hi\""
+       "feedback": "The name after the owner is the group: lee owns the file, and writers is its group."
       },
       {
        "key": "sets",
@@ -447,9 +433,80 @@
          "text": "Everyone else"
         }
        ],
-       "feedback": "A listing shows the owner's set, then the group's, then the one for everyone else."
+       "feedback": "A listing shows the owner's set, then the group's, then the one for everyone else.",
+       "new": "&x"
+      },
+      {
+       "key": "new",
+       "prompt": "end:",
+       "choices": [
+        {
+         "key": "a",
+         "text": "="
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
+      },
+      {
+       "key": "new",
+       "prompt": "say \"hi\"",
+       "choices": [
+        {
+         "key": "a",
+         "text": "C:\\Users\\x"
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
+      }
+     ],
+     "new": "say \"hi\""
+    },
+    {
+     "kind": "flashcards",
+     "key": "cards",
+     "title": "Modes to know by heart",
+     "move_on": "NotApplicable",
+     "cards": [
+      {
+       "key": "read",
+       "front": "What is read worth?",
+       "back": "4"
+      },
+      {
+       "key": "write",
+       "front": "What is write worth?",
+       "back": "2"
+      },
+      {
+       "key": "execute",
+       "front": "What is execute worth?",
+       "back": "1"
+      },
+      {
+       "key": "private",
+       "front": "Which mode lets only the owner read and write a file?",
+       "back": "600"
+      },
+      {
+       "key": "public",
+       "front": "Which mode lets everyone read a file and only its owner write it?",
+       "back": "644"
       }
      ]
+    },
+    {
+     "kind": "page",
+     "key": "sheet",
+     "title": "Permissions on one page",
+     "move_on": "NotApplicable",
+     "page": "sheet.md",
+     "sheet": true
     },
     {
      "kind": "quiz",
@@ -491,24 +548,9 @@
         {
          "key": "owner",
          "text": "644"
-        },
-        {
-         "key": "new",
-         "prompt": "- dash",
-         "choices": [
-          {
-           "key": "a",
-           "text": ">"
-          },
-          {
-           "key": "b",
-           "text": "b"
-          }
-         ]
         }
        ],
-       "answer": "owner",
-       "new": "%d"
+       "answer": "owner"
       }
      ]
     }
@@ -516,17 +558,11 @@
   }
  },
  {
-  "yaml": "title: File permissions\ndescription: \"1_000\"\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n            new: \">\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers: [writers, the writers group, writers group]\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner, new: \"%d\"}\n          - {key: group, text: Group}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: plain\n    questions:\n      - key: \"%d\"\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access}\n          - {key: read, text: Read only}\n          - {key: edit, text: Read and write}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \"\\n\"\n              - key: b\n                text: b\n        answer: owner\n",
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: plain\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers: [writers, the writers group, writers group]\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner}\n          - {key: group, text: Group, new: \"%d\"}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: flashcards\n    key: cards\n    title: \"%d\"\n    move_on: NotApplicable\n    cards:\n      - {key: read, front: \"What is read worth?\", back: \"4\", new: \">\"}\n      - {key: write, front: \"What is write worth?\", back: \"2\"}\n      - {key: execute, front: \"What is execute worth?\", back: \"1\"}\n      - {key: private, front: \"Which mode lets only the owner read and write a file?\", back: \"600\"}\n      - {key: public, front: \"Which mode lets everyone read a file and only its owner write it?\", back: \"644\"}\n  - kind: page\n    key: sheet\n    title: Permissions on one page\n    move_on: NotApplicable\n    page: sheet.md\n    sheet: true\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: read, text: Read only}\n          - {key: edit, text: Read and write}\n          - {key: none, text: No access}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"1_000\"}\n          - {key: owner, text: \"644\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \"\\n\"\n              - key: b\n                text: b\n        answer: owner\n",
   "says": {
    "title": "File permissions",
-   "description": "1_000",
+   "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
    "units": [
-    {
-     "kind": "page",
-     "key": "read",
-     "title": "Owners and permissions",
-     "page": "read.md"
-    },
     {
      "kind": "knowledge_check",
      "key": "practise",
@@ -543,9 +579,8 @@
         },
         {
          "key": "edit",
-         "text": "Read and edit",
-         "feedback": "Yes. The middle set is rw-, so Jo can both read and write.",
-         "new": ">"
+         "text": "plain",
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
         },
         {
          "key": "neither",
@@ -573,12 +608,12 @@
        "choices": [
         {
          "key": "owner",
-         "text": "Owner",
-         "new": "%d"
+         "text": "Owner"
         },
         {
          "key": "group",
-         "text": "Group"
+         "text": "Group",
+         "new": "%d"
         },
         {
          "key": "others",
@@ -590,19 +625,63 @@
      ]
     },
     {
+     "kind": "page",
+     "key": "read",
+     "title": "Owners and permissions",
+     "page": "read.md"
+    },
+    {
+     "kind": "flashcards",
+     "key": "cards",
+     "title": "%d",
+     "move_on": "NotApplicable",
+     "cards": [
+      {
+       "key": "read",
+       "front": "What is read worth?",
+       "back": "4",
+       "new": ">"
+      },
+      {
+       "key": "write",
+       "front": "What is write worth?",
+       "back": "2"
+      },
+      {
+       "key": "execute",
+       "front": "What is execute worth?",
+       "back": "1"
+      },
+      {
+       "key": "private",
+       "front": "Which mode lets only the owner read and write a file?",
+       "back": "600"
+      },
+      {
+       "key": "public",
+       "front": "Which mode lets everyone read a file and only its owner write it?",
+       "back": "644"
+      }
+     ]
+    },
+    {
+     "kind": "page",
+     "key": "sheet",
+     "title": "Permissions on one page",
+     "move_on": "NotApplicable",
+     "page": "sheet.md",
+     "sheet": true
+    },
+    {
      "kind": "quiz",
      "key": "quiz",
      "title": "Check a handoff",
-     "pass_mark": "plain",
+     "pass_mark": 1,
      "questions": [
       {
-       "key": "%d",
+       "key": "mode",
        "prompt": "Sam sets the mode of a regular file to 600. What does the group set allow?",
        "choices": [
-        {
-         "key": "none",
-         "text": "No access"
-        },
         {
          "key": "read",
          "text": "Read only"
@@ -610,6 +689,10 @@
         {
          "key": "edit",
          "text": "Read and write"
+        },
+        {
+         "key": "none",
+         "text": "No access"
         }
        ],
        "answer": "none"
@@ -624,7 +707,7 @@
         },
         {
          "key": "shared",
-         "text": "664"
+         "text": "1_000"
         },
         {
          "key": "owner",

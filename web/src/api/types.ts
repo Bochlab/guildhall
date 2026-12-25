@@ -1510,7 +1510,7 @@ export interface CourseFiles {
  */
 export interface CourseUnit {
   /**
-   * Kind is page, knowledge_check, quiz, or range. A unit written without one is a short page (Page set) or Range
+   * Kind is page, knowledge_check, quiz, flashcards, or range. A unit written without one is a short page (Page set) or Range
    * Unit; once read, every unit has its Kind and its Key.
    */
   kind?: string;
@@ -1533,6 +1533,14 @@ export interface CourseUnit {
    * Media is a page's audio and video, each with its text alternatives.
    */
   media?: Media[];
+  /**
+   * Sheet marks a page made to be printed, such as a list of commands.
+   */
+  sheet?: boolean;
+  /**
+   * Cards are the flashcards of a unit of that kind, in order.
+   */
+  cards?: Card[];
   /**
    * Questions are a knowledge check's or a quiz's, in order.
    */
@@ -1576,6 +1584,14 @@ export interface Media {
   alt: string;
   captions?: string;
   transcript?: string;
+}
+/**
+ * Card is one flashcard: what it asks, and what is on its back.
+ */
+export interface Card {
+  key: string;
+  front: string;
+  back: string;
 }
 /**
  * Question is one question of a knowledge check or a quiz. Weight is what it counts in a quiz, 1 unless set.
@@ -2732,6 +2748,11 @@ export interface AUView {
   media?: AUMedia[];
   questions?: AUQuestion[];
   /**
+   * Sheet is set on a page made to be printed.
+   */
+  sheet?: boolean;
+  cards?: AUCard[];
+  /**
    * PassMark is a quiz's share of the questions' weight that passes.
    */
   passMark?: number /* float64 */;
@@ -2757,6 +2778,21 @@ export interface AUMedia {
    * TranscriptPath is the transcript's path in the Course, which images in it are relative to.
    */
   transcriptPath?: string;
+}
+/**
+ * AUCard is one flashcard and when its learner sees it again.
+ */
+export interface AUCard {
+  key: string;
+  front: string;
+  back: string;
+  /**
+   * Due is whether to show it now: it was not seen yet, or its time to come again is here. Next is that time, once
+   * it was seen, and Missed whether they did not know it the last time.
+   */
+  due: boolean;
+  next?: string /* RFC 3339 */;
+  missed?: boolean;
 }
 /**
  * AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer. An

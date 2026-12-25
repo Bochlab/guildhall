@@ -6,7 +6,7 @@ import { ARENA_LINE } from "@/lib/course"
 import { day, inDays, isoDay } from "@/lib/format"
 import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
-import { CARDS } from "@/shared/Design"
+import { CARDS } from "@/shared/Art"
 import { useMe } from "@/shared/me"
 
 const today = () => isoDay(new Date())

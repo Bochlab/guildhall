@@ -18,7 +18,7 @@ export function Passed({ at }: { at: string }) {
 export function UnitState({ kind, satisfied, started = true, at }: { kind: string; satisfied?: boolean; started?: boolean; at?: string }) {
   if (satisfied) return <Badge tone="ok"><Check aria-hidden /> Requirement met{at ? ` ${day(at)}` : ""}</Badge>
   // What counts toward nothing says so: Practice for questions, Optional for anything else.
-  if (satisfied === undefined) return <span className="text-small text-muted"><Badge tone="dim">{kind === "quiz" || kind === "knowledge_check" ? "Practice" : "Optional"}</Badge> · does not count</span>
+  if (satisfied === undefined) return <span className="text-small text-muted"><Badge tone="dim">{["quiz", "knowledge_check", "flashcards"].includes(kind) ? "Practice" : "Optional"}</Badge> · does not count</span>
   // Required work never opened is not started; once worked on, its rule is what is still to meet.
   if (!started) return <Badge tone="dim">Not started · required</Badge>
   return <Badge tone="dim">Requirement not met</Badge>

@@ -127,6 +127,7 @@ const courseRules = "## A Course\n\n" +
 	"- `courses/<id>/course.yml`: the Course file.\n" +
 	"- `courses/<id>/banner.png`, optional: the 384x128 pixel-art picture on its card, made as a Range design's is with the guildhall-art skill. Without one, the card shows its first Range Unit's Range design art.\n" +
 	"- Markdown pages, and the images they show with `![alt](path)`. Every page and image is a file in the Course folder, named by a path relative to the file that names it; no links, no `..` out of the folder, and no images from the web. Raw HTML in a page shows as text. Each file the Course uses is at most 4 MB, the whole folder at most 16 MB.\n\n" +
+	"- Diagrams written as text in a page, instructions, or a debrief: a fenced block of the language `diagram`, drawn as a still picture. Its first line is `alt:` and what the diagram shows. Then each line joins boxes, `Kali (10.2.99.1) -> Router -> Server: SSH`: `->` draws an arrow and `--` a plain line, each with spaces around it, what stands in parentheses goes under the name, and what follows `: ` stands on the line. A line with one name is a box alone. At most 30 boxes, 60 lines, and 40 characters a name. Boxes stand in rows from the first to what it leads to. Use it for networks, attack paths, and steps instead of an image of them.\n" +
 	"```yaml\n" +
 	"title: Linux first steps\n" +
 	"description: What the Course teaches.\n" +
@@ -203,9 +204,9 @@ const courseRules = "## A Course\n\n" +
 
 // activityRules is the part of the instructions on a Course's units besides pages and Range Units.
 const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
-	"Every unit may name its kind: `page`, `knowledge_check`, `quiz`, or `range`. A unit with a kind needs a `key` (letters, digits, '.', '_', and '-', unique in the Course, never changed once people take it) and a `title`. " +
+	"Every unit may name its kind: `page`, `knowledge_check`, `quiz`, `flashcards`, or `range`. A unit with a kind needs a `key` (letters, digits, '.', '_', and '-', unique in the Course, never changed once people take it) and a `title`. " +
 	"A unit without a kind is a page (`page` and `title` only, which counts as nothing to do) or a Range Unit, as above. " +
-	"A Course needs at least one unit; a Range Unit only when it is an Exam or a CTF, which only Range Units assess. A page, knowledge check, or quiz never earns XP, Exam credit, or CTF points.\n\n" +
+	"A Course needs at least one unit; a Range Unit only when it is an Exam or a CTF, which only Range Units assess. A page, knowledge check, quiz, or set of flashcards never earns XP, Exam credit, or CTF points.\n\n" +
 	"```yaml\n" +
 	"  - kind: page\n" +
 	"    key: watch\n" +
@@ -216,6 +217,12 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"        alt: A terminal running ls -l   # one line on what it shows\n" +
 	"        captions: media/demo.vtt   # a WebVTT file; a video needs captions or a transcript\n" +
 	"        transcript: media/demo.md  # a Markdown file; audio needs one\n" +
+	"    sheet: true                    # optional: a page made to be printed; the player prints it with the Course's name and version\n" +
+	"  - kind: flashcards               # practice apart from questions: never scored\n" +
+	"    key: cards\n" +
+	"    title: Commands to know by heart\n" +
+	"    cards:                         # 1 to 200, plain text; front up to 500 characters, back up to 1000\n" +
+	"      - {key: ls, front: \"Which command lists files?\", back: ls}\n" +
 	"  - kind: knowledge_check          # practice: not scored, feedback on every choice\n" +
 	"    key: practice\n" +
 	"    title: Practice\n" +
@@ -252,7 +259,8 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"In a knowledge check, a `fill_in` and an `ordering` need a `feedback` of their own, shown after each answer; a choice has it at each choice. " +
 	"A quiz passes when the share of weight answered right, rounded to two decimals, is at least its pass mark. " +
 	"`move_on` says what satisfies a unit: `Completed`, `Passed`, `CompletedAndPassed`, `CompletedOrPassed`, or `NotApplicable` (nothing to do). " +
-	"A page and a knowledge check take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +
+	"A learner turns each flashcard and says whether they knew it. One they missed comes back in the same round and again the next day, one they knew after 3, 7, 21, and then 60 days. A new release starts them afresh. " +
+	"A page, a knowledge check, and flashcards take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +
 	"A learner completes a page in the Course player, which records it; write `move_on: NotApplicable` for a page that is only there to read. " +
 	"Write course.yml out in full: it may not use YAML anchors, aliases, or merge keys (`&name`, `*name`, `<<`). " +
 	"A learner never sees a question's answer before answering it. " +

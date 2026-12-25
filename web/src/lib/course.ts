@@ -33,7 +33,7 @@ export function unitHref(course: string | { slug: string; style: string }, u: Pi
 }
 
 /** What a unit of a Course is, in words. */
-export const KIND_WORD: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", range: "Range Unit", publisher: "Publisher activity", block: "Block" }
+export const KIND_WORD: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", flashcards: "Flashcards", range: "Range Unit", publisher: "Publisher activity", block: "Block" }
 
 /** The units of a Course's outline: its Range Units and the AUs the Course player or a publisher's site plays, in order. */
 export const outlineUnits = (us: LearnUnit[]) => us.filter((u) => u.kind === "range" || u.au !== undefined)

@@ -5,7 +5,7 @@ import { Badge, Button, Loading, nameOf, Note, PageHeader, ReadError } from "@/c
 import { courseHref, STANDING, unitHref } from "@/lib/course"
 import { windowText } from "@/lib/format"
 import { campaignAt, completedText, unlocks } from "@/lib/home"
-import { CourseArt } from "@/shared/Design"
+import { CourseArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
 import { useTrail } from "@/shared/trail"
 

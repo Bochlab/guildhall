@@ -23,6 +23,7 @@ const (
 	KindPage           = "page"
 	KindKnowledgeCheck = "knowledge_check"
 	KindQuiz           = "quiz"
+	KindFlashcards     = "flashcards"
 	KindRange          = "range"
 )
 
@@ -49,9 +50,10 @@ const (
 var unitFields = map[string][]string{
 	"short page":       {"page", "title"},
 	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
-	KindPage:           {"kind", "key", "title", "page", "move_on", "media"},
+	KindPage:           {"kind", "key", "title", "page", "move_on", "media", "sheet"},
 	KindKnowledgeCheck: {"kind", "key", "title", "move_on", "questions"},
 	KindQuiz:           {"kind", "key", "title", "move_on", "pass_mark", "questions"},
+	KindFlashcards:     {"kind", "key", "title", "move_on", "cards"},
 	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
 }
 
@@ -62,6 +64,7 @@ var moveOns = map[string][]string{
 	KindPage:           {MoveOnCompleted, MoveOnNotApplicable},
 	KindKnowledgeCheck: {MoveOnCompleted, MoveOnNotApplicable},
 	KindQuiz:           {MoveOnCompletedAndPassed, MoveOnCompleted, MoveOnPassed, MoveOnCompletedOrPassed, MoveOnNotApplicable},
+	KindFlashcards:     {MoveOnCompleted, MoveOnNotApplicable},
 	KindRange:          {MoveOnPassed},
 }
 
@@ -265,7 +268,7 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 	}
 	allowed, ok := unitFields[kind]
 	if !ok {
-		return on("kind", "kind %q is not page, knowledge_check, quiz, or range", u.Kind)
+		return on("kind", "kind %q is not page, knowledge_check, quiz, flashcards, or range", u.Kind)
 	}
 	for _, f := range slices.Sorted(maps.Keys(written)) {
 		if slices.Contains(allowed, f) {
@@ -278,7 +281,7 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 			}
 			return on(f, "a page has only page and title")
 		case "short range":
-			return on(f, "a unit without a kind is a Range Unit, which does not take %s; write the kind it is (page, knowledge_check, or quiz)", f)
+			return on(f, "a unit without a kind is a Range Unit, which does not take %s; write the kind it is (page, knowledge_check, quiz, or flashcards)", f)
 		}
 		return on(f, "a %s does not take %s", strings.ReplaceAll(kind, "_", " "), f)
 	}
@@ -326,6 +329,8 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 			return within("page", err)
 		}
 		return checkMedia(u, files, markdown, take)
+	case KindFlashcards:
+		return checkCards(u)
 	case KindQuiz:
 		if !hundredths(u.PassMark) || !passMarkText.MatchString(written["pass_mark"].Value) {
 			return on("pass_mark", "quiz %q: pass_mark %v is not a share of the questions' weight from 0.01 to 1 in hundredths, such as 0.8", u.Key, u.PassMark)

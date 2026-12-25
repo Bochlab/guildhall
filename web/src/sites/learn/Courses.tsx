@@ -5,7 +5,7 @@ import { Loading, PageHeader, ReadError } from "@/components/ui"
 import { LEARN_LINE } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
-import { CARDS } from "@/shared/Design"
+import { CARDS } from "@/shared/Art"
 import { useMe } from "@/shared/me"
 
 /** The Courses and Exams a person may take, as cards. CTFs are in the Arena. */

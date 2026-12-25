@@ -120,7 +120,7 @@ export function PreviewActivity() {
   const review = params.get("mode") === "Review"
   const at = `/api/previews/${encodeURIComponent(id)}`
   return <Player key={`${unit}/${review}`} review={review} target={{
-    key: `preview/${id}`,
+    key: `preview/${id}`, course: p.title, edition: `draft, revision ${p.revision}`,
     around: { back: previewPath(id), label: `Preview: ${p.title}`, here: unit, units: p.activities.map((x) => ({ key: x.key, kind: x.kind, title: x.title, to: activityPath(id, x.key) })) },
     launch: async (r) => `${at}/launches/${(await api<{ id: number }>(`${at}/aus/${a.index}/launch`, { mode: r ? "Review" : "Normal" })).id}`,
     path: (r) => activityPath(id, unit, r),

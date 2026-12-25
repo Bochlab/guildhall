@@ -52,7 +52,7 @@ export function Activity() {
   // One player per version, activity and mode: a reply that lands after the learner moved on stays with the one it was
   // for, and never replaces the activity now shown.
   return <Player key={`${c.id}/${unit}/${review}`} review={review} target={{
-    key: slug, around, after,
+    key: slug, around, after, course: c.title, edition: `version ${c.version}`,
     practice: u.satisfied === undefined ? practiceLine(c.style, c.units) : undefined,
     refresh: () => qc.invalidateQueries({ queryKey: ["learn", slug] }),
     // The version and unit this page shows: a launch of anything else is refused, and launches nothing.
