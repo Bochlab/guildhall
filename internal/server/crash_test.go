@@ -66,6 +66,9 @@ func (a *app) noneLeft() {
 	if len(left) != 0 || n != 0 {
 		a.t.Fatalf("left in Ludus %v, in Guildhall %d", left, n)
 	}
+	if ids := a.ludus.Outlived(); len(ids) != 0 {
+		a.t.Fatalf("deleted while the deploy still ran: %v", ids)
+	}
 }
 
 // launchSteps are the changes a Range Unit's launch makes in Ludus, in order.
@@ -292,6 +295,70 @@ func TestADestroyDuringAnyStepOfALaunchLeavesNothing(t *testing.T) {
 			release()
 			a.waitGone(trainee, id)
 			a.noneLeft()
+		})
+	}
+}
+
+// Ludus deletes a Range under a running deploy, which then goes on making VMs nobody owns. So a Destroy stops the deploy
+// first, and again when it does not know whether that worked.
+func TestADestroyStopsTheDeployFirst(t *testing.T) {
+	t.Parallel()
+	const abort = "/api/v2/range/abort"
+	goOn := func() {}
+	refuse := func(a *app, rangeID string) { a.ludus.FailNext("POST", abort, a.ludus.Ranges()[rangeID].Owner, 500) }
+	for _, tc := range []struct {
+		name    string
+		before  func(a *app, id float64, rangeID string) (after func())
+		aborts  int
+		deletes int
+	}{
+		{"running", func(*app, float64, string) func() { return goOn }, 1, 1},
+		{"no process yet", func(a *app, _ float64, rangeID string) func() { a.ludus.NoProcess(rangeID, 1); return goOn }, 2, 1},
+		{"its process died long ago", func(a *app, id float64, rangeID string) func() {
+			a.ludus.NoProcess(rangeID, 2)
+			a.sql("UPDATE ranges SET deploy_attempted_at = $2 WHERE id = $1", int64(id), db.At(time.Now().Add(-2*time.Minute)))
+			return goOn
+		}, 1, 1},
+		{"the abort refused once", func(a *app, _ float64, rangeID string) func() { refuse(a, rangeID); return goOn }, 2, 1},
+		{"the abort refused once aborted", func(a *app, id float64, rangeID string) func() {
+			a.ludus.FinishDeploy(rangeID, "ABORTED")
+			refuse(a, rangeID)
+			return goOn
+		}, 1, 1},
+		{"the delete refused once", func(a *app, _ float64, rangeID string) func() { a.ludus.FailDeleteOnce(rangeID); return goOn }, 2, 2},
+		{"killed after the abort", func(a *app, _ float64, _ string) func() {
+			died := a.dieAfter("POST", abort)
+			return func() { died(); a.restart() }
+		}, 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a := newKillable(t)
+			_, trainee := a.unitReady()
+			id := a.launchUnit(trainee, "flags", "one").body["id"].(float64)
+			a.waitState(trainee, id, "deploying")
+			var rangeID string
+			for k, r := range a.ludus.Ranges() {
+				if r.RangeState == "DEPLOYING" {
+					rangeID = k
+				}
+			}
+			after := tc.before(a, id, rangeID)
+			if r := a.destroyRange(trainee, id); r.status != 202 {
+				t.Fatalf("destroy: %d %v", r.status, r.body)
+			}
+			after()
+			a.waitGone(trainee, id)
+			a.noneLeft()
+			if n := a.calls("POST", abort); n != tc.aborts {
+				t.Errorf("%d aborts, want %d", n, tc.aborts)
+			}
+			if n := a.calls("DELETE", "/api/v2/range"); n != tc.deletes {
+				t.Errorf("%d deletes, want %d", n, tc.deletes)
+			}
+			if tc.name == "running" && !slices.Contains(a.auditActions(), "ludus.abort_deploy") {
+				t.Error("the audit does not say that the deploy was stopped")
+			}
 		})
 	}
 }
