@@ -24,7 +24,7 @@ const groups = {
   Start: [["", "Try it"]],
   Install: [["install-docker", "Docker"], ["install-kubernetes", "Kubernetes"], ["install-linux", "Linux"], ["install-proxmox", "Proxmox VE"]],
   Run: [["ludus", "Connect Ludus"], ["database", "The database"], ["proxy", "Behind your own proxy"], ["packages", "Publisher packages"], ["records", "Audit and records"], ["troubleshooting", "Troubleshooting"]],
-  Content: [["authoring", "Write content"], ["ai-agents", "AI agents and CI"], ["windows-checks", "Windows classes"]],
+  Content: [["first-ctf", "Your first CTF"], ["authoring", "Write content"], ["ai-agents", "AI agents and CI"], ["windows-checks", "Windows classes"]],
 }
 const guides = Object.values(groups).flat()
 

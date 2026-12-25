@@ -94,6 +94,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 | [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |
 | [Publisher packages](docs/packages.md) | cmi5 packages from elsewhere, and what they may do |
 | [Audit and records](docs/records.md) | who did what, exports, erasing a person |
+| [Your first CTF](docs/first-ctf.md) | the CTF that comes with Guildhall, from the starter content to a Scoreboard |
 | [Windows classes](docs/windows-checks.md) | what to look at the day before |
 | [Write content](docs/authoring.md) | Range designs and Courses, from draft to release |
 | [API reference](docs/api.md) | authentication, endpoints and examples |

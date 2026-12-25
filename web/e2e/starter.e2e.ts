@@ -20,8 +20,8 @@ test("the empty Forge offers the starter content, and adds it once as drafts", a
   await expect(page.getByRole("alert")).toContainText("A project changed")
   await expect(offer).toBeEnabled()
   await offer.click()
-  await expect(page.getByText("The starter content brought a new revision to 4 projects.")).toBeVisible()
-  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(4)
+  await expect(page.getByText("The starter content brought a new revision to 5 projects.")).toBeVisible()
+  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(5)
   await expect(offer).toHaveCount(0)
   await checkAll(page, "the Forge with the starter content")
   await shots(page, "imported-starter")
@@ -40,10 +40,10 @@ test("the empty Forge offers the starter content, and adds it once as drafts", a
   await checkAll(page, "the Forge after a conflicting save")
 
   await page.reload()
-  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(4)
+  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(5)
   await expect(offer).toHaveCount(0)
   await page.goto("/forge/projects")
-  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(2)
+  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(3)
   await expect(offer).toHaveCount(0)
 
   await page.getByRole("link", { name: /File permissions/ }).click()

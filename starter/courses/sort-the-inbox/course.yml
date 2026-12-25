@@ -1,0 +1,71 @@
+# A CTF for beginners on one Kali desktop. Guildhall leaves three files in a messy folder: find them, then put copies in order.
+title: Sort the inbox
+description: A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.
+objectives:
+  - "Find files by name in a folder you do not know, also hidden ones"
+  - "Open files whose names hold spaces or begin with a dash"
+  - "Copy and rename files into folders of your own"
+  - "Keep a folder private and pack it into one archive"
+style: ctf
+units:
+  - key: sort-the-inbox
+    title: Sort the inbox
+    blueprint: kali-desktop
+    instructions: sort-the-inbox.md
+    summary: "Find three lost files, copy them into folders that make sense, and pack the result."
+    minutes: 45
+    # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.
+    pass_mark: 0.7
+    checks:
+      - key: find-ledger
+        kind: seeded_flag
+        description: The secret in ledger.txt, somewhere below /srv/inbox.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        path: /srv/inbox/incoming/2024/spring/ledger.txt
+        hint: find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.
+      - key: find-handover
+        kind: seeded_flag
+        description: The secret in the hidden file at the top of /srv/inbox.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        path: /srv/inbox/.handover
+        hint: A name that begins with a dot is hidden. ls -a lists those too.
+      - key: find-list
+        kind: seeded_flag
+        description: The secret in the file whose name begins with a dash.
+        points: 20
+        vm: "{{ range_id }}-desktop"
+        path: /srv/inbox/to sort/-guest list.txt
+        hint: Quote a name with spaces, and give its whole path, so that the dash is not read as an option.
+      - key: sort-ledger
+        kind: state
+        description: A copy of ledger.txt lies in /home/kali/sorted/finance.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt
+        hint: mkdir -p makes a folder and those above it. cp copies a file into it.
+      - key: sort-people
+        kind: state
+        description: Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.
+        points: 20
+        vm: "{{ range_id }}-desktop"
+        command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s "/srv/inbox/to sort/-guest list.txt" /home/kali/sorted/people/guest-list.txt
+        hint: cp takes the new name as its last word, as in cp old-name folder/new-name.
+      - key: keep-private
+        kind: state
+        description: Only you can open /home/kali/sorted/finance.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .
+        hint: chmod 700 gives a folder's owner every right and everybody else none.
+      - key: pack
+        kind: state
+        description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.
+        points: 20
+        vm: "{{ range_id }}-desktop"
+        command: >-
+          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt &&
+          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover &&
+          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - "/srv/inbox/to sort/-guest list.txt"
+        hint: Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.
