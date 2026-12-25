@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedCourse, invitedLearner, nav, onAdminPage, page, shots, openPerson } from "./staff"
+import { approvedCourse, failUntilRetry, invitedLearner, nav, onAdminPage, page, shots, openPerson } from "./staff"
 
 // A Campaign from its making to its removal, and the learning records its Trainee keeps.
 
@@ -172,23 +172,22 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await page.unrouteAll({ behavior: "ignoreErrors" })
 
   // A failed read offers Retry and keeps the Campaign in the address; it never says nobody is on it.
-  await page.route(`**/api/assignments/${campaignID}`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  let press = await failUntilRetry(page, `**/api/assignments/${campaignID}`)
   await page.goto(`/teach/assignments/${campaignID}`)
   const retryRoster = page.getByRole("button", { name: /^Retry/ })
   await expect(retryRoster).toBeVisible()
   await expect(page.getByText(/Nobody is/)).toHaveCount(0)
-  await page.unroute(`**/api/assignments/${campaignID}`)
-  await retryRoster.click()
+  await press(retryRoster)
   await expect(page.getByRole("heading", { level: 1, name: "Shared folders" })).toBeVisible()
   await expect(row("learner@example.com")).toContainText("1/2 done")
 
   // The Class's grid shows the same, its Course linking to that person's evidence; a member who moves leaves both.
-  await page.route(`**/api/classes/${night}/progress`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }), { times: 1 })
+  press = await failUntilRetry(page, `**/api/classes/${night}/progress`)
   await page.goto(`/teach/classes/${night}`)
   const retryGrid = page.getByRole("button", { name: /Retry This Class's progress/ })
   await expect(retryGrid).toBeVisible()
   await expect(page.getByText(/0 members|Nobody in this Class/)).toHaveCount(0)
-  await retryGrid.click()
+  await press(retryGrid)
   const nightGrid = page.getByRole("region", { name: "Progress of Night shift" })
   await expect(nightGrid.getByRole("link", { name: /^Next: open Share rights \(Course 2, v1\)/ })).toBeVisible()
   await expect(nightGrid).toContainText("1/2 done")
@@ -219,12 +218,11 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await page.getByRole("link", { name: /People and evidence of Share basics/ }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Share basics" })).toBeVisible()
   expect((await page.request.post(`/api/people/${learnerID}/class`, { data: { classId: night } })).status()).toBeLessThan(300)
-  await page.route(`**/api/assignments/${campaignID}`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  press = await failUntilRetry(page, `**/api/assignments/${campaignID}`)
   await page.goBack()
   await expect(retryRoster).toBeVisible()
   await expect(page.getByText(/Nobody is in|0 people now/)).toHaveCount(0)
-  await page.unroute(`**/api/assignments/${campaignID}`)
-  await retryRoster.click()
+  await press(retryRoster)
   await expect(row("learner@example.com")).toContainText("1/2 done")
 
   // Passing the second Course keeps one dated receipt: Home and the roster say the same local day, Home
@@ -257,12 +255,11 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   const ask = page.getByRole("dialog", { name: "Remove the Assignment of Shared folders?" })
   await expect(ask).toContainText("Its Courses no longer open through it")
   // Even an open confirmation must stop if the roster goes stale.
-  await page.route(`**/api/assignments/${campaignID}`, (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }))
+  press = await failUntilRetry(page, `**/api/assignments/${campaignID}`)
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })))
   await expect(ask.getByRole("button", { name: "Remove" })).toBeDisabled({ timeout: 35_000 })
   await ask.getByRole("button", { name: "Cancel" }).click()
-  await page.unroute(`**/api/assignments/${campaignID}`)
-  await retryRoster.click()
+  await press(retryRoster)
   await page.getByRole("button", { name: "Remove Campaign" }).click()
   await ask.getByRole("button", { name: "Remove" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Assignments" })).toBeVisible()

@@ -1,6 +1,7 @@
 name: CI
 # CI runs once per pull request, never again on the merge. The ruleset on main requires
 # this check and an up-to-date branch, so the merged tree is the tree tested here.
+# `scripts/test.sh ci` runs the same suites on your machine. deploy/ci_test.go holds the two together.
 on:
   pull_request:
   workflow_dispatch:
@@ -14,8 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which suites this change needs (scripts/test.sh needed). Started by hand it is all of them, as before a release.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.needed.outputs.code }}
+      holes: ${{ steps.needed.outputs.holes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # what GitHub made of main and the pull request, and main
+      - id: needed
+        run: |
+          suites=$(scripts/test.sh needed ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }})
+          echo "$suites"
+          for of in code:go holes:holes; do
+            grep -qx "${of#*:}" <<<"$suites" && needed=true || needed=false
+            echo "${of%:*}=$needed" >> "$GITHUB_OUTPUT"
+          done
+
   # Side by side: none needs another's result. The slow suites are split, each part a job, and count their own parts.
   go:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2] } }
@@ -28,6 +51,8 @@ jobs:
       - run: scripts/test.sh go --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   go-postgres:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
@@ -36,17 +61,24 @@ jobs:
       - uses: ./.github/actions/go
       - run: scripts/test.sh go-postgres --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
+  # Always, as its tests read every page of text here. When only text changed, with the Go tests that read the guides.
   web:
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/web
       - run: scripts/test.sh web
-      - run: npm run site # the README, the docs and the public site: links, pictures, the version, axe
-        working-directory: web
+      - run: scripts/test.sh site
+      - if: needs.changes.outputs.code != 'true'
+        uses: ./.github/actions/go
+      - if: needs.changes.outputs.code != 'true'
+        run: scripts/test.sh guides
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
@@ -54,11 +86,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go
       - uses: ./.github/actions/web
-      - run: scripts/test.sh run npm --prefix web run e2e
+      - run: scripts/test.sh e2e
         env:
           GUILDHALL_E2E_SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
+      - name: Keep the traces of what failed # open one with npx playwright show-trace, or at trace.playwright.dev
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.part }}
+          path: web/test-results
+          retention-days: 14
 
   adl:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { suite: [adl-all, adl-postgres] } }
@@ -74,20 +115,19 @@ jobs:
       - run: scripts/test.sh ${{ matrix.suite }}
 
   holes:
+    needs: changes
+    if: needs.changes.outputs.holes == 'true'
     uses: ./.github/workflows/holes.yml
 
   # What the release is packed with. The runner has Helm, ShellCheck and Compose.
   package:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck -S warning deploy/*.sh scripts/notices.sh scripts/package.sh scripts/test-chart.sh scripts/test.sh
-      - run: scripts/test-chart.sh
-      - run: docker compose config -q
-        env:
-          COMPOSE_PROFILES: postgres
-          POSTGRES_PASSWORD: x
+      - run: scripts/test.sh lint
       - uses: ./.github/actions/go
       - name: Check the packaged app on both ports with fake Ludus
         run: scripts/test.sh stack
@@ -95,6 +135,8 @@ jobs:
   # The files of a release and its image, made for both processors as the release workflow makes them, then installed,
   # updated, broken and restored in guests with systemd. The runner has Podman and Helm.
   release:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -110,13 +152,18 @@ jobs:
       - run: scripts/test.sh package
 
   # The check the ruleset on main requires. It runs whatever became of the others, since a skipped check would count as
-  # a pass, and passes only when all of them did.
+  # a pass. Every job must have passed, or be one that may be left out and was, because `changes` said so.
   test:
-    needs: [go, go-postgres, web, e2e, adl, holes, package, release]
+    needs: [changes, go, go-postgres, web, e2e, adl, holes, package, release]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - run: test "$RESULTS" = "success success success success success success success success"
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -er '.changes.outputs as $needed | [to_entries[]
+            | select(.value.result != "success")
+            | select((.value.result == "skipped" and .key != "changes" and .key != "web"
+                and $needed[if .key == "holes" then "holes" else "code" end] == "false") | not)
+            | "\(.key): \(.value.result)"] | if . == [] then "all passed" else (join("\n") | halt_error(1)) end' <<<"$NEEDS"

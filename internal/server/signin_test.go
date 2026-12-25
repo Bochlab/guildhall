@@ -41,6 +41,16 @@ func (a *app) failTimes(email, from string, n int) {
 	}
 }
 
+// realHash is adminPass hashed at the real cost.
+const realHash = "$argon2id$v=19$m=19456,t=2,p=1$wx1gBPA/CHYn/K7wk6iqqw$+jZNi9m1XTvHDp9vKZrelTe5UFeA48lDHx2i3ahHGO8"
+
+// realCost makes each check of a password as slow as it is in Guildhall, for everyone there is, where a test needs
+// sign-ins to wait for one another. The other tests hash at a lower cost (TestMain).
+func (a *app) realCost() {
+	a.t.Helper()
+	a.sql("UPDATE people SET password_hash = $1", realHash)
+}
+
 func TestAClassroomSignsInFromOneAddress(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -50,6 +60,7 @@ func TestAClassroomSignsInFromOneAddress(t *testing.T) {
 		emails = append(emails, fmt.Sprintf("trainee%d@example.com", i))
 		a.addPerson(emails[i], false, false)
 	}
+	a.realCost()
 	// The whole class signs in at once from the same address.
 	statuses := make([]int, len(emails))
 	var wg sync.WaitGroup
@@ -187,6 +198,7 @@ func TestSignInStaysUpWhenPasswordChecksAreSaturated(t *testing.T) {
 	a.signInLimits = &identity.SignInLimits{Hashes: 1, Waiting: 1, Wait: 20 * time.Millisecond, Buckets: 1000}
 	a.start()
 	a.createAdmin()
+	a.realCost()
 	var mu sync.Mutex
 	got := map[int]int{}
 	retry := ""
@@ -265,6 +277,7 @@ func TestQueuedSignInsMeetTheLimitWhenTheirTurnComes(t *testing.T) {
 	a.start()
 	a.createAdmin()
 	a.addPerson("classmate@example.com", false, false)
+	a.realCost()
 	a.failTimes(adminEmail, "", 9)
 	var mu sync.Mutex
 	got := map[int]int{}

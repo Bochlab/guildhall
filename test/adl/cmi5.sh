@@ -8,11 +8,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 suite=$(scripts/test.sh adl cmi5)
 tmp=$(mktemp -d)
 mkdir -m 777 "$tmp/var"
+. test/adl/server.sh
 # Run by its ID and tagged afterwards: a build with -t deletes the image another run has under the tag.
 image=$(docker build -q --label "guildhall.test=$GUILDHALL_TEST_RUN" -f test/adl/cmi5.Dockerfile "$suite/lts")
 docker tag "$image" guildhall-adl-cmi5
 
-. test/adl/server.sh
+adl_compiled
 adl_server >"$tmp/server.log" 2>&1 &
 server=$!
 url=''

@@ -10,7 +10,13 @@
 #                                restore them in guests with systemd (Podman, without root, which keeps the image of Debian)
 #   adl-all                      the ADL suites, cmi5, LRS and a launch by an independent LMS, on SQLite
 #   adl-postgres                 the same on a Postgres in memory
-#   full                         all six
+#   site                         the README, the guides and the public site: links, pictures, versions, axe
+#   guides                       the Go tests that read the guides
+#   lint                         ShellCheck, the Helm chart and the Compose file
+#   holes                        known holes in Go, its modules as far as we call them, and the packages of the UI
+#   ci                           all that a pull request runs on GitHub, before the first push. It takes what is committed,
+#                                keeps the logs in .git, and runs no suite again that passed on the same files
+#   needed [commit]              the suites a pull request runs: for what changed since a commit, or all
 #   run <command>                any other Docker-based suite, from the repository root
 #   adl cmi5|lrs                 print the path of an ADL suite, downloaded once at its pinned commit; copy it to build in it
 #   clean                        remove what ended runs left (every run starts with this)
@@ -112,18 +118,16 @@ finish() {
   remove "$RUN" || { echo "could not remove all of $RUN" >&2; rc=1; }
   if [ -n "$before" ]; then
     after=$(snapshot) || exit 1
-    # Another project's container may be here for a moment. Nothing of ours goes by itself: remove has ended.
-    for _ in {1..12}; do
-      [ "$(counts "$before")" != "$(counts "$after")" ] || break
-      sleep 10
-      after=$(snapshot) || exit 1
-    done
     echo "before  $(counts "$before")"
     echo "after   $(counts "$after")"
     diff <(echo "$before") <(echo "$after") | sed -n 's/^</  went:/p; s/^>/  appeared:/p' || true
     if [ "$(counts "$before")" != "$(counts "$after")" ]; then
-      echo "FAILED: the counts differ. If the objects above are another project's, run this again."
-      [ "$rc" != 0 ] || rc=1
+      if [ -n "${GITHUB_ACTIONS:-}" ]; then # where nobody else has any
+        echo "FAILED: the counts differ, so a test left the objects above behind."
+        [ "$rc" != 0 ] || rc=1
+      else
+        echo "The counts differ. If the objects above are not another project's, a test left them behind."
+      fi
     fi
     docker system df
   fi
@@ -159,7 +163,7 @@ on_postgres() {
 # server tests on both engines. Only internal/server reads GUILDHALL_TEST_DATABASE_URL. Run the other packages
 # once in the first SQLite part, and still run the server tests if another package failed.
 go_tests() {
-  local part of names packages rc=0
+  local part of names packages others="" rc=0
   set -o pipefail
   case ${1:--} in
   --shard=*)
@@ -168,12 +172,15 @@ go_tests() {
     [ "$part" -le "$of" ] || { echo "no part $part of $of" >&2; return 2; }
     names=$(go test -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
     [ -n "$names" ] || { echo "no tests in part $part of $of" >&2; return 1; }
+    # Beside the server tests: internal/ranges alone waits half a minute for a grading that never ends.
     if [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ]; then
       packages=$(go list ./... | grep -v '/internal/server$') || return
       # shellcheck disable=SC2086 # one argument per package
-      go test -count=1 -timeout 20m $packages || rc=$?
+      go test -count=1 -timeout 20m $packages &
+      others=$!
     fi
-    go test -count=1 -timeout 20m -parallel 4 -run "^($names)\$" ./internal/server || return
+    go test -count=1 -timeout 20m -parallel 8 -run "^($names)\$" ./internal/server || rc=$?
+    [ -z "$others" ] || wait "$others" || rc=$?
     return "$rc"
     ;;
   -*) set -- ./... "$@" ;; # flags alone mean every package
@@ -207,8 +214,68 @@ pinned() { # name, GitHub repository, commit
   echo "$dir"
 }
 
+# needed prints the suites a pull request runs, for ci.yml and for ci: all of them without a commit, or for what changed since
+# that one. Text needs the site's checks and the tests that read it: the UI's, whose editor is tried on every page here, and
+# the Go tests of the guides. The holes are for a change of what we depend on or of how they are looked for, and for a new
+# version, before its tag. A new hole is in the public list, not in a change, so the weekly run finds it.
+needed() {
+  local changed
+  if [ "$#" = 0 ]; then
+    changed=all
+  else
+    changed=$(git diff --name-only --no-renames "$1" HEAD) || return
+  fi
+  if grep -qvE '^(docs|site)/|^[^/]*\.md$|^\.github/([^/]*\.md|ISSUE_TEMPLATE/.*)$' <<<"$changed"; then
+    printf '%s\n' lint go go-postgres e2e adl-all adl-postgres stack package
+  else
+    echo guides
+  fi
+  printf '%s\n' web site
+  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/test\.sh|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
+}
+
+# ci runs what GitHub will run, so that a pull request is green the first time.
+ci() {
+  local main suites tree log s start failed='' interrupted=''
+  [ -z "$(git status --porcelain)" ] || { echo "Commit or remove this first: GitHub sees commits only." >&2; git status --short >&2; return 1; }
+  git fetch -q https://github.com/Bochlab/guildhall.git main
+  main=$(git rev-parse FETCH_HEAD)
+  git merge-base --is-ancestor "$main" HEAD || { echo "main has moved on. Merge it first, as GitHub asks for: git merge $main" >&2; return 1; }
+  export CI=1 # as there, a missing tool fails instead of skipping its tests
+  tree=$(git rev-parse 'HEAD^{tree}')
+  log=$(git rev-parse --path-format=absolute --git-common-dir)/guildhall-ci
+  mkdir -p "$log/$tree"
+  find "$log" -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
+  log=$log/$tree
+  suites=$(needed "$main") || return
+  for s in $suites; do
+    if [ -e "$log/$s.passed" ]; then echo "$s: passed on these files before"; continue; fi
+    start=$SECONDS
+    set -- "$s"
+    [ "$s" != go-postgres ] || set -- "$s" ./internal/server # the only package that uses it
+    if scripts/test.sh "$@" >"$log/$s.log" 2>&1; then
+      if [ "$(git rev-parse 'HEAD^{tree}')" != "$tree" ] || [ -n "$(git status --porcelain)" ]; then
+        echo "$s: the files changed while it ran, so this says nothing" >&2
+        return 1
+      fi
+      echo "$s: passed in $((SECONDS - start)) s"
+      grep "^The counts differ" "$log/$s.log" || true # which fails the run on GitHub
+      [ "$s" = holes ] || mv "$log/$s.log" "$log/$s.passed" # the list of holes changes without us
+    else
+      [ "$?" -lt 128 ] || interrupted=1
+      echo "$s: FAILED after $((SECONDS - start)) s, see $log/$s.log"
+      failed+=" $s"
+      [ -z "$interrupted" ] || break
+    fi
+  done
+  [ -z "$failed" ] || { echo "Failed:$failed" >&2; return 1; }
+  touch "$log/all.passed"
+  echo "All passed on $(git rev-parse --short HEAD). Push it."
+}
+
 shift || true
 case $cmd in
+guides) scripts/test.sh go ./deploy ;; # what the Go tests read of the documentation
 web)
   web_deps
   npm --prefix web test -- "$@" # no Docker, so nothing to count
@@ -221,7 +288,7 @@ go-postgres)
   ;;
 e2e)
   web_deps
-  npm --prefix web exec -- playwright install chromium
+  npm --prefix web exec -- playwright install chromium --only-shell
   suite npm --prefix web run e2e -- "$@"
   ;;
 stack)
@@ -234,16 +301,22 @@ package)
   [ "$#" -eq 0 ] || { echo "package takes no arguments" >&2; exit 2; }
   GUILDHALL_RELEASE=1 suite go test -count=1 -timeout 25m -v -run '^(TestTheReleaseFilesAreWhole|TestTheImageHoldsTheProgramOfTheArchives|TestAnUpdateKeepsWhatIsThere)$' ./deploy
   ;;
-full)
-  rc=0
-  for s in web go go-postgres e2e adl-all adl-postgres; do
-    set -- "$s"
-    if [ "$s" = go-postgres ]; then set -- "$s" ./internal/server; fi
-    scripts/test.sh "$@" || rc=$?
-    [ "$rc" -lt 128 ] || break # interrupted
-  done
-  exit "$rc"
+site)
+  web_deps
+  npm --prefix web exec -- playwright install chromium --only-shell
+  npm --prefix web run site
   ;;
+lint)
+  shellcheck -S warning deploy/*.sh scripts/*.sh scripts/hooks/*
+  scripts/test-chart.sh
+  COMPOSE_PROFILES=postgres POSTGRES_PASSWORD=x docker compose config -q
+  ;;
+holes)
+  go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  (cd web && npm audit --audit-level=high)
+  ;;
+needed) needed "$@" ;;
+ci) ci ;;
 run) suite "$@" ;;
 adl-all) suite bash -c adl ;;
 adl-postgres) suite bash -c 'on_postgres adl' ;;

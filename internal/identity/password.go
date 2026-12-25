@@ -10,10 +10,14 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// argon2id parameters from the OWASP Password Storage Cheat Sheet.
+// argon2id parameters from the OWASP Password Storage Cheat Sheet. Only the server tests change the first two
+// (internal/server/server_test.go).
+var (
+	argonMemory uint32 = 19 * 1024
+	argonTime   uint32 = 2
+)
+
 const (
-	argonMemory  = 19 * 1024
-	argonTime    = 2
 	argonThreads = 1
 	argonKeyLen  = 32
 )

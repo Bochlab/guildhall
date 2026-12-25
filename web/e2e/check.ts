@@ -22,6 +22,27 @@ async function checkAxe(page: Page, where: string) {
   await style.evaluate((e) => (e as HTMLStyleElement).remove())
 }
 
+/** Waits until the page is drawn after a change of its size or colors. The browser once stopped drawing for good after a few of
+ * them in a row (CI, 2026-12-24), and a click then waits for a frame until the test ends. If it does so again, another
+ * change may wake it, and if not, the test says what is wrong. */
+async function drawn(page: Page) {
+  const frame = () => page.evaluate(() => Promise.race([
+    new Promise<boolean>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
+  ]))
+  if (await frame()) return
+  const size = page.viewportSize()!
+  console.log(`${page.url()}: the browser stopped drawing at ${size.width} px`)
+  await page.setViewportSize({ ...size, height: size.height + 1 })
+  await page.setViewportSize(size)
+  if (!(await frame())) throw new Error("The browser draws nothing any more, so no click can work. This is the browser's fault, not the page's.")
+}
+
+async function resize(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size)
+  await drawn(page)
+}
+
 const WIDTHS = { phone: 390, tablet: 768, desktop: 1280 }
 
 /** Runs every check at phone, tablet, and desktop widths. */
@@ -29,7 +50,7 @@ export async function checkAll(page: Page, where: string) {
   const size = page.viewportSize()!
   await page.locator("h1").first().waitFor() // the address changes before the code of its page has loaded
   for (const [name, width] of Object.entries(WIDTHS)) {
-    await page.setViewportSize({ width, height: 800 })
+    await resize(page, { width, height: 800 })
     // A drawer or dialog fades in; measured mid-way its text is dimmer than it ends up.
     // At most a few seconds: an animation left paused, as one can be after the forced-colors pass, never finishes.
     await page.evaluate(() => Promise.race([
@@ -41,14 +62,15 @@ export async function checkAll(page: Page, where: string) {
     await checkKeyboard(page, `${where} on a ${name}`)
   }
   // WCAG reflow: at 400% zoom of a 1280 screen, 320 CSS pixels, nothing scrolls sideways.
-  await page.setViewportSize({ width: 320, height: 800 })
+  await resize(page, { width: 320, height: 800 })
   expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${where} at 320 px: wider than the screen`).toBeLessThanOrEqual(0)
   // High contrast (forced colors) drops box shadows, so a focus ring drawn with one alone disappears.
-  await page.setViewportSize({ width: WIDTHS.desktop, height: 800 })
+  await resize(page, { width: WIDTHS.desktop, height: 800 })
   await page.emulateMedia({ forcedColors: "active" })
+  await drawn(page)
   await checkKeyboard(page, `${where} in forced colors`)
   await page.emulateMedia({ forcedColors: "none" })
-  await page.setViewportSize(size)
+  await resize(page, size)
 }
 
 /** Tabs through the page, or the open dialog: every enabled control takes focus, and focus is visible on each. */

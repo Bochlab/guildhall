@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
-import { approvedCourse, approvedExam, approvedSeed, destroy, menu, nav, onAdminPage, page, post, shots } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, destroy, failUntilRetry, menu, nav, onAdminPage, page, post, shots } from "./staff"
 
 // A Trainee takes a Course, a CTF and an Exam, and staff follow them.
 
@@ -321,18 +321,17 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await expect(todo.getByRole("link", { name: /^Final exam/ })).toBeVisible()
 
   // A queue that fails to load says so and offers Retry; it is not "nothing waits".
-  const down = { status: 503, contentType: "application/json", body: JSON.stringify({ error: "The server is busy." }) }
-  await page.route("**/api/teach", (r) => r.fulfill(down))
+  const down = { status: 503, json: { error: "The server is busy." } }
+  let press = await failUntilRetry(page, "**/api/teach", down)
   await page.goto("/teach")
   await expect(page.getByRole("alert")).toContainText("What waits for you could not be loaded. The server is busy.")
   await expect(page.getByText(/^(No Exam|Nothing) waits for you$/)).toBeHidden()
   await checkAll(page, "Teach home with a queue down")
-  await page.unroute("**/api/teach")
-  await page.getByRole("button", { name: /^Retry/ }).click()
+  await press(page.getByRole("button", { name: /^Retry/ }))
   await expect(todo.getByRole("link", { name: /^Final exam/ })).toBeVisible()
 
   // Evidence that fails to load says so, offers Retry, and no decision can be made until it loads.
-  await page.route("**/api/reviews/*/*", (r) => (r.request().method() === "GET" ? r.fulfill(down) : r.continue()))
+  press = await failUntilRetry(page, "**/api/reviews/*/*", down)
   await nav(page, "Teach", /^Reviews/)
   const queue = page.getByRole("list", { name: "Exams waiting for review" })
   await expect(queue.getByRole("button", { name: /learner.*Final exam/ })).toBeVisible()
@@ -340,8 +339,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await expect(attempts.getByRole("alert")).toContainText("The server is busy.")
   await expect(page.getByText("Loading the Attempts...")).toBeHidden()
   await expect(page.getByRole("group", { name: "Result" }).getByRole("button", { name: "Failed" })).toBeDisabled()
-  await page.unroute("**/api/reviews/*/*")
-  await attempts.getByRole("button", { name: "Retry" }).click()
+  await press(attempts.getByRole("button", { name: "Retry" }))
   await expect(page.getByRole("region", { name: "Attempts at First flag" }).getByText("Not passed")).toBeVisible()
 
   // Passed is refused while a Range Unit has no Submit, and says which.
