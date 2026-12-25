@@ -264,7 +264,7 @@ For anything else, the log has `publisher delivery refused` with the reason.
 ### A Campaign does not open its next Course, or has nobody in it
 
 - **Cause**: a Course of the Campaign was retired or became an Exam or a CTF, or its Class was deleted.
-- **Fix**: publish an ordinary release of that Course, or remove the Campaign and make a new one. Work already done and receipts stay.
+- **Fix**: publish an ordinary release of that Course, or open the Campaign, choose **Use again** to make one without it, and remove the old one. Work already done and receipts stay.
 
 ### Another LMS's launch is refused, or its result does not arrive
 

@@ -167,14 +167,6 @@ func TestACampaignGivesItsClassTheFirstCourseAndKeepsTheRestLocked(t *testing.T)
 	rangeID := a.passOne(sam, "guildhallp2", "file-basics")
 	eventually(t, "Sam's second Course open", func() bool { return steps(campaignRow(t, a.home(sam)))[1]["locked"] == false })
 
-	// A Campaign's Courses and order are fixed: a change is refused, and staff remove and replace it.
-	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", id), req, "Cookie", instructor); r.status != 409 || !strings.Contains(fmt.Sprint(r.body["error"]), "remove it") {
-		t.Fatalf("change a Campaign: %d %v", r.status, r.body)
-	}
-	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v", id), map[string]any{"kind": "course", "slug": "file-basics", "classIds": []any{soc}}, "Cookie", instructor); r.status != 409 {
-		t.Fatalf("turn a Campaign into an Assignment of a Course: %d %v", r.status, r.body)
-	}
-
 	// Removal ends the grant and keeps the work.
 	if r := a.do("POST", fmt.Sprintf("/api/assignments/%v/delete", id), nil, "Cookie", sam); r.status != 403 {
 		t.Fatalf("a Trainee removes it: %d %v", r.status, r.body)

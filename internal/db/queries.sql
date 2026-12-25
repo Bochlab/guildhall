@@ -996,6 +996,12 @@ UPDATE assignments SET kind = $2, slug = $3, opens_on = $4, closes_on = $5, due_
 -- name: DeleteAssignment :one
 DELETE FROM assignments WHERE id = $1 RETURNING kind, slug;
 
+-- name: AssignmentReach :many
+-- Whom an Assignment names, for what a change of it says: its people, then its Classes.
+SELECT CAST('person' AS text) AS kind, ap.person_id AS id FROM assignment_people ap WHERE ap.assignment_id = @id
+UNION ALL SELECT CAST('class' AS text), ac.class_id FROM assignment_classes ac WHERE ac.assignment_id = @id
+ORDER BY 1 DESC, 2;
+
 -- name: ClearAssignmentPeople :exec
 DELETE FROM assignment_people WHERE assignment_id = $1;
 
@@ -1650,6 +1656,14 @@ ORDER BY p.id LIMIT CAST(@lim AS integer);
 -- A Campaign: an Assignment of kind campaign, with its own title and goal and no slug.
 INSERT INTO assignments (kind, slug, title, goal, opens_on, closes_on, due_on, created_by)
 VALUES ('campaign', '', @title, @goal, @opens_on, @closes_on, @due_on, @created_by) RETURNING id;
+
+-- name: UpdateCampaign :execrows
+UPDATE assignments SET title = @title, goal = @goal, opens_on = @opens_on, closes_on = @closes_on, due_on = @due_on WHERE id = @id AND kind = 'campaign';
+
+-- name: CampaignHas :one
+-- What a change of a Campaign asks: its Class, 0 when it was deleted, and whether anyone completed it.
+SELECT CAST(coalesce((SELECT max(ac.class_id) FROM assignment_classes ac WHERE ac.assignment_id = @id), 0) AS bigint) AS class_id,
+    CAST(EXISTS (SELECT 1 FROM campaign_receipts r WHERE r.assignment_id = @id) AS boolean) AS completed;
 
 -- name: AddCampaignCourse :exec
 INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES ($1, $2, $3, $4);

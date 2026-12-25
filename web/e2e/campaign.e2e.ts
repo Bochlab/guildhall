@@ -8,15 +8,18 @@ import { approvedCourse, invitedLearner, nav, onAdminPage, page, shots, openPers
 
 onAdminPage(invitedLearner)
 
+/** An approved Private Course of one quiz. */
+async function quizCourse(folder: string, title: string) {
+  const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/${folder}`
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(`${dir}/course.yml`, `title: ${title}\nunits:\n  - kind: quiz\n    key: check\n    title: Check\n    pass_mark: 0.5\n    questions:\n      - {key: q1, prompt: "Is a share a folder?", choices: [{key: y, text: "Yes"}, {key: n, text: "No"}], answer: y}\n`)
+  await approvedCourse(folder)
+}
+
 test("assign a Campaign to a Class: its member sees the goal, the first Course, no locked title, and the next once the first counts", async () => {
   test.setTimeout(300_000)
   // Two Private quiz Courses, approved; a Class with the learner in it.
-  for (const [folder, title] of [["share-basics", "Share basics"], ["share-rights", "Share rights"]]) {
-    const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/${folder}`
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(`${dir}/course.yml`, `title: ${title}\nunits:\n  - kind: quiz\n    key: check\n    title: Check\n    pass_mark: 0.5\n    questions:\n      - {key: q1, prompt: "Is a share a folder?", choices: [{key: y, text: "Yes"}, {key: n, text: "No"}], answer: y}\n`)
-    await approvedCourse(folder)
-  }
+  for (const [folder, title] of [["share-basics", "Share basics"], ["share-rights", "Share rights"]]) await quizCourse(folder, title)
   const night = (await (await page.request.post("/api/classes", { data: { name: "Night shift" } })).json()).id
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
   const learnerID = people.find((p) => p.email === "learner@example.com")!.id
@@ -54,7 +57,6 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await list.getByRole("link", { name: "Shared folders", exact: true }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Shared folders" })).toBeVisible()
   await expect(page.getByRole("list", { name: "Courses in order" }).getByRole("listitem").nth(1)).toContainText("Share rights")
-  await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0)
   await checkAll(page, "a Campaign")
   await shots(page, "campaign-detail")
   await page.goto(`/teach/classes/${night}`)
@@ -306,7 +308,7 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await page.getByRole("region", { name: "Classes" }).getByRole("link", { name: /^Night shift/ }).click()
   await page.getByRole("button", { name: "Delete Class" }).click()
   const removeClass = page.getByRole("dialog", { name: "Delete the Class Night shift?" })
-  await expect(removeClass).toContainText("remove the Campaign and make a new one")
+  await expect(removeClass).toContainText("open the Campaign and choose Use again")
   await shots(page, "delete-campaign-class")
   await removeClass.getByRole("button", { name: "Delete" }).click()
   await expect(removeClass).toBeHidden()
@@ -314,6 +316,68 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await expect(page.getByText(/The Class was deleted/)).toBeVisible()
   await shots(page, "campaign-class-deleted")
   expect((await page.request.post(`/api/assignments/${id}/delete`)).status()).toBe(204)
+})
+
+test("a Campaign is corrected while it runs, and used again for another Class", async () => {
+  test.setTimeout(120_000)
+  for (const [folder, title] of [["disk-basics", "Disk basics"], ["disk-rights", "Disk rights"], ["disk-audit", "Disk audit"]]) await quizCourse(folder, title)
+  const make = async (name: string) => (await (await page.request.post("/api/classes", { data: { name } })).json()).id as number
+  const [early, late] = [await make("Early shift"), await make("Late shift")]
+  const made = await page.request.post("/api/assignments", { data: { kind: "campaign", title: "Disk cheks", goal: "Know your disks.", courses: ["disk-basics", "disk-rights"], classIds: [early] } })
+  await page.goto(`/teach/assignments/${(await made.json()).id}`)
+
+  // A title put right, a due date and a Course after the last. The Class and the Courses it has cannot move.
+  await page.getByRole("button", { name: "Change" }).click()
+  const win = page.getByRole("dialog", { name: "Change Disk cheks" })
+  await expect(win.getByLabel("Class")).toHaveCount(0)
+  await expect(win).toContainText("Class Early shift")
+  await win.getByLabel("Title").fill("Disk checks")
+  await win.getByLabel("Due").fill("2030-05-01")
+  await win.getByLabel("Course to add").selectOption("disk-audit")
+  await win.getByRole("button", { name: "Add" }).click()
+  await expect(win.getByRole("button", { name: /^(Move|Take) Disk (basics|rights)/ })).toHaveCount(0)
+  await expect(win.getByRole("button", { name: /^Take Disk audit/ })).toBeVisible()
+  await checkAll(page, "a Campaign's change")
+  await shots(page, "campaign-change")
+  await win.getByRole("button", { name: "Save" }).click()
+  await expect(win).toBeHidden()
+  await expect(page.getByRole("heading", { level: 1, name: "Disk checks" })).toBeVisible()
+  const order = page.getByRole("list", { name: "Courses in order" }).getByRole("listitem")
+  await expect(order).toHaveCount(3)
+  await expect(order.nth(2)).toContainText("Disk audit")
+
+  // Another Class gets the same Courses, without one that was retired since, as a Campaign of its own.
+  const live = ((await (await page.request.get("/api/courses")).json()) as { id: number; slug: string; status: string }[]).find((c) => c.slug === "disk-rights" && c.status === "approved")!
+  expect((await page.request.post(`/api/courses/${live.id}/retire`)).status()).toBe(204)
+  await page.reload()
+  await page.getByRole("button", { name: "Use again" }).click()
+  const again = page.getByRole("dialog", { name: "Use Disk checks again" })
+  await expect(again).toContainText("Left out, as no release of it is live now: Disk rights.")
+  await expect(again.getByLabel("Goal")).toHaveValue("Know your disks.")
+  await expect(again.getByLabel("Due")).toHaveValue("")
+  await again.getByRole("button", { name: /^Move Disk audit.*up/ }).click()
+  await expect(again).toContainText("Left out")
+  await again.getByLabel("Class").selectOption({ label: "Late shift (0 people)" })
+  await checkAll(page, "a Campaign used again")
+  await shots(page, "campaign-again")
+  await again.getByRole("button", { name: "Assign Campaign" }).click()
+  await expect(again).toBeHidden()
+  await expect(page.getByText("Nobody is in Late shift yet.")).toBeVisible()
+  await expect(order).toHaveCount(2)
+  await expect(order.first()).toContainText("Disk audit")
+
+  // Once someone has completed it, its window says why no Course can be added.
+  await page.route("**/api/assignments/*", async (r) => {
+    const res = await r.fetch()
+    await r.fulfill({ response: res, json: { ...(await res.json()), completed: true } })
+  })
+  await page.reload()
+  await page.getByRole("button", { name: "Change" }).click()
+  await expect(page.getByRole("dialog")).toContainText("Someone has completed this Campaign, so no Course can be added.")
+  await expect(page.getByLabel("Course to add")).toHaveCount(0)
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click()
+  await page.unroute("**/api/assignments/*")
+  for (const id of [early, late]) await page.request.post(`/api/classes/${id}/delete`)
 })
 
 test("a person with learning records is kept: Delete says why, and Disable offboards them", async () => {

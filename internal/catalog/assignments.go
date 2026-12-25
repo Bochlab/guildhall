@@ -164,17 +164,37 @@ func (c *Catalog) CreateAssignment(ctx context.Context, email string, req api.As
 	return id, err
 }
 
-// UpdateAssignment changes everything about an Assignment but who made it and when. Nobody taken off it loses
+// daysChanged says which days of cur are others in a, from what to what.
+func daysChanged(cur db.Assignment, a assignment) (did []string) {
+	for _, d := range []struct {
+		name     string
+		was, now db.Date
+	}{{"opens", cur.OpensOn, a.opens}, {"closes", cur.ClosesOn, a.closes}, {"due", cur.DueOn, a.dueDate}} {
+		if was, now := dayOf(d.was), dayOf(d.now); was != now {
+			did = append(did, fmt.Sprintf("%s %s to %s", d.name, cmp.Or(was, "none"), cmp.Or(now, "none")))
+		}
+	}
+	return did
+}
+
+// whatChanged is did as the audit keeps it.
+func whatChanged(did []string) string { return cmp.Or(strings.Join(did, ", "), "nothing") }
+
+// UpdateAssignment changes everything about an Assignment but who made it and when, or of a Campaign what changeCampaign
+// may, and says what changed, for the audit: never a title or a goal, which are free text. Nobody taken off it loses
 // anything they did.
-func (c *Catalog) UpdateAssignment(ctx context.Context, id int64, req api.AssignmentRequest) error {
-	return c.pool.Tx(ctx, func(tx *db.Tx) error {
+func (c *Catalog) UpdateAssignment(ctx context.Context, id int64, req api.AssignmentRequest) (changed string, err error) {
+	err = c.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
 		cur, err := q.GetAssignment(ctx, id)
 		if err != nil {
 			return db.NoRow(err, ErrNoAssignment)
 		}
-		if cur.Kind == "campaign" || req.Kind == "campaign" {
-			return ErrCampaignFixed
+		if (cur.Kind == "campaign") != (req.Kind == "campaign") {
+			return ErrCampaignKind
+		} else if cur.Kind == "campaign" {
+			changed, err = changeCampaign(ctx, q, cur, req)
+			return err
 		}
 		a, err := c.checkAssignment(db.InTx(ctx, tx), req, &cur)
 		if err != nil {
@@ -191,8 +211,32 @@ func (c *Catalog) UpdateAssignment(ctx context.Context, id int64, req api.Assign
 		if err != nil || n == 0 {
 			return cmp.Or(err, ErrNoAssignment)
 		}
-		return setReach(ctx, q, id, a)
+		before, err := q.AssignmentReach(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := setReach(ctx, q, id, a); err != nil {
+			return err
+		}
+		after, err := q.AssignmentReach(ctx, id)
+		if err != nil {
+			return err
+		}
+		var did []string
+		if a.kind != cur.Kind || a.slug != cur.Slug {
+			did = append(did, fmt.Sprintf("%s to %s", cur.Slug, a.slug))
+		}
+		did = append(did, daysChanged(cur, a)...)
+		for _, k := range [][2]string{{"person", "people"}, {"class", "Classes"}} {
+			other := func(r db.AssignmentReachRow) bool { return r.Kind != k[0] }
+			if !slices.Equal(slices.DeleteFunc(slices.Clone(before), other), slices.DeleteFunc(slices.Clone(after), other)) {
+				did = append(did, k[1])
+			}
+		}
+		changed = whatChanged(did)
+		return nil
 	})
+	return changed, err
 }
 
 // DeleteAssignment removes an Assignment, and returns what it granted. Attempts, passes, and Ranges stay. One
@@ -385,6 +429,9 @@ func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today strin
 		var slugs []string // a Campaign's Courses, in order
 		if r.Kind == "campaign" {
 			a.Title, a.Goal, a.Steps = r.Title, r.Goal, []api.CampaignStep{}
+			for k := range receipts {
+				a.Completed = a.Completed || k[1] == r.ID
+			}
 			for _, s := range steps {
 				if s.AssignmentID == r.ID {
 					a.Steps = append(a.Steps, api.CampaignStep{Position: int(s.Position), Slug: s.Slug, Title: f.titleOf(s.Slug)})

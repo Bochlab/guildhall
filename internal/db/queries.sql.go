@@ -1183,6 +1183,41 @@ func (q *Queries) ApprovedCourse(ctx context.Context, slug string) (int64, error
 	return id, err
 }
 
+const assignmentReach = `-- name: AssignmentReach :many
+SELECT CAST('person' AS text) AS kind, ap.person_id AS id FROM assignment_people ap WHERE ap.assignment_id = $1
+UNION ALL SELECT CAST('class' AS text), ac.class_id FROM assignment_classes ac WHERE ac.assignment_id = $1
+ORDER BY 1 DESC, 2
+`
+
+type AssignmentReachRow struct {
+	Kind string
+	ID   int64
+}
+
+// Whom an Assignment names, for what a change of it says: its people, then its Classes.
+func (q *Queries) AssignmentReach(ctx context.Context, id int64) ([]AssignmentReachRow, error) {
+	rows, err := q.db.QueryContext(ctx, assignmentReach, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssignmentReachRow
+	for rows.Next() {
+		var i AssignmentReachRow
+		if err := rows.Scan(&i.Kind, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const attachments = `-- name: Attachments :many
 SELECT sha2, content_type, content FROM cmi5_attachments WHERE statement_id = $1 ORDER BY sha2
 `
@@ -1634,6 +1669,24 @@ func (q *Queries) CampaignCoursesOf(ctx context.Context, arg CampaignCoursesOfPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const campaignHas = `-- name: CampaignHas :one
+SELECT CAST(coalesce((SELECT max(ac.class_id) FROM assignment_classes ac WHERE ac.assignment_id = $1), 0) AS bigint) AS class_id,
+    CAST(EXISTS (SELECT 1 FROM campaign_receipts r WHERE r.assignment_id = $1) AS boolean) AS completed
+`
+
+type CampaignHasRow struct {
+	ClassID   int64
+	Completed bool
+}
+
+// What a change of a Campaign asks: its Class, 0 when it was deleted, and whether anyone completed it.
+func (q *Queries) CampaignHas(ctx context.Context, id int64) (CampaignHasRow, error) {
+	row := q.db.QueryRowContext(ctx, campaignHas, id)
+	var i CampaignHasRow
+	err := row.Scan(&i.ClassID, &i.Completed)
+	return i, err
 }
 
 const campaignOpensOf = `-- name: CampaignOpensOf :many
@@ -12992,6 +13045,34 @@ func (q *Queries) UpdateAssignment(ctx context.Context, arg UpdateAssignmentPara
 		arg.ClosesOn,
 		arg.DueOn,
 		arg.CourseID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateCampaign = `-- name: UpdateCampaign :execrows
+UPDATE assignments SET title = $1, goal = $2, opens_on = $3, closes_on = $4, due_on = $5 WHERE id = $6 AND kind = 'campaign'
+`
+
+type UpdateCampaignParams struct {
+	Title    string
+	Goal     string
+	OpensOn  Date
+	ClosesOn Date
+	DueOn    Date
+	ID       int64
+}
+
+func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateCampaign,
+		arg.Title,
+		arg.Goal,
+		arg.OpensOn,
+		arg.ClosesOn,
+		arg.DueOn,
+		arg.ID,
 	)
 	if err != nil {
 		return 0, err

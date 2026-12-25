@@ -118,7 +118,7 @@ var allowlist = map[string]rule{
 	"ludus.old_server_gone":        {key: "ranges", kind: "ranges_given_up", destroy: true},
 	"ludus.set_endpoint":           {kind: "ludus"},
 	"assignment.create":            {key: "assignment", kind: "assignment"},
-	"assignment.change":            {key: "assignment", kind: "assignment"},
+	"assignment.change":            {key: "assignment", kind: "assignment", why: true}, // what changed
 	"assignment.remove":            {key: "assignment", kind: "assignment"},
 	// Approvals.
 	"catalog.retire_blueprint": {key: "blueprint", kind: "blueprint"},

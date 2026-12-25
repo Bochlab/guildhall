@@ -88,7 +88,7 @@ function Row({ e }: { e: AuditEvent }) {
         {(e.times ?? 0) > 1 && <span className="block text-small text-muted">{e.times} times, last {minute(e.last!)}</span>}
       </Cell>
       {to || e.reason
-        ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{to}</span>{e.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">{e.reason.replace(/_/g, " ")}</span>}</Cell>
+        ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{to}</span>{e.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">{/^[a-z_]+$/.test(e.reason) ? e.reason.replace(/_/g, " ") : e.reason}</span>}</Cell>
         : <NoCell />}
       <Cell label="Result">{e.outcome === "ok" ? "Done" : <Badge tone={e.outcome === "denied" ? "warn" : "bad"}>{e.outcome === "denied" ? "Refused" : "Failed"}</Badge>}</Cell>
     </tr>

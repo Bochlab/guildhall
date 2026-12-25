@@ -1476,6 +1476,8 @@ type Assignment struct {
 	People []AssignedPerson `json:"people"`
 	// Kept says why it can be neither removed nor pointed at another Course: someone started an Exam through it.
 	Kept string `json:"kept,omitempty"`
+	// Completed says that someone completed the Campaign, so no Course can be added to it.
+	Completed bool `json:"completed,omitempty"`
 	// Goal and Steps are a Campaign's (Kind campaign, Slug empty, Title its own): what its Class works toward, and its
 	// Courses in order, each named. Absent for other Assignments.
 	Goal  string         `json:"goal,omitempty"`
@@ -1642,7 +1644,7 @@ type AssignedRange struct {
 
 // AssignmentRequest creates or changes an Assignment.
 type AssignmentRequest struct {
-	// Kind is course or blueprint, Slug naming an Approved one; or campaign, which is made once and never changed.
+	// Kind is course or blueprint, Slug naming an Approved one; or campaign, which stays one.
 	Kind      string  `json:"kind"`
 	Slug      string  `json:"slug"`
 	PersonIDs []int64 `json:"personIds"`
@@ -1652,7 +1654,9 @@ type AssignmentRequest struct {
 	ClosesOn string `json:"closesOn"`
 	DueOn    string `json:"dueOn"`
 	// Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. Other kinds ignore them.
+	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+	// same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
+	// ignore them.
 	Title   string   `json:"title,omitempty"`
 	Goal    string   `json:"goal,omitempty"`
 	Courses []string `json:"courses,omitempty"`

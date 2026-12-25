@@ -2090,6 +2090,10 @@ export interface Assignment {
    */
   kept?: string;
   /**
+   * Completed says that someone completed the Campaign, so no Course can be added to it.
+   */
+  completed?: boolean;
+  /**
    * Goal and Steps are a Campaign's (Kind campaign, Slug empty, Title its own): what its Class works toward, and its
    * Courses in order, each named. Absent for other Assignments.
    */
@@ -2338,7 +2342,7 @@ export interface AssignedRange {
  */
 export interface AssignmentRequest {
   /**
-   * Kind is course or blueprint, Slug naming an Approved one; or campaign, which is made once and never changed.
+   * Kind is course or blueprint, Slug naming an Approved one; or campaign, which stays one.
    */
   kind: string;
   slug: string;
@@ -2352,7 +2356,9 @@ export interface AssignmentRequest {
   dueOn: string;
   /**
    * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. Other kinds ignore them.
+   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+   * same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
+   * ignore them.
    */
   title?: string;
   goal?: string;

@@ -181,7 +181,7 @@ function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: n
       {n === 0 ? "Nobody is in it." : `Its ${n === 1 ? "member is" : `${n} members are`} left in no Class.`}{" "}
       {!assigned ? !read.isError && "Reading what is assigned to it..." : assigned.length ? "What was assigned to it no longer reaches them; their Attempts, passes, and Ranges stay." : "Nothing is assigned to it."}
       {emptied > 0 && ` ${emptied === 1 ? "1 Assignment names" : `${emptied} Assignments name`} only this Class and will reach nobody.`}
-      {assigned?.some((a) => a.kind === "campaign") && " To use another Class, remove the Campaign and make a new one."}
+      {assigned?.some((a) => a.kind === "campaign") && " For another Class, open the Campaign and choose Use again."}
       {del.isError && <p role="alert" className="mt-2 text-danger">{del.error.message}</p>}
     </ConfirmWindow>
   )

@@ -35,9 +35,14 @@ func (s *Server) createAssignment(w http.ResponseWriter, r *http.Request, p iden
 
 func (s *Server) changeAssignment(w http.ResponseWriter, r *http.Request, p identity.Person, req api.AssignmentRequest) {
 	id := pathID(r)
-	if s.assignmentErr(w, s.cat.UpdateAssignment(r.Context(), id, req)) {
-		s.audit(r, "assignment.change", p.Email, "assignment", id, "kind", req.Kind, "slug", req.Slug, "people", auditIDs(req.PersonIDs), "classes", auditIDs(req.ClassIDs),
-			"opens_on", req.OpensOn, "closes_on", req.ClosesOn, "due_on", req.DueOn)
+	changed, err := s.cat.UpdateAssignment(r.Context(), id, req)
+	if s.assignmentErr(w, err) {
+		args := []any{"assignment", id, "kind", req.Kind, "slug", req.Slug, "people", auditIDs(req.PersonIDs), "classes", auditIDs(req.ClassIDs),
+			"opens_on", req.OpensOn, "closes_on", req.ClosesOn, "due_on", req.DueOn, "reason", changed}
+		if req.Kind == "campaign" {
+			args = append(args, "courses", req.Courses)
+		}
+		s.audit(r, "assignment.change", p.Email, args...)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -70,7 +75,8 @@ func (s *Server) assignmentErr(w http.ResponseWriter, err error) bool {
 		return true
 	case errors.Is(err, catalog.ErrNoAssignment), errors.Is(err, catalog.ErrNotOnAssignment):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, catalog.ErrNotExam), errors.Is(err, catalog.ErrExamEnded), errors.Is(err, catalog.ErrExamStarted), errors.Is(err, catalog.ErrCampaignFixed):
+	case errors.Is(err, catalog.ErrNotExam), errors.Is(err, catalog.ErrExamEnded), errors.Is(err, catalog.ErrExamStarted),
+		errors.Is(err, catalog.ErrCampaignKind), errors.Is(err, catalog.ErrCampaignClass), errors.Is(err, catalog.ErrCampaignOrder), errors.Is(err, catalog.ErrCampaignEarned):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &bad):
 		fail(w, http.StatusBadRequest, err.Error())
