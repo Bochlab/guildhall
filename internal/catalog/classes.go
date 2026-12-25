@@ -213,8 +213,8 @@ func (c *Catalog) SetClass(ctx context.Context, actor db.Person, person, classID
 		if classID != 0 && !t.choose(actor, classID) || from.ID != 0 && !t.choose(actor, from.ID) {
 			return ErrNotYours
 		}
-		m = Move{Email: p.Email, Name: to.Name, Was: from.ID, Taught: t.teaches(p.ID, classID)}
-		if err := stopTeaching(ctx, q, t, actor, p.ID, classID); err != nil {
+		m = Move{Email: p.Email, Name: to.Name, Was: from.ID}
+		if m.Taught, err = stopTeaching(ctx, q, t, actor, p.ID, classID); err != nil {
 			return err
 		}
 		return join(ctx, q, p, classID)
@@ -245,7 +245,8 @@ func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person
 		}
 		m = Move{Email: p.Email, Name: co.Name, Teaches: teaches, Taught: t.teaches(person, id)}
 		if !teaches {
-			return stopTeaching(ctx, q, t, actor, person, id)
+			m.Taught, err = stopTeaching(ctx, q, t, actor, person, id)
+			return err
 		}
 		if p.Disabled || p.Deleting || !p.IsAdmin && !p.IsInstructor {
 			return ErrNotStaff
@@ -262,18 +263,22 @@ func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person
 	return m, err
 }
 
-// stopTeaching takes the person off who teaches the Class. Only an Admin, who chooses for every Class, may leave it with no
-// Instructor.
-func stopTeaching(ctx context.Context, q *db.Queries, t teachers, actor db.Person, person, class int64) error {
+// stopTeaching takes the person off who teaches the Class, and says whether they were on it, also while disabled or without
+// the role. Only an Admin, who chooses for every Class, may leave it with no Instructor.
+func stopTeaching(ctx context.Context, q *db.Queries, t teachers, actor db.Person, person, class int64) (bool, error) {
 	if !actor.IsAdmin && t.teaches(person, class) && len(t[class]) == 1 {
-		return ErrLastTeaches
+		return false, ErrLastTeaches
 	}
-	_, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: class, PersonID: person})
-	return err
+	n, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: class, PersonID: person})
+	return n > 0, err
 }
 
-// join puts p in the Class, or in none when it is 0, and records what their prior work completes there.
+// join puts p in the Class, or in none when it is 0, and records what their prior work completes there. Nobody learns in a
+// Class they teach, so one who taught it before they lost the role does not teach it again when they get it back.
 func join(ctx context.Context, q *db.Queries, p db.Person, classID int64) error {
+	if _, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: classID, PersonID: p.ID}); err != nil {
+		return err
+	}
 	n, err := q.SetPersonClass(ctx, db.SetPersonClassParams{ID: p.ID, ClassID: sql.NullInt64{Int64: classID, Valid: classID != 0}})
 	if err != nil {
 		return err

@@ -71,7 +71,7 @@ In Settings an Admin can give another system a read-only key to the records, ove
 
 In **Admin > People** open the person, **Disable** them, then **Erase with records**. The window says what goes and what stays, and asks for their email. Guildhall refuses while they have a Range or a Submit is being graded, and says which. It cannot be undone.
 
-It deletes their Ludus user first, so while Ludus does not answer they stay there as **Deleting**, unable to sign in. A Ludus user an Admin linked is unlinked and stays in Ludus.
+It deletes their Ludus user first, so while Ludus does not answer they stay there as **Erasing**, unable to sign in. A Ludus user an Admin linked is unlinked and stays in Ludus.
 
 | Goes | Stays |
 |---|---|
@@ -84,6 +84,7 @@ Class results, Scoreboards and counts are then of the people who are left. An Ad
 
 Guildhall cannot reach these, so handle each yourself:
 
+- **The free space of a Postgres** can hold deleted rows until its own cleanup (`VACUUM`) uses it again. In SQLite they are overwritten at once.
 - **Backups made earlier** hold the person, and restoring one brings them back. Delete those backups or let them expire. After a restore, erase the person again.
 - **Text people wrote**, such as a name in a Course page, a note on an Exam or a commit message, stays as it is.
 - **Git repositories** keep their commits. A pull reads the name of a commit's author again.

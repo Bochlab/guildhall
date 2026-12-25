@@ -40,6 +40,11 @@ func (r *Ranges) ErasePerson(ctx context.Context, personID int64, email string) 
 		if err := q.MarkPersonErasing(ctx, personID); err != nil {
 			return err
 		}
+		if p.LudusUserID.Valid { // now, as the job forgets it before it erases the rest
+			if err := q.EraseLudusUserFromAudit(ctx, db.EraseLudusUserFromAuditParams{LudusUser: p.LudusUserID.String, Gone: "ludus_user:" + db.Erased}); err != nil {
+				return err
+			}
+		}
 		return r.jobs.Add(ctx, q, jobLudusUser, personID)
 	})
 }

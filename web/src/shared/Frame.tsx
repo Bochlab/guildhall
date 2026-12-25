@@ -40,6 +40,9 @@ export function SiteRoutes({ me, site, menu, pages }: { me: Me; site: Site; menu
 /** The page last shown. It outlives a frame, as each site has its own. */
 let last: string | undefined
 
+/** The heading that took the focus last. Two pages of one Course have the same one. */
+let heading: Element | undefined
+
 /** Another page takes the focus to its heading, so a screen reader says where the person is and Tab goes on from there. A
  * page that puts it somewhere itself, a window that is open, and whatever the person goes to meanwhile keep it. */
 function useHeadingFocus(pathname: string) {
@@ -51,7 +54,8 @@ function useHeadingFocus(pathname: string) {
     if (last === pathname) return
     last = pathname
     if (first) return
-    if (document.activeElement?.closest("[tabindex='-1'], [role=dialog]") || (state as { from?: number } | null)?.from) return
+    const at = document.activeElement
+    if (at !== heading && at?.closest("[tabindex='-1'], [role=dialog]") || (state as { from?: number } | null)?.from) return
     // It starts at its top. Back and forward go where the browser remembers, and a link to a part of a page goes there.
     if (!back && !hash) window.scrollTo(0, 0)
     ;(document.activeElement as HTMLElement | null)?.blur()
@@ -64,6 +68,7 @@ function useHeadingFocus(pathname: string) {
       if (!h1 || document.activeElement !== document.body) return
       h1.tabIndex = -1
       h1.focus({ preventScroll: true })
+      heading = h1
     }
     const over = new AbortController()
     // Its heading comes with the page's code, and another one with its data. A person who acts on the page has found it.

@@ -220,14 +220,25 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   await page.reload()
   const search = drawer.getByRole("searchbox", { name: "Search people" })
   await search.fill("admin")
-  for (const back of [() => page.goBack(), () => page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Linux first steps" }).click()]) {
+  // The first time they go back before the person's Attempts are read, while the focus is on the page's heading.
+  let letGo = () => {}
+  const held = new Promise<void>((r) => (letGo = r))
+  const attemptsOf = /\/api\/courses\/\d+\/trainees\/\d+$/
+  await page.route(attemptsOf, async (route) => { await held; await route.continue() })
+  for (const [back, took] of [
+    [() => page.goBack(), () => drawer.getByRole("heading", { level: 1 })],
+    [() => page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Linux first steps" }).click(), () => drawer.locator("b[tabindex='-1']")],
+  ] as const) {
     await expect(trainees.getByRole("link")).toHaveCount(1)
     await trainees.getByRole("link", { name: /^admin/ }).click()
     await expect(trainees).toHaveCount(0)
+    await expect(took()).toBeFocused()
     await back()
+    letGo()
     await expect(search).toHaveValue("admin")
     await expect(trainees.getByRole("link", { name: /^admin/ })).toBeFocused()
   }
+  await page.unroute(attemptsOf)
   await page.unroute(/\/api\/courses\/\d+\/trainees$/)
   // Each Check of an Attempt shows what it expected beside what was found.
   await trainees.getByRole("link", { name: /^admin/ }).click()

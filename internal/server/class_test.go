@@ -253,6 +253,15 @@ func TestAClassHasSeveralInstructors(t *testing.T) {
 		return a.do("POST", fmt.Sprintf("/api/people/%v", id("ivo")), map[string]any{"isInstructor": is}, "Cookie", admin)
 	}
 	did("the last loses the role", role(false), 200, "", "tom@example.com")
+	// Invited into it as a learner meanwhile, they do not teach it again with the role.
+	did("invited into it as a learner", a.do("POST", "/api/invites", map[string]any{"list": "ivo@example.com", "classId": class}, "Cookie", admin), 201, "", "ivo@example.com,tom@example.com")
+	did("with the role again", role(true), 200, "", "ivo@example.com,tom@example.com")
+	did("and now teaches", a.teach(admin, class, id("ivo"), true), 204, "ivo@example.com", "tom@example.com")
+	did("loses the role again", role(false), 200, "", "tom@example.com")
+	did("is taken off without it", a.teach(admin, class, id("ivo"), false), 204, "", "tom@example.com")
+	if e := a.auditEvents(admin, nil)[0]; e["action"] != "class.remove_instructor" || e["target"] != "person:ivo@example.com" {
+		t.Fatalf("the audit: %v", e)
+	}
 	did("an Admin adds another", a.teach(admin, class, id("ina"), true), 204, one, "tom@example.com")
 	did("an Admin leaves it with none", a.teach(admin, class, id("ina"), false), 204, "", "tom@example.com")
 }

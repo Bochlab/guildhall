@@ -3,9 +3,9 @@ import { ArrowLeft, ArrowRight } from "lucide-react"
 import { type FormEvent, useRef } from "react"
 import { useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { AuditEvent, AuditPage } from "@/api/types"
+import type { AuditEvent, AuditPage, Class } from "@/api/types"
 import { Badge, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
-import { doneTo, GROUPS, whatHappened } from "@/lib/audit"
+import { doneTo, GROUPS, reasonOf, whatHappened } from "@/lib/audit"
 import { minute, until } from "@/lib/format"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 
@@ -26,6 +26,8 @@ export function Audit() {
   if (/^\d{4}-\d\d-\d\d$/.test(to)) q.set("until", midnight(to, 1))
   if (before) q.set("before", before)
   const page = useQuery({ queryKey: ["audit", q.toString()], queryFn: () => api<AuditPage>(`/api/audit?${q}`), placeholderData: keepPreviousData })
+  // An event names a Class by its number.
+  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") }).data
   const top = useRef<HTMLDivElement>(null)
   const filtered = !!(by || action || from || to)
   const filter = (e: FormEvent<HTMLFormElement>) => {
@@ -61,7 +63,7 @@ export function Audit() {
           ? <EmptyState small title={filtered ? "No event matches this filter" : "No event yet"} />
           : (
             <Table label="Events" head={["When", "Who", "What", "To what", "Result"]}>
-              {d.events.map((e) => <Row key={e.id} e={e} />)}
+              {d.events.map((e) => <Row key={e.id} e={e} classes={classes} />)}
             </Table>
           ))}
       </div>
@@ -77,18 +79,22 @@ export function Audit() {
   )
 }
 
-function Row({ e }: { e: AuditEvent }) {
+/** A time in words, with its year once that is another one. */
+const when = (t: string) => (new Date(t).getFullYear() === new Date().getFullYear() ? minute(t) : until(t))
+
+function Row({ e, classes }: { e: AuditEvent; classes?: Class[] }) {
   const to = doneTo(e.target)
+  const why = reasonOf(e.reason ?? "", classes)
   return (
     <tr>
-      <td className="whitespace-nowrap"><time dateTime={e.at} title={until(e.at)}>{minute(e.at)}</time></td>
+      <td className="whitespace-nowrap"><time dateTime={e.at}>{when(e.at)}</time></td>
       <Cell label="Who"><span className="[overflow-wrap:anywhere]">{e.principal || "Nobody signed in"}</span></Cell>
       <Cell label="What">
-        <span title={e.action}>{whatHappened(e)}</span>
-        {(e.times ?? 0) > 1 && <span className="block text-small text-muted">{e.times} times, last {minute(e.last!)}</span>}
+        {whatHappened(e)}
+        {(e.times ?? 0) > 1 && <span className="block text-small text-muted">{e.times} times, last {when(e.last!)}</span>}
       </Cell>
-      {to || e.reason
-        ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{to}</span>{e.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">{/^[a-z_]+$/.test(e.reason) ? e.reason.replace(/_/g, " ") : e.reason}</span>}</Cell>
+      {to || why
+        ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{to}</span>{why && <span className="block text-small text-muted [overflow-wrap:anywhere]">{why}</span>}</Cell>
         : <NoCell />}
       <Cell label="Result">{e.outcome === "ok" ? "Done" : <Badge tone={e.outcome === "denied" ? "warn" : "bad"}>{e.outcome === "denied" ? "Refused" : "Failed"}</Badge>}</Cell>
     </tr>

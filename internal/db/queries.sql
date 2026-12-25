@@ -627,8 +627,8 @@ UPDATE courses SET submitted_by = @gone WHERE submitted_by = @email;
 
 -- name: EraseFromSources :exec
 UPDATE sources SET created_by = CASE WHEN created_by = @email THEN @gone ELSE created_by END,
-    commit_author = CASE WHEN strpos(lower(commit_author), @email) > 0 THEN @gone ELSE commit_author END
-WHERE created_by = @email OR strpos(lower(commit_author), @email) > 0;
+    commit_author = CASE WHEN strpos(lower(commit_author), '<' || @email || '>') > 0 THEN @gone ELSE commit_author END
+WHERE created_by = @email OR strpos(lower(commit_author), '<' || @email || '>') > 0;
 
 -- name: EraseFromRevisions :exec
 UPDATE revisions SET email = CASE WHEN email = @email THEN @gone ELSE email END, linked_email = CASE WHEN linked_email = @email THEN @gone ELSE linked_email END
@@ -653,6 +653,14 @@ UPDATE test_runs SET email = @gone WHERE email = @email;
 UPDATE audit_events SET principal = CASE WHEN principal IN (@email, @by_key) THEN @gone ELSE principal END,
     target = CASE WHEN target = 'person:' || @email THEN @target ELSE target END
 WHERE principal IN (@email, @by_key) OR target = 'person:' || @email;
+
+-- name: EraseLudusUserFromAudit :exec
+-- The Ludus user an Admin linked to them may be called by their name.
+UPDATE audit_events SET target = CAST(@gone AS text) WHERE target = 'ludus_user:' || CAST(@ludus_user AS text);
+
+-- name: PeopleUpTo :one
+-- How many people there are up to ID upto, and the last ID: fewer later means that someone was removed meanwhile.
+SELECT count(*) AS n, CAST(coalesce(max(id), 0) AS bigint) AS last FROM people WHERE id <= @upto;
 
 -- name: DeleteRecordExports :exec
 -- Every export kept: any of them may hold the person.

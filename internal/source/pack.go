@@ -302,7 +302,7 @@ func parseID(s string) (out id, err error) {
 	return id(b), nil
 }
 
-// walk adds the folder dir. checkPath bounds its depth, and claim the number of folders.
+// walk adds the folder dir. CheckPath bounds its depth, and Claim the number of folders.
 func (p *pack) walk(t *tree, dir string, tree id) error {
 	o, ok := p.objects[tree]
 	if !ok || o.kind != kindTree {

@@ -24,3 +24,10 @@ export function doneTo(target: string) {
   const i = target.indexOf(":")
   return i < 0 ? "" : `${target.slice(0, i).replace(/_/g, " ")} ${target.slice(i + 1)}`
 }
+
+/** Why, or what about it: a Class by its name, a word of the server's in plain letters, and else as it is kept. */
+export function reasonOf(reason: string, classes: { id: number; name: string }[] = []) {
+  const id = /^class:(\d+)$/.exec(reason)?.[1]
+  if (id) return `Class ${classes.find((c) => c.id === Number(id))?.name ?? id}`
+  return /^[a-z_]+$/.test(reason) ? reason.replace(/_/g, " ") : reason
+}

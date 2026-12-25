@@ -3628,8 +3628,8 @@ func (q *Queries) EraseFromRevisions(ctx context.Context, arg EraseFromRevisions
 
 const eraseFromSources = `-- name: EraseFromSources :exec
 UPDATE sources SET created_by = CASE WHEN created_by = $1 THEN $2 ELSE created_by END,
-    commit_author = CASE WHEN strpos(lower(commit_author), $1) > 0 THEN $2 ELSE commit_author END
-WHERE created_by = $1 OR strpos(lower(commit_author), $1) > 0
+    commit_author = CASE WHEN strpos(lower(commit_author), '<' || $1 || '>') > 0 THEN $2 ELSE commit_author END
+WHERE created_by = $1 OR strpos(lower(commit_author), '<' || $1 || '>') > 0
 `
 
 type EraseFromSourcesParams struct {
@@ -3653,6 +3653,21 @@ type EraseFromTestRunsParams struct {
 
 func (q *Queries) EraseFromTestRuns(ctx context.Context, arg EraseFromTestRunsParams) error {
 	_, err := q.db.ExecContext(ctx, eraseFromTestRuns, arg.Gone, arg.Email)
+	return err
+}
+
+const eraseLudusUserFromAudit = `-- name: EraseLudusUserFromAudit :exec
+UPDATE audit_events SET target = CAST($1 AS text) WHERE target = 'ludus_user:' || CAST($2 AS text)
+`
+
+type EraseLudusUserFromAuditParams struct {
+	Gone      string
+	LudusUser string
+}
+
+// The Ludus user an Admin linked to them may be called by their name.
+func (q *Queries) EraseLudusUserFromAudit(ctx context.Context, arg EraseLudusUserFromAuditParams) error {
+	_, err := q.db.ExecContext(ctx, eraseLudusUserFromAudit, arg.Gone, arg.LudusUser)
 	return err
 }
 
@@ -10303,6 +10318,23 @@ func (q *Queries) PassUnit(ctx context.Context, arg PassUnitParams) error {
 		arg.AttemptID,
 	)
 	return err
+}
+
+const peopleUpTo = `-- name: PeopleUpTo :one
+SELECT count(*) AS n, CAST(coalesce(max(id), 0) AS bigint) AS last FROM people WHERE id <= $1
+`
+
+type PeopleUpToRow struct {
+	N    int64
+	Last int64
+}
+
+// How many people there are up to ID upto, and the last ID: fewer later means that someone was removed meanwhile.
+func (q *Queries) PeopleUpTo(ctx context.Context, upto int64) (PeopleUpToRow, error) {
+	row := q.db.QueryRowContext(ctx, peopleUpTo, upto)
+	var i PeopleUpToRow
+	err := row.Scan(&i.N, &i.Last)
+	return i, err
 }
 
 const personAssignments = `-- name: PersonAssignments :many

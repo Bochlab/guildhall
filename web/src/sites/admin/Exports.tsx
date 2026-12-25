@@ -16,7 +16,7 @@ export function Exports() {
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
   const titles = new Map((courses.data ?? []).map((c) => [c.slug, c.title])) // one entry per Course, not per version
-  const made = useQuery({ queryKey: ["exports"], queryFn: () => api<RecordExport[]>("/api/records/exports") })
+  const made = useQuery({ queryKey: ["exports"], queryFn: () => api<RecordExport[]>("/api/records/exports"), refetchInterval: 60_000 })
   const start = useMutation({
     mutationFn: (r: RecordExportRequest) => api<RecordExport>("/api/records/exports", r),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["exports"] }),

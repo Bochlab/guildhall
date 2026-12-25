@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -89,13 +90,28 @@ func raw(items []json.RawMessage) [][]byte {
 }
 
 // StartExport makes an export of kind results or statements with filters f, and keeps it for a day: every item, in
-// order, read in one snapshot.
+// order, read in one snapshot. One that someone was removed under is read again, so that no export holds an erased person.
 func (c *Catalog) StartExport(ctx context.Context, kind string, f api.RecordFilters) (api.RecordExport, error) {
+	for {
+		out, err := c.startExport(ctx, kind, f)
+		if !errors.Is(err, errRemovedMeanwhile) {
+			return out, err
+		}
+	}
+}
+
+var errRemovedMeanwhile = errors.New("someone was removed while the export was read")
+
+func (c *Catalog) startExport(ctx context.Context, kind string, f api.RecordFilters) (api.RecordExport, error) {
 	var out api.RecordExport
+	var people db.PeopleUpToRow
 	var items []json.RawMessage
 	counts := map[string]int{}
 	err := c.pool.Snapshot(ctx, func(tx *db.Tx) (err error) {
 		q := db.New(tx)
+		if people, err = q.PeopleUpTo(ctx, math.MaxInt64); err != nil {
+			return err
+		}
 		switch kind {
 		case "results":
 			items, err = resultItems(ctx, q, f, counts)
@@ -119,6 +135,11 @@ func (c *Catalog) StartExport(ctx context.Context, kind string, f api.RecordFilt
 		blocks = append(blocks, string(bytes.Join(raw(b), []byte("\n"))))
 	}
 	err = c.pool.Write(ctx, func(q *db.Queries) error {
+		if now, err := q.PeopleUpTo(ctx, people.Last); err != nil {
+			return err
+		} else if now.N != people.N {
+			return errRemovedMeanwhile
+		}
 		if err := q.DeleteExpiredRecordExports(ctx, db.At(c.Now())); err != nil {
 			return err
 		}

@@ -262,6 +262,7 @@ type queryCount struct {
 	waitingHTTP atomic.Int64          // of those, only HTTP requests, so a sweep cannot stand in for one
 	after       string                // the hold or failure of the next commit
 	takes       map[string]int        // tries for each claim, by its name
+	stuck       bool                  // a test holds up a write on purpose: none is too slow
 }
 
 // queryHold is one held query: reached closes when it is about to run, and it runs once release closes.
@@ -334,7 +335,7 @@ func (a *app) hook(dead <-chan struct{}) func(context.Context, string) error {
 		case query == "begin":
 			began, names, waited = time.Now(), nil, false
 		case query == "commit" || query == "rollback":
-			if !waited && !began.IsZero() && took > slowWrite {
+			if !waited && !c.stuck && !began.IsZero() && took > slowWrite {
 				a.t.Errorf("a write transaction took %v: %v", took, names)
 			}
 			began = time.Time{}

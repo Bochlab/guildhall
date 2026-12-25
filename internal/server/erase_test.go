@@ -95,6 +95,8 @@ func TestErasingLeavesNoName(t *testing.T) {
 	a.sql(`INSERT INTO releases (project_id, revision, course_id, number, digest, state, person, email, code_by, approver, approver_email) VALUES ($1, 1, $4, 1, 'd', 'replaced', $2, $3, $3, $2, $3)`, pr, id, email, spare)
 	a.sql(`INSERT INTO test_runs (release_id, unit, range_id, person, email) SELECT max(id), 'u', 0, $1, $2 FROM releases`, id, email)
 	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) VALUES ('forge.save', $1, 'project:1', 'ok', 'c')`, email+" (API key)")
+	a.sql(`INSERT INTO sources (url, ref, private, commit_author, linked_by, created_by) VALUES ('https://git.example/y.git', 'main', false, 'Bo <bosam@example.com>', $1, 'ann@example.com')`, annID)
+	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) SELECT 'person.show_ludus_key', 'ann@example.com', 'ludus_user:' || ludus_user_id, 'ok', 'd' FROM people WHERE id = $1`, id)
 	if st, _, b := a.startExport(admin, "statements", map[string]any{"person": id, "version": version}); st != 201 {
 		t.Fatalf("an export of theirs: %d %s", st, b)
 	}
@@ -117,13 +119,19 @@ func TestErasingLeavesNoName(t *testing.T) {
 	}
 	for _, name := range tables {
 		for _, row := range a.dbRows("SELECT * FROM " + name) {
-			if l := strings.ToLower(row); strings.Contains(l, "sam@example.com") || strings.Contains(l, "sam <") || strings.Contains(row, actor) {
+			if l := strings.ReplaceAll(strings.ToLower(row), "bosam@example.com", ""); strings.Contains(l, "sam@example.com") || strings.Contains(l, "sam <") || strings.Contains(row, actor) {
 				t.Errorf("%s still holds %s", name, row)
 			}
 		}
 	}
 	if got := a.dbRows("SELECT commit_emails FROM revisions WHERE project_id = $1", pr)[0]; got != "erased person\nx@example.com\nerased person" {
 		t.Errorf("the emails of their commit: %q", got)
+	}
+	if n := a.count("SELECT count(*) FROM sources WHERE commit_author = 'Bo <bosam@example.com>'"); n != 1 {
+		t.Error("another person's commit lost its author")
+	}
+	if n := a.count("SELECT count(*) FROM audit_events WHERE target = 'ludus_user:' || CAST($1 AS text)", user); n != 0 {
+		t.Error("the audit names their Ludus user")
 	}
 	if n := a.count("SELECT count(*) FROM record_exports"); n != 0 {
 		t.Errorf("%d exports are kept", n)
@@ -238,9 +246,36 @@ func TestAnExportIsListedDownloadedAndGoesAfterItsDay(t *testing.T) {
 		}
 	}
 	a.advance(24*time.Hour + time.Minute)
-	if st, _ := a.rawGet(file, admin); st != 404 && st != 401 {
+	admin = a.signIn(adminEmail)
+	if st, _ := a.rawGet(file, admin); st != 404 {
 		t.Fatalf("a day later: %d", st)
 	}
 	a.start()
 	eventually(t, "the export deleted", func() bool { return a.count("SELECT count(*) FROM record_export_items") == 0 })
+}
+
+// Someone removed between the reading of an export and its writing is not in it.
+func TestAnExportHoldsNobodyRemovedWhileItWasRead(t *testing.T) {
+	t.Parallel()
+	a := noSweepApp(t)
+	admin := a.adminCookie()
+	sam := a.addPerson("sam@example.com", false, false)
+	a.geoAssigned(admin, "sam@example.com")
+	a.started(sam, 0)
+	id := a.personID(admin, "sam@example.com")
+	if _, x, _ := a.startExport(admin, "results", nil); x.Total == 0 {
+		t.Fatal("Sam has no results to export")
+	}
+	reached, release := a.holdQuery("turn")
+	total := make(chan int, 1)
+	go func() {
+		_, x, _ := a.startExport(admin, "results", nil)
+		total <- x.Total
+	}()
+	<-reached // read, and waiting to write
+	a.sql("DELETE FROM people WHERE id = $1", id)
+	release()
+	if n := <-total; n != 0 {
+		t.Fatalf("the export holds %d results of someone who is gone", n)
+	}
 }
