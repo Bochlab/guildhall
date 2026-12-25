@@ -106,7 +106,7 @@ Do not set `GUILDHALL_LIVE` for it: that lets the live tests change the server.
 
 **Read the result.** It worked when the output has `--- PASS: TestLiveEnvironment` and a line that starts with `ready:`. `SKIP` means that `GUILDHALL_LIVE_CHECK=1` did not arrive, and `no test has this name` that the filter is wrong: neither checked anything. A failure names the variable or the template to look at, and never shows the address, the key or what the server answered.
 
-**Compare the fake with it.** `internal/live/contract_test.go` holds what Guildhall relies on where a Ludus surprised it before, such as an email that only one user may have. The fake must give those answers in every run. Ask the real one before a release, and after an update of Ludus. This changes the server: it makes two users, a Range that it deploys for some seconds and a template, and removes them again. With the same variables:
+**Compare the fake with it.** `internal/live/contract_test.go` holds what Guildhall relies on where a Ludus surprised it before, such as an email that only one user may have. The fake must give those answers in every run. Ask the real one before a release, and after an update of Ludus. This changes the server: it makes two users, a Range that it deploys for some seconds and a template, and removes them again. A run that is interrupted or times out leaves them: delete the Ranges, users and template whose names start with `CA`, `CB`, `contracta`, `contractb` and `contract-` through Ludus. With the same variables:
 
 ```sh
 GUILDHALL_LIVE_CONTRACT=1 scripts/test.sh go ./internal/live -v -run '^TestLudusAnswersAsWrittenDown$'
