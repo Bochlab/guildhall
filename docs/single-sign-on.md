@@ -21,7 +21,7 @@ Most people need only the first part. Guildhall makes a Ludus user for whoever l
 
 The groups need a `groups` claim in the ID token, a list of names. Most providers send none until you add it to the application.
 
-**Who a person is.** Guildhall knows them by the provider's own number for them, never by the email alone. Someone who had an account here before connects it once: an Admin presses **Allow SSO link** for them on People, or invites them. Their password and API keys end with that.
+**Who a person is.** Guildhall knows them by the provider's own number for them, never by the email alone. Someone who had an account here before connects it once: an Admin presses **Allow SSO link** for them on People, or invites them. Their password and API keys end with that. Only the first Admin's account, made with the setup token, keeps its password, as the way in when the provider is away.
 
 ## Ludus, for staff
 
@@ -65,7 +65,7 @@ Do this before they launch their first Range.
 
 From then on the Ranges they launch in Guildhall belong to `alice`, and they see them when they sign in to Ludus. Guildhall never makes them another Ludus user.
 
-If they launched a Range before, they already have a Ludus user that Guildhall made. Nobody can sign in to that one, and Ludus has no way to change its email. When they no longer need their Ranges, press **Disable** and **Delete Ludus user and Ranges** on People, then **Enable** them again and link the new one.
+If they launched a Range before, they already have a Ludus user that Guildhall made. Nobody can sign in to that one, and Ludus has no way to change its email. When they no longer need their Ranges, press **Disable** and **Delete Ludus user and Ranges** on People. Once their row shows no Ludus user any more, **Enable** them again and link the new one.
 
 ### Why an address alone cannot take over an account
 

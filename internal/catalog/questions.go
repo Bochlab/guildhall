@@ -168,7 +168,7 @@ func order(q api.Question, given string) []string {
 func takes(q api.Question, given string) bool {
 	switch q.Kind {
 	case questionFillIn:
-		return utf8.RuneCountInString(given) <= maxLine && utf8.ValidString(given) && !strings.ContainsFunc(given, unicode.IsControl)
+		return utf8.RuneCountInString(given) <= maxLine && utf8.ValidString(given) && !strings.ContainsFunc(given, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) // a pasted tab is a space
 	case questionOrdering:
 		return order(q, given) != nil
 	}

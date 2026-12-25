@@ -102,7 +102,8 @@ func pulled(ctx context.Context, q *db.Queries, p db.Person, s db.Source, commit
 	if err != nil {
 		return nil, err
 	}
-	return out, q.SourcePulled(ctx, db.SourcePulledParams{ID: s.ID, CommitID: commit.ID, CommitAuthor: clip(commit.Author, maxLine), CommitMessage: clip(commit.Message, maxLine)})
+	// The author is bounded where it is read, and stays whole: erasing a person finds it by <email>.
+	return out, q.SourcePulled(ctx, db.SourcePulledParams{ID: s.ID, CommitID: commit.ID, CommitAuthor: commit.Author, CommitMessage: clip(commit.Message, maxLine)})
 }
 
 // Pull reads a linked repository again, each changed project getting a revision by p.

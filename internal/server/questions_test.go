@@ -104,7 +104,7 @@ func TestFillInAndOrderingQuestionsAreScoredOnTheServer(t *testing.T) {
 	if r := a.auDo(trainee, id, "responses", map[string]any{"responses": map[string]string{"q1": " ", "q2": "3,2,1", "q3": "y"}}); r.status != 400 {
 		t.Fatalf("a blank answer in a quiz: %d %v", r.status, r.body)
 	}
-	r = a.auDo(trainee, id, "responses", map[string]any{"responses": map[string]string{"q1": "who am i", "q2": "1,2,3", "q3": "y"}})
+	r = a.auDo(trainee, id, "responses", map[string]any{"responses": map[string]string{"q1": "who\tam i", "q2": "1,2,3", "q3": "y"}})
 	quiet("a failed quiz", r.body)
 	if res := r.body["saved"].(map[string]any)["result"].(map[string]any); r.status != 200 || res["passed"] != false || res["score"] != 0.33 {
 		t.Fatalf("one of three: %d %v", r.status, r.body)
