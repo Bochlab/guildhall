@@ -33,7 +33,7 @@ Pick the checks that cover your change. The examples below run from the reposito
 | Container and Compose setup | `scripts/test.sh stack` |
 | Installer, updater, release files or their licences | `scripts/test.sh package` |
 
-Replace the example filters with a test that exercises your change. Check the test name and count in the output. A Go filter can pass without running a test.
+Replace the example filters with a test that exercises your change. Check the test name and count in the output. `scripts/test.sh go` fails when a filter matches no test at all.
 
 The SQLite and web unit tests work without Docker. Start Docker for the PostgreSQL, browser, stack and conformance checks. Each browser test file gets its own server and database. Use `--workers=1` to run files one at a time.
 
@@ -61,7 +61,7 @@ It needs the tools of all the suites: Docker with Buildx and Compose, Helm, Shel
 | Conformance suites and sample packages | `test/` |
 | Public site | `site/` builds pages from the README and `docs/` into `dist/site/` |
 
-Run `go generate ./...` after changing `internal/api`, the database schema or `internal/db/queries.sql`. Review and commit the generated changes alongside their inputs.
+Run `go generate ./...` after changing `internal/api`, the database schema or `internal/db/queries.sql`. Review and commit the generated changes alongside their inputs. `scripts/test.sh lint` fails when one is not current.
 
 ### Local files
 

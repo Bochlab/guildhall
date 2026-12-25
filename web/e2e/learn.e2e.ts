@@ -1,3 +1,4 @@
+import type { AUOutcomes, Range } from "../src/api/types"
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page } from "@playwright/test"
 import { checkAll } from "./check"
@@ -486,7 +487,7 @@ test("Review is read-only throughout: from the hero, the row, and its Try again"
 test("a returned AU's results read apart", async () => {
   await cy.route(`**/api/learn/courses/${pub}/outcomes`, async (r) => {
     const { version } = await (await r.fetch()).json()
-    await r.fulfill({ json: { version, aus: [{ au: 1, key: "https://publisher.example/geology/au/quiz", completed: true, passed: false, score: 0.4 }] } })
+    await r.fulfill({ json: { version, aus: [{ au: 1, key: "https://publisher.example/geology/au/quiz", completed: true, passed: false, score: 0.4 }] } satisfies AUOutcomes })
   })
   await cy.goto(`/courses/${pub}`)
   const quiz = rowOf(cy, "Quiz")
@@ -543,7 +544,7 @@ test("results and a fallback of an earlier version stay with it when the outline
   const held = new Promise<void>((r) => { release = r })
   await cy.route(`**/api/learn/courses/${pub}/outcomes`, async (r) => {
     await held
-    await r.fulfill({ json: { version: v3.id, aus: [{ au: 0, key: "https://publisher.example/geology/au/origin", completed: true, passed: true, score: 0.9 }] } })
+    await r.fulfill({ json: { version: v3.id, aus: [{ au: 0, key: "https://publisher.example/geology/au/origin", completed: true, passed: true, score: 0.9 }] } satisfies AUOutcomes })
   })
   await cy.goto(`/courses/${pub}`)
   await cy.evaluate(() => { window.open = () => null })
@@ -598,8 +599,8 @@ test("a removed Assignment takes the Course away, from Continue and from Assigne
   await cy.goto("/courses/never-was/one") // and one that never was says the same
   await expect(cy.getByRole("alert")).toHaveText(gone.replace(/\s+/g, " "))
   // A Range of a Course that is closed to them opens on its own, and has no way to instructions that are gone.
-  const held = { id: 77, blueprint: "Kali desktop", blueprintVersion: "1", owner: (await json(await cy.request.get("/api/me"), 200)).email, number: 7, state: "deployed", error: "", createdAt: new Date().toISOString(),
-    extended: false, warning: false, course: pub, unit: "one", courseTitle: "Introduction to Geology", unitTitle: "Rocks", courseClosed: true }
+  const held = { id: 77, blueprint: "Kali desktop", blueprintVersion: "1", owner: (await json(await cy.request.get("/api/me"), 200)).email, number: 7, state: "deployed", error: "", createdAt: new Date().toISOString(), since: new Date().toISOString(),
+    extended: false, warning: false, course: pub, unit: "one", courseTitle: "Introduction to Geology", unitTitle: "Rocks", courseClosed: true } satisfies Range
   await cy.route("**/api/ranges", (r) => r.fulfill({ json: [held] }))
   await cy.route("**/api/ranges/77/*", (r) => r.fulfill({ status: 404, json: { error: "no such Range" } }))
   await cy.goto("/")

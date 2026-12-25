@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
 import { advance, approvedSeed, onAdminPage, page, person, post } from "./staff"

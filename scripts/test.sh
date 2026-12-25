@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the test suites and leaves nothing behind on this machine. Usage: scripts/test.sh <command> [arguments]
-#   web [vitest arguments]       UI tests
+#   web [vitest arguments]       UI tests, and without arguments the types of the browser tests
 #   go [go test arguments]       Go tests on SQLite; every package unless you name some, or with --shard=2/3 as the only
 #                                argument, the second of three parts of them all
 #   go-postgres [arguments]      same, on Postgres in memory; --shard runs only the server, which uses it
@@ -12,7 +12,7 @@
 #   adl-postgres                 the same on a Postgres in memory
 #   site                         the README, the guides and the public site: links, pictures, versions, axe
 #   guides                       the Go tests that read the guides
-#   lint                         ShellCheck, the Helm chart and the Compose file
+#   lint                         ShellCheck, the Helm chart, the Compose file, and whether the generated files are current
 #   holes                        known holes in Go, its modules as far as we call them, and the packages of the UI
 #   ci                           all that a pull request runs on GitHub, before the first push. It takes what is committed,
 #                                keeps the logs in .git, and runs no suite again that passed on the same files
@@ -185,7 +185,22 @@ go_tests() {
     ;;
   -*) set -- ./... "$@" ;; # flags alone mean every package
   esac
-  go test -count=1 -timeout 20m "$@"
+  go test -count=1 -timeout 20m "$@" | tee "$TMPDIR/go-test" || return
+  # Go is content with a filter that matches nothing, and says ok.
+  if grep -q '\[no tests to run\]$' "$TMPDIR/go-test" && ! grep '^ok ' "$TMPDIR/go-test" | grep -qv '\[no tests to run\]$'; then
+    echo "FAILED: no test has this name, so nothing was tested." >&2
+    return 1
+  fi
+}
+
+# generated says whether the files that go generate writes are current. It leaves them so.
+generated() {
+  local files='internal/db/db.go internal/db/models.go internal/db/queries.sql.go web/src/api/types.ts' was
+  # shellcheck disable=SC2086 # one argument per file
+  was=$(sha256sum $files)
+  go generate ./... || return
+  # shellcheck disable=SC2086
+  [ "$was" = "$(sha256sum $files)" ] || { echo "The generated files were not current. They are now: commit them." >&2; return 1; }
 }
 
 # adl runs the ADL suites within a suite.
@@ -278,6 +293,7 @@ case $cmd in
 guides) scripts/test.sh go ./deploy ;; # what the Go tests read of the documentation
 web)
   web_deps
+  [ "$#" -gt 0 ] || (cd web && npx tsc --noEmit -p e2e) # Playwright runs them without looking at the types
   npm --prefix web test -- "$@" # no Docker, so nothing to count
   ;;
 go)
@@ -310,6 +326,7 @@ lint)
   shellcheck -S warning deploy/*.sh scripts/*.sh scripts/hooks/*
   scripts/test-chart.sh
   COMPOSE_PROFILES=postgres POSTGRES_PASSWORD=x docker compose config -q
+  generated
   ;;
 holes)
   go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

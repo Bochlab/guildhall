@@ -1,3 +1,4 @@
+import type { Source } from "../src/api/types"
 import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import { checkAll } from "./check"
@@ -859,7 +860,7 @@ test("a linked project can be read and not changed", async () => {
   const c = await course("linked")
   await dana.route(`**/api/forge/projects/${c.id}`, async (r) => {
     const res = await r.fetch()
-    await r.fulfill({ json: { ...(await res.json()), source: { id: 1, url: "https://git.example.com/courses.git", ref: "main", hasCredential: false, commit: "0123456789ab", commitAuthor: "Ann", commitMessage: "More", linkedBy: "admin@example.com" } } })
+    await r.fulfill({ json: { ...(await res.json()), source: { id: 1, url: "https://git.example.com/courses.git", ref: "main", hasCredential: false, commit: "0123456789ab", commitAuthor: "Ann", commitMessage: "More", linkedBy: "admin@example.com" } satisfies Partial<Source> } })
   })
   await dana.goto(c.at)
   await expect(dana.getByText("so it is read-only here")).toBeVisible()

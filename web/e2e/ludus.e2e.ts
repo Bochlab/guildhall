@@ -1,3 +1,4 @@
+import type { Status } from "../src/api/types"
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
@@ -38,7 +39,7 @@ test("the setup step shows the fingerprint before the key is sent", async ({ pag
   // Every page says what is missing, and leads to it.
   await page.goto("/")
   await expect(page.getByRole("status").filter({ hasText: "No Range can launch." })).toBeVisible()
-  const away = { ludusVersion: "", ludusProblem: "", usage: (await (await page.request.get("/api/status")).json()).usage }
+  const away = { ludusVersion: "", ludusProblem: "", usage: (await (await page.request.get("/api/status")).json()).usage } satisfies Status
   await page.route("**/api/status", (r) => r.fulfill({ json: away }))
   await page.goto("/ranges")
   await expect(page.getByRole("status").filter({ hasText: "Ludus does not answer." })).toBeVisible()
