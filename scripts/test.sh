@@ -197,10 +197,10 @@ go_tests() {
 generated() {
   local files='internal/db/db.go internal/db/models.go internal/db/queries.sql.go web/src/api/types.ts' was
   # shellcheck disable=SC2086 # one argument per file
-  was=$(sha256sum $files)
+  was=$(cat $files | git hash-object --stdin)
   go generate ./... || return
   # shellcheck disable=SC2086
-  [ "$was" = "$(sha256sum $files)" ] || { echo "The generated files were not current. They are now: commit them." >&2; return 1; }
+  [ "$was" = "$(cat $files | git hash-object --stdin)" ] || { echo "The generated files were not current. They are now: commit them." >&2; return 1; }
 }
 
 # adl runs the ADL suites within a suite.
@@ -311,11 +311,11 @@ stack)
   [ "$#" -eq 0 ] || { echo "stack takes no arguments" >&2; exit 2; }
   # Never inherit a live connection or select a caller's database or Compose project.
   unset "${!LUDUS_@}" "${!GUILDHALL_@}" "${!OIDC_@}" "${!COMPOSE_@}" DATABASE_URL POSTGRES_PASSWORD
-  GUILDHALL_STACK=1 suite go test -count=1 -timeout 20m -v -run '^TestTheStackComesUp$' ./internal/live
+  GUILDHALL_STACK=1 suite bash -c 'go_tests "$@"' go ./internal/live -v -run '^TestTheStackComesUp$'
   ;;
 package)
   [ "$#" -eq 0 ] || { echo "package takes no arguments" >&2; exit 2; }
-  GUILDHALL_RELEASE=1 suite go test -count=1 -timeout 25m -v -run '^(TestTheReleaseFilesAreWhole|TestTheImageHoldsTheProgramOfTheArchives|TestAnUpdateKeepsWhatIsThere)$' ./deploy
+  GUILDHALL_RELEASE=1 suite bash -c 'go_tests "$@"' go ./deploy -timeout 25m -v -run '^(TestTheReleaseFilesAreWhole|TestTheImageHoldsTheProgramOfTheArchives|TestAnUpdateKeepsWhatIsThere)$'
   ;;
 site)
   web_deps

@@ -925,6 +925,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b, _ := io.ReadAll(f)
+		if lacks := lacking(b); lacks != "" {
+			reply(w, http.StatusBadRequest, map[string]string{"error": "Configuration error: " + lacks})
+			return
+		}
 		rng.Config = string(b)
 		reply(w, 200, map[string]string{"result": "Your range config has been successfully updated."})
 	case "POST /api/v2/range/deploy":
@@ -1392,6 +1396,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	}
+}
+
+// lacking names a setting that Ludus needs of each VM and config does not have. Its schema refuses much more.
+func lacking(config []byte) string {
+	var c struct{ Ludus []map[string]any }
+	if err := yaml.Unmarshal(config, &c); err != nil {
+		return err.Error()
+	}
+	for _, vm := range c.Ludus {
+		for _, k := range []string{"vm_name", "hostname", "template", "vlan", "ip_last_octet", "ram_gb", "cpus"} {
+			if vm[k] == nil {
+				return fmt.Sprintf("%v: %s is required", vm["vm_name"], k)
+			}
+		}
+	}
+	return ""
 }
 
 // untarTemplates reads a gzipped source's templates/<name>/ files, by template and path inside it.
