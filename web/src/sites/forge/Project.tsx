@@ -533,7 +533,7 @@ function Reviewing({ d, at, open: r, me, go, w, edit, remarks, read, setRead }: 
           </dl>
           {r.code.length > 0 && <><p className="mb-1.5 text-small">New code that runs on the Ludus host, so an Admin approves it:</p><CodeList r={r} /></>}
           {r.state !== "testing" && d.files.some((f) => f.path.endsWith("/cmi5.zip")) && <Note tone="warn" className="mb-3">{PUBLISHER_FEEDBACK}</Note>}
-          {!!read && read !== r.id && r.submittedBy !== me.email && (
+          {!!read && read !== r.id && !r.whyNot && (
             <Note tone="warn" role="alert" className="mb-3">
               <p>This is another release than the one you were reading, which it replaced. Nothing was approved: read its changes first.</p>
               <Button variant="normal" size="sm" className="mt-1.5" onClick={() => setRead(r.id)}>I read them</Button>
@@ -546,7 +546,7 @@ function Reviewing({ d, at, open: r, me, go, w, edit, remarks, read, setRead }: 
             </Note>
           )}
           {r.state === "testing" && <Submit r={r} />}
-          {r.state === "review" && (read === r.id || r.submittedBy === me.email) && <Approve key={r.id} r={r} at={at} me={me} go={() => { remarks.clear(); go() }} unsent={remarks.list.length} />}
+          {r.state === "review" && (read === r.id || r.whyNot) && <Approve key={r.id} r={r} at={at} me={me} go={() => { remarks.clear(); go() }} unsent={remarks.list.length} />}
           {r.state === "approved" && <GoLive r={r} go={go} />}
           {commenting && <PendingRemarks remarks={remarks} d={d} r={r} />}
           {r.state !== "testing" && <SendBack key={`back-${r.id}`} d={d} r={r} mine={r.submittedBy === me.email} remarks={remarks} />}
