@@ -24,6 +24,25 @@ The Forge saves drafts in that installation's database. A container restart or i
 
 **Forge > Library** shows releases and their history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. An Exam and the Range designs it launches stay Private, so nobody can try them outside it: an Admin makes a Public design Private before the Exam is published. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
 
+## Roles of an Ansible collection
+
+A Range design uses a role of a collection in two steps. Pin the collection in `blueprints/<id>/requirements.yml`:
+
+```yaml
+collections:
+  - name: community.example
+    version: 1.4.0
+```
+
+Then name the role in full, as `namespace.collection.role`, in the VM's `roles` in the range config:
+
+```yaml
+    roles:
+      - community.example.web_server
+```
+
+Only the collection is pinned, installed and approved; its roles come with it. Check refuses a collection without a version, and a role whose collection is not in the file. As it runs on the Ludus host, an Admin approves it, before a Test run too. Collections that it needs are installed along with it, in whatever version fits that day: list them too, to fix theirs. In your own Ludus user, a copy of the collection, or a role with such a full name, blocks your launches, as Ludus could run yours instead.
+
 ## Recordings
 
 The editor adds pictures to a page. Audio, video and captions come in through **Files**, **Upload files**, and the page names them in `course.yml`:
