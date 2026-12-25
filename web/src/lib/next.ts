@@ -1,4 +1,4 @@
-import type { ProjectDetail, Release } from "@/api/types"
+import type { Me, ProjectDetail, Release } from "@/api/types"
 import { isOpen } from "./forge"
 
 // What comes next on a project, for its page alone.
@@ -7,7 +7,7 @@ export type Step = "approved" | "approve" | "others" | "nobody" | "save" | "fix"
 
 /** The one thing to do now on a project, for the person who asks: unit is the Range Unit it is about, "" for a Range design,
  * and who the others who may do it when they may not: none when it is they themselves, but in another role. */
-export function nextOf(d: Pick<ProjectDetail, "project" | "releases" | "problems" | "testUnits" | "secondPerson" | "approvers">, email: string, dirty = false): { step: Step; unit?: string; who: string[] } {
+export function nextOf(d: Pick<ProjectDetail, "project" | "releases" | "problems" | "testUnits" | "secondPerson" | "approvers">, { email, isAdmin }: Pick<Me, "email" | "isAdmin">, dirty = false): { step: Step; unit?: string; who: string[] } {
   const p = d.project
   const open = d.releases.find(isOpen)
   const waitFor = (step: Step, who: string[]) => ({ step: who.length ? step : "nobody" as const, who: who.filter((x) => x !== email) })
@@ -32,14 +32,15 @@ export function nextOf(d: Pick<ProjectDetail, "project" | "releases" | "problems
   }
   if (!r && d.testUnits) return { step: "test", who: [] }
   if (r?.whyNot) return waitFor("send", r.approvers)
-  if (needsNobody(d, email)) return { step: "publish", who: [] }
+  if (needsNobody(d, { email, isAdmin })) return { step: "publish", who: [] }
   // Whoever sends a release to review has a hand in it. So who could approve it leaves that to the one who made it.
   if (r && r.submittedBy !== email) return { step: "theirs", who: [r.submittedBy] }
-  return waitFor("send", (r ?? d).approvers)
+  // An Admin who works as an Author publishes what comes with Guildhall in their own role alone.
+  return waitFor("send", (r ?? d).approvers.filter((x) => x !== email))
 }
 
 /** Whether a person publishes what they make: with the second person on nobody does, but an Admin what comes with Guildhall. */
-export const needsNobody = (d: Pick<ProjectDetail, "secondPerson" | "approvers">, email: string) => !d.secondPerson || d.approvers.includes(email)
+export const needsNobody = (d: Pick<ProjectDetail, "secondPerson" | "approvers">, me: Pick<Me, "email" | "isAdmin">) => !d.secondPerson || me.isAdmin && d.approvers.includes(me.email)
 
 /** What a release still has to show on a real Range: Range Units by key, or "" for a Range design. */
 export const leftOf = (r: Pick<Release, "kind" | "tests" | "untested">) =>

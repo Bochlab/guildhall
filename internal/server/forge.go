@@ -297,13 +297,13 @@ func (s *Server) publishReadyMade(w http.ResponseWriter, r *http.Request, p iden
 		for _, d := range done {
 			s.auditInstall(r, p, d)
 		}
-		if step == "save" {
+		switch step {
+		case "save":
 			s.audit(r, "forge.save", p.Email, "project", rel.ProjectID, "revision", rel.Revision)
-			return
-		}
-		s.auditRelease(r, p, step, rel)
-		if step == "approve" && rel.CourseID.Valid && rel.State == "published" {
+		case "public":
 			s.audit(r, "catalog.course_visibility", p.Email, "slug", slug, "public", true)
+		default:
+			s.auditRelease(r, p, step, rel)
 		}
 	})
 	if s.forgeErr(w, r, p, err) {
@@ -549,7 +549,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	now, nerr := s.cat.Release(r.Context(), p, id)
 	if err == nil || step == "approve" && rel.ID != 0 { // approved also when it cannot go live yet
 		s.auditRelease(r, p, step, rel)
-		if step == "approve" && req.Public != nil && rel.CourseID.Valid && rel.State == "published" {
+		if err == nil && step == "approve" && req.Public != nil && rel.CourseID.Valid && rel.State == "published" {
 			s.audit(r, "catalog.course_visibility", p.Email, "slug", now.Slug, "public", *req.Public)
 		}
 	}

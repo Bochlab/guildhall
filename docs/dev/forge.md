@@ -39,7 +39,7 @@ The program holds the Courses and Range designs of `starter/` (`ready.go`). An A
 - **What counts as ready-made is decided by content**, each time: every file of the revision and, for a Course, the digest of each live design it launches (`shipped`). No mark is kept that a changed copy could carry along. An edited copy goes the ordinary path. Where the second-person rule is on, an approval by a maker that waits for Ludus stops counting if an update of Guildhall changed that content meanwhile.
 - **It never goes on top of anything.** A project of that name with other files, one from a repository, another live version or a retired one stays as it is, and the page says why. Nothing is published without the button, so an update of Guildhall changes no content.
 - A design that fails keeps back only the Courses that launch it. The Courses become Public, which the page says before.
-- **Whom a Course is for** is an Admin's to say, here and at any first release: publishing by an Author leaves it Private. It counts from the moment the release goes live.
+- **Whom a Course is for** is an Admin's to say, here and at any first release: publishing by an Author leaves it Private. It counts where that press takes the release live. One that waits for Ludus and goes live by itself later leaves the Course as it was, and an Admin opens it in the Library.
 - `ready_test.go` proves each of these.
 
 ### Every approval

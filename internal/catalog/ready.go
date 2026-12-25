@@ -462,6 +462,9 @@ func (c *Catalog) publishShipped(ctx context.Context, p db.Person, x *readyMade,
 	if r.ID != 0 { // approved also when it cannot go live yet
 		did("approve", x.Slug, r, done)
 	}
+	if err == nil && x.Kind == KindCourse { // live by this press, so Public by it
+		did("public", x.Slug, r, nil)
+	}
 	return err
 }
 

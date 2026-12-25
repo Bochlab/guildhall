@@ -5,8 +5,8 @@ describe("nextOf", () => {
   type D = Parameters<typeof nextOf>[0]
   const sam = "sam@example.com", kim = "kim@example.com"
   const release = (x: object) => ({ kind: "course", state: "testing", revision: 2, code: [], codeBy: "", tests: [], untested: "", whyNot: "", approvers: [], submittedBy: sam, ...x }) as unknown as D["releases"][0]
-  const next = (x: Partial<D>, project: object = {}, dirty = false) => {
-    const { step, unit, who } = nextOf({ releases: [], problems: [], testUnits: 1, secondPerson: false, approvers: [sam], project: { state: "", revision: 2, releaseRevision: 0, ...project } as D["project"], ...x }, sam, dirty)
+  const next = (x: Partial<D>, project: object = {}, dirty = false, isAdmin = true) => {
+    const { step, unit, who } = nextOf({ releases: [], problems: [], testUnits: 1, secondPerson: false, approvers: [sam], project: { state: "", revision: 2, releaseRevision: 0, ...project } as D["project"], ...x }, { email: sam, isAdmin }, dirty)
     return [step, ...(unit ? [unit] : []), ...who].join(" ")
   }
   const missing = "These Range Units have no passed test run: web"
@@ -39,6 +39,8 @@ describe("nextOf", () => {
     expect(next(team)).toBe("send " + kim)
     expect(next({ ...team, approvers: [] })).toBe("nobody")
     expect(next({ ...team, approvers: [sam] })).toBe("publish") // ready-made content, by an Admin
+    expect(next({ ...team, approvers: [sam] }, {}, false, false)).toBe("nobody") // who works as an Author switches back
+    expect(next({ ...team, approvers: [sam, kim] }, {}, false, false)).toBe("send " + kim)
     expect(next({ ...team, releases: [release({ state: "review", whyNot: "you made it", approvers: [kim] })] })).toBe("others " + kim)
     expect(next({ ...team, releases: [release({ state: "review", whyNot: "you made it" })] })).toBe("nobody")
     expect(next({ ...team, releases: [release({ state: "review", submittedBy: kim })] })).toBe("approve")

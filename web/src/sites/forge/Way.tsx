@@ -103,7 +103,7 @@ export const answerId = (t: TestRun, key: string) => `answer-${t.id}-${key}`
  * show opens another; fix goes to the first problem. */
 export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDetail; me: Me; at: string; w: Work; remarks: Remarks; view: string; show: (tab?: string) => void; fix: () => void }) {
   const p = d.project
-  const { step: now, unit, who } = nextOf(d, me.email, w.dirty)
+  const { step: now, unit, who } = nextOf(d, me, w.dirty)
   const open = d.releases.find(isOpen)
   const r = open?.revision === p.revision ? open : undefined
   const [asking, setAsking] = useState<{ what: "publish" | "let"; r: Release } | "send" | "back" | null>(null)
@@ -139,7 +139,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
   const size = d.testRamGB ? ` It takes ${d.testRamGB} GB of RAM.` : ""
   const again = r?.tests.some((t) => t.unit === unit && t.state === "failed")
   const back = d.releases[0]?.state === "returned" ? d.releases[0] : undefined
-  const alone = needsNobody(d, me.email) && !r?.whyNot
+  const alone = needsNobody(d, me) && !r?.whyNot
   const others = (r ?? d).approvers.filter((x) => x !== me.email)
   // Whoever sends it has a hand in it, so who could approve another's release does not send it.
   const mine = !r || r.submittedBy === me.email || !!r.whyNot
@@ -158,7 +158,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
     solve: [`Next: do the exercise${d.testUnits > 1 ? ` of ${unit}` : ""} on your test Range, then have it graded.`, <Button disabled={grade.isPending} onClick={solved}><Check aria-hidden /> {grade.isPending ? "Grading..." : "Grade my solution"}</Button>],
     publish: [r && !r.untested && d.testUnits ? "It is tested and ready." : "It is ready.", <Button disabled={busy} onClick={() => publish.mutate(undefined)}><Send aria-hidden /> {publish.isPending ? "One moment..." : "Publish"}</Button>],
     send: [`Next: ${by} approves it.`, <Button disabled={busy} onClick={() => setAsking("send")}><Send aria-hidden /> Send to review</Button>],
-    theirs: [`Next: ${by} sends it to review. Then you can approve it.`],
+    theirs: [`Next: ${by} sends it to review. Then you can approve it.`, undefined, others.length > 0 && <Button variant="plain" disabled={busy} onClick={() => setAsking("send")}>Send it for someone else to approve</Button>],
     approve: ["Next: read what changed, then publish it or send it back.", view !== "review" && <Button onClick={() => show("review")}>Read the changes</Button>, takeBack],
     others: [`Next: ${by} approves it. ${open?.makers.includes(me.email) ? "You made it, so you cannot." : `You cannot: ${open?.whyNot}.`}`, undefined, takeBack],
     nobody: [me.isAdmin ? "Someone else has to approve it, and nobody else here can." : "Someone else has to approve it, and nobody here can. Ask an Admin to invite someone, or to let people publish on their own.",
