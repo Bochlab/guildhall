@@ -48,11 +48,23 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 
 ### When it is connected
 
-- To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and make something with you.
+- To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and guide, and make something with you.
 - The agent writes text files. Add pictures, recordings and packages in the Forge.
 - It asks you before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
+
+## Skills for an agent that works in a folder
+
+Over MCP an agent reads how to make a good Course or Range design with the tool `read_guide`, so it needs nothing more. An agent that writes the files in a folder of its own, such as your content's Git repository, can have the same text as skills. Run this there:
+
+```bash
+printf 'Authorization: Bearer %s\n' "$(cat ~/.config/guildhall/key)" |
+  curl -fsS -H @- '<GUILDHALL_URL>/api/forge/skills' -o guildhall-skills.zip
+unzip guildhall-skills.zip -d .agents/skills    # .claude/skills for Claude Code
+```
+
+Get them again after an update of Guildhall. There is one for Courses, one for Range designs and one for banners.
 
 ## Check a folder from CI
 

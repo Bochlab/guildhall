@@ -314,15 +314,19 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 	if err := yaml.Unmarshal(manifest, &m); err != nil {
 		return b, inFile("blueprint.yml", "", err)
 	}
-	if m.ID == "" || m.Name == "" || m.Version == "" || m.Config == "" {
-		return b, inFile("blueprint.yml", "", errors.New("blueprint.yml needs id, name, version, and config"))
+	for _, x := range [][3]string{{"id", m.ID, "the folder's name"}, {"name", m.Name, "what people see"}, {"version", m.Version, "such as 0.1.0"}, {"config", m.Config, "the range config's file, such as range-config.yml"}} {
+		if x[1] == "" {
+			return b, inFile("blueprint.yml", x[0], fmt.Errorf("blueprint.yml needs %s, %s", x[0], x[2]))
+		}
 	}
 	cfg := path.Join(dir, m.Config)
 	if !strings.HasPrefix(cfg, dir+"/") {
 		return b, fmt.Errorf("blueprint.yml: config %q is outside the Range design's folder", m.Config)
 	}
 	config, err := fs.ReadFile(fsys, cfg)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
+		return b, inFile("blueprint.yml", "config", fmt.Errorf("blueprint.yml: config names %s, which is missing: write that file beside blueprint.yml", m.Config))
+	} else if err != nil {
 		return b, err
 	}
 	reqs, err := optional(fsys, path.Join(dir, "requirements.yml"))
@@ -373,14 +377,14 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 	galaxy := map[string]string{}
 	for _, role := range r.Roles {
 		if role.Version == "" {
-			return b, inFile("requirements.yml", "roles", fmt.Errorf("requirements.yml: the role %q needs a pinned version", role.Name))
+			return b, inFile("requirements.yml", "roles", fmt.Errorf("requirements.yml: the role %q needs a pinned version, such as version: 1.2.3", role.Name))
 		}
 		galaxy[role.Name] = role.Version
 	}
 	collections := map[string]bool{}
 	for _, c := range r.Collections {
 		if c.Version == "" {
-			return b, inFile("requirements.yml", "collections", fmt.Errorf("requirements.yml: the collection %q needs a pinned version", c.Name))
+			return b, inFile("requirements.yml", "collections", fmt.Errorf("requirements.yml: the collection %q needs a pinned version, such as version: 1.2.3", c.Name))
 		}
 		collections[c.Name] = true
 	}
@@ -404,7 +408,7 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 				need(add(dep{Kind: "role", Name: name, Version: v, Origin: "galaxy"}))
 			case inCollection(name): // it comes with the collection, which the Range design needs anyway
 			default:
-				return fmt.Errorf("VM %s uses the role %q, which is neither in ansible/roles nor in requirements.yml", vm, name)
+				return fmt.Errorf("VM %s uses the role %q, which is neither in ansible/roles nor in requirements.yml: put its folder in ansible/roles, copied unchanged if it is approved here, or pin its version in requirements.yml if it comes from Ansible Galaxy", vm, name)
 			}
 		}
 		return nil
@@ -429,10 +433,10 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 
 	if w := b.Workstation; w != nil {
 		if !slices.Contains(vmNames, w.VM) {
-			return b, inFile("guildhall.yml", "workstation/vm", fmt.Errorf("guildhall.yml: the Workstation VM %q is not in %s", w.VM, m.Config))
+			return b, inFile("guildhall.yml", "workstation/vm", fmt.Errorf("guildhall.yml: the Workstation VM %q is not in %s, whose VMs are %s", w.VM, m.Config, strings.Join(vmNames, ", ")))
 		}
 		if !slices.Contains(w.Allowed, w.Default) {
-			return b, inFile("guildhall.yml", "workstation/default", fmt.Errorf("guildhall.yml: the default Workstation %q is not in allowed", w.Default))
+			return b, inFile("guildhall.yml", "workstation/default", fmt.Errorf("guildhall.yml: the default Workstation %q is not in allowed: add it there, or make one of those the default", w.Default))
 		}
 		for _, t := range w.Allowed {
 			need(add(dep{Kind: "template", Name: t, Origin: "ludus"}))

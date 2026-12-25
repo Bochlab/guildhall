@@ -167,6 +167,26 @@ How to write content for this installation, as Markdown: the rules, and the temp
 hall /api/forge/instructions -o instructions.md
 ```
 
+### Get the skills
+
+`GET /api/forge/skills`
+
+How to make a good Course, a good Range design and a banner, as a ZIP with a folder for each. An agent that finds skills in a folder of its own takes them from there: see [AI agents](ai-agents.md#skills-for-an-agent-that-works-in-a-folder).
+
+```bash
+hall /api/forge/skills -o guildhall-skills.zip
+```
+
+### Read a skill
+
+`GET /api/forge/skills/{name}`
+
+The text of one: `guildhall-course-authoring`, `guildhall-range-design` or `guildhall-art`.
+
+```bash
+hall /api/forge/skills/guildhall-range-design
+```
+
 ### Create a project
 
 `POST /api/forge/projects`
@@ -539,6 +559,7 @@ hall /mcp -H 'Content-Type: application/json' -d '{
 | Tool | Arguments | What it does |
 |---|---|---|
 | `read_instructions` | optional: `from` | how to write content here. An agent reads it first |
+| `read_guide` | `about`: course or range-design; optional: `from` | how to make a good one: the same text as the skill |
 | `list_projects` | optional: `search` | the Courses and Range designs, with their ids |
 | `read_project` | `project` | its files, what Check finds, and its releases |
 | `read_file` | `project`, `path`; optional: `revision`, `from` | a text file of a project |

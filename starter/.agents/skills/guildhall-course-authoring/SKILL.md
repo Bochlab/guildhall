@@ -1,36 +1,33 @@
 ---
 name: guildhall-course-authoring
-description: Write, check, and hand off a Guildhall Course in this repository. Use when asked to write or change a Course, a lesson, a quiz, a knowledge check, or a Range Unit here.
+description: Write, check, and hand off a Guildhall Course. Use when asked to write or change a Course, a lesson, a quiz, a knowledge check, a CTF, or a Range Unit with its Checks, hints, and debrief.
 ---
 
 # Writing a Guildhall Course
 
-A Course is a folder under `courses/<id>/`: a `course.yml` and the Markdown and media it names. The rules every `course.yml` must follow, and the Range designs published on your Guildhall, are in its instructions: `GET /api/forge/instructions` with your API key, or **Authoring instructions** on the Forge page for a person. Read them first.
+A Course is a folder `courses/<id>/`: a `course.yml` and the Markdown and media it names. The rules every `course.yml` must follow, and the Range designs published on your Guildhall, are in its instructions: read those first, with the tool `read_instructions`, or at `GET /api/forge/instructions` with your API key. This is how to make a good one.
 
-## The loop: from a topic to a release
+## 1. Plan it backwards
 
-### 1. Write
+1. Write what the learner can do at the end, as something you can watch them do: "finds a hidden file on a server", not "understands hidden files". One to four of these make a small Course. They are its `objectives`.
+2. For each, choose what proves it: a Check on a Range for what is done on a machine, a question for a decision.
+3. Then write only the lessons that lead there. Leave out what no proof needs.
 
-Start from `courses/file-permissions/` at the root of this content repository: copy it to `courses/<id>/` (the folder name is the Course's id: lowercase letters, digits and `-`), then change the title, units and pages to the topic. If that example is absent, use the Course layout in the instructions above. Keep each unit's `key` once people may have taken it.
+A small Course is often: a page, a knowledge check, a Range Unit, a quiz. Say how long each takes (`minutes`). Use a Range design that the instructions list as published. If none fits, make that first, with the guide on Range designs. To start from a finished example, read `courses/file-permissions` or `courses/linux-first-steps`, which come with Guildhall.
 
-- A Range Unit launches one Range design. Use only one the instructions list as published, and name its VMs as that line names them.
-- Put no answer, flag, or Check detail in a page, a transcript, or a question's prompt: learners read those.
-
-#### Write so people learn
+## 2. Write so people learn
 
 These come from the research on teaching technical skills.
 
 - Open each page with one decision the reader will have to make, then show a worked example that leads to it. Ask about it in a knowledge check, using different facts.
-- Give every practice choice a `feedback` line. A wrong choice says why it is wrong and what to look at next, for example "No: r lets them read it. Which letter is for running?" Later in the Course, come back to the idea with new facts.
+- Explain a word the first time it is used. Teach everything a Check asks for before it asks.
+- Write a Range Unit as a work request. State the goal, the limits and what success looks like, and how to get in: the page shows the login of the Workstation only.
+- Put no answer, flag, or Check detail in a page, a transcript, or a question's prompt: learners read those.
 - Draw a network, an attack path or a chain of steps as a `diagram` block, with a first line `alt:` that says its point. Use an image only for what the reader sees on a screen.
 - Bring `flashcards` for what people must know by heart, such as commands, ports and terms, and a `sheet: true` page for what they look up while they work.
-- Ask for a typed answer (`kind: fill_in`) when recalling it is the skill, such as the name of a command, and for an order (`kind: ordering`) when the sequence is. List every spelling and every order that is right. Capital letters and extra spaces never count in a typed answer.
-- Write a Range Unit as a work request. State the goal, the limits and what success looks like. Give each Check `hints`, in order: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, at no cost in points, and staff see how many they opened.
-- Leave the debrief out of `instructions` and write it as the Range Unit's `debrief`: why it worked, what a defender would have seen, and something to try while the Range is still there. A learner reads it once they passed the unit. In an ordinary Course a graded Submit also asks what they expected, which evidence changed their view and what they will check first next time, as long as there is no debrief to read. Guildhall collects no answers. An Exam shows neither hints nor a debrief.
 - For a video, the narration names every change on screen that matters. Supply captions, and describe anything visual the narration leaves out. Give audio a transcript.
-- In Preview, work through the Course with only the keyboard and at phone width.
 
-#### Format the lesson and reference page
+### Format the pages
 
 Use a short heading for each decision. The player supplies the activity title. Put file names, flags and short commands in backticks. Put a diagram on its own line, for example `![Owner and group fields in a listing](images/fields.png)`. Use a local PNG, JPEG, GIF or WebP, then explain the takeaway beside it.
 
@@ -66,26 +63,49 @@ Give an optional reference page (`move_on: NotApplicable`) a short glossary, a l
 - [ ] Check the working directory.
 ```
 
-Preview at phone width. Tab to wide tables and code, scroll them with the arrow keys, open diagrams at full size and paste copied commands into a text editor to verify them.
+## 3. Choose the question
 
-#### Later independent practice for the File permissions example
+| To find out whether they | Ask with | Take care that |
+| --- | --- | --- |
+| choose well between things that look alike | a choice | each wrong choice is a mistake people really make |
+| recall it with nothing to look at | `kind: fill_in`, a short typed answer | every right spelling is listed. Capital letters and extra spaces never count, so ask for the flags of a command with a choice or a Check |
+| know what comes first | `kind: ordering` | every right order is listed, and no step says "first" |
+| can do it | a Check on a Range | see below |
 
-Keep this exercise with the Instructor, outside the Course package. During guided work, use the example's `chmod 640 notes.txt` to show how the group bits tell you whether a teammate can edit the file.
+- Give every practice choice a `feedback` line. A wrong choice says why it is wrong and what to look at next, for example "No: r lets them read it. Which letter is for running?" Later in the Course, come back to the idea with new facts.
+- A **knowledge check** is practice and counts for nothing. A **quiz** is scored: ask about new facts, never the same question again.
+- No "all of the above", no trick, no question whose longest choice is the right one.
 
-Later, put the worked example away. Give the learner only this new case and allow time for an unaided decision before offering help.
+## 4. Make Checks that prove something
 
-> The file listing reads `-rw-rw---- 1 pat reviewers 86 Mar 12 11:15 outline.txt`. Lee belongs to `reviewers` and Jo does not. Based on these permissions, can Lee edit the file contents? Can Jo? Point to the evidence for each decision.
+A Check is good when it fails for everybody who has not done the work, and passes for everybody who has, whichever way they did it.
 
-Count success when the learner makes both decisions correctly and points to the group and other write bits. In the pilot, have the Instructor record each learner's unaided success (yes/no), time from seeing the case to giving both decisions, and number of requests for help. Keep separate rows for guided work and later independent practice. Mark any answer reached with a hint as assisted. A two-person class tests feasibility only.
+- **Test the result, not the way.** "The file belongs to sam" passes for `chown` and for a file manager. A pattern for one exact command fails half of those who did it right. Look for a command only when using it is the skill.
+- **Never ask for what is known without the Range**: a default port, a path every Debian has, a flag that is the same in every Range.
 
-### 2. Check
+| What they did | Kind | Example |
+| --- | --- | --- |
+| Found or reached something | `seeded_flag`, a new secret for each Range | the secret in `notes.txt` somewhere under `/srv` |
+| Changed the machine | `state`, a command that exits 0 when it is right | `test "$(stat -c %a /srv/report.txt)" = 640` |
+| Ran a tool or signed in | `events`, a line in the log | a process start with `nmap` in it |
+| Worked out a value | `flag`, a typed answer | the port a service listens on, as your design set it |
+| Did not do what is forbidden | any of these with `expect: no_match` | nobody signed in as root |
 
-With `GUILDHALL_URL` and `GUILDHALL_API_KEY` set, `guildhall check .` saves every project of this folder as a draft and prints what is wrong with each. Fix it and run it again until it exits 0. Exit code 4 names a Range design that a person must publish first: tell them. Never print the key or write it to a file here.
+- One Check for each thing learned, two to four in a unit. Points say what matters more, and `required: true` marks what nobody may miss.
+- The `description` tells the learner what is looked at, not how it is done.
+- Someone with admin rights on a VM can change its logs and state. There, let a `seeded_flag` be the proof and an `events` Check support it.
 
-### 3. Prove the Checks
+## 5. Hints and the debrief
 
-Make a release and a test run of each Range Unit, as the instructions say under "Check and test". Ask the person you work for before you start one: it deploys a real Range. On the untouched Range every Check must fail; after you solve it as a learner would, every Check must pass. A Check that passes on the untouched Range proves nothing: change it. Only one with `expect: no_match`, for what must not happen, may pass there.
+- **Hints**: two or three for each Check, from the general to the exact. The first says what to look at, the next narrows it down, the last may name the command. They must help somebody who is stuck, so do not repeat the task in other words. A learner opens them one at a time after a Submit that did not pass the Check, at no cost in points, and staff see how many they opened.
+- **The debrief** (`debrief` of the Range Unit) is read after the pass, while the Range is still there: why it worked, how to fix or prevent it, what a defender would have seen and in which log, and one thing to try now. Keep it out of `instructions`. In an ordinary Course without one, a graded Submit asks what they expected, which evidence changed their view and what they will check first next time. Guildhall collects no answers.
+- An Exam shows neither hints nor a debrief.
 
-### 4. Hand off
+## 6. Check it, prove it, hand it off
 
-Tell the person you work for the Course's title, what each activity teaches, the release's number, and what each test run showed. They play it with **Preview**, send it to review, and someone else approves it. If they ask for a change, go back to step 1.
+The instructions say how to save, check and test: with Guildhall's tools, or with `guildhall check` for a folder of files. Never print the key or write it to a file here. Keep each unit's and Check's `key` once people may have taken it.
+
+1. **Check** finds nothing wrong. It names the first thing wrong in each part, so correct it and check again. When it names a Range design that must be published first, a person does that: tell them.
+2. **Prove each Range Unit** with a test run. Ask the person you work for before you start one: it deploys a real Range. On the untouched Range every Check must fail; after you solve it as a learner would, only with what the page says, every Check must pass. A Check that passes on the untouched Range proves nothing: change it. Only one with `expect: no_match` may pass there.
+3. **Read it once as a beginner**: is every word explained, every login given, every step possible with what came before? Ask the person to work through it in **Preview**, with only the keyboard and at phone width too.
+4. **Tell the person** the Course's title, what each unit teaches, the release's number, and what each test run showed. They send it to review, and someone else approves it. If they ask for a change, go back to step 1.

@@ -80,6 +80,10 @@ type (
 	from struct {
 		From int `json:"from,omitempty" about:"where to go on in a long text, as the answer before said"`
 	}
+	guide struct {
+		About string `json:"about" enum:"course,range-design" about:"what you are going to make or change"`
+		From  int    `json:"from,omitempty" about:"where to go on in a long text, as the answer before said"`
+	}
 	search struct {
 		Search string `json:"search,omitempty" about:"only projects with this in their name or title"`
 	}
@@ -137,6 +141,15 @@ var tools = []tool{
 			text, _, _ := strings.Cut(string(b), catalog.CheckAndTest)
 			return piece(text+steps, in.From), err
 		}),
+	newTool("read_guide", "Read how to make a good one", reads, "How to make a good Course or a good Range design: how to plan it, which Checks prove something, how to lay out networks and machines, and what they cost. Read it before you write one.",
+		func(ask Ask, in guide) (string, error) {
+			if guides[in.About] == "" {
+				return "", fmt.Errorf("there is no guide about %q: it is course or range-design", in.About)
+			}
+			b, err := get(ask, "/api/forge/skills/"+guides[in.About])
+			_, text, _ := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n") // what stands before it is for an agent that keeps the file
+			return piece(strings.TrimSpace(text), in.From), err
+		}),
 	newTool("list_projects", "List the projects", reads, "The Courses and Range designs people here work on, with their ids. Names and titles are what people wrote.", listProjects),
 	newTool("read_project", "Read a project", reads, "One project: its newest revision, its files, what Check finds wrong, and its releases.",
 		func(ask Ask, in project) (string, error) { return readProject(ask, in.Project) }),
@@ -183,10 +196,13 @@ var tools = []tool{
 		}),
 }
 
+// guides are the skills an agent reads here, by what it is going to make. The one on art needs a tool that draws.
+var guides = map[string]string{"course": "guildhall-course-authoring", "range-design": "guildhall-range-design"}
+
 // steps stands where the instructions tell an agent without these tools what to do.
 const steps = `## What to do with these tools
 
-1. **Find or begin.** list_projects, then read_project and read_file for one that is there; create_project for a new one. Ask the person if you are not sure which one they mean.
+1. **Find or begin.** list_projects, then read_project and read_file for one that is there; create_project for a new one. Ask the person if you are not sure which one they mean. Before you write, read_guide on what you are making: a Course, a Range design, or one after the other.
 2. **Save and check.** save_files writes all the files you changed at once, on top of the revision you read, and answers with what Check finds. Correct it and save again until Check finds nothing. When a Range design must be published first, tell the person. Pictures, sound and packages are not text: ask the person to add them in the Forge.
 3. **Test run.** Ask the person first: it deploys a real Range. make_release fixes the newest revision, and start_test_run launches one Range Unit of it, or the Range design. read_release follows it. Guildhall grades the untouched Range by itself: every Check must fail there, but for one with "expect: no_match". Then the solution is done on the Range as a learner would, by the person or by you if they gave you a way in, and send_test_answers has it graded: every Check must pass. You are not shown the secret of a seeded_flag: whoever solves it reads it there, and that proves a learner can. ` + catalog.DeployTime + ` If you cannot wait that long, tell the person, and ask them to come back to you. A change needs a new release and a new test run. End with destroy_test_range. The page calls a Range by its number, so use that with the person, and the id only for the tools.
 4. **Hand off.** Tell the person which release is ready, by its number and revision (a release that a newer one replaced before it was published gives its number to that one), and what its test runs showed. They send it to review, and a person approves and publishes it. No tool does that, and none lets new code onto the Ludus server.

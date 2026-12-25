@@ -1,6 +1,6 @@
 # Write, test and publish content
 
-How an Author makes a Range design or a Course in the Forge. This page is the summary. The full recipe, with the templates, roles and networks of your own server, is the text the Forge gives an [AI agent](ai-agents.md), at `<GUILDHALL_URL>/api/forge/instructions`.
+How an Author makes a Range design or a Course in the Forge. This page is the summary. The full recipe, with the templates, roles and networks of your own server, is the text the Forge gives an [AI agent](ai-agents.md), at `<GUILDHALL_URL>/api/forge/instructions`. How to make a good one is in its [skills](ai-agents.md#skills-for-an-agent-that-works-in-a-folder), which read well for people too.
 
 ## The files
 
@@ -200,3 +200,13 @@ Give an optional reference page (`move_on: NotApplicable`) a short glossary, a l
 ```
 
 Preview the draft at phone width. Tab to wide tables and code, scroll them with the arrow keys, open diagrams at full size and paste copied commands into a text editor to verify them.
+
+## Practice again later, without help
+
+People keep what they use again some days later with nothing to look at. An example for the ready-made Course **File permissions**: keep the exercise with the Instructor, outside the Course. During guided work, use the example's `chmod 640 notes.txt` to show how the group bits tell you whether a teammate can edit the file.
+
+Later, put the worked example away. Give the learner only this new case and allow time for an unaided decision before offering help.
+
+> The file listing reads `-rw-rw---- 1 pat reviewers 86 Mar 12 11:15 outline.txt`. Lee belongs to `reviewers` and Jo does not. Based on these permissions, can Lee edit the file contents? Can Jo? Point to the evidence for each decision.
+
+Count success when the learner makes both decisions correctly and points to the group and other write bits. In the pilot, have the Instructor record each learner's unaided success (yes/no), time from seeing the case to giving both decisions, and number of requests for help. Keep separate rows for guided work and later independent practice. Mark any answer reached with a hint as assisted. A two-person class tests feasibility only.

@@ -1,9 +1,11 @@
 package server_test
 
 import (
+	"archive/zip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -274,17 +276,40 @@ func TestTheInstructionsNameTheLayoutTheRulesAndWhatIsApproved(t *testing.T) {
 	}
 }
 
-// The authoring skill comes with the starter content, and tells an agent the same steps as the instructions.
-func TestTheStarterContentBringsTheAuthoringSkill(t *testing.T) {
+// The skills come with Guildhall, one by one and as a ZIP to unpack, and hold what the starter content has of them.
+func TestAnAuthorGetsTheSkills(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile(filepath.Join("..", "..", "starter", ".agents", "skills", "guildhall-course-authoring", "SKILL.md"))
-	if err != nil {
-		t.Fatal(err)
+	a := newApp(t)
+	admin := a.adminCookie()
+	status, body, head := a.raw("GET", "/api/forge/skills", admin)
+	z, err := zip.NewReader(strings.NewReader(body), int64(len(body)))
+	if status != 200 || err != nil || head.Get("Content-Type") != "application/zip" {
+		t.Fatalf("the skills: %d %v %v", status, err, head)
 	}
-	for _, want := range []string{"name: guildhall-course-authoring", "guildhall check", "Preview", "Never print the key", "someone else approves it"} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("the skill lacks %q", want)
+	for name, wants := range map[string][]string{
+		"guildhall-course-authoring": {"guildhall check", "Preview", "Never print the key", "someone else approves it"},
+		"guildhall-range-design":     {"inter_vlan_default", "ram_gb", "seeded_flag", "A person publishes it"},
+		"guildhall-art":              {"pixelate.py"},
+	} {
+		want, err := os.ReadFile(filepath.Join("..", "..", "starter", ".agents", "skills", name, "SKILL.md"))
+		if err != nil {
+			t.Fatal(err)
 		}
+		if _, text, _ := a.raw("GET", "/api/forge/skills/"+name, admin); text != string(want) {
+			t.Errorf("%s is not the starter content's", name)
+		}
+		packed, err := fs.ReadFile(z, name+"/SKILL.md")
+		if err != nil || string(packed) != string(want) {
+			t.Errorf("%s in the ZIP is not the starter content's: %v", name, err)
+		}
+		for _, w := range append(wants, "name: "+name+"\n") {
+			if !strings.Contains(string(want), w) {
+				t.Errorf("%s lacks %q", name, w)
+			}
+		}
+	}
+	if status, _, _ := a.raw("GET", "/api/forge/skills/none", admin); status != 404 {
+		t.Errorf("a skill that is not there: %d", status)
 	}
 }
 

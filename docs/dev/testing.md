@@ -71,6 +71,19 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v
 ```
 
+## Measure what an AI agent makes of our guidance
+
+`scripts/agent-test.mjs` asks Claude Code for a small Course with a Range design of its own, in one line, and gives it only Guildhall's MCP tools and a way to sign in to a test Range. The script plays the person: it publishes a Range design whose Test run passed, lets a new role in, and says "go on" after each deploy. It passes when Check finds nothing wrong in the Course, a Test run of the Course passed, its own Range design is published, and the agent published nothing. The person acts only on the projects that the agent began.
+
+It costs about a dollar and a quarter of an hour, and deploys real Ranges, so no suite runs it. Run it after a change to the instructions, the skills, the tools or what Check says, against a Guildhall of its own that is connected to a test Ludus, with the ready-made content published. Compare the last lines: how many saves had something wrong that the agent could help, how many messages and which tools it took.
+
+```sh
+GUILDHALL_URL=http://localhost:8080 GUILDHALL_ADMIN=admin@example.com GUILDHALL_PASSWORD_FILE=/path/to/password \
+LUDUS_SSH=root@ludus.example.internal node scripts/agent-test.mjs
+```
+
+A finished attempt is an example to copy, so delete its projects before the next. `AGENT_MODEL` names another model, and an argument another request, which must also ask for a Range design of its own. The logins of the test Ranges are in the agent's log and, for a moment, in the list of processes. One pass is one sample: an agent does not do the same thing twice.
+
 ## Check the packaged app
 
 Run `scripts/test.sh stack` from a checkout on Linux with Docker and Compose. This builds the checkout, starts the packaged app with SQLite and fake Ludus, checks both ports and the record store, and removes what it started. CI does this in the package job, before a release is tagged. No live account or fixed host ports are needed. Separate runs can overlap. Each has its own project, image, temporary data and loopback ports.

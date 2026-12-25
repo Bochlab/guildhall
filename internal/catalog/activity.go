@@ -487,7 +487,7 @@ func checkQuestions(u *api.CourseUnit) error {
 			return on(field+"answer", "%s: no answer is marked as the right one", where)
 		}
 		if !choices[q.Answer] {
-			return on(field+"answer", "%s: answer %q is not the key of one of its choices", where, q.Answer)
+			return on(field+"answer", "%s: answer %q is not the key of one of its choices, which are %s", where, q.Answer, strings.Join(keysIn(q.Choices), ", "))
 		}
 	}
 	return nil

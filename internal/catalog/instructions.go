@@ -84,7 +84,7 @@ A Range design folder holds:
 
 - ` + "`blueprint.yml`" + `: ` + "`id`" + ` (the folder name), ` + "`name`" + `, ` + "`version`" + `, ` + "`config`" + ` (the range config's file name), ` + "`description`" + `, and ` + "`tags`" + `. Write a description: it tells people what the Range is for. Raise ` + "`version`" + ` with each change.
 - The range config, usually ` + "`range-config.yml`" + `: a Ludus range config. Give every VM ` + "`vm_name`" + `, ` + "`hostname`" + `, ` + "`template`" + `, ` + "`vlan`" + ` (2 to 255), ` + "`ip_last_octet`" + ` (1 to 253), ` + "`ram_gb`" + ` (whole) and ` + "`cpus`" + `. Windows keeps 15 characters of a hostname, and ` + "`{{ range_id }}`" + ` takes 6 of them. Use only templates on this server (below) or in ` + "`templates/`" + `.
-- ` + "`banner.png`" + `, optional: the 384x128 pixel-art picture on its card. Make it with the guildhall-art skill (in the starter repository, ` + "`.agents/skills/`" + `); without one, Guildhall picks built-in art from the tags.
+- ` + "`banner.png`" + `, optional: the 384x128 pixel-art picture on its card. Make it with the guildhall-art skill (in the starter content, ` + "`.agents/skills/`" + `); without one, Guildhall picks built-in art from the tags.
 - ` + "`requirements.yml`" + `, when it needs galaxy roles or collections: each with a pinned ` + "`version`" + `. A VM names a role of a collection in full, as ` + "`namespace.collection.role`" + `.
 - ` + "`guildhall.yml`" + `: the Workstation, the VM people work from in the browser:
 
@@ -110,7 +110,7 @@ Collections:
 ` + list("collection") + `
 Range designs, with the VM names a Check may name:
 ` + list("blueprint") + `
-Anything else a Range design uses must come from its own project or, for galaxy roles and collections, be pinned in ` + "`requirements.yml`" + `. New roles, collections and templates run on the Ludus host, so an Admin approves them, before a test run too.
+A template is used by its name alone. A role is part of the project that uses it, an approved one too: copy its folder unchanged into ` + "`ansible/roles/`" + `, from a project here that has it, and nobody has to approve it again. Roles and collections of Ansible Galaxy are pinned in ` + "`requirements.yml`" + ` instead. New roles, collections and templates run on the Ludus host, so an Admin approves them, before a test run too.
 
 Range design names must be published here before a Course that launches them can be released. ` + network + `
 

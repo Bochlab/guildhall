@@ -8,6 +8,7 @@
 !starter/ansible/
 !starter/blueprints/
 !starter/courses/
+!starter/.agents/skills/
 !cmd/
 !internal/
 !scripts/notices.sh

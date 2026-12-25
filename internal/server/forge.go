@@ -1,10 +1,13 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -12,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	guildhall "github.com/Bochlab/guildhall"
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -27,6 +31,8 @@ var keyRoutes = []string{
 	"GET /api/me",
 	"GET /api/forge",
 	"GET /api/forge/instructions",
+	"GET /api/forge/skills",
+	"GET /api/forge/skills/{name}",
 	"POST /api/forge/projects",
 	"POST /api/forge/archives",
 	"GET /api/forge/projects/{id}",
@@ -208,6 +214,37 @@ func (s *Server) forgeInstructions(w http.ResponseWriter, r *http.Request, p ide
 		io.WriteString(w, text)
 	}
 }
+
+// forgeSkills are the skills as a ZIP, to unpack where an agent looks for its own.
+func (s *Server) forgeSkills(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	err := z.AddFS(skills)
+	if s.forgeErr(w, r, p, cmp.Or(err, z.Close())) {
+		attachment(w, "application/zip", "guildhall-skills.zip")
+		w.Write(buf.Bytes())
+	}
+}
+
+// forgeSkill is the text of one skill.
+func (s *Server) forgeSkill(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	b, err := fs.ReadFile(skills, r.PathValue("name")+"/SKILL.md")
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such skill")
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Write(b)
+}
+
+// skills holds a folder for each skill.
+var skills = func() fs.FS {
+	dir, err := fs.Sub(guildhall.Skills, "starter/.agents/skills")
+	if err != nil {
+		panic(err) // it is part of the program
+	}
+	return dir
+}()
 
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectCreate) {
 	out, err := s.cat.Create(r.Context(), p, req, byKey(r))
