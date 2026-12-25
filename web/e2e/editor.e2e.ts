@@ -397,6 +397,41 @@ test("a page is written as the learner sees it, and only the lines that change a
   await expect(dana.getByText("No unsaved changes.")).toBeVisible()
 })
 
+test("what is cut or copied in a page comes back whole", async () => {
+  test.setTimeout(120_000)
+  const c = await course("a-paste")
+  const before = "# A page\n\n> [!WARNING]\n> Mind *this*.\n\n~~~console\n$ id\n~~~\n\n```diagram\nalt: Two boxes\nA -> B: goes\n```\n\n* one\n\n* two\n\n| a | b |\n|:--|--:|\n| `x` | 1 |\n\n![A picture](images/a.png) of\ntwo lines\n\n<!-- a remark -->\n\nThe end.\n"
+  await put(c.id, 1, c.start, before)
+  await dana.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" })
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("ControlOrMeta+a")
+  await dana.keyboard.press("ControlOrMeta+x")
+  await expect(text).not.toContainText("The end.")
+  // Elsewhere it is Markdown.
+  expect(await dana.evaluate(() => navigator.clipboard.readText())).toContain("```diagram\nalt: Two boxes")
+  await dana.keyboard.press("ControlOrMeta+v")
+  await expect(text).toContainText("The end.")
+  await expect(dana.getByText("No unsaved changes.")).toBeVisible() // the file is as it was, to the letter
+  // A few words are only words, and what an office program copies is its text and not the picture of it.
+  const paste = (html: string, plain: string, picture = false) => text.evaluate((e, [html, plain, picture]) => {
+    const d = new DataTransfer()
+    d.setData("text/html", html as string)
+    d.setData("text/plain", plain as string)
+    if (picture) d.items.add(new File(["x"], "image.png", { type: "image/png" }))
+    e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }))
+  }, [html, plain, picture] as const)
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  await paste("<p>From the office</p>", "From the office", true)
+  await expect(text).toContainText("The end.From the office")
+  await expect(dana.getByRole("dialog")).toHaveCount(0)
+  // Blocks that a page cannot hold are not taken from what another site put there: its text is.
+  await paste(`<p data-blocks='{"content":[{"type":"raw","attrs":{"source":{"evil":1}}}]}'>, and more</p>`, ", and more")
+  await expect(text).toContainText("From the office, and more")
+})
+
 test("pictures go in together, with words for who cannot see them", async () => {
   test.setTimeout(240_000)
   const c = await course("with-pictures")

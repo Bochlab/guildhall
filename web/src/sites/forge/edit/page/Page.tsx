@@ -12,6 +12,7 @@ import { useImages } from "../upload"
 import type { Work } from "../work"
 import { blocks, From } from "./blocks"
 import { open, type Page as Read, save } from "./bridge"
+import { clipboard, pictures } from "./clipboard"
 
 // The editor of a page, which looks as the page does for a learner. It is Tiptap; what it holds is in blocks.tsx, and how
 // that becomes the lines of the file in bridge.ts.
@@ -107,10 +108,10 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
   const askLink = (e: Editor) => { if (e.isActive("link")) c(e).extendMarkRange("link").run(); setLink({ href: (e.getAttributes("link").href as string | undefined) ?? "", text: e.state.selection.empty ? "" : undefined }) }
 
   useEffect(() => {
-    const pictures = (d: DataTransfer | null) => [...(d?.files ?? [])].filter((f) => f.type.startsWith("image/"))
     const e = new Editor({
       extensions: [...blocks, slash(() => all), Extension.create({ name: "keys", addKeyboardShortcuts() { return { "Alt-ArrowUp": () => move(this.editor, -1), "Alt-ArrowDown": () => move(this.editor, 1), "Mod-k": () => { askLink(this.editor); return true } } } })],
       editorProps: {
+        ...clipboard(),
         attributes: { class: "md", role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": "page-help", style: `--hint: "${HINT}"` },
         clipboardTextParser: (t, _, __, view) => Slice.maxOpen(open(t, view.state.schema).doc.content), // pasted text is Markdown
         handlePaste: (_, ev) => { const p = pictures(ev.clipboardData); if (p.length) now.current.images.take(p); return p.length > 0 },
@@ -151,7 +152,7 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
       </div>
       {link && editor && (
         <FormWindow title="Link" line={link.href ? "Without an address the link goes away and its text stays." : "It opens in a new tab."} action="Done" onCancel={() => setLink(null)} onSubmit={(v) => {
-          const typed = v.href.trim(), href = !typed || /^([a-z][a-z0-9+.-]*:|#)/i.test(typed) ? typed : "https://" + typed
+          const typed = v.href.trim(), href = !typed || /^([a-z][a-z0-9+.-]*:(?!\d)|#)/i.test(typed) ? typed : "https://" + typed
           setLink(null)
           if (!href) c(editor).unsetLink().run()
           else if (link.text === undefined) c(editor).setLink({ href }).run()

@@ -19,8 +19,8 @@ import { KINDS } from "./bridge"
 /** Where the pictures of the page come from. */
 export const From = createContext({ files: "", path: "" })
 
-// Kept for the file alone: the page does not show it.
-const kept = (value: unknown = null) => ({ default: value, rendered: false })
+// Kept for the file alone: the page does not show it. validate names what it may be, as a pasted block says so itself (clipboard.ts).
+const kept = (value: unknown = null, validate = "string|null") => ({ default: value, rendered: false, validate })
 const picked = (on: boolean) => (on ? "ProseMirror-selectednode" : "")
 
 /** The end of a line inside a paragraph, which the page shows as a space. */
@@ -30,7 +30,7 @@ const SoftBreak = Node.create({
 })
 
 const Alert = Node.create({
-  name: "alert", group: "block", content: "block+", defining: true, addAttributes: () => ({ kind: kept("TIP") }),
+  name: "alert", group: "block", content: "block+", defining: true, addAttributes: () => ({ kind: kept("TIP", "string") }),
   parseHTML: () => [{ tag: "div[data-alert]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-alert": "" }), 0],
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes }: NodeViewProps) => {
     const kind = (node.attrs.kind as string).toUpperCase()
@@ -45,7 +45,7 @@ const Alert = Node.create({
 
 /** A block that is written as text and shown as the learner sees it. */
 const asText = (name: string, label: string, markdown: (source: string) => string) => Node.create({
-  name, group: "block", atom: true, addAttributes: () => ({ source: kept("") }), parseHTML: () => [], renderHTML: () => ["div", { "data-source": name }],
+  name, group: "block", atom: true, addAttributes: () => ({ source: kept("", "string") }), parseHTML: () => [], renderHTML: () => ["div", { "data-source": name }],
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes, selected }: NodeViewProps) => {
     const [open, setOpen] = useState(false), field = useRef<HTMLTextAreaElement>(null), from = useContext(From), source = node.attrs.source as string
     useEffect(() => { if (open) field.current?.focus() }, [open])
@@ -62,7 +62,7 @@ const asText = (name: string, label: string, markdown: (source: string) => strin
 })
 
 const Picture = Node.create({
-  name: "image", group: "inline", inline: true, atom: true, draggable: true, addAttributes: () => ({ src: kept(""), alt: kept(""), title: kept() }),
+  name: "image", group: "inline", inline: true, atom: true, draggable: true, addAttributes: () => ({ src: kept("", "string"), alt: kept("", "string"), title: kept() }),
   parseHTML: () => [], renderHTML: ({ node }) => ["img", { alt: node.attrs.alt as string }],
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes, selected }: NodeViewProps) => {
     const { files, path } = useContext(From), alt = node.attrs.alt as string
@@ -111,6 +111,7 @@ const Code = CodeBlock.extend({
 // The headings of a page are under those of the app, as on the learner's page: # is an h4 there.
 const UNDER = ["h4", "h5", "h6", "h6", "h6", "h6"]
 const Headings = Heading.extend({
+  addAttributes: () => ({ level: { default: 1, rendered: false, validate: (n: unknown) => { if (!UNDER[Number(n) - 1]) throw new RangeError("no such heading") } } }),
   parseHTML: () => [{ tag: "[data-level]", getAttrs: (e: HTMLElement) => ({ level: Number(e.dataset.level) }) }, ...[1, 2, 3, 4, 5, 6].map((level) => ({ tag: "h" + level, attrs: { level } }))],
   renderHTML: ({ node }) => [UNDER[(node.attrs.level as number) - 1], { "data-level": node.attrs.level as number }, 0],
 })
@@ -119,7 +120,7 @@ const Tables = Table.extend({
   renderHTML: () => ["div", { class: "table-scroll", role: "region", "aria-label": "Scrollable table", tabindex: "0" }, ["table", ["tbody", 0]]],
 }).configure({ resizable: false, View: null })
 
-const loose = { loose: kept(false) }, item = { spread: kept(false), gap: kept() }
+const loose = { loose: kept(false, "boolean") }, item = { spread: kept(false, "boolean"), gap: kept(null, "boolean|null") }
 /** Every block and mark that a page can hold. */
 export const blocks = [
   StarterKit.configure({

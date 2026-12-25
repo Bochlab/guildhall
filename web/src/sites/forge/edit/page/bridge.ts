@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core"
-import type { Node as Block, Schema } from "@tiptap/pm/model"
+import type { Fragment, Node as Block, Schema } from "@tiptap/pm/model"
 import type { Blockquote, ListItem, Nodes, PhrasingContent, Root, RootContent, Table } from "mdast"
 import { fromMarkdown } from "mdast-util-from-markdown"
 import { gfmFromMarkdown, gfmToMarkdown } from "mdast-util-gfm"
@@ -16,7 +16,7 @@ export const parse = (text: string): Root => fromMarkdown(text, { extensions: [g
 type Item = ListItem & { /** an empty line above it */ gap?: boolean | null }
 
 /** like: the text it was before, whose way to write lists and emphasis goes on. */
-function print(node: RootContent, like = "") {
+function spell(node: RootContent, like = "") {
   const under = node.type === "heading" ? /\n *(=+|-+) *$/.exec(like)?.[0] : undefined
   const out = toMarkdown({ type: "root", children: [node] }, {
     bullet: (/^ *([*+-]) /m.exec(like)?.[1] ?? "-") as "-", emphasis: /(^|\W)_\w/.test(like) && !/(^|[^*])\*\w/.test(like) ? "_" : "*",
@@ -136,7 +136,9 @@ function blockOut(n: Block): RootContent {
   }
   throw new Unknown(n.type.name)
 }
-const written = (n: Block, like?: string) => (n.type.name === "raw" ? n.attrs.source as string : print(blockOut(n), like))
+const written = (n: Block, like?: string) => (n.type.name === "raw" ? n.attrs.source as string : spell(blockOut(n), like))
+/** Blocks as Markdown, for the clipboard. */
+export const print = (all: Fragment) => { const out: string[] = []; all.forEach((n) => out.push(written(n))); return out.join("\n\n") }
 
 /** What a text means, without where it stands and how it is spelled. */
 const meaning = (text: string) => JSON.stringify(parse(text), (k, v: unknown) => (k === "position" || v === null ? undefined : v))
