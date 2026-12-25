@@ -345,7 +345,7 @@ function AssignmentWindow({ a, onClose }: { a?: Assignment; onClose: () => void 
   const exam = approvedCourses.some((c) => what === `course:${c.slug}` && c.style === "exam")
   return (
     <Window title={a ? `Change the Assignment of ${a.title}` : "New Assignment"} onClose={onClose}
-      line="A Class reaches whoever is in it, and whoever joins later.">
+      line={`A Class reaches whoever is in it, and whoever joins later.${a ? " What people did stays." : ""}`}>
       <form className="mt-3" onSubmit={submit}>
             <label htmlFor="asg-what" className="mb-1 block text-small font-semibold">Assign</label>
             <select id="asg-what" required value={what} onChange={(e) => setWhat(e.target.value)} disabled={!!a?.kept} aria-describedby={a?.kept ? "asg-kept" : undefined}

@@ -46,6 +46,7 @@ export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun:
       {shown.length === 0 ? (
         <EmptyState small title={`No ${noun} match this filter`} action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />
       ) : children(shown)}
+      {all.some((c) => rangeUnits(c.units).some((u) => u.blueprint?.rank)) && <p className="mt-4 text-small text-muted">Ranks run from E, the easiest, to S+, the hardest.</p>}
     </>
   )
 }

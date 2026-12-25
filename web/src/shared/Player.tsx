@@ -283,6 +283,7 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
         <li>{kind}</li>
         {!!v.questions?.length && <li>{plural(v.questions.length, "question")}</li>}
         {quiz && <li>pass at {pct(v.passMark ?? 1)}</li>}
+        {quiz && !practice && ["Completed", "CompletedOrPassed"].includes(v.moveOn) && <li>done with any score</li>}
         {!!v.minutes && <li>about {duration(v.minutes)}</li>}
         {practice && <li><Badge tone="dim">{optional ? "Optional" : "Practice"}</Badge></li>}
         {review && <li><Badge tone="warn">Review</Badge></li>}
