@@ -13,7 +13,7 @@ curl -fsSLO $base/compose.yaml && (umask 077 && curl -fsSL $base/env.example -o 
 
 `docker pull` and `curl` cannot say who made a release. To know that these files and the image come from this repository, [check their signature](../SECURITY.md#check-what-you-downloaded).
 
-**From a checkout**, until v0.1.0 is out or with a change of your own. Build the image there, and name it in `.env`:
+**From a checkout**, until the first full release is out or with a change of your own. Build the image there, and name it in `.env`:
 
 ```bash
 git clone https://github.com/Bochlab/guildhall && cd guildhall
