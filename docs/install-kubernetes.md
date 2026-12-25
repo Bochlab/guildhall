@@ -40,7 +40,7 @@ helm upgrade --install guildhall guildhall-0.1.0.tgz -n guildhall -f values.yaml
 kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
 ```
 
-Open the address, enter the token, and choose the first Admin's email and password. Enter [the Ludus URL and key](ludus.md) or skip that step for now. In the empty Forge, choose **Add starter content** and preview **File permissions** without Ludus, or [import your own content](authoring.md#the-files). If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, choose the first Admin's email and password, and say whether you work alone or as a team. Enter [the Ludus URL and key](ludus.md) or skip that step for now. The last page offers [the Courses that come with Guildhall](authoring.md#ready-made-courses): **Publish** makes those that are ready available to everyone, and **File permissions** needs no Ludus. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 - **Networks**: a Range is a `10.N.0.0/16`, and none may be one your cluster uses. `reservedNetworks` has the defaults of k3s and Talos. If your LAN is in `10.0.0.0/8`, add it. If your cluster has others, set it, and `trustedProxies` to the network the ingress controller connects from.
 - **Trusted proxies**: every pod in `trustedProxies` can name any address as a person's, and so get around the limit on failed logins. By default that is the whole pod network. If other people's pods run in the cluster, narrow it to the ingress controller: its node's part of the pod network, or the nodes' addresses when it uses the host's network.

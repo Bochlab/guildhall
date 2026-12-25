@@ -1,6 +1,6 @@
 # Run your first CTF
 
-**Sort the inbox** is a CTF for beginners that comes with Guildhall. Each person gets a Kali desktop, finds three lost files, puts copies of them in order and packs the result. It needs no lesson before it. This page takes it from the starter content to a Scoreboard.
+**Sort the inbox** is a CTF for beginners that comes with Guildhall. Each person gets a Kali desktop, finds three lost files, puts copies of them in order and packs the result. It needs no lesson before it. This page takes it from one button to a Scoreboard.
 
 ## What it needs
 
@@ -16,13 +16,12 @@ So a class of 10 needs 60 GB of the **Server Budget**. With less, launches wait 
 
 ## Publish it
 
-An Author or an Admin does this once.
+An Admin does this once.
 
-1. In an empty Forge, press **Add starter content**. In a Forge that has projects, pack the two folders in a checkout and upload the archive under **Forge > Projects**: `tar czf ctf.tar.gz -C starter blueprints/kali-desktop ansible courses/sort-the-inbox`.
-2. Open **Kali desktop** and make a release of it. It brings a role for the Ludus server, so an Admin approves it.
-3. Open **Sort the inbox** and do the same. Its Test run shows that every Check works on your server.
+1. Open **Forge > Library > Ready-made**. It needs [Ludus connected](ludus.md) and the template built. If the template is not built yet, press **Build now**, which takes about an hour.
+2. Press **Publish**. The page names the code this puts on the Ludus server: a role that lets the browser reach the desktop.
 
-It is published now, and Private: nobody finds it until you assign it or an Admin makes it Public.
+It is now in everybody's **Arena**. To keep it for a Class only, turn off **Public** on its page in the Forge's Library.
 
 ## Give it to a Class
 
@@ -46,6 +45,6 @@ A Range ends by itself after the Range Lifetime, if an Admin set one. Ask people
 
 ## Open it to everyone
 
-An Admin turns on **Public** on the CTF's page in Teach or the Forge's Library. It is then in everybody's Arena. The Scoreboard stays with the Assignment: who plays it on their own gets the points and the XP, and no place on that board.
+While it is **Public**, it is in everybody's Arena. The Scoreboard stays with the Assignment: who plays it on their own gets the points and the XP, and no place on that board.
 
 To make a CTF of your own from it, see [Write content](authoring.md).

@@ -125,7 +125,7 @@ curl -fsS https://guildhall.example.com/api/ready
 
 Everything an API key opens besides MCP. A project is one Course or Range design. Each save makes a revision of it, and a release fixes one revision to test, review and publish. What the files hold is in [Write content](authoring.md#the-files).
 
-A script goes this way: upload or save, read what Check found, make a release, start its Test run, follow it. Then a person reviews and publishes.
+A script goes this way: upload or save, read what Check found, make a release, start its Test run, follow it. Then a person publishes it.
 
 ### List the projects
 
@@ -412,8 +412,8 @@ Where it is, and how its Test runs go. `untested` says what they did not show ye
 
 | `state` | Meaning |
 |---|---|
-| `testing` | made, and not sent to review |
-| `review` | waits for a second person |
+| `testing` | made, for its Test runs |
+| `review` | waits for someone else to approve it |
 | `approved` | goes live once Ludus holds what it needs |
 | `published` | people get it |
 | `returned`, `replaced` | sent back, or a newer one took its place |

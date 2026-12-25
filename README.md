@@ -35,7 +35,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![A Class of four people in Teach, with each person's progress on six Courses](docs/assets/class.webp)
 
-**Make content.** Write Courses and Range designs in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then a second person approves the release.
+**Make content.** Write Courses and Range designs in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
 
 ![The Forge: a Check of a Range Unit in the editor, and beside it the instructions as the learner reads them](docs/assets/editor.webp)
 
@@ -70,7 +70,7 @@ Keep the setup token private. It lets the first person who uses it create an Adm
 
 1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
-3. In the Forge, press **Add starter content**. Open **File permissions** and choose **Preview** to try a lesson and quiz without Ludus. See [how to bring your own content](docs/authoring.md#the-files).
+3. Press **Publish** on the page with your first Courses. **File permissions**, a lesson with a quiz, needs no Ludus: take it under **Learn > Courses**. See [how to bring your own content](docs/authoring.md#the-files).
 
 Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line with the same image.
 
@@ -95,7 +95,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 | [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |
 | [Publisher packages](docs/packages.md) | cmi5 packages from elsewhere, and what they may do |
 | [Audit and records](docs/records.md) | who did what, exports, erasing a person |
-| [Your first CTF](docs/first-ctf.md) | the CTF that comes with Guildhall, from the starter content to a Scoreboard |
+| [Your first CTF](docs/first-ctf.md) | the CTF that comes with Guildhall, from one button to a Scoreboard |
 | [Windows classes](docs/windows-checks.md) | what to look at the day before |
 | [Write content](docs/authoring.md) | Range designs and Courses, from draft to release |
 | [API reference](docs/api.md) | authentication, endpoints and examples |

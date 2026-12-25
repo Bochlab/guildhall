@@ -204,7 +204,7 @@ The part of Guildhall where Authors make, test and publish content.
 _Avoid_: editor (for the whole)
 
 **Project**:
-One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. An Author can make it there, add it from the starter content, upload it or link it to a Git repository.
+One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. An Author can make it there, upload it or link it to a Git repository. The pages show one state: Draft, Being tested, Waiting for review, Published or Retired, and Published with newer changes shows both.
 _Avoid_: Repository, folder, workspace
 
 **Revision**:
@@ -237,8 +237,12 @@ _Avoid_: Marketplace, content store
 The Forge's pages of every Course and Range design that has a release: what is live and what was, to read and download. Instructors read the same in Teach.
 _Avoid_: Manage Courses, repository
 
+**Ready-made**:
+A Course or Range design that comes with this version of Guildhall. An Admin publishes it, unchanged, with one button. Changed, it is a project like any other.
+_Avoid_: Starter content (the folder in the repository), sample, template (a Ludus template)
+
 **Candidate**:
-A version of a Range design, Course or Dependency in a release that is not published yet. The pages say In review.
+A version of a Range design, Course or Dependency in a release that is not published yet. The pages say Being tested or Waiting for review.
 _Avoid_: Draft (a project's newest revision), proposal
 
 **Replaced**:
@@ -246,7 +250,7 @@ A Range design, Course or Dependency version that a newer release took the place
 _Avoid_: Superseded, obsolete, deleted
 
 **Approval**:
-The act by which a second person admits a release: another Author or an Admin than those who made it, unless an Admin turned that rule off. Code for the Ludus host always takes an Admin. It names the digest that was shown, and publishing follows from it.
+The act by which a person admits a release: another Author or an Admin than those who made it, unless an Admin turned that rule off. Code for the Ludus host always takes an Admin. It names the digest that was shown, and publishing follows from it. The button for it says Publish.
 _Avoid_: Sign-off (an Instructor's, of an Exam)
 
 **Dependency**:
