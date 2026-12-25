@@ -84,7 +84,7 @@ footer p + p a { margin-right: 1rem; }
 .btn.primary:focus-visible { outline-color: var(--on-primary); outline-offset: -5px; }
 
 /* The first page */
-.hero, .doors, .more, .install { max-width: 80rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
+.hero, .doors, .tools, .more, .install { max-width: 80rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
 .hero { padding-top: 1.5rem; text-align: center; }
 .hall { width: 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
 .hero h1 { margin: 2.25rem 0 0.75rem; font-size: clamp(2rem, 5vw, 3.25rem); }
@@ -101,6 +101,9 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
 .door > a { position: relative; border: 1px solid var(--site); border-radius: 6px; overflow: hidden; }
 .door > a:hover { box-shadow: 0 0 0 1px var(--site); }
 .door > a > span { display: none; }
+.tools .door { --site: var(--orange); }
+.tools .door > div { max-width: 44rem; margin: 0 auto; text-align: center; }
+.tools .door h3 { justify-content: center; }
 .more ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.125rem; margin: 0; padding: 0; list-style: none; }
 .more li { padding: 0 0 0.25rem; }
 .more li > img { width: 100%; image-rendering: pixelated; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
@@ -113,9 +116,9 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
 .ways a:hover { border-color: var(--accent); background: var(--hover); }
 .ways span { color: var(--muted); }
 @media (min-width: 60rem) {
-  .door { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-  .door:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .door:nth-of-type(even) > div { order: 1; }
+  .doors .door { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .doors .door:nth-of-type(even) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .doors .door:nth-of-type(even) > div { order: 1; }
 }
 @media (max-width: 40rem) {
   .hall { height: 15rem; object-fit: cover; object-position: 100% 50%; } /* the hall, as the header has the name */

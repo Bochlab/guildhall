@@ -35,20 +35,22 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
 
-**Make content.** Write pages as the learner sees them and draw Ranges on a map in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
 
-![The Forge: a page of a Course in the editor, with a console block and a table written as the learner sees them](docs/assets/editor.webp)
+![A Range design in the Forge: a map of three VLANs and what may pass between them, and beside it the YAML, with the lines of the chosen web server marked](docs/assets/range-design.webp)
+
+![A page of a Course in the Forge's editor, with a toolbar, a console block, a table and a diagram, and the open menu of blocks to add](docs/assets/editor.webp)
 
 **Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish.
 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
 <details>
-<summary>More pictures: the Course catalog and a Range design</summary>
+<summary>More pictures: the Course catalog and the Courses that come with Guildhall</summary>
 
 ![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
 
-![A Range design in the Forge, drawn as a map of its networks and machines](docs/assets/range-design.webp)
+![The Forge's Library: two Courses, a CTF and two Range designs that come with Guildhall, and one button that publishes all five](docs/assets/ready.webp)
 
 </details>
 
