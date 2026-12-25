@@ -39,7 +39,7 @@ test("an Admin publishes the ready-made Courses with one button, and learners fi
   await page.goto("/forge/projects")
   await expect(page.getByRole("main").getByRole("link", { name: "ready-made ones" })).toHaveAttribute("href", "/forge/library/ready")
   await page.goto("/forge")
-  const offer = page.getByRole("region", { name: "Start with a ready-made Course" })
+  const offer = page.getByRole("region", { name: "Start with File permissions" })
   await expect(offer).toBeVisible()
   await checkAll(page, "the empty Forge")
   await shots(page, "empty-forge")

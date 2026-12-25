@@ -170,8 +170,9 @@ test("an Author who is no staff works in the Forge, and approves what someone el
   await checkAll(page, "a review someone else decides on")
   await shots(page, "forge-others")
   await ann.goto(slugPage)
-  await expect(ann.getByRole("radio", { name: "Everyone who signs in" })).toBeChecked()
-  await ann.getByRole("radio", { name: "Only people it is assigned to" }).check()
+  // Whether everyone can take it is an Admin's to say.
+  await expect(ann.getByText("Only people it is assigned to can take it, until an Admin opens it to everyone.")).toBeVisible()
+  await expect(ann.getByRole("radio")).toHaveCount(0)
   await ann.getByRole("button", { name: "Approve and publish" }).click()
   await expect(stands(ann).getByText("Published", { exact: true })).toBeVisible()
   await expect(stands(ann)).toContainText("Learners take release 1.")
