@@ -146,7 +146,7 @@ func (r *Runner) Start(ctx context.Context) {
 	for _, s := range r.sweeps {
 		r.work.Go(func() {
 			for {
-				if err := safely(ctx, s.Run); err != nil && ctx.Err() == nil {
+				if err := Safely(ctx, s.Run); err != nil && ctx.Err() == nil {
 					r.log.Warn("a sweep failed; it runs again", "sweep", s.Name, "err", err)
 				}
 				select {
@@ -232,7 +232,7 @@ func (r *Runner) start(ctx context.Context) time.Duration {
 // neither is one that ran out of time: being cut off says nothing of the job.
 func (r *Runner) run(ctx context.Context, k Kind, j db.Job, early bool) {
 	cut := false
-	err := safely(ctx, func(ctx context.Context) error {
+	err := Safely(ctx, func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, k.Timeout)
 		defer cancel()
 		defer func() { cut = ctx.Err() != nil }()
@@ -298,8 +298,8 @@ func pause(n int) time.Duration {
 	return time.Duration(math.Pow(float64(n), 4)) * time.Second
 }
 
-// safely runs f, and returns a panic of it as its error.
-func safely(ctx context.Context, f func(context.Context) error) (err error) {
+// Safely runs f, and returns a panic of it as its error: work in the background must not end the process.
+func Safely(ctx context.Context, f func(context.Context) error) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("panic: %v\n%s", p, debug.Stack())

@@ -4,6 +4,8 @@
  */
 export function returnTo(next: string | null | undefined): string | undefined {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return undefined
+  // A browser drops a tab or line break from an address, which would make /<tab>/host another origin.
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(next)) return undefined
   if (/^\/(login|setup)?([?#]|$)/.test(next)) return undefined
   return next
 }

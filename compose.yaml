@@ -45,8 +45,9 @@ services:
       # password, so nobody who asked for a Postgres gets a SQLite file.
       DATABASE_URL: ${DATABASE_URL:-${COMPOSE_PROFILES:+postgres://guildhall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/guildhall}}
     ports:
-      - "8080:8080"
-      - "8444:8444" # the publisher site: other publishers' packages, on an origin of their own
+      # This machine alone, unless .env names another address in GUILDHALL_BIND.
+      - "${GUILDHALL_BIND:-127.0.0.1}:8080:8080"
+      - "${GUILDHALL_BIND:-127.0.0.1}:8444:8444" # the publisher site: other publishers' packages, on an origin of their own
     volumes:
       - data:/data
       - ./certs:/certs:ro # GUILDHALL_TLS_CERT and GUILDHALL_TLS_KEY

@@ -325,7 +325,4 @@ func TestAWindowsExamNeedsAVerifiedReceiptOnAnAccountGuildhallMade(t *testing.T)
 	if r := a.launchWin(linked, "exam"); r.status != 409 || !strings.Contains(r.body["error"].(string), "linked") {
 		t.Fatalf("a linked account's Exam launch: %d %v", r.status, r.body)
 	}
-	if rc := a.receipt(admin, lid); rc["state"] != "stock" {
-		t.Fatalf("the linked account's receipt: %v", rc)
-	}
 }

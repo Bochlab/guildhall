@@ -25,6 +25,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"github.com/Bochlab/guildhall/internal/source"
 )
 
@@ -146,7 +147,7 @@ func (l *LRS) Run(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
-		if err := l.round(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := jobs.Safely(ctx, l.round); err != nil && !errors.Is(err, context.Canceled) {
 			l.copy.log.Error("copy to the other LRS", "err", err)
 		}
 		select {

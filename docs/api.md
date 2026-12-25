@@ -20,7 +20,7 @@ Any other address under `/api/` belongs to Guildhall's own pages and changes wit
 
 ### Make an API key
 
-An Author or an Admin makes a key on their Profile. It works for 1 to 365 days, is shown once, and starts with `guildhall_key_`. It acts as that person, in the Forge alone, and stops when they are disabled or are no Author any more. No key can send a release to review, approve or publish it, or read anyone's results.
+An Author or an Admin makes a key on their Profile. It works for 1 to 365 days, is shown once, and starts with `guildhall_key_`. It acts as that person, in the Forge alone, and stops when they are disabled. When they are no Author any more it reads who they are and nothing else. If they sign in only through your identity provider, it works for 30 days after their last sign-in. No key can send a release to review, approve or publish it, or read anyone's results.
 
 [Keep it in a file](ai-agents.md#connect-an-agent). This function sends it without showing it in the list of processes, and the examples below use it:
 

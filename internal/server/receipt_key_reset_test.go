@@ -57,6 +57,7 @@ func TestAnExamSubmitRefusesARangeOfAnotherBlueprint(t *testing.T) {
 func TestAKeyResetFinishesBeforeItsLudusUserIsDeleted(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2
 	sid := a.personID(admin, "staff@example.com")
@@ -99,6 +100,7 @@ func TestAKeyResetFinishesBeforeItsLudusUserIsDeleted(t *testing.T) {
 func TestNoKeyIsShownToSomeoneNoLongerStaff(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2, made by the Show key below
 	sid := a.personID(admin, "staff@example.com")
@@ -126,6 +128,7 @@ func TestNoKeyIsShownToSomeoneNoLongerStaff(t *testing.T) {
 func TestAReceiptReadDuringCleanUpIsNotKept(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2, made by the Show key below
 	sid := a.personID(admin, "staff@example.com")

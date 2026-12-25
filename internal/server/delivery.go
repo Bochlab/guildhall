@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -52,6 +51,9 @@ func (s *Server) delivery() http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Content-Security-Policy", contentPolicy)
+		if strings.HasPrefix(s.playback.Hosting.Origin(), "https:") {
+			h.Set("Strict-Transport-Security", strictTransport)
+		}
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		// A service worker would outlive the lease and answer for the site: its script is never served.
 		// Nor is a socket opened on it: the site answers plain requests only.
@@ -68,8 +70,9 @@ func (s *Server) delivery() http.Handler {
 }
 
 // contentPolicy is the publisher site's CSP: a package plays from the publisher site and nothing else. Its
-// scripts may run inline, as authoring tools write them, but may connect, load, frame and submit only to that site, so
-// neither its token nor what the person does leaves for anywhere but Guildhall's checked routes. Only the site itself may
+// scripts may run inline, as authoring tools write them, but may connect, load, frame and submit only to that site.
+// It does not hold a script that goes elsewhere: no policy a browser knows stops a page from taking itself to another
+// address, with what it read in it. So a package is trusted with what a person types into it. Only the site itself may
 // frame it; Guildhall's pages may not.
 const contentPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; " +
@@ -128,7 +131,12 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		login = s.id.LoginKey(c.Value)
 	}
-	lease, entry, launch, err := s.cat.Handoff(r.Context(), label, r.PathValue("token"), login, s.deliveryWho)
+	by := "" // whose launch it is, for the audit
+	lease, entry, launch, err := s.cat.Handoff(r.Context(), label, r.PathValue("token"), login, func(ctx context.Context, login []byte) (catalog.Viewer, error) {
+		p, err := s.id.PersonByLogin(ctx, login)
+		by = p.Email
+		return s.viewer(p), err
+	})
 	if err != nil {
 		s.refused(w, r, err, launch)
 		return
@@ -139,7 +147,7 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", entry)
 	w.WriteHeader(http.StatusSeeOther)
 	s.log.Info("publisher delivery handed off", "launch", launch)
-	s.audit(r, "course.handoff", "", "launch", launch)
+	s.audit(r, "course.handoff", by, "launch", launch)
 }
 
 // leased checks the request's lease on its path.
@@ -166,15 +174,16 @@ func (s *Server) deliverContent(w http.ResponseWriter, r *http.Request) {
 		closed(w, http.StatusNotFound)
 		return
 	}
-	b, err := s.cat.Content(r.Context(), d, path)
+	f, err := s.cat.Content(r.Context(), d, path)
 	if err != nil {
 		s.refused(w, r, err, d.Launch)
 		return
 	}
+	defer f.Close()
 	if ct := mediaTypes[strings.ToLower(pathpkg.Ext(path))]; ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
-	http.ServeContent(w, r, path, time.Time{}, bytes.NewReader(b))
+	http.ServeContent(w, r, path, time.Time{}, f)
 }
 
 // fetchAnswer is the cmi5 fetch answer (section 8.2): always 200 and JSON, a token or an error code.

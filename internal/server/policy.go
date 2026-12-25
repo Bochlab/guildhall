@@ -14,11 +14,17 @@ const appPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsa
 	"media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+// strictTransport is a month, renewed by each visit. It holds for every port of the host name, so a longer one, or one for
+// the names below it, would reach into what else runs there; for an IP address a browser takes none.
+const strictTransport = "max-age=2592000"
+
 // withAppPolicy sends the app's policy on every answer of Guildhall's origin: its CSP, no framing, no referrer to
 // another origin, no MIME sniffing, no loading into another origin's page (the publisher site's), and no
-// cache for an API answer. A route that sets its own CSP or Cache-Control
-// (a sandboxed download, an immutable file) keeps it, as it sets them after these.
-func withAppPolicy(next http.Handler) http.Handler {
+// cache for an API answer. A browser that came over HTTPS, with a certificate it trusts, comes back over nothing else
+// (strictTransport). It sends no Cross-Origin-Opener-Policy: the publisher site's own keeps a package from holding a
+// window of Guildhall's, and one here would tell another LMS that a unit it opened in a window is closed.
+// A route that sets its own CSP or Cache-Control (a sandboxed download, an immutable file) keeps it, as it sets them after these.
+func withAppPolicy(https bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", appPolicy)
@@ -26,6 +32,9 @@ func withAppPolicy(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		if https {
+			h.Set("Strict-Transport-Security", strictTransport)
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
 		}

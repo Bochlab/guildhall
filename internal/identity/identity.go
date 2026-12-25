@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"fmt"
 	"maps"
 	"net/mail"
 	"os"
@@ -67,6 +68,7 @@ type Identity struct {
 
 	mu        sync.Mutex
 	setupFile string                // the one-use first-Admin setup file (UseSetupFile); empty: no setup
+	waits     map[string]int        // of queued, those of each client
 	failures  map[[32]byte]failures // failed logins by the SHA-256 of what they are counted on: a fixed size whatever was sent
 }
 
@@ -115,10 +117,18 @@ func (id *Identity) LimitSignIn(l SignInLimits) {
 // checking runs a password check, or answers ErrBusy when none is free in time. A busy sign-in checked nothing, so
 // it counts as no failure. The limits are checked again once the turn comes, and check records its
 // failure before the next one starts, so sign-ins that waited meet the limits as they stand (ErrTooMany).
-func (id *Identity) checking(ctx context.Context, limits []limit, check func()) error {
+// At most half the places to wait are one client's, so whoever fills them leaves room for everyone else; an empty client,
+// Setup's, is not counted.
+func (id *Identity) checking(ctx context.Context, client string, limits []limit, check func()) error {
 	select {
 	case id.hashes <- struct{}{}:
 	default:
+		if client != "" {
+			if !id.queue(client) {
+				return ErrBusy
+			}
+			defer id.unqueue(client)
+		}
 		if id.queued.Add(1) > int64(id.limits.Waiting) {
 			id.queued.Add(-1)
 			return ErrBusy
@@ -142,6 +152,28 @@ func (id *Identity) checking(ctx context.Context, limits []limit, check func()) 
 	}
 	check()
 	return nil
+}
+
+// queue takes one of client's places to wait for a password check, if it has one left; unqueue gives it back.
+func (id *Identity) queue(client string) bool {
+	id.mu.Lock()
+	defer id.mu.Unlock()
+	if id.waits[client] >= (id.limits.Waiting+1)/2 {
+		return false
+	}
+	if id.waits == nil {
+		id.waits = map[string]int{}
+	}
+	id.waits[client]++
+	return true
+}
+
+func (id *Identity) unqueue(client string) {
+	id.mu.Lock()
+	defer id.mu.Unlock()
+	if id.waits[client]--; id.waits[client] <= 0 {
+		delete(id.waits, client)
+	}
 }
 
 type failures struct {
@@ -188,7 +220,7 @@ func (id *Identity) Setup(ctx context.Context, token, email, password string) (P
 		return Person{}, ErrBadPassword
 	}
 	var hash string
-	if err := id.checking(ctx, nil, func() { hash = hashPassword(password) }); err != nil {
+	if err := id.checking(ctx, "", nil, func() { hash = hashPassword(password) }); err != nil {
 		return Person{}, err
 	}
 	// In turn with the setup-token command (lockSetup): still no one, and the token still the file's, when the Admin
@@ -212,7 +244,7 @@ func (id *Identity) Setup(ctx context.Context, token, email, password string) (P
 		} else if n > 0 {
 			return ErrSetupDone
 		}
-		p, err = q.CreatePerson(ctx, db.CreatePersonParams{Email: email, PasswordHash: hash, IsAdmin: true})
+		p, err = q.CreatePerson(ctx, db.CreatePersonParams{Email: email, PasswordHash: hash})
 		return err
 	}); err != nil {
 		return Person{}, err
@@ -263,7 +295,7 @@ func (id *Identity) Login(ctx context.Context, client, email, password string) (
 		}
 	}
 	var ok bool
-	if err := id.checking(ctx, limits, func() {
+	if err := id.checking(ctx, client, limits, func() {
 		if ok = checkPassword(hash, password) && p.PasswordHash != ""; !ok {
 			id.failed(limits...)
 		}
@@ -387,6 +419,9 @@ func (id *Identity) session(ctx context.Context, p Person) (string, Person, erro
 	return id.sessionIn(ctx, id.q, p)
 }
 
+// maxLogins is how many logins a person has at once: one more ends the oldest, so signing in in a loop keeps few rows.
+const maxLogins = 20
+
 // sessionIn is session with the queries of a transaction.
 func (id *Identity) sessionIn(ctx context.Context, q *db.Queries, p Person) (string, Person, error) {
 	token := rand.Text()
@@ -405,7 +440,7 @@ func (id *Identity) sessionIn(ctx context.Context, q *db.Queries, p Person) (str
 		}
 		return "", Person{}, ErrBadLogin
 	}
-	return token, p, nil
+	return token, p, q.DropOldSessions(ctx, db.DropOldSessionsParams{PersonID: p.ID, Keep: maxLogins})
 }
 
 // LoginKey is the key Guildhall stores a login under. It names the login without being one: a delivery on the publisher
@@ -450,8 +485,14 @@ func (id *Identity) AcceptInvite(ctx context.Context, client, token, password st
 	if !longEnough(password) {
 		return "", Person{}, ErrBadPassword
 	}
+	// Looked up first: a link that is none costs no password hash.
+	if open, err := id.q.InviteOpen(ctx, db.InviteOpenParams{InviteHash: id.hash(token), Now: db.At(time.Now())}); err != nil {
+		return "", Person{}, err
+	} else if !open {
+		return "", Person{}, ErrBadInvite
+	}
 	var hash string
-	if err := id.checking(ctx, nil, func() { hash = hashPassword(password) }); err != nil {
+	if err := id.checking(ctx, client, nil, func() { hash = hashPassword(password) }); err != nil {
 		return "", Person{}, err
 	}
 	p, err := id.q.AcceptInvite(ctx, db.AcceptInviteParams{InviteHash: id.hash(token), PasswordHash: hash, Now: db.At(time.Now())})
@@ -532,7 +573,7 @@ func (id *Identity) ChangePassword(ctx context.Context, p Person, sessionToken, 
 	}
 	var ok bool
 	var hash string
-	if err := id.checking(ctx, nil, func() {
+	if err := id.checking(ctx, fmt.Sprintf("person %d", p.ID), nil, func() {
 		if ok = checkPassword(p.PasswordHash, current); ok {
 			hash = hashPassword(password)
 		}

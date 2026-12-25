@@ -63,6 +63,7 @@ func TestAnExamSubmitIsJudgedByTheChecksTheSittingGrades(t *testing.T) {
 func TestAShownKeyAndAnExamLaunchNeverBothWin(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2
 	other := a.addPerson("other@example.com", false, true) // guildhallp3
@@ -137,6 +138,7 @@ func TestAShownKeyAndAnExamLaunchNeverBothWin(t *testing.T) {
 func TestANewLudusUserWithTheSameIDStartsClean(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	staff := a.addPerson("staff@example.com", false, true) // guildhallp2
 	sid := a.personID(admin, "staff@example.com")

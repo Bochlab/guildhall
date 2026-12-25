@@ -716,15 +716,12 @@ func (r *Ranges) installGrader(ctx context.Context) error {
 
 // withGrader adds the grader role to every VM a Check names, with that VM's seeded flags and the log sources its
 // events Checks read as its role_vars. Only a VM a state or events Check logs in to gets the grader account, and
-// only the credential its OS takes: the key's public half on Linux, the password on Windows. A VM that holds only
+// only the credential its OS takes: the key's public half on Linux, a password of its own on Windows. A VM that holds only
 // seeded flags gets neither, so no account with sudo or Administrators.
-func withGrader(config string, checks []db.RangeCheck, key, password string) (string, error) {
-	var pub string
-	if key != "" {
-		var err error
-		if pub, err = graderPublicKey(key); err != nil {
-			return "", err
-		}
+func withGrader(config string, checks []db.RangeCheck, secret graderSecret) (string, error) {
+	pub, err := secret.publicKey()
+	if err != nil {
+		return "", err
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(config), &doc); err != nil {
@@ -781,9 +778,9 @@ func withGrader(config string, checks []db.RangeCheck, key, password string) (st
 		*child(vars, "guildhall_grader_events", 0) = ev
 		var k, pw string
 		if login[name] {
-			windows := slices.ContainsFunc(network, func(vm api.VM) bool { return vm.Name == name && vm.Windows })
-			if windows {
-				pw = password
+			i := slices.IndexFunc(network, func(vm api.VM) bool { return vm.Name == name && vm.Windows })
+			if i >= 0 {
+				pw = secret.password(network[i])
 			} else {
 				k = pub
 			}

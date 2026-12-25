@@ -371,8 +371,11 @@ func load(ctx context.Context, pool *db.DB, tx *db.Tx, m manifest, a *archive) e
 		}
 	}
 	// A login may have ended after the backup, by a logout, a disable or an Admin. So all end, and with them every
-	// publisher launch, whose link and lease hold only while its login does.
-	_, err = tx.ExecContext(ctx, "DELETE FROM sessions")
+	// publisher launch, whose link and lease hold only while its login does. So may an API key.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "DELETE FROM api_keys")
 	return err
 }
 

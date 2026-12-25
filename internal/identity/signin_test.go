@@ -31,7 +31,7 @@ func queueBehind(t *testing.T, id *Identity, key limit, during func()) (error, b
 	holding, release := make(chan struct{}), make(chan struct{})
 	first := make(chan error, 1)
 	go func() {
-		first <- id.checking(ctx, []limit{key}, func() {
+		first <- id.checking(ctx, "client", []limit{key}, func() {
 			close(holding)
 			<-release
 			id.failed(key)
@@ -46,7 +46,7 @@ func queueBehind(t *testing.T, id *Identity, key limit, during func()) (error, b
 	second := make(chan error, 1)
 	go func() {
 		checked := false
-		second <- id.checking(ctx, []limit{key}, func() { checked = true })
+		second <- id.checking(ctx, "client", []limit{key}, func() { checked = true })
 		ran <- checked
 	}()
 	for id.queued.Load() != 1 {

@@ -28,7 +28,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
   ```
 
 - **What it does**: it works once, for an hour, and until a newer one is made. It sets a new password, signs them in and ends their other logins. Roles, Class, records, API keys and a single sign-on link stay. If someone else may have had the account, end its API keys too: Disable and Enable the person.
-- **It is refused** for someone disabled or being deleted, for an account of another LMS, and on People for someone who has only single sign-on. Who never used their invite gets a new invite.
+- **It is refused** for someone disabled or being deleted, for an account of another LMS, and on People for someone who signs in with single sign-on alone. Once Guildhall uses another provider or none, it works for them too: it is how they get back in. Who never used their invite gets a new invite.
 - **Check**: the audit has `person.reset_link` and, once it was used, `person.reset_password`.
 
 ### Single sign-on answers "not linked to your single sign-on"
@@ -37,9 +37,19 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 - **Fix**: ask the provider whether the address still belongs to that person. If so, press **Allow SSO link** for them in People, or invite the address again when the row says Invited. If the address now belongs to someone else, leave it closed.
 - **Check**: after the next sign-in the row says "SSO linked".
 
+### An invite link answers that it does not work
+
+- **Cause**: it was used, it is older than 7 days, or whoever made it was disabled, deleted or is no longer an Instructor or Admin: their open invites wait until someone else invites the person again.
+- **Fix**: invite the address again.
+
+### A browser opens another service on the same host name over HTTPS only
+
+- **Cause**: with an `https://` address Guildhall tells browsers to use nothing but HTTPS for its host name for a month, and that holds for every port of the name.
+- **Fix**: give the other service a name of its own, or HTTPS.
+
 ### Sign-in answers "sign-in is busy"
 
-- **Cause**: Guildhall checks four passwords at a time, and a whole class signed in at once.
+- **Cause**: Guildhall checks four passwords at a time, and a whole class signed in at once. One client may take only half of the places in line, so a class behind one address meets this sooner.
 - **Fix**: try again after some seconds. If it happens at each start of a class, look at the machine's processor.
 
 ### One person's failed logins lock out others
@@ -208,9 +218,9 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### "Guildhall cannot take this Range for the Exam"
 
-No Submit was used, and the person is told to keep the Range and ask staff. The log's line `unit.submit_refused` has the reason: the Range came from another Range design or other Checks, or, on Windows, the person's Ludus user is not Guildhall's alone.
+No Submit was used, and the person is told to keep the Range and ask staff. The log's line `unit.submit_refused` has the reason: the Range came from another Range design or other Checks, or the person's Ludus user is not Guildhall's alone.
 
-Before you tell them to destroy it and launch again, see that a launch would work: the Exam is not retired, its Range design has a published release that can run its Checks, and for Windows the person passes [the checks before a class](windows-checks.md).
+Before you tell them to destroy it and launch again, see that a launch would work: the Exam is not retired, its Range design has a published release that can run its Checks, and the person's Ludus user is one [an Exam accepts](windows-checks.md#who-sits-an-exam), for Windows with [the right ansible.windows](windows-checks.md#each-persons-ansiblewindows).
 
 ### A Check on Windows events does not match what the person did
 

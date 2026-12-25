@@ -18,7 +18,7 @@ Read it in the browser you are signed in with, at `<GUILDHALL_URL>/api/audit`, n
 | `since`, `until` | `since=2026-12-18T00:00:00Z` |
 | `limit`, up to 500, and `before` for the next page | `before=<next of the last answer>` |
 
-It keeps the newest 1,000,000 events of what was done, about 200 MB, and `oldest` says how far back that goes. Refusals are kept apart, the newest 100,000, so however many there are they push out nothing that was done. The same refusal of the same person within an hour is one event: `times` says how often it came and `last` when. It is a record for operators, not proof: whoever has the database can change it.
+It keeps 1,000,000 events of what was done, about 200 MB, and `oldest` is the time of the first. Past that number the oldest events of whoever has the most go, so what one account does in a loop pushes out only its own. Refusals are kept apart, the newest 100,000, so however many there are they push out nothing that was done. The same refusal of the same person within an hour is one event: `times` says how often it came and `last` when. So are a person's sign-ins, sign-outs and Course launches, each kind by itself: the event names the first launch, and the learning records have them all. It is a record for operators, not proof: whoever has the database can change it.
 
 ### What happened to a Range
 

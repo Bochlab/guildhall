@@ -17,6 +17,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/cmi5"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"github.com/Bochlab/guildhall/internal/ludus"
 	"github.com/Bochlab/guildhall/internal/source"
 )
@@ -887,11 +888,24 @@ func (c *Catalog) BringBack(ctx context.Context, p db.Person, course bool, id in
 		} else if n == 0 {
 			return refused("release %d is not retired", r.Number)
 		}
-		if course {
-			return q.OpenArchivedBoards(ctx, id)
+		if !course {
+			return nil
 		}
-		return nil
+		if err := examClosed(ctx, q, id); err != nil {
+			return refused("%s", err)
+		}
+		return q.OpenArchivedBoards(ctx, id)
 	})
+}
+
+// examClosed says why version id of a Course may not be taken as an Exam now: a Range design it launches is Public, so
+// anyone could try it outside. nil for any other Course.
+func examClosed(ctx context.Context, q *db.Queries, id int64) error {
+	open, err := q.ExamOpenDesigns(ctx, id)
+	if err == nil && len(open) > 0 {
+		return &AssignmentError{fmt.Sprintf("this Exam launches a Range design that is Public now (%s), so anyone could try it outside the Exam: make that Private first", strings.Join(open, ", "))}
+	}
+	return err
 }
 
 // ReadyTest has Ludus hold the roles and collections that the test run of Range design release id runs, right before
@@ -1032,10 +1046,10 @@ func (c *Catalog) KeepPublishing(ctx context.Context, every time.Duration, audit
 			return
 		case <-time.After(every):
 		}
-		if err := c.GoOn(ctx, audits); err != nil && ctx.Err() == nil {
+		if err := jobs.Safely(ctx, func(ctx context.Context) error { return c.GoOn(ctx, audits) }); err != nil && ctx.Err() == nil {
 			log.Warn("an approved release is not live yet", "err", err)
 		}
-		if err := c.PutBack(ctx, audits); err != nil && ctx.Err() == nil {
+		if err := jobs.Safely(ctx, func(ctx context.Context) error { return c.PutBack(ctx, audits) }); err != nil && ctx.Err() == nil {
 			log.Warn("Ludus holds the code of a test run in the place of a live version", "err", err)
 		}
 	}

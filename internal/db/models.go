@@ -489,6 +489,7 @@ type LudusConnection struct {
 type LudusKeysShown struct {
 	PersonID    int64
 	LudusUserID string
+	Ended       bool
 }
 
 type LudusUnbound struct {
@@ -508,6 +509,7 @@ type Person struct {
 	ID                   int64
 	Email                string
 	PasswordHash         string
+	KeepsPassword        bool
 	IsAdmin              bool
 	CreatedAt            Time
 	IsInstructor         bool
@@ -526,6 +528,7 @@ type Person struct {
 	OidcIssuer           sql.NullString
 	OidcSubject          sql.NullString
 	SsoLinkIssuer        sql.NullString
+	SsoAt                Time
 	ClassRevision        int64
 	LudusUserMarker      string
 	IsAuthor             bool
@@ -569,8 +572,7 @@ type Range struct {
 	Extended           bool
 	Course             string
 	Unit               string
-	GraderKey          string
-	GraderPassword     string
+	Grader             bool
 	LogsSince          Time
 	LogMarks           JSON
 	LudusMarker        string
@@ -696,6 +698,7 @@ type Setting struct {
 	Theme              string
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
+	InstructorKeys     bool
 }
 
 type SignInPlace struct {

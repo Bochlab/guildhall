@@ -207,14 +207,14 @@ func TestTheAuditReadsFiltered(t *testing.T) {
 		t.Errorf("until an hour before: %v", got)
 	}
 	// A full page says another follows only when one does.
-	logins := len(a.auditEvents(admin, url.Values{"action": {"login"}}))
-	page := a.auditRead(admin, url.Values{"limit": {fmt.Sprint(logins)}, "action": {"login"}})
-	if evs := page.body["events"].([]any); len(evs) != logins || page.body["next"] != 0.0 || page.body["oldest"] == nil {
-		t.Fatalf("all the logins in one page: %v", page.body)
+	all := len(a.auditEvents(admin, url.Values{"action": {"person."}}))
+	page := a.auditRead(admin, url.Values{"limit": {fmt.Sprint(all)}, "action": {"person."}})
+	if evs := page.body["events"].([]any); len(evs) != all || page.body["next"] != 0.0 || page.body["oldest"] == nil {
+		t.Fatalf("all of them in one page: %v", page.body)
 	}
-	page = a.auditRead(admin, url.Values{"limit": {fmt.Sprint(logins - 1)}, "action": {"login"}})
-	if evs := page.body["events"].([]any); len(evs) != logins-1 || page.body["next"] == 0.0 {
-		t.Fatalf("one login short: %v", page.body)
+	page = a.auditRead(admin, url.Values{"limit": {fmt.Sprint(all - 1)}, "action": {"person."}})
+	if evs := page.body["events"].([]any); len(evs) != all-1 || page.body["next"] == 0.0 {
+		t.Fatalf("one short: %v", page.body)
 	}
 	for _, bad := range []url.Values{{"outcome": {"maybe"}}, {"since": {"yesterday"}}, {"limit": {"501"}}, {"limit": {"0"}}, {"before": {"x"}}, {"target": {strings.Repeat("a", 301)}}} {
 		if r := a.auditRead(admin, bad); r.status != 400 {
@@ -335,6 +335,34 @@ func TestAFloodOfRefusalsKeepsWhatWasDone(t *testing.T) {
 	}
 }
 
+// Nor does whoever signs in, launches and signs out in a loop: each is one event an hour, with how often it came. They have
+// at most twenty logins at once, the newest.
+func TestAFloodOfSignInsKeepsWhatWasDone(t *testing.T) {
+	t.Parallel()
+	a := newUnstartedApp(t)
+	a.auditKeep = 50
+	a.start()
+	admin := a.adminCookie()
+	first := a.addPerson("t@example.com", false, false)
+	for range 25 {
+		a.must(200, a.do("POST", "/api/login", map[string]string{"email": "t@example.com", "password": adminPass}))
+	}
+	r := a.do("POST", "/api/login", map[string]string{"email": "t@example.com", "password": adminPass})
+	last := "__Host-Http-guildhall_session=" + sessionCookie(t, r).Value
+	of := url.Values{"action": {"login"}, "principal": {"t@example.com"}}
+	if evs := a.auditEvents(admin, of); len(evs) != 1 || evs[0]["times"].(float64) < 26 || evs[0]["last"] == nil {
+		t.Fatalf("the sign-ins in the audit: %v", evs)
+	}
+	if n := a.count("SELECT count(*) FROM sessions s JOIN people p ON p.id = s.person_id WHERE p.email = 't@example.com'"); n != 20 || a.stillIn(first) || !a.stillIn(last) {
+		t.Fatalf("%d logins, the first still in: %t, the last: %t", n, a.stillIn(first), a.stillIn(last))
+	}
+	a.sql("UPDATE audit_events SET at = $1", time.Now().Add(-2*time.Hour))
+	a.must(200, a.do("POST", "/api/login", map[string]string{"email": "t@example.com", "password": adminPass}))
+	if evs := a.auditEvents(admin, of); len(evs) != 2 || evs[0]["times"] != nil {
+		t.Fatalf("a sign-in hours later: %v", evs)
+	}
+}
+
 // Identity events: a refused setup, sign-in through SSO and its refusal, a refused invite, a password change and its
 // refusal, revoke-all, a disable and logout are each kept once with their outcome.
 func TestTheAuditKeepsIdentityEvents(t *testing.T) {
@@ -417,5 +445,30 @@ func TestTheAuditTellsExamSittingsApart(t *testing.T) {
 	events := a.auditEvents(admin, url.Values{"action": {"exam.end"}})
 	for _, p := range []any{one, two} {
 		find(t, events, "exam.end", adminEmail, fmt.Sprintf("sitting:%v/person:%v", asg, p))
+	}
+}
+
+// Nor does anything else an account does in a loop: past the kept number, whoever has the most events loses their oldest.
+func TestAnAccountPushesOnlyItsOwnEventsOut(t *testing.T) {
+	t.Parallel()
+	a := newUnstartedApp(t)
+	a.auditKeep = 20
+	a.start()
+	admin := a.adminCookie()
+	trainee := a.addPerson("t@example.com", false, false)
+	before := a.auditEvents(admin, url.Values{"principal": {adminEmail}})
+	is, next := adminPass, "another good password"
+	for range 30 {
+		r := a.do("POST", "/api/me/password", map[string]string{"current": is, "password": next}, "Cookie", trainee)
+		if r.status != 204 {
+			t.Fatalf("change the password: %d %v", r.status, r.body)
+		}
+		is, next = next, is
+	}
+	if n := a.count("SELECT count(*) FROM audit_events WHERE outcome <> 'denied'"); n != 20 {
+		t.Fatalf("%d events kept of 20", n)
+	}
+	if now := a.auditEvents(admin, url.Values{"principal": {adminEmail}}); len(now) < len(before) {
+		t.Fatalf("the Admin's events: %v, before %v", now, before)
 	}
 }

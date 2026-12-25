@@ -11,6 +11,8 @@ base=https://github.com/Bochlab/guildhall/releases/latest/download
 curl -fsSLO $base/compose.yaml && (umask 077 && curl -fsSL $base/env.example -o .env)
 ```
 
+`docker pull` and `curl` cannot say who made a release. To know that these files and the image come from this repository, [check their signature](../SECURITY.md#check-what-you-downloaded).
+
 **From a checkout**, until v0.1.0 is out or with a change of your own. Build the image there, and name it in `.env`:
 
 ```bash
@@ -19,7 +21,7 @@ docker build -t guildhall:dev .
 (umask 077 && cp .env.example .env && echo GUILDHALL_IMAGE=guildhall:dev >> .env)
 ```
 
-Either way, go on in that folder. In `.env`, set `GUILDHALL_URL` to the address people will open. Put a certificate for that address into `certs/`. One you make yourself works too; browsers warn about it once:
+Either way, go on in that folder. In `.env`, set `GUILDHALL_URL` to the address people will open. `GUILDHALL_BIND` is where Docker lets them in: every address of the machine, or name one. Docker opens a port past the machine's own firewall, `ufw` among them. Put a certificate for that address into `certs/`. One you make yourself works too; browsers warn about it once:
 
 ```bash
 mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj /CN=Guildhall \

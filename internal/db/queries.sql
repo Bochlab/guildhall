@@ -2,7 +2,8 @@
 SELECT count(*) FROM people;
 
 -- name: CreatePerson :one
-INSERT INTO people (email, password_hash, is_admin) VALUES ($1, $2, $3) RETURNING *;
+-- The first Admin, with the setup token.
+INSERT INTO people (email, password_hash, is_admin, keeps_password) VALUES ($1, $2, true, true) RETURNING *;
 
 -- name: GetPersonByEmail :one
 SELECT * FROM people WHERE email = $1;
@@ -13,6 +14,11 @@ SELECT * FROM people WHERE email = $1;
 INSERT INTO sessions (token_hash, person_id, expires_at)
 SELECT @token_hash, people.id, @expires_at FROM people
 WHERE people.id = @person_id AND NOT people.disabled AND people.password_hash = @password_hash;
+
+-- name: DropOldSessions :exec
+-- The newest logins of the person stay, as many as keep.
+DELETE FROM sessions WHERE sessions.person_id = @person_id AND sessions.token_hash NOT IN (
+    SELECT s.token_hash FROM sessions s WHERE s.person_id = @person_id ORDER BY s.expires_at DESC LIMIT @keep);
 
 -- name: GetSessionPerson :one
 SELECT sqlc.embed(people), sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
@@ -140,7 +146,16 @@ UPDATE people SET ludus_user_id = $2 WHERE id = $1 AND ludus_user_id IS NULL;
 -- name: SetKeyShown :exec
 -- Before a Ludus user's key is shown: it counts while the person holds that Ludus user.
 INSERT INTO ludus_keys_shown (person_id, ludus_user_id) VALUES ($1, $2)
-ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id;
+ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id, ended = false;
+
+-- name: KeysToEnd :many
+-- Who holds a key to their Ludus user and may no longer (mayHoldKey).
+SELECT p.id FROM ludus_keys_shown k JOIN people p ON p.id = k.person_id AND p.ludus_user_id = k.ludus_user_id
+WHERE NOT k.ended AND (p.disabled OR p.deleting OR NOT (p.is_admin OR (p.is_instructor AND (SELECT instructor_keys FROM settings)))) ORDER BY p.id;
+
+-- name: SetKeyEnded :exec
+-- The row stays: what was done with the key does not end with it, so KeyShown goes on.
+UPDATE ludus_keys_shown SET ended = true WHERE person_id = $1;
 
 -- name: KeyShown :one
 -- Whether a key to the Ludus user the person holds now was shown.
@@ -169,8 +184,8 @@ ORDER BY d.kind, d.name;
 UPDATE test_runs SET state = $2, problem = $3 WHERE range_id = $1 AND unit = '' AND state = 'launching';
 
 -- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *;
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *;
 
 -- name: CountTestRanges :one
 SELECT count(*) FROM ranges WHERE person_id = $1 AND test_of <> 0;
@@ -379,7 +394,7 @@ SELECT * FROM settings;
 
 -- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13;
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14;
 
 -- name: ListRangeUse :many
 -- Every Range counts until it is destroyed, whatever its state; a queued one toward its owner's Range Limit only.
@@ -487,15 +502,27 @@ WHERE bd.blueprint_id = $1 AND d.kind = 'role';
 SELECT * FROM people ORDER BY email;
 
 -- name: InvitePerson :one
--- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
+-- A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in): they stay the
+-- invite of whoever made the first, while that person may still invite.
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
-ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
+ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+        THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
 RETURNING *;
 
+-- name: InviteOpen :one
+-- An invite holds while who made it may still invite.
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+    WHERE p.invite_hash = @invite_hash AND p.invite_expires_at > @now AND NOT p.disabled);
+
+-- name: ResetOpen :one
+SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = @reset_hash AND reset_expires_at > @now AND NOT disabled AND NOT deleting);
+
 -- name: AcceptInvite :one
 UPDATE people SET password_hash = @password_hash, invite_hash = NULL, invite_expires_at = NULL
-WHERE invite_hash = @invite_hash AND invite_expires_at > @now AND NOT disabled
+WHERE people.invite_hash = @invite_hash AND people.invite_expires_at > @now AND NOT people.disabled
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
 RETURNING *;
 
 -- name: SetResetLink :one
@@ -570,8 +597,8 @@ SELECT * FROM people WHERE oidc_issuer = @issuer AND oidc_subject = @subject;
 -- name: CreateOIDCPerson :one
 -- Creates a person on their first OIDC sign-in, a Trainee unless in the Admin group, linked to their issuer and subject.
 -- No row returns when the email was taken meanwhile.
-INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject)
-VALUES (@email, '', CAST(@in_admin_group AS boolean), CAST(@in_admin_group AS boolean), @issuer, @subject)
+INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject, sso_at)
+VALUES (@email, '', CAST(@in_admin_group AS boolean), CAST(@in_admin_group AS boolean), @issuer, @subject, @now)
 ON CONFLICT (email) DO NOTHING
 RETURNING *;
 
@@ -580,15 +607,19 @@ RETURNING *;
 -- verified email the provider sent (NULL when the sign-in found its subject linked), the person with that email whom an
 -- Admin allowed to link through this issuer, or who has an unexpired invite and no linked identity. It links them and
 -- ends the invite. A new link uses up the Admin's allowance; the linked identity signing in as usual leaves it waiting.
--- A disabled person, or one not linked, is left unchanged: no row returns.
+-- An identity linked anew takes the account over: a password someone set by the invite, and an open reset link, end
+-- (keeps_password aside). A disabled person, or one not linked, is left unchanged: no row returns.
 UPDATE people SET
+    password_hash = CASE WHEN keeps_password OR (oidc_issuer = @issuer AND oidc_subject = @subject) THEN password_hash ELSE '' END,
+    reset_hash = CASE WHEN keeps_password OR (oidc_issuer = @issuer AND oidc_subject = @subject) THEN reset_hash END,
     sso_link_issuer = CASE WHEN oidc_issuer = @issuer AND oidc_subject = @subject THEN sso_link_issuer END,
-    oidc_issuer = @issuer, oidc_subject = @subject,
+    oidc_issuer = @issuer, oidc_subject = @subject, sso_at = CAST(@now AS timestamptz),
     invite_hash = NULL, invite_expires_at = NULL
-WHERE id = @id AND NOT disabled
-    AND ((oidc_issuer = @issuer AND oidc_subject = @subject)
-        OR (email = sqlc.narg(email) AND (sso_link_issuer = @issuer
-            OR (oidc_subject IS NULL AND invite_hash IS NOT NULL AND invite_expires_at > CAST(@now AS timestamptz)))))
+WHERE people.id = @id AND NOT people.disabled
+    AND ((people.oidc_issuer = @issuer AND people.oidc_subject = @subject)
+        OR (people.email = sqlc.narg(email) AND (people.sso_link_issuer = @issuer
+            OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST(@now AS timestamptz)
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
 RETURNING *;
 
 -- name: SetGroupAdmin :one
@@ -869,6 +900,18 @@ SELECT * FROM dependencies WHERE kind = $1 AND name = $2 AND version = $3 AND di
 -- Through a current version only, checked in the same statement: none when version id is replaced or retired.
 INSERT INTO blueprint_settings (slug, public) SELECT slug, @public FROM blueprints WHERE id = @id AND status IN ('candidate', 'approved')
 ON CONFLICT (slug) DO UPDATE SET public = EXCLUDED.public;
+
+-- name: ExamDesign :one
+-- Whether an Exam launches the Blueprint slug: one that is live, or that an Assignment still gives on day @today.
+SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
+    WHERE d.slug = @slug AND c.style = 'exam' AND (c.status = 'approved'
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.kind = 'course' AND a.slug = c.slug AND a.closes_on >= CAST(@today AS text)))) AS boolean) AS exam;
+
+-- name: ExamOpenDesigns :many
+-- The Public Range designs that an Exam's version launches: none, while anyone may take it.
+SELECT d.slug FROM course_designs d JOIN courses c ON c.id = d.course_id
+WHERE c.id = @course_id AND c.style = 'exam' AND NOT EXISTS (SELECT 1 FROM blueprint_settings s WHERE s.slug = d.slug AND NOT s.public)
+ORDER BY d.slug;
 
 -- name: ListPrivateBlueprints :many
 SELECT slug FROM blueprint_settings WHERE NOT public ORDER BY slug;
@@ -1323,10 +1366,22 @@ UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
     SELECT max(e.id) FROM audit_events e WHERE e.outcome = 'denied' AND e.action = @action AND e.principal = @principal
         AND e.target = @target AND e.reason = @reason AND e.at > @since);
 
+-- name: CountRepeat :execrows
+-- What a person does again and again, any account and as fast as it likes, is one more of the event there is since the given
+-- time, whichever launch it is of: the launches have rows of their own.
+UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
+    SELECT max(e.id) FROM audit_events e WHERE e.action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff') AND e.action = @action AND e.principal = @principal
+        AND e.outcome = 'ok' AND e.at > @since);
+
 -- name: DropAuditEvents :exec
--- The oldest events of what was done go once more than keep of them exist.
-DELETE FROM audit_events WHERE outcome <> 'denied' AND id <= (
-    SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET @keep);
+-- Once more than keep events of what was done exist, the oldest of whoever has the most go: whatever one account does in a
+-- loop, it pushes out its own.
+DELETE FROM audit_events WHERE id IN (SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' AND e.principal = (
+        SELECT m.principal FROM audit_events m WHERE m.outcome <> 'denied' GROUP BY m.principal ORDER BY count(*) DESC, m.principal LIMIT 1)
+    ORDER BY e.id LIMIT @over);
+
+-- name: AuditDone :one
+SELECT count(*) FROM audit_events WHERE outcome <> 'denied';
 
 -- name: DropRefusals :exec
 -- The same for refusals, which have a number of their own, so that they never push out what was done.
@@ -1946,9 +2001,11 @@ DELETE FROM api_keys WHERE id = $1 AND person_id = $2;
 DELETE FROM api_keys WHERE person_id = $1;
 
 -- name: PersonOfKey :one
--- Who holds this key, while it and they are good.
+-- Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
+-- since @sso_since: the identity provider tells Guildhall of nobody who left.
 SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
-WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting;
+WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting
+    AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > @sso_since);
 
 -- name: KeyUsed :exec
 UPDATE api_keys SET used_at = $2 WHERE id = $1;

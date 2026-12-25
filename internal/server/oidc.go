@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/Bochlab/guildhall/internal/identity"
 )
@@ -29,10 +30,10 @@ const nextCookie = "__Host-Http-guildhall_next"
 var plainPage = regexp.MustCompile(`^/(login|home|setup)?([?#]|$)`)
 
 // localNext is where a sign-in may come back to: only a path on this site (the same rule as the UI's returnTo), never
-// another origin, and never a plain page. Anything else is no return at all.
+// another origin, and never a plain page. A browser drops a tab or line break from an address, so one that holds any is none. Anything else is no return at all.
 func localNext(next string) string {
 	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") ||
-		strings.ContainsAny(next, "\r\n") || plainPage.MatchString(next) {
+		strings.ContainsFunc(next, unicode.IsControl) || plainPage.MatchString(next) {
 		return ""
 	}
 	return next

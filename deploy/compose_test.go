@@ -71,6 +71,19 @@ func TestOnlyGuildhallPublishesAPort(t *testing.T) {
 	}
 }
 
+// Without a word in .env Guildhall answers on its own machine only: what other machines reach is asked for, as the
+// guide's .env does.
+func TestGuildhallListensOnTheMachineAloneUntilAsked(t *testing.T) {
+	for _, port := range readCompose(t, "compose.yaml").Services["guildhall"].Ports {
+		if !strings.HasPrefix(port, "${GUILDHALL_BIND:-127.0.0.1}:") {
+			t.Errorf("the port %s is open to other machines", port)
+		}
+	}
+	if !strings.Contains(read(t, ".env.example"), "\nGUILDHALL_BIND=0.0.0.0\n") {
+		t.Error(".env.example does not open the ports")
+	}
+}
+
 // Nothing runs beside Guildhall unless a profile asks for it, not even a database.
 func TestGuildhallRunsAlone(t *testing.T) {
 	for name, s := range readCompose(t, "compose.yaml").Services {
@@ -137,6 +150,20 @@ func releasePinCheck(t *testing.T, tag string) (string, bool) {
 	cmd.Env = append(os.Environ(), "TAG="+tag)
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil
+}
+
+// A version whose release is published is never built again, nor when GitHub does not say; one still in a draft, or not there yet, is.
+func TestAPublishedReleaseIsNeverReplaced(t *testing.T) {
+	step := releaseStep(t, "This version is not out yet")
+	for gh, builds := range map[string]bool{"echo false": false, "echo true": true, "echo release not found >&2; exit 1": true, "echo HTTP 502 >&2; exit 1": false} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\n"+gh+"\n"), 0o755)
+		cmd := exec.Command("bash", "-e", "-c", step)
+		cmd.Env = append(os.Environ(), "TAG="+releaseTarget, "PATH="+dir+":"+os.Getenv("PATH"))
+		if out, err := cmd.CombinedOutput(); (err == nil) != builds {
+			t.Errorf("gh answers %q: %v %s", gh, err, out)
+		}
+	}
 }
 
 func TestTheReleasePinsNameTheReleaseTarget(t *testing.T) {

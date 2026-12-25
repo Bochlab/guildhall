@@ -1199,3 +1199,57 @@ func TestAnAUURLWrittenOnItsOwnLinesImports(t *testing.T) {
 		t.Fatalf("the AU's url reads %q, want wrap.html?part=2", got)
 	}
 }
+
+// A ZIP that names places far past its end is refused with a reason, however near the largest number they are: adding to
+// one must not come round to a place inside.
+func TestAZip64ThatPointsPastItsEndIsRefused(t *testing.T) {
+	good := zip64(entry{"cmi5.xml", "<courseStructure/>"}, entry{"index.html", "hello"})
+	end64 := bytes.LastIndex(good, []byte{0x50, 0x4b, 0x06, 0x06})
+	loc := bytes.LastIndex(good, []byte{0x50, 0x4b, 0x06, 0x07})
+	dir := bytes.Index(good, []byte{0x50, 0x4b, 0x01, 0x02})
+	extra := dir + 46 + len("cmi5.xml") + 4
+	places := map[string]int{"the ZIP64 end record": loc + 8, "the directory": end64 + 48, "the size": extra, "the packed size": extra + 8, "the local header": extra + 16}
+	for what, at := range places {
+		for _, v := range []uint64{1 << 40, 1<<63 - 1, 1 << 63, 1<<64 - 1, 1<<64 - 8, 1<<64 - 30, 1<<64 - 46, 1<<64 - 56} {
+			raw := slices.Clone(good)
+			binary.LittleEndian.PutUint64(raw[at:], v)
+			if err := catalog.CheckArchive(raw); err == nil || strings.Contains(err.Error(), "cannot be read: runtime error") {
+				t.Errorf("%s at %d: %v", what, v, err)
+			}
+		}
+	}
+	if err := catalog.CheckArchive(good); err != nil {
+		t.Errorf("the ZIP as it was: %v", err)
+	}
+}
+
+// A file of a package is read from any place, back and forth, as a browser asks for a video.
+func TestAPackageFileIsReadInParts(t *testing.T) {
+	body := strings.Repeat("0123456789abcdef", 1<<16)
+	for _, method := range []uint16{zip.Store, zip.Deflate} {
+		raw := rawZip(t, func(zw *zip.Writer) {
+			w, _ := zw.CreateHeader(&zip.FileHeader{Name: "big.mp4", Method: method})
+			io.WriteString(w, body)
+		})
+		zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := catalog.NewEntryReader(t.Context(), zr.File[0])
+		if n, err := f.Seek(0, io.SeekEnd); err != nil || n != int64(len(body)) {
+			t.Fatalf("its size: %d %v", n, err)
+		}
+		for _, at := range []int64{900_000, 5, 6, int64(len(body)) - 3, 0} {
+			if _, err := f.Seek(at, io.SeekStart); err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(io.LimitReader(f, 100))
+			if want := body[at:min(at+100, int64(len(body)))]; err != nil || string(got) != want {
+				t.Fatalf("method %d from %d: %q %v", method, at, got, err)
+			}
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

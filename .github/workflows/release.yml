@@ -5,6 +5,8 @@ on:
   push:
     tags: ["v*"]
 
+concurrency: release-${{ github.ref }} # one run for a version at a time
+
 permissions:
   contents: write # the GitHub release
   packages: write
@@ -27,6 +29,17 @@ jobs:
           fetch-depth: 0 # with main, which the tag must be on
       # CI runs on a pull request's last commit. The tag is on what the merge made of it, which holds the same files whether
       # it was merged, squashed or rebased.
+      - name: This version is not out yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Until its GitHub release is published a run may be repeated and replace what it made. After it, nothing is.
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1) || true
+          case "$draft" in
+            true | *"release not found"*) ;;
+            false) echo "::error::$TAG is published, and its files and image stay as they are. Release a new version."; exit 1 ;;
+            *) echo "::error::GitHub does not say whether $TAG is published: $draft"; exit 1 ;;
+          esac
       - name: CI passed on these files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,10 +106,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           case "$TAG" in *-*) how=(--prerelease --generate-notes) ;; *) how=(--notes-file "docs/releases/$TAG.md") ;; esac
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag "${how[@]}"
-          gh release upload "$TAG" dist/* --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag "${how[@]}"
+          gh release upload "$TAG" dist/* --clobber # into the draft: published, it is never touched again
+          gh release edit "$TAG" --draft=false
       - name: Anyone can download the files
         run: |
           curl -fsSL -o /dev/null "https://github.com/Bochlab/guildhall/releases/download/$TAG/checksums.txt" && exit
           [ "$PRIVATE" = true ] && { echo "::warning::the files need a login while the repository is private."; exit; }
-          echo "::error::the files cannot be downloaded without a login. Make the repository public, then rerun this job."; exit 1
+          echo "::error::the files cannot be downloaded without a login. Make the repository public."; exit 1

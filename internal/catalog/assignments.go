@@ -81,6 +81,12 @@ func (c *Catalog) checkAssignment(ctx context.Context, req api.AssignmentRequest
 	if err := parseDays(req, &a); err != nil {
 		return a, err
 	}
+	if a.course.Valid && a.closes.Time.Format(time.DateOnly) >= c.Now().Local().Format(time.DateOnly) {
+		// Kept or not: other days can open an Exam again that was over, and whose Range designs went Public since.
+		if err := examClosed(ctx, q, a.course.Int64); err != nil {
+			return a, err
+		}
+	}
 	if a.kind == "course" && (!a.opens.Valid || !a.closes.Valid) {
 		if exam, err := c.isExam(ctx, a.slug); err != nil {
 			return a, err

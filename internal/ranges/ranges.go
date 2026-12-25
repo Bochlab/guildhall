@@ -41,8 +41,8 @@ var (
 	ErrWorkstation      = errors.New("that system is not one this Range design allows for its Workstation")
 	ErrNoFreeNumber     = errors.New("no free Range number: every number up to " + fmt.Sprint(ludus.MaxRangeNumber) + " is in use or overlaps GUILDHALL_RESERVED_NETWORKS")
 	ErrLudusAdmin       = errors.New("a Ludus admin user already has this person's Ludus user ID; Guildhall will not act as an admin")
-	ErrExamKey          = errors.New("you hold a Range of an Exam, so Guildhall does not show your Ludus key now: with it you could change what the Exam's grader runs. Destroy that Range first")
-	ErrNoKey            = errors.New("only an enabled Admin or Instructor sees their Ludus key")
+	ErrExamKey          = errors.New("you hold a Range of an Exam, so Guildhall does not show your Ludus key now: with it you could read its answers and change what its grader runs. Destroy that Range first")
+	ErrNoKey            = errors.New("only an Admin sees the key of their own Ludus user, and an Instructor while an Admin allows it on Settings")
 	ErrLudusUserChanged = errors.New("your Ludus user changed while Guildhall was getting its key; try again")
 	ErrLinkedKey        = errors.New("an Admin linked your account to a Ludus user that Guildhall did not create, so Guildhall does not reset its key: whoever uses that key would lose access. Use that Ludus user's own key")
 	ErrBadSettings      = errors.New("the Range Limit, simultaneous deploys, and Range Lifetime must each be a whole number from 1 to " + fmt.Sprint(maxSetting) +
@@ -124,6 +124,7 @@ type Config struct {
 	Sweep    time.Duration    // how often Guildhall looks for Ranges whose Range Lifetime ended
 	Now      func() time.Time // Guildhall's clock for Range Lifetimes; tests move it on
 	Grader   catalog.Role     // Guildhall's grader role, from the binary
+	Secret   []byte           // Guildhall's key file, from which the grader's credentials come
 	Tunnel   Tunnel           // the grader's way into Ranges
 	Results  Results          // files a graded Attempt with the Course; nil is off
 	// Audit keeps why each Range is destroyed and what became of it; nil keeps the default number
@@ -208,6 +209,9 @@ func New(pool *db.DB, lc *ludus.Client, cfg Config, log *slog.Logger) (*Ranges, 
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if len(cfg.Secret) == 0 {
+		return nil, errors.New("Guildhall has no key file to work out the grader's credentials from")
+	}
 	r := &Ranges{pool: pool, ludus: lc, cfg: cfg, log: log, audits: cfg.Audit}
 	if r.audits == nil {
 		r.audits = audit.New(pool, audit.DefaultKeep)
@@ -229,7 +233,8 @@ func New(pool *db.DB, lc *ludus.Client, cfg Config, log *slog.Logger) (*Ranges, 
 		// The ends are in Guildhall's records, so a restart loses no timer.
 		{Name: "Range Lifetime", Every: cfg.Sweep, Run: r.endLifetimes},
 		// Apart: Ludus being out of reach must not hold up the Range Lifetimes.
-		{Name: "the Ranges made outside Guildhall", Every: cfg.Sweep, Run: r.syncOutside}}, cfg.Sweeps...)...)
+		{Name: "the Ranges made outside Guildhall", Every: cfg.Sweep, Run: r.syncOutside},
+		{Name: "the Ludus keys of who may have none any more", Every: cfg.Sweep, Run: r.endKeys}}, cfg.Sweeps...)...)
 	return r, nil
 }
 
@@ -333,7 +338,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			checkVMs = append(checkVMs, k.VM)
 		}
 	}
-	if err := r.checkWindowsGrader(ctx, q, p, config, checkVMs, unit.Exam); err != nil && !errors.As(err, &read) {
+	if err := r.checkGrader(ctx, q, p, config, checkVMs, unit.Exam); err != nil && !errors.As(err, &read) {
 		return api.Range{}, err
 	}
 	var row db.Range
@@ -372,11 +377,6 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 				return err
 			}
 		}
-		var key, password string
-		// The grader account is made only where a state or events Check logs in with it; seeded flags need none.
-		if slices.ContainsFunc(unit.Checks, func(k api.Check) bool { return k.Kind == "state" || k.Kind == "events" }) {
-			key, password = newGraderSecrets()
-		}
 		// Kept while Range Lifetime is off too; turning it on restarts every Range's lifetime.
 		end := r.cfg.Now().Add(time.Duration(s.RangeLifetimeHours) * time.Hour)
 		// A letter first and random after, so it never names a Range Guildhall did not create. Short, as Blueprints name
@@ -404,7 +404,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 		row, err = q.CreateRange(ctx, db.CreateRangeParams{
 			LudusRangeID: "r" + strings.ToLower(rand.Text()[:5]), LudusMarker: strings.ToLower(rand.Text()[:12]), PersonID: p.ID, BlueprintID: b.ID, Workstation: workstation,
 			EndsAt: db.At(end), Course: unit.Course, Unit: courseUnit(unit),
-			GraderKey: key, GraderPassword: password, State: state, Exam: unit.Exam,
+			Grader: slices.ContainsFunc(unit.Checks, onVM), State: state, Exam: unit.Exam,
 			CourseID: sql.NullInt64{Int64: unit.CourseID, Valid: unit.CourseID != 0}, Sitting: unit.Sitting, TestRun: test, TestOf: unit.Release, LookUntil: look,
 		})
 		if err != nil {
@@ -616,7 +616,8 @@ func (r *Ranges) Settings(ctx context.Context) (api.Settings, error) {
 	return api.Settings{RangeLimit: int(s.RangeLimit), ServerBudgetGB: int(s.ServerBudgetGb.Int32), MaxDeploys: int(s.MaxDeploys),
 		RangeLifetimeHours: int(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 		RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
-		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn}, err
+		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn,
+		InstructorKeys: &s.InstructorKeys}, err
 }
 
 // SetSettings changes the limits. Ranges already held stay, even past a lowered limit,
@@ -645,6 +646,10 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 		if s.ForgeLimitOn != nil {
 			forgeGB, forgeOn = int32(s.ForgeLimitGB), *s.ForgeLimitOn
 		}
+		instructorKeys := old.InstructorKeys
+		if s.InstructorKeys != nil {
+			instructorKeys = *s.InstructorKeys
+		}
 		if s.RangeLifetimeOn && !old.RangeLifetimeOn {
 			end := r.cfg.Now().Add(time.Duration(s.RangeLifetimeHours) * time.Hour)
 			if err := q.RestartLifetimes(ctx, db.At(end)); err != nil {
@@ -656,7 +661,7 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 			MaxDeploys: int32(s.MaxDeploys), RangeLifetimeHours: int32(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 			RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
 			TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: second,
-			ForgeLimitGb: forgeGB, ForgeLimitOn: forgeOn,
+			ForgeLimitGb: forgeGB, ForgeLimitOn: forgeOn, InstructorKeys: instructorKeys,
 		}); err != nil {
 			return err
 		}
@@ -1511,6 +1516,12 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 	for _, k := range checks {
 		checkVMs = append(checkVMs, k.Vm)
 	}
+	// Someone may have made it an admin in Ludus since: then a Range of it reaches what is everyone's.
+	if u, _, err := r.ludus.User(ctx, owner.LudusUserID.String); err != nil {
+		return wait, &readError{"cannot read the person's Ludus user", err}
+	} else if u.IsAdmin {
+		return r.fail(ctx, row, ErrLudusAdmin.Error())
+	}
 	if !row.Created {
 		return r.create(ctx, row, owner, b, config, checkVMs)
 	}
@@ -1536,7 +1547,7 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 	// D6 again before the config goes: this step may resume long after the Range was made (a failed config send,
 	// a restart), and the person's own ansible.windows may have changed since.
 	var receipt ReceiptError
-	if err := r.checkWindowsGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
+	if err := r.checkGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
 		return r.fail(ctx, row, err.Error())
 	} else if err != nil {
 		return wait, err
@@ -1545,7 +1556,7 @@ func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (out
 		if err := r.installGrader(ctx); err != nil {
 			return wait, err
 		}
-		if config, err = withGrader(config, checks, row.GraderKey, row.GraderPassword); err != nil {
+		if config, err = withGrader(config, checks, r.graderSecret(row)); err != nil {
 			return wait, err
 		}
 	}
@@ -1682,7 +1693,7 @@ func (r *Ranges) create(ctx context.Context, row db.Range, owner db.Person, b db
 	// D6 again here, before anything is made in Ludus, as the launch may have waited in the Launch Queue and the
 	// person's own ansible.windows may have changed meanwhile. A failed look-up is tried again.
 	var receipt ReceiptError
-	if err := r.checkWindowsGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
+	if err := r.checkGrader(ctx, q, owner, config, checkVMs, row.Exam); errors.As(err, &receipt) {
 		return r.fail(ctx, row, err.Error())
 	} else if err != nil {
 		return wait, err
@@ -2492,6 +2503,11 @@ func (r *Ranges) LudusKey(ctx context.Context, p db.Person) (userID, key string,
 		return "", "", err
 	}
 	defer c.Release()
+	if may, err := r.MayHoldKey(ctx, p); err != nil {
+		return "", "", err
+	} else if !may { // in the role they work in now, too
+		return "", "", ErrNoKey
+	}
 	if !p.LudusUserID.Valid {
 		if p, err = r.createUser(ctx, p.ID); err != nil {
 			return "", "", err
@@ -2507,8 +2523,8 @@ func (r *Ranges) LudusKey(ctx context.Context, p db.Person) (userID, key string,
 	} else if u.IsAdmin {
 		return "", "", ErrLudusAdmin
 	}
-	// A shown key can change the account's own collections, which an Exam's Windows grader runs: never
-	// while the person holds an Exam's Range, and recorded first, so the account is taken as uncontrolled from now.
+	// A shown key reads a Range's seeded flags and can change the account's own collections, which an Exam's Windows
+	// grader runs: never while the person holds an Exam's Range, and recorded first, so the account is taken as uncontrolled from now.
 	// Both in one transaction: a launch that commits first is seen, and one after sees the record.
 	err = r.pool.Write(ctx, func(q *db.Queries) error {
 		if err := keyAllowed(ctx, q, p); err != nil {
@@ -2534,15 +2550,73 @@ func (r *Ranges) LudusKey(ctx context.Context, p db.Person) (userID, key string,
 	return p.LudusUserID.String, key, nil
 }
 
-// keyAllowed checks, in q's transaction, that they may still have the key of the Ludus user p holds: still staff,
+// mayHoldKey is whether p, enabled, may have the key of their own Ludus user: with it they can do in Ludus what Guildhall
+// does not see, so an Admin allows it for Instructors. KeysToEnd says the same.
+func mayHoldKey(p db.Person, s db.Setting) bool {
+	return p.IsAdmin || p.IsInstructor && s.InstructorKeys
+}
+
+// MayHoldKey is mayHoldKey with the settings of now.
+func (r *Ranges) MayHoldKey(ctx context.Context, p db.Person) (bool, error) {
+	s, err := db.New(r.pool).GetSettings(ctx)
+	return err == nil && mayHoldKey(p, s), err
+}
+
+// endKeys ends the shown key of everyone who may have none any more: disabled, no longer staff by whatever way, or an
+// Instructor once an Admin turned those keys off. Ludus makes another key, and nobody sees it.
+func (r *Ranges) endKeys(ctx context.Context) error {
+	ids, err := db.New(r.pool).KeysToEnd(ctx)
+	for _, id := range ids {
+		if e := r.endKey(ctx, id); e != nil {
+			err = errors.Join(err, fmt.Errorf("person %d: %w", id, e))
+		}
+	}
+	return err
+}
+
+func (r *Ranges) endKey(ctx context.Context, id int64) error {
+	c, err := r.pool.Claim(ctx, personClaim(id)) // no key is shown meanwhile, and their Ludus user stays theirs
+	if err != nil {
+		return err
+	}
+	defer c.Release()
+	q := db.New(r.pool)
+	if ids, err := q.KeysToEnd(ctx); err != nil || !slices.Contains(ids, id) {
+		return err // allowed again
+	}
+	p, err := q.GetPerson(ctx, id)
+	if err != nil {
+		return err
+	}
+	user := p.LudusUserID.String
+	if _, found, err := r.ludus.User(ctx, user); err != nil {
+		return err
+	} else if found { // one gone from Ludus has no key
+		if _, err := r.ludus.ResetKey(ctx, user); err != nil {
+			return err
+		}
+	}
+	return r.pool.Write(ctx, func(q *db.Queries) error {
+		if err := q.SetKeyEnded(ctx, id); err != nil {
+			return err
+		}
+		return r.audits.RecordIn(ctx, q, audit.Event{Action: "person.end_ludus_key", Principal: System, Target: "ludus_user:" + user, Outcome: audit.OK, Correlation: rand.Text()})
+	})
+}
+
+// keyAllowed checks, in q's transaction, that they may still have the key of the Ludus user p holds: still allowed one,
 // enabled and not being deleted, and still bound to that Ludus user, which is Guildhall's.
 func keyAllowed(ctx context.Context, q *db.Queries, p db.Person) error {
 	now, err := q.GetPerson(ctx, p.ID)
 	if err != nil {
 		return err
 	}
+	s, err := q.GetSettings(ctx)
+	if err != nil {
+		return err
+	}
 	switch {
-	case now.Disabled || now.Deleting || !(now.IsAdmin || now.IsInstructor):
+	case now.Disabled || now.Deleting || !mayHoldKey(now, s):
 		return ErrNoKey
 	case now.LudusUserID != p.LudusUserID || now.LudusUserLinked:
 		return ErrLudusUserChanged

@@ -61,6 +61,7 @@ func TestAnExamSubmitOnAnAccountThatCannotRelaunchAsksStaff(t *testing.T) {
 	t.Parallel()
 	for _, c := range []string{"linked", "key shown"} {
 		a := newApp(t)
+		a.instructorKeys(true)
 		admin := a.adminCookie()
 		var cookie, user string
 		if c == "linked" {

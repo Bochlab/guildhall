@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -29,9 +28,9 @@ func TestATraineeSeesAndTouchesOnlyWhatIsTheirs(t *testing.T) {
 	id := a.launchUnit(trainee, "flags", "one").body["id"].(float64)
 	a.waitState(trainee, id, "deploying")
 	_, flags := seededFlags(t, rangeOf(t, a.ludus, "guildhallp2").Config)
-	var key, password string
-	if err := a.pool.QueryRowContext(context.Background(), "SELECT grader_key, grader_password FROM ranges WHERE id = $1", int64(id)).Scan(&key, &password); err != nil || key == "" || password == "" {
-		t.Fatalf("the grader key: %q %v", key, err)
+	key, _ := graderVars(t, rangeOf(t, a.ludus, "guildhallp2").Config)
+	if key == "" {
+		t.Fatal("no grader key")
 	}
 	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
 	a.waitState(trainee, id, "deployed")
@@ -58,7 +57,7 @@ func TestATraineeSeesAndTouchesOnlyWhatIsTheirs(t *testing.T) {
 	}
 
 	// No API the Trainee calls holds an expected answer, a path, a command, a seeded flag, the grader's credential, or what a state Check found.
-	secrets := []string{"answer-abc", "answer-decoy", "/root/flag.txt", "/tmp/other.txt", "\"true\"", "Use sudo", "Think of abc", flags["/root/flag.txt"], flags["/tmp/other.txt"], password, key, "command not found"}
+	secrets := []string{"answer-abc", "answer-decoy", "/root/flag.txt", "/tmp/other.txt", "\"true\"", "Use sudo", "Think of abc", flags["/root/flag.txt"], flags["/tmp/other.txt"], key, "command not found"}
 	for _, path := range []string{"/api/home", "/api/learn/courses", "/api/learn/courses/flags", "/api/learn/courses/flags/scoreboards", "/api/ranges",
 		fmt.Sprintf("/api/ranges/%d", int(id)), fmt.Sprintf("/api/ranges/%d/topology", int(id)), "/api/me", "/api/status"} {
 		status, body, _ := a.raw("GET", path, trainee)

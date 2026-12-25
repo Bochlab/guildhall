@@ -637,6 +637,77 @@ func TestAnExpiredInviteDoesNotLinkASignIn(t *testing.T) {
 	}
 }
 
+// Whoever used an invite's link holds a password to the account. Once the person it names links their own identity, that
+// password, its logins, its reset link and its API keys are worth nothing.
+func TestLinkingAnIdentityEndsThePasswordOfTheInvite(t *testing.T) {
+	t.Parallel()
+	a, idp := newOIDCApp(t, identity.OIDCConfig{AllowedDomain: "example.com"})
+	admin := a.adminCookie()
+	teacher := a.addPerson("teacher@example.com", false, true)
+	_, token, _ := strings.Cut(a.must(201, a.invite(teacher, "pat@example.com"))["url"].(string), "#")
+	const pass = "a password of the inviter"
+	r := a.do("POST", "/api/invite/accept", map[string]string{"token": token, "password": pass})
+	held := "__Host-Http-guildhall_session=" + sessionCookie(t, r).Value
+	id := a.personID(admin, "pat@example.com")
+	if p := a.person(admin, id); p["invitedBy"] != "teacher@example.com" {
+		t.Fatalf("People does not say who invited Pat: %v", p)
+	}
+	a.must(200, a.do("POST", "/api/people/"+toS(id), map[string]any{"isAuthor": true}, "Cookie", admin))
+	key := a.key(held)
+	reset := a.must(201, a.do("POST", "/api/people/"+toS(id)+"/reset-link", nil, "Cookie", admin))["url"].(string)
+
+	a.ssoLink(admin, id, true)
+	pat := a.ssoCookie(idp, map[string]any{"email": "pat@example.com"})
+	if a.signedInAs(pat) != "pat@example.com" {
+		t.Fatal("Pat's own identity did not link")
+	}
+	if a.stillIn(held) || a.do("GET", "/api/me", nil, "Authorization", "Bearer "+key).status != 401 {
+		t.Fatal("a login or key made with the invite's password still works")
+	}
+	if r := a.do("POST", "/api/login", map[string]string{"email": "pat@example.com", "password": pass}); r.status != 401 {
+		t.Fatalf("the invite's password still signs in: %d", r.status)
+	}
+	_, token, _ = strings.Cut(reset, "#")
+	if r := a.do("POST", "/api/reset/accept", map[string]string{"token": token, "password": pass}); r.status != 403 {
+		t.Fatalf("the reset link from before still works: %d %v", r.status, r.body)
+	}
+	if r := a.do("POST", "/api/people/"+toS(id)+"/reset-link", nil, "Cookie", admin); r.status != 409 {
+		t.Fatalf("a link past the identity provider: %d %v", r.status, r.body)
+	}
+	// Pat's next sign-in with the same identity ends nothing.
+	key = a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 90}, "Cookie", pat))["key"].(string)
+	a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"}))
+	if !a.stillIn(pat) || a.do("GET", "/api/me", nil, "Authorization", "Bearer "+key).status != 200 {
+		t.Fatal("signing in again ended Pat's own login or key")
+	}
+	// A key follows Pat's access at the provider: it stops 30 days after the last sign-in there, and goes on after the next.
+	a.later(31 * 24 * time.Hour)
+	if s := a.do("GET", "/api/me", nil, "Authorization", "Bearer "+key).status; s != 401 {
+		t.Fatalf("the key 31 days after the last single sign-on: %d", s)
+	}
+	a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"}))
+	if s := a.do("GET", "/api/me", nil, "Authorization", "Bearer "+key).status; s != 200 {
+		t.Fatalf("the key after the next single sign-on: %d", s)
+	}
+}
+
+// An invite lets a first single sign-on in only while whoever made it may still invite.
+func TestAnInviteOfADemotedInstructorLetsNoSignOnIn(t *testing.T) {
+	t.Parallel()
+	a, idp := newOIDCApp(t, identity.OIDCConfig{})
+	admin := a.adminCookie()
+	ina := a.addPerson("ina@example.com", false, true)
+	a.must(201, a.invite(ina, "pat@example.com"))
+	a.must(200, a.do("POST", "/api/people/"+toS(a.personID(admin, "ina@example.com")), map[string]any{"isInstructor": false}, "Cookie", admin))
+	if to, _ := a.sso(idp, map[string]any{"email": "pat@example.com"}); to.Query().Get("sso_error") == "" {
+		t.Fatalf("the invited person got in: %s", to)
+	}
+	a.must(201, a.invite(admin, "pat@example.com"))
+	if a.signedInAs(a.ssoCookie(idp, map[string]any{"email": "pat@example.com"})) != "pat@example.com" {
+		t.Fatal("the Admin's invite let nobody in")
+	}
+}
+
 // The linked identity signing in as usual leaves an Admin's allowed replacement waiting for its new identity.
 func TestTheOldIdentitySigningInKeepsAnAllowedReplacement(t *testing.T) {
 	t.Parallel()

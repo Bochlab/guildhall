@@ -64,6 +64,10 @@ export interface Me {
    * Launched is true for a login another LMS's launch opened: it reaches one Range Unit.
    */
   launched?: boolean;
+  /**
+   * LudusKey: the person may have the key of their own Ludus user.
+   */
+  ludusKey?: boolean;
 }
 /**
  * ViewAs has this login work in one of the person's roles (POST /api/view-as), empty for all; the answer is Me.
@@ -231,6 +235,11 @@ export interface Settings {
    */
   forgeLimitGB: number /* int */;
   forgeLimitOn?: boolean;
+  /**
+   * InstructorKeys: an Instructor may have the key of their own Ludus user, as an Admin always may. Turned off, the keys
+   * Instructors hold end. A change without it leaves it as it is.
+   */
+  instructorKeys?: boolean;
 }
 /**
  * RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
@@ -1725,6 +1734,10 @@ export interface Person {
    */
   yourInvite: boolean;
   /**
+   * InvitedBy is who first invited them, while that person is here: their link may have been used by whoever had it.
+   */
+  invitedBy?: string;
+  /**
    * SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
    * an earlier OIDC_ISSUER does not count.
    */
@@ -2800,7 +2813,8 @@ export interface AuditPage {
    */
   next: number /* int64 */;
   /**
-   * Oldest is the time of the oldest event of something done that is still kept: anything older is gone. Null when none is.
+   * Oldest is the time of the oldest event of something done that is still kept. Once
+   * the audit is full, whoever has the most events has lost some that are newer. Null when none is.
    */
   oldest?: string /* RFC 3339 */;
 }

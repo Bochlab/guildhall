@@ -91,10 +91,10 @@ func (vm *VM) winrm(w http.ResponseWriter, r *http.Request, c *ntlmConn) {
 			w.WriteHeader(http.StatusUnauthorized)
 		case 3:
 			vm.mu.Lock()
-			password := vm.WinPassword
+			password, known := vm.WinPasswords[vm.winFrom[r.RemoteAddr]]
 			vm.mu.Unlock()
 			s, err := ntlmAuthenticate(token, c.challenge, "guildhallgrader", password)
-			if err != nil {
+			if err != nil || !known {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
@@ -187,6 +187,13 @@ func (vm *VM) winrm(w http.ResponseWriter, r *http.Request, c *ntlmConn) {
 			return cmp.Or(out.Flush(), r.Context().Err())
 		})
 		return
+	}
+	if vm.flood() == "names" { // small, and large once parsed: every element is below every name
+		names := new(strings.Builder)
+		for i := range 2000 {
+			fmt.Fprintf(names, ` xmlns:n%d="u"`, i)
+		}
+		reply = "<r" + names.String() + ">" + strings.Repeat("<a/>", 10_000) + "</r>"
 	}
 	enc := c.session.encrypt([]byte(reply))
 	w.Header().Set("Content-Type", `multipart/encrypted;protocol="application/HTTP-SPNEGO-session-encrypted";boundary="Encrypted Boundary"`)

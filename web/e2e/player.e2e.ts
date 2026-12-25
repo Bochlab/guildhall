@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedCourse, approvedSeed, invitedLearner, nav, onAdminPage, page, post, shots, openPerson } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, invitedLearner, nav, onAdminPage, page, post, shots, openPerson } from "./staff"
 
 // The Course player from first page to passed quiz; then every page, on an install in use: Courses of each style, and a
 // learner they are assigned to.
@@ -10,7 +10,8 @@ import { approvedCourse, approvedSeed, invitedLearner, nav, onAdminPage, page, p
 onAdminPage(async () => {
   await approvedSeed()
   const learner = await invitedLearner()
-  for (const slug of ["first-flag", "final-exam"]) await approvedCourse(slug)
+  await approvedCourse("first-flag")
+  await approvedExam()
   const today = new Date().toLocaleDateString("sv-SE")
   for (const slug of ["linux-first-steps", "first-flag"]) await post("/api/assignments", { kind: "course", slug, personIds: [learner] })
   await post("/api/assignments", { kind: "course", slug: "final-exam", personIds: [learner], opensOn: today, closesOn: today })

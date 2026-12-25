@@ -187,8 +187,12 @@ func (a *app) approveBlueprint(cookie string, id any, rank string) resp {
 	return a.approve(cookie, a.releaseOf("blueprint_id", id), rank)
 }
 
+// approveCourse approves a Course version. An Exam's Range designs must be Private, and are made so; the test whose
+// matter that is approves the release itself.
 func (a *app) approveCourse(cookie string, id any) resp {
 	a.t.Helper()
+	a.sql(`INSERT INTO blueprint_settings (slug, public) SELECT d.slug, false FROM course_designs d JOIN courses c ON c.id = d.course_id
+		WHERE c.id = $1 AND c.style = 'exam' ON CONFLICT (slug) DO UPDATE SET public = false`, id)
 	return a.approve(cookie, a.releaseOf("course_id", id), "")
 }
 
@@ -212,6 +216,12 @@ func (a *app) writeCourse(folder string, files map[string]string) {
 func (a *app) secondPerson(on bool) {
 	a.t.Helper()
 	a.sql("UPDATE settings SET second_person = $1", on)
+}
+
+// instructorKeys lets Instructors have the key of their own Ludus user, or not, which is so on a new install.
+func (a *app) instructorKeys(on bool) {
+	a.t.Helper()
+	a.sql("UPDATE settings SET instructor_keys = $1", on)
 }
 
 // author adds a person with the Author role.

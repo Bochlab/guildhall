@@ -240,8 +240,9 @@ func TestDestroyKeepsTheGradeAndExcludesRangeSecrets(t *testing.T) {
 	at := a.graded(trainee, "flags", map[string]string{"fixed": "answer-abc", "not-decoy": "other", "seeded": flag})
 	u := a.unit(trainee, "flags")
 	id := u["range"].(map[string]any)["id"].(float64)
-	var marker, key, password string
-	if err := a.pool.QueryRowContext(t.Context(), "SELECT ludus_marker, grader_key, grader_password FROM ranges WHERE id = $1", int64(id)).Scan(&marker, &key, &password); err != nil {
+	key, _ := graderVars(t, rangeOf(t, a.ludus, "guildhallp2").Config)
+	var marker string
+	if err := a.pool.QueryRowContext(t.Context(), "SELECT ludus_marker FROM ranges WHERE id = $1", int64(id)).Scan(&marker); err != nil {
 		t.Fatal(err)
 	}
 	r := a.do("POST", fmt.Sprintf("/api/ranges/%d/destroy", int(id)), nil, "Cookie", admin, "X-Request-Id", "untrusted-request-id")
@@ -262,7 +263,7 @@ func TestDestroyKeepsTheGradeAndExcludesRangeSecrets(t *testing.T) {
 		t.Fatal("the diagnostic line does not identify the audited request")
 	}
 	raw := fmt.Sprint(trail, lines)
-	for _, secret := range []string{marker, key, password, flag, "answer-abc", "untrusted-request-id"} {
+	for _, secret := range []string{marker, key, flag, "answer-abc", "untrusted-request-id"} {
 		if secret == "" || strings.Contains(raw, secret) {
 			t.Fatal("missing test secret or unsafe destroy audit")
 		}

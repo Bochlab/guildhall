@@ -162,11 +162,11 @@ test("an Admin adds a reader of the learning records, removes it, and turns the 
 
 test("staff see their own Ludus key once", async () => {
   await page.goto("/profile")
-  // Before the button: asking for a key takes the account out of graded Windows Exams, even if none appears:
-  // with the key they could change what the Exam's grader runs.
-  await expect(page.getByText(/once you ask for a key, this account can no longer sit a graded Exam on a Windows VM, even if no key appears/)).toBeVisible()
+  // Before the button: asking for a key takes the account out of graded Exams, even if none appears: with the key they
+  // could read or change what the Exam is graded by.
+  await expect(page.getByText(/once you ask for one, this account can no longer sit such an Exam, even if no key appears/)).toBeVisible()
   // A screen reader hears it on the button, before pressing it.
-  await expect(page.getByRole("button", { name: "Show my Ludus key" })).toHaveAccessibleDescription(/no longer sit a graded Exam on a Windows VM, even if no key appears/)
+  await expect(page.getByRole("button", { name: "Show my Ludus key" })).toHaveAccessibleDescription(/no longer sit such an Exam, even if no key appears/)
   await page.getByRole("button", { name: "Show my Ludus key" }).click()
   await expect(page.getByLabel(/Run this in your shell/)).toHaveValue(/LUDUS_API_KEY='fake-user-key-/)
   await checkAll(page, "Ludus key")

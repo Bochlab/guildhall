@@ -22,6 +22,7 @@ import (
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun/netstack"
 
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"github.com/Bochlab/guildhall/internal/ludus"
 )
 
@@ -87,7 +88,9 @@ func (t *Tunnel) Run(ctx context.Context) {
 	changed := false // the open tunnel may be the wrong one
 	for {
 		if changed || !t.Status().Up() && time.Since(asked) > t.retry {
-			t.sync(ctx, changed)
+			if err := jobs.Safely(ctx, func(ctx context.Context) error { t.sync(ctx, changed); return nil }); err != nil {
+				t.log.Error("the tunnel into Ranges", "err", err)
+			}
 			asked, changed = time.Now(), false
 		}
 		now := "up"

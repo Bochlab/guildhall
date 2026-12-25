@@ -240,6 +240,7 @@ func TestDeletingAPersonRemovesThemAfterTheirRangesAndLudusUser(t *testing.T) {
 func TestDeletingAPersonsLudusUserLeavesEveryRangeItHolds(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	a.ludus.SetCreateDefaultRange(true) // each Ludus user comes with an empty default Range
 	admin := a.adminCookie()
 	for i, action := range []string{"delete-ludus-user", "delete"} {
@@ -303,6 +304,7 @@ func TestDeletingAPersonsLudusUserLeavesEveryRangeItHolds(t *testing.T) {
 func TestALudusUserGuildhallDidNotMakeForThePersonIsNeverTheirs(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	a.adminCookie()
 	// Another Guildhall on the same Ludus already made its person 2's user.
 	a.ludus.AddUser("guildhallp2", false)
@@ -320,6 +322,7 @@ func TestALudusUserGuildhallDidNotMakeForThePersonIsNeverTheirs(t *testing.T) {
 func TestAFallbackLudusUserIDSomeoneElseTookIsNeverAdopted(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	admin := a.adminCookie()
 	a.ludus.AddUser("guildhallp2", false) // another Guildhall's person 2
 	email := "author@example.com"

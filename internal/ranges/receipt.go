@@ -81,20 +81,30 @@ func (e UnitError) Error() string { return string(e) }
 // errSuperseded is a receipt read the database did not keep: a newer one, or a change of Ludus user, came first.
 var errSuperseded = errors.New("a newer look, or a change of Ludus user, came first")
 
-// checkWindowsGrader applies D6 to a launch whose grader runs on a Windows VM of config (checkVMs are the VMs its
-// Checks name): it reads the person's receipt and refuses while their own ansible.windows is at another version than
-// Ludus installs. For an Exam it also refuses a receipt it could not verify, and a linked Ludus user, whose own key
-// can change that copy at any time. Otherwise an unverified receipt only shows on the People page.
-func (r *Ranges) checkWindowsGrader(ctx context.Context, q *db.Queries, p db.Person, config string, checkVMs []string, exam bool) error {
+// checkGrader refuses a launch whose grading could not be believed. An Exam is taken only on a Ludus user nobody holds a
+// key of but Guildhall: a key reads the Range's config with its seeded flags, and changes what the grader runs. So a
+// linked Ludus user, or one whose key was asked for, launches none. Where the grader runs on a Windows VM of config
+// (checkVMs are the VMs its Checks name), it also reads the person's receipt and refuses while their own ansible.windows
+// is at another version than Ludus installs, and for an Exam one it could not verify. Otherwise an unverified receipt
+// only shows on the People page.
+func (r *Ranges) checkGrader(ctx context.Context, q *db.Queries, p db.Person, config string, checkVMs []string, exam bool) error {
 	if !p.LudusUserID.Valid {
 		return nil
 	}
-	if windows, err := windowsGrader(config, checkVMs); err != nil || !windows {
-		return err
+	if exam {
+		// Before the receipt: a key shown while Ludus answers is caught by the check when the launch leaves the queue.
+		switch shown, err := q.KeyShown(ctx, p.ID); {
+		case err != nil:
+			return err
+		case shown:
+			return ReceiptError("An Exam is taken on a Ludus user only Guildhall has a key to, and a key to yours was asked for on Profile (even if none appeared, Guildhall counts it as shown). " +
+				"Ask staff to give you an account Guildhall makes for the Exam.")
+		case p.LudusUserLinked:
+			return ReceiptError("An Exam is taken on a Ludus user only Guildhall has a key to, and yours is linked, so it has a key of its own. " +
+				"Ask staff to give you an account Guildhall made for the Exam.")
+		}
 	}
-	// Read before the receipt: a key shown while Ludus answers is caught by the check when the launch leaves the queue.
-	shown, err := q.KeyShown(ctx, p.ID)
-	if err != nil {
+	if windows, err := windowsGrader(config, checkVMs); err != nil || !windows {
 		return err
 	}
 	rc, err := r.readReceipt(ctx, q, p)
@@ -105,12 +115,6 @@ func (r *Ranges) checkWindowsGrader(ctx context.Context, q *db.Queries, p db.Per
 	case rc.State == receiptChanged:
 		return ReceiptError(fmt.Sprintf("Your own Ludus user holds %s %s, and Guildhall's grader on Windows runs the %s that Ludus installs (%s). "+
 			"Guildhall never replaces it: ask an Admin to put Ludus's copy back on your Ludus user, then launch again.", graderCollection, rc.Version, graderCollection, rc.Expected))
-	case exam && shown:
-		return ReceiptError("This Exam grades a Windows VM, and a key to your Ludus user was asked for on Profile (even if none appeared, Guildhall counts it as shown), which can change what the grader runs. " +
-			"Ask staff to give you an account Guildhall makes for the Exam.")
-	case exam && p.LudusUserLinked:
-		return ReceiptError("This Exam grades a Windows VM, and your Ludus user is linked, so its own key can change what the grader runs. " +
-			"Ask staff to give you an account Guildhall made for the Exam.")
 	case exam && rc.State != receiptStock:
 		return ReceiptError(fmt.Sprintf("This Exam grades a Windows VM, and Guildhall could not verify the %s on your Ludus user (%s). "+
 			"Ask staff to check it on the People page.", graderCollection, rc.State))
@@ -140,8 +144,8 @@ func (e ExamRangeError) Error() string {
 // provisioned refuses a Submit on a Range that does not fit the version it is graded on: launched from another
 // Blueprint (the Approved one the Range Unit launches now), with other Check
 // bindings, or with a VM whose OS differs under the same name, or a target that cannot run the Checks. An Exam's
-// (exam) gets ExamRangeError, an ordinary one RangeMismatchError. Where an Exam's either side grades on Windows, it
-// also needs a Range launched under the Exam's checks (rg.Exam) on a still controlled account. Each
+// (exam) gets ExamRangeError, an ordinary one RangeMismatchError. An Exam's also needs a still controlled account, and
+// where either side grades on Windows a Range launched under the Exam's checks (rg.Exam). Each
 // config is judged as it runs: the held Range with its Workstation, a new one with the default. No Submit is used.
 func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range, bp db.Blueprint, courseID int64, unitKey string, exam bool) error {
 	refuse := func(why string) error {
@@ -187,7 +191,7 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 		return err
 	}
 	// The VMs the Range was launched with Checks on, and those the sitting's version grades: each must be bound the
-	// same way, on a VM of the same OS, and any of them on Windows brings in the Windows grader's conditions.
+	// same way, on a VM of the same OS.
 	bound := map[string]db.RangeCheck{}
 	var vms []string
 	for _, k := range checks {
@@ -213,7 +217,7 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 	if !fits {
 		return refuse("the Range was launched from another Range design, with other Checks, or with a VM of another OS than the version graded")
 	}
-	if !windows || !exam {
+	if !exam {
 		return nil
 	}
 	p, err := q.GetPerson(ctx, personID)
@@ -229,7 +233,7 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 		return ExamRangeError{"the account's Ludus user is linked"}
 	case shown:
 		return ExamRangeError{"a key to the account's Ludus user was asked for"}
-	case !rg.Exam:
+	case windows && !rg.Exam:
 		return ExamRangeError{"the Range was not launched under the Exam's checks (before the Course was an Exam, or before the upgrade)"}
 	}
 	return nil

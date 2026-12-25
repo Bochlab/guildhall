@@ -243,7 +243,8 @@ func TestThePublisherSiteServesOnlyLaunchRoutes(t *testing.T) {
 func siteHeaders(t *testing.T, what string, r dresp) {
 	t.Helper()
 	for k, v := range map[string]string{"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
-		"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN"} {
+		"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN",
+		"Strict-Transport-Security": "max-age=2592000"} {
 		if got := r.header.Get(k); got != v {
 			t.Fatalf("%s: %s is %q", what, k, got)
 		}

@@ -45,8 +45,16 @@ func TestOnePersonsPageReadsNoTableOfPeopleWhole(t *testing.T) {
 	a.approvedKali(admin)
 	a.publicCourse(admin, "flags", flagCourse())
 	ana := a.addPerson("ana@example.com", false, false)
-	a.sweep, a.poll = 1<<40, time.Hour // the queries counted are the pages'
+	a.sweep, a.poll = 1<<40, time.Hour // the queries counted are the pages', once the sweeps had their only round
+	if err := a.rg.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	a.queries.take()
 	a.start()
+	for _, q := range []string{"AnyLifetimeEnded", "ForgetSignInPlaces", keysSweep} {
+		a.known(q)
+		eventually(t, "the only round of "+q, func() bool { return a.ran(q) > 0 })
+	}
 	texts, asked := queryTexts(t), map[string]bool{}
 	for _, path := range []string{"/api/home", "/api/ranges", "/api/learn/courses", "/api/learn/courses/flags", "/api/designs"} {
 		a.queries.take()

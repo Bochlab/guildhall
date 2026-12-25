@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { checkAll } from "./check"
-import { approvedCourse, approvedSeed, failDeploy, page, person, post } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, failDeploy, page, person, post } from "./staff"
 
 // Every page of the five sites, on an install in use, as each role that may open it: it passes the accessibility checks
 // at phone, tablet and desktop widths, reads nothing twice, and asks no more than it did. A role is a file of its own,
@@ -11,7 +11,8 @@ const id: Record<string, string | number> = {}
 /** What the Admin published before anyone came. */
 export async function published() {
   await approvedSeed()
-  for (const slug of ["first-flag", "final-exam"]) await approvedCourse(slug)
+  await approvedCourse("first-flag")
+  await approvedExam()
 }
 
 /** The people of the install in the order they came, each with what they or the Admin did then. A role finds what those

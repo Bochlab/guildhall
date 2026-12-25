@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
-import { approvedCourse, approvedSeed, destroy, menu, nav, onAdminPage, page, post, shots } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, destroy, menu, nav, onAdminPage, page, post, shots } from "./staff"
 
 // A Trainee takes a Course, a CTF and an Exam, and staff follow them.
 
@@ -193,7 +193,7 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
 
 test("a Trainee takes an Exam: each Submit is only received, an Instructor ends it, and signs it off from Reviews", async () => {
   test.setTimeout(240_000)
-  await approvedCourse("final-exam")
+  await approvedExam()
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
   const learnerID = people.find((p) => p.email === "learner@example.com")!.id
   const today = new Date().toLocaleDateString("sv-SE")

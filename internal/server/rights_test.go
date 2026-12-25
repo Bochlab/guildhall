@@ -202,6 +202,7 @@ var rights = map[string]string{
 func TestEveryRouteLetsInWhoItShould(t *testing.T) {
 	t.Parallel()
 	a, l, admin := lmsApp(t)
+	a.instructorKeys(true) // else only an Admin has one (TestAnInstructorsLudusKeyIsTheAdminsToAllow)
 	course := a.withFlags(l, admin)
 	author := a.author("author@example.com")
 	kim := a.opened(l.launch("kim", 0))

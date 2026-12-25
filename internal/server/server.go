@@ -118,7 +118,7 @@ func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *rang
 	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "cross-origin request refused")
 	}))
-	return withRequestID(withAppPolicy(s.withoutSiteHost(withSocketOrigin(s.origin, csrf.Handler(s.inner))))), nil
+	return withRequestID(withAppPolicy(u.Scheme == "https", s.withoutSiteHost(withSocketOrigin(s.origin, csrf.Handler(s.inner))))), nil
 }
 
 // pinned ties each request to the Ludus server Guildhall works with when it comes in: what it reads of people and Ranges is
@@ -260,8 +260,12 @@ func (s *Server) viewAs(w http.ResponseWriter, r *http.Request, _ identity.Perso
 // replyMe answers with who is logged in, unless err says why not.
 func (s *Server) replyMe(w http.ResponseWriter, r *http.Request, l identity.Login, err error) {
 	var xp map[int64]int
+	var key bool
 	if err == nil {
 		xp, err = s.ranges.XP(r.Context(), l.ID)
+	}
+	if err == nil {
+		key, err = s.ranges.MayHoldKey(r.Context(), l.Person)
 	}
 	switch {
 	case errors.Is(err, identity.ErrNotTheirRole):
@@ -272,7 +276,7 @@ func (s *Server) replyMe(w http.ResponseWriter, r *http.Request, l identity.Logi
 		s.internal(w, err)
 	default:
 		m := me(l.Person)
-		m.XP, m.Launched, m.Sites, m.Roles, m.ViewAs = xp[l.ID], l.LmsID.Valid, sitesOf(l.Person), l.Roles, l.ViewAs
+		m.XP, m.Launched, m.Sites, m.Roles, m.ViewAs, m.LudusKey = xp[l.ID], l.LmsID.Valid, sitesOf(l.Person), l.Roles, l.ViewAs, key
 		reply(w, http.StatusOK, m)
 	}
 }

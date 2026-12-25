@@ -140,6 +140,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
         <Line label="Sign-in">
           <span className="flex flex-wrap items-center gap-1.5">
             <StateOf p={p} />
+            {p.invitedBy && <span className="text-small text-muted [overflow-wrap:anywhere]">Invited by {p.invitedBy}</span>}
             {sso && p.ssoLinkOpen
               ? <Badge tone="warn">SSO link open</Badge>
               : sso && p.ssoLinked && <Badge tone="info">SSO linked</Badge>}
@@ -149,7 +150,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
               {p.invited ? "Until the invite expires, they can use its link or sign in for the first time with single sign-on (SSO) using this email."
                 : p.ssoLinkOpen ? "The next unlinked identity with this verified email can link once, until you close the link. Signing in with the current identity leaves the link open."
                 : p.ssoLinked ? "They sign in with a linked identity. Allowing a new link lets a different identity with this verified email replace it."
-                : "Allow a link so their next single sign-on (SSO) with this verified email connects to this account."}
+                : "Allow a link so their next single sign-on (SSO) with this verified email connects to this account. Their password, logins and API keys end then."}
             </p>
           )}
           <span className="flex flex-wrap gap-1.5">
@@ -187,6 +188,11 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
               <Button type="submit" variant="normal" disabled={link.isPending}>Link</Button>
               <Button type="button" variant="plain" onClick={() => setLinking(false)}>Cancel</Button>
             </form>
+          )}
+          {!self && p.disabled && p.ludusUserID && !p.deleting && (
+            <p className="text-small text-muted">{p.ludusUserLinked
+              ? "Disabled here, they still have this Ludus user's own key and reach their Ranges over WireGuard, until you take both away in Ludus."
+              : "A Ludus key they were shown stops working within minutes. A WireGuard config they downloaded reaches their Ranges until the Ludus user is deleted."}</p>
           )}
           {!self && p.disabled && (p.ludusUserID || p.ludusUserUnsure) && !p.deleting && (
             <Button size="sm" variant="danger" className="w-fit" onClick={() => setConfirm(true)}>{p.ludusUserLinked ? "Destroy Ranges and unlink" : "Delete Ludus user and Ranges"}</Button>

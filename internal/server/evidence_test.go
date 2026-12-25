@@ -45,6 +45,30 @@ func graderAccess(t *testing.T, config string) map[string]struct {
 	return out
 }
 
+// winPasswords is the grader's password on each Windows VM of a range config, as fakevm.VM takes them.
+func winPasswords(t *testing.T, config string) map[string]string {
+	t.Helper()
+	var cfg struct {
+		Ludus []struct {
+			VLAN     int `yaml:"vlan"`
+			Octet    int `yaml:"ip_last_octet"`
+			RoleVars struct {
+				Password string `yaml:"guildhall_grader_password"`
+			} `yaml:"role_vars"`
+		}
+	}
+	if err := yaml.Unmarshal([]byte(config), &cfg); err != nil {
+		t.Fatalf("the range config: %v\n%s", err, config)
+	}
+	out := map[string]string{}
+	for _, vm := range cfg.Ludus {
+		if vm.RoleVars.Password != "" {
+			out[fmt.Sprintf("%d.%d", vm.VLAN, vm.Octet)] = vm.RoleVars.Password
+		}
+	}
+	return out
+}
+
 // The grader account is made only where a Check logs in with it, with only the credential that VM's OS takes: a
 // VM that holds only a seeded flag gets no account with sudo or Administrators.
 func TestTheGraderGetsOnlyTheCredentialEachVMNeeds(t *testing.T) {
@@ -68,6 +92,13 @@ units:
       - {key: dc, kind: state, description: The DC answers, points: 5, vm: "{{ range_id }}-dc", command: hostname}
       - {key: kali, kind: state, description: Kali answers, points: 5, vm: "{{ range_id }}-attack", command: "true"}
       - {key: flag, kind: seeded_flag, description: The flag on the workstation, points: 5, vm: "{{ range_id }}-client", path: 'C:\flag.txt'}
+  - key: two
+    title: Two
+    blueprint: ad-basic
+    instructions: one.md
+    checks:
+      - {key: dc, kind: state, description: The DC answers, points: 5, vm: "{{ range_id }}-dc", command: hostname}
+      - {key: ws, kind: state, description: The workstation answers, points: 5, vm: "{{ range_id }}-client", command: hostname}
 `,
 		"one.md": "Look around.\n",
 	})
@@ -88,6 +119,16 @@ units:
 	}
 	if ws.Key != "" || ws.Password != "" {
 		t.Errorf("the VM with only a seeded flag: key %q, password %q", ws.Key, ws.Password)
+	}
+
+	// Whoever administers the workstation can read what it keeps of the grader's password: it opens nothing else.
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.waitState(trainee, id, "deployed")
+	a.destroyed(trainee, id)
+	a.waitState(trainee, a.launchUnit(trainee, "mixed", "two").body["id"].(float64), "deploying")
+	two := graderAccess(t, rangeOf(t, a.ludus, "guildhallp2").Config)
+	if two["dc"].Password == "" || two["client"].Password == "" || two["dc"].Password == two["client"].Password || two["dc"].Password == dc.Password {
+		t.Errorf("the grader's passwords of two VMs, and of the DC in two Ranges: %q %q %q", two["dc"].Password, two["client"].Password, dc.Password)
 	}
 }
 
@@ -224,7 +265,7 @@ func TestOneWindowsVMNotAnsweringAtDeployLosesOnlyItsOwnLogMarks(t *testing.T) {
 		id := a.launchUnit(trainee, "two", "one").body["id"].(float64)
 		a.waitState(trainee, id, "deploying")
 		rg := rangeOf(t, a.ludus, ludusUser)
-		a.vm.Set(func(vm *fakevm.VM) { vm.WinPassword = graderAccess(t, rg.Config)["dc"].Password })
+		a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(t, rg.Config) })
 		a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 		a.waitState(trainee, id, "deployed")
 		return id
@@ -469,7 +510,7 @@ func (a *app) adDeployed(admin, trainee, email, ludusUser, slug string, exam boo
 	a.waitState(trainee, id, "deploying")
 	rg := rangeOf(a.t, a.ludus, ludusUser)
 	a.vm.Set(func(vm *fakevm.VM) {
-		vm.WinPassword = graderAccess(a.t, rg.Config)["dc"].Password
+		vm.WinPasswords = winPasswords(a.t, rg.Config)
 	})
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 	a.waitState(trainee, id, "deployed")

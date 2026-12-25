@@ -49,9 +49,10 @@ type VM struct {
 	Logs   map[string][]Event
 	NoLogs bool // the log tools are not installed
 	// WinLogs are the canned records of each Windows event log, by log name, which the VM answers over WinRM to
-	// the grader logging in with WinPassword.
-	WinLogs     map[string][]WinEvent
-	WinPassword string
+	// the grader logging in with the password its VM has in WinPasswords, by the end of the VM's address ("30.40").
+	WinLogs      map[string][]WinEvent
+	WinPasswords map[string]string
+	winFrom      map[string]string // the end of the address each WinRM connection was made to, by its near end
 	// TraceFault breaks the grader's query for interrupted logging while the query still ends well: "ausearch" (the
 	// audit log cannot be read) on Linux, "cut" (the answer stops after its first log) on Windows.
 	TraceFault string
@@ -59,7 +60,8 @@ type VM struct {
 	MarksFault string
 	// Flood makes the VM send without end, as one its Trainee controls could, up to maxFlood, at which it only holds the
 	// connection: over SSH "stdout", "stderr", "line" (stdout without a line end), "channels" (it opens them) or "banner";
-	// over WinRM "body" (one answer), "gzip" (a small answer that unpacks to a large one) or "drip" (a byte at a time).
+	// over WinRM "body" (one answer), "gzip" (a small answer that unpacks to a large one), "drip" (a byte at a time) or
+	// "names" (a small answer, sealed as it should be, whose XML is large once parsed).
 	Flood string
 	sent  atomic.Int64
 	// Hold, when set, keeps every SSH command waiting until it is closed: grading that has not finished.
@@ -107,7 +109,7 @@ func New(t testing.TB) *VM {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vm := &VM{made: time.Now(), over: t.Context().Done(), Answers: map[string]Answer{}, Logs: map[string][]Event{}, WinLogs: map[string][]WinEvent{}}
+	vm := &VM{made: time.Now(), over: t.Context().Done(), Answers: map[string]Answer{}, Logs: map[string][]Event{}, WinLogs: map[string][]WinEvent{}, winFrom: map[string]string{}}
 	cfg := &ssh.ServerConfig{PublicKeyCallback: func(c ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
 		vm.mu.Lock()
 		defer vm.mu.Unlock()
@@ -157,7 +159,13 @@ func (vm *VM) Dial(ctx context.Context, network, addr string) (net.Conn, error) 
 	}
 	var d net.Dialer
 	if strings.HasSuffix(addr, ":5986") { // WinRM over HTTPS
-		return d.DialContext(ctx, "tcp", vm.winRM.Addr().String())
+		c, err := d.DialContext(ctx, "tcp", vm.winRM.Addr().String())
+		if ip := strings.Split(host, "."); err == nil && len(ip) == 4 {
+			vm.mu.Lock()
+			vm.winFrom[c.LocalAddr().String()] = ip[2] + "." + ip[3]
+			vm.mu.Unlock()
+		}
+		return c, err
 	}
 	return d.DialContext(ctx, "tcp", vm.l.Addr().String())
 }

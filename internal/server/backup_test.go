@@ -158,11 +158,16 @@ func TestABackupRestoresIntoAnEmptyInstallation(t *testing.T) {
 	}
 	b.open()
 	was, is := a.everyRow(), b.everyRow()
+	if len(was["api_keys"]) == 0 || len(is["api_keys"]) != 0 {
+		t.Errorf("API keys: %d before, %d restored: one deleted since the backup would work again", len(was["api_keys"]), len(is["api_keys"]))
+	}
+	delete(was, "api_keys")
+	delete(is, "api_keys")
 	if len(was) < 40 || !slices.Equal(slices.Sorted(maps.Keys(was)), slices.Sorted(maps.Keys(is))) {
 		t.Fatalf("the tables: %v\nrestored: %v", slices.Sorted(maps.Keys(was)), slices.Sorted(maps.Keys(is)))
 	}
 	for name, rows := range was {
-		if len(rows) == 0 && slices.Contains([]string{"course_people", "course_designs", "sources", "projects", "project_files", "revisions", "revision_files", "releases", "test_runs", "api_keys"}, name) {
+		if len(rows) == 0 && slices.Contains([]string{"course_people", "course_designs", "sources", "projects", "project_files", "revisions", "revision_files", "releases", "test_runs"}, name) {
 			t.Errorf("%s has no row to restore", name)
 		}
 		if !slices.Equal(rows, is[name]) && name != "launches" && name != "deliveries" { // a restore ends launches

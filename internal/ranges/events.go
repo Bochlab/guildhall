@@ -167,7 +167,12 @@ func (tg gradeTarget) readMarks(ctx context.Context, vms []api.VM, keys []string
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			name, m, err := tg.readMark(ctx, vms, key)
+			name := key
+			var m map[string]int64
+			var err error
+			if bad := safely(ctx, func() { name, m, err = tg.readMark(ctx, vms, key) }); bad != nil {
+				err = bad
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -183,13 +188,13 @@ func (tg gradeTarget) readMarks(ctx context.Context, vms []api.VM, keys []string
 
 // readMark reads the newest record of each marked log on the VM key names.
 func (tg gradeTarget) readMark(ctx context.Context, vms []api.VM, key string) (name string, marks map[string]int64, err error) {
-	_, name, ip, reason, _ := checkVM(api.Check{VM: key}, tg, vms, nil)
+	vm, name, ip, reason, _ := checkVM(api.Check{VM: key}, tg, vms, nil)
 	if reason != "" {
 		return key, nil, noVM(reason)
 	}
 	ctx, cancel := context.WithTimeout(ctx, stateTimeout)
 	defer cancel()
-	exit, out, errOut, err := tg.runWinRM(ctx, ip, marksCommand)
+	exit, out, errOut, err := tg.runWinRM(ctx, vm, ip, marksCommand)
 	if err == nil && exit != 0 {
 		err = fmt.Errorf("exit %d: %s", exit, strings.TrimSpace(errOut))
 	}
@@ -303,7 +308,7 @@ func (tg gradeTarget) events(ctx context.Context, ks []api.Check, w window, vms 
 	var exit int
 	var err error
 	if vm.Windows {
-		exit, err = tg.streamWinRM(ctx, ip, winEventsCommand(winLogs[k.Source], k.EventID, after, end), eventsTimeout, m, &errOut)
+		exit, err = tg.streamWinRM(ctx, vm, ip, winEventsCommand(winLogs[k.Source], k.EventID, after, end), eventsTimeout, m, &errOut)
 	} else {
 		exit, err = tg.streamSSH(ctx, ip, eventsCommand(k.Source, w.since.Time, w.until), m, &errOut)
 	}

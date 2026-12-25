@@ -283,12 +283,21 @@ func (c *Catalog) MaySee(ctx context.Context, v Viewer, id int64) (bool, error) 
 // SetBlueprintVisibility makes the Blueprint a version of which id is Public or Private, for every version. It
 // returns the Blueprint's slug.
 func (c *Catalog) SetBlueprintVisibility(ctx context.Context, id int64, public bool) (string, error) {
-	q := db.Or(ctx, c.pool)
-	b, err := q.GetBlueprint(ctx, id)
+	b, err := db.Or(ctx, c.pool).GetBlueprint(ctx, id)
 	if err != nil {
 		return "", db.NoRow(err, ErrNoBlueprint)
 	}
-	return b.Slug, current(q.SetBlueprintPublic(ctx, db.SetBlueprintPublicParams{ID: id, Public: public}))
+	return b.Slug, c.pool.Tx(ctx, func(tx *db.Tx) error {
+		q := db.New(tx)
+		if public {
+			if exam, err := q.ExamDesign(ctx, db.ExamDesignParams{Slug: b.Slug, Today: c.Now().Local().Format(time.DateOnly)}); err != nil {
+				return err
+			} else if exam {
+				return ErrExamDesign
+			}
+		}
+		return current(q.SetBlueprintPublic(ctx, db.SetBlueprintPublicParams{ID: id, Public: public}))
+	})
 }
 
 // ErrNotCurrent refuses a settings change through a version kept as history, replaced or retired: the settings hold

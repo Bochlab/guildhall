@@ -33,10 +33,9 @@ func floodGrade(t *testing.T, windows bool, k api.Check, flood string) (res api.
 	}
 	k.Key, k.VM, k.Points = "check", "{{ range_id }}-box", 10
 	u := api.CourseUnit{Key: "one", Checks: []api.Check{k}}
-	key, password := ranges.NewGraderSecrets()
 	vm := fakevm.New(t)
 	vm.Set(func(vm *fakevm.VM) {
-		vm.Key, vm.WinPassword, vm.Flood = ranges.GraderLine(key), password, flood
+		vm.Key, vm.WinPasswords, vm.Flood = ranges.GraderLine(), map[string]string{"10.11": ranges.GraderPassword(k.VM)}, flood
 	})
 
 	// Collected often, so that what is measured is held and not garbage, on a busy machine too.
@@ -60,7 +59,7 @@ func floodGrade(t *testing.T, windows bool, k api.Check, flood string) (res api.
 		}
 	}()
 	began := time.Now()
-	rs, err := ranges.GradeOn(config, u, key, password, vm.Dial)
+	rs, err := ranges.GradeOn(config, u, vm.Dial)
 	took = time.Since(began)
 	close(stop)
 	<-stopped
@@ -82,6 +81,7 @@ func TestAVMThatNeverStopsSendingIsNotReadOn(t *testing.T) {
 	}{
 		{"WinRM, one endless answer", "body", true, state, "more than Guildhall reads"},
 		{"WinRM, a small answer that unpacks to a large one", "gzip", true, state, "could not run"},
+		{"WinRM, a small answer whose XML grows when parsed", "names", true, state, "more than Guildhall reads"},
 		{"SSH, stdout", "stdout", false, state, "more than Guildhall reads"},
 		{"SSH, stderr", "stderr", false, state, "more than Guildhall reads"},
 		{"SSH, channels", "channels", false, state, "more than Guildhall reads"},
@@ -105,6 +105,32 @@ func TestAVMThatNeverStopsSendingIsNotReadOn(t *testing.T) {
 				t.Errorf("it took %v", took)
 			}
 		})
+	}
+}
+
+// The most pieces of output a VM can put in one answer of the size it is asked to keep to go through; XML of a kind WinRM
+// does not send does not.
+func TestOnlyXMLThatWinRMSendsIsParsed(t *testing.T) {
+	const envelope = `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:a="a" xmlns:x="x" xmlns:e="e" xmlns:n="n" xmlns:w="w" xmlns:rsp="rsp" xmlns:p="p"><s:Body><rsp:ReceiveResponse>`
+	const end = `</rsp:ReceiveResponse></s:Body></s:Envelope>`
+	piece := `<rsp:Stream Name="stdout" CommandId="7E1B3C52-0C2F-4C6B-9A55-3A1F0B7C9D10">eA0K</rsp:Stream>`
+	if err := ranges.BoundedXML(envelope + strings.Repeat(piece, 153600/len(piece)) + end); err != nil {
+		t.Error("a full answer in small pieces:", err)
+	}
+	if err := ranges.BoundedXML(`<?xml version="1.0" encoding="utf-8"?>` + envelope + end); err != nil {
+		t.Error("an answer with an XML declaration:", err)
+	}
+	for name, answer := range map[string]string{
+		"comments":                 envelope + strings.Repeat("x<!---->", 10) + end,
+		"a processing instruction": envelope + "<?x y?>" + end,
+		"a document type":          "<!DOCTYPE r>" + envelope + end,
+		"another encoding":         `<?xml version="1.0" encoding="utf-16"?>` + envelope + end,
+		"deep nesting":             strings.Repeat("<a>", 100) + strings.Repeat("</a>", 100),
+		"an end without a start":   "</a>",
+	} {
+		if ranges.BoundedXML(answer) == nil {
+			t.Error("let through:", name)
+		}
 	}
 }
 

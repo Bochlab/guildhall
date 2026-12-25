@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,9 +63,106 @@ func (a *app) dbHolds(s string) bool {
 	})
 }
 
+// keyResets is how often Ludus was asked for a new key of its user, whoever saw it.
+func (a *app) keyResets(user string) int {
+	n := 0
+	for _, c := range a.ludus.Calls() {
+		if c.Method == "GET" && c.Path == "/api/v2/user/apikey" && c.Query.Get("userID") == user {
+			n++
+		}
+	}
+	return n
+}
+
+const keysSweep = "KeysToEnd" // the Ludus keys of who may have none any more
+
+func TestAnInstructorsLudusKeyIsTheAdminsToAllow(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	instructor := a.addPerson("instructor@example.com", false, true)
+	mayHave := func(cookie string) bool {
+		return a.must(200, a.do("GET", "/api/me", nil, "Cookie", cookie))["ludusKey"] == true
+	}
+	if !mayHave(admin) || mayHave(instructor) {
+		t.Fatal("on a new install an Admin alone has a Ludus key")
+	}
+	r := a.do("POST", "/api/me/ludus-key", nil, "Cookie", instructor)
+	if _, made := a.ludus.User("guildhallp2"); r.status != 403 || made {
+		t.Fatalf("an Instructor's key on a new install: %d %v, a Ludus user made: %t", r.status, r.body, made)
+	}
+	allow := func(on bool) {
+		set := a.do("GET", "/api/settings", nil, "Cookie", admin).body
+		set["instructorKeys"] = on
+		a.must(204, a.do("POST", "/api/settings", set, "Cookie", admin))
+	}
+	allow(true)
+	if !mayHave(instructor) {
+		t.Fatal("allowed, and Profile does not offer it")
+	}
+	user, own := a.ludusUser(instructor), a.ludusUser(admin)
+	a.rounds(keysSweep)
+	if n := a.keyResets(user); n != 1 {
+		t.Fatalf("%d keys made for who may have one, want the one shown", n)
+	}
+
+	// Turned off, what was shown ends, and an Admin's stays.
+	allow(false)
+	eventually(t, "the Instructor's key ended", func() bool { return a.keyResets(user) == 2 })
+	a.rounds(keysSweep)
+	if n, m := a.keyResets(user), a.keyResets(own); n != 2 || m != 1 {
+		t.Fatalf("the Instructor's key was replaced %d times and the Admin's %d", n-1, m-1)
+	}
+	if len(a.auditOf("settings.instructor_keys_on")) != 1 || len(a.auditOf("settings.instructor_keys_off")) != 1 {
+		t.Fatal("the audit does not say who allowed the keys and who ended them")
+	}
+	if ev := a.auditEvents(admin, url.Values{"action": {"person.end_ludus_key"}}); len(ev) != 1 || ev[0]["target"] != "ludus_user:"+user {
+		t.Fatalf("the end of the key in the audit: %v", ev)
+	}
+}
+
+// A shown key works in Ludus, past Guildhall's logins: it ends with the right to it, also when Ludus is away just then.
+func TestAShownLudusKeyEndsWithTheRightToIt(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]map[string]any{
+		"disabled": {"isInstructor": true, "disabled": true},
+		"demoted":  {"isAuthor": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newApp(t)
+			a.instructorKeys(true)
+			admin := a.adminCookie()
+			staff := a.addPerson("staff@example.com", false, true)
+			id := a.personID(admin, "staff@example.com")
+			user := a.ludusUser(staff)
+			a.ludus.FailOnce("GET", "/api/v2/user/apikey", user)
+			a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", id), change, "Cookie", admin))
+			eventually(t, "the key ended", func() bool { return a.count("SELECT count(*) FROM ludus_keys_shown WHERE ended") == 1 })
+			a.rounds(keysSweep)
+			if n := a.keyResets(user); n != 3 { // shown, refused, ended
+				t.Fatalf("Ludus was asked for %d keys, want 3", n)
+			}
+
+			// Staff again, they ask for a new one, and it is theirs until the next time.
+			a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{"isInstructor": true}, "Cookie", admin))
+			if name == "disabled" {
+				r := a.do("POST", "/api/login", map[string]string{"email": "staff@example.com", "password": adminPass})
+				staff = "__Host-Http-guildhall_session=" + sessionCookie(t, r).Value
+			}
+			a.ludusUser(staff)
+			a.rounds(keysSweep)
+			if n := a.count("SELECT count(*) FROM ludus_keys_shown WHERE ended"); n != 0 || a.keyResets(user) != 4 {
+				t.Fatalf("the new key: ended %d, keys made %d", n, a.keyResets(user))
+			}
+		})
+	}
+}
+
 func TestStaffGetTheirOwnLudusKeyWhichGuildhallNeverKeeps(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
+	a.instructorKeys(true)
 	a.adminCookie()
 	instructor := a.addPerson("instructor@example.com", false, true)
 	trainee := a.addPerson("trainee@example.com", false, false)

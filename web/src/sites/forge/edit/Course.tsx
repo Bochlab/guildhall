@@ -306,7 +306,7 @@ function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: nu
       <TextField y={y} at={[...at, "description"]} label="What the learner has to do" rows={2} hint="The learner reads it." />
       {OWN[kind]?.includes("vm") && <SelectField y={y} at={[...at, "vm"]} label="VM" options={vms.map((v) => [v.name, shortName(v.name) + ", " + v.template])} bad={vms.length && !vm && y.get([...at, "vm"]) ? "The Range design has no VM of this name." : undefined} hint={vms.length ? undefined : "Choose the Range design first: its VMs are offered here."} />}
       {kind === "flag" && <TextField y={y} at={[...at, "answer"]} label="Right answer" mono />}
-      {kind === "seeded_flag" && <TextField y={y} at={[...at, "path"]} label="File that holds the secret" mono hint={vm?.windows ? "A whole path, such as C:\\flag.txt." : "A whole path, such as /root/flag.txt."} />}
+      {kind === "seeded_flag" && <TextField y={y} at={[...at, "path"]} label="File that holds the secret" mono hint={vm?.windows ? "A whole path, such as C:\\flag.txt." : "A whole path, such as /root/flag.txt. Every account of the VM can read the file, unless its folder keeps them out as /root does."} />}
       {kind === "state" && <>
         <TextField y={y} at={[...at, "command"]} label="Command" rows={2} mono hint={vm?.windows ? "Guildhall runs it in PowerShell." : "Guildhall runs it over SSH: put sudo before what needs root."} />
         <TextField y={y} at={[...at, "output"]} label="Output (optional)" rows={2} mono optional hint="What the command has to print, spaces at the ends left out." />

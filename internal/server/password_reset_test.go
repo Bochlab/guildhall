@@ -150,10 +150,11 @@ func TestAResetLinkIsRefused(t *testing.T) {
 	ended("a Delete", token)
 	refused("someone being deleted", 409, id)
 
-	// Someone without a password signs in where they always do.
+	// Whoever signed in at a provider Guildhall no longer uses, and has no password, gets back in with a link. (At the
+	// one in use: TestLinkingAnIdentityEndsThePasswordOfTheInvite.)
 	a.addPerson("dee@example.com", false, false)
 	a.sql("UPDATE people SET password_hash = '', oidc_issuer = 'https://idp.example.com', oidc_subject = 'dee' WHERE email = $1", "dee@example.com")
-	refused("someone with single sign-on alone", 409, a.personID(admin, "dee@example.com"))
+	a.must(200, a.reset(a.resetLink(admin, a.personID(admin, "dee@example.com")), newPass))
 
 	// Whoever never used their invite gets a new one.
 	a.must(201, a.invite(admin, "cat@example.com"))

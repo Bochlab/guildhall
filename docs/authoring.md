@@ -17,7 +17,7 @@ Keep your team's content in a Git repository with the folders above at its root.
 
 The Forge saves drafts in that installation's database. A container restart or image update never imports or publishes content. Keep the data volume or claim and back up the installation, including the database and keys. Git alone cannot restore approvals, Assignments or learner records.
 
-**Forge > Library** shows releases and their history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
+**Forge > Library** shows releases and their history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. An Exam and the Range designs it launches stay Private, so nobody can try them outside it: an Admin makes a Public design Private before the Exam is published. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
 
 ## Recordings
 

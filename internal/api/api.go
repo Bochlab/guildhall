@@ -49,6 +49,8 @@ type Me struct {
 	Sites []string `json:"sites"`
 	// Launched is true for a login another LMS's launch opened: it reaches one Range Unit.
 	Launched bool `json:"launched,omitempty"`
+	// LudusKey: the person may have the key of their own Ludus user.
+	LudusKey bool `json:"ludusKey,omitempty"`
 }
 
 // ViewAs has this login work in one of the person's roles (POST /api/view-as), empty for all; the answer is Me.
@@ -177,6 +179,9 @@ type Settings struct {
 	// without its switch leaves both as they are.
 	ForgeLimitGB int   `json:"forgeLimitGB"`
 	ForgeLimitOn *bool `json:"forgeLimitOn,omitempty"`
+	// InstructorKeys: an Instructor may have the key of their own Ludus user, as an Admin always may. Turned off, the keys
+	// Instructors hold end. A change without it leaves it as it is.
+	InstructorKeys *bool `json:"instructorKeys,omitempty"`
 }
 
 // RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
@@ -380,6 +385,8 @@ type VM struct {
 	Workstation bool    `json:"workstation"`
 	// Windows: the grader reaches it over WinRM, not SSH.
 	Windows bool `json:"windows,omitempty"`
+	// Controls is the domain it is a domain controller of, in lower case.
+	Controls string `json:"-"`
 	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
 	IP        string `json:"ip,omitempty"`
 	PoweredOn bool   `json:"poweredOn,omitempty"`
@@ -1226,6 +1233,8 @@ type Person struct {
 	Invited bool `json:"invited"`
 	// YourInvite is true while the person has not used the invite and whoever asks may take it back: who made it, and an Admin.
 	YourInvite bool `json:"yourInvite"`
+	// InvitedBy is who first invited them, while that person is here: their link may have been used by whoever had it.
+	InvitedBy string `json:"invitedBy,omitempty"`
 	// SSOLinked is true while a single sign-on identity at the configured issuer is linked to the person; one linked at
 	// an earlier OIDC_ISSUER does not count.
 	SSOLinked bool `json:"ssoLinked"`
@@ -1977,7 +1986,8 @@ type AuditPage struct {
 	Events []AuditEvent `json:"events"`
 	// Next is the before= of the next page; 0 when this page is the last.
 	Next int64 `json:"next"`
-	// Oldest is the time of the oldest event of something done that is still kept: anything older is gone. Null when none is.
+	// Oldest is the time of the oldest event of something done that is still kept. Once
+	// the audit is full, whoever has the most events has lost some that are newer. Null when none is.
 	Oldest *time.Time `json:"oldest"`
 }
 

@@ -71,6 +71,9 @@ func (s *Server) setSettings(w http.ResponseWriter, r *http.Request, p identity.
 			what = append(what, "forge_limit_gb", req.ForgeLimitGB, "forge_limit_on", *req.ForgeLimitOn)
 		}
 		s.audit(r, "settings.change", p.Email, what...)
+		if req.InstructorKeys != nil && *req.InstructorKeys != *was.InstructorKeys {
+			s.audit(r, map[bool]string{true: "settings.instructor_keys_on", false: "settings.instructor_keys_off"}[*req.InstructorKeys], p.Email)
+		}
 		if req.SecondPerson != nil && *req.SecondPerson != *was.SecondPerson {
 			s.audit(r, map[bool]string{true: "settings.second_person_on", false: "settings.second_person_off"}[*req.SecondPerson], p.Email)
 		}

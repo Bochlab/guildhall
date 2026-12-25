@@ -68,7 +68,7 @@ const limitsOf = (s: Limits): Limits => ({ ...s, secondPerson: undefined })
 /** Whether someone who did not make a release approves it. It applies at once, on its own. */
 function SecondPerson({ s, locked }: { s: Limits; locked: boolean }) {
   const qc = useQueryClient()
-  const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
+  const set = useMutation({ mutationFn: (secondPerson: boolean) => api("/api/settings", { ...limitsOf(s), instructorKeys: undefined, secondPerson } satisfies Limits), onSettled: () => qc.invalidateQueries() })
   return (
     <section className="panel max-w-3xl" aria-labelledby="publishing-title">
       <h2 id="publishing-title" className="section-title mb-2">Publishing</h2>
@@ -114,6 +114,7 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
         {FIELDS.map(field)}
         <Setting id="rangeExtension" label="Range extension" hint="Lets an owner extend a Range once, by another full lifetime." on={v.rangeExtension} disabled={!v.rangeLifetimeOn} set={(on) => set({ rangeExtension: on })} />
         <Setting id="trackOutsideRanges" label="Track Ranges made outside Guildhall" hint="Shows them read-only and counts their RAM. Guildhall never destroys one." on={v.trackOutsideRanges} set={(on) => set({ trackOutsideRanges: on })} />
+        <Setting id="instructorKeys" label="Instructors may have a Ludus key" hint="With the key of their own Ludus user they work in Ludus past these limits. An Admin always may. Turned off, the keys Instructors have stop working." on={!!v.instructorKeys} set={(on) => set({ instructorKeys: on })} />
         {field(FORGE)}
       </ul>
       {!v.serverBudgetOn && <Note tone="warn" className="mb-3">No Server Budget: launches never wait for RAM, so a busy server can run out.</Note>}

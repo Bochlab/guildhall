@@ -71,7 +71,16 @@ type vmConfig struct {
 	Windows     any     `yaml:"windows"`
 	Domain      struct {
 		FQDN string `yaml:"fqdn"`
+		Role string `yaml:"role"`
 	} `yaml:"domain"`
+}
+
+// controls is the domain a VM is a domain controller of, or empty.
+func (v vmConfig) controls() string {
+	if v.Domain.Role == "primary-dc" || v.Domain.Role == "alt-dc" {
+		return strings.ToLower(v.Domain.FQDN)
+	}
+	return ""
 }
 
 // isWindows reports whether a VM is a Windows one: it has windows: settings, or a template named win..., as Ludus's own are.
@@ -483,7 +492,7 @@ func describe(b *api.Blueprint) error {
 		b.VMs = append(b.VMs, api.VM{
 			Name: v.VMName, Hostname: v.Hostname, Template: v.Template, VLAN: v.VLAN, IPLastOctet: v.IPLastOctet,
 			RAMGB: v.RAMGB, CPUs: v.CPUs, Workstation: b.Workstation != nil && b.Workstation.VM == v.VMName,
-			Windows: v.isWindows(),
+			Windows: v.isWindows(), Controls: v.controls(),
 		})
 	}
 	for _, v := range b.VMs {

@@ -171,7 +171,7 @@ func run(sctx context.Context, log *slog.Logger, certEvery time.Duration) error 
 	}
 	launches := lms.New(pool, cat, lms.Config{Secret: secret, Fenced: fenced}, log)
 	audits := audit.New(pool, audit.DefaultKeep) // one audit for requests and the Range workers' observations
-	rg, err := ranges.New(pool, lc, ranges.Config{Reserved: reserved, Grader: role,
+	rg, err := ranges.New(pool, lc, ranges.Config{Reserved: reserved, Grader: role, Secret: secret,
 		Tunnel: way, Results: launches, Audit: audits, Sweeps: id.Sweeps()}, log)
 	if err != nil {
 		return err
@@ -183,7 +183,7 @@ func run(sctx context.Context, log *slog.Logger, certEvery time.Duration) error 
 		launches.Stop(stop)
 	}()
 	playback := server.Playback{Hosting: hosting.New(os.Getenv("GUILDHALL_URL"), os.Getenv("GUILDHALL_DELIVERY_URL"))}
-	records := lrs.New(pool, key, nil, nil, log)
+	records := lrs.New(pool, secret, nil, nil, log)
 	if !fenced { // a clone sends nothing anywhere
 		go records.Run(ctx, 5*time.Second)
 	}

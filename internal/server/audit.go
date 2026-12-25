@@ -98,6 +98,7 @@ var allowlist = map[string]rule{
 	"forge.approve": {key: "release", kind: "release"}, "forge.approve_untested": {key: "release", kind: "release"},
 	"key.create": {key: "key", kind: "key"}, "key.delete": {key: "key", kind: "key"},
 	"settings.second_person_on": {kind: "settings"}, "settings.second_person_off": {kind: "settings"},
+	"settings.instructor_keys_on": {kind: "settings"}, "settings.instructor_keys_off": {kind: "settings"},
 	"catalog.blueprint_visibility": {key: "slug", kind: "blueprint"},
 	"catalog.course_visibility":    {key: "slug", kind: "course"},
 	"catalog.course_scoreboard":    {key: "slug", kind: "course"},

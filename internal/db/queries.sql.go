@@ -12,8 +12,9 @@ import (
 
 const acceptInvite = `-- name: AcceptInvite :one
 UPDATE people SET password_hash = $1, invite_hash = NULL, invite_expires_at = NULL
-WHERE invite_hash = $2 AND invite_expires_at > $3 AND NOT disabled
-RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+WHERE people.invite_hash = $2 AND people.invite_expires_at > $3 AND NOT people.disabled
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type AcceptInviteParams struct {
@@ -29,6 +30,7 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (Per
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -47,6 +49,7 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (Per
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -400,7 +403,7 @@ func (q *Queries) AddLMS(ctx context.Context, arg AddLMSParams) (int64, error) {
 }
 
 const addLMSPerson = `-- name: AddLMSPerson :one
-INSERT INTO people (email, password_hash, lms_id, lms_home, lms_name) VALUES ($1, '', $2, $3, $4) RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+INSERT INTO people (email, password_hash, lms_id, lms_home, lms_name) VALUES ($1, '', $2, $3, $4) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type AddLMSPersonParams struct {
@@ -422,6 +425,7 @@ func (q *Queries) AddLMSPerson(ctx context.Context, arg AddLMSPersonParams) (Per
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -440,6 +444,7 @@ func (q *Queries) AddLMSPerson(ctx context.Context, arg AddLMSPersonParams) (Per
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -1202,6 +1207,17 @@ func (q *Queries) AttemptEarned(ctx context.Context, attemptID int64) (bool, err
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const auditDone = `-- name: AuditDone :one
+SELECT count(*) FROM audit_events WHERE outcome <> 'denied'
+`
+
+func (q *Queries) AuditDone(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, auditDone)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const auditEvents = `-- name: AuditEvents :many
@@ -2028,6 +2044,28 @@ func (q *Queries) CountRefusal(ctx context.Context, arg CountRefusalParams) (int
 	return result.RowsAffected()
 }
 
+const countRepeat = `-- name: CountRepeat :execrows
+UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
+    SELECT max(e.id) FROM audit_events e WHERE e.action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff') AND e.action = $1 AND e.principal = $2
+        AND e.outcome = 'ok' AND e.at > $3)
+`
+
+type CountRepeatParams struct {
+	Action    string
+	Principal string
+	Since     Time
+}
+
+// What a person does again and again, any account and as fast as it likes, is one more of the event there is since the given
+// time, whichever launch it is of: the launches have rows of their own.
+func (q *Queries) CountRepeat(ctx context.Context, arg CountRepeatParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, countRepeat, arg.Action, arg.Principal, arg.Since)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countReviews = `-- name: CountReviews :many
 SELECT c.id, c.slug, c.version, c.units, CAST(x.ended AS boolean) AS ended, CAST(x.submits AS integer) AS submits, CAST(count(*) AS integer) AS sittings
 FROM (
@@ -2336,10 +2374,10 @@ func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (int64
 }
 
 const createOIDCPerson = `-- name: CreateOIDCPerson :one
-INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject)
-VALUES ($1, '', CAST($2 AS boolean), CAST($2 AS boolean), $3, $4)
+INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject, sso_at)
+VALUES ($1, '', CAST($2 AS boolean), CAST($2 AS boolean), $3, $4, $5)
 ON CONFLICT (email) DO NOTHING
-RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type CreateOIDCPersonParams struct {
@@ -2347,6 +2385,7 @@ type CreateOIDCPersonParams struct {
 	InAdminGroup bool
 	Issuer       sql.NullString
 	Subject      sql.NullString
+	Now          Time
 }
 
 // Creates a person on their first OIDC sign-in, a Trainee unless in the Admin group, linked to their issuer and subject.
@@ -2357,12 +2396,14 @@ func (q *Queries) CreateOIDCPerson(ctx context.Context, arg CreateOIDCPersonPara
 		arg.InAdminGroup,
 		arg.Issuer,
 		arg.Subject,
+		arg.Now,
 	)
 	var i Person
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -2381,6 +2422,7 @@ func (q *Queries) CreateOIDCPerson(ctx context.Context, arg CreateOIDCPersonPara
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -2394,22 +2436,23 @@ func (q *Queries) CreateOIDCPerson(ctx context.Context, arg CreateOIDCPersonPara
 }
 
 const createPerson = `-- name: CreatePerson :one
-INSERT INTO people (email, password_hash, is_admin) VALUES ($1, $2, $3) RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+INSERT INTO people (email, password_hash, is_admin, keeps_password) VALUES ($1, $2, true, true) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type CreatePersonParams struct {
 	Email        string
 	PasswordHash string
-	IsAdmin      bool
 }
 
+// The first Admin, with the setup token.
 func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Person, error) {
-	row := q.db.QueryRowContext(ctx, createPerson, arg.Email, arg.PasswordHash, arg.IsAdmin)
+	row := q.db.QueryRowContext(ctx, createPerson, arg.Email, arg.PasswordHash)
 	var i Person
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -2428,6 +2471,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -2441,28 +2485,27 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 }
 
 const createRange = `-- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader_key, grader_password, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 type CreateRangeParams struct {
-	LudusRangeID   string
-	PersonID       int64
-	BlueprintID    int64
-	Workstation    string
-	EndsAt         Time
-	Course         string
-	Unit           string
-	GraderKey      string
-	GraderPassword string
-	State          string
-	LudusMarker    string
-	Exam           bool
-	CourseID       sql.NullInt64
-	Sitting        int64
-	TestRun        int64
-	TestOf         int64
-	LookUntil      Time
+	LudusRangeID string
+	PersonID     int64
+	BlueprintID  int64
+	Workstation  string
+	EndsAt       Time
+	Course       string
+	Unit         string
+	Grader       bool
+	State        string
+	LudusMarker  string
+	Exam         bool
+	CourseID     sql.NullInt64
+	Sitting      int64
+	TestRun      int64
+	TestOf       int64
+	LookUntil    Time
 }
 
 func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range, error) {
@@ -2474,8 +2517,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		arg.EndsAt,
 		arg.Course,
 		arg.Unit,
-		arg.GraderKey,
-		arg.GraderPassword,
+		arg.Grader,
 		arg.State,
 		arg.LudusMarker,
 		arg.Exam,
@@ -2503,8 +2545,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -2720,7 +2761,7 @@ func (q *Queries) DeleteProjectCourses(ctx context.Context, projectID int64) err
 }
 
 const deleteRange = `-- name: DeleteRange :one
-DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
@@ -2743,8 +2784,7 @@ func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -2929,13 +2969,15 @@ func (q *Queries) DesignWaits(ctx context.Context, blueprintID int64) ([]DesignW
 }
 
 const dropAuditEvents = `-- name: DropAuditEvents :exec
-DELETE FROM audit_events WHERE outcome <> 'denied' AND id <= (
-    SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET $1)
+DELETE FROM audit_events WHERE id IN (SELECT e.id FROM audit_events e WHERE e.outcome <> 'denied' AND e.principal = (
+        SELECT m.principal FROM audit_events m WHERE m.outcome <> 'denied' GROUP BY m.principal ORDER BY count(*) DESC, m.principal LIMIT 1)
+    ORDER BY e.id LIMIT $1)
 `
 
-// The oldest events of what was done go once more than keep of them exist.
-func (q *Queries) DropAuditEvents(ctx context.Context, keep int32) error {
-	_, err := q.db.ExecContext(ctx, dropAuditEvents, keep)
+// Once more than keep events of what was done exist, the oldest of whoever has the most go: whatever one account does in a
+// loop, it pushes out its own.
+func (q *Queries) DropAuditEvents(ctx context.Context, over int32) error {
+	_, err := q.db.ExecContext(ctx, dropAuditEvents, over)
 	return err
 }
 
@@ -3002,8 +3044,24 @@ func (q *Queries) DropLooseFiles(ctx context.Context, projectID int64) error {
 	return err
 }
 
+const dropOldSessions = `-- name: DropOldSessions :exec
+DELETE FROM sessions WHERE sessions.person_id = $1 AND sessions.token_hash NOT IN (
+    SELECT s.token_hash FROM sessions s WHERE s.person_id = $1 ORDER BY s.expires_at DESC LIMIT $2)
+`
+
+type DropOldSessionsParams struct {
+	PersonID int64
+	Keep     int32
+}
+
+// The newest logins of the person stay, as many as keep.
+func (q *Queries) DropOldSessions(ctx context.Context, arg DropOldSessionsParams) error {
+	_, err := q.db.ExecContext(ctx, dropOldSessions, arg.PersonID, arg.Keep)
+	return err
+}
+
 const dropRangesInLudus = `-- name: DropRangesInLudus :many
-DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
 `
 
 func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
@@ -3032,8 +3090,7 @@ func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
 			&i.Extended,
 			&i.Course,
 			&i.Unit,
-			&i.GraderKey,
-			&i.GraderPassword,
+			&i.Grader,
 			&i.LogsSince,
 			&i.LogMarks,
 			&i.LudusMarker,
@@ -3337,6 +3394,55 @@ func (q *Queries) EnsureActor(ctx context.Context, arg EnsureActorParams) (strin
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const examDesign = `-- name: ExamDesign :one
+SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
+    WHERE d.slug = $1 AND c.style = 'exam' AND (c.status = 'approved'
+        OR EXISTS (SELECT 1 FROM assignments a WHERE a.kind = 'course' AND a.slug = c.slug AND a.closes_on >= CAST($2 AS text)))) AS boolean) AS exam
+`
+
+type ExamDesignParams struct {
+	Slug  string
+	Today string
+}
+
+// Whether an Exam launches the Blueprint slug: one that is live, or that an Assignment still gives on day @today.
+func (q *Queries) ExamDesign(ctx context.Context, arg ExamDesignParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, examDesign, arg.Slug, arg.Today)
+	var exam bool
+	err := row.Scan(&exam)
+	return exam, err
+}
+
+const examOpenDesigns = `-- name: ExamOpenDesigns :many
+SELECT d.slug FROM course_designs d JOIN courses c ON c.id = d.course_id
+WHERE c.id = $1 AND c.style = 'exam' AND NOT EXISTS (SELECT 1 FROM blueprint_settings s WHERE s.slug = d.slug AND NOT s.public)
+ORDER BY d.slug
+`
+
+// The Public Range designs that an Exam's version launches: none, while anyone may take it.
+func (q *Queries) ExamOpenDesigns(ctx context.Context, courseID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, examOpenDesigns, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		items = append(items, slug)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const examStarted = `-- name: ExamStarted :one
@@ -4460,7 +4566,7 @@ func (q *Queries) GetLudusConnection(ctx context.Context) (LudusConnection, erro
 }
 
 const getPerson = `-- name: GetPerson :one
-SELECT id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE id = $1
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE id = $1
 `
 
 func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
@@ -4470,6 +4576,7 @@ func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -4488,6 +4595,7 @@ func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -4501,7 +4609,7 @@ func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
 }
 
 const getPersonByEmail = `-- name: GetPersonByEmail :one
-SELECT id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE email = $1
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE email = $1
 `
 
 func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, error) {
@@ -4511,6 +4619,7 @@ func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, e
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -4529,6 +4638,7 @@ func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, e
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -4542,7 +4652,7 @@ func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, e
 }
 
 const getPersonByOIDC = `-- name: GetPersonByOIDC :one
-SELECT id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE oidc_issuer = $1 AND oidc_subject = $2
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE oidc_issuer = $1 AND oidc_subject = $2
 `
 
 type GetPersonByOIDCParams struct {
@@ -4557,6 +4667,7 @@ func (q *Queries) GetPersonByOIDC(ctx context.Context, arg GetPersonByOIDCParams
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -4575,6 +4686,7 @@ func (q *Queries) GetPersonByOIDC(ctx context.Context, arg GetPersonByOIDCParams
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -4606,7 +4718,7 @@ func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
 }
 
 const getRange = `-- name: GetRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
 `
 
 func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
@@ -4629,8 +4741,7 @@ func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
@@ -4742,7 +4853,7 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Revis
 }
 
 const getSessionPerson = `-- name: GetSessionPerson :one
-SELECT people.id, people.email, people.password_hash, people.is_admin, people.created_at, people.is_instructor, people.ludus_user_id, people.invite_hash, people.invite_expires_at, people.reset_hash, people.reset_expires_at, people.disabled, people.ludus_user_linked, people.admin_from_oidc, people.avatar, people.theme, people.deleting, people.class_id, people.oidc_issuer, people.oidc_subject, people.sso_link_issuer, people.class_revision, people.ludus_user_marker, people.is_author, people.ludus_user_attempted_at, people.lms_id, people.lms_home, people.lms_name, people.invited_by, sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
+SELECT people.id, people.email, people.password_hash, people.keeps_password, people.is_admin, people.created_at, people.is_instructor, people.ludus_user_id, people.invite_hash, people.invite_expires_at, people.reset_hash, people.reset_expires_at, people.disabled, people.ludus_user_linked, people.admin_from_oidc, people.avatar, people.theme, people.deleting, people.class_id, people.oidc_issuer, people.oidc_subject, people.sso_link_issuer, people.sso_at, people.class_revision, people.ludus_user_marker, people.is_author, people.ludus_user_attempted_at, people.lms_id, people.lms_home, people.lms_name, people.invited_by, sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2 AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
     AND (people.lms_id IS NULL OR EXISTS (SELECT 1 FROM lms_sessions s JOIN lms ON lms.id = s.lms_id WHERE s.login = sessions.token_hash AND lms.enabled))
@@ -4765,6 +4876,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 		&i.Person.ID,
 		&i.Person.Email,
 		&i.Person.PasswordHash,
+		&i.Person.KeepsPassword,
 		&i.Person.IsAdmin,
 		&i.Person.CreatedAt,
 		&i.Person.IsInstructor,
@@ -4783,6 +4895,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 		&i.Person.OidcIssuer,
 		&i.Person.OidcSubject,
 		&i.Person.SsoLinkIssuer,
+		&i.Person.SsoAt,
 		&i.Person.ClassRevision,
 		&i.Person.LudusUserMarker,
 		&i.Person.IsAuthor,
@@ -4797,7 +4910,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, theme, forge_limit_gb, forge_limit_on FROM settings
+SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, theme, forge_limit_gb, forge_limit_on, instructor_keys FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -4819,6 +4932,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.Theme,
 		&i.ForgeLimitGb,
 		&i.ForgeLimitOn,
+		&i.InstructorKeys,
 	)
 	return i, err
 }
@@ -5404,11 +5518,31 @@ func (q *Queries) InstallDependency(ctx context.Context, id int64) error {
 	return err
 }
 
+const inviteOpen = `-- name: InviteOpen :one
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+    WHERE p.invite_hash = $1 AND p.invite_expires_at > $2 AND NOT p.disabled)
+`
+
+type InviteOpenParams struct {
+	InviteHash []byte
+	Now        Time
+}
+
+// An invite holds while who made it may still invite.
+func (q *Queries) InviteOpen(ctx context.Context, arg InviteOpenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, inviteOpen, arg.InviteHash, arg.Now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const invitePerson = `-- name: InvitePerson :one
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
-ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at
+ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+        THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
-RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type InvitePersonParams struct {
@@ -5418,7 +5552,8 @@ type InvitePersonParams struct {
 	InvitedBy       sql.NullInt64
 }
 
-// A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in).
+// A new person, or a re-invite of someone whose invite is still open (no password set, no OIDC sign-in): they stay the
+// invite of whoever made the first, while that person may still invite.
 func (q *Queries) InvitePerson(ctx context.Context, arg InvitePersonParams) (Person, error) {
 	row := q.db.QueryRowContext(ctx, invitePerson,
 		arg.Email,
@@ -5431,6 +5566,7 @@ func (q *Queries) InvitePerson(ctx context.Context, arg InvitePersonParams) (Per
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -5449,6 +5585,7 @@ func (q *Queries) InvitePerson(ctx context.Context, arg InvitePersonParams) (Per
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -5564,6 +5701,35 @@ func (q *Queries) KeyUsed(ctx context.Context, arg KeyUsedParams) error {
 	return err
 }
 
+const keysToEnd = `-- name: KeysToEnd :many
+SELECT p.id FROM ludus_keys_shown k JOIN people p ON p.id = k.person_id AND p.ludus_user_id = k.ludus_user_id
+WHERE NOT k.ended AND (p.disabled OR p.deleting OR NOT (p.is_admin OR (p.is_instructor AND (SELECT instructor_keys FROM settings)))) ORDER BY p.id
+`
+
+// Who holds a key to their Ludus user and may no longer (mayHoldKey).
+func (q *Queries) KeysToEnd(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, keysToEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lMSCourses = `-- name: LMSCourses :many
 SELECT cp.slug FROM course_people cp JOIN people p ON p.id = cp.person_id JOIN lms ON lms.id = p.lms_id WHERE p.id = $1 AND lms.enabled
 `
@@ -5593,7 +5759,7 @@ func (q *Queries) LMSCourses(ctx context.Context, id int64) ([]string, error) {
 }
 
 const lMSPerson = `-- name: LMSPerson :one
-SELECT id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE lms_id = $1 AND lms_home = $2 AND lms_name = $3
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE lms_id = $1 AND lms_home = $2 AND lms_name = $3
 `
 
 type LMSPersonParams struct {
@@ -5609,6 +5775,7 @@ func (q *Queries) LMSPerson(ctx context.Context, arg LMSPersonParams) (Person, e
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -5627,6 +5794,7 @@ func (q *Queries) LMSPerson(ctx context.Context, arg LMSPersonParams) (Person, e
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -7797,7 +7965,7 @@ func (q *Queries) ListOutsideRanges(ctx context.Context) ([]ListOutsideRangesRow
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people ORDER BY email
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people ORDER BY email
 `
 
 func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
@@ -7813,6 +7981,7 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 			&i.ID,
 			&i.Email,
 			&i.PasswordHash,
+			&i.KeepsPassword,
 			&i.IsAdmin,
 			&i.CreatedAt,
 			&i.IsInstructor,
@@ -7831,6 +8000,7 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 			&i.OidcIssuer,
 			&i.OidcSubject,
 			&i.SsoLinkIssuer,
+			&i.SsoAt,
 			&i.ClassRevision,
 			&i.LudusUserMarker,
 			&i.IsAuthor,
@@ -8221,7 +8391,7 @@ func (q *Queries) ListRangeUse(ctx context.Context) ([]ListRangeUseRow, error) {
 }
 
 const listRanges = `-- name: ListRanges :many
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader_key, r.grader_password, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 WHERE r.person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
 ORDER BY r.created_at, r.id
@@ -8249,8 +8419,7 @@ type ListRangesRow struct {
 	Extended           bool
 	Course             string
 	Unit               string
-	GraderKey          string
-	GraderPassword     string
+	Grader             bool
 	LogsSince          Time
 	LogMarks           JSON
 	LudusMarker        string
@@ -8299,8 +8468,7 @@ func (q *Queries) ListRanges(ctx context.Context, arg ListRangesParams) ([]ListR
 			&i.Extended,
 			&i.Course,
 			&i.Unit,
-			&i.GraderKey,
-			&i.GraderPassword,
+			&i.Grader,
 			&i.LogsSince,
 			&i.LogMarks,
 			&i.LudusMarker,
@@ -9556,42 +9724,47 @@ func (q *Queries) NextLMSStatement(ctx context.Context, id int64) (LmsStatement,
 
 const oIDCSignIn = `-- name: OIDCSignIn :one
 UPDATE people SET
+    password_hash = CASE WHEN keeps_password OR (oidc_issuer = $1 AND oidc_subject = $2) THEN password_hash ELSE '' END,
+    reset_hash = CASE WHEN keeps_password OR (oidc_issuer = $1 AND oidc_subject = $2) THEN reset_hash END,
     sso_link_issuer = CASE WHEN oidc_issuer = $1 AND oidc_subject = $2 THEN sso_link_issuer END,
-    oidc_issuer = $1, oidc_subject = $2,
+    oidc_issuer = $1, oidc_subject = $2, sso_at = CAST($3 AS timestamptz),
     invite_hash = NULL, invite_expires_at = NULL
-WHERE id = $3 AND NOT disabled
-    AND ((oidc_issuer = $1 AND oidc_subject = $2)
-        OR (email = $4 AND (sso_link_issuer = $1
-            OR (oidc_subject IS NULL AND invite_hash IS NOT NULL AND invite_expires_at > CAST($5 AS timestamptz)))))
-RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+WHERE people.id = $4 AND NOT people.disabled
+    AND ((people.oidc_issuer = $1 AND people.oidc_subject = $2)
+        OR (people.email = $5 AND (people.sso_link_issuer = $1
+            OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST($3 AS timestamptz)
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type OIDCSignInParams struct {
 	Issuer  sql.NullString
 	Subject sql.NullString
+	Now     Time
 	ID      int64
 	Email   sql.NullString
-	Now     Time
 }
 
 // Signs an existing person in through OIDC: one still linked to this issuer and subject when it writes, or, given the
 // verified email the provider sent (NULL when the sign-in found its subject linked), the person with that email whom an
 // Admin allowed to link through this issuer, or who has an unexpired invite and no linked identity. It links them and
 // ends the invite. A new link uses up the Admin's allowance; the linked identity signing in as usual leaves it waiting.
-// A disabled person, or one not linked, is left unchanged: no row returns.
+// An identity linked anew takes the account over: a password someone set by the invite, and an open reset link, end
+// (keeps_password aside). A disabled person, or one not linked, is left unchanged: no row returns.
 func (q *Queries) OIDCSignIn(ctx context.Context, arg OIDCSignInParams) (Person, error) {
 	row := q.db.QueryRowContext(ctx, oIDCSignIn,
 		arg.Issuer,
 		arg.Subject,
+		arg.Now,
 		arg.ID,
 		arg.Email,
-		arg.Now,
 	)
 	var i Person
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -9610,6 +9783,7 @@ func (q *Queries) OIDCSignIn(ctx context.Context, arg OIDCSignInParams) (Person,
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -9995,11 +10169,13 @@ func (q *Queries) PersonLaunch(ctx context.Context, arg PersonLaunchParams) (Per
 const personOfKey = `-- name: PersonOfKey :one
 SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > $2 AND NOT p.disabled AND NOT p.deleting
+    AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > $3)
 `
 
 type PersonOfKeyParams struct {
-	Hash []byte
-	Now  Time
+	Hash     []byte
+	Now      Time
+	SsoSince Time
 }
 
 type PersonOfKeyRow struct {
@@ -10008,9 +10184,10 @@ type PersonOfKeyRow struct {
 	UsedAt Time
 }
 
-// Who holds this key, while it and they are good.
+// Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
+// since @sso_since: the identity provider tells Guildhall of nobody who left.
 func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (PersonOfKeyRow, error) {
-	row := q.db.QueryRowContext(ctx, personOfKey, arg.Hash, arg.Now)
+	row := q.db.QueryRowContext(ctx, personOfKey, arg.Hash, arg.Now, arg.SsoSince)
 	var i PersonOfKeyRow
 	err := row.Scan(&i.ID, &i.KeyID, &i.UsedAt)
 	return i, err
@@ -10986,10 +11163,26 @@ func (q *Queries) ReplaceOtherVersions(ctx context.Context, arg ReplaceOtherVers
 	return err
 }
 
+const resetOpen = `-- name: ResetOpen :one
+SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = $1 AND reset_expires_at > $2 AND NOT disabled AND NOT deleting)
+`
+
+type ResetOpenParams struct {
+	ResetHash []byte
+	Now       Time
+}
+
+func (q *Queries) ResetOpen(ctx context.Context, arg ResetOpenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, resetOpen, arg.ResetHash, arg.Now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const resetPassword = `-- name: ResetPassword :one
 UPDATE people SET password_hash = $1, reset_hash = NULL, reset_expires_at = NULL
 WHERE reset_hash = $2 AND reset_expires_at > $3 AND NOT disabled AND NOT deleting
-RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type ResetPasswordParams struct {
@@ -11005,6 +11198,7 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) (P
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -11023,6 +11217,7 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) (P
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -11463,7 +11658,7 @@ func (q *Queries) SetDestroySent(ctx context.Context, arg SetDestroySentParams) 
 }
 
 const setGroupAdmin = `-- name: SetGroupAdmin :one
-UPDATE people SET is_admin = $1, admin_from_oidc = $2 WHERE id = $3 RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET is_admin = $1, admin_from_oidc = $2 WHERE id = $3 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type SetGroupAdminParams struct {
@@ -11479,6 +11674,7 @@ func (q *Queries) SetGroupAdmin(ctx context.Context, arg SetGroupAdminParams) (P
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -11497,6 +11693,7 @@ func (q *Queries) SetGroupAdmin(ctx context.Context, arg SetGroupAdminParams) (P
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -11524,9 +11721,19 @@ func (q *Queries) SetInstallUnsure(ctx context.Context, arg SetInstallUnsurePara
 	return err
 }
 
+const setKeyEnded = `-- name: SetKeyEnded :exec
+UPDATE ludus_keys_shown SET ended = true WHERE person_id = $1
+`
+
+// The row stays: what was done with the key does not end with it, so KeyShown goes on.
+func (q *Queries) SetKeyEnded(ctx context.Context, personID int64) error {
+	_, err := q.db.ExecContext(ctx, setKeyEnded, personID)
+	return err
+}
+
 const setKeyShown = `-- name: SetKeyShown :exec
 INSERT INTO ludus_keys_shown (person_id, ludus_user_id) VALUES ($1, $2)
-ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id
+ON CONFLICT (person_id) DO UPDATE SET ludus_user_id = EXCLUDED.ludus_user_id, ended = false
 `
 
 type SetKeyShownParams struct {
@@ -11719,7 +11926,7 @@ func (q *Queries) SetRangeNumber(ctx context.Context, arg SetRangeNumberParams) 
 }
 
 const setResetLink = `-- name: SetResetLink :one
-UPDATE people SET reset_hash = $2, reset_expires_at = $3 WHERE id = $1 RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET reset_hash = $2, reset_expires_at = $3 WHERE id = $1 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type SetResetLinkParams struct {
@@ -11736,6 +11943,7 @@ func (q *Queries) SetResetLink(ctx context.Context, arg SetResetLinkParams) (Per
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -11754,6 +11962,7 @@ func (q *Queries) SetResetLink(ctx context.Context, arg SetResetLinkParams) (Per
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -11794,7 +12003,7 @@ func (q *Queries) SetRoles(ctx context.Context, arg SetRolesParams) error {
 }
 
 const setSSOLink = `-- name: SetSSOLink :one
-UPDATE people SET sso_link_issuer = $1 WHERE id = $2 AND NOT deleting AND lms_id IS NULL RETURNING id, email, password_hash, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET sso_link_issuer = $1 WHERE id = $2 AND NOT deleting AND lms_id IS NULL RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, theme, deleting, class_id, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, class_revision, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
 `
 
 type SetSSOLinkParams struct {
@@ -11811,6 +12020,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 		&i.ID,
 		&i.Email,
 		&i.PasswordHash,
+		&i.KeepsPassword,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.IsInstructor,
@@ -11829,6 +12039,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.SsoLinkIssuer,
+		&i.SsoAt,
 		&i.ClassRevision,
 		&i.LudusUserMarker,
 		&i.IsAuthor,
@@ -11843,7 +12054,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 
 const setSettings = `-- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
-    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13
+    range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14
 `
 
 type SetSettingsParams struct {
@@ -11860,6 +12071,7 @@ type SetSettingsParams struct {
 	SecondPerson       bool
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
+	InstructorKeys     bool
 }
 
 func (q *Queries) SetSettings(ctx context.Context, arg SetSettingsParams) error {
@@ -11877,6 +12089,7 @@ func (q *Queries) SetSettings(ctx context.Context, arg SetSettingsParams) error 
 		arg.SecondPerson,
 		arg.ForgeLimitGb,
 		arg.ForgeLimitOn,
+		arg.InstructorKeys,
 	)
 	return err
 }
@@ -12279,7 +12492,7 @@ func (q *Queries) UninstallName(ctx context.Context, arg UninstallNameParams) er
 }
 
 const unitRange = `-- name: UnitRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader_key, grader_password, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
 `
 
 type UnitRangeParams struct {
@@ -12309,8 +12522,7 @@ func (q *Queries) UnitRange(ctx context.Context, arg UnitRangeParams) (Range, er
 		&i.Extended,
 		&i.Course,
 		&i.Unit,
-		&i.GraderKey,
-		&i.GraderPassword,
+		&i.Grader,
 		&i.LogsSince,
 		&i.LogMarks,
 		&i.LudusMarker,
