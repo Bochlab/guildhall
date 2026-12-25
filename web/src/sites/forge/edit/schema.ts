@@ -19,9 +19,9 @@ const real = (s: Schema | undefined, root: Schema): Schema => {
   return s ?? {}
 }
 /** The ways a value may be written: the schema itself, or each of its choices. */
-const ways = (s: Schema | undefined, root: Schema): Schema[] => {
+const ways = (s: Schema | undefined, root: Schema, deep = 0): Schema[] => {
   const r = real(s, root), more = [...(r.anyOf ?? []), ...(r.oneOf ?? [])].map((x) => real(x, root)).filter((x) => x.type || x.enum || x.properties)
-  return more.length ? more.flatMap((x) => ways(x, root)) : [r]
+  return more.length && deep < 5 ? more.flatMap((x) => ways(x, root, deep + 1)) : [r]
 }
 
 /** How many letters to change to make b of a. */

@@ -90,7 +90,10 @@ export function DesignFrame({ x, at, open, setOpen, outline, children }: { x: De
   }, ["ludus", i])
   const net = (id: string) => (/^\d+$/.test(id) ? Number(id) : id)
   const join = (from: string, to: string) => {
-    const rules = rows(y.get(["network", "rules"])).length, open = x.map.network.interVlanDefault === "ACCEPT"
+    if (from === "0" || to === "0") return // these VMs have no VLAN yet
+    const rules = rows(y.get(["network", "rules"])).length, { externalDefault, wireguardDefault, interVlanDefault } = x.map.network
+    // The rule turns around what holds without it. People on the VPN always reach the VMs.
+    const open = (to === "public" ? externalDefault : to === "wireguard" ? wireguardDefault : from === "wireguard" ? "ACCEPT" : interVlanDefault) === "ACCEPT"
     if (!addRule(y, { name: (open ? "Stop " : "Let through ") + from + " to " + to, vlan_src: net(from), vlan_dst: net(to), protocol: "all", ports: "all", action: open ? "REJECT" : "ACCEPT" })) return
     go({ at: "network" })
     focus("network/rules/" + rules)
@@ -103,11 +106,11 @@ export function DesignFrame({ x, at, open, setOpen, outline, children }: { x: De
           <NetworkMap vms={x.map.vms} network={x.map.network} edit={{ here: at[0] === "ludus" ? Number(at[1]) : -1, pick: (i) => go({ at: "ludus/" + i }), rule: (i) => { go({ at: "network" }); focus("network/rules/" + i) }, ...(fixed ? {} : { move, join }) }} />
         </section>
         <div className="design-form min-w-0">
-          {y.error ? <Panel id="item-title" title="VM"><Note tone="info">The form waits until the YAML can be read.{!open && <Button variant="normal" size="sm" className="mt-1.5 block" onClick={() => setOpen(true)}>Open the YAML</Button>}</Note></Panel> : children}
+          {y.error ? <Panel id="item-title" title="Form"><Note tone="info">The form waits until the YAML can be read.{!open && <Button variant="normal" size="sm" className="mt-1.5 block" onClick={() => setOpen(true)}>Open the YAML</Button>}</Note></Panel> : children}
         </div>
       </div>
       <aside className="design-yaml">
-        <button type="button" className="design-arrow" aria-expanded={open} aria-controls="design-yaml" onClick={() => setOpen(!open)}>
+        <button type="button" className="design-arrow" aria-expanded={open} aria-controls={open ? "design-yaml" : undefined} onClick={() => setOpen(!open)}>
           {open ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}<span>{open ? "Close YAML" : "YAML"}</span>
         </button>
         {open && (

@@ -40,3 +40,8 @@ test("what is offered fits the place that is typed at", () => {
   expect(valuesAt(schema, ["ludus", "*", "linux"]).map((v) => v.word)).toEqual(["true", "false"])
   expect(keysAt(schema, ["nothing", "there"])).toEqual([])
 })
+
+test("a schema that names itself is no endless loop", () => {
+  const self: Schema = { definitions: { A: { type: "object", anyOf: [{ $ref: "#/definitions/A" }] } }, $ref: "#/definitions/A" }
+  expect(() => mistakes(parseDocument("a: 1\n"), self)).not.toThrow()
+})
