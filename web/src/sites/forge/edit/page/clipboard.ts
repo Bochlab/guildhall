@@ -31,27 +31,47 @@ function copy(view: EditorView, e: ClipboardEvent) {
   return true
 }
 
+/** Blocks in blocks, at most. Nobody writes that many, and thousands would take saving longer than it has. */
+const DEEP = 50
+function walk(all: Fragment, left = DEEP) {
+  if (all.childCount && !left) throw new RangeError("too deep")
+  all.forEach((n) => {
+    // The link of Tiptap names no kinds itself, and an address that is no text breaks the drawing.
+    for (const { attrs, type } of n.marks) if (type.name === "link" && (typeof attrs.href !== "string" || typeof (attrs.title ?? "") !== "string")) throw new RangeError("not a link")
+    walk(n.content, left - 1)
+  })
+}
+
 /** Throws unless a page can hold these blocks. The first and the last may be cut off, start and end levels deep. */
 function check(all: Fragment, start: number, end: number) {
   if (!all.childCount && (start || end)) throw new RangeError("cut deeper than it goes")
   all.forEach((n, _, i) => {
     const from = i ? 0 : start, to = i < all.childCount - 1 ? 0 : end
+    if (n.isBlock && n.marks.length) throw new RangeError("marks on a " + n.type.name)
     if (!from && !to) return n.check()
     if (n.isLeaf || !n.type.contentMatch.fillBefore(n.content, true)) throw new RangeError("not what a " + n.type.name + " holds")
+    n.content.forEach((c) => { if (!n.type.allowsMarks(c.marks)) throw new RangeError("marks in a " + n.type.name) })
     check(n.content, Math.max(0, from - 1), Math.max(0, to - 1))
   })
 }
 
-const parsed = (html: string) => new DOMParser().parseFromString(html, "text/html").body // it runs nothing
-/** The blocks that a copy of a page carries, when the copy is all there is. */
-export function carried(html: string, schema: Schema) {
-  const body = parsed(html), copied = body.children.length === 1 && body.firstElementChild!, data = copied && copied.getAttribute(BLOCKS)
-  if (!data || copied.textContent.trim() !== body.textContent.trim()) return null
+/** The blocks that data-blocks holds, or null unless a page can hold every one. */
+export function taken(data: string, schema: Schema) {
   try {
     const slice = Slice.fromJSON(schema, JSON.parse(data))
+    for (const open of [slice.openStart, slice.openEnd]) if (!Number.isInteger(open) || open < 0) throw new RangeError("not a depth")
+    walk(slice.content)
     check(slice.content, slice.openStart, slice.openEnd)
     return slice.size ? slice : null
   } catch { return null }
+}
+
+const parsed = (html: string) => new DOMParser().parseFromString(html, "text/html").body // it runs nothing
+/** The blocks that a copy of a page carries, when the copy is all there is. */
+function carried(html: string, schema: Schema) {
+  const body = parsed(html), copied = body.children.length === 1 && body.firstElementChild!, data = copied && copied.getAttribute(BLOCKS)
+  if (!data || copied.textContent.trim() !== body.textContent.trim()) return null
+  return taken(data, schema)
 }
 
 /** The pictures of a paste or a drop. An office program puts one of the text beside the text: then the text counts. */

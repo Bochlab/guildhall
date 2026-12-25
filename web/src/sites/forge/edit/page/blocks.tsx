@@ -19,8 +19,14 @@ import { KINDS } from "./bridge"
 /** Where the pictures of the page come from. */
 export const From = createContext({ files: "", path: "" })
 
-// Kept for the file alone: the page does not show it. validate names what it may be, as a pasted block says so itself (clipboard.ts).
-const kept = (value: unknown = null, validate = "string|null") => ({ default: value, rendered: false, validate })
+type Valid = string | ((v: unknown) => void)
+const only = (what: string, ok: (v: unknown) => boolean) => (v: unknown) => { if (!ok(v)) throw new RangeError("not " + what) }
+// Kept for the file alone: the page does not show it, and does not read it from the HTML of another site. validate names what
+// it may be, as a pasted block says so itself (clipboard.ts).
+const kept = (value: unknown = null, validate: Valid = "string|null") => ({ default: value, rendered: false, parseHTML: () => value, validate })
+// The first number of a list, as Markdown counts. A list of another site may say anything there, which must not cost the paste.
+const counts = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 1e9
+const start = { default: 1, parseHTML: (e: HTMLElement) => { const n = parseInt(e.getAttribute("start") ?? "", 10); return counts(n) ? n : 1 }, validate: only("a number", counts) }
 const picked = (on: boolean) => (on ? "ProseMirror-selectednode" : "")
 
 /** The end of a line inside a paragraph, which the page shows as a space. */
@@ -30,7 +36,7 @@ const SoftBreak = Node.create({
 })
 
 const Alert = Node.create({
-  name: "alert", group: "block", content: "block+", defining: true, addAttributes: () => ({ kind: kept("TIP", "string") }),
+  name: "alert", group: "block", content: "block+", defining: true, addAttributes: () => ({ kind: kept("TIP", only("a kind of box", (k) => typeof k === "string" && KINDS.includes(k.toUpperCase()))) }),
   parseHTML: () => [{ tag: "div[data-alert]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-alert": "" }), 0],
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes }: NodeViewProps) => {
     const kind = (node.attrs.kind as string).toUpperCase()
@@ -111,8 +117,8 @@ const Code = CodeBlock.extend({
 // The headings of a page are under those of the app, as on the learner's page: # is an h4 there.
 const UNDER = ["h4", "h5", "h6", "h6", "h6", "h6"]
 const Headings = Heading.extend({
-  addAttributes: () => ({ level: { default: 1, rendered: false, validate: (n: unknown) => { if (!UNDER[Number(n) - 1]) throw new RangeError("no such heading") } } }),
-  parseHTML: () => [{ tag: "[data-level]", getAttrs: (e: HTMLElement) => ({ level: Number(e.dataset.level) }) }, ...[1, 2, 3, 4, 5, 6].map((level) => ({ tag: "h" + level, attrs: { level } }))],
+  addAttributes: () => ({ level: { default: 1, rendered: false, validate: only("a heading", (n) => typeof n === "number" && !!UNDER[n - 1]) } }),
+  parseHTML: () => [{ tag: "[data-level]", getAttrs: (e: HTMLElement) => ({ level: UNDER[Number(e.dataset.level) - 1] ? Number(e.dataset.level) : 1 }) }, ...[1, 2, 3, 4, 5, 6].map((level) => ({ tag: "h" + level, attrs: { level } }))],
   renderHTML: ({ node }) => [UNDER[(node.attrs.level as number) - 1], { "data-level": node.attrs.level as number }, 0],
 })
 
@@ -121,7 +127,7 @@ const Tables = Table.extend({
 }).configure({ resizable: false, View: null })
 
 // A table of Markdown has no cell over two columns or rows, wherever it was copied from.
-const one = { default: 1, rendered: false, parseHTML: () => 1, validate: (n: unknown) => { if (n !== 1) throw new RangeError("no such cell") } }
+const one = { default: 1, rendered: false, parseHTML: () => 1, validate: only("one", (n) => n === 1) }
 const cell = { content: "paragraph", addAttributes(this: { parent: (() => object) | undefined }) { return { ...this.parent?.(), colspan: one, rowspan: one, colwidth: { default: null, rendered: false, parseHTML: () => null, validate: "null" } } } }
 const loose = { loose: kept(false, "boolean") }, item = { spread: kept(false, "boolean"), gap: kept(null, "boolean|null") }
 /** Every block and mark that a page can hold. */
@@ -131,8 +137,8 @@ export const blocks = [
     // Only a whole address becomes a link by itself: run.sh is a file, and not a site in Saint Helena.
     link: { openOnClick: false, defaultProtocol: "https", shouldAutoLink: (url) => /^https?:\/\//.test(url) },
   }),
-  BulletList.extend({ addAttributes: () => loose }), OrderedList.extend({ addAttributes() { return { ...this.parent?.(), ...loose } } }), TaskList.extend({ addAttributes: () => loose }),
-  ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), ...item } } }).configure({ nested: true }),
+  BulletList.extend({ addAttributes: () => loose }), OrderedList.extend({ addAttributes() { return { ...this.parent?.(), start, ...loose } } }), TaskList.extend({ addAttributes: () => loose }),
+  ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), checked: { ...(this.parent?.() as { checked: object }).checked, validate: "boolean" }, ...item } } }).configure({ nested: true }),
   Tables, TableRow, TableCell.extend(cell), TableHeader.extend(cell),
   Headings, CodeMark.extend({ excludes: "" }), SoftBreak, Alert, Picture, Code,
   asText("diagram", "Diagram", (s) => "```diagram\n" + s + "\n```"), asText("raw", "Markdown", (s) => s),

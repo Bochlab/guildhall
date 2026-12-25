@@ -132,7 +132,9 @@ func notices(t *testing.T, where, text string) {
 	t.Helper()
 	want := []string{"Go, its runtime and standard library (go", read(t, "web/public/licenses.txt")}
 	list := "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}"
-	mods, err := exec.Command("go", "list", "-deps", "-f", list, "./cmd/guildhall").Output() // what it downloads first goes to stderr
+	cmd := exec.Command("go", "list", "-deps", "-f", list, "./cmd/guildhall")
+	cmd.Stderr = os.Stderr // what it downloads first is not part of the list
+	mods, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("go list: %v", err)
 	}
