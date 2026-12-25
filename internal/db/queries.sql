@@ -398,6 +398,9 @@ SELECT * FROM dependencies ORDER BY kind, name, created_at;
 -- name: GetSettings :one
 SELECT * FROM settings;
 
+-- name: SetSecondPerson :exec
+UPDATE settings SET second_person = $1;
+
 -- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
     range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14;
@@ -1898,6 +1901,8 @@ SELECT p.*, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST(coalesce(l.state, '') = 'testing' AND EXISTS (SELECT 1 FROM test_runs t JOIN ranges g ON g.id = t.range_id AND g.state NOT IN ('failed', 'destroying')
+        WHERE t.release_id = l.id AND t.state NOT IN ('passed', 'failed')) AS boolean) AS testing,
     CAST((SELECT count(*) FROM unit_reports u WHERE p.kind = 'course' AND u.course = p.slug AND u.closed_at IS NULL) AS integer) AS reports,
     CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
 FROM projects p

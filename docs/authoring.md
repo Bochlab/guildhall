@@ -4,12 +4,17 @@ How an Author makes a Range design or a Course in the Forge. This page is the su
 
 ## The files
 
-One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own.
+One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own. To start from one of its Courses, pack its folder in a checkout, as in `tar czf file-permissions.tar.gz -C starter courses/file-permissions`, and upload that.
 
-- **Add starter content** in an empty Forge to get two Courses, a [CTF](first-ctf.md) and two Range designs as drafts, even offline. Open **File permissions** and choose **Preview** to try the lesson, practice and quiz without Ludus. For **Linux first steps**, publish `kali-desktop` first. To add just the standalone Course to an existing Forge, run `tar czf file-permissions.tar.gz -C starter courses/file-permissions` in a checkout and upload that archive.
 - **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page shows beside it what the learner reads, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
 - **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
 - **Link** a Git repository over HTTPS or SSH, by branch, tag or full commit ID, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.
+
+## Ready-made Courses
+
+Guildhall comes with two Courses, a [CTF](first-ctf.md) and two Range designs. An Admin publishes them with one button, at the end of the setup or later under **Forge > Library > Ready-made**. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
+
+They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
 
 ## Use the same content on several installations
 
@@ -32,13 +37,15 @@ A video needs captions or a transcript, and audio a transcript.
 
 ## The path
 
-1. **Draft.** Every save is a revision; compare and restore them. **Clear old revisions** removes those that nothing needs, for good, when they take too much room. Unsaved work stays in the browser tab until you save it, close the tab or sign out. If someone else changed the same file meanwhile, you see both versions and choose. An upload from an old revision is refused, so read the newer one first.
-2. **Check** runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
-3. **Test run.** Press **Make a release**: it fixes the newest revision, so what is tested is what is reviewed. **Start a test run** deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin.
-4. **Review.** Press **Send to review**. Another Author or an Admin approves exactly what the page shows; code for the Ludus host always takes an Admin. Working alone, turn the second person off in Settings.
+A project shows where it stands: **Draft**, **Being tested**, **Waiting for review** or **Published**. One that is published and has newer changes shows both. Under it are what learners see now and one button, the next step. If that step is someone else's, the page says whose.
 
-   A reviewer comments on a line by pressing its number, on a file, on a unit or on the whole release. **Send it back** sends the comments together. The Author sees each at its unit or file under **Draft**, goes to it, answers it and marks it as done. A comment keeps the text it was about and says when that line changed since. The next review shows what is still open, which stops no approval.
-5. **Published.** Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
+1. **Draft.** Learners do not see it. Every save is a revision; compare and restore them. **Clear old revisions** removes those that nothing needs, for good, when they take too much room. Unsaved work stays in the browser tab until you save it, close the tab or sign out. If someone else changed the same file meanwhile, you see both versions and choose. An upload from an old revision is refused, so read the newer one first.
+2. **Fix the problems.** Check runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
+3. **Start a test run**, for anything with a Range. It fixes the newest revision, so what is tested is what is published, and deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin. You can go on without a passed one, with a reason that is kept.
+4. **Publish.** If you work alone, that is all. If someone else approves each release here, the button is **Send to review**: another Author or an Admin reads what changed under **Review** and publishes exactly that. New code for the Ludus server always takes an Admin. An Admin chooses between the two in **Admin > Settings**. An Admin who publishes a Course for the first time also says whether everyone can take it. Otherwise it is Private: only people it is assigned to find it.
+
+   A reviewer comments on a line by pressing its number, on a file, on a unit or on the whole release. **Send it back** sends the comments together. The Author sees each at its unit or file under **Edit**, goes to it, answers it and marks it as done. A comment keeps the text it was about and says when that line changed since. The next review shows what is still open, which stops no approval.
+5. **Published.** New people get it. Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
 
 **With an AI agent, or from CI**: see [AI agents and CI](ai-agents.md).
 

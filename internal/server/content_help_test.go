@@ -215,6 +215,7 @@ func (a *app) writeCourse(folder string, files map[string]string) {
 // secondPerson turns the rule that someone else approves a release on or off. newApp turns it off.
 func (a *app) secondPerson(on bool) {
 	a.t.Helper()
+	a.second = on
 	a.sql("UPDATE settings SET second_person = $1", on)
 }
 

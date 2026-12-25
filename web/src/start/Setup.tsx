@@ -1,13 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { type LucideIcon, User, Users } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 import { api } from "@/api/client"
-import type { HealthCheck, LudusLink, SetupRequest } from "@/api/types"
+import type { HealthCheck, LudusLink, Me, SetupRequest } from "@/api/types"
 import { CheckRow, CopyButton } from "@/components/more"
 import { Button, Loading, Note, ReadError } from "@/components/ui"
 import { FormPage, SystemPage } from "@/shared/Form"
+import { useReady } from "@/sites/forge/Offer"
+import { Ready } from "@/sites/forge/Ready"
 import { LudusConnect, WireGuardAddress } from "@/shared/LudusConnect"
 
-const STEPS = ["Admin", "Ludus", "Range design"]
+const STEPS = ["Admin", "Ludus", "Courses"]
 /** How each install shows the token. sudo looks for no program in /usr/local/bin on some systems, so that one is whole. */
 const TOKEN_COMMANDS = [
   ["Docker", "docker compose exec guildhall /guildhall setup-token"],
@@ -32,12 +35,14 @@ export function Setup() {
   return (
     <FormPage
       title="Create the first Admin"
-      intro="Guildhall has no accounts yet. Its one-time setup token is in a private file on the machine it runs on."
+      intro="Guildhall has no accounts yet."
       before={
         <>
           <Steps at={0} />
-          <p className="text-small text-muted">Show the token there:</p>
-          <dl className="text-small">
+          <details className="text-small">
+            <summary className="w-fit cursor-pointer font-semibold text-accent">Where do I find the setup token?</summary>
+            <p className="mt-1.5 text-muted">On the machine Guildhall runs on. This shows it:</p>
+            <dl>
             {TOKEN_COMMANDS.map(([where, command]) => (
               <div key={where} className="mt-2">
                 <dt className="font-semibold">{where}</dt>
@@ -47,7 +52,8 @@ export function Setup() {
                 </dd>
               </div>
             ))}
-          </dl>
+            </dl>
+          </details>
         </>
       }
       submit="Create Admin"
@@ -56,8 +62,16 @@ export function Setup() {
         { name: "email", label: "Email", type: "email", autoComplete: "username" },
         { name: "password", label: "Password", type: "password", autoComplete: "new-password", hint: "At least 12 characters." },
       ]}
+      after={
+        <fieldset className="mt-4">
+          <legend className="text-small font-semibold">Who publishes Courses here?</legend>
+          <Who value="alone" icon={User} title="I work alone" line="I publish what I make." />
+          <Who value="team" icon={Users} title="We are a team" line="Someone else approves each release first." />
+          <p className="mt-1.5 text-small text-muted">You can change this later in Settings.</p>
+        </fieldset>
+      }
       onSubmit={async (v) => {
-        await api("/api/setup", { token: v.token, email: v.email, password: v.password } satisfies SetupRequest)
+        await api("/api/setup", { token: v.token, email: v.email, password: v.password, alone: v.who === "alone" } satisfies SetupRequest)
         navigate("/setup/ludus")
         await api("/api/login", { email: v.email, password: v.password }).catch(() => {}) // else the login page asks
       }}
@@ -65,6 +79,14 @@ export function Setup() {
     />
   )
 }
+
+const Who = ({ value, icon: Icon, title, line }: { value: string; icon: LucideIcon; title: string; line: string }) => (
+  <label className="way mt-2 cursor-pointer flex-nowrap! has-checked:border-accent has-checked:bg-active">
+    <input type="radio" name="who" value={value} required className="size-4 flex-none" />
+    <span className="min-w-0 flex-1"><b className="block text-ui">{title}</b><span className="block text-small text-muted">{line}</span></span>
+    <Icon className="size-5 flex-none text-muted" aria-hidden />
+  </label>
+)
 
 /** The second step, as the first Admin: the Ludus server. It can wait; the Admin page Ludus has the same. */
 export function SetupLudus() {
@@ -90,7 +112,7 @@ export function SetupLudus() {
               <CopyButton text={ADD_USER} />
             </span>
           </>} />
-          <p className="mt-3.5 text-center text-small"><Link to="/" className="text-accent underline">Skip for now</Link> <span className="text-muted">- no Range can launch until then.</span></p>
+          <p className="mt-3.5 text-center text-small"><Link to="/setup/courses" className="text-accent underline">Skip for now</Link> <span className="text-muted">- no Range can launch until then.</span></p>
         </>
       )}
       {l && connected && (
@@ -100,9 +122,23 @@ export function SetupLudus() {
             {checks.map((c: HealthCheck) => <CheckRow key={c.name} state={c.state as "ok" | "warn" | "fail"} name={c.name} value={c.value}>{c.state !== "ok" && c.detail}</CheckRow>)}
           </ul>
           {tunnel && tunnel.state !== "ok" && <WireGuardAddress link={l} />}
-          <Button asChild className="mt-5 h-11 w-full"><Link to="/forge">Continue to the Forge</Link></Button>
+          <Button asChild className="mt-5 h-11 w-full"><Link to="/setup/courses">Continue</Link></Button>
         </>
       )}
+    </SystemPage>
+  )
+}
+
+/** The last step: the Courses that come with Guildhall. They can wait too; the Forge's Library has the same. */
+export function SetupCourses({ me }: { me: Me }) {
+  const left = useReady().data?.items.some((x) => x.state === "ready")
+  return (
+    <SystemPage title="Your first Courses">
+      <p className="text-small text-muted">These come with Guildhall.</p>
+      <Steps at={2} />
+      <Ready me={me} wide />
+      {left ? <p className="mt-3.5 text-center text-small"><Link to="/" className="text-accent underline">Not now</Link> <span className="text-muted">- you find them in the Forge, under Library.</span></p>
+        : <Button asChild className="mt-3.5 h-11 w-full"><Link to="/">Go to Guildhall</Link></Button>}
     </SystemPage>
   )
 }

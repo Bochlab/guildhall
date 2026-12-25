@@ -22,6 +22,7 @@ const SITE: Record<Site, ComponentType<{ me: Me }>> = {
 const Login = lazy(() => import("@/start/Login").then((m) => ({ default: m.Login })))
 const Setup = lazy(() => import("@/start/Setup").then((m) => ({ default: m.Setup })))
 const SetupLudus = lazy(() => import("@/start/Setup").then((m) => ({ default: m.SetupLudus })))
+const SetupCourses = lazy(() => import("@/start/Setup").then((m) => ({ default: m.SetupCourses })))
 const Invite = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Invite })))
 const Launched = lazy(() => import("@/sites/launched").then((m) => ({ default: m.LaunchedRoutes })))
 const Reset = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Reset })))
@@ -77,6 +78,7 @@ function SignedIn({ me }: { me: Me }) {
   if (pathname === "/reset") return <Reset />
   if (me.launched) return <Launched />
   if (pathname === "/setup/ludus" && me.isAdmin) return <SetupLudus />
+  if (pathname === "/setup/courses" && me.isAdmin) return <SetupCourses me={me} />
   // Just signed in: back to the page asked for while signed out, else Learn's home. Marked restored: a page that would
   // start something on its own (an activity's launch) waits for a click.
   if (pathname === "/login") return <Navigate to={returnTo(new URLSearchParams(search).get("next")) ?? "/"} replace state={{ restored: true }} />

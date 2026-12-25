@@ -5,12 +5,11 @@ import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Forge, Project } from "@/api/types"
 import { Button, EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
-import { releaseStep } from "@/lib/forge"
 import { ProjectSection } from "./Rows"
-import { Starter } from "./Starter"
 import { isUnsaved } from "@/lib/unsaved"
 import { useMe } from "@/shared/me"
 
+const ReadyOffer = lazy(() => import("./Offer").then((m) => ({ default: m.ReadyOffer })))
 const AgentWindow = lazy(() => import("./Agent"))
 
 const SHOWN = 5
@@ -26,17 +25,17 @@ export function Home() {
   const mine = all.filter((p) => !p.waits && (p.savedBy === me?.email || kept(p))).sort((a, b) => kept(b) - kept(a) || b.savedAt.localeCompare(a.savedAt)).slice(0, SHOWN)
   return (
     <>
-      <PageHeader title="The Forge" line="Where Courses and Range designs are made: draft, check, test on a real Range, review, publish.">
-        <Button asChild><Link to="/forge/projects?new=1"><Plus aria-hidden /> New project</Link></Button>
+      <PageHeader title="The Forge" line="Where Courses and Range designs are made.">
+        <Button asChild variant="normal"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New project</Link></Button>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}
-      {forge.data && <Starter empty={all.length === 0} />}
+      {me && <Suspense><ReadyOffer me={me} /></Suspense>}
       {forge.data && (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 xl:grid-cols-2">
           <div className="grid min-w-0 gap-4.5">
-            <ProjectSection title="Waiting for you" of={waits} step={releaseStep}
-              none={<EmptyState small title="Nothing waits for you">Releases to review show here, and your own that were sent back or are approved and not live yet.</EmptyState>} />
+            <ProjectSection title="Waiting for you" of={waits}
+              none={<EmptyState small title="Nothing waits for you">What others send you to review shows here, and what was sent back to you.</EmptyState>} />
             <section className="way rounded-md" aria-labelledby="agent-title">
               <span className="ic"><Bot aria-hidden /></span>
               <div className="min-w-[min(100%,12rem)] flex-1">

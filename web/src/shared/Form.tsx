@@ -15,6 +15,8 @@ export function FormPage(props: {
   invalidates: string[]
   /** Shown between the intro and the fields, such as where to find a token. */
   before?: ReactNode
+  /** Shown after the fields, as part of the form. */
+  after?: ReactNode
   /** Shown below the form, such as another way to sign in. */
   footer?: ReactNode
 }) {
@@ -33,6 +35,7 @@ export function FormPage(props: {
       {props.before}
       <form onSubmit={submit}>
         {props.fields.map((f) => <FormField key={f.name} {...f} />)}
+        {props.after}
         {m.isError && <Note tone="bad" role="alert" className="mt-3">{m.error.message}</Note>}
         <Button type="submit" disabled={m.isPending} className="mt-5 h-11 w-full">
           {props.submit}

@@ -35,7 +35,7 @@ A window or drawer is a native `dialog` (`Window`, `FormWindow`, `ConfirmWindow`
 
 ## Words
 
-The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Dates are "26 Dec" and "26 Dec 14:05" in the reader's time, with the year only when it is another one, through `lib/format.ts`; where a closing time counts, it is 2026-12-26 00:00 with the zone; waits are "about 25 min". A unit that counts toward nothing is "Optional", a quiz "Practice". A person is the name before the @, and the whole address where they answer for something: who saved, sent, tested or approved it. Plain hyphens.
+The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Dates are "26 Dec" and "26 Dec 14:05" in the reader's time, with the year only when it is another one, through `lib/format.ts`; where a closing time counts, it is 2026-12-26 00:00 with the zone; waits are "about 25 min". A unit that counts toward nothing is "Optional", a quiz "Practice". A person is the name before the @, and the whole address in the record of what they answer for: who saved a revision, sent, tested or approved a release. Plain hyphens.
 
 ## Access
 

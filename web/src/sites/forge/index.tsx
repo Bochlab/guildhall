@@ -12,12 +12,13 @@ const Courses = onOpen(() => import("./Library"), "Courses")
 const CoursePage = onOpen(() => import("./Library"), "CoursePage")
 const Designs = onOpen(() => import("./Library"), "Designs")
 const Design = onOpen(() => import("./Library"), "Design")
+const ReadyPage = onOpen(() => import("./Ready"), "ReadyPage")
 const Releases = onOpen(() => import("./Releases"), "Releases")
 
 const MENU: MenuEntry[] = [
   { path: "/forge/projects", label: "Projects", icon: Hammer, also: ["/forge/preview"] },
   { path: "/forge/ranges", label: "Ranges", icon: Network },
-  { path: "/forge/library/courses", label: "Library", icon: Books, tabs: [{ path: "/forge/library/courses", label: "Courses" }, { path: "/forge/library/designs", label: "Range designs" }] },
+  { path: "/forge/library/courses", label: "Library", icon: Books, tabs: [{ path: "/forge/library/courses", label: "Courses" }, { path: "/forge/library/designs", label: "Range designs" }, { path: "/forge/library/ready", label: "Ready-made" }] },
   { path: "/forge/releases", label: "Releases", icon: Send, count: true },
 ]
 
@@ -32,6 +33,7 @@ const PAGES: SitePage[] = [
   { path: "/forge/library/courses/:slug", title: "Course", Page: CoursePage },
   { path: "/forge/library/designs", title: "Range designs", Page: Designs, wide: true },
   { path: "/forge/library/designs/:slug", title: "Range design", Page: Design },
+  { path: "/forge/library/ready", title: "Ready-made", Page: ReadyPage },
   { path: "/forge/releases", title: "Releases", Page: Releases, wide: true },
 ]
 

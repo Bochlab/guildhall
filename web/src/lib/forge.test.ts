@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest"
-import { fileOf, reviewOrder, stepOf, textOf, unitsOf, withEndings } from "./forge"
+import { fileOf, reviewOrder, statesOf, textOf, withEndings } from "./forge"
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer
 
-describe("stepOf", () => {
-  it("is Published only while the newest revision is the one published", () => {
-    const at = (state: string, revision = 2, releaseRevision = 2) => stepOf({ state, revision, releaseRevision })
-    expect(["", "testing", "review", "approved", "published", "retired", "returned"].map((s) => at(s))).toEqual([0, 2, 3, 3, 4, 4, 0])
-    expect(at("published", 3)).toBe(0)
-    expect(at("review", 3)).toBe(3)
+describe("statesOf", () => {
+  const at = (x: Partial<Parameters<typeof statesOf>[0]>) => statesOf({ state: "", revision: 2, releaseRevision: 2, live: 0, testing: false, ...x })
+  it("gives one state to what is not published", () => {
+    expect(at({})).toEqual(["draft"])
+    expect(at({ state: "testing" })).toEqual(["draft"]) // made and not being tested: for the person still a draft
+    expect(at({ state: "testing", testing: true })).toEqual(["testing"])
+    expect(at({ state: "review" })).toEqual(["review"])
+    expect(at({ state: "approved" })).toEqual(["approved"])
+    expect(at({ state: "returned" })).toEqual(["draft"])
+    expect(at({ state: "retired" })).toEqual(["retired"])
   })
-})
-
-describe("unitsOf", () => {
-  it("lists the Range Units with a test run and those still without a passed one, once each", () => {
-    const tests = [{ unit: "web" }, { unit: "ad" }] as Parameters<typeof unitsOf>[0]["tests"]
-    expect(unitsOf({ tests, untested: "These Range Units have no passed test run: dns, web" })).toEqual(["ad", "dns", "web"])
-    expect(unitsOf({ tests: [], untested: "" })).toEqual([])
+  it("says of what is published also what is newer", () => {
+    expect(at({ state: "published", live: 1 })).toEqual(["published"])
+    expect(at({ state: "published", live: 1, revision: 3 })).toEqual(["published", "changes"])
+    expect(at({ state: "review", live: 1 })).toEqual(["published", "review"])
+    expect(at({ state: "returned", live: 1 })).toEqual(["published", "changes"])
   })
 })
 

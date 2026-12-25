@@ -1,32 +1,36 @@
 import { useQuery } from "@tanstack/react-query"
 import { Download, GitBranch, Link2, Plus, Unlink, Upload } from "lucide-react"
 import { useRef, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
-import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, ProjectCreate, Source, SourceLink } from "@/api/types"
+import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, Project, ProjectCreate, Source, SourceLink } from "@/api/types"
 import { Button, EmptyState, Input, Label, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { LongId } from "@/components/more"
-import { KIND, plain, projectPath, stateOf } from "@/lib/forge"
+import { KIND, plain, projectPath, STATES, statesOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { FormField } from "@/shared/Form"
 import { ShowMore } from "@/shared/Listing"
 import { SearchBox } from "@/shared/SearchBox"
-import { ConfirmWindow, FormWindow } from "@/components/Window"
+import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 import { useForgeAct } from "./act"
-import { Brought, ProjectRows } from "./Rows"
-import { Starter } from "./Starter"
+import { Brought, ProjectSection } from "./Rows"
 import { useKept } from "@/shared/place"
+import { READY } from "./Offer"
 
-export const FORGE_LINE = "Where Courses and Range designs are made: draft, check, test on a real Range, review, publish."
+export const FORGE_LINE = "Where Courses and Range designs are made."
 
 const PAGE = 50
 
 /** What people learn from: Courses, CTFs and Exams, and the repositories that bring projects of both kinds. */
-export const Projects = () => <ProjectList kind="course" title="Projects" line="Courses, CTFs and Exams in the making: draft, check, test on a real Range, review, publish." />
+export const Projects = () => <ProjectList kind="course" title="Projects" line="Courses, CTFs and Exams in the making." />
 
 /** What Range Units run on. */
-export const Ranges = () => <ProjectList kind="design" title="Ranges" line="Range designs in the making: the VMs and networks that Range Units launch." />
+export const Ranges = () => <ProjectList kind="design" title="Ranges" line="The VMs and networks that Range Units launch." />
+
+const GROUPS = [{ title: "Published", line: "Learners can take these." }, { title: "Not published yet", line: "Learners cannot see these." }, { title: "Retired", line: "Nobody new gets these." }]
+const DESIGN_GROUPS = [{ ...GROUPS[0], line: "Range Units can launch these." }, { ...GROUPS[1], line: "Nothing launches these but a test run." }, GROUPS[2]]
+const groupOf = (p: Project) => (p.live ? "Published" : p.state === "retired" ? "Retired" : "Not published yet")
 
 function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: string; line: string }) {
   const navigate = useNavigate()
@@ -34,7 +38,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   const [search, setSearch] = useKept("search", "")
   const [max, setMax] = useKept("max", PAGE)
   const [params, setParams] = useSearchParams()
-  const [making, setMaking] = useState<"project" | "link" | null>(params.has("new") ? "project" : null)
+  const [making, setMaking] = useState<"project" | "bring" | "link" | null>(params.has("new") ? "project" : null)
   const [brought, setBrought] = useState<{ from: string; list: Imported[] } | null>(null)
   const file = useRef<HTMLInputElement>(null)
   // Over projects that are here already it is refused first, naming them, and sent again once that is meant.
@@ -45,13 +49,15 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   const d = forge.data
   const q = search.trim().toLowerCase()
   const all = (d?.projects ?? []).filter((p) => p.kind === kind)
-  const found = all.filter((p) => [p.title, p.slug, KIND[p.kind], stateOf(p), p.savedBy].some((s) => s.toLowerCase().includes(q)))
+  const found = all.filter((p) => [p.title, p.slug, KIND[p.kind], ...statesOf(p).map((s) => STATES[s]), p.savedBy].some((s) => s.toLowerCase().includes(q)))
+  // What people can take comes first, and then what they cannot.
+  const groups = kind === "course" ? GROUPS : DESIGN_GROUPS
+  const shown = [...groups.flatMap((g) => found.filter((p) => groupOf(p) === g.title))].slice(0, max)
   const repo = new Map((d?.sources ?? []).map((s) => [s.id, s]))
   return (
     <>
       <PageHeader title={title} line={line}>
-        {kind === "course" && <Button variant="normal" onClick={() => setMaking("link")}><Link2 aria-hidden /> Link a Git repository</Button>}
-        <Button variant="normal" disabled={archive.isPending} onClick={() => file.current?.click()}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Upload an archive"}</Button>
+        <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>
         <input ref={file} type="file" hidden aria-label="Archive" accept=".zip,.tar,.tar.gz,.tgz" onChange={(e) => {
           const f = e.currentTarget.files?.[0]
           e.currentTarget.value = "" // the same file again is a new upload
@@ -69,37 +75,47 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
         </ConfirmWindow>
       )}
       <div role="status">{brought && <Brought {...brought} />}</div>
-      {d && <Starter empty={d.projects.length === 0} />}
       {d && all.length === 0 && (
         <EmptyState art="/art/empty-blueprints.png" title={kind === "design" ? "No Range designs yet" : "No projects yet"}
           action={<Button asChild variant="normal" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>}>
-          Start a new one, upload an archive of Courses and Range designs, or link the Git repository they live in{kind === "design" && ", under Projects"}. The instructions tell you, or an AI agent, how the files are written.
+          Start a new one, bring in files, or look at the <Link to={READY} className="text-accent underline">ready-made ones</Link>. The instructions tell you, or an AI agent, how the files are written.
         </EmptyState>
       )}
       {d && all.length > 0 && (
-        <section aria-labelledby="projects-title" className="mb-6">
-          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 id="projects-title" className="section-title">{kind === "design" ? "Range designs" : "Projects"}</h2>
+        <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <SearchBox label="Filter projects" className="w-60 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
             <span className="text-small text-muted">Showing {Math.min(max, found.length)} of {all.length}</span>
             <span className="flex-1" />
             <Button asChild variant="plain" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>
-            <SearchBox label="Filter projects" className="w-52 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
           </div>
           {found.length === 0 && <EmptyState small title="No projects match this filter" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
-          <ProjectRows label={title} of={found.slice(0, max)} repo={(p) => repo.get(p.sourceId)?.url} />
+          {groups.map((g) => {
+            const of = shown.filter((p) => groupOf(p) === g.title)
+            return of.length > 0 && <ProjectSection key={g.title} {...g} of={of} repo={(p) => repo.get(p.sourceId)?.url} />
+          })}
           <ShowMore shown={Math.min(max, found.length)} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
-        </section>
+        </div>
       )}
-      {kind === "course" && d && d.sources.length > 0 && (
+      {d && d.sources.length > 0 && (
         <section aria-labelledby="sources-title">
           <h2 id="sources-title" className="section-title mb-1.5">Linked repositories</h2>
-          <p className="mb-3 text-small text-muted">Their projects, Range designs too, are read-only here: change them in Git, then pull. Nobody checked who made a commit: its author is what the commit says.</p>
+          <p className="mb-3 text-small text-muted">Their Courses and Range designs are read-only here: change them in Git, then pull. Nobody checked who made a commit: its author is what the commit says.</p>
           <ul aria-label="Linked repositories" className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {d.sources.map((s) => <SourceRow key={s.id} s={s} projects={d.projects.filter((p) => p.sourceId === s.id).length} onPulled={(list) => setBrought({ from: s.url, list })} />)}
           </ul>
         </section>
       )}
       {making === "project" && <NewProject kind={kind} busy={create.isPending} error={create.error} onCreate={create.mutate} onCancel={() => { setMaking(null); if (params.has("new")) setParams({}, { replace: true }) }} />}
+      {making === "bring" && (
+        <Window title="Bring in files" onClose={() => setMaking(null)} className="max-w-md">
+          <ul className="rows">
+            <li><button type="button" className="way" onClick={() => { setMaking(null); file.current?.click() }}><span className="ic"><Upload aria-hidden /></span><span className="min-w-0 flex-1"><b className="block">Upload an archive</b><span className="block text-small text-muted">A zip or tar file with Courses and Range designs. You change them here.</span></span></button></li>
+            <li><button type="button" className="way" onClick={() => setMaking("link")}><span className="ic"><Link2 aria-hidden /></span><span className="min-w-0 flex-1"><b className="block">Link a Git repository</b><span className="block text-small text-muted">You change them in Git, and pull them here.</span></span></button></li>
+          </ul>
+          <div className="mt-4 flex justify-end"><Button variant="plain" onClick={() => setMaking(null)}>Cancel</Button></div>
+        </Window>
+      )}
       {making === "link" && <LinkRepository onDone={(url, list) => { setMaking(null); setBrought({ from: url, list }) }} onCancel={() => setMaking(null)} />}
     </>
   )

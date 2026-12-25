@@ -69,7 +69,7 @@ export function RankFilter({ ranks, counts, total, value, onChange }: { ranks: s
   )
 }
 
-const LABEL: Record<string, string> = { all: "All", candidate: "In review", approved: "Approved", retired: "Retired", replaced: "Replaced" }
+const LABEL: Record<string, string> = { all: "All", candidate: "Not published yet", approved: "Approved", retired: "Retired", replaced: "Replaced" }
 
 /** The status filter chips, each with its count. */
 export function StatusChips<S extends string>({ statuses, counts, value, onChange }: { statuses: readonly S[]; counts: Record<S, number>; value: S; onChange: (s: S) => void }) {

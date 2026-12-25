@@ -100,7 +100,8 @@ var allowlist = map[string]rule{
 	"forge.submit": {key: "release", kind: "release"}, "forge.return": {key: "release", kind: "release"},
 	"forge.code": {key: "release", kind: "release"}, "forge.publish": {key: "release", kind: "release"}, "forge.bring_back": {key: "release", kind: "release"},
 	"forge.approve": {key: "release", kind: "release"}, "forge.approve_untested": {key: "release", kind: "release"},
-	"key.create": {key: "key", kind: "key"}, "key.delete": {key: "key", kind: "key"},
+	"forge.ready_made": {kind: "ready_made"}, // the button: what each release of it skipped is in docs/dev/forge.md
+	"key.create":       {key: "key", kind: "key"}, "key.delete": {key: "key", kind: "key"},
 	"settings.second_person_on": {kind: "settings"}, "settings.second_person_off": {kind: "settings"},
 	"settings.instructor_keys_on": {kind: "settings"}, "settings.instructor_keys_off": {kind: "settings"},
 	"catalog.blueprint_visibility": {key: "slug", kind: "blueprint"},
@@ -110,6 +111,7 @@ var allowlist = map[string]rule{
 	"catalog.lend_dependency":      {key: "dependency", kind: "dependency"},
 	"catalog.put_back":             {key: "dependency", kind: "dependency"},
 	"catalog.build_template":       {key: "dependency", kind: "dependency"},
+	"catalog.build_ready_made":     {key: "name", kind: "template"},
 	"catalog.remove_template":      {key: "dependency", kind: "dependency"},
 	"settings.change":              {kind: "settings"},
 	"health.action":                {key: "recovery", kind: "health"},

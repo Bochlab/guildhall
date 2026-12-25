@@ -1,68 +1,19 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { onAdminPage, page, person, shots } from "./staff"
+import { finishBuild, onAdminPage, page, person, shots, stands } from "./staff"
 
-// The starter content, added on an install that has nothing yet.
+// The Courses and Range designs that come with Guildhall: offered on an install that has nothing yet, and published with
+// one button.
 
 onAdminPage(async () => {})
 
-test("the empty Forge offers the starter content, and adds it once as drafts", async () => {
-  await page.goto("/forge/ranges")
-  await expect(page.getByRole("button", { name: "Add starter content" })).toBeVisible()
-  await page.goto("/forge")
-  const offer = page.getByRole("button", { name: "Add starter content" })
-  await expect(offer).toBeVisible()
-  await checkAll(page, "the empty Forge")
-  await shots(page, "empty-forge")
-  await page.route("**/api/forge/starter", (r) => r.fulfill({ status: 409, json: { error: "A project changed. Try again." } }), { times: 1 })
-  await offer.click()
-  await expect(page.getByRole("alert")).toContainText("A project changed")
-  await expect(offer).toBeEnabled()
-  await offer.click()
-  await expect(page.getByText("The starter content brought a new revision to 5 projects.")).toBeVisible()
-  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(5)
-  await expect(offer).toHaveCount(0)
-  await checkAll(page, "the Forge with the starter content")
-  await shots(page, "imported-starter")
-
-  // The last read saw an empty Forge, but someone else saved a project before the click.
-  // The next read hides the offer. The reason for the refusal must stay.
-  await page.route("**/api/forge", async (r) => {
-    const current = await (await r.fetch()).json()
-    await r.fulfill({ json: { ...current, projects: [] } })
-  }, { times: 1 })
-  await page.route("**/api/forge/starter", (r) => r.fulfill({ status: 409, json: { error: "Nothing was added: the Forge has other files already in kali-desktop" } }), { times: 1 })
-  await page.reload()
-  await offer.click()
-  await expect(offer).toHaveCount(0)
-  await expect(page.getByRole("alert")).toContainText("Nothing was added")
-  await checkAll(page, "the Forge after a conflicting save")
-
-  await page.reload()
-  await expect(page.getByRole("list", { name: "You worked on" }).getByRole("listitem")).toHaveCount(5)
-  await expect(offer).toHaveCount(0)
-  await page.goto("/forge/projects")
-  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(3)
-  await expect(offer).toHaveCount(0)
-
-  await page.getByRole("link", { name: /File permissions/ }).click()
-  await page.getByRole("button", { name: "Preview", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Preview: File permissions" })).toBeVisible()
-  await page.getByRole("link", { name: "Play Check a handoff" }).click()
-  for (const name of ["No access", "644"]) await page.getByRole("radio", { name }).check()
-  await page.getByRole("button", { name: "Submit answers" }).click()
-  await expect(page.getByRole("status").getByText("100%")).toBeVisible()
-  await page.getByRole("button", { name: "Close and go back" }).click()
-  await page.getByRole("button", { name: "End Preview" }).click()
-
-  // Previewing a draft never grants it to the learner.
+test("before anything is published, the empty pages say so to a learner and lead an Author on", async () => {
   const learner = await person("learner@example.com", {})
   for (const [path, title] of [["/", "Nothing assigned"], ["/courses", "No Courses yet"], ["/arena", "No CTFs yet"]]) {
     await page.goto(path)
     await expect(page.getByText(title, { exact: true })).toBeVisible()
     await expect(page.getByRole("link", { name: "Open Projects in the Forge" })).toHaveAttribute("href", "/forge/projects")
-    await expect(page.getByText("File permissions")).toHaveCount(0)
     await shots(page, "empty-" + (path.slice(1) || "home"))
     await learner.goto(path)
     await expect(learner.getByText(title, { exact: true })).toBeVisible()
@@ -82,4 +33,83 @@ test("empty lists direct Authors to the Forge and Instructors to Teach", async (
     }
     await staff.context().close()
   }
+})
+
+test("an Admin publishes the ready-made Courses with one button, and learners find them", async () => {
+  await page.goto("/forge/projects")
+  await expect(page.getByRole("main").getByRole("link", { name: "ready-made ones" })).toHaveAttribute("href", "/forge/library/ready")
+  await page.goto("/forge")
+  const offer = page.getByRole("region", { name: "Start with File permissions" })
+  await expect(offer).toBeVisible()
+  await checkAll(page, "the empty Forge")
+  await shots(page, "empty-forge")
+  // Hidden, it stays in the Library.
+  await offer.getByRole("button", { name: "Hide" }).click()
+  await expect(offer).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText("Nothing waits for you", { exact: true })).toBeVisible()
+  await expect(offer).toHaveCount(0)
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Library/ }).click()
+  await page.getByRole("link", { name: "Ready-made" }).click()
+
+  // An Author reads what there is, and who publishes it.
+  const author = await person("writer@example.com", { isAuthor: true })
+  await author.goto("/forge/library/ready")
+  await expect(author.getByText("An Admin publishes these.")).toBeVisible()
+  await expect(author.getByRole("button", { name: /^Publish/ })).toHaveCount(0)
+  await author.context().close()
+
+  const ready = page.getByRole("list", { name: "Ready to publish" }).getByRole("listitem")
+  await expect(ready).toHaveText([/^File permissions/])
+  const waiting = page.getByRole("region", { name: "Waits for a template" })
+  await expect(waiting).toContainText("kali-x64-desktop-template: not built yet.")
+  await checkAll(page, "the ready-made content")
+  await shots(page, "ready-made")
+  // Something changed since the page was read: nothing is published, and the page says why.
+  const press = page.getByRole("button", { name: "Publish File permissions" })
+  await page.route("**/api/forge/ready", (r) => r.request().method() === "POST" ? r.fulfill({ status: 409, json: { error: "what this would publish changed since you looked: read it again, then publish" } }) : r.fallback())
+  await press.click()
+  await expect(page.getByRole("alert")).toContainText("changed since you looked")
+  await page.unrouteAll({ behavior: "wait" })
+  await press.click()
+  const live = page.getByRole("list", { name: "Published" }).getByRole("listitem")
+  await expect(live).toHaveCount(1)
+  // The others go on once Ludus built what they need.
+  await waiting.getByRole("button", { name: "Build now" }).click()
+  await expect(waiting).toContainText("kali-x64-desktop-template: Ludus is building it now.")
+  await checkAll(page, "ready-made content that waits for a template")
+  await shots(page, "ready-made-building")
+  const { templates } = (await (await page.request.get("/api/forge/ready")).json()) as { templates: { name: string }[] }
+  for (const t of templates) await finishBuild(t.name)
+  await page.reload()
+  await expect(ready).toHaveCount(4)
+  await expect(page.getByText("This also puts onto your Ludus server:")).toContainText("guildhall_xrdp")
+  await checkAll(page, "the ready-made content for Ludus")
+  await shots(page, "ready-made-ludus")
+  await page.getByRole("button", { name: "Publish these 4" }).click()
+  await expect(live).toHaveCount(5, { timeout: 30_000 })
+  await expect(page.getByRole("button", { name: /^Publish/ })).toHaveCount(0)
+  await checkAll(page, "the ready-made content published")
+  await shots(page, "ready-made-published")
+
+  await page.goto("/forge/projects")
+  await expect(page.getByRole("list", { name: "Published" }).getByRole("listitem")).toHaveCount(3)
+  await page.getByRole("link", { name: /^File permissions/ }).click()
+  await expect(stands()).toContainText("Learners take release 1.")
+  await expect(stands().getByRole("button")).toHaveCount(0)
+  await page.getByRole("button", { name: "Preview", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Preview: File permissions" })).toBeVisible()
+  await page.getByRole("link", { name: "Play Check a handoff" }).click()
+  for (const name of ["No access", "644"]) await page.getByRole("radio", { name }).check()
+  await page.getByRole("button", { name: "Submit answers" }).click()
+  await expect(page.getByRole("status").getByText("100%")).toBeVisible()
+  await page.getByRole("button", { name: "Close and go back" }).click()
+  await page.getByRole("button", { name: "End Preview" }).click()
+
+  const learner = await person("newcomer@example.com", {})
+  await learner.goto("/courses")
+  await expect(learner.getByRole("link", { name: /File permissions/ })).toBeVisible()
+  await learner.goto("/arena")
+  await expect(learner.getByRole("link", { name: /Sort the inbox/ })).toBeVisible()
+  await learner.context().close()
 })

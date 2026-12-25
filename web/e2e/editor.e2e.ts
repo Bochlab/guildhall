@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { onAdminPage, page, post, publish, shots, upload, openPerson } from "./staff"
+import { onAdminPage, page, post, publish, shots, upload, openPerson, part, stands } from "./staff"
 
 // The Forge's editor. An Author makes a Course with a page, a quiz and a Range Unit from nothing, without opening a
 // file: once by touch on a phone, once with the keyboard alone. Then what two people, a reload, a lost connection, a
@@ -107,31 +107,27 @@ async function makeCourse(p: Page, h: Hands, title: string, look?: (where: strin
   await h.press(button(p, "Save"))
   await saved(p, 2)
 
-  // Check says what is missing, and leads to the very field.
-  const steps = p.getByRole("navigation", { name: "The project's path" })
-  await h.press(steps.getByRole("button", { name: /^Check/ }))
+  // The page says what is missing, and leads to the very field.
   const problem = p.getByRole("list", { name: "Problems" }).getByRole("listitem")
   await expect(problem).toHaveCount(1)
   await look?.("Check with a field to go to", "editor-check")
-  await h.press(problem.getByRole("button", { name: /^Go to it/ }))
+  await h.press(stands(p).getByRole("button", { name: "Fix 1 problem" }))
   const missing = q.getByLabel("Answer 2", { exact: true })
   await expect(missing).toBeFocused()
   await h.fill(missing, "ls -l")
   await h.press(button(p, "Save"))
   await saved(p, 3)
-  await h.press(steps.getByRole("button", { name: /^Check/ }))
-  await h.press(button(p, "Go on to the test run"))
-  await h.press(button(p, /^Make a release/))
   const runs = p.getByRole("list", { name: "Test runs" })
-  await h.press(runs.getByRole("button", { name: /^Start a test run/ }))
+  await h.press(stands(p).getByRole("button", { name: "Start a test run" }))
   await expect(runs.getByText("Failed, as it must")).toBeVisible({ timeout: 60_000 })
   await h.fill(runs.getByLabel(/^Answer to/), "guildhall")
   await h.press(runs.getByRole("button", { name: /^Grade/ }))
-  await expect(runs.getByText("Passed", { exact: true })).toHaveCount(2, { timeout: 30_000 })
+  await expect(stands(p)).toContainText("approves it.", { timeout: 30_000 })
+  await expect(runs.getByText("Passed", { exact: true })).toHaveCount(2)
   await h.press(runs.getByRole("button", { name: /^Destroy it now/ }))
-  await h.press(button(p, "Go on to the review"))
-  await h.press(button(p, "Send to review"))
-  await expect(p.getByText(/^You cannot approve it: /)).toBeVisible()
+  await h.press(stands(p).getByRole("button", { name: "Send to review" }))
+  await h.press(p.getByRole("dialog").getByRole("button", { name: "Send to review" }))
+  await expect(stands(p)).toContainText("You made it, so you cannot.")
   return Number(new URL(p.url()).pathname.split("/").pop())
 }
 
@@ -141,7 +137,7 @@ test("an Author makes a Course on a phone, someone else approves it, and a learn
   const id = await makeCourse(dana, touch, "File owners", async (where, name) => { await checkAll(dana, where); await shots(dana, name) })
   await page.goto(`/forge/projects/${id}`)
   await page.getByRole("button", { name: "Approve and publish" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  await expect(stands().getByText("Published", { exact: true })).toBeVisible()
 
   const kim = await person("kim@example.com")
   learner = ((await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]).find((p) => p.email === "kim@example.com")!.id
@@ -171,7 +167,7 @@ test("the same with the keyboard alone", async () => {
 /** A Course made through the API: a page, and the file it is. */
 async function course(slug: string) {
   const { projectId: id } = (await (await post("/api/forge/projects", { kind: "course", slug, title: slug })).json()) as { projectId: number }
-  return { id, start: `courses/${slug}/start.md`, yml: `courses/${slug}/course.yml`, at: `/forge/projects/${id}?step=draft` }
+  return { id, start: `courses/${slug}/start.md`, yml: `courses/${slug}/course.yml`, at: `/forge/projects/${id}?tab=edit` }
 }
 const put = (id: number, base: number, file: string, text: string) => post(`/api/forge/projects/${id}/save`, { base, note: "", files: { [file]: Buffer.from(text).toString("base64") }, deleted: [] })
 const read = async (id: number, revision: number, file: string) => (await (await page.request.get(`/api/forge/projects/${id}/files/${revision}/${file}`)).body()).toString()
@@ -185,7 +181,7 @@ test("two people work on one project, and nobody's work is lost", async () => {
   // The Admin changes another file. It shows here by itself, and what Dana types stays; both are in the next revision.
   const yml = await read(c.id, 1, c.yml)
   await put(c.id, 1, c.yml, yml.replace("Start here", "Begin here"))
-  await expect(dana.getByText(/revision 2, saved by admin/)).toBeVisible({ timeout: 10_000 })
+  await expect(dana.getByText(/saved by admin/)).toBeVisible({ timeout: 10_000 })
   await expect(outline(dana).getByRole("button", { name: "Begin here" })).toBeVisible()
   await expect(text).toHaveValue("Dana was here.\n")
   await expect(text).toBeFocused()
@@ -242,7 +238,7 @@ test("unsaved work outlives a reload, every way off the page and a lost connecti
   await expect(dana).toHaveURL(/\/$/)
   await back()
   await main.getByRole("link", { name: /^Projects/ }).click()
-  const row = dana.getByRole("list", { name: "Projects" }).getByRole("listitem").filter({ hasText: "kept-work" })
+  const row = dana.getByRole("main").locator("ul.rows > li").filter({ hasText: "kept-work" })
   await expect(row).toContainText("Unsaved changes")
   await checkAll(dana, "the list with unsaved work")
   await dana.goto("/forge")
@@ -363,8 +359,7 @@ test("any other file comes in through Files", async () => {
   await put(c.id, 2, c.yml, (await read(c.id, 2, c.yml)).trimEnd() + "\n      media: [{file: media/demo.webm, alt: A demo, captions: media/demo-words.vtt}]\n")
   await dana.goto(c.at)
   await expect(dana.getByText("It also plays 1 recording, which is set in the file.")).toBeVisible()
-  await dana.getByRole("navigation", { name: "The project's path" }).getByRole("button", { name: /^Check/ }).click()
-  await expect(dana.getByText("has no problems")).toBeVisible()
+  await expect(stands(dana)).toContainText("Someone else has to approve it") // and no problem is left
 })
 
 test("two pictures for one card both show, and the person chooses", async () => {
@@ -533,39 +528,28 @@ test("another tab signs in someone else, and this one shows and saves nothing of
   await expect(text).toHaveValue(/Write the first page/)
 })
 
-test("Check never speaks for unsaved work: it saves first, and then says what it found in that revision", async () => {
+test("the next step never speaks for unsaved work: that is saved first, and then it says what was found", async () => {
   const { at } = await course("half-a-check")
-  const step = (name: string) => dana.getByRole("navigation", { name: "The project's path" }).getByRole("button", { name: new RegExp("^" + name) })
   await dana.goto(at)
-  await step("Check").click()
-  await expect(dana.getByText("Revision 1 has no problems")).toBeVisible()
-  await step("Draft").click()
+  await expect(stands(dana).getByRole("button", { name: /^(Publish|Send to review)$/ })).toBeVisible()
   await addUnit(dana, touch, "Range Unit: work on a Range that Guildhall grades", "Read the flag")
   await dana.getByLabel("Range design").selectOption({ label: "Kali desktop" })
   await dana.getByRole("textbox", { name: "Instructions" }).fill("Open a terminal and read the flag.\n")
   await button(dana, "Add a Check").click()
   await dana.getByLabel("What the learner has to do").fill("The word in the flag") // and no right answer
-  // Neither the all-clear nor the release of what was saved before is offered.
-  await step("Check").click()
-  await expect(button(dana, "Save and check")).toBeVisible()
-  await expect(dana.getByText("has no problems")).toHaveCount(0)
-  await expect(button(dana, "Go on to the test run")).toHaveCount(0)
-  await checkAll(dana, "Check with unsaved work")
-  await step("Test run").click()
-  await expect(button(dana, "Save and check")).toBeVisible()
-  await expect(button(dana, /^Make a release/)).toHaveCount(0)
-  await button(dana, "Save and check").click()
-  const problems = dana.getByRole("list", { name: "Problems" })
-  await expect(problems.getByRole("listitem")).toHaveCount(1)
-  await expect(dana.getByText("revision 2", { exact: false }).first()).toBeVisible()
-  await expect(button(dana, "Go on to the test run")).toHaveCount(0)
-  // From the Draft it is one step too.
-  await problems.getByRole("button", { name: /^Go to it/ }).click()
+  // Nothing goes on with what was saved before.
+  await expect(stands(dana)).toContainText("Next: save your changes.")
+  await expect(stands(dana).getByRole("button")).toHaveCount(0)
+  await checkAll(dana, "a draft with unsaved work")
+  await part(dana, "Test runs").click()
+  await expect(stands(dana).getByRole("button")).toHaveCount(0)
+  await button(dana, "Save").click()
+  await expect(stands(dana).getByRole("button")).toHaveText(["Fix 1 problem"])
+  await stands(dana).getByRole("button", { name: "Fix 1 problem" }).click()
   await dana.getByLabel("Right answer").fill("guildhall")
-  await button(dana, "Save and check").click()
-  await expect(dana.getByText("Revision 3 has no problems")).toBeVisible()
-  await button(dana, "Go on to the test run").click()
-  await expect(button(dana, "Make a release of revision 3")).toBeEnabled()
+  await button(dana, "Save").click()
+  await expect(dana.getByRole("list", { name: "Problems" })).toHaveCount(0)
+  await expect(stands(dana).getByRole("button", { name: "Start a test run" })).toBeEnabled()
 })
 
 test("deleting a project drops its unsaved work", async () => {
@@ -804,13 +788,10 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await checkAll(dana, "Range design settings")
   await button(dana, "Save").click()
   await expect(dana.getByRole("region", { name: "Unsaved work" })).toContainText("Saved as revision")
-  await dana.getByRole("navigation", { name: "The project's path" }).getByRole("button", { name: /^Check/ }).click()
-  await expect(dana.getByText("has no problems")).toBeVisible()
-  await button(dana, "Go on to the test run").click()
-  await button(dana, /^Make a release/).click()
-  await expect(dana.getByRole("heading", { level: 2, name: "Test runs" })).toBeVisible()
-  await expect(dana.getByRole("heading", { level: 2, name: "Code for the Ludus host" })).toHaveCount(0)
+  await expect(stands(dana).getByRole("button", { name: "Start a test run" })).toBeVisible()
   const id = Number(new URL(dana.url()).pathname.split("/").pop())
+  const r = await dana.request.post(`/api/forge/projects/${id}/release`, { data: { base: Number(/revision (\d+)/.exec(await dana.getByRole("region", { name: "Unsaved work" }).innerText())![1]) } })
+  expect(((await r.json()) as { code: string[] }).code, "the role is on Ludus already").toEqual([])
   const { files } = (await (await page.request.get(`/api/forge/projects/${id}`)).json()) as { files: { path: string }[] }
   expect(files.filter((f) => f.path.startsWith("ansible/roles/guildhall_xrdp/")).length).toBe(3)
   const { project } = (await (await page.request.get(`/api/forge/projects/${id}`)).json()) as { project: { revision: number } }
@@ -835,7 +816,7 @@ test("what names a VM or a role goes with it, and one Undo brings all of it back
   const yml = "ludus:\n" + vm("one", 10, "    roles: [acme.web, acme.db] # both\n    role_vars:\n      web_port: 80\n      db_name: x\n") + vm("two", 20) + "network:\n  rules:\n    - {name: out, vlan_src: 20, vlan_dst: public, protocol: all, ports: all, action: DROP}\n    - {name: in, vlan_src: 10, vlan_dst: 10, protocol: all, ports: all, action: DROP}\n"
   await put(id, 1, config, yml)
   await put(id, 2, own, 'workstation:\n  vm: "{{ range_id }}-two"\n  default: debian-13-x64-server-template\n  allowed: [debian-13-x64-server-template]\n')
-  await dana.goto(`/forge/projects/${id}?step=draft&at=ludus/1`)
+  await dana.goto(`/forge/projects/${id}?tab=edit&at=ludus/1`)
   const code = dana.getByRole("textbox", { name: config }), undo = button(dana, /^Undo/)
   await expect(code).toHaveValue(yml)
   await button(dana, "Remove VM").click()
@@ -881,7 +862,7 @@ test("a Range design without a Workstation keeps what else its file says", async
   const { projectId: id } = (await (await post("/api/forge/projects", { kind: "design", slug: "no-desk", title: "No desk" })).json()) as { projectId: number }
   const own = "blueprints/no-desk/guildhall.yml"
   await put(id, 1, own, "# ours\nlater: {a: 1}\n")
-  await dana.goto(`/forge/projects/${id}?step=draft&at=settings`)
+  await dana.goto(`/forge/projects/${id}?tab=edit&at=settings`)
   const station = dana.getByLabel("Workstation: the VM learners work from in the browser")
   await station.selectOption({ label: "server" })
   await button(dana, "Save").click()
@@ -896,7 +877,7 @@ test("a Range design without a Workstation keeps what else its file says", async
 test("what comes from the starter content opens in the forms", async () => {
   test.setTimeout(240_000)
   const { projectId } = await upload(page.request, "courses/linux-first-steps")
-  await dana.goto(`/forge/projects/${projectId}?step=draft&at=units/1`)
+  await dana.goto(`/forge/projects/${projectId}?tab=edit&at=units/1`)
   await expect(dana.getByRole("list", { name: "Checks" }).getByRole("listitem")).toHaveCount(4)
   await checkAll(dana, "a Range Unit with every kind of Check")
   await shots(dana, "editor-checks")

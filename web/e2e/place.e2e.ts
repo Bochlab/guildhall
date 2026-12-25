@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { FRESH } from "../src/api/client"
 import { checkAll } from "./check"
 import { app, test } from "./server"
-import { admin, approvedCourse, approvedSeed, menu, nav, onAdminPage, page, person, post, shots } from "./staff"
+import { admin, approvedCourse, approvedSeed, menu, nav, onAdminPage, page, person, post, shots, listed, stands } from "./staff"
 
 // Back in a list, a person finds it as they left it: the filter, how much of it showed, and the row they had opened.
 
@@ -80,7 +80,7 @@ test("a link within a lesson does not make the breadcrumb go anywhere but up", a
 
 test("the Forge's Projects come back past their first page, and People keeps its filter behind a person", async () => {
   await nav(page, "Forge", /^Projects/)
-  const rows = page.getByRole("list", { name: "Projects" }).getByRole("listitem")
+  const rows = listed()
   await expect(rows).toHaveCount(50)
   await page.getByRole("button", { name: /^Show \d+ more/ }).click()
   await expect(page.getByRole("button", { name: /^Show \d+ more/ })).toHaveCount(0)
@@ -88,7 +88,7 @@ test("the Forge's Projects come back past their first page, and People keeps its
   expect(n).toBeGreaterThan(54)
   const last = rows.nth(n - 1).getByRole("link")
   await last.click()
-  await expect(page.getByRole("navigation", { name: "The project's path" })).toBeVisible()
+  await expect(stands()).toBeVisible()
   await page.goBack()
   await expect(rows).toHaveCount(n)
   await expect(last).toBeFocused()

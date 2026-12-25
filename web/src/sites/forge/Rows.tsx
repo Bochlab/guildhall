@@ -2,26 +2,27 @@ import { ArrowRight, Flag, GitBranch } from "lucide-react"
 import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
 import type { Imported, Project } from "@/api/types"
-import { Badge, Note } from "@/components/ui"
-import { KIND, projectPath, STATE, stateOf, stepOf } from "@/lib/forge"
+import { Badge, nameOf, Note } from "@/components/ui"
+import { KIND, projectPath } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { isUnsaved } from "@/lib/unsaved"
 import { useMe } from "@/shared/me"
+import { Standing } from "./Standing"
 
-/** Projects in one panel, each a link to its page. step: the step of its path the link opens, else where it is; repo names its repository. */
-export function ProjectRows({ label, of, step, repo }: { label: string; of: Project[]; step?: (p: Project) => string; repo?: (p: Project) => string | undefined }) {
+/** Projects in one panel, each a link to its page. repo names its repository. */
+export function ProjectRows({ label, of, repo }: { label: string; of: Project[]; repo?: (p: Project) => string | undefined }) {
   const from = (p: Project) => { const url = repo?.(p); return url && ` · from ${url.replace(/^https?:\/\//, "")}` }
   const me = useMe()
   return (
     <div className="@container"><ul aria-label={label} className="rows @min-[90rem]:grid @min-[90rem]:grid-cols-2 @min-[90rem]:*:-mt-px @min-[90rem]:*:border-t">
       {of.map((p) => (
         <li key={p.id} data-key={`${p.kind}:${p.slug}`}>
-          <Link to={projectPath(p.id) + (step ? `?step=${step(p)}` : "")} className="way flex-wrap">
+          <Link to={projectPath(p.id)} className="way flex-wrap">
             <span className="min-w-0 flex-1 max-sm:basis-full">
               <b className="block [overflow-wrap:anywhere]">{p.title}</b>
               <span className="block text-small [overflow-wrap:anywhere] text-muted">
-                {KIND[p.kind]} · saved by {p.savedBy}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{p.live > 0 && stepOf(p) < 4 && ` · release ${p.live} is live`}{from(p)}
+                {KIND[p.kind]} · saved by {nameOf(p.savedBy)}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{from(p)}
               </span>
               {p.waits && <span className="block text-small text-gold">{p.state === "review" ? "Waits for your review" : p.state === "returned" ? "Sent back to you" : "Yours, approved and not live yet"}</span>}
             </span>
@@ -29,7 +30,7 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
             {p.reports > 0 && <Badge tone="warn"><Flag aria-hidden /> {plural(p.reports, "report")}</Badge>}
             {p.sourceId > 0 && <Badge tone="dim"><GitBranch aria-hidden /> Linked</Badge>}
-            <Badge tone={p.state === "returned" || stepOf(p) > 0 ? STATE[p.state][1] : "dim"}>{p.state === "returned" ? STATE.returned[0] : stateOf(p)}</Badge>
+            <Standing p={p} />
             <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />
             </span>
           </Link>
@@ -39,14 +40,14 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
   )
 }
 
-/** Projects under a title. none: what stands there without any. */
-export function ProjectSection({ title, none, of, step }: { title: string; none?: ReactNode; of: Project[]; step?: (p: Project) => string }) {
+/** Projects under a title, with a line on them. none: what stands there without any. */
+export function ProjectSection({ title, line, none, of, repo }: { title: string; line?: string; none?: ReactNode; of: Project[]; repo?: (p: Project) => string | undefined }) {
   const id = useId()
-  return <section aria-labelledby={id}><h2 id={id} className="section-title mb-2.5">{title}</h2>{of.length === 0 ? none : <ProjectRows label={title} of={of} step={step} />}</section>
+  return <section aria-labelledby={id}><h2 id={id} className={`section-title ${line ? "mb-1" : "mb-2.5"}`}>{title}</h2>{line && <p className="mb-2.5 text-small text-muted">{line}</p>}{of.length === 0 ? none : <ProjectRows label={title} of={of} repo={repo} />}</section>
 }
 
-/** What an archive, a repository or the starter content brought. children: what to do next. */
-export function Brought({ from, list, children }: { from: string; list: Imported[]; children?: ReactNode }) {
+/** What an archive or a repository brought. */
+export function Brought({ from, list }: { from: string; list: Imported[] }) {
   const changed = list.filter((i) => i.new)
   return (
     <Note tone={changed.length ? "ok" : "info"} className="mb-4">
@@ -56,7 +57,6 @@ export function Brought({ from, list, children }: { from: string; list: Imported
           {changed.map((i) => <li key={i.projectId}><Link to={projectPath(i.projectId)} className="font-semibold underline">{i.slug}</Link> <span className="text-muted">{KIND[i.kind]}, revision {i.revision}</span></li>)}
         </ul>
       )}
-      {changed.length > 0 && children && <p className="mt-1">{children}</p>}
     </Note>
   )
 }

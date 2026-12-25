@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 
 	"github.com/Bochlab/guildhall/internal/cmi5"
@@ -317,84 +315,4 @@ func (a *app) useRoom(code string, used cmi5.Used) {
 func decoded(b []byte) (v any) {
 	json.Unmarshal(b, &v)
 	return v
-}
-
-// The Forge adds the starter content the program holds as drafts, the same as an upload of starter/ makes. Pressed twice,
-// also at once, it makes no second copy, and it never goes on top of what someone wrote. Nothing is live by it.
-func TestTheStarterContentIsAddedOnceAsDrafts(t *testing.T) {
-	t.Parallel()
-	a := newApp(t)
-	admin, author := a.adminCookie(), a.author("author@example.com")
-	press := func() (int, []map[string]any) {
-		status, b := a.post(author, "/api/forge/starter", []byte("{}"))
-		var out []map[string]any
-		if status == 200 {
-			if err := json.Unmarshal(b, &out); err != nil {
-				t.Error(err)
-			}
-		}
-		return status, out
-	}
-	var presses sync.WaitGroup
-	var made atomic.Int32
-	for range 2 {
-		presses.Go(func() {
-			status, out := press()
-			if status != 200 || len(out) != 5 {
-				t.Errorf("a press: %d %v", status, out)
-			}
-			for _, p := range out {
-				if p["new"] == true {
-					made.Add(1)
-				}
-			}
-		})
-	}
-	presses.Wait()
-	projects := func() map[string]map[string]any {
-		out := map[string]map[string]any{}
-		for _, x := range sliceOf(a.must(200, a.do("GET", "/api/forge", nil, "Cookie", author))["projects"]) {
-			p := x.(map[string]any)
-			out[p["slug"].(string)] = p
-		}
-		return out
-	}
-	got := projects()
-	if made.Load() != 5 || len(got) != 5 || len(a.auditOf("forge.save")) != 5 {
-		t.Fatalf("two presses made %d revisions: %v", made.Load(), got)
-	}
-	for slug, p := range got {
-		if p["revision"] != 1.0 || p["live"] != 0.0 || p["releaseId"] != 0.0 || p["savedBy"] != "author@example.com" {
-			t.Errorf("%s is no first draft of who pressed: %v", slug, p)
-		}
-	}
-	for _, folder := range []string{"blueprints/ad-basic", "blueprints/kali-desktop", "courses/file-permissions", "courses/linux-first-steps", "courses/sort-the-inbox"} {
-		if r := a.upload(author, folder); r.status != 200 || r.body["new"] != false {
-			t.Errorf("%s differs from starter/: %d %v", folder, r.status, r.body)
-		}
-	}
-
-	// The path is that of every project: Check holds the Course back until its Range design is live, and who added the
-	// content does not approve it.
-	course, design := got["linux-first-steps"]["id"], got["kali-desktop"]["id"]
-	if r := a.do("POST", fmt.Sprintf("/api/forge/projects/%v/release", course), map[string]any{"base": 1}, "Cookie", author); r.status != 422 {
-		t.Errorf("a release before its Range design: %d %v", r.status, r.body)
-	}
-	a.secondPerson(true)
-	r := a.must(200, a.do("POST", fmt.Sprintf("/api/forge/projects/%v/release", design), map[string]any{"base": 1}, "Cookie", author))
-	a.must(200, a.step(author, r["id"], "submit", map[string]any{"note": ""}))
-	if r := a.approve(author, r["id"], "E"); r.status != 403 {
-		t.Errorf("approved by who added it: %d %v", r.status, r.body)
-	}
-	a.must(200, a.approve(admin, r["id"], "E"))
-
-	// Someone's own work under one of its names stays, and nothing else is added either.
-	a.must(200, a.save(author, course, map[string]string{"courses/linux-first-steps/intro.md": "# Mine\n"}))
-	a.must(204, a.do("POST", fmt.Sprintf("/api/forge/projects/%v/delete", got["ad-basic"]["id"]), map[string]any{}, "Cookie", author))
-	if status, _ := press(); status != 409 {
-		t.Errorf("over changed content: %d", status)
-	}
-	if got := projects(); len(got) != 4 || got["linux-first-steps"]["revision"] != 2.0 {
-		t.Errorf("a refused press changed the Forge: %v", got)
-	}
 }

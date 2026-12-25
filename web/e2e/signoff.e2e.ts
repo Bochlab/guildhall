@@ -24,7 +24,7 @@ test("an Instructor who sat an Exam cannot sign it off, and someone else can", a
   await ina.goto("/teach/reviews")
   await expect(ina.getByRole("list", { name: "Exams waiting for review" }).getByRole("button", { name: /ina.*Final exam/ })).toBeVisible()
   const theirs = ina.getByRole("region", { name: "Sign off", exact: true })
-  await expect(theirs).toContainText("You sat this Exam yourself, so another Instructor or an Admin signs it off.")
+  await expect(theirs).toContainText("You sat this Exam yourself, so someone else signs it off")
   await expect(theirs.getByRole("button")).toHaveCount(0)
   await expect(theirs.getByRole("textbox")).toHaveCount(0)
   await checkAll(ina, "one's own Exam in Reviews")

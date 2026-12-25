@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { admin, approveAlone, archiveOf, cspViolations, destroy, editContent, failLudusOnce, inReview, menu, nav, onAdminPage, page, post, publish, shots } from "./staff"
+import { admin, approveAlone, archiveOf, cspViolations, destroy, editContent, failLudusOnce, inReview, menu, nav, onAdminPage, page, post, publish, shots, stands } from "./staff"
 
 // From a fresh install to an approved Catalog: the first Admin, Range designs uploaded, tested, reviewed and published
 // in the Forge, a Dependency installed, and a Range launched by itself.
@@ -15,13 +15,24 @@ test("first-Admin setup, then login", async () => {
   await page.getByLabel("Setup token").fill(process.env.GUILDHALL_SETUP_TOKEN!)
   await page.getByLabel("Email").fill(admin.email)
   await page.getByLabel("Password").fill(admin.password)
+  // Who publishes is asked, and nothing is chosen for the person.
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0)
+  await page.getByRole("radio", { name: /^We are a team/ }).check()
+  await shots(page, "setup")
   await page.getByRole("button", { name: "Create Admin" }).click()
 
   // Signed in, the next step is Ludus; this server has it already (ludus.e2e.ts enters it).
   await expect(page).toHaveURL(/\/setup\/ludus$/)
   await expect(page.getByRole("list", { name: "Getting started" }).getByText(/^2 Ludus/)).toHaveAttribute("aria-current", "step")
-  await page.getByRole("link", { name: "Continue to the Forge" }).click()
-  await expect(page).toHaveURL(/\/forge$/)
+  expect((await (await page.request.get("/api/settings")).json()).secondPerson, "a team approves each other's releases").toBe(true)
+  await page.getByRole("link", { name: "Continue" }).click()
+  await expect(page).toHaveURL(/\/setup\/courses$/)
+  await expect(page.getByRole("list", { name: "Getting started" }).getByText(/^3 Courses/)).toHaveAttribute("aria-current", "step")
+  await expect(page.getByRole("list", { name: "Ready to publish" })).toContainText("File permissions")
+  await checkAll(page, "the ready-made Courses in setup")
+  // It can wait: starter.e2e.ts publishes them.
+  await page.getByRole("link", { name: "Not now" }).click()
+  await expect(page).toHaveURL(/:\d+\/$/)
   await page.getByRole("button", { name: "Log out" }).click()
 
   await expect(page).toHaveURL(/\/login$/)
@@ -91,7 +102,8 @@ test("upload a Range design, test it, and publish it", async () => {
   // One Check refuses is kept as a draft, which says what is wrong and where, and cannot be released.
   const upload = async (project: string, over = false) => {
     const chosen = page.waitForEvent("filechooser")
-    await page.getByRole("button", { name: "Upload an archive" }).first().click()
+    await page.getByRole("button", { name: "Bring in files" }).click()
+    await page.getByRole("button", { name: /^Upload an archive/ }).click()
     await (await chosen).setFiles({ name: "content.tar.gz", mimeType: "application/gzip", buffer: archiveOf(project) })
     if (over) {
       const ask = page.getByRole("dialog", { name: "Save it on top of what is here?" })
@@ -103,16 +115,16 @@ test("upload a Range design, test it, and publish it", async () => {
   }
   await upload("blueprints/broken-lab")
   await page.getByRole("link", { name: "broken-lab", exact: true }).first().click()
-  await page.getByRole("navigation", { name: "The project's path" }).getByRole("button", { name: /^Check/ }).click()
   await expect(page.getByRole("list", { name: "Problems" })).toContainText("range-config.yml")
-  await page.getByRole("button", { name: /^Test run/ }).click()
-  await expect(page.getByRole("button", { name: /^Make a release/ })).toBeDisabled()
+  await expect(stands().getByText("Draft", { exact: true })).toBeVisible()
+  await expect(stands()).toContainText("Learners cannot see this yet.")
+  await expect(stands().getByRole("button")).toHaveText([/^Fix \d+ problems?$/])
+  await checkAll(page, "a draft with problems")
   // An upload over what was saved here since says so first.
   await post(page.url().replace(/.*(\/forge\/projects\/\d+).*/, "/api$1/save"), { base: 1, note: "", files: { "blueprints/broken-lab/notes.md": btoa("x") }, deleted: [] })
   await page.goto("/forge/ranges")
   await upload("blueprints/broken-lab", true)
   await page.getByRole("link", { name: "broken-lab", exact: true }).first().click()
-  await page.getByRole("button", { name: /^Draft/ }).click()
   await page.getByRole("button", { name: "Range design settings" }).click()
   await page.getByRole("button", { name: "Delete project" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click()
@@ -122,17 +134,17 @@ test("upload a Range design, test it, and publish it", async () => {
   editContent("blueprints/ad-basic/range-config.yml", (s) => s.replace("{sysprep: false}", "{sysprep: false, chocolatey_packages: [7zip]}"))
   await upload("blueprints/ad-basic")
   await page.getByRole("link", { name: "ad-basic", exact: true }).first().click()
-  await page.getByRole("button", { name: /^Test run/ }).click()
-  await page.getByRole("button", { name: "Make a release of revision 1" }).click()
-  // Its test run is a Range of the Author's own, and passes when it deployed.
+  // Its test run is a Range of the Author's own, and passes when it deployed. An Admin lets its code in by the same press.
   const project = page.url()
-  await expect(page.getByRole("list", { name: "New code for the Ludus host" })).toContainText("chocolatey")
-  await expect(page.getByRole("button", { name: "Start a test run" })).toHaveCount(0)
-  await checkAll(page, "a release whose code waits for an Admin")
+  await stands().getByRole("button", { name: "Start a test run" }).click()
+  const code = page.getByRole("dialog", { name: "Let this code onto the Ludus server?" })
+  await expect(code.getByRole("list", { name: "New code for the Ludus host" })).toContainText("chocolatey")
+  await checkAll(page, "code that waits for an Admin")
   await shots(page, "forge-let-code")
-  await page.getByRole("button", { name: "Let this code in" }).click()
-  await page.getByRole("dialog").getByRole("button", { name: "Let it in" }).click()
-  await page.getByRole("button", { name: "Start a test run" }).click()
+  await code.getByRole("button", { name: "Cancel" }).click()
+  await expect(stands().getByText("Draft", { exact: true })).toBeVisible()
+  await stands().getByRole("button", { name: "Start a test run" }).click()
+  await code.getByRole("button", { name: "Let it in and start" }).click()
   await expect(page.getByRole("list", { name: "Test runs" }).getByText("Passed", { exact: true })).toBeVisible({ timeout: 30_000 })
   await checkAll(page, "a Range design's test run")
   await page.getByRole("link", { name: "Open its Range" }).click()
@@ -141,16 +153,17 @@ test("upload a Range design, test it, and publish it", async () => {
   await destroy(page)
 
   await page.goto(project)
-  await page.getByRole("button", { name: "Go on to the review" }).click()
-  await page.getByLabel(/Note for the reviewer/).fill("Both VMs came up and joined the domain.")
-  await page.getByRole("button", { name: "Send to review" }).click()
-  await expect(page.getByText("Both VMs came up and joined the domain.")).toBeVisible()
-  await expect(page.getByText("all passed")).toBeVisible()
-  await expect(page.getByRole("region", { name: "Every file" })).toContainText("range-config.yml")
-  await checkAll(page, "a Range design's review")
-  await page.getByLabel("Rank").selectOption("C")
-  await page.getByRole("button", { name: "Approve and publish" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  // Whoever works alone publishes what they tested, in one window.
+  await expect(stands()).toContainText("It is tested and ready.")
+  await stands().getByRole("button", { name: "Publish" }).click()
+  const ask = page.getByRole("dialog", { name: "Publish AD basic?" })
+  await expect(ask).toContainText("Exactly what you tested goes live, as release 1.")
+  await expect(ask.getByLabel(/^Why publish it/)).toHaveCount(0)
+  await ask.getByLabel("Rank").selectOption("C")
+  await checkAll(page, "the window that publishes a Range design")
+  await shots(page, "forge-publish")
+  await ask.getByRole("button", { name: "Publish" }).click()
+  await expect(stands().getByText("Published", { exact: true })).toBeVisible()
   await page.getByRole("link", { name: "Open it in the Library" }).click()
   const drawer = page.getByRole("main")
   await expect(drawer.getByRole("button", { name: "Retire" })).toBeVisible() // only an Approved Range design can be retired
@@ -174,10 +187,10 @@ test("a release with a role is read whole in its review, and goes live once Ludu
   // Without a passed test run the approver says why.
   await page.getByLabel("Rank").selectOption("E")
   await expect(page.getByRole("button", { name: "Approve and publish" })).toBeDisabled()
-  await page.getByLabel(/Why approve it/).fill("Deployed on my own Ludus account.")
+  await page.getByLabel(/Why publish it/).fill("Deployed on my own Ludus account.")
   await failLudusOnce("PUT", "/api/v2/ansible/role/fromtar")
   await page.getByRole("button", { name: "Approve and publish" }).click()
-  await expect(page.getByText(/It is approved but not live: .*guildhall_xrdp/)).toBeVisible()
+  await expect(stands().getByText(/It could not go live: .*guildhall_xrdp/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
   await checkAll(page, "an approved release that is not live")
 })
@@ -225,7 +238,7 @@ test("the release that waited goes live, and a Course on it is published and mad
   await page.goto("/forge/releases")
   await page.getByRole("link", { name: /^Kali desktop/ }).click()
   await page.getByRole("button", { name: "Try again" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  await expect(stands().getByText("Published", { exact: true })).toBeVisible()
   await publish(page.request, "courses/linux-first-steps")
 
   await nav(page, "Teach", /^Assignments/, /^Courses/)

@@ -556,7 +556,7 @@ func (c *Catalog) WaitingProjects(ctx context.Context, by identity.Person, secon
 
 func toProject(r db.ListProjectsRow) api.Project {
 	return api.Project{ID: r.ID, Kind: r.Kind, Slug: r.Slug, Title: r.Title, SourceID: r.SourceID.Int64, Revision: r.Revision, SavedBy: r.SavedBy, SavedAt: r.SavedAt.Time, SavedByKey: r.SavedByKey,
-		ReleaseID: r.ReleaseID, State: r.State, Number: r.Number, ReleaseRevision: r.ReleaseRevision, Live: r.Live, Reports: r.Reports}
+		ReleaseID: r.ReleaseID, State: r.State, Number: r.Number, ReleaseRevision: r.ReleaseRevision, Live: r.Live, Testing: r.Testing, Reports: r.Reports}
 }
 
 // Revisions is a page of project id's revisions, newest first, older than below when that is not 0.
@@ -583,6 +583,8 @@ type checked struct {
 	units    []api.CourseUnit    // of a Course, as its files say, also when Check found problems
 	keys     map[string][]string // of each course.yml it ever had, by its digest
 	warnings []string            // of a Range design
+	ram      float64             // the most GB one of its test Ranges takes
+	exam     bool
 }
 
 // checkOf is what Check finds in revision r of project pr now. It reads the files only when what it found before no
@@ -608,9 +610,25 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 		return out, err
 	}
 	if at := root(pr.Kind, pr.Slug); pr.Kind == KindCourse {
-		var course struct{ Units []api.CourseUnit }
+		var course struct {
+			Style string
+			Units []api.CourseUnit
+		}
 		_ = yaml.Unmarshal(files[at+"course.yml"], &course) // what is wrong with it is a problem already
-		out.units = course.Units
+		out.units, out.exam = course.Units, course.Style == "exam"
+		for _, u := range out.units {
+			if u.Blueprint == "" {
+				continue
+			}
+			b, err := q.ApprovedBlueprint(ctx, u.Blueprint)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			} else if err != nil {
+				return out, err
+			}
+			ram, _ := RAMGB(b.RangeConfig)
+			out.ram = max(out.ram, ram)
+		}
 		if err := out.history(ctx, q, pr.ID, at+"course.yml"); err != nil {
 			return out, err
 		}
@@ -618,6 +636,7 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 		var m struct{ Config string }
 		_ = yaml.Unmarshal(files[at+"blueprint.yml"], &m)
 		out.warnings = notes(string(files[at+m.Config]))
+		out.ram, _ = RAMGB(string(files[at+m.Config]))
 	}
 	c.checks.Store(pr.ID, out)
 	return out, nil
@@ -719,6 +738,23 @@ func (c *Catalog) Project(ctx context.Context, p db.Person, id int64) (api.Proje
 		return out, err
 	}
 	out.Problems, out.Warnings = found.problems, append(out.Warnings, found.warnings...)
+	out.TestUnits, out.TestRAMGB, out.Exam = 1, found.ram, found.exam
+	if pr.Kind == KindCourse {
+		out.TestUnits = len(slices.DeleteFunc(slices.Clone(found.units), func(u api.CourseUnit) bool { return u.Blueprint == "" }))
+	}
+	set, err := q.GetSettings(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.SecondPerson = set.SecondPerson
+	next := db.Release{ProjectID: pr.ID, Revision: last.Number, Person: p.ID, Email: p.Email}
+	ms, commits, err := makers(ctx, q, next)
+	if err != nil {
+		return out, err
+	}
+	if out.Approvers, err = c.approvers(ctx, q, next, ms, commits, false); err != nil {
+		return out, err
+	}
 	out.Keys, out.Released = []string{}, []string{}
 	if pr.Kind == KindCourse {
 		versions, err := q.FileVersions(ctx, db.FileVersionsParams{ProjectID: id, Path: root(pr.Kind, pr.Slug) + "course.yml"})

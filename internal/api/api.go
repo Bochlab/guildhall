@@ -21,6 +21,8 @@ type SetupRequest struct {
 	Token    string `json:"token"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// Alone: whoever makes a release may publish it. Otherwise someone else approves each one first. Settings changes it.
+	Alone bool `json:"alone"`
 }
 
 type LoginRequest struct {
@@ -172,8 +174,7 @@ type Settings struct {
 	// TrackOutsideRanges reads the Ranges made outside Guildhall from Ludus at each sweep, to show them read-only and
 	// count their RAM. Off, Guildhall asks Ludus nothing about them and counts only its own Ranges.
 	TrackOutsideRanges bool `json:"trackOutsideRanges"`
-	// SecondPerson: a release needs the approval of someone who did not make it, and an Exam the sign-off of someone who
-	// did not sit it. A change without it leaves it as it is.
+	// SecondPerson: a release needs the approval of someone who did not make it. A change without it leaves it as it is.
 	SecondPerson *bool `json:"secondPerson,omitempty"`
 	// ForgeLimitGB is what the Forge may keep: past it a save, an upload, a pull and a new release are refused. A change
 	// without its switch leaves both as they are.
@@ -2449,6 +2450,8 @@ type Project struct {
 	ReleaseRevision int32  `json:"releaseRevision"`
 	// Live is the number of the release people get now, 0 for none.
 	Live int32 `json:"live"`
+	// Testing says that a test run of its newest release is going on.
+	Testing bool `json:"testing"`
 	// Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
 	Waits bool `json:"waits"`
 	// Reports counts what learners reported on the Course that is still open.
@@ -2473,6 +2476,16 @@ type ProjectDetail struct {
 	// Comments are what reviewers said when they sent a release back, the newest release's first.
 	Comments       []ReviewComment `json:"comments"`
 	CommentChanges int64           `json:"commentChanges"` // grows with everything that happens to them
+	// TestUnits counts what a release of the newest revision has to show on a real Range: the Range Units of a Course, or
+	// the one Range design. TestRAMGB is the most RAM one of those Ranges takes, 0 when that is not known.
+	TestUnits int     `json:"testUnits"`
+	TestRAMGB float64 `json:"testRamGB"`
+	// Exam says that its Course is an Exam, which is only ever assigned.
+	Exam bool `json:"exam"`
+	// SecondPerson is the setting, and Approvers those who could then approve what the person asking makes of the newest
+	// revision, but for the code it may bring.
+	SecondPerson bool     `json:"secondPerson"`
+	Approvers    []string `json:"approvers"`
 }
 
 type ReviewUnit struct {
@@ -2608,9 +2621,9 @@ type Release struct {
 	Tests    []TestRun `json:"tests"`
 	// Makers made what it holds, so with the second person on none of them approves it.
 	Makers []string `json:"makers"`
-	// WhyNot says why the person asking may not approve it; empty when they may. NoApprover: nobody here may.
-	WhyNot     string `json:"whyNot"`
-	NoApprover bool   `json:"noApprover"`
+	// WhyNot says why the person asking may not approve it; empty when they may. Approvers are those who may.
+	WhyNot    string   `json:"whyNot"`
+	Approvers []string `json:"approvers"`
 }
 
 // ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the
@@ -2709,6 +2722,50 @@ type ReleaseApprove struct {
 	Digest string `json:"digest"`
 	Rank   string `json:"rank"`
 	Reason string `json:"reason"`
+	// Public says who may take a Course from now on: everyone who signs in, or only those it is assigned to. Left out, that
+	// stays as it is.
+	Public *bool `json:"public,omitempty"`
+}
+
+// ReadyMade is the content that comes with this version of Guildhall.
+type ReadyMade struct {
+	Items []ReadyItem `json:"items"`
+	// Digest is of what publishing would do now, which the Admin names.
+	Digest string `json:"digest"`
+	// Code is what that would newly run on the Ludus host, and Replaces what it takes the place of there.
+	Code     []string `json:"code"`
+	Replaces []string `json:"replaces"`
+	// Templates are those that Ludus has not built and a Range design waits for.
+	Templates []ReadyTemplate `json:"templates"`
+	// Ludus is empty while it answers, none while it is not connected, or down with the Problem.
+	Ludus   string `json:"ludus"`
+	Problem string `json:"problem"`
+}
+
+// ReadyItem is one Course or Range design that comes with Guildhall.
+type ReadyItem struct {
+	Kind        string `json:"kind"` // course, ctf or design
+	Slug        string `json:"slug"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// State is ready, ludus (it waits for Ludus), template (it waits for one to be built), busy (approved, and not live
+	// yet), design (a Course whose Range design is busy), published, or other: people have something else under its name.
+	State string `json:"state"`
+	Why   string `json:"why"`
+	// Uses names the Range designs a Course runs on.
+	Uses      []string `json:"uses"`
+	ProjectID int64    `json:"projectId"` // 0 for none yet
+}
+
+// ReadyTemplate is a template of Ludus that is missing there, unbuilt, or building.
+type ReadyTemplate struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+// ReadyPublish publishes what is ready of the ready-made content, as shown under this Digest.
+type ReadyPublish struct {
+	Digest string `json:"digest"`
 }
 
 // Source is a linked Git repository. Its credential is never given.
