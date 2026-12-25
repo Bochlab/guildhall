@@ -2468,6 +2468,16 @@ type ProjectDetail struct {
 	// unit/check, unit/question and unit/question/choice. A new thing takes none of them, as records are kept by key.
 	Keys     []string `json:"keys"`
 	Released []string `json:"released"`
+	// Units are those of the release that is on its way, for a comment on one; empty without one.
+	Units []ReviewUnit `json:"units"`
+	// Comments are what reviewers said when they sent a release back, the newest release's first.
+	Comments       []ReviewComment `json:"comments"`
+	CommentChanges int64           `json:"commentChanges"` // grows with everything that happens to them
+}
+
+type ReviewUnit struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 type Revision struct {
@@ -2609,6 +2619,8 @@ type ProjectProgress struct {
 	Project Project   `json:"project"`
 	Problem string    `json:"problem"`
 	Tests   []TestRun `json:"tests"`
+	// CommentChanges is ProjectDetail's.
+	CommentChanges int64 `json:"commentChanges"`
 }
 
 // TestRun is the newest test run of one Range Unit of a release: Untouched is the grading right after the deploy, when
@@ -2650,8 +2662,45 @@ type ReleaseTest struct {
 	Workstation string `json:"workstation"`
 }
 
+// ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
 type ReleaseNote struct {
-	Note string `json:"note"`
+	Note     string         `json:"note"`
+	Comments []ReviewRemark `json:"comments,omitempty"`
+}
+
+// ReviewRemark is a comment to send: on a unit, on a file or a line of it, or, with neither, on the release as a whole.
+type ReviewRemark struct {
+	Unit string `json:"unit"`
+	Path string `json:"path"`
+	Line int32  `json:"line"` // of the file in the release's revision; 0 for the whole file
+	// About is the text it was about when it was written on an earlier release and its line is gone; else empty.
+	About string `json:"about"`
+	Body  string `json:"body"` // up to 2000 characters
+}
+
+// ReviewComment is one that was sent, with what became of it. It stays with the project and is in no published Course.
+type ReviewComment struct {
+	ID       int64     `json:"id"`
+	Revision int32     `json:"revision"` // of the release it is about
+	Unit     string    `json:"unit"`
+	Title    string    `json:"title"` // the unit's, in that revision
+	Path     string    `json:"path"`
+	Line     int32     `json:"line"`
+	About    string    `json:"about"` // the first 500 bytes of that line
+	Body     string    `json:"body"`
+	By       string    `json:"by"`
+	At       time.Time `json:"at"`
+	Answer   string    `json:"answer"`
+	AnswerBy string    `json:"answerBy"`
+	DoneBy   string    `json:"doneBy"`  // empty while it is open
+	Changes  int32     `json:"changes"` // an answer names it, so that it takes no other's place
+}
+
+// CommentAnswer sets the answer to a comment, empty for none, and whether it is done.
+type CommentAnswer struct {
+	Changes int32  `json:"changes"`
+	Answer  string `json:"answer"` // up to 2000 characters
+	Done    bool   `json:"done"`
 }
 
 // ReleaseApprove approves the release of this Digest. A Range design needs a Rank, and one whose test runs did not

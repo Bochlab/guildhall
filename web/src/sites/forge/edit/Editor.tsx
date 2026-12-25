@@ -1,11 +1,13 @@
-import { FilePlus, FileText, GitBranch, History, Network, Plus, Settings, Trash2 } from "lucide-react"
+import { FilePlus, FileText, GitBranch, History, MessageSquare, Network, Plus, Settings, Trash2 } from "lucide-react"
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Badge, Button, Input, Loading, Note, ReadError } from "@/components/ui"
+import { whereNow } from "@/lib/comments"
 import { KIND_WORD } from "@/lib/course"
 import { fileUrl } from "@/lib/forge"
 import { FormField } from "@/shared/Form"
 import { FormWindow } from "@/components/Window"
+import { CommentsHere } from "../Comments"
 import { Panel } from "../Panel"
 import { CodeArea } from "./code"
 import { CourseSettings, NewUnit, UnitView, unitKind } from "./Course"
@@ -45,7 +47,7 @@ export default function Editor({ go, ...side }: Side & { go: Go }) {
   )
 }
 
-type Entry = { at: string; title: string; what?: string; problem?: boolean; icon?: ReactNode }
+type Entry = { at: string; title: string; what?: string; problem?: boolean; comments?: number; icon?: ReactNode }
 
 function Outline({ what, entries, here, go, add }: { what: string; entries: Entry[]; here: string; go: Go; add?: { label: string; run: () => void } }) {
   const line = (e: Entry) => (
@@ -54,6 +56,7 @@ function Outline({ what, entries, here, go, add }: { what: string; entries: Entr
         className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-small text-muted hover:bg-hover hover:text-ink aria-[current]:text-ink">
         {e.icon}
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><span className="font-semibold">{e.title}</span>{e.what && <span className="block text-small text-muted">{e.what}</span>}</span>
+        {!!e.comments && <Badge tone="warn"><MessageSquare aria-hidden /> {e.comments}<span className="sr-only"> open {e.comments === 1 ? "comment" : "comments"}</span></Badge>}
         {e.problem && <Badge tone="bad">Problem</Badge>}
       </button>
     </li>
@@ -86,6 +89,7 @@ function Part({ at, ready, children }: { at: string; ready: boolean; children: R
     const opening = seen.current === null
     seen.current = at
     if (document.activeElement?.closest("[data-undo]")) return // where something was just removed
+    if (document.activeElement?.id === "file-text") return // at the line that was asked for
     if (opening && at.split("/").length < 3) return
     for (let id = at; id; id = id.replace(/\/?[^/]*$/, "")) {
       const e = document.getElementById(id)
@@ -120,6 +124,9 @@ function NoForm({ y, go }: { y: Yaml; go: Go }) {
 const listOf = (v: unknown) => (Array.isArray(v) ? v as unknown[] : [])
 const field = (v: unknown, k: string) => (v && typeof v === "object" && k in v ? String((v as Record<string, unknown>)[k] ?? "") : "")
 
+/** The files a unit names, from the project's folder. */
+const filesOf = (u: unknown) => (u && typeof u === "object" ? Object.values(u).filter((v): v is string => typeof v === "string" && /^[^\s]+\.md$/.test(v)) : [])
+
 function Course({ w, place: asked, revisions, remove }: Side) {
   const { go } = useContext(Editing)
   const y = useYaml(rootOf(w.d) + "course.yml")
@@ -135,9 +142,10 @@ function Course({ w, place: asked, revisions, remove }: Side) {
   return (
     <>
       <Outline what="Units" here={here} go={go} add={w.linked || !y.data ? undefined : { label: "Add a unit", run: () => setAdding(true) }} entries={[
-        ...units.map((u, k) => ({ at: "units/" + k, title: u === BY_HAND ? "Unit " + (k + 1) : field(u, "title") || field(u, "key") || "No title", what: u === BY_HAND ? "Written by hand" : KIND_WORD[unitKind(u)] ?? unitKind(u), problem: clean && w.d.problems.some((p) => p.field?.startsWith("units/" + k + "/") || p.field === "units/" + k) })),
+        ...units.map((u, k) => ({ at: "units/" + k, title: u === BY_HAND ? "Unit " + (k + 1) : field(u, "title") || field(u, "key") || "No title", what: u === BY_HAND ? "Written by hand" : KIND_WORD[unitKind(u)] ?? unitKind(u), problem: clean && w.d.problems.some((p) => p.field?.startsWith("units/" + k + "/") || p.field === "units/" + k), comments: w.d.comments.filter((c) => !c.doneBy && (c.unit === field(u, "key") || filesOf(u).includes(c.path.slice(rootOf(w.d).length)))).length })),
         { at: "settings", title: "Course settings", icon: <Settings className={ICON} aria-hidden />, problem: clean && w.d.problems.some((p) => p.field && !p.field.startsWith("units/")) }, ...LAST]} />
       <Part at={place.at ?? here} ready={!!y.data}>
+        {here === "settings" ? <CommentsHere w={w} go={go} whole /> : units[i] ? <CommentsHere key={ids[i]} w={w} go={go} unit={field(units[i], "key")} files={filesOf(units[i])} /> : null}
         {here === "files" ? <Files w={w} place={place} go={go} /> : here === "revisions" ? revisions : !y.data ? <NoForm y={y} go={go} /> : (
           <fieldset disabled={w.linked} className="min-w-0">
             <RefusedNote />
@@ -170,6 +178,7 @@ function Design({ w, place, revisions, remove }: Side) {
         { at: "network", title: "Network", icon: <Network className={ICON} aria-hidden />, problem: bad("network") },
         { at: "settings", title: "Range design settings", icon: <Settings className={ICON} aria-hidden />, problem: w.d.problems.some((p) => p.path === x.main.file) && !w.drafts[x.main.file] }, ...LAST]} />
       <Part at={place.at ?? here} ready={!broken}>
+        {here === "settings" && <CommentsHere w={w} go={go} whole />}
         {here === "files" ? <Files w={w} place={place} go={go} /> : here === "revisions" ? revisions : broken ? <NoForm y={broken} go={go} /> : (
           <>
             {clean && w.d.problems.map((p, k) => <Note key={k} tone="bad" className="mb-3"><p className="[overflow-wrap:anywhere]">{p.message}</p>{p.field && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: p.field })}>Go to it</Button>}</Note>)}
@@ -229,7 +238,7 @@ function Files({ w, place, go }: { w: Work; place: Place; go: Go }) {
         <p className="mt-2 text-small text-muted">Showing {Math.min(max, found.length)} of {paths.length}</p>
         {found.length > max && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => setMax(max + FILES)}>Show {Math.min(FILES, found.length - max)} more</Button>}
       </Panel>
-      {here ? <OneFile key={here} w={w} path={here} line={place.line} /> : <Panel id="item-title" title="File"><p className="text-small text-muted">No files.</p></Panel>}
+      {here ? <div className="min-w-0 xl:order-1"><CommentsHere key={here} w={w} go={go} file={here} /><OneFile key={here} w={w} path={here} line={place.line} /></div> : <Panel id="item-title" title="File"><p className="text-small text-muted">No files.</p></Panel>}
       {making && (
         <FormWindow title="New file" line="It is part of the project once you save." action="Create file" onCancel={() => setMaking(false)}
           error={null} onSubmit={(v) => { const p = v.path.trim(); if (!paths.includes(p)) w.set(p, ""); setMaking(false); go({ file: p }) }}>
@@ -242,10 +251,11 @@ function Files({ w, place, go }: { w: Work; place: Place; go: Go }) {
 
 function OneFile({ w, path, line }: { w: Work; path: string; line: number }) {
   const t = useText(w, path)
+  const marks = w.d.comments.flatMap((c) => (c.path === path && c.line && !c.doneBy && typeof t.text === "string" ? [whereNow(t.text, c.line, c.about)] : []))
   const url = fileUrl(w.d.project.id, w.d.project.revision, path)
   const f = t.saved
   return (
-    <Panel id="item-title" title="File" className="xl:order-1">
+    <Panel id="item-title" title="File">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="min-w-[min(100%,12rem)] flex-1 font-mono text-small [overflow-wrap:anywhere]">{path}</b>
         {f && <Button asChild variant="plain" size="sm"><a href={url} download>Download<span className="sr-only"> {path} as it was saved</span></a></Button>}
@@ -258,7 +268,7 @@ function OneFile({ w, path, line }: { w: Work; path: string; line: number }) {
         </Note>
       ) : t.q.isError ? <ReadError what="The file" error={t.q.error} onRetry={() => t.q.refetch()} retrying={t.q.isFetching} />
         : t.text === undefined ? <Loading what="the file" />
-          : t.text !== null ? <CodeArea id="file-text" label={path} value={t.text ?? ""} set={w.linked ? undefined : (v) => w.set(path, v)} line={line} />
+          : t.text !== null ? <CodeArea id="file-text" label={path} value={t.text ?? ""} set={w.linked ? undefined : (v) => w.set(path, v)} line={line} marks={marks} />
             : <>
               {/\.(png|jpe?g|gif|webp)$/i.test(path) && <img src={url} alt={"The picture " + path} className="mb-2 max-h-96 max-w-full rounded-md border" />}
               <p className="text-small text-muted">Not text, or too large to show here: {f?.size.toLocaleString("en")} bytes, SHA-256 <span className="font-mono">{f?.sha256.slice(0, 12)}</span>.</p>

@@ -701,6 +701,15 @@ func (c *Catalog) Project(ctx context.Context, p db.Person, id int64) (api.Proje
 		}
 		out.Releases = append(out.Releases, x)
 	}
+	if out.Units, err = reviewUnits(ctx, q, rels); err != nil {
+		return out, err
+	}
+	if out.Comments, err = comments(ctx, q, id); err != nil {
+		return out, err
+	}
+	if out.CommentChanges, err = q.CommentChanges(ctx, id); err != nil {
+		return out, err
+	}
 	out.Warnings = []string{}
 	if last.LeftOut != "" {
 		out.Warnings = append(out.Warnings, "Guildhall leaves out links, submodules and Git LFS files. It left out "+last.LeftOut+". It reads none of these folders, so nothing here needs them.")

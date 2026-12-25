@@ -676,6 +676,23 @@ type Release struct {
 	Bytes         int64
 }
 
+type ReviewComment struct {
+	ID         int64
+	ReleaseID  int64
+	Unit       string
+	Title      string
+	Path       string
+	Line       int32
+	About      string
+	Body       string
+	Email      string
+	CreatedAt  Time
+	Answer     string
+	AnsweredBy string
+	DoneBy     string
+	Changes    int32
+}
+
 type Revision struct {
 	ID           int64
 	ProjectID    int64

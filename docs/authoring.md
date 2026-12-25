@@ -36,6 +36,8 @@ A video needs captions or a transcript, and audio a transcript.
 2. **Check** runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
 3. **Test run.** Press **Make a release**: it fixes the newest revision, so what is tested is what is reviewed. **Start a test run** deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin.
 4. **Review.** Press **Send to review**. Another Author or an Admin approves exactly what the page shows; code for the Ludus host always takes an Admin. Working alone, turn the second person off in Settings.
+
+   A reviewer comments on a line by pressing its number, on a file, on a unit or on the whole release. **Send it back** sends the comments together. The Author sees each at its unit or file under **Draft**, goes to it, answers it and marks it as done. A comment keeps the text it was about and says when that line changed since. The next review shows what is still open, which stops no approval.
 5. **Published.** Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
 
 **With an AI agent, or from CI**: see [AI agents and CI](ai-agents.md).

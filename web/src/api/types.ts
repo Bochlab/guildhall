@@ -3407,6 +3407,19 @@ export interface ProjectDetail {
    */
   keys: string[];
   released: string[];
+  /**
+   * Units are those of the release that is on its way, for a comment on one; empty without one.
+   */
+  units: ReviewUnit[];
+  /**
+   * Comments are what reviewers said when they sent a release back, the newest release's first.
+   */
+  comments: ReviewComment[];
+  commentChanges: number /* int64 */; // grows with everything that happens to them
+}
+export interface ReviewUnit {
+  key: string;
+  title: string;
 }
 export interface Revision {
   number: number /* int32 */;
@@ -3583,6 +3596,10 @@ export interface ProjectProgress {
   project: Project;
   problem: string;
   tests: TestRun[];
+  /**
+   * CommentChanges is ProjectDetail's.
+   */
+  commentChanges: number /* int64 */;
 }
 /**
  * TestRun is the newest test run of one Range Unit of a release: Untouched is the grading right after the deploy, when
@@ -3627,8 +3644,52 @@ export interface ReleaseTest {
   unit: string;
   workstation: string;
 }
+/**
+ * ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
+ */
 export interface ReleaseNote {
   note: string;
+  comments?: ReviewRemark[];
+}
+/**
+ * ReviewRemark is a comment to send: on a unit, on a file or a line of it, or, with neither, on the release as a whole.
+ */
+export interface ReviewRemark {
+  unit: string;
+  path: string;
+  line: number /* int32 */; // of the file in the release's revision; 0 for the whole file
+  /**
+   * About is the text it was about when it was written on an earlier release and its line is gone; else empty.
+   */
+  about: string;
+  body: string; // up to 2000 characters
+}
+/**
+ * ReviewComment is one that was sent, with what became of it. It stays with the project and is in no published Course.
+ */
+export interface ReviewComment {
+  id: number /* int64 */;
+  revision: number /* int32 */; // of the release it is about
+  unit: string;
+  title: string; // the unit's, in that revision
+  path: string;
+  line: number /* int32 */;
+  about: string; // the first 500 bytes of that line
+  body: string;
+  by: string;
+  at: string /* RFC 3339 */;
+  answer: string;
+  answerBy: string;
+  doneBy: string; // empty while it is open
+  changes: number /* int32 */; // an answer names it, so that it takes no other's place
+}
+/**
+ * CommentAnswer sets the answer to a comment, empty for none, and whether it is done.
+ */
+export interface CommentAnswer {
+  changes: number /* int32 */;
+  answer: string; // up to 2000 characters
+  done: boolean;
 }
 /**
  * ReleaseApprove approves the release of this Digest. A Range design needs a Rank, and one whose test runs did not

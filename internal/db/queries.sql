@@ -645,6 +645,29 @@ UPDATE releases SET email = CASE WHEN email = @email THEN @gone ELSE email END, 
     approver_email = CASE WHEN approver_email = @email THEN @gone ELSE approver_email END
 WHERE email = @email OR code_by = @email OR approver_email = @email;
 
+-- name: EraseFromComments :exec
+UPDATE review_comments SET email = CASE WHEN email = @email THEN @gone ELSE email END, answered_by = CASE WHEN answered_by = @email THEN @gone ELSE answered_by END,
+    done_by = CASE WHEN done_by = @email THEN @gone ELSE done_by END
+WHERE email = @email OR answered_by = @email OR done_by = @email;
+
+-- name: AddComment :exec
+INSERT INTO review_comments (release_id, unit, title, path, line, about, body, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: ListComments :many
+-- A project's review comments, the newest release's first: every open one, and the newest 200 of all.
+SELECT sqlc.embed(c), r.revision FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = @project_id
+    AND (c.done_by = '' OR c.id IN (SELECT x.id FROM review_comments x JOIN releases y ON y.id = x.release_id WHERE y.project_id = @project_id ORDER BY x.id DESC LIMIT 200))
+ORDER BY r.id DESC, c.id;
+
+-- name: CommentChanges :one
+-- A number that grows with everything that happens to a project's comments.
+SELECT CAST(coalesce(sum(c.changes), 0) AS bigint) FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1;
+
+-- name: AnswerComment :execrows
+UPDATE review_comments SET answered_by = CASE WHEN answer = @answer THEN answered_by WHEN CAST(@answer AS text) = '' THEN '' ELSE @by END, answer = @answer,
+    done_by = CASE WHEN NOT CAST(@done AS boolean) THEN '' WHEN done_by = '' THEN @by ELSE done_by END, changes = changes + 1
+WHERE review_comments.id = @id AND review_comments.changes = @changes AND review_comments.release_id IN (SELECT r.id FROM releases r WHERE r.project_id = @project_id);
+
 -- name: EraseFromReports :exec
 UPDATE unit_reports SET closed_by = @gone WHERE closed_by = @email;
 

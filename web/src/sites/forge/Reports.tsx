@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Pencil } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { api } from "@/api/client"
 import type { LearnerReport, LearnerReports, ReportClose } from "@/api/types"
 import { Badge, Button, Input, Label, Loading, Note, ReadError } from "@/components/ui"
@@ -8,6 +8,7 @@ import { Window } from "@/components/Window"
 import { REPORT } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { useForgeAct } from "./act"
+import { useRest } from "./Comments"
 
 /** What learners reported on a Course, by unit: each open until an Author closes it, whatever is released meanwhile. */
 export default function Reports({ at, onUnit, onClose }: { at: string; onUnit: (key: string) => void; onClose: () => void }) {
@@ -16,9 +17,7 @@ export default function Reports({ at, onUnit, onClose }: { at: string; onUnit: (
   for (const r of q.data?.open ?? []) byUnit.set(r.unit, [...(byUnit.get(r.unit) ?? []), r])
   const units = [...byUnit.values()]
   // Closing one takes its form away: the focus goes to those left.
-  const rest = useRef<HTMLDivElement>(null)
-  const open = q.data?.open.length
-  useEffect(() => { if (document.activeElement === document.body) rest.current?.focus() }, [open])
+  const rest = useRest(q.data?.open.length)
   return (
     <Window side title="Learners' reports" line="What learners say is unclear, wrong or out of date. It comes without names, and a new release closes none." onClose={onClose}>
       {q.isError && <ReadError what="The reports" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale={!!q.data} className="mt-3" />}

@@ -26,9 +26,9 @@ export const STATE: Record<string, [string, "ok" | "warn" | "bad" | "info" | "di
 
 /** Whether a project's page shows what the server has now. */
 export function isNewest(d: ProjectDetail, now: ProjectProgress) {
-  const of = (x: ProjectProgress) => JSON.stringify([x.project, x.problem, x.tests.map((t) => [t.unit, t.at, t.state, t.rangeId])])
+  const of = (x: ProjectProgress) => JSON.stringify([x.project, x.commentChanges, x.problem, x.tests.map((t) => [t.unit, t.at, t.state, t.rangeId])])
   const r = d.releases.find((r) => r.id === d.project.releaseId)
-  return of({ project: d.project, problem: r?.problem ?? "", tests: r?.tests ?? [] }) === of(now)
+  return of({ project: d.project, commentChanges: d.commentChanges, problem: r?.problem ?? "", tests: r?.tests ?? [] }) === of(now)
 }
 
 /** The Range Units of a Course's release: those with a test run, and those the server says have no passed one. */

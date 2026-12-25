@@ -275,6 +275,35 @@ func (q *Queries) AddClassInstructor(ctx context.Context, arg AddClassInstructor
 	return result.RowsAffected()
 }
 
+const addComment = `-- name: AddComment :exec
+INSERT INTO review_comments (release_id, unit, title, path, line, about, body, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type AddCommentParams struct {
+	ReleaseID int64
+	Unit      string
+	Title     string
+	Path      string
+	Line      int32
+	About     string
+	Body      string
+	Email     string
+}
+
+func (q *Queries) AddComment(ctx context.Context, arg AddCommentParams) error {
+	_, err := q.db.ExecContext(ctx, addComment,
+		arg.ReleaseID,
+		arg.Unit,
+		arg.Title,
+		arg.Path,
+		arg.Line,
+		arg.About,
+		arg.Body,
+		arg.Email,
+	)
+	return err
+}
+
 const addCourseDesign = `-- name: AddCourseDesign :exec
 INSERT INTO course_designs (course_id, slug, blueprint_id) VALUES ($1, $2, $3)
 `
@@ -1066,6 +1095,36 @@ type AdmitRangeParams struct {
 func (q *Queries) AdmitRange(ctx context.Context, arg AdmitRangeParams) error {
 	_, err := q.db.ExecContext(ctx, admitRange, arg.ID, arg.EndsAt)
 	return err
+}
+
+const answerComment = `-- name: AnswerComment :execrows
+UPDATE review_comments SET answered_by = CASE WHEN answer = $1 THEN answered_by WHEN CAST($1 AS text) = '' THEN '' ELSE $2 END, answer = $1,
+    done_by = CASE WHEN NOT CAST($3 AS boolean) THEN '' WHEN done_by = '' THEN $2 ELSE done_by END, changes = changes + 1
+WHERE review_comments.id = $4 AND review_comments.changes = $5 AND review_comments.release_id IN (SELECT r.id FROM releases r WHERE r.project_id = $6)
+`
+
+type AnswerCommentParams struct {
+	Answer    string
+	By        string
+	Done      bool
+	ID        int64
+	Changes   int32
+	ProjectID int64
+}
+
+func (q *Queries) AnswerComment(ctx context.Context, arg AnswerCommentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, answerComment,
+		arg.Answer,
+		arg.By,
+		arg.Done,
+		arg.ID,
+		arg.Changes,
+		arg.ProjectID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const anyLifetimeEnded = `-- name: AnyLifetimeEnded :one
@@ -1874,6 +1933,18 @@ func (q *Queries) CloseReport(ctx context.Context, arg CloseReportParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const commentChanges = `-- name: CommentChanges :one
+SELECT CAST(coalesce(sum(c.changes), 0) AS bigint) FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1
+`
+
+// A number that grows with everything that happens to a project's comments.
+func (q *Queries) CommentChanges(ctx context.Context, projectID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, commentChanges, projectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const commitEmails = `-- name: CommitEmails :many
@@ -3624,6 +3695,22 @@ func (q *Queries) EraseFromAudit(ctx context.Context, arg EraseFromAuditParams) 
 		arg.Gone,
 		arg.Target,
 	)
+	return err
+}
+
+const eraseFromComments = `-- name: EraseFromComments :exec
+UPDATE review_comments SET email = CASE WHEN email = $1 THEN $2 ELSE email END, answered_by = CASE WHEN answered_by = $1 THEN $2 ELSE answered_by END,
+    done_by = CASE WHEN done_by = $1 THEN $2 ELSE done_by END
+WHERE email = $1 OR answered_by = $1 OR done_by = $1
+`
+
+type EraseFromCommentsParams struct {
+	Email string
+	Gone  string
+}
+
+func (q *Queries) EraseFromComments(ctx context.Context, arg EraseFromCommentsParams) error {
+	_, err := q.db.ExecContext(ctx, eraseFromComments, arg.Email, arg.Gone)
 	return err
 }
 
@@ -7639,6 +7726,57 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 			&i.Name,
 			&i.Key,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listComments = `-- name: ListComments :many
+SELECT c.id, c.release_id, c.unit, c.title, c.path, c.line, c.about, c.body, c.email, c.created_at, c.answer, c.answered_by, c.done_by, c.changes, r.revision FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1
+    AND (c.done_by = '' OR c.id IN (SELECT x.id FROM review_comments x JOIN releases y ON y.id = x.release_id WHERE y.project_id = $1 ORDER BY x.id DESC LIMIT 200))
+ORDER BY r.id DESC, c.id
+`
+
+type ListCommentsRow struct {
+	ReviewComment ReviewComment
+	Revision      int32
+}
+
+// A project's review comments, the newest release's first: every open one, and the newest 200 of all.
+func (q *Queries) ListComments(ctx context.Context, projectID int64) ([]ListCommentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listComments, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCommentsRow
+	for rows.Next() {
+		var i ListCommentsRow
+		if err := rows.Scan(
+			&i.ReviewComment.ID,
+			&i.ReviewComment.ReleaseID,
+			&i.ReviewComment.Unit,
+			&i.ReviewComment.Title,
+			&i.ReviewComment.Path,
+			&i.ReviewComment.Line,
+			&i.ReviewComment.About,
+			&i.ReviewComment.Body,
+			&i.ReviewComment.Email,
+			&i.ReviewComment.CreatedAt,
+			&i.ReviewComment.Answer,
+			&i.ReviewComment.AnsweredBy,
+			&i.ReviewComment.DoneBy,
+			&i.ReviewComment.Changes,
+			&i.Revision,
 		); err != nil {
 			return nil, err
 		}

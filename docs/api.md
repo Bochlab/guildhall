@@ -227,7 +227,7 @@ hall '/api/forge/archives?base=courses/first-steps@3' \
 
 `GET /api/forge/projects/{id}`
 
-Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first.
+Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first. `comments` are what reviewers said of the releases they sent back, each with its answer and, once it is done, `doneBy`; people answer them in the Forge.
 
 ```bash
 hall /api/forge/projects/12

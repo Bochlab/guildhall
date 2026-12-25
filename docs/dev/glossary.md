@@ -86,6 +86,10 @@ _Avoid_: Clue, tip, help
 What an Author wrote for after the pass of a Range Unit, shown beside the result while the Range is still there. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
 _Avoid_: Solution, walkthrough, summary
 
+**Review comment**:
+What a reviewer says of one unit, file or line of a release, sent together with the return. It keeps the text it was about, and stays with the project, never in the published Course. Its Author answers it and marks it as done; an open one stops no approval.
+_Avoid_: Remark, thread, issue
+
 **Report**:
 What a learner says is unclear, wrong or out of date in a unit, in up to 500 characters if they like. The Course's Authors read it beside the project, with the release it is about and without who sent it, until one of them closes it with a reason. An Exam takes one only once it is signed off.
 _Avoid_: Feedback, ticket, flag, comment

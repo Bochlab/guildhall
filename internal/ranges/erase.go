@@ -84,6 +84,7 @@ func erase(ctx context.Context, q *db.Queries, p db.Person) error {
 		q.EraseFromSources(ctx, db.EraseFromSourcesParams{Email: p.Email, Gone: db.Erased}),
 		q.EraseFromRevisions(ctx, db.EraseFromRevisionsParams{Email: p.Email, Gone: db.Erased}),
 		q.EraseFromReleases(ctx, db.EraseFromReleasesParams{Email: p.Email, Gone: db.Erased}),
+		q.EraseFromComments(ctx, db.EraseFromCommentsParams{Email: p.Email, Gone: db.Erased}),
 		q.EraseFromReports(ctx, db.EraseFromReportsParams{Email: p.Email, Gone: db.Erased}),
 		q.EraseFromTestRuns(ctx, db.EraseFromTestRunsParams{Email: p.Email, Gone: db.Erased}),
 		q.EraseFromAudit(ctx, db.EraseFromAuditParams{Email: p.Email, ByKey: byKey[:min(len(byKey), 254)], Gone: db.Erased, Target: fmt.Sprintf("person:%d", p.ID)}),

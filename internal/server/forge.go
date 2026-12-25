@@ -138,7 +138,7 @@ func (s *Server) forgeErr(w http.ResponseWriter, r *http.Request, p identity.Per
 		fail(w, http.StatusConflict, sentence(err))
 	case errors.Is(err, catalog.ErrNoProject), errors.Is(err, catalog.ErrNoRevision), errors.Is(err, catalog.ErrNoRelease), errors.Is(err, catalog.ErrNoSource), errors.Is(err, catalog.ErrNoUnit):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, catalog.ErrNote):
+	case errors.Is(err, catalog.ErrNote), errors.Is(err, catalog.ErrComment):
 		fail(w, http.StatusBadRequest, err.Error())
 	default:
 		return s.catalogErr(w, err)
@@ -183,6 +183,13 @@ func (s *Server) closeReport(w http.ResponseWriter, r *http.Request, p identity.
 	case errors.Is(err, catalog.ErrNoReport):
 		fail(w, http.StatusConflict, err.Error())
 	case s.forgeErr(w, r, p, err):
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) answerComment(w http.ResponseWriter, r *http.Request, p identity.Person, req api.CommentAnswer) {
+	comment, _ := strconv.ParseInt(r.PathValue("comment"), 10, 64)
+	if s.forgeErr(w, r, p, s.cat.AnswerComment(r.Context(), p.Email, pathID(r), comment, req)) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -489,7 +496,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	case "submit":
 		rel, err = s.cat.Submit(r.Context(), p, id, note.Note)
 	case "return":
-		rel, err = s.cat.Return(r.Context(), id, note.Note)
+		rel, err = s.cat.Return(r.Context(), p.Email, id, note)
 	case "code":
 		rel, done, err = s.cat.LetCode(r.Context(), p, id, req.Digest)
 	case "approve":
