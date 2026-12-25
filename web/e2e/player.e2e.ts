@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedCourse, approvedExam, approvedSeed, invitedLearner, nav, onAdminPage, page, post, shots, openPerson } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, invitedLearner, nav, onAdminPage, page, person, post, shots, openPerson } from "./staff"
 
 // The Course player from first page to passed quiz; then every page, on an install in use: Courses of each style, and a
 // learner they are assigned to.
@@ -214,6 +214,10 @@ $ cat notes.txt
   await steps.getByRole("button", { name: "Keep this order" }).click()
   await steps.getByRole("button", { name: /Check answer/ }).click()
   await expect(steps.getByText("Not quite. Keep a copy")).toBeVisible()
+  // An arrow that cannot move its step is faded, beside the one that can.
+  await expect(steps.getByRole("button", { name: "Move Copy the file down" })).toBeDisabled()
+  await expect(steps.getByRole("button", { name: "Move Copy the file down" })).toHaveCSS("opacity", "0.4")
+  await expect(steps.getByRole("button", { name: "Move Copy the file up" })).toHaveCSS("opacity", "1")
   await steps.getByRole("button", { name: "Move Copy the file up" }).focus()
   await page.keyboard.press("Enter")
   await expect(steps.getByRole("button", { name: "Move Copy the file up" })).toBeFocused()
@@ -326,6 +330,25 @@ $ cat notes.txt
   await expect(page.getByRole("link", { name: "Open normally" })).toBeVisible()
   await checkAll(page, "quiz in Review")
   await page.getByRole("button", { name: "Close and go back" }).click()
+
+  // A learner does the same. Only their answers count in what people get wrong, as the Admin above is staff.
+  const learner = await person("quiz-learner@example.com", {})
+  const answer = async (unit: string, answers: Record<string, string>) => {
+    const { units } = (await (await learner.request.get("/api/learn/courses/basics")).json()) as { units: { key: string; au?: number }[] }
+    const send = async (path: string, data: object) => {
+      const r = await learner.request.post(path, { data })
+      expect(r.ok(), `${path}: ${r.status()} ${await r.text()}`).toBe(true)
+      return r
+    }
+    const launch = `/api/learn/courses/basics/aus/${units.find((u) => u.key === unit)!.au}/launch`
+    const { id: l } = (await (await send(launch, { cookiesApart: true })).json()) as { id: number }
+    await send(`/api/learn/launches/${l}/start`, {})
+    await send(`/api/learn/launches/${l}/responses`, { responses: answers })
+    await send(`/api/learn/launches/${l}/close`, {})
+  }
+  await answer("practice", { run: "x", where: "pwd", safe: "3,1,2" }) // an order names the steps as they stood
+  await answer("final", { q1: "a", q2: "a", q3: "b" })
+  await learner.context().close()
 
   // The version's report counts the quiz as a percentage of its recorded submissions, never as Range Attempts, and
   // holds none of its answers; nor does the Timeline.

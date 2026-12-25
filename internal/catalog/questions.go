@@ -27,6 +27,8 @@ const (
 	maxOrders  = 20
 	// maxRecorded is how many answers one launch records; more of them are still answered, and kept as the last one.
 	maxRecorded = 500
+	// maxKept is how many different wrong answers to one question are kept for one registration, over all its launches.
+	maxKept = 50
 )
 
 // questionFields refuses a question of no kind there is, and a field its kind does not take.
@@ -221,7 +223,7 @@ func (r *auRun) answered(ctx context.Context, u api.CourseUnit, responses map[st
 		}
 		out = append(out, a)
 		if r.q != nil { // not in a Preview
-			if err := r.q.CountAnswer(ctx, db.CountAnswerParams{RegistrationID: r.row.RegistrationID, Unit: u.Key, Question: q.Key, Response: said(q, given), Correct: a.Right}); err != nil {
+			if err := r.q.CountAnswer(ctx, db.CountAnswerParams{RegistrationID: r.row.RegistrationID, Unit: u.Key, Question: q.Key, Response: said(q, given), Correct: a.Right, Most: maxKept}); err != nil {
 				return err
 			}
 		}

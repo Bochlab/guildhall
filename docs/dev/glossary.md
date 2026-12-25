@@ -59,7 +59,7 @@ A page marked as made to be printed, such as a list of commands. The Player prin
 _Avoid_: Handout, cheat sheet
 
 **What people get wrong**:
-The part of a version's report that lists its Checks and questions by how many of those who tried never got them right, for everyone or one Class. An Exam's work counts there once it is signed off.
+The part of a version's report that lists its Checks and questions by how many of the learners who tried never got them right, for everyone or one Class. Who is an Admin, Instructor or Author now is not counted. An Exam's work counts there once it is signed off.
 _Avoid_: Item analysis, heat map
 
 **Diagram**:

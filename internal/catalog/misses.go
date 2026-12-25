@@ -10,7 +10,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
-// CourseMisses is what the people on Course version id get wrong, or those of one Class (0 for everyone).
+// CourseMisses is what the learners on Course version id get wrong, or those of one Class (0 for everyone).
 func (c *Catalog) CourseMisses(ctx context.Context, id, class int64) (api.CourseMisses, error) {
 	q := db.Or(ctx, c.pool)
 	out := api.CourseMisses{Classes: []api.MissClass{}, Rows: []api.Miss{}}
@@ -34,7 +34,7 @@ func (c *Catalog) CourseMisses(ctx context.Context, id, class int64) (api.Course
 	}
 	classOf := map[int64]int64{}
 	for _, p := range people {
-		if !p.Deleting {
+		if !p.Deleting && !p.IsAdmin && !p.IsInstructor && !p.IsAuthor { // staff try things out, and know the answers
 			classOf[p.ID] = p.ClassID.Int64
 		}
 	}
