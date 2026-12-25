@@ -322,6 +322,7 @@ test("a read that fails again keeps its message, and the keyboard's place on Ret
     await retry.press("Enter")
     await expect(retry).toHaveText("Retrying... The Classes")
     await expect(retry).toBeFocused()
+    await expect(boss.getByText("Reading it again.")).toHaveRole("status")
     await retry.press("Enter") // reads once at a time
     await expect(says).toBeVisible()
     await expect.poll(() => reads).toBe(before + 1)
