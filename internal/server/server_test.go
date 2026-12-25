@@ -180,6 +180,7 @@ func databaseURL(name string) string {
 
 // app is one Guildhall server on its own fresh database, talking to its own fake Ludus.
 type app struct {
+	second    bool           // someone else approves a release: secondPerson
 	lrsRoots  *x509.CertPool // whom the copy to another LRS trusts; nil is the system's
 	lrsDial   lrs.Dial       // and how it connects; nil is Guildhall's own
 	stopCopy  func()
@@ -751,11 +752,13 @@ const (
 	adminPass  = "correct horse battery"
 )
 
+// createAdmin makes the first Admin and leaves the rule of the second person as the test has it.
 func (a *app) createAdmin() {
 	a.t.Helper()
 	if r := a.do("POST", "/api/setup", map[string]string{"token": a.setupToken(), "email": adminEmail, "password": adminPass}); r.status != 201 {
 		a.t.Fatalf("setup: %d %v", r.status, r.body)
 	}
+	a.secondPerson(a.second)
 }
 
 func sessionCookie(t *testing.T, r resp) *http.Cookie {

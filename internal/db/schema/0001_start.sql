@@ -107,7 +107,7 @@ CREATE TABLE settings (
     max_deploys_on boolean NOT NULL DEFAULT false,
     range_lifetime_on boolean NOT NULL DEFAULT false,
     track_outside_ranges boolean NOT NULL DEFAULT false,
-    second_person boolean NOT NULL DEFAULT true, -- whoever made a release does not approve it, nor whoever sat an Exam sign it off
+    second_person boolean NOT NULL DEFAULT true, -- whoever made a release does not approve it
     theme text NOT NULL DEFAULT 'guildhall', -- the look of whoever chose none
     forge_limit_gb integer NOT NULL DEFAULT 3, -- what the Forge may keep (ForgeUse)
     forge_limit_on boolean NOT NULL DEFAULT true,

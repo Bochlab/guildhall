@@ -8772,6 +8772,8 @@ SELECT p.id, p.kind, p.slug, p.source_id, p.created_at, p.bytes, CAST(coalesce(r
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST(coalesce(l.state, '') = 'testing' AND EXISTS (SELECT 1 FROM test_runs t JOIN ranges g ON g.id = t.range_id AND g.state NOT IN ('failed', 'destroying')
+        WHERE t.release_id = l.id AND t.state NOT IN ('passed', 'failed')) AS boolean) AS testing,
     CAST((SELECT count(*) FROM unit_reports u WHERE p.kind = 'course' AND u.course = p.slug AND u.closed_at IS NULL) AS integer) AS reports,
     CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
 FROM projects p
@@ -8798,6 +8800,7 @@ type ListProjectsRow struct {
 	ReleaseRevision int32
 	Submitter       string
 	Live            int32
+	Testing         bool
 	Reports         int32
 	Title           string
 }
@@ -8829,6 +8832,7 @@ func (q *Queries) ListProjects(ctx context.Context, projectID int64) ([]ListProj
 			&i.ReleaseRevision,
 			&i.Submitter,
 			&i.Live,
+			&i.Testing,
 			&i.Reports,
 			&i.Title,
 		); err != nil {
@@ -12929,6 +12933,15 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 		&i.InvitedBy,
 	)
 	return i, err
+}
+
+const setSecondPerson = `-- name: SetSecondPerson :exec
+UPDATE settings SET second_person = $1
+`
+
+func (q *Queries) SetSecondPerson(ctx context.Context, secondPerson bool) error {
+	_, err := q.db.ExecContext(ctx, setSecondPerson, secondPerson)
+	return err
 }
 
 const setSettings = `-- name: SetSettings :exec

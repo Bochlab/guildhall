@@ -332,6 +332,10 @@ func (c *Catalog) mayApprove(ctx context.Context, q *db.Queries, id int64, r db.
 		return needsAdmin(code)
 	case !s.SecondPerson:
 		return nil
+	case p.IsAdmin:
+		if yes, err := c.shipped(ctx, q, r); err != nil || yes { // others tested and reviewed it, where Guildhall is built
+			return err
+		}
 	}
 	ms, commits, err := makers(ctx, q, r)
 	switch {
@@ -345,6 +349,15 @@ func (c *Catalog) mayApprove(ctx context.Context, q *db.Queries, id int64, r db.
 		return forbidden("a person who was erased helped to make this release, and may be back with another account, so an Admin approves it")
 	}
 	return nil
+}
+
+// alone reports whether release r needs no second person. Who may approve it is mayApprove's to say.
+func (c *Catalog) alone(ctx context.Context, q *db.Queries, r db.Release) (bool, error) {
+	s, err := q.GetSettings(ctx)
+	if err != nil || !s.SecondPerson {
+		return err == nil, err
+	}
+	return c.shipped(ctx, q, r)
 }
 
 // erasedMaker reports whether someone who helped is known no more: a new account of theirs looks like anybody's.
@@ -512,13 +525,9 @@ func (g graph) settled(d db.Dependency) bool {
 }
 
 // replaces says whose copy on Ludus each new piece of code of release r takes the place of: which live designs run it,
-// or that Guildhall did not install it, and so cannot put it back.
-func (c *Catalog) replaces(ctx context.Context, g graph, r db.Release) []string {
+// or that Guildhall did not install it, and so cannot put it back. held is what Ludus has.
+func (g graph) replaces(r db.Release, held []ludus.Installed) []string {
 	out := []string{}
-	var held []ludus.Installed // on an error empty: the page still says the rest
-	if r.BlueprintID.Valid {
-		held, _ = c.ludus.Global(ctx)
-	}
 	for _, d := range g.deps {
 		if !slices.Contains(g.links[r.BlueprintID.Int64], d.ID) || g.settled(d) {
 			continue
@@ -548,8 +557,9 @@ func (c *Catalog) approveCode(ctx context.Context, q *db.Queries, r db.Release) 
 	return nil
 }
 
-// Approve records that person p approves release id as they were shown it, by digest, and makes it live. why is their
-// reason when its test runs did not pass.
+// Approve records that person p approves release id as they were shown it, by digest, and makes it live. req.Reason is
+// theirs when its test runs did not pass. A release that was not sent to review goes there by the same press when p needs
+// nobody else: with the second person off, or for ready-made content.
 func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.ReleaseApprove) (db.Release, []Installation, error) {
 	why, err := checkNote(req.Reason)
 	if err != nil {
@@ -568,6 +578,18 @@ func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.Re
 		}
 		if err := c.mayApproveNow(ctx, q, p, r, code); err != nil {
 			return err
+		}
+		if r.State == stateTesting {
+			if yes, err := c.alone(ctx, q, r); err != nil {
+				return err
+			} else if yes {
+				if _, err := q.SubmitRelease(ctx, db.SubmitReleaseParams{ID: id, Note: r.Note, Person: p.ID, Email: p.Email}); err != nil {
+					return err
+				}
+				if r, err = c.getRelease(ctx, q, id); err != nil {
+					return err
+				}
+			}
 		}
 		untested, err := c.tested(ctx, q, r)
 		switch {
@@ -591,6 +613,11 @@ func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.Re
 			}
 		} else {
 			req.Rank = ""
+			if req.Public != nil { // before blocks, which refuses a Public Exam
+				if _, err := q.SetCoursePublic(ctx, db.SetCoursePublicParams{ID: r.CourseID.Int64, Public: *req.Public}); err != nil {
+					return err
+				}
+			}
 		}
 		if err := c.blocks(ctx, r); err != nil {
 			return err
@@ -1165,7 +1192,7 @@ func testRun(p db.Person, row db.ListTestRunsRow) (api.TestRun, error) {
 func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db.Project, r db.Release) (api.Release, error) {
 	out := api.Release{ID: r.ID, ProjectID: r.ProjectID, Kind: pr.Kind, Slug: pr.Slug, Revision: r.Revision, Number: r.Number, CourseID: r.CourseID.Int64, BlueprintID: r.BlueprintID.Int64,
 		Digest: r.Digest, State: r.State, Note: r.Note, SubmittedBy: r.Email, CreatedAt: r.CreatedAt.Time, CodeBy: r.CodeBy, Rank: r.Rank, ApprovedBy: r.ApproverEmail,
-		Reason: r.Reason, Problem: r.Problem, Code: []string{}, Replaces: []string{}, Warnings: []string{}, Makers: []string{}, Tests: []api.TestRun{}}
+		Reason: r.Reason, Problem: r.Problem, Code: []string{}, Replaces: []string{}, Warnings: []string{}, Makers: []string{}, Approvers: []string{}, Tests: []api.TestRun{}}
 	if r.PublishedAt.Valid {
 		out.PublishedAt = &r.PublishedAt.Time
 	} else if r.State == stateApproved && r.TryAt.Valid {
@@ -1192,7 +1219,11 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 	if err != nil {
 		return out, err
 	}
-	out.Replaces = c.replaces(ctx, g, r)
+	var held []ludus.Installed // on an error empty: the page still says the rest
+	if r.BlueprintID.Valid {
+		held, _ = c.ludus.Global(ctx)
+	}
+	out.Replaces = g.replaces(r, held)
 	if !c.letIn(g, r) {
 		out.CodeBy = "" // so the page asks an Admin again
 	}
@@ -1214,18 +1245,30 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 	} else if err != nil {
 		return out, err
 	}
+	out.Approvers, err = c.approvers(ctx, q, r, ms, commits, len(out.Code) > 0)
+	return out, err
+}
+
+// approvers names those who may approve release r, which ms and commits made, when it brings code or not.
+func (c *Catalog) approvers(ctx context.Context, q *db.Queries, r db.Release, ms []db.ContributorsRow, commits []string, code bool) ([]string, error) {
 	people, err := q.ListApprovers(ctx)
 	if err != nil {
-		return out, err
+		return nil, err
+	}
+	alone, err := c.alone(ctx, q, r)
+	if err != nil {
+		return nil, err
 	}
 	s, err := q.GetSettings(ctx)
-	if err != nil {
-		return out, err
+	out := []string{}
+	for _, x := range people {
+		switch {
+		case code && !x.IsAdmin, s.SecondPerson && alone && !x.IsAdmin: // ready-made content is an Admin's
+		case alone, !helped(x.ID, x.Email, ms) && !slices.Contains(commits, x.Email) && (x.IsAdmin || !erasedMaker(ms, commits)):
+			out = append(out, x.Email)
+		}
 	}
-	out.NoApprover = !slices.ContainsFunc(people, func(x db.ListApproversRow) bool {
-		return (x.IsAdmin || len(out.Code) == 0) && !(s.SecondPerson && (helped(x.ID, x.Email, ms) || slices.Contains(commits, x.Email) || !x.IsAdmin && erasedMaker(ms, commits)))
-	})
-	return out, nil
+	return out, err
 }
 
 // TestTemplates has Ludus hold and build the templates of release id, which a test run waits for: each is a build of an hour.

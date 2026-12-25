@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	"net/http"
 	"runtime/debug"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Bochlab/guildhall"
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -275,32 +273,54 @@ func (s *Server) importArchive(w http.ResponseWriter, r *http.Request, p identit
 	}
 }
 
-// addStarter saves the starter content the program holds as drafts. It never goes on top of what is here: the same files
-// make no new revision, and others under one of its names refuse all of it.
-func (s *Server) addStarter(w http.ResponseWriter, r *http.Request, p identity.Person) {
-	files := source.Files{}
-	err := fs.WalkDir(guildhall.Starter, "starter", func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			files[strings.TrimPrefix(path, "starter/")], err = guildhall.Starter.ReadFile(path)
+// readyMade is the content that comes with this version of Guildhall, and where it stands here.
+func (s *Server) readyMade(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.ReadyMade(r.Context())
+}
+
+// publishReadyMade publishes what is ready of it. It takes no content from the page, only the digest of what that showed.
+func (s *Server) publishReadyMade(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReadyPublish) {
+	err := s.cat.PublishReadyMade(r.Context(), p, req.Digest, func(step, slug string, rel db.Release, done []catalog.Installation) {
+		for _, d := range done {
+			s.auditInstall(r, p, d)
 		}
-		return err
+		if step == "save" {
+			s.audit(r, "forge.save", p.Email, "project", rel.ProjectID, "revision", rel.Revision)
+			return
+		}
+		s.auditRelease(r, p, step, rel)
+		if step == "approve" && rel.CourseID.Valid {
+			s.audit(r, "catalog.course_visibility", p.Email, "slug", slug, "public", true)
+		}
 	})
-	if err != nil {
-		s.internal(w, err)
-		return
+	if s.forgeErr(w, r, p, err) {
+		s.replyReadyMade(w, r, p)
 	}
-	out, err := s.cat.Import(r.Context(), p, files, "Added the starter content", nil, map[string]int32{}, byKey(r))
-	if moved := new(catalog.MovedError); errors.As(err, &moved) {
-		var names []string
-		for _, m := range moved.Over {
-			names = append(names, m.Project)
-		}
-		fail(w, http.StatusConflict, "Nothing was added: the Forge has other files already in "+strings.Join(names, ", "))
-		return
+}
+
+// buildReadyMade has Ludus build the templates that content waits for.
+func (s *Server) buildReadyMade(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	started, err := s.cat.BuildReadyMade(r.Context())
+	for _, name := range started {
+		s.audit(r, "catalog.build_ready_made", p.Email, "name", name)
 	}
 	if s.forgeErr(w, r, p, err) {
-		s.auditImport(r, p, out)
+		s.replyReadyMade(w, r, p)
+	}
+}
+
+func (s *Server) replyReadyMade(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.ReadyMade(r.Context())
+	if s.forgeErr(w, r, p, err) {
 		reply(w, http.StatusOK, out)
+	}
+}
+
+// auditRelease writes the audit lines of one step of a release.
+func (s *Server) auditRelease(r *http.Request, p identity.Person, step string, rel db.Release) {
+	s.audit(r, "forge."+step, p.Email, "release", rel.ID, "project", rel.ProjectID, "number", rel.Number, "digest", rel.Digest)
+	if step == "approve" && rel.Reason != "" {
+		s.audit(r, "forge.approve_untested", p.Email, "release", rel.ID, "reason", rel.Reason)
 	}
 }
 
@@ -408,7 +428,7 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request, p identit
 func (s *Server) makeRelease(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ProjectRevision) {
 	rel, err := s.cat.Freeze(r.Context(), p, pathID(r), req.Base, byKey(r))
 	if s.forgeErr(w, r, p, err) {
-		s.audit(r, "forge.release", p.Email, "release", rel.ID, "project", rel.ProjectID, "number", rel.Number, "digest", rel.Digest)
+		s.auditRelease(r, p, "release", rel)
 		s.replyRelease(w, r, p, rel.ID)
 	}
 }
@@ -512,9 +532,9 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	}
 	now, nerr := s.cat.Release(r.Context(), p, id)
 	if err == nil || step == "approve" && rel.ID != 0 { // approved also when it cannot go live yet
-		s.audit(r, "forge."+step, p.Email, "release", id, "project", rel.ProjectID, "number", rel.Number, "digest", rel.Digest)
-		if step == "approve" && now.Reason != "" {
-			s.audit(r, "forge.approve_untested", p.Email, "release", id, "reason", now.Reason)
+		s.auditRelease(r, p, step, rel)
+		if step == "approve" && req.Public != nil && rel.CourseID.Valid {
+			s.audit(r, "catalog.course_visibility", p.Email, "slug", now.Slug, "public", *req.Public)
 		}
 	}
 	if s.forgeErr(w, r, p, errors.Join(err, nerr)) {

@@ -221,7 +221,7 @@ func (c *Catalog) WaitingReviews(ctx context.Context, today string) (n int, err 
 var (
 	ErrNoReview  = errors.New("no such person sitting an Exam through this Assignment")
 	ErrNotReady  = errors.New("this Exam is not ready for review yet: the person is still taking it")
-	ErrOwnExam   = errors.New("you sat this Exam yourself, so another Instructor or an Admin signs it off")
+	ErrOwnExam   = errors.New("you sat this Exam yourself, so someone else signs it off: an Instructor or an Admin. An Admin can invite one")
 	ErrSignedOff = errors.New("this Exam is already signed off, and a sign-off is final; for a retake, make a new Assignment")
 	ErrGrading   = errors.New("Guildhall is still grading an Attempt of this Exam: sign it off once every Attempt is graded")
 )
@@ -264,8 +264,8 @@ func (c *Catalog) SignOff(ctx context.Context, id, personID int64, today string,
 		case x.take.State != "review":
 			return ErrNotReady
 		}
-		if err := maySignOff(ctx, q, personID, signer); err != nil {
-			return err
+		if personID == signer { // whatever role they work in, and with the second person off too
+			return ErrOwnExam
 		}
 		rows, err := q.ListAttempts(ctx, db.ListAttemptsParams{PersonID: personID, Course: x.co.Slug})
 		if err != nil {
@@ -391,19 +391,6 @@ func sitterOf(ctx context.Context, q *db.Queries, id, personID int64, today stri
 	return xs[0], err
 }
 
-// maySignOff refuses signer the Exam they sat themselves (ErrOwnExam), whatever role they work in, unless the install
-// does without a second person.
-func maySignOff(ctx context.Context, q *db.Queries, personID, signer int64) error {
-	if personID != signer {
-		return nil
-	}
-	s, err := q.GetSettings(ctx)
-	if err == nil && s.SecondPerson {
-		err = ErrOwnExam
-	}
-	return err
-}
-
 // ExamReview is one person's sitting of the Exam given through Assignment id, ready for review or signed off, with
 // every Attempt made through it. It holds the answers and what each Check found, so it is for staff only.
 func (c *Catalog) ExamReview(ctx context.Context, id, personID int64, today string, viewer int64) (api.ExamReview, error) {
@@ -426,10 +413,8 @@ func (c *Catalog) ExamReview(ctx context.Context, id, personID int64, today stri
 	out := api.ExamReview{Review: x.review(today), Result: x.sit.Result, Note: x.sit.Note, SignedBy: x.sit.SignedBy, Units: ta.Units}
 	if x.sit.Result != "" {
 		out.SignedAt = &x.sit.SignedAt
-	} else if err := maySignOff(ctx, q, personID, viewer); errors.Is(err, ErrOwnExam) {
-		out.WhyNot = err.Error()
-	} else if err != nil {
-		return api.ExamReview{}, err
+	} else if personID == viewer {
+		out.WhyNot = ErrOwnExam.Error()
 	}
 	return out, nil
 }

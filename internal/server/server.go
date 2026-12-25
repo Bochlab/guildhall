@@ -162,7 +162,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	p, err := s.id.Setup(r.Context(), req.Token, req.Email, req.Password)
+	p, err := s.id.Setup(r.Context(), req.Token, req.Email, req.Password, req.Alone)
 	switch {
 	case errors.Is(err, identity.ErrSetupDone):
 		fail(w, http.StatusGone, err.Error())
@@ -177,6 +177,9 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 	default:
 		s.audit(r, "setup.first_admin", p.Email, "person", p.Email)
+		if req.Alone {
+			s.audit(r, "settings.second_person_off", p.Email)
+		}
 		reply(w, http.StatusCreated, me(p))
 	}
 }

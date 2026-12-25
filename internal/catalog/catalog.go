@@ -37,11 +37,17 @@ type Catalog struct {
 	outlines sync.Map
 	// checks holds what Check found in the newest revision of each project (checked), by project ID.
 	checks sync.Map
+	// readyMade is the content that comes with this program (UseReadyMade).
+	readyMade []readyMade
 }
 
 // New returns the Catalog of pool. secret is Guildhall's key for what it keeps encrypted.
 func New(pool *db.DB, lc *ludus.Client, secret []byte) *Catalog {
-	return &Catalog{pool: pool, ludus: lc, secret: secret, Git: source.Git, Now: time.Now}
+	c := &Catalog{pool: pool, ludus: lc, secret: secret, Git: source.Git, Now: time.Now}
+	if err := c.UseReadyMade(starter()); err != nil {
+		panic(err) // it is part of the program
+	}
+	return c
 }
 
 // Blueprints lists every Blueprint version with its Dependencies, what

@@ -110,6 +110,7 @@ var allowlist = map[string]rule{
 	"catalog.lend_dependency":      {key: "dependency", kind: "dependency"},
 	"catalog.put_back":             {key: "dependency", kind: "dependency"},
 	"catalog.build_template":       {key: "dependency", kind: "dependency"},
+	"catalog.build_ready_made":     {key: "name", kind: "template"},
 	"catalog.remove_template":      {key: "dependency", kind: "dependency"},
 	"settings.change":              {kind: "settings"},
 	"health.action":                {key: "recovery", kind: "health"},

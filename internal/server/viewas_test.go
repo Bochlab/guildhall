@@ -130,7 +130,8 @@ func TestAnAdminWorksInAnyRole(t *testing.T) {
 	}
 }
 
-// Whoever sat an Exam does not sign it off, in no role of theirs, unless the install does without a second person.
+// Whoever sat an Exam does not sign it off, in no role of theirs, also where nobody else approves a
+// release.
 func TestNobodySignsOffTheirOwnExam(t *testing.T) {
 	t.Parallel()
 	for _, second := range []bool{true, false} {
@@ -147,17 +148,6 @@ func TestNobodySignsOffTheirOwnExam(t *testing.T) {
 			a.examTaken(admin, own, course, person)
 			if r := a.signOff(own, asg, person, "passed", ""); r.status != 403 {
 				t.Fatalf("as a learner: %d %v", r.status, r.body)
-			}
-			if !second {
-				a.viewAs(own, "instructor")
-				if why := a.must(200, a.review(own, asg, person))["whyNot"]; why != nil {
-					t.Errorf("the page says %v", why)
-				}
-				if told := a.must(200, a.review(own, asg, person))["couldRead"]; told != "is an Admin and could read this Exam's answers" {
-					t.Errorf("about their own Exam the page says %v", told)
-				}
-				a.must(204, a.signOff(own, asg, person, "passed", ""))
-				return
 			}
 			for _, role := range []string{"instructor", "admin", ""} {
 				a.viewAs(own, role)

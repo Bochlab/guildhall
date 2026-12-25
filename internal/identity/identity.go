@@ -200,8 +200,8 @@ func (id *Identity) SetupNeeded(ctx context.Context) (bool, error) {
 }
 
 // Setup creates the first Admin. It works once, and only with the token in the setup file as it is now, which it
-// removes once the Admin exists.
-func (id *Identity) Setup(ctx context.Context, token, email, password string) (Person, error) {
+// removes once the Admin exists. alone says that nobody else has to approve what someone releases.
+func (id *Identity) Setup(ctx context.Context, token, email, password string, alone bool) (Person, error) {
 	id.mu.Lock()
 	defer id.mu.Unlock()
 	if needed, err := id.SetupNeeded(ctx); err != nil {
@@ -244,8 +244,10 @@ func (id *Identity) Setup(ctx context.Context, token, email, password string) (P
 		} else if n > 0 {
 			return ErrSetupDone
 		}
-		p, err = q.CreatePerson(ctx, db.CreatePersonParams{Email: email, PasswordHash: hash})
-		return err
+		if p, err = q.CreatePerson(ctx, db.CreatePersonParams{Email: email, PasswordHash: hash}); err != nil {
+			return err
+		}
+		return q.SetSecondPerson(ctx, !alone)
 	}); err != nil {
 		return Person{}, err
 	}

@@ -273,11 +273,11 @@ func TestNoWayAroundTheSecondPerson(t *testing.T) {
 	a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", a.personID(admin, "second@example.com")), map[string]any{}, "Cookie", admin))
 	a.writeCourse("pages", pages("# One\n"))
 	own := a.must(200, a.submitCourse(admin, "pages"))
-	if x := a.release(admin, own["id"]); x["noApprover"] != false || x["whyNot"] == "" { // Ann may
+	if x := a.release(admin, own["id"]); len(sliceOf(x["approvers"])) == 0 || x["whyNot"] == "" { // Ann may
 		t.Fatalf("an Admin's own, with an Author beside them: %v", x)
 	}
 	a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", a.personID(admin, "ann@example.com")), map[string]any{}, "Cookie", admin))
-	if x := a.release(admin, own["id"]); x["noApprover"] != true {
+	if x := a.release(admin, own["id"]); len(sliceOf(x["approvers"])) != 0 {
 		t.Fatalf("nobody may approve it, and it does not say so: %v", x)
 	}
 }
