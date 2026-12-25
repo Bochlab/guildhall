@@ -141,6 +141,39 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 - **Cause**: the Range's page says it. In **Teach**, open the Assignment or the Class, then the Range beside the person's name: it shows the reason, since when, and the deploy log. An Instructor opens those of the Classes and Assignments they made, an Admin all.
 - **Fix**: destroy it there, and the learner launches again. No Submit is used. When it fails again, look for its cause in the rest of this section.
 
+### Find out why Ludus could not build a Range
+
+Ludus builds the VMs, so its log has the reason. Guildhall shows that log on the Range's page to an Admin and to its Instructor. On the Ludus host, as an admin:
+
+```sh
+ludus range list all               # the Range's ID
+ludus range errors -r <Range ID>   # only the errors of the last deploy
+ludus range logs -r <Range ID>     # all of it, with -f to follow a running one
+```
+
+Then, in this order:
+
+1. Look for the error in this section, and in [Ludus's own troubleshooting](https://docs.ludus.cloud/docs/category/-troubleshooting), such as [templates](https://docs.ludus.cloud/docs/troubleshooting/templates), [Ansible](https://docs.ludus.cloud/docs/troubleshooting/ansible), [the network](https://docs.ludus.cloud/docs/troubleshooting/network) and [Proxmox](https://docs.ludus.cloud/docs/troubleshooting/proxmox).
+2. Launch it again once. Some failures are only a VM that was slow to restart. If it fails at the same task again, it is not that.
+3. If only Windows VMs fail, [compare their clock](#a-domain-member-fails-at-update-group-policy-on-clock-skew) and [rebuild their templates](#rebuild-a-template).
+4. If VMs time out at a different task each time, look at the host with `ludus diagnostics`: too little free memory or storage, or a slow disk. A Ludus that is itself a VM is slower still.
+5. If a role fails, deploy the same range config without it. That tells whether the role or Ludus is the cause.
+
+### Rebuild a template
+
+- **When**: after the clocks change, for Windows. Also when a template is old, or every VM made from it fails and those of other templates do not.
+- **First**: destroy every Range that has a VM of it, also those made outside Guildhall. They are linked to it.
+- **Fix**: on the Ludus host, one at a time. A Windows template takes ten minutes to an hour.
+
+```sh
+ludus templates list
+ludus templates rm -n <template>
+ludus templates build -n <template>
+ludus templates logs -f
+```
+
+- **Check**: `ludus templates list` shows it as built. For one that Guildhall installed, `rm` also removed its files, so choose **Install again** on **Roles and templates** instead of `build`.
+
 ### A deploy fails at "Add network interface to router"
 
 - **Cause**: Ludus 2.3.11 brings up the network of each new Range by itself, and two at once can lose a lock on the host. Guildhall makes one at a time, but knows nothing of Ranges made with the CLI meanwhile.
@@ -164,7 +197,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 ### A domain member fails at "Update group policy" on clock skew
 
 - **Cause**: daylight saving time. Proxmox gives Windows VMs a clock in the host's local time, and a template built in the other half of the year reads it an hour off. A Windows 11 member then differs from its domain controller for about an hour.
-- **Fix**: rebuild the Windows templates after each change of the clocks (`ludus templates rm -n <name>`, then `ludus templates build`). Until then, launch the failed Range again an hour later.
+- **Fix**: [rebuild the Windows templates](#rebuild-a-template) after each change of the clocks. Until then, launch the failed Range again an hour later.
 - **Check**: `[DateTime]::UtcNow` on a new VM matches `date -u` on the host.
 
 ### Windows VMs fail to install Chocolatey packages: 502
