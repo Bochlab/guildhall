@@ -24,37 +24,56 @@ const AGENTS: { name: string; add: () => string; start: string; list?: string; m
   { name: "opencode", start: "opencode", list: "/mcps", add: () => `${KEEP}opencode mcp add guildhall --global --url '${address()}' --header 'Authorization=Bearer {file:~/.config/guildhall/key}'` },
 ]
 
-/** From a name to an agent at work: makes the key, then says once what to do with it. */
+/** Makes a key, then shows the two things every agent asks for: the address and the key. */
 export default function AgentWindow({ onClose }: { onClose: () => void }) {
   const make = useMakeKey()
-  const [on, setOn] = useState(AGENTS[0])
   if (!make.data) return (
-    <FormWindow title="Let an AI agent help" line="For Claude Code, Codex, Antigravity, opencode, and others that speak MCP." action={make.isPending ? "Making it..." : "Make a key"}
+    <FormWindow title="Let an AI agent help" line="For any agent that takes a remote MCP server." action={make.isPending ? "Making it..." : "Make a key"}
       busy={make.isPending} error={make.error} onCancel={onClose} onSubmit={(v) => make.mutate(v)}>
-      <div className="mt-3 grid gap-2 text-small text-muted">
-        <p>You need a terminal with bash or zsh on the computer where the agent is. Make a key here, run one line there, and paste the key when it asks. The key shows only once, on the next page.</p>
-        <p>With it the agent can read and change drafts, make a release, and start a Test run on real machines. It can never approve or publish.</p>
-      </div>
+      <p className="mt-3 text-small text-muted">With a key the agent can read and change drafts, make a release, and start a Test run on real machines. It can never approve or publish.</p>
       <div className="mt-3.5 flex flex-wrap gap-2.5"><KeyFields name="AI agent" /></div>
     </FormWindow>
   )
   return (
-    <Window title="Set up your agent" onClose={onClose} className="max-w-2xl">
-      <div role="group" aria-label="Your agent" className="mb-4 flex flex-wrap gap-1.5">
+    <Window title="Connect your agent" onClose={onClose} className="max-w-2xl">
+      <p className="mb-4 text-small text-muted">Add Guildhall to your agent as a remote MCP server, with this address and this key. Then ask it to read Guildhall's instructions and make something with you.</p>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4.5">
+        <section aria-labelledby="mcp-address">
+          <h3 id="mcp-address" className="mb-1.5 text-ui font-semibold">MCP address</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="input flex h-auto min-w-[min(100%,14rem)] flex-1 items-center font-mono text-small [overflow-wrap:anywhere]">{address()}</code>
+            <CopyButton text={address()} label="Copy address" />
+          </div>
+        </section>
+        <section aria-labelledby="mcp-key">
+          <h3 id="mcp-key" className="mb-1.5 text-ui font-semibold">API key</h3>
+          <MadeKey made={make.data} />
+          <p className="mt-1.5 text-small text-muted">If your agent asks for a header, it is <code className="font-mono">Authorization</code> with <code className="font-mono">Bearer</code>, a space and the key. In a terminal, use the commands below: they keep the key out of the shell's history.</p>
+        </section>
+        <Commands />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 text-small text-muted"><a href="/api/forge/skills" download="guildhall-skills.zip" className="text-accent underline">Download the guides as skills</a>, for an agent that writes files in a folder of its own.</p>
+        <Button type="button" onClick={onClose}>Done</Button>
+      </div>
+    </Window>
+  )
+}
+
+/** The same for a terminal, closed until someone wants it. */
+function Commands() {
+  const [on, setOn] = useState(AGENTS[0])
+  return (
+    <details className="text-small">
+      <summary className="w-fit cursor-pointer font-semibold text-muted">Show me the commands</summary>
+      <div role="group" aria-label="Your agent" className="mt-3 mb-4 flex flex-wrap gap-1.5">
         {AGENTS.map((a) => <button key={a.name} type="button" className="chip" aria-pressed={a === on} onClick={() => setOn(a)}>{a.name}</button>)}
       </div>
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-4.5">
-        <Lines title="1. Run this once" text={on.add()} label="Copy the line">In a terminal, with bash or zsh. {on.more}</Lines>
-        <li>
-          <h3 className="text-ui font-semibold">2. Paste the key only when it asks</h3>
-          <p className="mt-0.5 mb-1.5 text-small text-muted">Wait for "Paste the key:", then copy the key here, paste it there and press Enter. Nothing shows while you do.</p>
-          <MadeKey made={make.data} />
-        </li>
-        <Lines title="3. Start the agent" text={on.start} label="Copy the command">Do so from any folder. Type {on.list ?? "/mcp"} in it: Guildhall is there, connected. Then ask, such as: "Read Guildhall's instructions, then let us make a Course about file permissions."</Lines>
+        <Lines title="1. Run this once" text={on.add()} label="Copy the line">In a terminal, with bash or zsh. Wait for "Paste the key:", then press Copy key above, paste it there and press Enter. Nothing shows while you do. {on.more}</Lines>
+        <Lines title="2. Start the agent" text={on.start} label="Copy the command">Do so from any folder. Type {on.list ?? "/mcp"} in it: Guildhall is there, connected.</Lines>
       </ol>
-      <p className="mt-4 text-small text-muted">Another agent that speaks MCP over HTTP needs the address <code className="font-mono [overflow-wrap:anywhere]">{address()}</code> and the header <code className="font-mono">Authorization: Bearer</code> with the key.</p>
-      <div className="mt-4 flex justify-end"><Button type="button" onClick={onClose}>Done</Button></div>
-    </Window>
+    </details>
   )
 }
 
