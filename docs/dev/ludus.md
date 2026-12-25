@@ -17,6 +17,9 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 ## Users and Ranges
 
 - Every user needs an email of its own, and gets a default Range, which stays when the user is deleted.
+- The email is set when a user is made (`POST /user`) and no admin key can change it afterwards. A user's own record is at `/api/collections/users/records`, and answers `validation_values_mismatch` to another email.
+- **Single sign-on at Ludus** goes by email the first time, then by the provider's number for the person. Tried with Keycloak: a user with that email signs in, a stranger and an email the provider has not verified get 403, and another identity with an email that signed in before gets 400. It works on Community through the API; the page with the button is part of Pro and Enterprise.
+- A Ludus web login lasts 7 days. A new API key or a person disabled at the provider does not end it; deleting the Ludus user does.
 - Range N is `10.N.0.0/16`. N is the lowest free number, used again after a delete. A number that is taken answers 409.
 - `POST /range/deploy` answers 400 for a template that is not built. A router with one Linux VM takes about 4 minutes, one with a Windows Server 6 to 9, and a domain controller about 18.
 - `DELETE /range` goes on after the client left: read `GET /range` until it answers 404. A forced one sometimes answers 500 "pool is not empty" and works some seconds later.

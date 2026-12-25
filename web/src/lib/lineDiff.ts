@@ -1,5 +1,6 @@
 // "@" stands for unchanged lines left out of a diff.
-export type DiffLine = { op: " " | "-" | "+" | "@"; text: string }
+// n is the number of a line that is there now, once numbered.
+export type DiffLine = { op: " " | "-" | "+" | "@"; text: string; n?: number }
 
 const MAX_CELLS = 4e6
 
@@ -30,6 +31,12 @@ function between(a: string[], b: string[], most: number): DiffLine[] {
     else out.push({ op: "+", text: b[j++] })
   }
   return out
+}
+
+/** The diff with the number each line has in the text it is now. */
+export function numbered(lines: DiffLine[]): DiffLine[] {
+  let n = 0
+  return lines.map((l) => (l.op === "-" ? l : { ...l, n: ++n }))
 }
 
 /** The diff with only n unchanged lines kept around each change; each run left out becomes one "@" line. */

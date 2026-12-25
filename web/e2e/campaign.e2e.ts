@@ -63,28 +63,43 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await expect(page.getByRole("region", { name: "Progress of Night shift" })).toContainText("0/2 done")
   await expect(page.getByText(/Nobody here is taking a Course/)).toHaveCount(0)
 
-  // The member sees one row: the goal, the first Course to open, the second locked and unnamed.
+  // The member's Home has one row, with the goal and where they are, and Continue says which Campaign it is of.
   const learner = await (await page.context().browser()!.newContext()).newPage()
   await learner.goto("/login")
   await learner.getByLabel("Email").fill("learner@example.com")
   await learner.getByLabel("Password").fill("learner horse battery")
   await learner.getByRole("button", { name: "Sign in" }).click()
   await expect(learner).toHaveURL(/:\d+\/$/)
+  await expect(learner.getByText("Read and change who may open a shared folder.")).toBeVisible()
+  await expect(learner.getByText("0/2 done · Course 1 of 2: Share basics")).toBeVisible()
+  const next = learner.getByRole("region", { name: "Your progress and what to do next" })
+  await expect(next).toContainText("Shared folders, Course 1 of 2")
+  await checkAll(learner, "a Trainee's Home with a Campaign")
+  const topOfHome = () => learner.evaluate(() => window.scrollTo(0, 0))
+  await shots(learner, "home-campaign", topOfHome)
+  // Its page has the Courses in order: the first one open, the second locked and unnamed, with what opens it.
+  await learner.getByRole("link", { name: "Open Shared folders" }).click()
+  await expect(learner.getByRole("heading", { level: 1, name: "Shared folders" })).toBeFocused()
+  await expect(learner.getByText("0 of 2 Courses done")).toBeVisible()
   const steps = learner.getByRole("list", { name: "Shared folders: Courses in order" })
   await expect(steps.getByRole("listitem").first()).toContainText("Share basics")
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Course 2")
+  await expect(steps.getByRole("listitem").nth(1)).toContainText("Opens once you pass Course 1. Its title shows then")
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Locked")
+  await expect(steps.getByRole("listitem").nth(1).getByRole("link")).toHaveCount(0)
   await expect(learner.getByText("Read and change who may open a shared folder.")).toBeVisible()
   await expect(learner.getByText("Share rights")).toHaveCount(0)
   expect((await learner.request.get("/api/learn/courses/share-rights")).status()).toBe(404)
   expect((await learner.request.get("/api/learn/courses/share-basics")).status()).toBe(200)
-  await checkAll(learner, "a Trainee's Home with a Campaign")
-  const topOfHome = () => learner.evaluate(() => window.scrollTo(0, 0))
-  await shots(learner, "home-campaign", topOfHome)
-  await learner.getByRole("link", { name: "Open Share basics" }).click()
+  await checkAll(learner, "a Campaign's page")
+  await shots(learner, "campaign", topOfHome)
+  await learner.getByRole("link", { name: "Start Course 1: Share basics" }).click()
   await expect(learner.getByRole("heading", { level: 1, name: "Share basics" })).toBeVisible()
+  await expect(learner.getByText("Course 1 of 2 in the Campaign")).toBeVisible()
+  await learner.getByRole("link", { name: "Shared folders" }).click()
+  await expect(steps).toBeVisible()
 
-  // Passing the first Course opens the second at once: its title shows, 1/2 done, Open goes there.
+  // Passing the first Course opens the second at once: its title shows, 1/2 done, and Start leads there.
   const basics = (await (await learner.request.get("/api/learn/courses/share-basics")).json()) as { units: { key: string; au?: number }[] }
   const au = basics.units.find((u) => u.key === "check")!.au
   const launch = (await (await learner.request.post(`/api/learn/courses/share-basics/aus/${au}/launch`, { data: {} })).json()) as { id: number }
@@ -95,14 +110,15 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
     await learner.goto("/")
     await expect(learner.getByText("1/2 done")).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 30_000 })
+  await learner.getByRole("link", { name: "Open Shared folders" }).click()
   await expect(steps.getByRole("listitem").first()).toContainText("Passed")
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Share rights")
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Not started")
   await expect(learner.getByRole("link", { name: "Open Share rights" })).toBeVisible()
   expect((await learner.request.get("/api/learn/courses/share-rights")).status()).toBe(200)
-  await checkAll(learner, "a Trainee's Home with a Campaign's second Course open")
-  await shots(learner, "home-campaign-unlocked", topOfHome)
-  await learner.getByRole("link", { name: "Open Share rights" }).click()
+  await checkAll(learner, "a Campaign's page with its second Course open")
+  await shots(learner, "campaign-unlocked", topOfHome)
+  await learner.getByRole("link", { name: "Start Course 2: Share rights" }).click()
   await expect(learner.getByRole("heading", { level: 1, name: "Share rights" })).toBeVisible()
 
   // Staff's roster shows each member as their Home does. Two more people named learner, one with a long
@@ -224,11 +240,14 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
     await expect(completedBadge).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 30_000 })
   const completed = (await completedBadge.textContent())!.trim()
-  await expect(learner.getByText(`${completed} on Course 1 v1, Course 2 v1. A later version of a Course never takes this back.`)).toBeVisible()
-  await expect(learner.getByRole("link", { name: "Review Share rights" })).toBeVisible()
-  expect((await (await learner.request.get("/api/home")).json()).continue?.course ?? "").not.toMatch(/^share-/)
   await checkAll(learner, "a Trainee's Home with a completed Campaign")
   await shots(learner, "home-campaign-completed", topOfHome)
+  await learner.getByRole("link", { name: "Open Shared folders" }).click()
+  await expect(learner.getByText(`${completed} on Course 1 v1, Course 2 v1. A later version of a Course never takes this back.`)).toBeVisible()
+  await expect(learner.getByRole("link", { name: "Review Course 2: Share rights" })).toBeVisible()
+  expect((await (await learner.request.get("/api/home")).json()).continue?.course ?? "").not.toMatch(/^share-/)
+  await checkAll(learner, "a completed Campaign's page")
+  await shots(learner, "campaign-completed", topOfHome)
   await page.reload()
   await expect(row("learner@example.com")).toContainText("Finished")
   await expect(row("learner@example.com")).toContainText(`${completed} on Course 1 v1, Course 2 v1.`)
@@ -259,10 +278,14 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   const id = (await replacement.json()).id
   await page.goto(`/teach/assignments/${id}`)
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
-  // Both Courses passed already: the new Campaign is completed as it is made, and Home offers its last Course to review.
+  // Both Courses passed already: the new Campaign is completed as it is made, and its page offers its last Course to review.
+  await learner.reload() // the page of the one that was removed
+  await expect(learner.getByText("There is no such Campaign, or your Class no longer has it.")).toBeVisible()
   await learner.goto("/")
-  await expect(learner.getByRole("link", { name: "Review Share basics" })).toBeVisible()
   await expect(learner.getByText(/^Completed \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible()
+
+  await learner.goto(`/campaigns/${id}`)
+  await expect(learner.getByRole("link", { name: "Review Course 2: Share basics" })).toBeVisible()
 
   // Retiring a Course of a Campaign asks first, naming the Campaign, the step and that nobody could finish it.
   await page.goto("/teach/courses/share-basics")
@@ -298,8 +321,8 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await expect(page.getByText(/Course 1, Share rights, is retired/)).toBeVisible()
   await expect(page.getByText(/its first Course can be launched/)).toHaveCount(0)
   await learner.reload()
-  await expect(learner.getByText(/^Completed \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible()
-  await expect(learner.getByText(/To open a Course, finish/)).toHaveCount(0)
+  await expect(learner.getByText(/^Completed \d{1,2} [A-Z][a-z]{2} on Course 1 v1/)).toBeVisible()
+  await expect(learner.getByText(/Opens once you pass/)).toHaveCount(0)
   await expect(page.getByText(/It opens again once a new release of it is published/)).toBeVisible()
   await learner.context().close()
   // Deleting the Class leaves a fixed Campaign that cannot receive another member.

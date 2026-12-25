@@ -19,6 +19,7 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 ## UI
 
 - On a phone the Course outline opens beside Previous and Next. It uses the same units, links and restrictions as the outline beside an activity on a wide screen.
+- A diagram written as text (`web/src/shared/Diagram.tsx`) is laid out by our own two hundred lines and drawn as plain SVG: the libraries that read such text bring more code than a whole site here and run it on what an Author wrote. Its words are checked twice, in the browser and in `internal/catalog/diagram.go`, against one list of cases. Diagrams, flashcards and sheets are loaded only by a page that has one.
 - One set of components on plain HTML (`web/src/components`): a window or drawer is a native `dialog`, so there is no component library.
 - There is one look, the `:root` tokens in `web/src/index.css`, so the page is the same file for everyone and its first paint is right. The columns `people.theme` and `settings.theme` are left from when there was a choice and mean nothing now; the schema stays as the databases in use have it.
 - [design/README.md](design/README.md) is the one page on the look: what a page, a list and a window do, with eight pictures. Large screens get larger text, and everything else is sized by it.

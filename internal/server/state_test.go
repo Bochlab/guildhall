@@ -22,7 +22,7 @@ units:
     instructions: one.md
     checks:
       - {key: runs, kind: state, description: SSH runs, points: 10, vm: "{{ range_id }}-desktop", command: systemctl is-active ssh}
-      - {key: hello, kind: state, description: The file says hello, points: 10, required: true, vm: "{{ range_id }}-desktop", command: cat /tmp/guildhall.txt, output: hello, hint: Echo it}
+      - {key: hello, kind: state, description: The file says hello, points: 10, required: true, vm: "{{ range_id }}-desktop", command: cat /tmp/guildhall.txt, output: hello, hints: [Echo it]}
       - {key: no-backdoor, kind: state, description: No backdoor user, points: 5, vm: "{{ range_id }}-desktop", command: id backdoor, expect: no_match}
 `,
 		"one.md": "Fix the VM.\n",
@@ -78,7 +78,7 @@ func TestStateChecksRunTheirCommandOnTheRangeVM(t *testing.T) {
 	at := a.graded(trainee, "states", nil)
 	res := results(at)
 	if at["passed"] != false || at["points"] != 0.0 || at["total"] != 25.0 || res["runs"]["passed"] != false || res["runs"]["reason"] != nil ||
-		res["hello"]["passed"] != false || res["hello"]["hint"] != "Echo it" || res["no-backdoor"]["passed"] != false {
+		res["hello"]["passed"] != false || res["no-backdoor"]["passed"] != false {
 		t.Fatalf("all wrong: %v", at)
 	}
 	a.vm.Set(func(vm *fakevm.VM) {

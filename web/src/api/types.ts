@@ -753,7 +753,7 @@ export interface CourseReach {
 /**
  * ReachCampaign is a Campaign that holds a Course, as its Approval or retirement would change it: the Course
  * is its step Position; Unfinished is how many current members have no completion receipt of it, who resume at that
- * step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no Approved ordinary
+ * step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no live release of the
  * Course, so only who started it can finish the Campaign; receipts already kept stay.
  */
 export interface ReachCampaign {
@@ -906,6 +906,19 @@ export interface LearnCourse {
    * outstanding that can be launched today, from the one last worked on; absent when none can be. Only on one Course.
    */
   next?: Continue;
+  /**
+   * Campaigns are those of the person that open the Course to them. Only on one Course.
+   */
+  campaigns?: CourseCampaign[];
+}
+/**
+ * CourseCampaign is a Campaign of the person asking, as a Course in it names it: the Course is number Position of Courses.
+ */
+export interface CourseCampaign {
+  id: number /* int64 */;
+  title: string;
+  position: number /* int */;
+  courses: number /* int */;
 }
 /**
  * ExamTake is a Trainee's sitting of an Exam, through the Assignment that gives it to them.
@@ -1026,11 +1039,15 @@ export interface LearnUnit {
   checks?: LearnCheck[];
   attempts?: Attempt[];
   earlierAttempts?: Attempt[];
+  /**
+   * Debrief is what its Author wrote for after the pass, in Markdown: only once the person passed it, and never in an Exam.
+   */
+  debrief?: string;
 }
 /**
  * LearnCheck is a Check as a person taking its Range Unit sees it: never its answer, VM, path, or command.
  */
-export interface LearnCheck {
+export interface LearnCheck extends OpenedHints {
   key: string;
   /**
    * Kind is flag or seeded_flag, which take a typed answer, or state, which Guildhall checks on the Range.
@@ -1054,6 +1071,39 @@ export interface LearnCheck {
   source?: string;
   eventId?: number /* int */;
   pattern?: string;
+}
+/**
+ * OpenedHints is how far a person is in a Check's hints.
+ */
+export interface OpenedHints {
+  hints?: string[];
+  moreHints?: number /* int */;
+}
+/**
+ * HintRequest opens the next hint of a Check (POST /api/learn/courses/{slug}/units/{key}/hint). Version is the Course
+ * version the page shows, and Shown how many hints it shows already: the same request again opens no other.
+ */
+export interface HintRequest {
+  version: number /* int64 */;
+  check: string;
+  shown: number /* int */;
+}
+/**
+ * UnitReport says what is wrong with a unit (POST /api/learn/courses/{slug}/units/{key}/report). Version is the Course
+ * version the page shows.
+ */
+export interface UnitReport {
+  version: number /* int64 */;
+  kind: string; // unclear, wrong or outdated
+  note: string; // up to 500 characters, or empty
+}
+/**
+ * HintUse is how many of a Check's hints a person opened.
+ */
+export interface HintUse {
+  check: string;
+  opened: number /* int */;
+  of: number /* int */;
 }
 /**
  * AUSubmit is a Submit on a launch of a Range Unit's AU: the browser's ID for this action, kept for its
@@ -1118,10 +1168,6 @@ export interface CheckResult {
    * Reason says why the Check failed without being compared: no answer, or it could not be run.
    */
   reason?: string;
-  /**
-   * Hint is the Check's hint, given once it failed.
-   */
-  hint?: string;
   /**
    * Found is what a state Check's command gave: its exit code, then what it printed. For staff only.
    */
@@ -1277,6 +1323,10 @@ export interface TraineeUnit {
   passedAt?: string /* RFC 3339 */;
   earnedAt?: string /* RFC 3339 */;
   attempts: StaffAttempt[];
+  /**
+   * Hints are the Checks whose hints the person opened, on the version measured.
+   */
+  hints?: HintUse[];
 }
 /**
  * Review is one person's sitting of an Exam, ready for an Instructor to sign off.
@@ -1469,7 +1519,7 @@ export interface CourseFiles {
  */
 export interface CourseUnit {
   /**
-   * Kind is page, knowledge_check, quiz, or range. A unit written without one is a short page (Page set) or Range
+   * Kind is page, knowledge_check, quiz, flashcards, or range. A unit written without one is a short page (Page set) or Range
    * Unit; once read, every unit has its Kind and its Key.
    */
   kind?: string;
@@ -1492,6 +1542,14 @@ export interface CourseUnit {
    * Media is a page's audio and video, each with its text alternatives.
    */
   media?: Media[];
+  /**
+   * Sheet marks a page made to be printed, such as a list of commands.
+   */
+  sheet?: boolean;
+  /**
+   * Cards are the flashcards of a unit of that kind, in order.
+   */
+  cards?: Card[];
   /**
    * Questions are a knowledge check's or a quiz's, in order.
    */
@@ -1520,6 +1578,10 @@ export interface CourseUnit {
    * Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
    */
   submits?: number /* int */;
+  /**
+   * Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
+   */
+  debrief?: string;
   checks?: Check[];
 }
 /**
@@ -1533,15 +1595,44 @@ export interface Media {
   transcript?: string;
 }
 /**
- * Question is one single-choice question of a knowledge check or a quiz. Answer is the key of the right Choice; Weight
- * is what it counts in a quiz, 1 unless set.
+ * Card is one flashcard: what it asks, and what is on its back.
+ */
+export interface Card {
+  key: string;
+  front: string;
+  back: string;
+}
+/**
+ * Question is one question of a knowledge check or a quiz. Weight is what it counts in a quiz, 1 unless set.
  */
 export interface Question {
   key: string;
+  /**
+   * Kind is fill_in (a short answer the learner types) or ordering (Choices to put in order); empty for a single choice.
+   */
+  kind?: string;
   prompt: string;
   weight?: number /* int */;
-  choices: Choice[];
-  answer: string;
+  /**
+   * Choices are what a single choice offers, or the steps of an ordering, in a right order.
+   */
+  choices?: Choice[];
+  /**
+   * Answer is the key of the right Choice of a single choice.
+   */
+  answer?: string;
+  /**
+   * Answers are the texts a fill-in accepts: case does not count, nor how many spaces stand together or at the ends.
+   */
+  answers?: string[];
+  /**
+   * Orders are the other right orders of an ordering, each the keys of all its Choices with commas between them.
+   */
+  orders?: string[];
+  /**
+   * Feedback is shown after an answer to a fill-in or an ordering of a knowledge check.
+   */
+  feedback?: string;
 }
 /**
  * Choice is one answer a Question offers, with the Feedback shown once it is picked; a knowledge check's needs one.
@@ -1568,7 +1659,10 @@ export interface Check {
    */
   expect: string;
   required: boolean;
-  hint?: string;
+  /**
+   * Hints lead a learner on after a Submit the Check did not pass, opened one at a time in this order.
+   */
+  hints?: string[];
   answer?: string;
   vm?: string;
   path?: string;
@@ -2100,7 +2194,7 @@ export interface Assignment {
   goal?: string;
   steps?: CampaignStep[];
   /**
-   * Gaps alert staff to a Campaign's Courses that have no Approved ordinary version now (retired, or an Exam or a
+   * Gaps alert staff to a Campaign's Courses that have no live version now (retired, or an Exam or a
    * CTF): each still counts as required, so nobody finishes it until one is approved.
    */
   gaps?: string[];
@@ -2170,6 +2264,10 @@ export interface CampaignStep {
    */
   slug?: string;
   title?: string;
+  /**
+   * Style is course or ctf, when Slug is shown: a CTF is taken in the Arena.
+   */
+  style?: string;
   /**
    * Locked is true, on Home, while the Campaign does not open the Course to the person: each Course after the first
    * one that does not count for them yet.
@@ -2355,8 +2453,8 @@ export interface AssignmentRequest {
   closesOn: string;
   dueOn: string;
   /**
-   * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+   * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two live
+   * Courses or CTFs by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
    * same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
    * ignore them.
    */
@@ -2659,6 +2757,11 @@ export interface AUView {
   media?: AUMedia[];
   questions?: AUQuestion[];
   /**
+   * Sheet is set on a page made to be printed.
+   */
+  sheet?: boolean;
+  cards?: AUCard[];
+  /**
    * PassMark is a quiz's share of the questions' weight that passes.
    */
   passMark?: number /* float64 */;
@@ -2686,10 +2789,27 @@ export interface AUMedia {
   transcriptPath?: string;
 }
 /**
- * AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer.
+ * AUCard is one flashcard and when its learner sees it again.
+ */
+export interface AUCard {
+  key: string;
+  front: string;
+  back: string;
+  /**
+   * Due is whether to show it now: it was not seen yet, or its time to come again is here. Next is that time, once
+   * it was seen, and Missed whether they did not know it the last time.
+   */
+  due: boolean;
+  next?: string /* RFC 3339 */;
+  missed?: boolean;
+}
+/**
+ * AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer. An
+ * ordering's choices are its steps by their text, in the alphabet's order, with keys that say nothing about the right one.
  */
 export interface AUQuestion {
   key: string;
+  kind?: string;
   prompt: string;
   weight?: number /* int */;
   choices: AUChoice[];
@@ -2726,13 +2846,13 @@ export interface AUSaved {
   satisfied: boolean;
 }
 /**
- * AUFeedback is a knowledge check's answer to one response: whether it was right, and the chosen choice's feedback.
+ * AUFeedback is a knowledge check's answer to one response: whether it was right, and what its Author says to it.
  */
 export interface AUFeedback {
   /**
-   * Choice is the response the feedback answers.
+   * Response is what the feedback answers.
    */
-  choice: string;
+  response: string;
   correct: boolean;
   feedback?: string;
 }
@@ -2775,10 +2895,52 @@ export interface PreviewActivity {
 }
 /**
  * AUResponses answers questions of a knowledge check or a quiz (all of them, for a quiz), or saves a quiz's answers
- * before it is submitted: question key to choice key.
+ * before it is submitted, by question key: the key of the choice, the text typed, or an ordering's keys in order, with
+ * commas between them.
  */
 export interface AUResponses {
   responses: { [key: string]: string};
+}
+/**
+ * WrongAnswer is one wrong answer that people gave to a question of a Course, in any of its releases, without who:
+ * Response is a choice's key, an ordering's keys in the order given with commas between them, or a typed text in small
+ * letters with single spaces.
+ */
+export interface WrongAnswer {
+  unit: string;
+  question: string;
+  response: string;
+  people: number /* int */;
+  times: number /* int */;
+}
+/**
+ * LearnerReport is what a learner reported on a unit of a Course, without who. Note is their text: untrusted, and shown
+ * as text only.
+ */
+export interface LearnerReport {
+  id: number /* int64 */;
+  unit: string;
+  title: string; // the unit's, in Version
+  version: number /* int32 */; // the Course's
+  kind: string;
+  note: string;
+  at: string /* RFC 3339 */;
+  closedAt?: string /* RFC 3339 */;
+  closedBy?: string;
+  reason?: string;
+}
+/**
+ * LearnerReports are a Course's: every open one, oldest first, and the 50 closed last.
+ */
+export interface LearnerReports {
+  open: LearnerReport[];
+  closed: LearnerReport[];
+}
+/**
+ * ReportClose closes one with a reason, up to 500 characters.
+ */
+export interface ReportClose {
+  reason: string;
 }
 /**
  * AuditEvent is one event of the local administrative audit.
@@ -2862,6 +3024,38 @@ export interface CourseReport {
    * percentage: never Range Attempts or points.
    */
   quizzes: QuizScore[];
+}
+/**
+ * CourseMisses is what the people on a Course version get wrong, for staff: each Check and question someone tried, the
+ * one most of them have not got yet first. It names nobody and holds no answer. Classes are those with someone who
+ * tried one, to look at one alone. An Exam's work counts once it is signed off.
+ */
+export interface CourseMisses {
+  classes: MissClass[];
+  rows: Miss[];
+}
+export interface MissClass {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * Miss is one Check or question: Tried people were graded on it, and Missing of them never got it right.
+ */
+export interface Miss {
+  unit: string;
+  unitTitle: string;
+  key: string;
+  check: boolean;
+  /**
+   * Text is what the Check asks to be done, or the question's prompt.
+   */
+  text: string;
+  /**
+   * Practice is set on a question that counts toward nothing: a knowledge check's.
+   */
+  practice?: boolean;
+  tried: number /* int */;
+  missing: number /* int */;
 }
 /**
  * ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
@@ -3191,6 +3385,10 @@ export interface Project {
    * Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
    */
   waits: boolean;
+  /**
+   * Reports counts what learners reported on the Course that is still open.
+   */
+  reports: number /* int32 */;
 }
 /**
  * ProjectDetail is a project's page.
@@ -3209,6 +3407,19 @@ export interface ProjectDetail {
    */
   keys: string[];
   released: string[];
+  /**
+   * Units are those of the release that is on its way, for a comment on one; empty without one.
+   */
+  units: ReviewUnit[];
+  /**
+   * Comments are what reviewers said when they sent a release back, the newest release's first.
+   */
+  comments: ReviewComment[];
+  commentChanges: number /* int64 */; // grows with everything that happens to them
+}
+export interface ReviewUnit {
+  key: string;
+  title: string;
 }
 export interface Revision {
   number: number /* int32 */;
@@ -3385,6 +3596,10 @@ export interface ProjectProgress {
   project: Project;
   problem: string;
   tests: TestRun[];
+  /**
+   * CommentChanges is ProjectDetail's.
+   */
+  commentChanges: number /* int64 */;
 }
 /**
  * TestRun is the newest test run of one Range Unit of a release: Untouched is the grading right after the deploy, when
@@ -3429,8 +3644,52 @@ export interface ReleaseTest {
   unit: string;
   workstation: string;
 }
+/**
+ * ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
+ */
 export interface ReleaseNote {
   note: string;
+  comments?: ReviewRemark[];
+}
+/**
+ * ReviewRemark is a comment to send: on a unit, on a file or a line of it, or, with neither, on the release as a whole.
+ */
+export interface ReviewRemark {
+  unit: string;
+  path: string;
+  line: number /* int32 */; // of the file in the release's revision; 0 for the whole file
+  /**
+   * About is the text it was about when it was written on an earlier release and its line is gone; else empty.
+   */
+  about: string;
+  body: string; // up to 2000 characters
+}
+/**
+ * ReviewComment is one that was sent, with what became of it. It stays with the project and is in no published Course.
+ */
+export interface ReviewComment {
+  id: number /* int64 */;
+  revision: number /* int32 */; // of the release it is about
+  unit: string;
+  title: string; // the unit's, in that revision
+  path: string;
+  line: number /* int32 */;
+  about: string; // the first 500 bytes of that line
+  body: string;
+  by: string;
+  at: string /* RFC 3339 */;
+  answer: string;
+  answerBy: string;
+  doneBy: string; // empty while it is open
+  changes: number /* int32 */; // an answer names it, so that it takes no other's place
+}
+/**
+ * CommentAnswer sets the answer to a comment, empty for none, and whether it is done.
+ */
+export interface CommentAnswer {
+  changes: number /* int32 */;
+  answer: string; // up to 2000 characters
+  done: boolean;
 }
 /**
  * ReleaseApprove approves the release of this Digest. A Range design needs a Rank, and one whose test runs did not

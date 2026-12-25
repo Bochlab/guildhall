@@ -24,7 +24,7 @@ export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and
 const STATUS: Record<string, [string, "ok" | "warn" | "dim"]> = {
   passed: ["Passed", "ok"], in_progress: ["In progress", "warn"], launched: ["Launched", "ok"], not_started: ["Not started", "dim"],
 }
-const UNIT_KIND: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", publisher: "Publisher activity" }
+const UNIT_KIND: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", flashcards: "Flashcards", publisher: "Publisher activity" }
 const FILTERS = [["current", "Current"], ["closed", "Closed"], ["", "All"]] as const
 
 const notOpenYet = (a: Assignment) => a.opensOn > isoDay(new Date())
@@ -216,7 +216,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
               <li key={i} className="flex items-center gap-2.5">
                 <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b><span className="block text-small text-muted">{UNIT_KIND[u.kind] ?? "Activity"} · no Range</span></span>
                 {/* As the learner's outline marks it: a unit that counts toward nothing is practice, or optional. */}
-                {!u.counted && <span className="bdg dim">{u.kind === "quiz" || u.kind === "knowledge_check" ? "Practice" : "Optional"}</span>}
+                {!u.counted && <span className="bdg dim">{["quiz", "knowledge_check", "flashcards"].includes(u.kind) ? "Practice" : "Optional"}</span>}
               </li>
             ))}
           </ul>
@@ -454,7 +454,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
         </div>
       </PageHeader>
       {stale}
-      {/* A Course with no Approved ordinary version stays required: staff see it before anyone asks. */}
+      {/* A Course with no live version stays required: staff see it before anyone asks. */}
       {(a.gaps?.length ?? 0) > 0 && (
         <ul className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-1.5 [overflow-wrap:anywhere]" aria-label="Courses unavailable through this Campaign">
           {a.gaps!.map((g) => <li key={g}><Note tone="warn">{g}</Note></li>)}
@@ -540,7 +540,7 @@ const Remove = ({ what, locked, onRemove }: { what: string; locked: boolean; onR
   <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" disabled={locked} onClick={onRemove}>Remove {what}</Button>
 )
 
-/** New Campaign: a title, a goal, at least two Approved ordinary Courses in order, one Class, and its days. With from, one
+/** New Campaign: a title, a goal, at least two live Courses or CTFs in order, one Class, and its days. With from, one
  * that starts as a copy of another. With a, a change to that one: its Class and the Courses it has stay as they are. */
 function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignment; onClose: (made?: number) => void }) {
   const qc = useQueryClient()
@@ -553,12 +553,12 @@ function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignmen
     mutationFn: (req: AssignmentRequest) => api<Created | undefined>(a ? `/api/assignments/${a.id}` : "/api/assignments", req),
     onSuccess: (made) => { qc.invalidateQueries(); onClose(made?.id) },
   })
-  // Ordinary Courses only: a Campaign never holds an Exam or a CTF.
-  const ordinary = new Map((courses.data ?? []).filter((c) => c.status === "approved" && c.style === "course").map((c) => [c.slug, c]))
-  const titleOf = (slug: string) => ordinary.get(slug)?.title ?? start?.steps?.find((s) => s.slug === slug)?.title ?? slug
+  // A Campaign never holds an Exam.
+  const fits = new Map((courses.data ?? []).filter((c) => c.status === "approved" && c.style !== "exam").map((c) => [c.slug, c]))
+  const titleOf = (slug: string) => fits.get(slug)?.title ?? start?.steps?.find((s) => s.slug === slug)?.title ?? slug
   const fixed = a?.steps?.length ?? 0
   // A copy starts without the Courses that have no live release any more.
-  const gone = from && courses.data ? (from.steps ?? []).flatMap((s) => s.slug ?? []).filter((slug) => !ordinary.has(slug)) : []
+  const gone = from && courses.data ? (from.steps ?? []).flatMap((s) => s.slug ?? []).filter((slug) => !fits.has(slug)) : []
   const chosen = picked.filter((slug) => !gone.includes(slug))
   const move = (i: number, by: number) => {
     const next = [...chosen]
@@ -610,7 +610,7 @@ function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignmen
                 <div className="flex gap-2">
                   <select id="cmp-add" aria-label="Course to add" value={adding} onChange={(e) => setAdding(e.target.value)} className="input mb-0 min-w-0 flex-1">
                     <option value="">{courses.isPending ? "Loading Courses..." : "Choose a Course to add"}</option>
-                    {[...ordinary.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}){c.public ? "" : " (Private)"}</option>)}
+                    {[...fits.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}{c.style === "ctf" ? ", CTF" : ""}){c.public ? "" : " (Private)"}</option>)}
                   </select>
                   <Button type="button" variant="normal" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
                 </div>

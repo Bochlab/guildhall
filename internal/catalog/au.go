@@ -32,7 +32,7 @@ import (
 type LearnerUnit = learnerUnit
 
 // generated are the kinds of unit Guildhall generates an AU for and plays itself; a publisher's AU is not one of them.
-var generated = []string{KindPage, KindKnowledgeCheck, KindQuiz, KindRange}
+var generated = []string{KindPage, KindKnowledgeCheck, KindQuiz, KindFlashcards, KindRange}
 
 // LoadEntry loads AU au of a generated package z as Guildhall ships it: its entry must be exactly the entry this build
 // writes, and its learner data must describe this AU. It returns the learner data and the Markdown and WebVTT files
@@ -103,6 +103,7 @@ type auDoc struct {
 	Responses map[string]string `json:"responses,omitempty"`
 	Draft     map[string]string `json:"draft,omitempty"`
 	Result    *auDocResult      `json:"result,omitempty"`
+	Cards     map[string]auCard `json:"cards,omitempty"` // the flashcards seen
 }
 
 type auDocResult struct {
@@ -116,7 +117,8 @@ type auState struct {
 	Learner LearnerUnit       `json:"learner"`
 	Files   map[string]string `json:"files,omitempty"` // archive path to SHA-256 of the files the unit names
 	Prefs   api.AUPreferences `json:"prefs"`
-	Score   *float64          `json:"score,omitempty"` // of the quiz submitted in this launch
+	Score   *float64          `json:"score,omitempty"`   // of the quiz submitted in this launch
+	Answers int               `json:"answers,omitempty"` // how many were recorded in this launch
 }
 
 // AUError is an action on a launch that Guildhall refuses or could not carry out, with the HTTP status to answer and a
@@ -488,9 +490,14 @@ func (r *auRun) checkResponses(ctx context.Context, responses map[string]string,
 	if len(responses) == 0 && all {
 		return &AUError{http.StatusBadRequest, "Answer every question."}
 	}
-	for qk, ck := range responses {
+	for qk, given := range responses {
 		i := slices.IndexFunc(u.Questions, func(q api.Question) bool { return q.Key == qk })
-		if i < 0 || !slices.ContainsFunc(u.Questions[i].Choices, func(c api.Choice) bool { return c.Key == ck }) {
+		switch {
+		case i >= 0 && u.Questions[i].Kind == questionFillIn && utf8.RuneCountInString(given) > maxLine:
+			return &AUError{http.StatusBadRequest, fmt.Sprintf("An answer may be at most %d characters.", maxLine)}
+		case i >= 0 && u.Questions[i].Kind == questionFillIn && plainAnswer(given) == "" && all:
+			return &AUError{http.StatusBadRequest, "Answer every question before you submit."}
+		case i < 0 || !takes(u.Questions[i], given):
 			return &AUError{http.StatusBadRequest, "An answer names a question or choice this activity does not have."}
 		}
 	}
@@ -509,6 +516,9 @@ func (c *Catalog) RespondAU(ctx context.Context, who func(context.Context) (View
 }
 
 func (r *auRun) answer(ctx context.Context, responses map[string]string) error {
+	if r.st.Learner.Kind == KindFlashcards {
+		return r.turn(ctx, responses)
+	}
 	if err := r.writable(ctx); err != nil {
 		return err
 	}
@@ -520,6 +530,14 @@ func (r *auRun) answer(ctx context.Context, responses map[string]string) error {
 		return err
 	}
 	if len(responses) > 0 {
+		for q, given := range responses {
+			if plainAnswer(given) == "" {
+				return &AUError{http.StatusBadRequest, "Write an answer to question " + q + " first."}
+			}
+		}
+		if err := r.answered(ctx, u, responses); err != nil {
+			return err
+		}
 		if err := r.change(ctx, func(d *auDoc) {
 			if d.Responses == nil {
 				d.Responses = map[string]string{}
@@ -560,7 +578,7 @@ func (r *auRun) submit(ctx context.Context, responses map[string]string) error {
 			w = *q.Weight
 		}
 		total += w
-		if responses[q.Key] == q.Answer {
+		if right(q, responses[q.Key]) {
 			correct += w
 		}
 	}
@@ -568,6 +586,9 @@ func (r *auRun) submit(ctx context.Context, responses map[string]string) error {
 	score := math.Round(float64(correct)*100/float64(total)) / 100
 	if !passed {
 		score = min(score, 0.99) // 299 of 300 are not every point, and a score at the mark cannot have failed (9.3.6)
+	}
+	if err := r.answered(ctx, u, responses); err != nil {
+		return err
 	}
 	if err := r.complete(ctx); err != nil {
 		return err
@@ -689,12 +710,13 @@ func (r *auRun) view(ctx context.Context) (api.AUView, error) {
 			TranscriptPath: course(m.Transcript)})
 	}
 	for _, q := range l.Questions {
-		aq := api.AUQuestion{Key: q.Key, Prompt: q.Prompt, Weight: q.Weight, Choices: []api.AUChoice{}}
+		aq := api.AUQuestion{Key: q.Key, Kind: q.Kind, Prompt: q.Prompt, Weight: q.Weight, Choices: []api.AUChoice{}}
 		for _, ch := range q.Choices {
 			aq.Choices = append(aq.Choices, api.AUChoice{Key: ch.Key, Text: ch.Text})
 		}
 		v.Questions = append(v.Questions, aq)
 	}
+	v.Sheet, v.Cards = l.Sheet, r.cards()
 	d, done := r.doc, r.progress()
 	v.Saved = api.AUSaved{Responses: map[string]string{}, Completed: done.Completed, Passed: done.Passed, Satisfied: done.Satisfied}
 	maps.Copy(v.Saved.Responses, d.Responses)
@@ -706,13 +728,15 @@ func (r *auRun) view(ctx context.Context) (api.AUView, error) {
 		}
 		v.Saved.Feedback = map[string]api.AUFeedback{}
 		for _, q := range u.Questions {
-			ck, ok := d.Responses[q.Key]
-			if !ok {
+			given, ok := d.Responses[q.Key]
+			if !ok || !takes(q, given) {
 				continue
 			}
-			if i := slices.IndexFunc(q.Choices, func(c api.Choice) bool { return c.Key == ck }); i >= 0 {
-				v.Saved.Feedback[q.Key] = api.AUFeedback{Choice: ck, Correct: ck == q.Answer, Feedback: q.Choices[i].Feedback}
+			says := q.Feedback
+			if i := slices.IndexFunc(q.Choices, func(c api.Choice) bool { return c.Key == given }); q.Kind == "" && i >= 0 {
+				says = q.Choices[i].Feedback
 			}
+			v.Saved.Feedback[q.Key] = api.AUFeedback{Response: given, Correct: right(q, given), Feedback: says}
 		}
 	}
 	if res := d.Result; res != nil {

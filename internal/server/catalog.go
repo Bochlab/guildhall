@@ -105,7 +105,7 @@ func (s *Server) catalogErr(w http.ResponseWriter, err error) bool {
 		reply(w, http.StatusConflict, api.Error{Error: err.Error(), Code: "historical_dependency"})
 	case errors.Is(err, catalog.ErrNoBlueprint), errors.Is(err, catalog.ErrNoDependency),
 		errors.Is(err, catalog.ErrNoCourseFolder), errors.Is(err, catalog.ErrNoCourse),
-		errors.Is(err, catalog.ErrNoCourseFile):
+		errors.Is(err, catalog.ErrNoCourseFile), errors.Is(err, catalog.ErrNoProject):
 		fail(w, http.StatusNotFound, err.Error())
 	case errors.As(err, &folder):
 		fail(w, http.StatusUnprocessableEntity, err.Error())

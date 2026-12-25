@@ -103,11 +103,13 @@ async function checkKeyboard(page: Page, where: string) {
     if (!f.focusRingShown) invisible.push(f.name)
   }
   await still.evaluate((e) => (e as HTMLElement).remove())
-  // Tab enters a group of radio buttons once, and the arrow keys move within it: one reached reaches its group.
+  // Tab enters a group of radio buttons once, and the arrow keys move within it: one reached reaches its group. So it is
+  // with the numbers of a file's lines (data-arrows).
   const missed = await page.evaluate((reached) => {
     const els = [...document.querySelectorAll<HTMLElement>("[data-kb]")]
     const groups = new Set(els.filter((e) => reached.includes(e.dataset.kb!) && e instanceof HTMLInputElement && e.type === "radio").map((e) => (e as HTMLInputElement).name))
-    return els.filter((e) => !reached.includes(e.dataset.kb!) && !(e instanceof HTMLInputElement && e.type === "radio" && groups.has(e.name))).map((e) => e.outerHTML.slice(0, 120))
+    const inside = new Set(els.filter((e) => reached.includes(e.dataset.kb!)).map((e) => e.closest("[data-arrows]")).filter(Boolean))
+    return els.filter((e) => !(e.tabIndex < 0 && inside.has(e.closest("[data-arrows]"))) && !reached.includes(e.dataset.kb!) && !(e instanceof HTMLInputElement && e.type === "radio" && groups.has(e.name))).map((e) => e.outerHTML.slice(0, 120))
   }, [...reached])
   expect.soft(controls, `${where}: controls to reach`).toBeGreaterThan(0)
   expect.soft({ missed, invisible: [...new Set(invisible)] }, where).toEqual({ missed: [], invisible: [] })

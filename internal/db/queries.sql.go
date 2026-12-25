@@ -275,6 +275,35 @@ func (q *Queries) AddClassInstructor(ctx context.Context, arg AddClassInstructor
 	return result.RowsAffected()
 }
 
+const addComment = `-- name: AddComment :exec
+INSERT INTO review_comments (release_id, unit, title, path, line, about, body, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type AddCommentParams struct {
+	ReleaseID int64
+	Unit      string
+	Title     string
+	Path      string
+	Line      int32
+	About     string
+	Body      string
+	Email     string
+}
+
+func (q *Queries) AddComment(ctx context.Context, arg AddCommentParams) error {
+	_, err := q.db.ExecContext(ctx, addComment,
+		arg.ReleaseID,
+		arg.Unit,
+		arg.Title,
+		arg.Path,
+		arg.Line,
+		arg.About,
+		arg.Body,
+		arg.Email,
+	)
+	return err
+}
+
 const addCourseDesign = `-- name: AddCourseDesign :exec
 INSERT INTO course_designs (course_id, slug, blueprint_id) VALUES ($1, $2, $3)
 `
@@ -822,6 +851,33 @@ func (q *Queries) AddRelease(ctx context.Context, arg AddReleaseParams) (Release
 	return i, err
 }
 
+const addReport = `-- name: AddReport :exec
+INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type AddReportParams struct {
+	PersonID int64
+	CourseID int64
+	Course   string
+	Unit     string
+	Title    string
+	Kind     string
+	Note     string
+}
+
+func (q *Queries) AddReport(ctx context.Context, arg AddReportParams) error {
+	_, err := q.db.ExecContext(ctx, addReport,
+		arg.PersonID,
+		arg.CourseID,
+		arg.Course,
+		arg.Unit,
+		arg.Title,
+		arg.Kind,
+		arg.Note,
+	)
+	return err
+}
+
 const addRevision = `-- name: AddRevision :one
 INSERT INTO revisions (project_id, number, person, email, note, commit_id, commit_emails, left_out, title, by_key, linked_by, linked_email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, project_id, number, person, email, note, commit_id, commit_emails, linked_by, linked_email, title, left_out, by_key, created_at
 `
@@ -1039,6 +1095,36 @@ type AdmitRangeParams struct {
 func (q *Queries) AdmitRange(ctx context.Context, arg AdmitRangeParams) error {
 	_, err := q.db.ExecContext(ctx, admitRange, arg.ID, arg.EndsAt)
 	return err
+}
+
+const answerComment = `-- name: AnswerComment :execrows
+UPDATE review_comments SET answered_by = CASE WHEN answer = $1 THEN answered_by WHEN CAST($1 AS text) = '' THEN '' ELSE $2 END, answer = $1,
+    done_by = CASE WHEN NOT CAST($3 AS boolean) THEN '' WHEN done_by = '' THEN $2 ELSE done_by END, changes = changes + 1
+WHERE review_comments.id = $4 AND review_comments.changes = $5 AND review_comments.release_id IN (SELECT r.id FROM releases r WHERE r.project_id = $6)
+`
+
+type AnswerCommentParams struct {
+	Answer    string
+	By        string
+	Done      bool
+	ID        int64
+	Changes   int32
+	ProjectID int64
+}
+
+func (q *Queries) AnswerComment(ctx context.Context, arg AnswerCommentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, answerComment,
+		arg.Answer,
+		arg.By,
+		arg.Done,
+		arg.ID,
+		arg.Changes,
+		arg.ProjectID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const anyLifetimeEnded = `-- name: AnyLifetimeEnded :one
@@ -1825,6 +1911,42 @@ func (q *Queries) ClearLMSToken(ctx context.Context, arg ClearLMSTokenParams) er
 	return err
 }
 
+const closeReport = `-- name: CloseReport :execrows
+UPDATE unit_reports SET closed_at = now(), closed_by = $3, reason = $4 WHERE id = $1 AND course = $2 AND closed_at IS NULL
+`
+
+type CloseReportParams struct {
+	ID       int64
+	Course   string
+	ClosedBy string
+	Reason   string
+}
+
+func (q *Queries) CloseReport(ctx context.Context, arg CloseReportParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, closeReport,
+		arg.ID,
+		arg.Course,
+		arg.ClosedBy,
+		arg.Reason,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const commentChanges = `-- name: CommentChanges :one
+SELECT CAST(coalesce(sum(c.changes), 0) AS bigint) FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1
+`
+
+// A number that grows with everything that happens to a project's comments.
+func (q *Queries) CommentChanges(ctx context.Context, projectID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, commentChanges, projectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const commitEmails = `-- name: CommitEmails :many
 SELECT DISTINCT commit_emails FROM revisions WHERE project_id = $1 AND number <= $2 AND number > $3 AND commit_emails <> ''
 `
@@ -2016,6 +2138,30 @@ UPDATE lrs_copy SET sent_at = now(), failures = 0, problem = ''
 
 func (q *Queries) CopyWorks(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, copyWorks)
+	return err
+}
+
+const countAnswer = `-- name: CountAnswer :exec
+INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now()
+`
+
+type CountAnswerParams struct {
+	RegistrationID int64
+	Unit           string
+	Question       string
+	Response       string
+	Correct        bool
+}
+
+func (q *Queries) CountAnswer(ctx context.Context, arg CountAnswerParams) error {
+	_, err := q.db.ExecContext(ctx, countAnswer,
+		arg.RegistrationID,
+		arg.Unit,
+		arg.Question,
+		arg.Response,
+		arg.Correct,
+	)
 	return err
 }
 
@@ -3552,6 +3698,22 @@ func (q *Queries) EraseFromAudit(ctx context.Context, arg EraseFromAuditParams) 
 	return err
 }
 
+const eraseFromComments = `-- name: EraseFromComments :exec
+UPDATE review_comments SET email = CASE WHEN email = $1 THEN $2 ELSE email END, answered_by = CASE WHEN answered_by = $1 THEN $2 ELSE answered_by END,
+    done_by = CASE WHEN done_by = $1 THEN $2 ELSE done_by END
+WHERE email = $1 OR answered_by = $1 OR done_by = $1
+`
+
+type EraseFromCommentsParams struct {
+	Email string
+	Gone  string
+}
+
+func (q *Queries) EraseFromComments(ctx context.Context, arg EraseFromCommentsParams) error {
+	_, err := q.db.ExecContext(ctx, eraseFromComments, arg.Email, arg.Gone)
+	return err
+}
+
 const eraseFromCourses = `-- name: EraseFromCourses :exec
 UPDATE courses SET submitted_by = $1 WHERE submitted_by = $2
 `
@@ -3608,6 +3770,20 @@ type EraseFromReleasesParams struct {
 
 func (q *Queries) EraseFromReleases(ctx context.Context, arg EraseFromReleasesParams) error {
 	_, err := q.db.ExecContext(ctx, eraseFromReleases, arg.Email, arg.Gone)
+	return err
+}
+
+const eraseFromReports = `-- name: EraseFromReports :exec
+UPDATE unit_reports SET closed_by = $1 WHERE closed_by = $2
+`
+
+type EraseFromReportsParams struct {
+	Gone  string
+	Email string
+}
+
+func (q *Queries) EraseFromReports(ctx context.Context, arg EraseFromReportsParams) error {
+	_, err := q.db.ExecContext(ctx, eraseFromReports, arg.Gone, arg.Email)
 	return err
 }
 
@@ -5434,6 +5610,44 @@ type GrowProjectParams struct {
 func (q *Queries) GrowProject(ctx context.Context, arg GrowProjectParams) error {
 	_, err := q.db.ExecContext(ctx, growProject, arg.More, arg.ID)
 	return err
+}
+
+const hintsOpened = `-- name: HintsOpened :many
+SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course_id = $2 ORDER BY unit, check_key
+`
+
+type HintsOpenedParams struct {
+	PersonID int64
+	CourseID int64
+}
+
+type HintsOpenedRow struct {
+	Unit     string
+	CheckKey string
+	Opened   int32
+}
+
+func (q *Queries) HintsOpened(ctx context.Context, arg HintsOpenedParams) ([]HintsOpenedRow, error) {
+	rows, err := q.db.QueryContext(ctx, hintsOpened, arg.PersonID, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HintsOpenedRow
+	for rows.Next() {
+		var i HintsOpenedRow
+		if err := rows.Scan(&i.Unit, &i.CheckKey, &i.Opened); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const holdAttempt = `-- name: HoldAttempt :exec
@@ -7541,6 +7755,57 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 	return items, nil
 }
 
+const listComments = `-- name: ListComments :many
+SELECT c.id, c.release_id, c.unit, c.title, c.path, c.line, c.about, c.body, c.email, c.created_at, c.answer, c.answered_by, c.done_by, c.changes, r.revision FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1
+    AND (c.done_by = '' OR c.id IN (SELECT x.id FROM review_comments x JOIN releases y ON y.id = x.release_id WHERE y.project_id = $1 ORDER BY x.id DESC LIMIT 200))
+ORDER BY r.id DESC, c.id
+`
+
+type ListCommentsRow struct {
+	ReviewComment ReviewComment
+	Revision      int32
+}
+
+// A project's review comments, the newest release's first: every open one, and the newest 200 of all.
+func (q *Queries) ListComments(ctx context.Context, projectID int64) ([]ListCommentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listComments, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCommentsRow
+	for rows.Next() {
+		var i ListCommentsRow
+		if err := rows.Scan(
+			&i.ReviewComment.ID,
+			&i.ReviewComment.ReleaseID,
+			&i.ReviewComment.Unit,
+			&i.ReviewComment.Title,
+			&i.ReviewComment.Path,
+			&i.ReviewComment.Line,
+			&i.ReviewComment.About,
+			&i.ReviewComment.Body,
+			&i.ReviewComment.Email,
+			&i.ReviewComment.CreatedAt,
+			&i.ReviewComment.Answer,
+			&i.ReviewComment.AnsweredBy,
+			&i.ReviewComment.DoneBy,
+			&i.ReviewComment.Changes,
+			&i.Revision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCourseBanners = `-- name: ListCourseBanners :many
 SELECT course_id FROM course_files WHERE path = 'banner.png'
 `
@@ -8507,6 +8772,7 @@ SELECT p.id, p.kind, p.slug, p.source_id, p.created_at, p.bytes, CAST(coalesce(r
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST((SELECT count(*) FROM unit_reports u WHERE p.kind = 'course' AND u.course = p.slug AND u.closed_at IS NULL) AS integer) AS reports,
     CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
 FROM projects p
 LEFT JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)
@@ -8532,6 +8798,7 @@ type ListProjectsRow struct {
 	ReleaseRevision int32
 	Submitter       string
 	Live            int32
+	Reports         int32
 	Title           string
 }
 
@@ -8562,6 +8829,7 @@ func (q *Queries) ListProjects(ctx context.Context, projectID int64) ([]ListProj
 			&i.ReleaseRevision,
 			&i.Submitter,
 			&i.Live,
+			&i.Reports,
 			&i.Title,
 		); err != nil {
 			return nil, err
@@ -9034,6 +9302,65 @@ func (q *Queries) ListReleases(ctx context.Context, projectID int64) ([]ListRele
 			&i.Release.PublishedAt,
 			&i.Release.Bytes,
 			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReports = `-- name: ListReports :many
+SELECT u.id, u.unit, u.title, u.kind, u.note, u.created_at, u.closed_at, u.closed_by, u.reason, c.version
+FROM unit_reports u JOIN courses c ON c.id = u.course_id WHERE u.course = $1 AND (u.closed_at IS NOT NULL) = CAST($2 AS boolean)
+ORDER BY u.closed_at DESC, u.id LIMIT CASE WHEN CAST($2 AS boolean) THEN 50 ELSE 1000 END
+`
+
+type ListReportsParams struct {
+	Course string
+	Closed bool
+}
+
+type ListReportsRow struct {
+	ID        int64
+	Unit      string
+	Title     string
+	Kind      string
+	Note      string
+	CreatedAt Time
+	ClosedAt  Time
+	ClosedBy  string
+	Reason    string
+	Version   int32
+}
+
+// The open reports on a Course, oldest first, or the 50 closed last. Who sent one is not among it.
+func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]ListReportsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReports, arg.Course, arg.Closed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReportsRow
+	for rows.Next() {
+		var i ListReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Unit,
+			&i.Title,
+			&i.Kind,
+			&i.Note,
+			&i.CreatedAt,
+			&i.ClosedAt,
+			&i.ClosedBy,
+			&i.Reason,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -10218,6 +10545,32 @@ func (q *Queries) OpenArchivedBoards(ctx context.Context, courseID int64) error 
 	return err
 }
 
+const openHint = `-- name: OpenHint :exec
+INSERT INTO hints_opened (person_id, course_id, unit, check_key, opened) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (person_id, course_id, unit, check_key) DO UPDATE SET opened = excluded.opened, opened_at = now()
+WHERE hints_opened.opened < excluded.opened
+`
+
+type OpenHintParams struct {
+	PersonID int64
+	CourseID int64
+	Unit     string
+	CheckKey string
+	Opened   int32
+}
+
+// Opens a Check's hints up to opened; one asked for twice opens once.
+func (q *Queries) OpenHint(ctx context.Context, arg OpenHintParams) error {
+	_, err := q.db.ExecContext(ctx, openHint,
+		arg.PersonID,
+		arg.CourseID,
+		arg.Unit,
+		arg.CheckKey,
+		arg.Opened,
+	)
+	return err
+}
+
 const openRelease = `-- name: OpenRelease :one
 SELECT id, project_id, revision, course_id, blueprint_id, number, digest, state, note, person, email, created_at, code_by, code_at, code_affects, rank, approver, approver_email, reason, problem, tries, try_at, published_at, bytes FROM releases WHERE project_id = $1 AND state IN ('testing', 'review', 'approved')
 `
@@ -10251,6 +10604,31 @@ func (q *Queries) OpenRelease(ctx context.Context, projectID int64) (Release, er
 		&i.PublishedAt,
 		&i.Bytes,
 	)
+	return i, err
+}
+
+const openReports = `-- name: OpenReports :one
+SELECT count(CASE WHEN person_id = $1 AND unit = $2 THEN 1 END) AS here, count(CASE WHEN person_id = $1 THEN 1 END) AS theirs, count(*) AS every
+FROM unit_reports WHERE course = $3 AND closed_at IS NULL
+`
+
+type OpenReportsParams struct {
+	PersonID int64
+	Unit     string
+	Course   string
+}
+
+type OpenReportsRow struct {
+	Here   int64
+	Theirs int64
+	Every  int64
+}
+
+// How many reports on a Course are open: a person's on one unit, all of theirs, and everyone's.
+func (q *Queries) OpenReports(ctx context.Context, arg OpenReportsParams) (OpenReportsRow, error) {
+	row := q.db.QueryRowContext(ctx, openReports, arg.PersonID, arg.Unit, arg.Course)
+	var i OpenReportsRow
+	err := row.Scan(&i.Here, &i.Theirs, &i.Every)
 	return i, err
 }
 
@@ -11848,6 +12226,31 @@ func (q *Queries) RevisionTree(ctx context.Context, revisionID int64) ([]Revisio
 	return items, nil
 }
 
+const sameReport = `-- name: SameReport :one
+SELECT EXISTS (SELECT 1 FROM unit_reports WHERE person_id = $1 AND course_id = $2 AND unit = $3 AND kind = $4 AND note = $5 AND closed_at IS NULL)
+`
+
+type SameReportParams struct {
+	PersonID int64
+	CourseID int64
+	Unit     string
+	Kind     string
+	Note     string
+}
+
+func (q *Queries) SameReport(ctx context.Context, arg SameReportParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, sameReport,
+		arg.PersonID,
+		arg.CourseID,
+		arg.Unit,
+		arg.Kind,
+		arg.Note,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const saveAUSession = `-- name: SaveAUSession :exec
 UPDATE au_sessions SET state = $1, score = $2 WHERE launch_id = $3
 `
@@ -13178,6 +13581,49 @@ func (q *Queries) UsedRangeNumbers(ctx context.Context) ([]sql.NullInt32, error)
 	return items, nil
 }
 
+const versionAnswers = `-- name: VersionAnswers :many
+SELECT g.person_id, a.unit, a.question, CAST(max(CASE WHEN a.correct THEN 1 ELSE 0 END) AS integer) AS got
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id
+WHERE g.course_id = $1 AND (g.sitting = 0 OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = g.sitting AND t.person_id = g.person_id AND t.result <> ''))
+GROUP BY g.person_id, a.unit, a.question
+`
+
+type VersionAnswersRow struct {
+	PersonID int64
+	Unit     string
+	Question string
+	Got      int32
+}
+
+// Who answered each question of Course version $1, and whether ever rightly. An Exam's count once it is signed off.
+func (q *Queries) VersionAnswers(ctx context.Context, courseID int64) ([]VersionAnswersRow, error) {
+	rows, err := q.db.QueryContext(ctx, versionAnswers, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VersionAnswersRow
+	for rows.Next() {
+		var i VersionAnswersRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Unit,
+			&i.Question,
+			&i.Got,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const versionQuizScores = `-- name: VersionQuizScores :many
 SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best
 FROM au_sessions s JOIN launches l ON l.id = s.launch_id JOIN registrations g ON g.id = l.registration_id
@@ -13201,6 +13647,48 @@ func (q *Queries) VersionQuizScores(ctx context.Context, courseID int64) ([]Vers
 	for rows.Next() {
 		var i VersionQuizScoresRow
 		if err := rows.Scan(&i.AuIndex, &i.Submissions, &i.Best); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const versionResults = `-- name: VersionResults :many
+SELECT a.person_id, a.unit, a.results FROM attempts a
+WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST($2 AS boolean)
+    OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''))
+`
+
+type VersionResultsParams struct {
+	CourseID int64
+	Exam     bool
+}
+
+type VersionResultsRow struct {
+	PersonID int64
+	Unit     string
+	Results  JSON
+}
+
+// The Check results of each graded Attempt on Course version $1. An Exam's count once it is signed off; exam is whether
+// the version is one, whose Attempts are all in a sitting.
+func (q *Queries) VersionResults(ctx context.Context, arg VersionResultsParams) ([]VersionResultsRow, error) {
+	rows, err := q.db.QueryContext(ctx, versionResults, arg.CourseID, arg.Exam)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VersionResultsRow
+	for rows.Next() {
+		var i VersionResultsRow
+		if err := rows.Scan(&i.PersonID, &i.Unit, &i.Results); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -13361,6 +13849,51 @@ func (q *Queries) WaitingReleases(ctx context.Context, now Time) ([]int64, error
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const wrongAnswers = `-- name: WrongAnswers :many
+SELECT a.unit, a.question, a.response, CAST(count(DISTINCT g.person_id) AS integer) AS people, CAST(sum(a.times) AS integer) AS times
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id JOIN courses c ON c.id = g.course_id
+WHERE c.slug = $1 AND NOT a.correct
+GROUP BY a.unit, a.question, a.response ORDER BY a.unit, a.question, people DESC, times DESC, a.response
+`
+
+type WrongAnswersRow struct {
+	Unit     string
+	Question string
+	Response string
+	People   int32
+	Times    int32
+}
+
+// What people answered wrongly in any release of the Course $1, by question, the answer most of them gave first.
+func (q *Queries) WrongAnswers(ctx context.Context, slug string) ([]WrongAnswersRow, error) {
+	rows, err := q.db.QueryContext(ctx, wrongAnswers, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WrongAnswersRow
+	for rows.Next() {
+		var i WrongAnswersRow
+		if err := rows.Scan(
+			&i.Unit,
+			&i.Question,
+			&i.Response,
+			&i.People,
+			&i.Times,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

@@ -385,9 +385,9 @@ func (c *Catalog) Submit(ctx context.Context, p db.Person, id int64, note string
 	return r, err
 }
 
-// Return sends release id back to its makers, or takes it back.
-func (c *Catalog) Return(ctx context.Context, id int64, reason string) (db.Release, error) {
-	reason, err := checkNote(reason)
+// Return sends release id back to its makers, or takes it back, with by's comments.
+func (c *Catalog) Return(ctx context.Context, by string, id int64, req api.ReleaseNote) (db.Release, error) {
+	reason, err := checkNote(req.Note)
 	if err != nil {
 		return db.Release{}, err
 	}
@@ -398,6 +398,9 @@ func (c *Catalog) Return(ctx context.Context, id int64, reason string) (db.Relea
 		}
 		if !slices.Contains([]string{stateTesting, stateReview, stateApproved}, r.State) {
 			return refused("release %d is %s", r.Number, r.State)
+		}
+		if err := comment(ctx, q, by, r, req.Comments); err != nil {
+			return err
 		}
 		return c.end(ctx, q, r, stateReturned, reason)
 	})
@@ -1084,6 +1087,9 @@ func (c *Catalog) Progress(ctx context.Context, p db.Person, id int64) (api.Proj
 		return out, err
 	} else if id == 0 || len(row) == 0 { // 0 lists them all
 		return out, ErrNoProject
+	}
+	if out.CommentChanges, err = q.CommentChanges(ctx, id); err != nil {
+		return out, err
 	}
 	if out.Project = toProject(row[0]); out.Project.ReleaseID == 0 {
 		return out, nil

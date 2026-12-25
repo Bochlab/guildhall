@@ -60,7 +60,7 @@ func checkCampaign(req api.AssignmentRequest) (title, goal string, a assignment,
 }
 
 // addCampaignCourses puts the Courses slugs at the end of Campaign id, which holds the Courses have: each a live
-// ordinary Course that is not in it.
+// Course or CTF that is not in it.
 func addCampaignCourses(ctx context.Context, q *db.Queries, id int64, have, slugs []string) error {
 	bad := func(format string, args ...any) error { return &AssignmentError{fmt.Sprintf(format, args...)} }
 	all := append(slices.Clone(have), slugs...)
@@ -79,11 +79,8 @@ func addCampaignCourses(ctx context.Context, q *db.Queries, id int64, have, slug
 		if err != nil {
 			return err
 		}
-		switch f.Style {
-		case "ctf":
-			return bad("the Course %q is a CTF; a Campaign holds ordinary Courses only", slug)
-		case "exam":
-			return bad("the Course %q is an Exam; a Campaign holds ordinary Courses only", slug)
+		if f.Style == "exam" {
+			return bad("the Course %q is an Exam; a Campaign holds Courses and CTFs only", slug)
 		}
 		if err := q.AddCampaignCourse(ctx, db.AddCampaignCourseParams{AssignmentID: id, Position: int32(i + 1), Slug: slug, CourseID: version}); err != nil {
 			return err
@@ -92,7 +89,7 @@ func addCampaignCourses(ctx context.Context, q *db.Queries, id int64, have, slug
 	return nil
 }
 
-// createCampaign makes a Campaign by email from req: a title, a goal, at least two distinct Approved ordinary Courses
+// createCampaign makes a Campaign by email from req: a title, a goal, at least two distinct live Courses or CTFs
 // in order, and exactly one Class.
 func (c *Catalog) createCampaign(ctx context.Context, email string, req api.AssignmentRequest) (int64, error) {
 	title, goal, a, err := checkCampaign(req)
@@ -255,7 +252,7 @@ func recordReceipts(ctx context.Context, q *db.Queries, person int64, today stri
 
 // keepReceipt keeps person's completion receipt of Campaign id, of the Courses slugs in order, when prog says they
 // completed it. The write checks again that the Campaign reaches them and that each
-// version is a release of its ordinary Course, so a move committed meanwhile writes nothing, and a
+// version is a release of its Course, so a move committed meanwhile writes nothing, and a
 // receipt kept already, by a concurrent result or an earlier stay in the Class, is never written twice.
 func keepReceipt(ctx context.Context, q *db.Queries, person, id int64, slugs []string, prog campaignProgress) error {
 	if !prog.complete {
@@ -269,7 +266,7 @@ func keepReceipt(ctx context.Context, q *db.Queries, person, id int64, slugs []s
 		for i, slug := range slugs {
 			if f, err := q.GetCourse(ctx, prog.versions[i]); errors.Is(err, sql.ErrNoRows) {
 				return nil
-			} else if err != nil || f.Slug != slug || !f.ApprovedAt.Valid || f.Style != "course" {
+			} else if err != nil || f.Slug != slug || !f.ApprovedAt.Valid || f.Style == "exam" {
 				return err
 			}
 		}
@@ -378,9 +375,19 @@ func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
 	return nil
 }
 
+// campaignsOf are the person's Campaigns that open the Course slug to them, with its place in each.
+func (a *access) campaignsOf(slug string) (out []api.CourseCampaign) {
+	for _, r := range a.campaigns[slug] {
+		steps := a.steps[r.ID]
+		i := slices.IndexFunc(steps, func(s campaignStep) bool { return s.slug == slug })
+		out = append(out, api.CourseCampaign{ID: r.ID, Title: r.Title, Position: i + 1, Courses: len(steps)})
+	}
+	return out
+}
+
 // stepEvidence is what a person's standing in one Course of a Campaign says to the Campaign.
 type stepEvidence struct {
-	ordinary bool  // an ordinary Course, Approved or started by them, which a Campaign may open: never an Exam or a CTF
+	ordinary bool  // a Course or a CTF, live or started by them, which a Campaign may open: never an Exam
 	retired  bool  // its Course is retired and they did not start it
 	clear    bool  // it reads passed
 	version  int64 // the release they are on
@@ -456,7 +463,7 @@ func progressOf(steps []stepEvidence, recorded []campaignOpening) campaignProgre
 		case s.retired:
 			p.waiting = fmt.Sprintf("Course %d was retired with no Approved version in its place, so this Campaign cannot open it or the Courses after it. Your work is kept; ask your Instructor.", n)
 		case !s.ordinary:
-			p.waiting = fmt.Sprintf("Course %d is no longer an ordinary Course, so this Campaign cannot open it or the Courses after it. Ask your Instructor.", n)
+			p.waiting = fmt.Sprintf("Course %d became an Exam, so this Campaign cannot open it or the Courses after it. Ask your Instructor.", n)
 		case changed || s.earlier:
 			p.waiting = fmt.Sprintf("Course %d has a new version. Continue there. Work on earlier versions is kept and unchanged Courses still count.", n)
 		}
@@ -487,7 +494,7 @@ func (p *projection) campaignView(person int64, steps []campaignStep, prog campa
 		st := api.CampaignStep{Position: s.position, Locked: !s.granted}
 		if t, ok := title(s.slug); ok {
 			m := p.measure(taker{person, s.slug}, 0)
-			st.Slug, st.Title, st.Status, st.Version = s.slug, t, m.Status, m.version.Version
+			st.Slug, st.Title, st.Style, st.Status, st.Version = s.slug, t, m.version.Style, m.Status, m.version.Version
 		}
 		out.Steps = append(out.Steps, st)
 	}
@@ -558,15 +565,15 @@ func (p *projection) staffCampaign(person int64, r db.Assignment, slugs []string
 	return out
 }
 
-// stepEvidence is what the person's standing in the Course slug says to a Campaign: nothing unless it is an
-// ordinary Course. It reads clear once the standing reads passed.
+// stepEvidence is what the person's standing in the Course slug says to a Campaign: nothing when it is an
+// Exam. It reads clear once the standing reads passed.
 func (p *projection) stepEvidence(person int64, slug string) stepEvidence {
 	k := taker{person, slug}
 	v, ok := p.release(k)
 	if ok && p.gone(k, v) {
 		return stepEvidence{retired: true}
 	}
-	if !ok || v.Style != "course" {
+	if !ok || v.Style == "exam" {
 		return stepEvidence{}
 	}
 	st := p.measure(k, 0).CourseStanding

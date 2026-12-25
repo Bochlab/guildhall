@@ -556,7 +556,7 @@ func (c *Catalog) WaitingProjects(ctx context.Context, by identity.Person, secon
 
 func toProject(r db.ListProjectsRow) api.Project {
 	return api.Project{ID: r.ID, Kind: r.Kind, Slug: r.Slug, Title: r.Title, SourceID: r.SourceID.Int64, Revision: r.Revision, SavedBy: r.SavedBy, SavedAt: r.SavedAt.Time, SavedByKey: r.SavedByKey,
-		ReleaseID: r.ReleaseID, State: r.State, Number: r.Number, ReleaseRevision: r.ReleaseRevision, Live: r.Live}
+		ReleaseID: r.ReleaseID, State: r.State, Number: r.Number, ReleaseRevision: r.ReleaseRevision, Live: r.Live, Reports: r.Reports}
 }
 
 // Revisions is a page of project id's revisions, newest first, older than below when that is not 0.
@@ -700,6 +700,15 @@ func (c *Catalog) Project(ctx context.Context, p db.Person, id int64) (api.Proje
 			}
 		}
 		out.Releases = append(out.Releases, x)
+	}
+	if out.Units, err = reviewUnits(ctx, q, rels); err != nil {
+		return out, err
+	}
+	if out.Comments, err = comments(ctx, q, id); err != nil {
+		return out, err
+	}
+	if out.CommentChanges, err = q.CommentChanges(ctx, id); err != nil {
+		return out, err
 	}
 	out.Warnings = []string{}
 	if last.LeftOut != "" {

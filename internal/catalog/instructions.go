@@ -85,7 +85,7 @@ A Range design folder holds:
 - ` + "`blueprint.yml`" + `: ` + "`id`" + ` (the folder name), ` + "`name`" + `, ` + "`version`" + `, ` + "`config`" + ` (the range config's file name), ` + "`description`" + `, and ` + "`tags`" + `. Write a description: it tells people what the Range is for. Raise ` + "`version`" + ` with each change.
 - The range config, usually ` + "`range-config.yml`" + `: a Ludus range config. Give every VM ` + "`vm_name`" + `, ` + "`hostname`" + `, ` + "`template`" + `, ` + "`vlan`" + ` (2 to 255), ` + "`ip_last_octet`" + ` (1 to 253), ` + "`ram_gb`" + ` (whole) and ` + "`cpus`" + `. Windows keeps 15 characters of a hostname, and ` + "`{{ range_id }}`" + ` takes 6 of them. Use only templates on this server (below) or in ` + "`templates/`" + `.
 - ` + "`banner.png`" + `, optional: the 384x128 pixel-art picture on its card. Make it with the guildhall-art skill (in the starter repository, ` + "`.agents/skills/`" + `); without one, Guildhall picks built-in art from the tags.
-- ` + "`requirements.yml`" + `, when it needs galaxy roles or collections: each with a pinned ` + "`version`" + `.
+- ` + "`requirements.yml`" + `, when it needs galaxy roles or collections: each with a pinned ` + "`version`" + `. A VM names a role of a collection in full, as ` + "`namespace.collection.role`" + `.
 - ` + "`guildhall.yml`" + `: the Workstation, the VM people work from in the browser:
 
   ` + "```yaml" + `
@@ -127,6 +127,7 @@ const courseRules = "## A Course\n\n" +
 	"- `courses/<id>/course.yml`: the Course file.\n" +
 	"- `courses/<id>/banner.png`, optional: the 384x128 pixel-art picture on its card, made as a Range design's is with the guildhall-art skill. Without one, the card shows its first Range Unit's Range design art.\n" +
 	"- Markdown pages, and the images they show with `![alt](path)`. Every page and image is a file in the Course folder, named by a path relative to the file that names it; no links, no `..` out of the folder, and no images from the web. Raw HTML in a page shows as text. Each file the Course uses is at most 4 MB, the whole folder at most 16 MB.\n\n" +
+	"- Diagrams written as text in a page, instructions, or a debrief: a fenced block of the language `diagram`, drawn as a still picture. Its first line is `alt:` and what the diagram shows. Then each line joins boxes, `Kali (10.2.99.1) -> Router -> Server: SSH`: `->` draws an arrow and `--` a plain line, each with spaces around it, what stands in parentheses goes under the name, and what follows `: ` stands on the line. A line with one name is a box alone. At most 30 boxes, 60 lines, and 40 characters a name. Boxes stand in rows from the first to what it leads to. Use it for networks, attack paths, and steps instead of an image of them.\n" +
 	"```yaml\n" +
 	"title: Linux first steps\n" +
 	"description: What the Course teaches.\n" +
@@ -143,13 +144,17 @@ const courseRules = "## A Course\n\n" +
 	"    summary: Explore the desktop and leave a file for the grader.  # optional: one line on what the learner does\n" +
 	"    minutes: 20                    # optional: about how long the work takes once the Range is up\n" +
 	"    pass_mark: 1                   # the share of points that passes; 1, all of them, when left out\n" +
+	"    debrief: |                     # optional: Markdown without images, read once the unit is passed\n" +
+	"      The server listened on a port above 1023, where no root is needed.\n" +
 	"    checks:\n" +
 	"      - key: port\n" +
 	"        kind: flag                 # the learner types an answer\n" +
 	"        description: The TCP port the hidden web server listens on.  # the learner sees this\n" +
 	"        points: 10\n" +
 	"        answer: \"8437\"             # as this Range design set it up\n" +
-	"        hint: Run ss -tln.         # shown after the Check fails\n" +
+	"        hints:                     # optional, at most 5: opened one at a time once a Submit did not pass the Check\n" +
+	"          - Which ports does the VM listen on?\n" +
+	"          - Run ss -tln.\n" +
 	"      - key: secret\n" +
 	"        kind: seeded_flag          # Guildhall writes a new secret per Range into path on vm\n" +
 	"        description: The secret in /root/flag.txt.\n" +
@@ -173,6 +178,7 @@ const courseRules = "## A Course\n\n" +
 	"        pattern: 'proctitle=.*cat /root/flag\\.txt'  # a regular expression\n" +
 	"```\n\n" +
 	"**A Check needs the Range.** An answer that people can know without it proves nothing. To teach `find`, do not ask for the path of a file every Debian has, which its package list gives away: hide a `seeded_flag` at a path such as `/srv/old/2019/notes.txt`, tell the learner only the file's name, and ask for the secret in it. On Linux every account of the VM can read that file, unless its folder keeps them out as `/root` does: where getting the right account is the point, have a role of the Range design make such a folder first. Or check with `state` what they did.\n\n" +
+	"**Hints and the debrief.** Write hints from the general to the exact: the first says what to look at, the last may name the command. They cost no points, and an Instructor sees how many a learner opened. The debrief is for after the pass, while the Range is still there: why it worked, what a defender would have seen, what to try next. Without one, a Course asks three questions to think about after each graded Submit. An Exam shows neither hints nor a debrief.\n\n" +
 	"**Say how to get in.** Beside the Range a learner sees its number, a map with each VM's address, the WireGuard config, and the login of the Workstation, which also opens in the browser. No other VM's login is ever shown, so the unit's page must give each one the learner needs, and how to use it, such as `ssh debian@<address of the server on the map>` with the password `debian`. A Range design without a Workstation shows no login at all. Tell them too when `sudo` asks for a password.\n\n" +
 	"Rules: every Range Unit and every Check has a key, unique in its Course and its unit, of letters, digits, '.', '_', and '-'. " +
 	"Every Check has a kind, a description, and points of at least 1. `expect: no_match` turns a Check around, so it passes when the answer or the command does not match (`expect: match` when left out). " +
@@ -193,14 +199,14 @@ const courseRules = "## A Course\n\n" +
 	activityRules +
 	"An Exam (`style: exam`) is a Course whose result an Instructor signs off. Each Range Unit may set `submits`, how many Submits it allows (1 when left out, at most 100); other styles refuse `submits`. " +
 	"An Exam is always Private and is taken through an Assignment with an open and close day: before the open day and after the close day a learner sees only its title and days. " +
-	"During it a learner sees only that each Submit was received and how many remain, never Check results or hints (write hints anyway: staff see them). Reset is allowed and uses no Submit. " +
+	"During it a learner sees only that each Submit was received and how many remain, never Check results, hints or the debrief. Reset is allowed and uses no Submit. " +
 	"Each Attempt is graded as usual, but nothing passes, earns XP, or is recorded as a statement on its own: the Exam is ready for review once every Range Unit has used its Submits, an Instructor ends it, or the close day passes, and an Instructor then signs it off.\n\n"
 
 // activityRules is the part of the instructions on a Course's units besides pages and Range Units.
 const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
-	"Every unit may name its kind: `page`, `knowledge_check`, `quiz`, or `range`. A unit with a kind needs a `key` (letters, digits, '.', '_', and '-', unique in the Course, never changed once people take it) and a `title`. " +
+	"Every unit may name its kind: `page`, `knowledge_check`, `quiz`, `flashcards`, or `range`. A unit with a kind needs a `key` (letters, digits, '.', '_', and '-', unique in the Course, never changed once people take it) and a `title`. " +
 	"A unit without a kind is a page (`page` and `title` only, which counts as nothing to do) or a Range Unit, as above. " +
-	"A Course needs at least one unit; a Range Unit only when it is an Exam or a CTF, which only Range Units assess. A page, knowledge check, or quiz never earns XP, Exam credit, or CTF points.\n\n" +
+	"A Course needs at least one unit; a Range Unit only when it is an Exam or a CTF, which only Range Units assess. A page, knowledge check, quiz, or set of flashcards never earns XP, Exam credit, or CTF points.\n\n" +
 	"```yaml\n" +
 	"  - kind: page\n" +
 	"    key: watch\n" +
@@ -211,6 +217,12 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"        alt: A terminal running ls -l   # one line on what it shows\n" +
 	"        captions: media/demo.vtt   # a WebVTT file; a video needs captions or a transcript\n" +
 	"        transcript: media/demo.md  # a Markdown file; audio needs one\n" +
+	"    sheet: true                    # optional: a page made to be printed; the player prints it with the Course's name and version\n" +
+	"  - kind: flashcards               # practice apart from questions: never scored\n" +
+	"    key: cards\n" +
+	"    title: Commands to know by heart\n" +
+	"    cards:                         # 1 to 200, plain text; front up to 500 characters, back up to 1000\n" +
+	"      - {key: ls, front: \"Which command lists files?\", back: ls}\n" +
 	"  - kind: knowledge_check          # practice: not scored, feedback on every choice\n" +
 	"    key: practice\n" +
 	"    title: Practice\n" +
@@ -231,11 +243,24 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"        weight: 3                  # a whole number from 1 to 100; 1 when left out\n" +
 	"        choices: [{key: none, text: Nothing}, {key: read, text: Read}]   # feedback optional in a quiz\n" +
 	"        answer: none\n" +
+	"      - key: q2\n" +
+	"        kind: fill_in              # the learner types a short answer\n" +
+	"        prompt: Which command changes the mode of a file?\n" +
+	"        answers: [chmod, /usr/bin/chmod]   # any of these is right\n" +
+	"      - key: q3\n" +
+	"        kind: ordering             # the learner puts the choices in order\n" +
+	"        prompt: Put the parts of a mode in the order that ls shows them.\n" +
+	"        choices: [{key: u, text: Owner}, {key: g, text: Group}, {key: o, text: Others}]   # in a right order\n" +
+	"        orders: [\"u, o, g\"]        # optional: other orders that are right too, by key\n" +
 	"```\n\n" +
-	"A question has from 2 to 12 choices and one answer; question keys are unique in their unit, choice keys in their question. " +
+	"A question is a single `choice` unless its `kind` says `fill_in` or `ordering`. A choice has from 2 to 12 choices and one answer; question keys are unique in their unit, choice keys in their question. " +
+	"A `fill_in` has 1 to 20 `answers` of at most 200 characters and accepts any of them. Capital letters do not count, nor spaces at the ends, and several spaces are one; everything else does, so list each spelling that is right, with and without a dot at the end if both are. Where capitals matter, as in a flag of a command, ask with a choice or a Check instead. " +
+	"An `ordering` has 2 to 12 choices, its steps, written in a right order, and accepts up to 20 other `orders`, each the keys of all its choices with commas between them. Learners get the steps sorted by the alphabet under other keys, so neither the file's order nor its keys tell anything: keep numbers and words such as \"first\" out of their text, and list every order that is right. " +
+	"In a knowledge check, a `fill_in` and an `ordering` need a `feedback` of their own, shown after each answer; a choice has it at each choice. " +
 	"A quiz passes when the share of weight answered right, rounded to two decimals, is at least its pass mark. " +
 	"`move_on` says what satisfies a unit: `Completed`, `Passed`, `CompletedAndPassed`, `CompletedOrPassed`, or `NotApplicable` (nothing to do). " +
-	"A page and a knowledge check take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +
+	"A learner turns each flashcard and says whether they knew it. One they missed comes back in the same round and again the next day, one they knew after 3, 7, 21, and then 60 days. A new release starts them afresh. " +
+	"A page, a knowledge check, and flashcards take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +
 	"A learner completes a page in the Course player, which records it; write `move_on: NotApplicable` for a page that is only there to read. " +
 	"Write course.yml out in full: it may not use YAML anchors, aliases, or merge keys (`&name`, `*name`, `<<`). " +
 	"A learner never sees a question's answer before answering it. " +

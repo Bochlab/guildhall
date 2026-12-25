@@ -645,6 +645,32 @@ UPDATE releases SET email = CASE WHEN email = @email THEN @gone ELSE email END, 
     approver_email = CASE WHEN approver_email = @email THEN @gone ELSE approver_email END
 WHERE email = @email OR code_by = @email OR approver_email = @email;
 
+-- name: EraseFromComments :exec
+UPDATE review_comments SET email = CASE WHEN email = @email THEN @gone ELSE email END, answered_by = CASE WHEN answered_by = @email THEN @gone ELSE answered_by END,
+    done_by = CASE WHEN done_by = @email THEN @gone ELSE done_by END
+WHERE email = @email OR answered_by = @email OR done_by = @email;
+
+-- name: AddComment :exec
+INSERT INTO review_comments (release_id, unit, title, path, line, about, body, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: ListComments :many
+-- A project's review comments, the newest release's first: every open one, and the newest 200 of all.
+SELECT sqlc.embed(c), r.revision FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = @project_id
+    AND (c.done_by = '' OR c.id IN (SELECT x.id FROM review_comments x JOIN releases y ON y.id = x.release_id WHERE y.project_id = @project_id ORDER BY x.id DESC LIMIT 200))
+ORDER BY r.id DESC, c.id;
+
+-- name: CommentChanges :one
+-- A number that grows with everything that happens to a project's comments.
+SELECT CAST(coalesce(sum(c.changes), 0) AS bigint) FROM review_comments c JOIN releases r ON r.id = c.release_id WHERE r.project_id = $1;
+
+-- name: AnswerComment :execrows
+UPDATE review_comments SET answered_by = CASE WHEN answer = @answer THEN answered_by WHEN CAST(@answer AS text) = '' THEN '' ELSE @by END, answer = @answer,
+    done_by = CASE WHEN NOT CAST(@done AS boolean) THEN '' WHEN done_by = '' THEN @by ELSE done_by END, changes = changes + 1
+WHERE review_comments.id = @id AND review_comments.changes = @changes AND review_comments.release_id IN (SELECT r.id FROM releases r WHERE r.project_id = @project_id);
+
+-- name: EraseFromReports :exec
+UPDATE unit_reports SET closed_by = @gone WHERE closed_by = @email;
+
 -- name: EraseFromTestRuns :exec
 UPDATE test_runs SET email = @gone WHERE email = @email;
 
@@ -960,6 +986,35 @@ SELECT sqlc.embed(attempts), CAST(unit_passes.attempt_id IS NOT NULL AS boolean)
 FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
     AND unit_passes.person_id = attempts.person_id AND unit_passes.course = attempts.course AND unit_passes.unit = attempts.unit -- its key
 WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
+
+-- name: HintsOpened :many
+SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course_id = $2 ORDER BY unit, check_key;
+
+-- name: OpenHint :exec
+-- Opens a Check's hints up to opened; one asked for twice opens once.
+INSERT INTO hints_opened (person_id, course_id, unit, check_key, opened) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (person_id, course_id, unit, check_key) DO UPDATE SET opened = excluded.opened, opened_at = now()
+WHERE hints_opened.opened < excluded.opened;
+
+-- name: OpenReports :one
+-- How many reports on a Course are open: a person's on one unit, all of theirs, and everyone's.
+SELECT count(CASE WHEN person_id = @person_id AND unit = @unit THEN 1 END) AS here, count(CASE WHEN person_id = @person_id THEN 1 END) AS theirs, count(*) AS every
+FROM unit_reports WHERE course = @course AND closed_at IS NULL;
+
+-- name: SameReport :one
+SELECT EXISTS (SELECT 1 FROM unit_reports WHERE person_id = $1 AND course_id = $2 AND unit = $3 AND kind = $4 AND note = $5 AND closed_at IS NULL);
+
+-- name: AddReport :exec
+INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: ListReports :many
+-- The open reports on a Course, oldest first, or the 50 closed last. Who sent one is not among it.
+SELECT u.id, u.unit, u.title, u.kind, u.note, u.created_at, u.closed_at, u.closed_by, u.reason, c.version
+FROM unit_reports u JOIN courses c ON c.id = u.course_id WHERE u.course = @course AND (u.closed_at IS NOT NULL) = CAST(@closed AS boolean)
+ORDER BY u.closed_at DESC, u.id LIMIT CASE WHEN CAST(@closed AS boolean) THEN 50 ELSE 1000 END;
+
+-- name: CloseReport :execrows
+UPDATE unit_reports SET closed_at = now(), closed_by = $3, reason = $4 WHERE id = $1 AND course = $2 AND closed_at IS NULL;
 
 -- name: ListUnitPasses :many
 SELECT unit_passes.course, unit_passes.unit, unit_passes.passed_at, attempts.xp
@@ -1535,6 +1590,31 @@ WHERE g.course_id = $1;
 SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer) AS best, CAST(max(total) AS integer) AS total FROM attempts
 WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
 
+-- name: CountAnswer :exec
+INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now();
+
+-- name: WrongAnswers :many
+-- What people answered wrongly in any release of the Course $1, by question, the answer most of them gave first.
+SELECT a.unit, a.question, a.response, CAST(count(DISTINCT g.person_id) AS integer) AS people, CAST(sum(a.times) AS integer) AS times
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id JOIN courses c ON c.id = g.course_id
+WHERE c.slug = $1 AND NOT a.correct
+GROUP BY a.unit, a.question, a.response ORDER BY a.unit, a.question, people DESC, times DESC, a.response;
+
+-- name: VersionAnswers :many
+-- Who answered each question of Course version $1, and whether ever rightly. An Exam's count once it is signed off.
+SELECT g.person_id, a.unit, a.question, CAST(max(CASE WHEN a.correct THEN 1 ELSE 0 END) AS integer) AS got
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id
+WHERE g.course_id = $1 AND (g.sitting = 0 OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = g.sitting AND t.person_id = g.person_id AND t.result <> ''))
+GROUP BY g.person_id, a.unit, a.question;
+
+-- name: VersionResults :many
+-- The Check results of each graded Attempt on Course version $1. An Exam's count once it is signed off; exam is whether
+-- the version is one, whose Attempts are all in a sitting.
+SELECT a.person_id, a.unit, a.results FROM attempts a
+WHERE a.course_id = sqlc.arg(course_id) AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST(sqlc.arg(exam) AS boolean)
+    OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''));
+
 -- name: VersionQuizScores :many
 -- Each generated quiz AU of Course version $1: the submissions, and the best scaled score of one.
 SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best
@@ -1818,6 +1898,7 @@ SELECT p.*, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST((SELECT count(*) FROM unit_reports u WHERE p.kind = 'course' AND u.course = p.slug AND u.closed_at IS NULL) AS integer) AS reports,
     CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
 FROM projects p
 LEFT JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)

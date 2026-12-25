@@ -611,7 +611,7 @@ func (f faces) of(kind, slug string, co db.Course) (title, style string, units [
 			au := unitOf(u.Title, u.Blueprint)
 			au.Key, au.XP = u.Key, XP[au.Rank]
 			units = append(units, au)
-		case "knowledge_check", "quiz":
+		case KindKnowledgeCheck, KindQuiz, KindFlashcards:
 			units = append(units, api.AssignmentUnit{Kind: u.Kind, Key: u.Key, Title: u.Title})
 		case KindPage: // a page whose rule counts is launched and completed in the Course player; one only to read is not
 			if u.MoveOn != "" && u.MoveOn != MoveOnNotApplicable {

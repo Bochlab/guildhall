@@ -97,7 +97,7 @@ func TestE2EServer(t *testing.T) {
 	})
 	// An Exam of two Range Units, so the flows see a sitting taken, received, and ended.
 	a.writeCourse("final-exam", map[string]string{
-		"course.yml": "title: Final exam\ndescription: Two flags, one Submit each.\nstyle: exam\nunits:\n  - key: first\n    title: First flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall, hint: It is the name of this app}\n  - key: second\n    title: Second flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall}\n",
+		"course.yml": "title: Final exam\ndescription: Two flags, one Submit each.\nstyle: exam\nunits:\n  - key: first\n    title: First flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall, hints: [It is the name of this app]}\n  - key: second\n    title: Second flag\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall}\n",
 		"flag.md":    "Find the flag.\n",
 	})
 	files := &vmFiles{t: t, advance: a.advance, ludus: a.ludus, vm: a.vm, flags: map[string]string{}}

@@ -640,7 +640,9 @@ func TestALaunchedLoginReachesOnlyItsRangeUnit(t *testing.T) {
 		"GET /api/setup": "", "GET /api/me": "", "POST /api/logout": "", "POST /api/launched/look": "", "POST /api/launched": "", "GET /api/launched": "", "POST /api/launched/leave": "",
 		"GET /api/learn/courses/{slug}": "/api/learn/courses/flags", "GET /api/courses/{id}/files/{path...}": fmt.Sprintf("/api/courses/%v/files/a.png", course["id"]),
 		"POST /api/learn/courses/{slug}/units/{key}/launch": "/api/learn/courses/flags/units/one/launch", "POST /api/learn/courses/{slug}/aus/{index}/launch": "/api/learn/courses/flags/aus/0/launch",
-		"GET /api/learn/launches/{id}": "", "POST /api/learn/launches/{id}/start": "", "POST /api/learn/launches/{id}/submit": "", "POST /api/learn/launches/{id}/close": "",
+		"POST /api/learn/courses/{slug}/units/{key}/hint":   "/api/learn/courses/flags/units/one/hint",
+		"POST /api/learn/courses/{slug}/units/{key}/report": "/api/learn/courses/flags/units/one/report",
+		"GET /api/learn/launches/{id}":                      "", "POST /api/learn/launches/{id}/start": "", "POST /api/learn/launches/{id}/submit": "", "POST /api/learn/launches/{id}/close": "",
 		"GET /api/events": "", "GET /api/ranges/{id}": "", "POST /api/ranges/{id}/destroy": "", "POST /api/ranges/{id}/extend": "", "GET /api/ranges/{id}/topology": "", "POST /api/ranges/{id}/power": "",
 		"POST /api/ranges/{id}/reset": "", "GET /api/ranges/{id}/rdp": "", "GET /api/ranges/{id}/wireguard": "", "POST /api/ranges/{id}/console": "", "GET /api/ranges/{id}/console/view": "",
 	}
@@ -1413,7 +1415,7 @@ func TestAnExportedPackageHoldsNoAnswersAndNamesItsRelease(t *testing.T) {
 	for _, c := range co {
 		for _, u := range c.Units {
 			for _, k := range u.Checks {
-				for _, s := range []string{k.Key, k.Description, k.Answer, k.Hint, k.VM, k.Path, k.Command, k.Output, k.Pattern} {
+				for _, s := range []string{k.Key, k.Description, k.Answer, strings.Join(k.Hints, " "), k.VM, k.Path, k.Command, k.Output, k.Pattern} {
 					if len(s) > 4 && strings.Contains(text, s) {
 						t.Errorf("the package holds %q", s)
 					}

@@ -90,7 +90,7 @@ units:
     instructions: one.md
     summary: Leave a file for the grader.
     checks:
-      - {key: fixed, kind: flag, description: A fixed flag, points: 5, answer: CANARY7f3a-flag, hint: CANARY7f3a-hint}
+      - {key: fixed, kind: flag, description: A fixed flag, points: 5, answer: CANARY7f3a-flag, hints: [CANARY7f3a-hint]}
       - {key: root, kind: seeded_flag, description: The root flag, points: 5, vm: "{{ range_id }}-desktop", path: /root/CANARY7f3a.txt}
       - {key: file, kind: state, description: A file, points: 5, vm: "{{ range_id }}-desktop", command: cat /tmp/CANARY7f3a, output: CANARY7f3a-out}
       - {key: read, kind: events, description: Read it, points: 5, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'CANARY7f3a-pattern'}

@@ -21,4 +21,4 @@ units:
         description: "The name of the built-in local administrator account."
         points: 10
         answer: "Administrator"
-        hint: "It is the obvious one; net user lists it."
+        hints: ["It is the obvious one; net user lists it."]

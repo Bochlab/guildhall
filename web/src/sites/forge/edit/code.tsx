@@ -1,12 +1,12 @@
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 const Highlight = memo(lazy(() => import("@/shared/Highlight").catch(() => ({
   default: ({ source }: { source: string }) => <>{source}</>,
 }))))
 
 /** A text file as it is, with line numbers. Tab leaves it, as it leaves any other field. line is where to start. */
-export function CodeArea({ id, label, value, set, line, show, yaml = /\.ya?ml$/i.test(label), className = "h-[62dvh]" }: {
-  id: string; label: string; value: string; yaml?: boolean; /** without it the text can only be read */ set?: (v: string) => void; /** goes there, and picks the line */ line?: number; /** brings the line into sight whenever spot is another one */ show?: { spot: string; line: number }; className?: string
+export function CodeArea({ id, label, value, set, line, show, marks, yaml = /\.ya?ml$/i.test(label), className = "h-[62dvh]" }: {
+  id: string; label: string; value: string; yaml?: boolean; /** without it the text can only be read */ set?: (v: string) => void; /** goes there, and picks the line */ line?: number; /** brings the line into sight whenever spot is another one */ show?: { spot: string; line: number }; /** lines with a comment */ marks?: number[]; className?: string
 }) {
   const area = useRef<HTMLTextAreaElement>(null), numbers = useRef<HTMLPreElement>(null)
   const layer = useRef<HTMLPreElement>(null)
@@ -42,7 +42,7 @@ export function CodeArea({ id, label, value, set, line, show, yaml = /\.ya?ml$/i
     <div>
       <div className="relative flex min-w-0">
         <pre ref={numbers} aria-hidden className={"w-11 flex-none overflow-hidden rounded-l-lg border border-r-0 border-border bg-control py-1.5 pr-2 text-right font-mono text-small leading-[1.5] text-muted " + className}>
-          {Array.from({ length: count }, (_, i) => i + 1).join("\n") + "\n\n\n"}
+          {marks?.length ? Array.from({ length: count }, (_, i) => (marks.includes(i + 1) ? <Fragment key={i}><b className="text-gold">{i + 1}</b>{"\n"}</Fragment> : i + 1 + "\n")) : Array.from({ length: count }, (_, i) => i + 1).join("\n") + "\n"}{"\n\n"}
         </pre>
         <div className="relative min-w-0 flex-1">
           {yaml && (

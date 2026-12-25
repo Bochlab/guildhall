@@ -93,7 +93,10 @@ func TestErasingLeavesNoName(t *testing.T) {
 	a.sql(`INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, automatic) VALUES ('theirs', 1, 'd', 'T', '', 'course', '[]', $1, false)`, email)
 	spare := a.count("SELECT max(id) FROM courses")
 	a.sql(`INSERT INTO releases (project_id, revision, course_id, number, digest, state, person, email, code_by, approver, approver_email) VALUES ($1, 1, $4, 1, 'd', 'replaced', $2, $3, $3, $2, $3)`, pr, id, email, spare)
+	a.sql(`INSERT INTO review_comments (release_id, unit, title, path, line, about, body, email, answer, answered_by, done_by) SELECT max(id), 'u', 'U', '', 0, '', 'b', $1, 'a', $1, $1 FROM releases`, email)
 	a.sql(`INSERT INTO test_runs (release_id, unit, range_id, person, email) SELECT max(id), 'u', 0, $1, $2 FROM releases`, id, email)
+	a.sql(`INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note, closed_at, closed_by, reason) VALUES ($1, $2, 'capture', 'x', 'X', 'wrong', 'n', now(), $3, 'fixed')`, annID, capture, email)
+	a.sql(`INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, 'capture', 'x', 'X', 'wrong', 'I am sam@example.com')`, id, capture)
 	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) VALUES ('forge.save', $1, 'project:1', 'ok', 'c')`, email+" (API key)")
 	a.sql(`INSERT INTO sources (url, ref, private, commit_author, linked_by, created_by) VALUES ('https://git.example/y.git', 'main', false, 'Bo <bosam@example.com>', $1, 'ann@example.com')`, annID)
 	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) SELECT 'person.show_ludus_key', 'ann@example.com', 'ludus_user:' || ludus_user_id, 'ok', 'd' FROM people WHERE id = $1`, id)
@@ -135,6 +138,10 @@ func TestErasingLeavesNoName(t *testing.T) {
 	}
 	if n := a.count("SELECT count(*) FROM record_exports"); n != 0 {
 		t.Errorf("%d exports are kept", n)
+	}
+
+	if got := a.dbRows("SELECT person_id, closed_by FROM unit_reports"); len(got) != 1 || !strings.Contains(got[0], "erased person") {
+		t.Errorf("the reports left: %v", got)
 	}
 
 	// Who is left reads right.

@@ -427,6 +427,9 @@
   :is(.md, .yaml-layer) :is(.hljs-string, .hljs-regexp) { color: var(--green); }
   :is(.md, .yaml-layer) :is(.hljs-number, .hljs-variable) { color: var(--gold); }
   :is(.md, .yaml-layer) .hljs-comment { color: var(--muted); }
+  .md .diagram { border: 1px solid var(--line); border-radius: 6px; background: var(--control); }
+  .md .diagram > :is(figcaption, details) { padding: 0.5rem 0.875rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+  .md .diagram ul { margin-top: 0.5rem; }
   .md blockquote { padding-left: 0.875rem; border-left: 3px solid var(--border); color: var(--muted); }
   .md .callout { --tone: var(--blue); padding: 0.75rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--tone); border-radius: 6px; background: var(--control); color: var(--ink); }
   .md .tip { --tone: var(--green); }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,7 +28,8 @@ const (
 	VerbPassed      = adl + "passed"
 	VerbFailed      = adl + "failed"
 	VerbTerminated  = adl + "terminated"
-	VerbScored      = adl + "scored" // Guildhall's own: a grade that no open session takes
+	VerbAnswered    = adl + "answered" // of a question of an activity Guildhall plays
+	VerbScored      = adl + "scored"   // Guildhall's own: a grade that no open session takes
 	VerbAbandoned   = w3id + "abandoned"
 	VerbWaived      = w3id + "waived"
 	VerbSatisfied   = w3id + "satisfied"
@@ -267,6 +269,40 @@ func (r *Registration) Report(ctx context.Context, s *Session, verb string, resu
 	st := Launched{Actor: r.Actor, Registration: r.Code, Activity: r.Course.AUs[s.AU].ID, Template: r.Template(s), Mastery: r.Course.AUs[s.AU].Mastery, At: s.Launched}.Say(verb, result, now())
 	st["context"].(map[string]any)["extensions"].(map[string]any)[By] = "au"
 	return r.record(ctx, s, []map[string]any{st}, nil, true)
+}
+
+// Interaction is one answer to a question of an AU Guildhall plays: Key names the question in its AU, Type is xAPI's
+// interaction type, Parts what it takes by its Component list (choices for a choice or a sequence), as ID and text.
+type Interaction struct {
+	Key, Prompt, Type, Response string
+	Parts                       [][2]string
+	Right                       bool
+}
+
+// Answered records answers to questions of session s's AU, each as an xAPI interaction (2.4.4.1) in a cmi5 allowed
+// statement (7.1.3): it has the session and not the cmi5 category, so it satisfies nothing. The right answers are not in
+// it, as a learner may read their own record.
+func (r *Registration) Answered(ctx context.Context, s *Session, answers []Interaction) error {
+	var sts []map[string]any
+	for _, a := range answers {
+		def := map[string]any{"type": "http://adlnet.gov/expapi/activities/cmi.interaction", "interactionType": a.Type, "description": map[string]any{"en-US": a.Prompt}}
+		if len(a.Parts) > 0 {
+			var parts []any
+			for _, p := range a.Parts {
+				parts = append(parts, map[string]any{"id": p[0], "description": map[string]any{"en-US": p[1]}})
+			}
+			def["choices"] = parts
+		}
+		c := r.Template(s)
+		c["registration"] = r.Code
+		c["extensions"].(map[string]any)[By] = "au"
+		c["contextActivities"].(map[string]any)["parent"] = []any{map[string]any{"id": r.Course.AUs[s.AU].ID}}
+		sts = append(sts, map[string]any{"id": UUID(), "version": "1.0.3", "timestamp": stamp(now()), "actor": r.Actor, "context": c,
+			"verb":   map[string]any{"id": VerbAnswered, "display": map[string]any{"en-US": verbName(VerbAnswered)}},
+			"object": map[string]any{"objectType": "Activity", "id": r.Course.AUs[s.AU].ID + "/questions/" + url.PathEscape(a.Key), "definition": def},
+			"result": map[string]any{"response": a.Response, "success": a.Right}})
+	}
+	return r.record(ctx, s, sts, nil, true)
 }
 
 // Launched is what an AU knows of its launch, by Guildhall or by another LMS.

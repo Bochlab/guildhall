@@ -267,7 +267,7 @@ units:
     instructions: flag.md
     summary: Find a file on the Kali VM.
     checks:
-      - {key: fixed, kind: flag, description: The flag, points: 5, answer: CANARY7f3a-flag, hint: CANARY7f3a-hint}
+      - {key: fixed, kind: flag, description: The flag, points: 5, answer: CANARY7f3a-flag, hints: [CANARY7f3a-hint]}
       - {key: file, kind: state, description: A file, points: 5, vm: "{{ range_id }}-desktop", command: cat /tmp/CANARY7f3a, output: CANARY7f3a-out}
 `,
 		"flag.md":     "# Find it\n\n![map](img/map.png)\n",

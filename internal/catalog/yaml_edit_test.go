@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -74,8 +75,17 @@ func TestAFormShowsWhatTheServerReads(t *testing.T) {
 		}
 		reads := map[string]any{}
 		fields(reflect.ValueOf(v).Elem(), "", reads)
+		gaps := map[string]bool{} // the lists of texts with an empty one, which yaml.v3 leaves out as well
+		for at, shown := range m.Fields {
+			if m := textList.FindString(at); m != "" && shown == nil {
+				gaps[m] = true
+			}
+		}
 		for at, shown := range m.Fields {
 			seen++
+			if gaps[textList.FindString(at)] {
+				continue
+			}
 			if got := reads[at]; shown != "?" && got != shown && !(empty(got) && empty(shown)) {
 				t.Errorf("%s: the server reads %v and the form %v in\n%s", at, got, shown, m.YAML)
 			}
@@ -85,6 +95,9 @@ func TestAFormShowsWhatTheServerReads(t *testing.T) {
 		t.Fatalf("only %d fields", seen)
 	}
 }
+
+// textList is the list of texts a field is in.
+var textList = regexp.MustCompile(`^.*/(hints|answers|orders)/`)
 
 // empty is what a field reads as when nothing is written there.
 func empty(v any) bool { return v == nil || reflect.ValueOf(v).IsZero() }

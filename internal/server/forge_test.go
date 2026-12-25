@@ -766,7 +766,7 @@ func TestAnAPIKeyOpensOnlyTheRoutesForDrafts(t *testing.T) {
 		}
 		// Written out here again on purpose: work on drafts, their Check and test runs, and
 		// the agents' way to the same routes.
-		draft := regexp.MustCompile(`^(GET /mcp|GET /api/me|GET /api/forge(/(instructions|projects/.*|releases/.*))?|POST /api/forge/(projects|archives|projects/1/(save|restore|release)|releases/1/test|tests/1/solved|ranges/1/destroy))$`).MatchString(method + " " + path)
+		draft := regexp.MustCompile(`^(GET /mcp|GET /api/me|GET /api/forge(/(instructions|projects/1(/(progress|revisions|files/.*|compare))?|releases/.*))?|POST /api/forge/(projects|archives|projects/1/(save|restore|release)|releases/1/test|tests/1/solved|ranges/1/destroy))$`).MatchString(method + " " + path)
 		status := with(method, path)
 		// Its Range 1 is no test's, which is a 404 like one that is not there.
 		if draft && (status == 403 || status == 401) || !draft && status != 403 {

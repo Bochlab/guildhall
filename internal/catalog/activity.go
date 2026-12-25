@@ -23,6 +23,7 @@ const (
 	KindPage           = "page"
 	KindKnowledgeCheck = "knowledge_check"
 	KindQuiz           = "quiz"
+	KindFlashcards     = "flashcards"
 	KindRange          = "range"
 )
 
@@ -48,11 +49,12 @@ const (
 // form: a page with nothing but its file and title, or a Range Unit.
 var unitFields = map[string][]string{
 	"short page":       {"page", "title"},
-	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "checks"},
-	KindPage:           {"kind", "key", "title", "page", "move_on", "media"},
+	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
+	KindPage:           {"kind", "key", "title", "page", "move_on", "media", "sheet"},
 	KindKnowledgeCheck: {"kind", "key", "title", "move_on", "questions"},
 	KindQuiz:           {"kind", "key", "title", "move_on", "pass_mark", "questions"},
-	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "checks"},
+	KindFlashcards:     {"kind", "key", "title", "move_on", "cards"},
+	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
 }
 
 // The moveOn rules each kind may set, the first its default. A short page is there to read and counts toward
@@ -62,6 +64,7 @@ var moveOns = map[string][]string{
 	KindPage:           {MoveOnCompleted, MoveOnNotApplicable},
 	KindKnowledgeCheck: {MoveOnCompleted, MoveOnNotApplicable},
 	KindQuiz:           {MoveOnCompletedAndPassed, MoveOnCompleted, MoveOnPassed, MoveOnCompletedOrPassed, MoveOnNotApplicable},
+	KindFlashcards:     {MoveOnCompleted, MoveOnNotApplicable},
 	KindRange:          {MoveOnPassed},
 }
 
@@ -265,7 +268,7 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 	}
 	allowed, ok := unitFields[kind]
 	if !ok {
-		return on("kind", "kind %q is not page, knowledge_check, quiz, or range", u.Kind)
+		return on("kind", "kind %q is not page, knowledge_check, quiz, flashcards, or range", u.Kind)
 	}
 	for _, f := range slices.Sorted(maps.Keys(written)) {
 		if slices.Contains(allowed, f) {
@@ -278,7 +281,7 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 			}
 			return on(f, "a page has only page and title")
 		case "short range":
-			return on(f, "a unit without a kind is a Range Unit, which does not take %s; write the kind it is (page, knowledge_check, or quiz)", f)
+			return on(f, "a unit without a kind is a Range Unit, which does not take %s; write the kind it is (page, knowledge_check, quiz, or flashcards)", f)
 		}
 		return on(f, "a %s does not take %s", strings.ReplaceAll(kind, "_", " "), f)
 	}
@@ -326,6 +329,8 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 			return within("page", err)
 		}
 		return checkMedia(u, files, markdown, take)
+	case KindFlashcards:
+		return checkCards(u)
 	case KindQuiz:
 		if !hundredths(u.PassMark) || !passMarkText.MatchString(written["pass_mark"].Value) {
 			return on("pass_mark", "quiz %q: pass_mark %v is not a share of the questions' weight from 0.01 to 1 in hundredths, such as 0.8", u.Key, u.PassMark)
@@ -427,14 +432,29 @@ func checkQuestions(u *api.CourseUnit) error {
 			return on(field+"weight", "%s: a knowledge check is not scored, so it takes no weight", where)
 		case q.Weight != nil && (*q.Weight < 1 || *q.Weight > maxWeight):
 			return on(field+"weight", "%s: weight %d is not a whole number from 1 to %d; leave it out for 1", where, *q.Weight, maxWeight)
-		case len(q.Choices) < 2 || len(q.Choices) > maxChoices:
-			return on(field+"choices", "%s needs from 2 to %d choices", where, maxChoices)
+		}
+		if q.Kind == questionChoice {
+			q.Kind = "" // as one written without a kind
+		}
+		if err := questionFields(*q, where, field); err != nil {
+			return err
 		}
 		seen[q.Key] = true
 		q.Prompt = strings.TrimSpace(q.Prompt)
 		if quiz && q.Weight == nil {
 			one := 1
 			q.Weight = &one
+		}
+		if q.Feedback = strings.TrimSpace(q.Feedback); q.Kind != "" && !quiz && q.Feedback == "" {
+			return on(field+"feedback", "%s needs feedback, shown once it is answered", where)
+		} else if utf8.RuneCountInString(q.Feedback) > maxText {
+			return on(field+"feedback", "%s: feedback is longer than %d characters", where, maxText)
+		}
+		if q.Kind == questionFillIn {
+			if err := checkAnswers(q, where, field); err != nil {
+				return err
+			}
+			continue
 		}
 		choices := map[string]bool{}
 		for j := range q.Choices {
@@ -447,13 +467,21 @@ func checkQuestions(u *api.CourseUnit) error {
 				return on(field+"key", "%s: the choice key %q is used twice", at, c.Key)
 			case !oneLine(strings.TrimSpace(c.Text)):
 				return on(field+"text", "%s needs text of one line, at most %d characters", at, maxLine)
-			case !quiz && strings.TrimSpace(c.Feedback) == "":
+			case q.Kind == questionOrdering && c.Feedback != "":
+				return on(field+"feedback", "%s: a step has no feedback of its own; write the question's", at)
+			case !quiz && q.Kind == "" && strings.TrimSpace(c.Feedback) == "":
 				return on(field+"feedback", "%s needs feedback, shown once it is picked", at)
 			case utf8.RuneCountInString(c.Feedback) > maxText:
 				return on(field+"feedback", "%s: feedback is longer than %d characters", at, maxText)
 			}
 			choices[c.Key] = true
 			c.Text, c.Feedback = strings.TrimSpace(c.Text), strings.TrimSpace(c.Feedback)
+		}
+		if q.Kind == questionOrdering {
+			if err := checkOrders(q, where, field); err != nil {
+				return err
+			}
+			continue
 		}
 		if q.Answer == "" {
 			return on(field+"answer", "%s: no answer is marked as the right one", where)

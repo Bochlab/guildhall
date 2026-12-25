@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { Plus, Trash2 } from "lucide-react"
-import { Fragment, startTransition, useContext, useState } from "react"
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
+import { Fragment, lazy, startTransition, Suspense, useContext, useDeferredValue, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Forge, ProjectDetail } from "@/api/types"
-import { Button, Label, Note } from "@/components/ui"
+import type { Blueprint, Forge, ProjectDetail, WrongAnswer } from "@/api/types"
+import { Button, Input, Label, Note } from "@/components/ui"
 import { KIND_WORD, plural } from "@/lib/course"
 import { fileUrl, projectPath } from "@/lib/forge"
 import { FormField } from "@/shared/Form"
@@ -55,6 +55,7 @@ const KINDS: [string, string][] = [
   ["page", "Page: something to read"],
   ["knowledge_check", "Knowledge check: questions with feedback, not scored"],
   ["quiz", "Quiz: questions with a score to pass"],
+  ["flashcards", "Flashcards: practice that comes again on later days"],
   ["range", "Range Unit: work on a Range that Guildhall grades"],
 ]
 
@@ -67,7 +68,7 @@ export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose
     const root = rootOf(w.d), n = rows(y.get(["units"])).length
     const key = keyFrom(title, takenIn(w, "", keysOf(y.get(["units"]))), "unit")
     const file = keyFrom(key, [...w.d.files.map((f) => f.path), ...Object.keys(w.drafts)].map((p) => p.slice(root.length).replace(/\.md$/, ""))) + ".md"
-    const unit = { page: { page: file }, knowledge_check: { questions: [question()] }, quiz: { pass_mark: 0.8, questions: [question()] }, range: { blueprint: "", instructions: file, checks: [] } }[kind]
+    const unit = { page: { page: file }, knowledge_check: { questions: [question()] }, quiz: { pass_mark: 0.8, questions: [question()] }, flashcards: { cards: [{ key: "c1", front: "", back: "" }] }, range: { blueprint: "", instructions: file, checks: [] } }[kind]
     const done = y.run((s) => {
       const out = addItem(s, ["units"], { kind, key, title: title.trim(), ...unit })
       return after + 1 < n ? moveItem(out, ["units"], n, after + 1) : out
@@ -87,6 +88,7 @@ export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose
 
 const RULES: Record<string, [string, string][]> = {
   page: [["Completed", "They mark it as read"], ["NotApplicable", "Nothing: it is there to read"]],
+  flashcards: [["Completed", "They see every card once"], ["NotApplicable", "Nothing: it is practice"]],
   knowledge_check: [["Completed", "They answer every question"], ["NotApplicable", "Nothing: it is practice"]],
   quiz: [["CompletedAndPassed", "They submit it and pass"], ["Passed", "They pass"], ["Completed", "They submit it"], ["CompletedOrPassed", "They submit it, or pass"], ["NotApplicable", "Nothing: it is practice"]],
 }
@@ -102,7 +104,7 @@ function settingsLine(kind: string, u: unknown) {
   ].filter(Boolean).join(", ")
 }
 // What is under a unit's settings: a problem in one of them opens them.
-const SETTINGS = ["title", "key", "summary", "minutes", "pass_mark", "submits", "move_on"]
+const SETTINGS = ["title", "key", "summary", "minutes", "pass_mark", "submits", "move_on", "sheet"]
 
 export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const { w, go } = useContext(Editing)
@@ -120,7 +122,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const beside = !w.linked && !written && !!file
   return (
     <div className="@container min-w-0">
-      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(5,auto)_1fr]" : "")}>
+      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(6,auto)_1fr]" : "")}>
         {problem && <Note tone="bad"><p className="[overflow-wrap:anywhere]">{problem.message}</p>{problem.field?.split("/")[2] && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: problem.field })}>Go to it</Button>}</Note>}
         {written ? <Note tone="info">This unit is written by hand, with YAML that no form shows. <button type="button" className="font-semibold underline" onClick={() => go({ file: y.file })}>Change it in the file</button>.</Note>
           : kind === "page" ? <>
@@ -131,7 +133,8 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
             {file ? <MarkdownEditor key={file} w={w} path={root + file} title={title} heading="Instructions, as the learner reads them" label="Instructions" />
               : <Panel id="text-title" title="Instructions"><Button variant="normal" size="sm" onClick={() => { const f = (str(u, "key") || "unit") + ".md"; if (y.set([...at, "instructions"], f) && !w.d.files.some((x) => x.path === root + f)) w.set(root + f, "") }}>Write instructions</Button></Panel>}
             <Checks y={y} at={at} />
-          </> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
+            <Debrief y={y} at={[...at, "debrief"]} />
+          </> : kind === "flashcards" ? <Cards y={y} at={[...at, "cards"]} /> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
         <section className="panel" aria-labelledby="item-title">
           <details open={open}>
             <summary><h2 id="item-title" className="section-title inline">{(KIND_WORD[kind] ?? "Unit") + " settings"}</h2>{!written && <span className="ml-2 text-small text-muted">{settingsLine(kind, u)}</span>}</summary>
@@ -139,6 +142,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
               <TextField y={y} at={[...at, "title"]} label="Title" max={200} />
               {kind === "range" && <RangeSettings y={y} at={at} />}
               {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}
+              {!old && kind === "page" && <CheckField y={y} at={[...at, "sheet"]} label="A sheet to print" hint="Learners get a button that prints it with the Course's name and version." />}
               {!old && RULES[kind] && <SelectField y={y} at={[...at, "move_on"]} label="It is done when" options={RULES[kind].slice(1)} none={RULES[kind][0][1]} />}
               {!old && <KeyField y={y} at={[...at, "key"]} />}
             </div>}
@@ -157,7 +161,7 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
   const all = rows(y.get(at)), ids = useIds(keysOf(all))
   return (
     <Panel id="questions-title" title="Questions">
-      <p className="mb-3 text-small text-muted">{quiz ? "Each has one right answer: mark it. Learners see their score, never which answer was right." : "Each has one right answer: mark it. Learners read the feedback of the answer they pick, and nothing is scored."}</p>
+      <p className="mb-3 text-small text-muted">{quiz ? "Learners see their score, never which answer was right." : "Learners read the feedback after each answer, and nothing is scored."}</p>
       <ol className="grid gap-4" aria-label="Questions">
         {all.map((q, i) => (
           <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
@@ -172,17 +176,167 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
   )
 }
 
+/** The cards of a flashcard unit. */
+function Cards({ y, at }: { y: Yaml; at: Path }) {
+  const { w, focus } = useContext(Editing)
+  const all = rows(y.get(at)), ids = useIds(keysOf(all))
+  return (
+    <Panel id="cards-title" title="Flashcards">
+      <p className="mb-3 text-small text-muted">Learners turn each card and say whether they knew it. One they missed comes again the next day. Nothing is scored.</p>
+      <ol className="grid gap-4" aria-label="Cards">
+        {all.map((c, i) => (
+          <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
+          <li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>
+            {c === BY_HAND ? <p className="text-small">Card {i + 1} is written by hand: change it in the file.</p> : (
+              <fieldset className="min-w-0">
+                <legend className="sr-only">Card {i + 1}</legend>
+                <div className="flex items-center justify-between"><b>Card {i + 1}</b>{!w.linked && <Small y={y} list={at} i={i} n={all.length} name={"card " + (i + 1)} />}</div>
+                <div className="grid gap-x-3 sm:grid-cols-2">
+                  <TextField y={y} at={[...at, i, "front"]} label="Front" rows={2} max={500} />
+                  <TextField y={y} at={[...at, i, "back"]} label="Back" rows={2} max={1000} />
+                </div>
+              </fieldset>
+            )}
+          </li></Fragment>
+        ))}
+        <Undo y={y} list={at} i={all.length} as="li" />
+      </ol>
+      {!w.linked && all.length < 200 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("c", all.length + 1, keysOf(all)), front: "", back: "" }), at)) focus([...at, all.length, "front"].join("/")) }}><Plus aria-hidden /> Add a card</Button>}
+    </Panel>
+  )
+}
+
+const ANSWERS: [string, string][] = [["choice", "The learner picks one answer"], ["fill_in", "The learner types a short answer"], ["ordering", "The learner puts steps in order"]]
+
+/** How a question is answered. What is written stays as far as the other kind takes it. */
+function QuestionKind({ y, at, kind }: { y: Yaml; at: Path; kind: string }) {
+  const id = [...at, "kind"].join("/")
+  const change = (to: string) => y.run((s) => {
+    const q = y.get(at) as Record<string, unknown>
+    const steps = rows(q.choices), answers = rows(q.answers).map(String)
+    const set = (k: string, v: Value | undefined) => { if (v !== undefined || q[k] !== undefined) s = setAt(s, [...at, k], v) }
+    set("kind", to === "choice" ? undefined : to)
+    set("answer", undefined)
+    set("orders", undefined)
+    if (to === "fill_in") {
+      set("choices", undefined)
+      set("answers", [str(steps.find((c) => str(c, "key") === q.answer), "text")])
+    } else {
+      set("answers", undefined)
+      if (kind === "fill_in") set("choices", [{ key: "a", text: answers[0] ?? "" }, { key: "b", text: "" }])
+      else if (to === "ordering") steps.forEach((c, k) => { if (str(c, "feedback")) s = setAt(s, [...at, "choices", k, "feedback"], undefined) })
+      if (to === "choice") set("feedback", undefined)
+    }
+    return s
+  }, at)
+  return (
+    <div className="mt-3">
+      <Label htmlFor={id} className="mb-1.5 text-small font-semibold">How it is answered</Label>
+      <select id={id} className="input" value={kind || "choice"} onChange={(e) => change(e.target.value)}>
+        {!ANSWERS.some(([v]) => v === (kind || "choice")) && <option value={kind}>{kind}</option>}
+        {ANSWERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  )
+}
+
+/** The steps of an ordering, in the right order, and the other orders that are right too. */
+function Steps({ y, at, name, within }: { y: Yaml; at: Path; name: string; within: string }) {
+  const { w, focus } = useContext(Editing)
+  const inner = [...at, "choices"], steps = rows(y.get(inner)), orders = rows(y.get([...at, "orders"])), ids = useIds(keysOf(steps))
+  const remove = useRemove(y)
+  const without = (key: string) => (s: string) => orders.reduce<string>((t, o, i) => setAt(t, [...at, "orders", i], keysIn(o).filter((k) => k !== key).join(", ")), s)
+  return (
+    <fieldset className="mt-4 min-w-0">
+      <legend className="text-small font-semibold">Steps, in the right order</legend>
+      <p className="text-small text-muted">Learners get them sorted by the alphabet, so leave out numbers and words that give the order away.</p>
+      {steps.map((c, k) => (
+        <Fragment key={ids[k]}><Undo y={y} list={inner} i={k} />
+        <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="flex min-w-0 items-end gap-1">
+          <TextField y={y} at={[...inner, k, "text"]} label={<span className="sr-only">Step {k + 1} of {name}</span>} max={200} className="mt-1.5! flex-1" />
+          {!w.linked && <>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} up`} disabled={k === 0} onClick={() => y.run((s) => moveItem(s, inner, k, k - 1), inner)}><ArrowUp aria-hidden /></Button>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} down`} disabled={k === steps.length - 1} onClick={() => y.run((s) => moveItem(s, inner, k, k + 1), inner)}><ArrowDown aria-hidden /></Button>
+            <Button type="button" variant="plain" size="icon" aria-label={`Remove step ${k + 1} of ${name}`} disabled={steps.length <= 2} onClick={() => remove(inner, k, `step ${k + 1} of ${name}`, orders.length ? { edit: without(str(c, "key")), and: "its place in the other orders" } : {})}><Trash2 aria-hidden /></Button>
+          </>}
+        </div></Fragment>
+      ))}
+      <Undo y={y} list={inner} i={steps.length} />
+      {orders.map((o, k) => <OtherOrder key={k} y={y} at={[...at, "orders", k]} order={keysIn(o)} steps={keysOf(steps)} n={k + 1} onRemove={() => remove([...at, "orders"], k, `order ${k + 1} of ${name}`)} />)}
+      <Undo y={y} list={[...at, "orders"]} />
+      {!w.linked && <div className="mt-2 flex flex-wrap gap-2">
+        {steps.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+          const taken = takenIn(w, within, keysOf(steps)), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("s", 2, taken)
+          if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, steps.length].join("/"))
+        }}><Plus aria-hidden /> Add a step</Button>}
+        {orders.length < 20 && steps.length > 1 && <Button type="button" variant="normal" size="sm" onClick={() => { if (y.run((s) => addItem(s, [...at, "orders"], keysOf(steps).toReversed().join(", ")), [...at, "orders"])) focus([...at, "orders", orders.length].join("/")) }}><Plus aria-hidden /> Add another right order</Button>}
+      </div>}
+    </fieldset>
+  )
+}
+
+const keysIn = (order: unknown) => String(order ?? "").split(",").map((k) => k.trim()).filter(Boolean)
+
+/** One more right order, by the numbers of the steps above. */
+function OtherOrder({ y, at, order, steps, n, onRemove }: { y: Yaml; at: Path; order: string[]; steps: string[]; n: number; onRemove: () => void }) {
+  const { w } = useContext(Editing)
+  const id = at.join("/"), now = order.map((k) => steps.indexOf(k) + 1 || "?").join(", ")
+  const [typed, setTyped] = useState<string>()
+  const read = (s: string) => { const p = s.split(/[\s,]+/).filter(Boolean).map((x) => steps[Number(x) - 1]); return p.length === steps.length && p.every(Boolean) && new Set(p).size === p.length ? p : undefined }
+  const bad = typed !== undefined ? !read(typed) : !read(now)
+  return (
+    <div className="mt-3">
+      <Label htmlFor={id} className="mb-1.5 text-small font-semibold">Also right: order {n}</Label>
+      <div className="flex items-center gap-1.5">
+        <Input id={id} className="flex-1 font-mono" value={typed ?? now} readOnly={w.linked} autoComplete="off" inputMode="numeric" aria-invalid={bad || undefined} aria-describedby={id + "-hint"}
+          onChange={(e) => { setTyped(e.target.value); const p = read(e.target.value); if (p) y.set(at, p.join(", ")) }} onBlur={() => { if (!bad) setTyped(undefined) }} />
+        {!w.linked && <Button type="button" variant="plain" size="icon" aria-label={`Remove order ${n}`} onClick={onRemove}><Trash2 aria-hidden /></Button>}
+      </div>
+      <p id={id + "-hint"} className={"mt-1 text-small " + (bad ? "text-gold" : "text-muted")}>{bad ? "Name each step above once, by its number." : "The numbers of the steps above, in this other order."}</p>
+    </div>
+  )
+}
+
+/** What people answered wrongly in the releases so far, to find a right answer that was missed. */
+function WrongAnswers({ y, at, within }: { y: Yaml; at: Path; within: string }) {
+  const { w } = useContext(Editing)
+  const id = w.d.project.id, mine = within.replace(/\/$/, "")
+  const q = useQuery({ queryKey: ["forge", "answers", id], queryFn: () => api<WrongAnswer[]>(`/api/forge/projects/${id}/answers`), enabled: w.d.released.includes(mine) })
+  const list = (q.data ?? []).filter((a) => a.unit + "/" + a.question === mine)
+  if (!list.length) return null
+  const steps = rows(y.get([...at, "choices"])), typed = str(y.get(at), "kind") === "fill_in"
+  const text = (r: string) => (typed ? r : r.split(",").map((k) => str(steps.find((c) => str(c, "key") === k), "text") || k).join(", then "))
+  const has = rows(y.get([...at, "answers"])).map((a) => String(a).trim().replace(/\s+/g, " ").toLowerCase())
+  return (
+    <details className="mt-3 text-small">
+      <summary className="cursor-pointer font-semibold">Wrong answers that people gave</summary>
+      <ul className="mt-1.5 grid gap-1">
+        {list.map((a) => (
+          <li key={a.response} className="flex flex-wrap items-center gap-2 border-t border-line pt-1">
+            <span className={"min-w-0 flex-1 [overflow-wrap:anywhere]" + (typed ? " font-mono" : "")}>{text(a.response)}</span>
+            <span className="text-muted">{a.people === 1 ? "1 person" : a.people + " people"}</span>
+            {typed && !w.linked && has.length < 20 && (has.includes(a.response) ? <span className="text-green">Accepted now</span>
+              : <Button type="button" variant="normal" size="sm" onClick={() => y.run((s) => addItem(s, [...at, "answers"], a.response), [...at, "answers"])}>Accept it<span className="sr-only">: {a.response}</span></Button>)}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i: number; n: number; list: Path; quiz: boolean; within: string }) {
   const { w, focus } = useContext(Editing)
   const inner = [...at, "choices"], choices = rows(y.get(inner)), answer = str(y.get(at), "answer")
   const name = "question " + (i + 1), ids = useIds(keysOf(choices))
   const remove = useRemove(y)
+  const kind = str(y.get(at), "kind") === "choice" ? "" : str(y.get(at), "kind")
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Question {i + 1}</legend>
       <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
       <TextField y={y} at={[...at, "prompt"]} label="Question" rows={2} max={2000} className="mt-2!" />
-      <div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
+      <QuestionKind y={y} at={at} kind={kind} />
+      {kind === "" ? <><div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
         {choices.map((c, k) => (
           <Fragment key={ids[k]}><Undo y={y} list={inner} i={k} />
           <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="min-w-0 border-t border-line pt-2">
@@ -199,13 +353,18 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
         <Undo y={y} list={inner} i={choices.length} />
       </div>
       {!choices.some((c) => c === BY_HAND || (answer && str(c, "key") === answer)) && <p className="mt-2.5 text-small text-gold">No answer is marked as right yet.</p>}
+      </> : kind === "fill_in" ? (
+        <Lines y={y} at={[...at, "answers"]} label="Right answer" add="Add another right answer" max={20} hint="Any of them is right. Capital letters do not count, nor how many spaces stand together or at the ends." />
+      ) : <Steps y={y} at={at} name={name} within={within} />}
+      {kind !== "" && <TextField y={y} at={[...at, "feedback"]} label={"Feedback" + (quiz ? " (optional)" : "")} rows={2} max={2000} optional hint={quiz ? "A quiz never shows it: it is there for when you make this practice." : "Shown after each answer, right or wrong."} />}
       <div className="mt-2.5 flex flex-wrap items-end gap-3">
-        {!w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+        {kind === "" && !w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
           const taken = takenIn(w, within, [...keysOf(choices), answer]), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("a", 2, taken)
           if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, choices.length].join("/"))
         }}><Plus aria-hidden /> Add an answer</Button>}
         {quiz && <NumberField y={y} at={[...at, "weight"]} label="Counts" min={1} max={100} placeholder="1" className="mt-0! w-20" />}
       </div>
+      <WrongAnswers y={y} at={at} within={within} />
     </fieldset>
   )
 }
@@ -251,6 +410,20 @@ function RangeSettings({ y, at }: { y: Yaml; at: Path }) {
       <NumberField y={y} at={[...at, "pass_mark"]} label="Points to pass, in percent" min={1} max={100} of={0.01} placeholder="100" />
       {(y.get(["style"]) === "exam" || y.get([...at, "submits"]) !== undefined) && <NumberField y={y} at={[...at, "submits"]} label="Submits they have" min={1} max={100} placeholder="1" />}
     </>
+  )
+}
+
+const CourseMarkdown = lazy(() => import("@/shared/CourseMarkdown").then((m) => ({ default: m.CourseMarkdown })))
+
+/** What a learner reads once they passed, while their Range is still there. */
+function Debrief({ y, at }: { y: Yaml; at: Path }) {
+  const text = useDeferredValue(String(y.get(at) ?? ""))
+  if (y.get(["style"]) === "exam") return null
+  return (
+    <Panel id="debrief-title" title="Debrief">
+      <TextField y={y} at={at} label="What the learner reads once they passed (optional)" rows={5} max={8000} optional hint="Why it worked, what a defender would have seen, what to try next on the Range. Markdown, without images." />
+      {text.trim() && <Suspense><div className="mt-3 rounded-md border border-line bg-control p-3" role="region" aria-label="The debrief, as the learner reads it"><CourseMarkdown courseId={0} path="course.yml" text={text} /></div></Suspense>}
+    </Panel>
   )
 }
 
@@ -322,7 +495,7 @@ function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: nu
         <NumberField y={y} at={[...at, "points"]} label="Points" min={1} />
         {((kind !== "flag" && kind !== "seeded_flag") || y.get([...at, "expect"]) !== undefined) && <SelectField y={y} at={[...at, "expect"]} label="It passes when" none="It matches" options={[["no_match", "It does not match: this must not happen"]]} />}
       </div>
-      <TextField y={y} at={[...at, "hint"]} label="Hint (optional)" rows={2} optional hint="Shown after the Check failed." />
+      <Lines y={y} at={[...at, "hints"]} label="Hint" add="Add a hint" max={5} chars={500} hint="Optional: a learner opens them one at a time once a Submit did not pass the Check. From the general to the exact." />
       <CheckField y={y} at={[...at, "required"]} label="Required to pass, whatever the score is" />
       <More><KeyField y={y} at={[...at, "key"]} within={within} /></More>
     </fieldset>

@@ -22,6 +22,35 @@ units:
             text: Neither read nor edit
             feedback: "Jo belongs to the file's group. Look for r and w in the middle set."
         answer: edit
+      - key: group
+        kind: fill_in
+        prompt: "The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?"
+        answers: [writers, the writers group, writers group]
+        feedback: "The name after the owner is the group: lee owns the file, and writers is its group."
+      - key: sets
+        kind: ordering
+        prompt: "Put the three sets of a mode in the order that a listing shows them."
+        choices:
+          - {key: owner, text: Owner}
+          - {key: group, text: Group}
+          - {key: others, text: Everyone else}
+        feedback: "A listing shows the owner's set, then the group's, then the one for everyone else."
+  - kind: flashcards
+    key: cards
+    title: Modes to know by heart
+    move_on: NotApplicable
+    cards:
+      - {key: read, front: "What is read worth?", back: "4"}
+      - {key: write, front: "What is write worth?", back: "2"}
+      - {key: execute, front: "What is execute worth?", back: "1"}
+      - {key: private, front: "Which mode lets only the owner read and write a file?", back: "600"}
+      - {key: public, front: "Which mode lets everyone read a file and only its owner write it?", back: "644"}
+  - kind: page
+    key: sheet
+    title: Permissions on one page
+    move_on: NotApplicable
+    page: sheet.md
+    sheet: true
   - kind: quiz
     key: quiz
     title: Check a handoff

@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
 import { days } from "@/lib/format"
-import { BlueprintArt } from "@/shared/Design"
+import { CourseArt } from "@/shared/Art"
 import { Passed } from "@/shared/Outline"
 import { useKept } from "@/shared/place"
 import { SearchBox } from "./SearchBox"
@@ -56,15 +56,13 @@ export function CourseCard({ c, staff, when }: { c: LearnCourse; staff: boolean;
   const units = rangeUnits(c.units)
   const pages = c.units.filter((u) => u.kind === "page").length
   // An activity is known by its kind: a knowledge check, a quiz, or a publisher's AU.
-  const activities = c.units.filter((u) => u.kind === "quiz" || u.kind === "knowledge_check" || u.kind === "publisher").length
-  const first = units.find((u) => u.blueprint)?.blueprint
+  const activities = c.units.filter((u) => ["quiz", "knowledge_check", "flashcards", "publisher"].includes(u.kind)).length
   const rank = topRank(units.map((u) => u.blueprint?.rank))
-  const banner = c.banner ? `/api/courses/${c.id}/files/banner.png` : undefined
   const [state, tone] = c.exam ? examState(c.exam.state) : STANDING[c.progress?.status ?? ""] ?? STANDING.not_started
   return (
     <li>
       <Link to={courseHref(c.slug, c.style)} className="bp">
-        {first ? <BlueprintArt b={first} src={banner} /> : <div className="art hue-gray flex-none" aria-hidden><img src={banner ?? "/art/banner-generic.png"} alt="" /></div>}
+        <CourseArt c={c} />
         <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5">
           <div className="flex min-h-9 items-center gap-2">
             <RankGem rank={rank} decorative />

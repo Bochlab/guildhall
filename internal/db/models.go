@@ -369,6 +369,15 @@ type ExamTake struct {
 	Insider      string
 }
 
+type HintsOpened struct {
+	PersonID int64
+	CourseID int64
+	Unit     string
+	CheckKey string
+	Opened   int32
+	OpenedAt Time
+}
+
 type Job struct {
 	Kind     string
 	Target   int64
@@ -560,6 +569,16 @@ type ProjectFile struct {
 	Data      []byte
 }
 
+type QuestionAnswer struct {
+	RegistrationID int64
+	Unit           string
+	Question       string
+	Response       string
+	Correct        bool
+	Times          int32
+	LastAt         Time
+}
+
 type Range struct {
 	ID                 int64
 	LudusRangeID       string
@@ -657,6 +676,23 @@ type Release struct {
 	Bytes         int64
 }
 
+type ReviewComment struct {
+	ID         int64
+	ReleaseID  int64
+	Unit       string
+	Title      string
+	Path       string
+	Line       int32
+	About      string
+	Body       string
+	Email      string
+	CreatedAt  Time
+	Answer     string
+	AnsweredBy string
+	DoneBy     string
+	Changes    int32
+}
+
 type Revision struct {
 	ID           int64
 	ProjectID    int64
@@ -752,4 +788,19 @@ type UnitPass struct {
 	Unit      string
 	AttemptID int64
 	PassedAt  Time
+}
+
+type UnitReport struct {
+	ID        int64
+	PersonID  int64
+	CourseID  int64
+	Course    string
+	Unit      string
+	Title     string
+	Kind      string
+	Note      string
+	CreatedAt Time
+	ClosedAt  Time
+	ClosedBy  string
+	Reason    string
 }

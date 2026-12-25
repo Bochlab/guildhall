@@ -197,7 +197,9 @@ type learnerUnit struct {
 	MoveOn       string            `json:"move_on"`
 	Page         string            `json:"page,omitempty"`
 	Media        []learnerMedia    `json:"media,omitempty"`
+	Sheet        bool              `json:"sheet,omitempty"`
 	Questions    []learnerQuestion `json:"questions,omitempty"`
+	Cards        []api.Card        `json:"cards,omitempty"`
 	PassMark     float64           `json:"pass_mark,omitempty"`
 	Summary      string            `json:"summary,omitempty"`
 	Minutes      int               `json:"minutes,omitempty"`
@@ -213,9 +215,10 @@ type learnerMedia struct {
 
 type learnerQuestion struct {
 	Key     string          `json:"key"`
+	Kind    string          `json:"kind,omitempty"`
 	Prompt  string          `json:"prompt"`
 	Weight  int             `json:"weight,omitempty"`
-	Choices []learnerChoice `json:"choices"`
+	Choices []learnerChoice `json:"choices,omitempty"`
 }
 
 type learnerChoice struct {
@@ -312,7 +315,7 @@ func auDir(key string) string {
 	return auRoot + hex.EncodeToString(s[:8]) + "/"
 }
 
-var kindNames = map[string]string{KindPage: "Page", KindKnowledgeCheck: "Knowledge check", KindQuiz: "Quiz", KindRange: "Range Unit"}
+var kindNames = map[string]string{KindPage: "Page", KindKnowledgeCheck: "Knowledge check", KindQuiz: "Quiz", KindFlashcards: "Flashcards", KindRange: "Range Unit"}
 
 // buildPackage renders in as a cmi5 package and checks the result with VerifyPackage.
 func buildPackage(in packageInput) (Package, error) {
@@ -435,7 +438,7 @@ func learnerIn(u api.CourseUnit, moveOn, root string) learnerUnit {
 		}
 		return root + p
 	}
-	l := learnerUnit{Format: unitFormat, Kind: u.Kind, Key: u.Key, Title: u.Title, MoveOn: moveOn}
+	l := learnerUnit{Format: unitFormat, Kind: u.Kind, Key: u.Key, Title: u.Title, MoveOn: moveOn, Sheet: u.Sheet, Cards: u.Cards}
 	if u.Kind == KindPage {
 		l.Page = in(textFile(u))
 	}
@@ -443,11 +446,11 @@ func learnerIn(u api.CourseUnit, moveOn, root string) learnerUnit {
 		l.Media = append(l.Media, learnerMedia{File: in(md.File), Alt: md.Alt, Captions: in(md.Captions), Transcript: in(md.Transcript)})
 	}
 	for _, q := range u.Questions {
-		lq := learnerQuestion{Key: q.Key, Prompt: q.Prompt}
+		lq := learnerQuestion{Key: q.Key, Kind: q.Kind, Prompt: q.Prompt}
 		if u.Kind == KindQuiz && q.Weight != nil {
 			lq.Weight = *q.Weight
 		}
-		for _, c := range q.Choices {
+		for _, c := range offered(q) {
 			lq.Choices = append(lq.Choices, learnerChoice{Key: c.Key, Text: c.Text})
 		}
 		l.Questions = append(l.Questions, lq)

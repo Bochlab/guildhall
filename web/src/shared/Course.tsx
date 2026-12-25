@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { Archive, RefreshCw, Users } from "lucide-react"
-import { type ReactNode, useState } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { type ReactNode, useEffect, useState } from "react"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge } from "@/components/ui"
-import { Versions } from "@/components/more"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import { StatusBadge, Versions } from "@/components/more"
 import { plural, styleBadge } from "@/lib/course"
 import { ruleText } from "@/lib/review"
 import { mayEnter } from "@/lib/sites"
@@ -177,6 +177,12 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
   const [moved, setMoved] = useState<CourseMoved>()
   const [refusal, setRefusal] = useState<string>()
   let unitNo = 0
+  // A link to one unit, as from what people get wrong, leads to it once its text is there.
+  const { hash } = useLocation(), readable = files.isSuccess
+  useEffect(() => {
+    const unit = readable && hash.startsWith("#unit-") && document.getElementById(decodeURIComponent(hash.slice(1)))
+    if (unit) { unit.scrollIntoView(); unit.focus({ preventScroll: true }) }
+  }, [hash, readable])
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
@@ -193,9 +199,9 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
     {pkg.data && (c.source === "import" || pkg.data.outline.some((i) => i.kind === "publisher")) && <PackageOutline p={pkg.data} />}
     {c.units.map((u) =>
       u.kind === "page" ? (
-        <section key={u.key} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
           <h2 className="section-title mb-0.5">{u.title || "Page"}</h2>
-          <p className="mb-2 text-small text-muted">{u.page}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
+          <p className="mb-2 text-small text-muted">{u.page}{u.sheet && " · a sheet to print"}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
           {md(u.page!)}
           {(u.media ?? []).length > 0 && (
             <ul className="mt-2 grid gap-2" aria-label={`Media of ${u.title || u.page}`}>
@@ -210,8 +216,16 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
             </ul>
           )}
         </section>
+      ) : u.kind === "flashcards" ? (
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Flashcards: ${u.title}`}>
+          <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold"><span className="bdg info">Flashcards</span>{u.title}</h3>
+          <p className="mb-3 text-small text-muted">{u.key} · {rule(u.key, u.move_on)}</p>
+          <ul className="grid gap-2">{u.cards!.map((k) => (
+            <li key={k.key} className="rounded-md border border-line bg-control p-2.5 text-small whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="font-semibold">{k.front}</span><br /><span className="text-muted">{k.back}</span></li>
+          ))}</ul>
+        </section>
       ) : u.kind === "knowledge_check" || u.kind === "quiz" ? (
-        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
           <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
             <span className="bdg info">{u.kind === "quiz" ? "Quiz" : "Knowledge check"}</span>
             {u.title}
@@ -224,10 +238,13 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
               <li key={q.key} className="rounded-md border border-line bg-control p-2.5 text-small">
                 <p className="mb-1 flex flex-wrap gap-1.5"><span className="text-small text-muted">{n + 1}.</span><span className="flex-1 whitespace-pre-wrap">{q.prompt}</span>
                   {u.kind === "quiz" && <span className="text-small text-muted">weight {q.weight ?? 1}</span>}</p>
+                {!!q.orders?.length && <p className="text-muted">Also right: {q.orders.map((o) => o.replaceAll(",", ", ")).join("; ")}</p>}
+                {q.feedback && <p className="text-muted">Feedback: {q.feedback}</p>}
                 <ul className="grid gap-0.5">
-                  {q.choices.map((ch) => (
+                  {q.answers?.map((a) => <li key={a}><span className="bdg ok">Answer</span> <span className="font-mono">{a}</span></li>)}
+                  {q.choices?.map((ch, step) => (
                     <li key={ch.key}>
-                      {ch.key === q.answer ? <span className="bdg ok">Answer</span> : <span className="bdg">Choice</span>} {ch.text}
+                      {q.kind === "ordering" ? <span className="bdg">Step {step + 1}, {ch.key}</span> : ch.key === q.answer ? <span className="bdg ok">Answer</span> : <span className="bdg">Choice</span>} {ch.text}
                       {ch.feedback && <span className="text-muted"> - {ch.feedback}</span>}
                     </li>
                   ))}
@@ -237,7 +254,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           </ol>
         </section>
       ) : (
-        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`Range Unit: ${u.title}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Range Unit: ${u.title}`}>
           <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
             <span className="text-small text-muted">{++unitNo}</span>
             {rank(u.blueprint!) ? <RankGem rank={rank(u.blueprint!)!} small /> : <span className="bdg warn">Range design not approved</span>}
@@ -251,6 +268,10 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           <h4 className="mb-1.5 text-small font-semibold text-muted">Checks</h4>
           <p className="mb-1.5 text-small text-muted">What is found must match, unless a Check says it must not.</p>
           <ul className="grid gap-2">{u.checks!.map((k) => <CheckItem key={k.key} k={k} />)}</ul>
+          {u.debrief && <>
+            <h4 className="mt-3 mb-1 text-small font-semibold text-muted">Debrief, once the unit is passed</h4>
+            <div className="rounded-md border bg-control p-2.5"><CourseMarkdown courseId={c.id} path="course.yml" text={u.debrief} /></div>
+          </>}
         </section>
       ),
     )}
@@ -332,7 +353,7 @@ function ScoreboardSwitch({ c, readOnly, onRefused }: { c: Course; readOnly?: bo
 /** What a Course with no Range Unit holds, as its learners' card counts it: its activities, else its pages. */
 function activityCount(c: Course) {
   // An imported package's activities are its publisher's AUs, which its units do not list.
-  const acts = c.units.filter((u) => u.kind === "quiz" || u.kind === "knowledge_check" || u.kind === "publisher").length + (c.activities ?? 0)
+  const acts = c.units.filter((u) => ["quiz", "knowledge_check", "flashcards", "publisher"].includes(u.kind ?? "")).length + (c.activities ?? 0)
   const pages = c.units.filter((u) => u.kind === "page").length
   return acts ? (acts === 1 ? "1 activity" : `${acts} activities`) : pages ? plural(pages, "page") : "-"
 }
@@ -383,7 +404,7 @@ function Reads({ reads }: { reads: [string, UseQueryResult<unknown>][] }) {
 /** One Check as staff see it: what the Trainee reads, and what grades it. */
 function CheckItem({ k }: { k: CourseCheck }) {
   const rows: [string, string | undefined][] = [["Answer", k.answer], ["VM", k.vm], ["Path", k.path], ["Command", k.command], ["Output", k.output],
-    ["Source", k.source], ["Event ID", k.event_id ? String(k.event_id) : undefined], ["Pattern", k.pattern], ["Hint", k.hint]]
+    ["Source", k.source], ["Event ID", k.event_id ? String(k.event_id) : undefined], ["Pattern", k.pattern], ...(k.hints ?? []).map((h, i): [string, string] => [`Hint ${i + 1}`, h])]
   return (
     <li className="rounded-md border border-line bg-control p-2.5 text-small">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -395,7 +416,7 @@ function CheckItem({ k }: { k: CourseCheck }) {
       <p className="mb-1">{k.description}</p>
       <dl className="grid gap-0.5">
         {rows.filter(([, v]) => v).map(([label, v]) => (
-          <div key={label}><dt className="inline text-muted">{label}: </dt><dd className={`inline whitespace-pre-wrap [overflow-wrap:anywhere] ${label === "Hint" ? "" : "font-mono text-small"}`}>{v}</dd></div>
+          <div key={label}><dt className="inline text-muted">{label}: </dt><dd className={`inline whitespace-pre-wrap [overflow-wrap:anywhere] ${label.startsWith("Hint") ? "" : "font-mono text-small"}`}>{v}</dd></div>
         ))}
       </dl>
     </li>

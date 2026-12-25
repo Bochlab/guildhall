@@ -1,9 +1,9 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
-import { Check, ChevronRight, Eraser, FlaskConical, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2 } from "lucide-react"
+import { Check, ChevronRight, Eraser, Flag, FlaskConical, MessageSquare, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2 } from "lucide-react"
 import { Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { CheckResult, Cleared, FileChange, Me, ProjectDetail, ProjectProgress, ProjectRevision, Range, Release, Revision, TestRun } from "@/api/types"
+import type { CheckResult, Cleared, FileChange, Me, ProjectDetail, ProjectProgress, ProjectRevision, Range, Release, ReleaseNote, Revision, TestRun } from "@/api/types"
 import { Badge, Button, Input, Label, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { LongId } from "@/components/more"
 import { fileUrl, isNewest, isOpen, reviewOrder, runsOnHost, STATE, stepOf, STEPS, unitsOf, type Step, KIND } from "@/lib/forge"
@@ -13,6 +13,7 @@ import { RANKS } from "@/lib/blueprintFilter"
 import { LMSPackage } from "@/shared/CoursePackage"
 import type { Go } from "./edit/fields"
 import { ClashWindow, readAhead, SaveBar, useWork, type Work } from "./edit/work"
+import { CommentList, CommentsWindow, PendingRemarks, type Remarks, toSend, useAsk, useRemarks } from "./Comments"
 import { Panel } from "./Panel"
 import { useForgeAct } from "./act"
 import { FORGE_LINE } from "./Projects"
@@ -24,6 +25,7 @@ import { SwitchTo } from "@/shared/ViewAs"
 import { ROLE } from "@/lib/sites"
 import { useMe } from "@/shared/me"
 
+const Reports = lazy(() => import("./Reports"))
 const Changes = lazy(() => import("@/shared/Changes"))
 // The YAML reader and the forms load with the Draft step alone.
 const Editor = lazy(() => import("./edit/Editor"))
@@ -65,6 +67,8 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   const [params, setParams] = useSearchParams()
   const w = useWork(d, me, async () => (await detail.refetch()).data)
   const preview = usePreviewStart()
+  const [reading, setReading] = useState<"reports" | "comments" | null>(null)
+  const remarks = useRemarks(me.email, d)
   const p = d.project
   const here = stepOf(p)
   const asked = STEPS.findIndex((s) => slug(s) === params.get("step"))
@@ -73,10 +77,17 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   const go = (step?: Step) => setParams(step === undefined ? {} : { step: slug(STEPS[step]) })
   const edit: Go = ({ at, file, line }) => setParams({ step: "draft", ...(at ? { at } : {}), ...(file ? { file } : {}), ...(line ? { line: String(line) } : {}) })
   const open = d.releases.find(isOpen)
+  // The release whose changes this page showed first: another one may take its place while it is being read, and the page
+  // follows it through its test runs and back to the review.
+  const [read, setRead] = useState<number>()
+  if (!open && read) setRead(undefined)
+  const unanswered = d.comments.filter((c) => !c.doneBy).length
   const marks: Partial<Record<Step, string>> = { 1: d.problems.length ? plural(d.problems.length, "problem") : "", 4: p.live ? `release ${p.live}` : "" }
   return (
     <>
       <PageHeader title={p.title} line={<>{KIND[p.kind]}, revision {p.revision}, saved by <span className="[overflow-wrap:anywhere]">{p.savedBy}</span>{p.savedByKey && " with an API key"} <span className="whitespace-nowrap">at {minute(p.savedAt)}</span></>}>
+        {p.reports > 0 && <Button variant="normal" onClick={() => setReading("reports")}><Flag aria-hidden /> {plural(p.reports, "report")}</Button>}
+        {d.comments.length > 0 && view !== 3 && <Button variant="normal" onClick={() => setReading("comments")}><MessageSquare aria-hidden /> {unanswered ? plural(unanswered, "open comment") : "Comments"}</Button>}
         {p.kind === "course" && <Button variant="normal" disabled={preview.isPending || w.save.isPending || (!w.dirty && d.problems.length > 0)} onClick={() => (w.dirty ? w.save.mutate("", { onSuccess: (r) => { if (r) preview.mutate(p.id) } }) : preview.mutate(p.id))}><FlaskConical aria-hidden /> {preview.isPending ? "Opening..." : w.dirty ? "Save and preview" : "Preview"}</Button>}
         {/* The step to take now. With unsaved work that is Save, below, or saving and checking at once. */}
         {view === 0 && (w.dirty ? <SaveAndCheck w={w} go={go} /> : <Button onClick={() => go(1)}><Check aria-hidden /> Check it</Button>)}
@@ -106,10 +117,12 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
       )}
       {view === 1 && <Checked d={d} w={w} edit={edit} go={go} />}
       {view === 2 && <Testing d={d} at={at} open={open} me={me} go={go} w={w} />}
-      {view === 3 && <Reviewing d={d} at={at} open={open} me={me} go={go} />}
+      {view === 3 && <Reviewing d={d} at={at} open={open} me={me} go={go} w={w} edit={edit} remarks={remarks} read={read} setRead={setRead} />}
       {view === 4 && <Published d={d} go={go} />}
       <SaveBar w={w} always={view === 0} />
       <ClashWindow w={w} />
+      {reading === "reports" && <Suspense><Reports at={at} onUnit={(key) => { setReading(null); edit({ at: "unit:" + key }) }} onClose={() => setReading(null)} /></Suspense>}
+      {reading === "comments" && <CommentsWindow w={w} go={edit} onClose={() => setReading(null)} />}
     </>
   )
 }
@@ -218,14 +231,14 @@ const useCompare = (at: string, from: number, to: number) =>
   useQuery({ queryKey: ["forge-compare", at, from, to], queryFn: () => api<FileChange[]>(`${at}/compare?from=${from}&to=${to}`), staleTime: Infinity, gcTime: 60_000 })
 
 /** The files that differ between two revisions, from 0 being nothing. */
-function Compared({ d, at, from, to }: { d: ProjectDetail; at: string; from: number; to: number }) {
+function Compared({ d, at, from, to, remarks }: { d: ProjectDetail; at: string; from: number; to: number; remarks?: ReturnType<typeof useAsk> }) {
   const changes = useCompare(at, from, to)
   const { id, kind } = d.project
   if (changes.isError) return <ReadError what="The changes" error={changes.error} onRetry={() => changes.refetch()} retrying={changes.isFetching} />
   if (!changes.data) return <Loading what="the changes" />
   return (
     <Suspense fallback={<Loading what="the changes" />}>
-      <Changes key={`${from}-${to}`} changes={reviewOrder(kind, changes.data)} runs={(p) => runsOnHost(kind, p)} link={(p, side) => fileUrl(id, side === "before" ? from : to, p)} />
+      <Changes key={`${from}-${to}`} changes={reviewOrder(kind, changes.data)} runs={(p) => runsOnHost(kind, p)} remarks={remarks} link={(p, side) => fileUrl(id, side === "before" ? from : to, p)} />
     </Suspense>
   )
 }
@@ -485,10 +498,11 @@ function Solve({ t, lead }: { t: TestRun; lead: boolean }) {
 const PUBLISHER_FEEDBACK = "It holds a publisher's cmi5 package, whose activities can show their own feedback, answers included, and Guildhall cannot see or stop that. In an Exam or a CTF, make sure nothing in them reveals what a Range Unit, a quiz or an Exam answer expects."
 
 /** Review: the release sent to someone else, with everything they decide on. */
-function Reviewing({ d, at, open: r, me, go }: StepProps) {
-  // The release this page showed first: another one may take its place while it is being read.
-  const [read, setRead] = useState(r?.id)
-  if (!r !== !read) setRead(r?.id)
+function Reviewing({ d, at, open: r, me, go, w, edit, remarks, read, setRead }: StepProps & { w: Work; edit: Go; remarks: Remarks; read?: number; setRead: (id: number) => void }) {
+  useEffect(() => { if (r && !read) setRead(r.id) }, [r, read, setRead])
+  const asking = useAsk(r, remarks)
+  // Who comments sends it back with the comments: so not before it is in review.
+  const commenting = !!r && r.state !== "testing"
   if (!r) {
     const last = d.releases[0]
     return (
@@ -502,7 +516,8 @@ function Reviewing({ d, at, open: r, me, go }: StepProps) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.45fr)]">
       <Panel id="changes-title" title={r.since ? "Changes since the live release" : "Every file"}>
-        <Compared d={d} at={at} from={r.since} to={r.revision} />
+        <Compared d={d} at={at} from={r.since} to={r.revision} remarks={commenting ? asking : undefined} />
+        {asking.window}
       </Panel>
       <div className="grid min-w-0 gap-4.5 xl:sticky xl:top-19">
         <Panel id="review-title" title={<>Release {r.number}</>}>
@@ -518,7 +533,7 @@ function Reviewing({ d, at, open: r, me, go }: StepProps) {
           </dl>
           {r.code.length > 0 && <><p className="mb-1.5 text-small">New code that runs on the Ludus host, so an Admin approves it:</p><CodeList r={r} /></>}
           {r.state !== "testing" && d.files.some((f) => f.path.endsWith("/cmi5.zip")) && <Note tone="warn" className="mb-3">{PUBLISHER_FEEDBACK}</Note>}
-          {!!read && read !== r.id && (
+          {!!read && read !== r.id && !r.whyNot && (
             <Note tone="warn" role="alert" className="mb-3">
               <p>This is another release than the one you were reading, which it replaced. Nothing was approved: read its changes first.</p>
               <Button variant="normal" size="sm" className="mt-1.5" onClick={() => setRead(r.id)}>I read them</Button>
@@ -531,10 +546,12 @@ function Reviewing({ d, at, open: r, me, go }: StepProps) {
             </Note>
           )}
           {r.state === "testing" && <Submit r={r} />}
-          {r.state === "review" && read === r.id && <Approve key={r.id} r={r} at={at} me={me} go={go} />}
+          {r.state === "review" && (read === r.id || r.whyNot) && <Approve key={r.id} r={r} at={at} me={me} go={() => { remarks.clear(); go() }} unsent={remarks.list.length} />}
           {r.state === "approved" && <GoLive r={r} go={go} />}
-          {r.state !== "testing" && <SendBack key={`back-${r.id}`} r={r} mine={r.submittedBy === me.email} />}
+          {commenting && <PendingRemarks remarks={remarks} d={d} r={r} />}
+          {r.state !== "testing" && <SendBack key={`back-${r.id}`} d={d} r={r} mine={r.submittedBy === me.email} remarks={remarks} />}
         </Panel>
+        {d.comments.length > 0 && <Panel id="comments-title" title="Comments so far"><CommentList w={w} go={edit} /></Panel>}
       </div>
     </div>
   )
@@ -556,7 +573,7 @@ function Submit({ r }: { r: Release }) {
 }
 
 /** The approval of exactly the digest shown, once every change was read from the server. */
-function Approve({ r, at, me, go }: { r: Release; at: string; me: Me; go: () => void }) {
+function Approve({ r, at, me, go, unsent }: { r: Release; at: string; me: Me; go: () => void; unsent: number }) {
   const [rank, setRank] = useState(r.rank)
   const [reason, setReason] = useState("")
   const read = useCompare(at, r.since, r.revision).isSuccess
@@ -591,6 +608,7 @@ function Approve({ r, at, me, go }: { r: Release; at: string; me: Me; go: () => 
         </div>
       )}
       <p className="text-small text-muted">It goes live at once, or as soon as Ludus holds what it needs. {r.kind === "course" && "Nobody moves to it: an Instructor decides that on each Assignment."}</p>
+      {unsent > 0 && <Note tone="warn">{plural(unsent, "comment")} of yours {unsent === 1 ? "is" : "are"} not sent, and an approval drops {unsent === 1 ? "it" : "them"}. Send the release back to send {unsent === 1 ? "it" : "them"}.</Note>}
       {approve.isError && <Note tone="bad" role="alert">{approve.error.message}</Note>}
       <Button type="submit" className="w-fit" disabled={!read || approve.isPending || (!!r.untested && !reason.trim())}><Check aria-hidden /> {approve.isPending ? "Approving..." : "Approve and publish"}</Button>
     </form>
@@ -609,24 +627,24 @@ function GoLive({ r, go }: { r: Release; go: () => void }) {
   )
 }
 
-function SendBack({ r, mine }: { r: Release; mine: boolean }) {
+function SendBack({ d, r, mine, remarks }: { d: ProjectDetail; r: Release; mine: boolean; remarks: Remarks }) {
   const [asking, setAsking] = useState(false)
-  const [note, setNote] = useState("")
-  const back = useForgeAct(() => api<Release>(step(r, "return"), { note: note.trim() }), () => setAsking(false))
+  const { note, setNote, list } = remarks
+  const back = useForgeAct(async () => api<Release>(step(r, "return"), { note: note.trim(), comments: await toSend(d, r, list) } satisfies ReleaseNote), () => { remarks.clear(); setAsking(false) })
   const verb = mine ? "Take it back" : "Send it back"
   return (
     <>
       <Button variant="normal" className="mt-2.5" onClick={() => { back.reset(); setAsking(true) }}><Undo2 aria-hidden /> {verb}</Button>
       {asking && (
-        <ConfirmWindow title={`${verb}?`} action={verb} tone="primary" busy={back.isPending} disabled={!mine && !note.trim()} onConfirm={() => back.mutate(undefined)} onCancel={() => setAsking(false)}
+        <ConfirmWindow title={`${verb}?`} action={verb} tone="primary" busy={back.isPending} disabled={!mine && !note.trim() && !list.length} onConfirm={() => back.mutate(undefined)} onCancel={() => setAsking(false)}
           extra={
             <div className="mt-3">
-              <Label htmlFor="back-note" className="mb-1.5 text-small font-semibold">{mine ? "Why (optional)" : "What has to change"}</Label>
+              <Label htmlFor="back-note" className="mb-1.5 text-small font-semibold">{mine ? "Why (optional)" : list.length ? "Anything else that has to change (optional)" : "What has to change"}</Label>
               <textarea id="back-note" rows={4} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} className="input" />
               {back.isError && <p role="alert" className="mt-2 text-small text-danger">{back.error.message}</p>}
             </div>
           }>
-          <p>Release {r.number} ends here. The draft stays, and its next release is tested and reviewed anew.</p>
+          <p>Release {r.number} ends here. The draft stays, and its next release is tested and reviewed anew.{list.length > 0 && ` Your ${plural(list.length, "comment")} ${list.length === 1 ? "goes" : "go"} with it.`}</p>
         </ConfirmWindow>
       )}
     </>

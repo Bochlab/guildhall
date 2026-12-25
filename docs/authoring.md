@@ -6,7 +6,7 @@ How an Author makes a Range design or a Course in the Forge. This page is the su
 
 One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own.
 
-- **Add starter content** in an empty Forge to get two Courses and two Range designs as drafts, even offline. Open **File permissions** and choose **Preview** to try the lesson, practice and quiz without Ludus. For **Linux first steps**, publish `kali-desktop` first. To add just the standalone Course to an existing Forge, run `tar czf file-permissions.tar.gz -C starter courses/file-permissions` in a checkout and upload that archive.
+- **Add starter content** in an empty Forge to get two Courses, a [CTF](first-ctf.md) and two Range designs as drafts, even offline. Open **File permissions** and choose **Preview** to try the lesson, practice and quiz without Ludus. For **Linux first steps**, publish `kali-desktop` first. To add just the standalone Course to an existing Forge, run `tar czf file-permissions.tar.gz -C starter courses/file-permissions` in a checkout and upload that archive.
 - **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page shows beside it what the learner reads, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
 - **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
 - **Link** a Git repository over HTTPS or SSH, by branch, tag or full commit ID, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.
@@ -36,6 +36,8 @@ A video needs captions or a transcript, and audio a transcript.
 2. **Check** runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
 3. **Test run.** Press **Make a release**: it fixes the newest revision, so what is tested is what is reviewed. **Start a test run** deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin.
 4. **Review.** Press **Send to review**. Another Author or an Admin approves exactly what the page shows; code for the Ludus host always takes an Admin. Working alone, turn the second person off in Settings.
+
+   A reviewer comments on a line by pressing its number, on a file, on a unit or on the whole release. **Send it back** sends the comments together. The Author sees each at its unit or file under **Draft**, goes to it, answers it and marks it as done. A comment keeps the text it was about and says when that line changed since. The next review shows what is still open, which stops no approval.
 5. **Published.** Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
 
 **With an AI agent, or from CI**: see [AI agents and CI](ai-agents.md).
@@ -45,6 +47,85 @@ A video needs captions or a transcript, and audio a transcript.
 Use the `ludus` CLI on your own Ludus account, one scratch Range per experiment, and name it in every command (`-r`). Create one at a time, with a number from 1 to 154 outside the reserved networks, and fetch your WireGuard profile again afterwards. Give an agent the go-ahead for each change; it never reads deploy logs or a WireGuard profile, which hold credentials. A role in your own scope with the name of a published one blocks your launches, as Ludus runs yours first. Remove only what the experiment made.
 
 Keep keys, WireGuard configs, Range passwords and raw logs out of the content, Git and the agent's context.
+
+## Questions
+
+A knowledge check or a quiz asks three kinds of questions:
+
+- **One answer picked** from 2 to 12 choices.
+- **A typed answer** (`kind: fill_in`), right when it equals one of up to 20 `answers`. Capital letters do not count, nor spaces at the ends, and several spaces are one. Everything else counts, so list each spelling that is right. Where capitals matter, as in the flags of a command, use a choice or a Check on a Range.
+- **Steps put in order** (`kind: ordering`), written in a right order. When more than one is right, add the others as `orders`, each one line of keys such as `"b, a, c"`. Learners get the steps sorted by the alphabet and move them with buttons, by mouse, touch or keyboard.
+
+```yaml
+      - key: show
+        kind: fill_in
+        prompt: Which command prints the working directory?
+        answers: [pwd, /bin/pwd]
+        feedback: "pwd is short for print working directory."
+      - key: order
+        kind: ordering
+        prompt: Put the steps of a safe change in order.
+        choices: [{key: a, text: Copy the file}, {key: b, text: Edit it}, {key: c, text: Compare both}]
+        feedback: Keep a copy before you change anything.
+```
+
+In a knowledge check these two need their own `feedback`, shown after each answer. Once a release is in use, the editor shows under each question the wrong answers people gave and how many people gave each, without names. If one of them is right after all, press **Accept it** and make a new release; scores that were recorded stay as they are.
+
+## Diagrams
+
+Write a small diagram as text in a page, in the instructions or in a debrief. Guildhall draws it as a still picture and gives the same as text below it, for a screen reader or a small phone.
+
+````markdown
+```diagram
+alt: The attacker reaches the server only through the workstation.
+Attacker (10.2.99.1) -> Workstation: RDP
+Workstation (10.2.10.21) -> Server: SMB
+Workstation -- Printer
+```
+````
+
+The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. The page beside the editor shows the drawing while you write.
+
+## Flashcards and sheets
+
+**Flashcards** are practice for what people should know by heart. A learner turns each card and says whether they knew it. One they missed comes back in the same round and again the next day; one they knew comes back after 3 days, then 7, 21 and 60. Nothing is scored, and a new release starts them afresh.
+
+```yaml
+  - kind: flashcards
+    key: cards
+    title: Commands to know by heart
+    cards:
+      - {key: ls, front: "Which command lists files?", back: ls}
+```
+
+**A sheet** is a page to print and keep beside the keyboard: tick **A sheet to print** in the page's settings, or write `sheet: true`. The learner's **Print this sheet** prints that page alone, black on white, with the Course's name and version at the top.
+
+## Hints and the debrief
+
+A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.
+
+A Range Unit takes a `debrief` in Markdown, without images. A learner reads it once they passed, while their Range is still there: say why it worked, what a defender would have seen and what to try next. An Exam shows neither.
+
+```yaml
+    debrief: |
+      `sudo` lent your account the rights of root for one command.
+    checks:
+      - key: root-flag
+        kind: seeded_flag
+        description: The flag in /root/flag.txt.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        path: /root/flag.txt
+        hints:
+          - Only root can look into /root. Which command lets you act as root?
+          - The kali user may use sudo.
+```
+
+## What learners report
+
+Under every unit a learner finds **Report a problem**: it is unclear, wrong or out of date, with a line of their own if they like. The project then shows how many reports are open, under **Projects** and on its page. Press it to read them by unit, each with the release it is about and without the learner's name, and to open the unit in the editor. Close a report with a reason once it is dealt with; a new release closes none by itself. A report is a learner's own text, so treat what it asks for as you would any stranger's.
+
+One person has at most three open reports on a unit and 20 on a Course. An Exam takes reports only after its sign-off.
 
 ## Writing lessons and reference pages
 

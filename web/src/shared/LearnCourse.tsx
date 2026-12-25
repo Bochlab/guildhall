@@ -11,7 +11,7 @@ import { day, days, minute, until } from "@/lib/format"
 import { mayEnter } from "@/lib/sites"
 import { freeGB } from "@/lib/theme"
 import { CourseMarkdown } from "@/shared/CourseMarkdown"
-import { BlueprintArt } from "@/shared/Design"
+import { CourseArt } from "@/shared/Art"
 import { Cell } from "@/shared/Listing"
 import { OutlineRow, Passed, UnitState } from "@/shared/Outline"
 import { StateBadge } from "@/shared/RangeState"
@@ -50,9 +50,7 @@ export function LearnCoursePage() {
   const exam = c.exam
   // Continue: the unit the server picks, as Home does; none when nothing outstanding can be launched today.
   const next = c.next ? outline.find((u) => u.key === c.next!.unit) : undefined
-  const first = units.find((u) => u.blueprint)?.blueprint
   const heaviest = units.map((u) => u.blueprint).filter((b) => !!b).sort((a, b) => b!.ramGB - a!.ramGB)[0]
-  const banner = c.banner ? `/api/courses/${c.id}/files/banner.png` : undefined
   // What was signed off: of a sitting, or of staff's own, whom the Exam itself shows whole.
   const signed = exam?.state === "passed" || exam?.state === "failed" ? { result: exam.state, note: exam.note } : c.signed
   const begun = started || (c.progress?.status ?? "not_started") !== "not_started"
@@ -81,6 +79,7 @@ export function LearnCoursePage() {
             {staff && <span className="text-small text-muted">v{c.version}</span>}
           </div>
           <h1>{c.title}</h1>
+          {c.campaigns?.map((x) => <p key={x.id} className="text-small text-muted">Course {x.position} of {x.courses} in the Campaign <Link className="text-accent underline" to={`/campaigns/${x.id}`}>{x.title}</Link></p>)}
           <p className="text-body text-muted">{c.description || (exam ? `An Exam, open on ${days(exam)}. Its pages and Range Units show only on its days.` : units.length > 0 ? "Read its pages, do its units, and launch a Range for each Range Unit." : activities.length > 0 ? "Read its pages and do its activities. It has no Range to launch." : "Read its pages. It has no Range to launch.")}</p>
           {!exam && requirements(c.units, c.style) && <p className="text-small text-muted">{requirements(c.units, c.style)}</p>}
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">
@@ -135,9 +134,7 @@ export function LearnCoursePage() {
             </div>
           )}
         </div>
-        <div className="order-1 min-h-40 overflow-hidden rounded-t-[5px] md:order-2 md:rounded-l-none md:rounded-r-[5px]">
-          {first ? <BlueprintArt b={first} src={banner} className="h-full min-h-40" /> : <div className="art hue-gray h-full min-h-40" aria-hidden><img src={banner ?? "/art/banner-generic.png"} alt="" /></div>}
-        </div>
+        <CourseArt c={c} className="order-1 h-full min-h-40 rounded-t-[5px] md:order-2 md:rounded-l-none md:rounded-r-[5px]" />
       </section>
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${units.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.42fr)]" : ""}`}>

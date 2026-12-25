@@ -806,9 +806,11 @@ func TestRecordsAreCopiedToAnotherLRS(t *testing.T) {
 	v.set(204, nil)
 	again()
 	arrived()
-	if c := a.copyState(admin); c["problem"] != "" || c["waiting"] != 0.0 {
-		t.Errorf("after it came back: %v", c)
-	}
+	// The other store has them a moment before Guildhall keeps that it does.
+	eventually(t, "nothing waiting and no problem after it came back", func() bool {
+		c := a.copyState(admin)
+		return c["problem"] == "" && c["waiting"] == 0.0
+	})
 
 	hold := make(chan struct{})
 	defer close(hold)

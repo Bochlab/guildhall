@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { Key, KeyCreate } from "@/api/types"
-import { Button, CopyButton, Input, Label, Note } from "@/components/ui"
+import { CopyButton } from "@/components/more"
+import { Button, Input, Label, Note } from "@/components/ui"
 
 // Making an API key, on the Profile and on the Forge's Home.
 

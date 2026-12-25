@@ -200,6 +200,12 @@ func TestCourseSubmitRefusesABadActivityWithThePathAndTheFix(t *testing.T) {
 		return map[string]string{"course.yml": "title: Q\nstyle: " + style + "\nunits:\n  - kind: quiz\n    key: q\n    title: Q\n    pass_mark: 1\n" + questions +
 			"  - {key: r, title: R, blueprint: kali-desktop, instructions: r.md, checks: [{key: k, kind: flag, description: d, points: 1, answer: a}]}\n", "r.md": "R"}
 	}
+	question := func(is string) map[string]string {
+		return quizWith("course", "    questions: [{key: a, prompt: P, "+is+"}]\n")
+	}
+	practice := func(is string) map[string]string {
+		return map[string]string{"course.yml": "title: Q\nunits:\n  - {kind: knowledge_check, key: q, title: Q, questions: [{key: a, prompt: P, " + is + "}]}\n"}
+	}
 	quizOnly := func(style string) map[string]string {
 		return map[string]string{"course.yml": "title: Q\nstyle: " + style + "\nunits:\n  - kind: quiz\n    key: q\n    title: Q\n    pass_mark: 1\n    questions:\n      - {key: a, prompt: Pick one, choices: [{key: y, text: y}, {key: n, text: n}], answer: y}\n"}
 	}
@@ -259,7 +265,7 @@ func TestCourseSubmitRefusesABadActivityWithThePathAndTheFix(t *testing.T) {
 		"NaN pass mark":               {with("pass_mark: 0.75", "pass_mark: .nan"), "pass_mark NaN"},
 		"weight on a knowledge check": {with("prompt: Which letter", "weight: 2\n        prompt: Which letter"), "takes no weight"},
 		// Wrong fields
-		"unknown kind":                     {with("kind: knowledge_check", "kind: video"), "kind \"video\" is not page, knowledge_check, quiz, or range"},
+		"unknown kind":                     {with("kind: knowledge_check", "kind: video"), "kind \"video\" is not page, knowledge_check, quiz, flashcards, or range"},
 		"checks on a quiz":                 {with("    pass_mark: 0.75\n", "    pass_mark: 0.75\n    checks: [{key: k, kind: flag, description: d, points: 1, answer: a}]\n"), "a quiz does not take checks"},
 		"media on a short page":            {with("  - page: intro.md\n    title: Before you start\n", "  - page: intro.md\n    title: Before you start\n    media: [{file: media/demo.mp4, alt: x, captions: media/demo.vtt}]\n"), "write kind: page and a key to give it media"},
 		"move_on on a short page":          {with("  - page: intro.md\n    title: Before you start\n", "  - page: intro.md\n    title: Before you start\n    move_on: Completed\n"), "give it move_on"},
@@ -272,6 +278,25 @@ func TestCourseSubmitRefusesABadActivityWithThePathAndTheFix(t *testing.T) {
 		"knowledge check without feedback": {with("{key: r, text: r, feedback: \"No: r lets them read it.\"}", "{key: r, text: r}"), "needs feedback"},
 		"one choice":                       {with("choices: [{key: owner, text: Its owner}, {key: anyone, text: Anyone}]", "choices: [{key: owner, text: Its owner}]"), "needs from 2 to 12 choices"},
 		"key with a colon":                 {with("key: watch", "key: \"page:intro.md\""), "needs a key of letters"},
+		// Fill-in and ordering questions
+		"unknown question kind":      {with("        weight: 3\n", "        weight: 3\n        kind: essay\n"), "kind \"essay\" is not choice, fill_in, or ordering"},
+		"fill-in with choices":       {with("      - key: q2\n", "      - key: q2\n        kind: fill_in\n"), "a fill-in has no choices"},
+		"fill-in without answers":    {question("kind: fill_in"), "needs from 1 to 20 answers"},
+		"fill-in with one answer":    {question("kind: fill_in, answer: a"), "a fill-in takes answers, a list"},
+		"the same answer twice":      {question("kind: fill_in, answers: [ls -l, ' LS   -l ']"), "answer 2 is the same as answer 1"},
+		"an empty answer":            {question("kind: fill_in, answers: [ls, ' ']"), "answer 2 is empty"},
+		"ordering with an answer":    {question("kind: ordering, answer: a, choices: [{key: a, text: A}, {key: b, text: B}]"), "an ordering takes no answer"},
+		"flashcards without a card":  {map[string]string{"course.yml": "title: Q\nunits: [{kind: flashcards, key: q, title: Q}]\n"}, "needs from 1 to 200 cards"},
+		"a flashcard without a back": {map[string]string{"course.yml": "title: Q\nunits: [{kind: flashcards, key: q, title: Q, cards: [{key: a, front: F}]}]\n"}, "card 1 needs a back"},
+		"two flashcards of one key":  {map[string]string{"course.yml": "title: Q\nunits: [{kind: flashcards, key: q, title: Q, cards: [{key: a, front: F, back: B}, {key: a, front: G, back: B}]}]\n"}, "used twice"},
+		"a quiz as a sheet":          {map[string]string{"course.yml": "title: Q\nunits: [{kind: quiz, key: q, title: Q, pass_mark: 1, sheet: true, questions: [{key: a, prompt: P, answer: a, choices: [{key: a, text: A}, {key: b, text: B}]}]}]\n"}, "a quiz does not take sheet"},
+		"a diagram without a text":   {map[string]string{"course.yml": "title: Q\nunits: [{page: a.md, title: A}]\n", "a.md": "```diagram\nKali -> Server\n```\n"}, "diagram 1: line 1: a diagram starts with alt:"},
+		"an order with a gap":        {question("kind: ordering, orders: [a], choices: [{key: a, text: A}, {key: b, text: B}]"), "order 1 does not name each choice's key once"},
+		"the first order again":      {question("kind: ordering, orders: [\"a, b\"], choices: [{key: a, text: A}, {key: b, text: B}]"), "order 1 is there already"},
+		"steps of one text":          {question("kind: ordering, choices: [{key: a, text: A}, {key: b, text: ' a'}]"), "choice 2 says the same as an earlier one"},
+		"practice needs feedback":    {practice("kind: fill_in, answers: [x]"), "needs feedback, shown once it is answered"},
+		"answers on single choice":   {with("        answer: owner\n", "        answer: owner\n        answers: [a]\n"), "answers are for kind: fill_in"},
+		"feedback on a step":         {practice("kind: ordering, feedback: f, choices: [{key: a, text: A, feedback: no}, {key: b, text: B}]"), "a step has no feedback of its own"},
 		// Duplicate IDs
 		"unit key twice":      {with("key: final", "key: watch"), "the unit key \"watch\" is used twice"},
 		"Range key of a quiz": {with("key: two", "key: final"), "the unit key \"final\" is used twice"},
@@ -492,7 +517,7 @@ func TestAnUnsignedExamResultNeverShowsInTheOrdinaryCourseThatReplacesIt(t *test
 	// The next version is an ordinary Course: a page keyed as the Exam's first Range Unit, and its second Range Unit.
 	f := examCourse()
 	f["course.yml"] = strings.Replace(strings.Replace(f["course.yml"], "style: exam\n", "", 1),
-		"  - key: one\n    title: One\n    blueprint: kali-desktop\n    instructions: one.md\n    checks:\n      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hint: Think of abc}\n",
+		"  - key: one\n    title: One\n    blueprint: kali-desktop\n    instructions: one.md\n    checks:\n      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hints: [Think of abc]}\n",
 		"  - kind: page\n    key: one\n    title: One\n    page: one.md\n    move_on: NotApplicable\n", 1)
 	f["course.yml"] = strings.Replace(f["course.yml"], "    submits: 2\n", "", 1)
 	a.writeCourse("exam", f)

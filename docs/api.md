@@ -12,7 +12,7 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 | open Range Units from another LMS | [cmi5](#launch-from-another-lms) | an LMS an Admin listed |
 | watch that Guildhall runs | [health](#health) | nothing |
 
-People can also sign in through your own identity provider, over OpenID Connect. Register Guildhall there with the redirect URL `<GUILDHALL_URL>/api/oidc/callback`, and see the `OIDC_` settings in [`.env.example`](../.env.example).
+People can also sign in through [your own identity provider](single-sign-on.md), over OpenID Connect.
 
 Any other address under `/api/` belongs to Guildhall's own pages and changes without notice. Guildhall is in development: until the first release, what is on this page may change too.
 
@@ -227,7 +227,7 @@ hall '/api/forge/archives?base=courses/first-steps@3' \
 
 `GET /api/forge/projects/{id}`
 
-Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first.
+Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first. `comments` are what reviewers said of the releases they sent back, each with its answer and, once it is done, `doneBy`; people answer them in the Forge.
 
 ```bash
 hall /api/forge/projects/12

@@ -33,7 +33,7 @@ export function unitHref(course: string | { slug: string; style: string }, u: Pi
 }
 
 /** What a unit of a Course is, in words. */
-export const KIND_WORD: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", range: "Range Unit", publisher: "Publisher activity", block: "Block" }
+export const KIND_WORD: Record<string, string> = { page: "Page", knowledge_check: "Knowledge check", quiz: "Quiz", flashcards: "Flashcards", range: "Range Unit", publisher: "Publisher activity", block: "Block" }
 
 /** The units of a Course's outline: its Range Units and the AUs the Course player or a publisher's site plays, in order. */
 export const outlineUnits = (us: LearnUnit[]) => us.filter((u) => u.kind === "range" || u.au !== undefined)
@@ -151,3 +151,6 @@ export const STANDING: Record<string, [string, "ok" | "warn" | "dim"]> = {
 export function submitsLeft(u: Pick<LearnUnit, "submits" | "submitsUsed">) {
   return Math.max(0, (u.submits ?? 1) - (u.submitsUsed ?? 0))
 }
+
+/** What a learner may report a unit as. */
+export const REPORT: Record<string, string> = { unclear: "It is unclear", wrong: "It is wrong", outdated: "It is out of date" }

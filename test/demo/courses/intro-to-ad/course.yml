@@ -21,4 +21,4 @@ units:
         description: "The fully qualified name of the domain."
         points: 10
         answer: "demo.lab"
-        hint: "It ends in .lab."
+        hints: ["It ends in .lab."]

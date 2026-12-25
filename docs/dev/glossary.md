@@ -43,12 +43,30 @@ An assignable unit of a Course that gives the Trainee a Range and is graded by C
 _Avoid_: Lab, challenge unit, exercise
 
 **Knowledge check**:
-An assignable unit of a Course with single-choice practice questions and feedback on every choice, not scored. Satisfied once completed by default; it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with practice questions and feedback on every answer, not scored. Satisfied once completed by default; it never earns XP, Exam credit or CTF points.
 _Avoid_: Quiz (for the unscored kind), question set
 
 **Quiz**:
-An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with scored questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
 _Avoid_: Test, exam (for a quiz)
+
+**Flashcards**:
+An assignable unit of a Course for practice apart from questions: cards the learner turns, saying whether they knew each. Never scored. A missed card comes again the next day, a known one after a longer time each time. Satisfied once every card was seen by default.
+_Avoid_: Deck, quiz (for these)
+
+**Sheet**:
+A page marked as made to be printed, such as a list of commands. The Player prints it alone, with the Course's name and version.
+_Avoid_: Handout, cheat sheet
+
+**What people get wrong**:
+The part of a version's report that lists its Checks and questions by how many of those who tried never got them right, for everyone or one Class. An Exam's work counts there once it is signed off.
+_Avoid_: Item analysis, heat map
+
+**Diagram**:
+A small picture of boxes and lines that an Author writes as text in a page. It always comes with one line on what it shows, and the same as text.
+
+**Question**:
+Part of a Knowledge check or a Quiz: a single choice, a fill-in (a short typed answer, compared without its capital letters and extra spaces) or an ordering (steps put in order). It may have more than one right answer or order.
 
 **Assignment**:
 An Instructor's grant of a Course or Range design to Trainees or a Class, giving each Trainee their own Range. It may carry a window of days outside which it cannot be launched, a due date that only reminds, or for an Exam the day it is scheduled. A Campaign is the kind of Assignment that gives one Class several Courses in order.
@@ -59,6 +77,22 @@ _Avoid_: Enrollment, allocation
 **Check**:
 One graded test of a Trainee's work: a flag answer, the state of a Range VM, or telemetry from the Range, each expected to match or not to match.
 _Avoid_: Test, rule, objective, task
+
+**Hint**:
+One of up to five lines an Author gives a Check, in order. A learner opens them one at a time once their last Submit did not pass the Check. A hint costs no points, and an Instructor sees how many were opened.
+_Avoid_: Clue, tip, help
+
+**Debrief**:
+What an Author wrote for after the pass of a Range Unit, shown beside the result while the Range is still there. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
+_Avoid_: Solution, walkthrough, summary
+
+**Review comment**:
+What a reviewer says of one unit, file or line of a release, sent together with the return. It keeps the text it was about, and stays with the project, never in the published Course. Its Author answers it and marks it as done; an open one stops no approval.
+_Avoid_: Remark, thread, issue
+
+**Report**:
+What a learner says is unclear, wrong or out of date in a unit, in up to 500 characters if they like. The Course's Authors read it beside the project, with the release it is about and without who sent it, until one of them closes it with a reason. An Exam takes one only once it is signed off.
+_Avoid_: Feedback, ticket, flag, comment
 
 **Events Check**:
 A Check that reads a log on a Range VM at Submit (auditd or the journal on Linux; Sysmon, the Security log, or PowerShell on Windows) and matches a pattern against each event since the Range was deployed or last Reset. When the logging on that VM was interrupted (stopped, reconfigured, uninstalled, or cleared) in that time, one that must not match fails, and staff see what was interrupted.
@@ -258,5 +292,5 @@ Deleting a person with everything they did, and taking their email out of what s
 _Avoid_: Purge, anonymize, forget
 
 **Campaign**:
-An Assignment of an ordered list of two or more ordinary Courses to one Class, with a title and a goal written for the whole Class. Members start with the first Course. Each later Course opens through the Campaign once all preceding Courses are passed, and stays open for good once opened. Credit earned out of order adds to the count without opening a Course. A locked Private Course stays unnamed unless the member has another grant. Staff may change its title, goal and days, and add a Course after the last until someone completes it. Its Class and the order of its Courses stay; Use again makes a new Campaign from it for another Class or order. Its roster on the Assignments page and its column in the Class's grid show each member the same count, current Course and reason to wait as their Home. Once a member completes it, Guildhall keeps one dated completion receipt with the exact Course versions, which a later Approval, retirement or removal never withdraws.
+An Assignment of an ordered list of two or more Courses to one Class, CTFs among them but no Exam, with a title and a goal written for the whole Class. Members start with the first Course. Each later Course opens through the Campaign once all preceding Courses are passed, and stays open for good once opened. Credit earned out of order adds to the count without opening a Course. A locked Private Course stays unnamed unless the member has another grant. Staff may change its title, goal and days, and add a Course after the last until someone completes it. Its Class and the order of its Courses stay; Use again makes a new Campaign from it for another Class or order. Its roster on the Assignments page and its column in the Class's grid show each member the same count, current Course and reason to wait as their Home and the Campaign's own page. Once a member completes it, Guildhall keeps one dated completion receipt with the exact Course versions, which a later Approval, retirement or removal never withdraws.
 _Avoid_: Program, path, track, curriculum

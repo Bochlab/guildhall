@@ -156,7 +156,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   await expect(page.getByRole("region", { name: "Deploy log" })).toContainText("PLAY RECAP SUCCESS")
   await page.getByText("Deploy log", { exact: true }).click()
   page.off("request", onRequest)
-  // Submit grades every Check; the hint shows after a fail, and the state Check fails on what the VM holds.
+  // Submit grades every Check; the hints open after a fail, and the state Check fails on what the VM holds.
   const checks = page.getByRole("region", { name: "Checks" })
   await checks.getByLabel(/release codename/).fill("kali-rolling")
   // A Submit the server had no turn for is not counted; the same button sends it again.
@@ -166,8 +166,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   await checks.getByRole("button", { name: "Submit" }).click()
   const grade = checks.getByRole("status").filter({ hasText: /^Last Attempt:/ })
   await expect(grade).toHaveText("Last Attempt: 10 of 40 points, not passed.", { timeout: 15_000 })
-  await expect(checks.getByText("Hint: The kali user may use sudo.")).toBeVisible()
-  await expect(checks.getByText("Hint: echo hello > /tmp/guildhall.txt")).toBeVisible()
+  await expect(checks.getByRole("button", { name: /^Open a hint/ })).toHaveCount(3)
   await expect(checks.getByText("cat /tmp/guildhall.txt")).toBeVisible() // staff see a state Check's command
   await expect(checks.getByText("proctitle=.*cat /root/flag\\.txt")).toBeVisible() // and an events Check's pattern
   await expect(checks.getByRole("list", { name: "Attempts" }).getByText("Not passed")).toBeVisible()

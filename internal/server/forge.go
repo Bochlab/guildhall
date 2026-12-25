@@ -138,7 +138,7 @@ func (s *Server) forgeErr(w http.ResponseWriter, r *http.Request, p identity.Per
 		fail(w, http.StatusConflict, sentence(err))
 	case errors.Is(err, catalog.ErrNoProject), errors.Is(err, catalog.ErrNoRevision), errors.Is(err, catalog.ErrNoRelease), errors.Is(err, catalog.ErrNoSource), errors.Is(err, catalog.ErrNoUnit):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, catalog.ErrNote):
+	case errors.Is(err, catalog.ErrNote), errors.Is(err, catalog.ErrComment):
 		fail(w, http.StatusBadRequest, err.Error())
 	default:
 		return s.catalogErr(w, err)
@@ -162,6 +162,36 @@ func (s *Server) projects(ctx context.Context, p identity.Person) ([]api.Project
 		return nil, err
 	}
 	return s.cat.Projects(ctx, p, *set.SecondPerson)
+}
+
+// wrongAnswers is what people answered wrongly to a Course's questions, without who, for its Author.
+func (s *Server) wrongAnswers(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.WrongAnswers(r.Context(), pathID(r))
+}
+
+// learnerReports is what learners reported on a Course, without who, for its Author.
+func (s *Server) learnerReports(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.Reports(r.Context(), pathID(r))
+}
+
+func (s *Server) closeReport(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReportClose) {
+	report, _ := strconv.ParseInt(r.PathValue("report"), 10, 64)
+	err := s.cat.CloseReport(r.Context(), p.Email, pathID(r), report, req.Reason)
+	switch {
+	case errors.Is(err, catalog.ErrReportReason):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, catalog.ErrNoReport):
+		fail(w, http.StatusConflict, err.Error())
+	case s.forgeErr(w, r, p, err):
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) answerComment(w http.ResponseWriter, r *http.Request, p identity.Person, req api.CommentAnswer) {
+	comment, _ := strconv.ParseInt(r.PathValue("comment"), 10, 64)
+	if s.forgeErr(w, r, p, s.cat.AnswerComment(r.Context(), p.Email, pathID(r), comment, req)) {
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // forgeInstructions is what an AI agent reads before it writes content for this Guildhall.
@@ -466,7 +496,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	case "submit":
 		rel, err = s.cat.Submit(r.Context(), p, id, note.Note)
 	case "return":
-		rel, err = s.cat.Return(r.Context(), id, note.Note)
+		rel, err = s.cat.Return(r.Context(), p.Email, id, note)
 	case "code":
 		rel, done, err = s.cat.LetCode(r.Context(), p, id, req.Digest)
 	case "approve":

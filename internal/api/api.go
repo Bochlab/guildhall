@@ -559,7 +559,7 @@ type CourseReach struct {
 
 // ReachCampaign is a Campaign that holds a Course, as its Approval or retirement would change it: the Course
 // is its step Position; Unfinished is how many current members have no completion receipt of it, who resume at that
-// step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no Approved ordinary
+// step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no live release of the
 // Course, so only who started it can finish the Campaign; receipts already kept stay.
 type ReachCampaign struct {
 	ID         int64  `json:"id"`
@@ -665,6 +665,16 @@ type LearnCourse struct {
 	// Next is the unit Continue offers in this Course, as Home picks it: the first counted unit still
 	// outstanding that can be launched today, from the one last worked on; absent when none can be. Only on one Course.
 	Next *Continue `json:"next,omitempty"`
+	// Campaigns are those of the person that open the Course to them. Only on one Course.
+	Campaigns []CourseCampaign `json:"campaigns,omitempty"`
+}
+
+// CourseCampaign is a Campaign of the person asking, as a Course in it names it: the Course is number Position of Courses.
+type CourseCampaign struct {
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Position int    `json:"position"`
+	Courses  int    `json:"courses"`
 }
 
 // ExamTake is a Trainee's sitting of an Exam, through the Assignment that gives it to them.
@@ -739,6 +749,8 @@ type LearnUnit struct {
 	Checks          []LearnCheck `json:"checks,omitempty"`
 	Attempts        []Attempt    `json:"attempts,omitempty"`
 	EarlierAttempts []Attempt    `json:"earlierAttempts,omitempty"`
+	// Debrief is what its Author wrote for after the pass, in Markdown: only once the person passed it, and never in an Exam.
+	Debrief string `json:"debrief,omitempty"`
 }
 
 // LearnCheck is a Check as a person taking its Range Unit sees it: never its answer, VM, path, or command.
@@ -750,6 +762,9 @@ type LearnCheck struct {
 	Points      int    `json:"points"`
 	// Required: the Range Unit never passes without it.
 	Required bool `json:"required"`
+	// OpenedHints is what the person opened of its hints, in order; MoreHints how many are left to open, 0 until a Submit
+	// did not pass the Check. Never in an Exam.
+	OpenedHints `tstype:",extends"`
 	// VM, Command, and Output are a state Check's, for staff only; a Trainee never gets them.
 	VM      string `json:"vm,omitempty"`
 	Command string `json:"command,omitempty"`
@@ -758,6 +773,35 @@ type LearnCheck struct {
 	Source  string `json:"source,omitempty"`
 	EventID int    `json:"eventId,omitempty"`
 	Pattern string `json:"pattern,omitempty"`
+}
+
+// OpenedHints is how far a person is in a Check's hints.
+type OpenedHints struct {
+	Hints     []string `json:"hints,omitempty"`
+	MoreHints int      `json:"moreHints,omitempty"`
+}
+
+// HintRequest opens the next hint of a Check (POST /api/learn/courses/{slug}/units/{key}/hint). Version is the Course
+// version the page shows, and Shown how many hints it shows already: the same request again opens no other.
+type HintRequest struct {
+	Version int64  `json:"version"`
+	Check   string `json:"check"`
+	Shown   int    `json:"shown"`
+}
+
+// UnitReport says what is wrong with a unit (POST /api/learn/courses/{slug}/units/{key}/report). Version is the Course
+// version the page shows.
+type UnitReport struct {
+	Version int64  `json:"version"`
+	Kind    string `json:"kind"` // unclear, wrong or outdated
+	Note    string `json:"note"` // up to 500 characters, or empty
+}
+
+// HintUse is how many of a Check's hints a person opened.
+type HintUse struct {
+	Check  string `json:"check"`
+	Opened int    `json:"opened"`
+	Of     int    `json:"of"`
 }
 
 // AUSubmit is a Submit on a launch of a Range Unit's AU: the browser's ID for this action, kept for its
@@ -804,8 +848,6 @@ type CheckResult struct {
 	Meant bool `json:"meant,omitempty"`
 	// Reason says why the Check failed without being compared: no answer, or it could not be run.
 	Reason string `json:"reason,omitempty"`
-	// Hint is the Check's hint, given once it failed.
-	Hint string `json:"hint,omitempty"`
 	// Found is what a state Check's command gave: its exit code, then what it printed. For staff only.
 	Found string `json:"found,omitempty"`
 	// Expected is a seeded flag Check's flag in the Range graded, kept as the Range may go. For staff only.
@@ -910,6 +952,8 @@ type TraineeUnit struct {
 	PassedAt *time.Time     `json:"passedAt,omitempty"`
 	EarnedAt *time.Time     `json:"earnedAt,omitempty"`
 	Attempts []StaffAttempt `json:"attempts"`
+	// Hints are the Checks whose hints the person opened, on the version measured.
+	Hints []HintUse `json:"hints,omitempty"`
 }
 
 // Review is one person's sitting of an Exam, ready for an Instructor to sign off.
@@ -1048,7 +1092,7 @@ type CourseFiles struct {
 // CourseUnit is one activity of a Course, in course.yml's words, in JSON too: a page, a knowledge check, a quiz, or
 // a Range Unit, by Kind. The yaml tags also name the generated TypeScript fields, so the two must agree.
 type CourseUnit struct {
-	// Kind is page, knowledge_check, quiz, or range. A unit written without one is a short page (Page set) or Range
+	// Kind is page, knowledge_check, quiz, flashcards, or range. A unit written without one is a short page (Page set) or Range
 	// Unit; once read, every unit has its Kind and its Key.
 	Kind string `json:"kind" yaml:"kind,omitempty"`
 	// Page is a Markdown file in the Course folder.
@@ -1062,6 +1106,10 @@ type CourseUnit struct {
 	MoveOn string `json:"move_on,omitempty" yaml:"move_on,omitempty"`
 	// Media is a page's audio and video, each with its text alternatives.
 	Media []Media `json:"media,omitempty" yaml:"media,omitempty"`
+	// Sheet marks a page made to be printed, such as a list of commands.
+	Sheet bool `json:"sheet,omitempty" yaml:"sheet,omitempty"`
+	// Cards are the flashcards of a unit of that kind, in order.
+	Cards []Card `json:"cards,omitempty" yaml:"cards,omitempty"`
 	// Questions are a knowledge check's or a quiz's, in order.
 	Questions []Question `json:"questions,omitempty" yaml:"questions,omitempty"`
 	// Blueprint is the id of the Blueprint whose Approved version the Range Unit launches.
@@ -1075,7 +1123,9 @@ type CourseUnit struct {
 	// PassMark is the share of points that passes, above 0 and at most 1.
 	PassMark float64 `json:"pass_mark,omitempty" yaml:"pass_mark,omitempty"`
 	// Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
-	Submits int     `json:"submits,omitempty" yaml:"submits,omitempty"`
+	Submits int `json:"submits,omitempty" yaml:"submits,omitempty"`
+	// Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
+	Debrief string  `json:"debrief,omitempty" yaml:"debrief,omitempty"`
 	Checks  []Check `json:"checks,omitempty" yaml:"checks,omitempty"`
 }
 
@@ -1088,14 +1138,30 @@ type Media struct {
 	Transcript string `json:"transcript,omitempty" yaml:"transcript,omitempty"`
 }
 
-// Question is one single-choice question of a knowledge check or a quiz. Answer is the key of the right Choice; Weight
-// is what it counts in a quiz, 1 unless set.
+// Card is one flashcard: what it asks, and what is on its back.
+type Card struct {
+	Key   string `json:"key" yaml:"key"`
+	Front string `json:"front" yaml:"front"`
+	Back  string `json:"back" yaml:"back"`
+}
+
+// Question is one question of a knowledge check or a quiz. Weight is what it counts in a quiz, 1 unless set.
 type Question struct {
-	Key     string   `json:"key" yaml:"key"`
-	Prompt  string   `json:"prompt" yaml:"prompt"`
-	Weight  *int     `json:"weight,omitempty" yaml:"weight,omitempty"`
-	Choices []Choice `json:"choices" yaml:"choices"`
-	Answer  string   `json:"answer" yaml:"answer"`
+	Key string `json:"key" yaml:"key"`
+	// Kind is fill_in (a short answer the learner types) or ordering (Choices to put in order); empty for a single choice.
+	Kind   string `json:"kind,omitempty" yaml:"kind,omitempty"`
+	Prompt string `json:"prompt" yaml:"prompt"`
+	Weight *int   `json:"weight,omitempty" yaml:"weight,omitempty"`
+	// Choices are what a single choice offers, or the steps of an ordering, in a right order.
+	Choices []Choice `json:"choices,omitempty" yaml:"choices,omitempty"`
+	// Answer is the key of the right Choice of a single choice.
+	Answer string `json:"answer,omitempty" yaml:"answer,omitempty"`
+	// Answers are the texts a fill-in accepts: case does not count, nor how many spaces stand together or at the ends.
+	Answers []string `json:"answers,omitempty" yaml:"answers,omitempty"`
+	// Orders are the other right orders of an ordering, each the keys of all its Choices with commas between them.
+	Orders []string `json:"orders,omitempty" yaml:"orders,omitempty"`
+	// Feedback is shown after an answer to a fill-in or an ordering of a knowledge check.
+	Feedback string `json:"feedback,omitempty" yaml:"feedback,omitempty"`
 }
 
 // Choice is one answer a Question offers, with the Feedback shown once it is picked; a knowledge check's needs one.
@@ -1116,11 +1182,12 @@ type Check struct {
 	// Expect is match or no_match.
 	Expect   string `json:"expect" yaml:"expect"`
 	Required bool   `json:"required" yaml:"required"`
-	Hint     string `json:"hint,omitempty" yaml:"hint,omitempty"`
-	Answer   string `json:"answer,omitempty" yaml:"answer,omitempty"`
-	VM       string `json:"vm,omitempty" yaml:"vm,omitempty"`
-	Path     string `json:"path,omitempty" yaml:"path,omitempty"`
-	Command  string `json:"command,omitempty" yaml:"command,omitempty"`
+	// Hints lead a learner on after a Submit the Check did not pass, opened one at a time in this order.
+	Hints   []string `json:"hints,omitempty" yaml:"hints,omitempty"`
+	Answer  string   `json:"answer,omitempty" yaml:"answer,omitempty"`
+	VM      string   `json:"vm,omitempty" yaml:"vm,omitempty"`
+	Path    string   `json:"path,omitempty" yaml:"path,omitempty"`
+	Command string   `json:"command,omitempty" yaml:"command,omitempty"`
 	// Output, when set, is what a state Check's command must print, spaces at the ends ignored.
 	Output string `json:"output,omitempty" yaml:"output,omitempty"`
 	// Source is the log an events Check reads on VM: sysmon, security, or powershell on Windows, auditd or journal
@@ -1482,7 +1549,7 @@ type Assignment struct {
 	// Courses in order, each named. Absent for other Assignments.
 	Goal  string         `json:"goal,omitempty"`
 	Steps []CampaignStep `json:"steps,omitempty"`
-	// Gaps alert staff to a Campaign's Courses that have no Approved ordinary version now (retired, or an Exam or a
+	// Gaps alert staff to a Campaign's Courses that have no live version now (retired, or an Exam or a
 	// CTF): each still counts as required, so nobody finishes it until one is approved.
 	Gaps []string `json:"gaps,omitempty"`
 }
@@ -1535,6 +1602,8 @@ type CampaignStep struct {
 	// nothing else lets them see it: a Campaign never discloses a Private Course's title.
 	Slug  string `json:"slug,omitempty"`
 	Title string `json:"title,omitempty"`
+	// Style is course or ctf, when Slug is shown: a CTF is taken in the Arena.
+	Style string `json:"style,omitempty"`
 	// Locked is true, on Home, while the Campaign does not open the Course to the person: each Course after the first
 	// one that does not count for them yet.
 	Locked bool `json:"locked"`
@@ -1653,8 +1722,8 @@ type AssignmentRequest struct {
 	OpensOn  string `json:"opensOn"`
 	ClosesOn string `json:"closesOn"`
 	DueOn    string `json:"dueOn"`
-	// Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+	// Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two live
+	// Courses or CTFs by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
 	// same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
 	// ignore them.
 	Title   string   `json:"title,omitempty"`
@@ -1867,6 +1936,9 @@ type AUView struct {
 	Text      string       `json:"text,omitempty"`
 	Media     []AUMedia    `json:"media,omitempty"`
 	Questions []AUQuestion `json:"questions,omitempty"`
+	// Sheet is set on a page made to be printed.
+	Sheet bool     `json:"sheet,omitempty"`
+	Cards []AUCard `json:"cards,omitempty"`
 	// PassMark is a quiz's share of the questions' weight that passes.
 	PassMark float64 `json:"passMark,omitempty"`
 	// Summary and Minutes are a Range Unit's own.
@@ -1888,9 +1960,23 @@ type AUMedia struct {
 	TranscriptPath string `json:"transcriptPath,omitempty"`
 }
 
-// AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer.
+// AUCard is one flashcard and when its learner sees it again.
+type AUCard struct {
+	Key   string `json:"key"`
+	Front string `json:"front"`
+	Back  string `json:"back"`
+	// Due is whether to show it now: it was not seen yet, or its time to come again is here. Next is that time, once
+	// it was seen, and Missed whether they did not know it the last time.
+	Due    bool       `json:"due"`
+	Next   *time.Time `json:"next,omitempty"`
+	Missed bool       `json:"missed,omitempty"`
+}
+
+// AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer. An
+// ordering's choices are its steps by their text, in the alphabet's order, with keys that say nothing about the right one.
 type AUQuestion struct {
 	Key     string     `json:"key"`
+	Kind    string     `json:"kind,omitempty"`
 	Prompt  string     `json:"prompt"`
 	Weight  int        `json:"weight,omitempty"`
 	Choices []AUChoice `json:"choices"`
@@ -1922,10 +2008,10 @@ type AUSaved struct {
 	Satisfied bool `json:"satisfied"`
 }
 
-// AUFeedback is a knowledge check's answer to one response: whether it was right, and the chosen choice's feedback.
+// AUFeedback is a knowledge check's answer to one response: whether it was right, and what its Author says to it.
 type AUFeedback struct {
-	// Choice is the response the feedback answers.
-	Choice   string `json:"choice"`
+	// Response is what the feedback answers.
+	Response string `json:"response"`
 	Correct  bool   `json:"correct"`
 	Feedback string `json:"feedback,omitempty"`
 }
@@ -1961,9 +2047,47 @@ type PreviewActivity struct {
 }
 
 // AUResponses answers questions of a knowledge check or a quiz (all of them, for a quiz), or saves a quiz's answers
-// before it is submitted: question key to choice key.
+// before it is submitted, by question key: the key of the choice, the text typed, or an ordering's keys in order, with
+// commas between them.
 type AUResponses struct {
 	Responses map[string]string `json:"responses"`
+}
+
+// WrongAnswer is one wrong answer that people gave to a question of a Course, in any of its releases, without who:
+// Response is a choice's key, an ordering's keys in the order given with commas between them, or a typed text in small
+// letters with single spaces.
+type WrongAnswer struct {
+	Unit     string `json:"unit"`
+	Question string `json:"question"`
+	Response string `json:"response"`
+	People   int    `json:"people"`
+	Times    int    `json:"times"`
+}
+
+// LearnerReport is what a learner reported on a unit of a Course, without who. Note is their text: untrusted, and shown
+// as text only.
+type LearnerReport struct {
+	ID       int64      `json:"id"`
+	Unit     string     `json:"unit"`
+	Title    string     `json:"title"`   // the unit's, in Version
+	Version  int32      `json:"version"` // the Course's
+	Kind     string     `json:"kind"`
+	Note     string     `json:"note"`
+	At       time.Time  `json:"at"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	ClosedBy string     `json:"closedBy,omitempty"`
+	Reason   string     `json:"reason,omitempty"`
+}
+
+// LearnerReports are a Course's: every open one, oldest first, and the 50 closed last.
+type LearnerReports struct {
+	Open   []LearnerReport `json:"open"`
+	Closed []LearnerReport `json:"closed"`
+}
+
+// ReportClose closes one with a reason, up to 500 characters.
+type ReportClose struct {
+	Reason string `json:"reason"`
 }
 
 // AuditEvent is one event of the local administrative audit.
@@ -2024,6 +2148,33 @@ type CourseReport struct {
 	// Quizzes are each quiz's submissions recorded on the version and the best scaled score of one, as a
 	// percentage: never Range Attempts or points.
 	Quizzes []QuizScore `json:"quizzes"`
+}
+
+// CourseMisses is what the people on a Course version get wrong, for staff: each Check and question someone tried, the
+// one most of them have not got yet first. It names nobody and holds no answer. Classes are those with someone who
+// tried one, to look at one alone. An Exam's work counts once it is signed off.
+type CourseMisses struct {
+	Classes []MissClass `json:"classes"`
+	Rows    []Miss      `json:"rows"`
+}
+
+type MissClass struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Miss is one Check or question: Tried people were graded on it, and Missing of them never got it right.
+type Miss struct {
+	Unit      string `json:"unit"`
+	UnitTitle string `json:"unitTitle"`
+	Key       string `json:"key"`
+	Check     bool   `json:"check"`
+	// Text is what the Check asks to be done, or the question's prompt.
+	Text string `json:"text"`
+	// Practice is set on a question that counts toward nothing: a knowledge check's.
+	Practice bool `json:"practice,omitempty"`
+	Tried    int  `json:"tried"`
+	Missing  int  `json:"missing"`
 }
 
 // ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
@@ -2300,6 +2451,8 @@ type Project struct {
 	Live int32 `json:"live"`
 	// Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
 	Waits bool `json:"waits"`
+	// Reports counts what learners reported on the Course that is still open.
+	Reports int32 `json:"reports"`
 }
 
 // ProjectDetail is a project's page.
@@ -2315,6 +2468,16 @@ type ProjectDetail struct {
 	// unit/check, unit/question and unit/question/choice. A new thing takes none of them, as records are kept by key.
 	Keys     []string `json:"keys"`
 	Released []string `json:"released"`
+	// Units are those of the release that is on its way, for a comment on one; empty without one.
+	Units []ReviewUnit `json:"units"`
+	// Comments are what reviewers said when they sent a release back, the newest release's first.
+	Comments       []ReviewComment `json:"comments"`
+	CommentChanges int64           `json:"commentChanges"` // grows with everything that happens to them
+}
+
+type ReviewUnit struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 type Revision struct {
@@ -2456,6 +2619,8 @@ type ProjectProgress struct {
 	Project Project   `json:"project"`
 	Problem string    `json:"problem"`
 	Tests   []TestRun `json:"tests"`
+	// CommentChanges is ProjectDetail's.
+	CommentChanges int64 `json:"commentChanges"`
 }
 
 // TestRun is the newest test run of one Range Unit of a release: Untouched is the grading right after the deploy, when
@@ -2497,8 +2662,45 @@ type ReleaseTest struct {
 	Workstation string `json:"workstation"`
 }
 
+// ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
 type ReleaseNote struct {
-	Note string `json:"note"`
+	Note     string         `json:"note"`
+	Comments []ReviewRemark `json:"comments,omitempty"`
+}
+
+// ReviewRemark is a comment to send: on a unit, on a file or a line of it, or, with neither, on the release as a whole.
+type ReviewRemark struct {
+	Unit string `json:"unit"`
+	Path string `json:"path"`
+	Line int32  `json:"line"` // of the file in the release's revision; 0 for the whole file
+	// About is the text it was about when it was written on an earlier release and its line is gone; else empty.
+	About string `json:"about"`
+	Body  string `json:"body"` // up to 2000 characters
+}
+
+// ReviewComment is one that was sent, with what became of it. It stays with the project and is in no published Course.
+type ReviewComment struct {
+	ID       int64     `json:"id"`
+	Revision int32     `json:"revision"` // of the release it is about
+	Unit     string    `json:"unit"`
+	Title    string    `json:"title"` // the unit's, in that revision
+	Path     string    `json:"path"`
+	Line     int32     `json:"line"`
+	About    string    `json:"about"` // the first 500 bytes of that line
+	Body     string    `json:"body"`
+	By       string    `json:"by"`
+	At       time.Time `json:"at"`
+	Answer   string    `json:"answer"`
+	AnswerBy string    `json:"answerBy"`
+	DoneBy   string    `json:"doneBy"`  // empty while it is open
+	Changes  int32     `json:"changes"` // an answer names it, so that it takes no other's place
+}
+
+// CommentAnswer sets the answer to a comment, empty for none, and whether it is done.
+type CommentAnswer struct {
+	Changes int32  `json:"changes"`
+	Answer  string `json:"answer"` // up to 2000 characters
+	Done    bool   `json:"done"`
 }
 
 // ReleaseApprove approves the release of this Digest. A Range design needs a Rank, and one whose test runs did not

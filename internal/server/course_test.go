@@ -248,6 +248,13 @@ func TestCourseSubmitRefusesWhatItCannotReadOrTrustWithTheReason(t *testing.T) {
 		"empty objective":      {with("style: ctf", "style: ctf\nobjectives: [\"\"]"), "objective 1"},
 		"objective twice":      {with("style: ctf", "style: ctf\nobjectives: [a, a]"), "repeats"},
 		"two-line summary":     {with("pass_mark: 0.5", "pass_mark: 0.5\n    summary: \"a\\nb\""), "more than one line"},
+		"empty hint":           {with("answer: abc", "answer: abc, hints: [Look, ' ']"), "hint 2 is empty"},
+		"hint twice":           {with("answer: abc", "answer: abc, hints: [Look, Look]"), "hint 2 says what an earlier one does"},
+		"long hint":            {with("answer: abc", "answer: abc, hints: ["+strings.Repeat("x", 501)+"]"), "longer than 500"},
+		"too many hints":       {with("answer: abc", "answer: abc, hints: [a, b, c, d, e, f]"), "6 hints, more than 5"},
+		"long debrief":         {with("pass_mark: 0.5", "pass_mark: 0.5\n    debrief: "+strings.Repeat("x", 8001)), "longer than 8000"},
+		"image in a debrief":   {with("pass_mark: 0.5", "pass_mark: 0.5\n    debrief: \"![x](img/map.png)\""), "text only"},
+		"debrief on a page":    {with("  - page: pages/intro.md", "  - page: pages/intro.md\n    debrief: no"), "a page has only page and title"},
 		"many objectives":      {with("style: ctf", "style: ctf\nobjectives: ["+strings.Repeat("a, ", 12)+"a]"), "at most 12"},
 		"summary on a page":    {with("  - page: pages/intro.md", "  - page: pages/intro.md\n    summary: no"), "a page has only page and title"},
 	} {
@@ -313,7 +320,7 @@ func TestTheInstructionsExplainCoursesAndListTheApprovedBlueprintsWithTheirVMs(t
 		t.Fatalf("approve: %d %v", r.status, r.body)
 	}
 	agents := a.instructions(admin)
-	for _, want := range []string{"courses/<id>/course.yml", "pass_mark", "seeded_flag", "no_match", "required", "hint", "kind: knowledge_check", "kind: quiz", "move_on", "captions:", "transcript:", "weight:", "- kali-desktop (Kali desktop), VMs: `{{ range_id }}-desktop`\n",
+	for _, want := range []string{"courses/<id>/course.yml", "pass_mark", "seeded_flag", "no_match", "required", "hints", "debrief", "kind: knowledge_check", "kind: quiz", "move_on", "captions:", "transcript:", "weight:", "- kali-desktop (Kali desktop), VMs: `{{ range_id }}-desktop`\n",
 		"A Check needs the Range", "No other VM's login is ever shown"} {
 		if !strings.Contains(agents, want) {
 			t.Fatalf("the instructions lack %q:\n%s", want, agents)

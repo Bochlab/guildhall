@@ -350,7 +350,7 @@
   }
  },
  {
-  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"end:\"\n            choices:\n              - key: a\n                text: \"=\"\n              - key: b\n                text: b\n        answer: edit\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access, new: \"&x\"}\n          - {key: read, text: Read only}\n          - {key: edit, text: Read and write}\n        answer: none\n        new: \"%d\"\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\", new: \"say \\\"hi\\\"\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \">\"\n                new: \"x\\n\"\n              - key: b\n                text: b\n          - key: new\n            prompt: \"say \\\"hi\\\"\"\n            choices:\n              - key: a\n                text: \"C:\\\\Users\\\\x\"\n              - key: b\n                text: b\n        answer: owner\n",
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n            new: \"%d\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \">\"\n              - key: b\n                text: b\n                new: \"x\\n\"\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers: [writers, the writers group, writers group]\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner}\n          - {key: group, text: Group}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n        new: \"&x\"\n      - key: new\n        prompt: \"end:\"\n        choices:\n          - key: a\n            text: \"=\"\n          - key: b\n            text: b\n      - key: new\n        prompt: \"say \\\"hi\\\"\"\n        choices:\n          - key: a\n            text: \"C:\\\\Users\\\\x\"\n          - key: b\n            text: b\n    new: \"say \\\"hi\\\"\"\n  - kind: flashcards\n    key: cards\n    title: Modes to know by heart\n    move_on: NotApplicable\n    cards:\n      - {key: read, front: \"What is read worth?\", back: \"4\"}\n      - {key: write, front: \"What is write worth?\", back: \"2\"}\n      - {key: execute, front: \"What is execute worth?\", back: \"1\"}\n      - {key: private, front: \"Which mode lets only the owner read and write a file?\", back: \"600\"}\n      - {key: public, front: \"Which mode lets everyone read a file and only its owner write it?\", back: \"644\"}\n  - kind: page\n    key: sheet\n    title: Permissions on one page\n    move_on: NotApplicable\n    page: sheet.md\n    sheet: true\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: none, text: No access}\n          - {key: edit, text: Read and write}\n          - {key: read, text: Read only}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\"}\n          - {key: owner, text: \"644\"}\n        answer: owner\n",
   "says": {
    "title": "File permissions",
    "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
@@ -378,7 +378,8 @@
         {
          "key": "edit",
          "text": "Read and edit",
-         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write.",
+         "new": "%d"
         },
         {
          "key": "neither",
@@ -387,22 +388,125 @@
         },
         {
          "key": "new",
-         "prompt": "end:",
+         "prompt": "- dash",
          "choices": [
           {
            "key": "a",
-           "text": "="
+           "text": ">"
           },
           {
            "key": "b",
-           "text": "b"
+           "text": "b",
+           "new": "x\n"
           }
          ]
         }
        ],
        "answer": "edit"
+      },
+      {
+       "key": "group",
+       "kind": "fill_in",
+       "prompt": "The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?",
+       "answers": [
+        "writers",
+        "the writers group",
+        "writers group"
+       ],
+       "feedback": "The name after the owner is the group: lee owns the file, and writers is its group."
+      },
+      {
+       "key": "sets",
+       "kind": "ordering",
+       "prompt": "Put the three sets of a mode in the order that a listing shows them.",
+       "choices": [
+        {
+         "key": "owner",
+         "text": "Owner"
+        },
+        {
+         "key": "group",
+         "text": "Group"
+        },
+        {
+         "key": "others",
+         "text": "Everyone else"
+        }
+       ],
+       "feedback": "A listing shows the owner's set, then the group's, then the one for everyone else.",
+       "new": "&x"
+      },
+      {
+       "key": "new",
+       "prompt": "end:",
+       "choices": [
+        {
+         "key": "a",
+         "text": "="
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
+      },
+      {
+       "key": "new",
+       "prompt": "say \"hi\"",
+       "choices": [
+        {
+         "key": "a",
+         "text": "C:\\Users\\x"
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
+      }
+     ],
+     "new": "say \"hi\""
+    },
+    {
+     "kind": "flashcards",
+     "key": "cards",
+     "title": "Modes to know by heart",
+     "move_on": "NotApplicable",
+     "cards": [
+      {
+       "key": "read",
+       "front": "What is read worth?",
+       "back": "4"
+      },
+      {
+       "key": "write",
+       "front": "What is write worth?",
+       "back": "2"
+      },
+      {
+       "key": "execute",
+       "front": "What is execute worth?",
+       "back": "1"
+      },
+      {
+       "key": "private",
+       "front": "Which mode lets only the owner read and write a file?",
+       "back": "600"
+      },
+      {
+       "key": "public",
+       "front": "Which mode lets everyone read a file and only its owner write it?",
+       "back": "644"
       }
      ]
+    },
+    {
+     "kind": "page",
+     "key": "sheet",
+     "title": "Permissions on one page",
+     "move_on": "NotApplicable",
+     "page": "sheet.md",
+     "sheet": true
     },
     {
      "kind": "quiz",
@@ -416,20 +520,18 @@
        "choices": [
         {
          "key": "none",
-         "text": "No access",
-         "new": "&x"
-        },
-        {
-         "key": "read",
-         "text": "Read only"
+         "text": "No access"
         },
         {
          "key": "edit",
          "text": "Read and write"
+        },
+        {
+         "key": "read",
+         "text": "Read only"
         }
        ],
-       "answer": "none",
-       "new": "%d"
+       "answer": "none"
       },
       {
        "key": "list",
@@ -445,37 +547,7 @@
         },
         {
          "key": "owner",
-         "text": "644",
-         "new": "say \"hi\""
-        },
-        {
-         "key": "new",
-         "prompt": "- dash",
-         "choices": [
-          {
-           "key": "a",
-           "text": ">",
-           "new": "x\n"
-          },
-          {
-           "key": "b",
-           "text": "b"
-          }
-         ]
-        },
-        {
-         "key": "new",
-         "prompt": "say \"hi\"",
-         "choices": [
-          {
-           "key": "a",
-           "text": "C:\\Users\\x"
-          },
-          {
-           "key": "b",
-           "text": "b"
-          }
-         ]
+         "text": "644"
         }
        ],
        "answer": "owner"
@@ -486,11 +558,120 @@
   }
  },
  {
-  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: read, text: \"1_000\"}\n          - {key: edit, text: Read and write}\n          - {key: none, text: No access}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"664\", new: \">\"}\n          - {key: owner, text: \"644\"}\n        answer: \"%d\"\n  - kind: page\n    key: read\n    title: plain\n    page: read.md\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: Read and edit\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \"\\n\"\n              - key: b\n                text: b\n        answer: edit\n        new: \"%d\"\n",
+  "yaml": "title: File permissions\ndescription: Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.\nunits:\n  - kind: knowledge_check\n    key: practise\n    title: Review a shared draft\n    questions:\n      - key: draft\n        prompt: \"The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?\"\n        choices:\n          - key: read\n            text: Read only\n            feedback: \"Look at the middle set for editors. Which permission follows r?\"\n          - key: edit\n            text: plain\n            feedback: \"Yes. The middle set is rw-, so Jo can both read and write.\"\n          - key: neither\n            text: Neither read nor edit\n            feedback: \"Jo belongs to the file's group. Look for r and w in the middle set.\"\n        answer: edit\n      - key: group\n        kind: fill_in\n        prompt: \"The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?\"\n        answers: [writers, the writers group, writers group]\n        feedback: \"The name after the owner is the group: lee owns the file, and writers is its group.\"\n      - key: sets\n        kind: ordering\n        prompt: \"Put the three sets of a mode in the order that a listing shows them.\"\n        choices:\n          - {key: owner, text: Owner}\n          - {key: group, text: Group, new: \"%d\"}\n          - {key: others, text: Everyone else}\n        feedback: \"A listing shows the owner's set, then the group's, then the one for everyone else.\"\n  - kind: page\n    key: read\n    title: Owners and permissions\n    page: read.md\n  - kind: flashcards\n    key: cards\n    title: \"%d\"\n    move_on: NotApplicable\n    cards:\n      - {key: read, front: \"What is read worth?\", back: \"4\", new: \">\"}\n      - {key: write, front: \"What is write worth?\", back: \"2\"}\n      - {key: execute, front: \"What is execute worth?\", back: \"1\"}\n      - {key: private, front: \"Which mode lets only the owner read and write a file?\", back: \"600\"}\n      - {key: public, front: \"Which mode lets everyone read a file and only its owner write it?\", back: \"644\"}\n  - kind: page\n    key: sheet\n    title: Permissions on one page\n    move_on: NotApplicable\n    page: sheet.md\n    sheet: true\n  - kind: quiz\n    key: quiz\n    title: Check a handoff\n    pass_mark: 1\n    questions:\n      - key: mode\n        prompt: \"Sam sets the mode of a regular file to 600. What does the group set allow?\"\n        choices:\n          - {key: read, text: Read only}\n          - {key: edit, text: Read and write}\n          - {key: none, text: No access}\n        answer: none\n      - key: list\n        prompt: \"A report belongs to Lee and the writers group. Ari is outside that group. Which mode allows Ari to read the report while only Lee can edit it?\"\n        choices:\n          - {key: group, text: \"640\"}\n          - {key: shared, text: \"1_000\"}\n          - {key: owner, text: \"644\"}\n          - key: new\n            prompt: \"- dash\"\n            choices:\n              - key: a\n                text: \"\\n\"\n              - key: b\n                text: b\n        answer: owner\n",
   "says": {
    "title": "File permissions",
    "description": "Read a Linux file listing, decide who can edit a shared file and check your reasoning in a short quiz.",
    "units": [
+    {
+     "kind": "knowledge_check",
+     "key": "practise",
+     "title": "Review a shared draft",
+     "questions": [
+      {
+       "key": "draft",
+       "prompt": "The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?",
+       "choices": [
+        {
+         "key": "read",
+         "text": "Read only",
+         "feedback": "Look at the middle set for editors. Which permission follows r?"
+        },
+        {
+         "key": "edit",
+         "text": "plain",
+         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
+        },
+        {
+         "key": "neither",
+         "text": "Neither read nor edit",
+         "feedback": "Jo belongs to the file's group. Look for r and w in the middle set."
+        }
+       ],
+       "answer": "edit"
+      },
+      {
+       "key": "group",
+       "kind": "fill_in",
+       "prompt": "The listing reads -rw-r----- 1 lee writers 42 Dec 20 09:00 report.txt. Which group does the middle set apply to?",
+       "answers": [
+        "writers",
+        "the writers group",
+        "writers group"
+       ],
+       "feedback": "The name after the owner is the group: lee owns the file, and writers is its group."
+      },
+      {
+       "key": "sets",
+       "kind": "ordering",
+       "prompt": "Put the three sets of a mode in the order that a listing shows them.",
+       "choices": [
+        {
+         "key": "owner",
+         "text": "Owner"
+        },
+        {
+         "key": "group",
+         "text": "Group",
+         "new": "%d"
+        },
+        {
+         "key": "others",
+         "text": "Everyone else"
+        }
+       ],
+       "feedback": "A listing shows the owner's set, then the group's, then the one for everyone else."
+      }
+     ]
+    },
+    {
+     "kind": "page",
+     "key": "read",
+     "title": "Owners and permissions",
+     "page": "read.md"
+    },
+    {
+     "kind": "flashcards",
+     "key": "cards",
+     "title": "%d",
+     "move_on": "NotApplicable",
+     "cards": [
+      {
+       "key": "read",
+       "front": "What is read worth?",
+       "back": "4",
+       "new": ">"
+      },
+      {
+       "key": "write",
+       "front": "What is write worth?",
+       "back": "2"
+      },
+      {
+       "key": "execute",
+       "front": "What is execute worth?",
+       "back": "1"
+      },
+      {
+       "key": "private",
+       "front": "Which mode lets only the owner read and write a file?",
+       "back": "600"
+      },
+      {
+       "key": "public",
+       "front": "Which mode lets everyone read a file and only its owner write it?",
+       "back": "644"
+      }
+     ]
+    },
+    {
+     "kind": "page",
+     "key": "sheet",
+     "title": "Permissions on one page",
+     "move_on": "NotApplicable",
+     "page": "sheet.md",
+     "sheet": true
+    },
     {
      "kind": "quiz",
      "key": "quiz",
@@ -503,7 +684,7 @@
        "choices": [
         {
          "key": "read",
-         "text": "1_000"
+         "text": "Read only"
         },
         {
          "key": "edit",
@@ -526,47 +707,11 @@
         },
         {
          "key": "shared",
-         "text": "664",
-         "new": ">"
+         "text": "1_000"
         },
         {
          "key": "owner",
          "text": "644"
-        }
-       ],
-       "answer": "%d"
-      }
-     ]
-    },
-    {
-     "kind": "page",
-     "key": "read",
-     "title": "plain",
-     "page": "read.md"
-    },
-    {
-     "kind": "knowledge_check",
-     "key": "practise",
-     "title": "Review a shared draft",
-     "questions": [
-      {
-       "key": "draft",
-       "prompt": "The listing reads -rw-rw-r-- 1 sam editors 42 Dec 20 09:00 draft.txt. Jo belongs to editors. What can Jo do with the contents?",
-       "choices": [
-        {
-         "key": "read",
-         "text": "Read only",
-         "feedback": "Look at the middle set for editors. Which permission follows r?"
-        },
-        {
-         "key": "edit",
-         "text": "Read and edit",
-         "feedback": "Yes. The middle set is rw-, so Jo can both read and write."
-        },
-        {
-         "key": "neither",
-         "text": "Neither read nor edit",
-         "feedback": "Jo belongs to the file's group. Look for r and w in the middle set."
         },
         {
          "key": "new",
@@ -583,8 +728,7 @@
          ]
         }
        ],
-       "answer": "edit",
-       "new": "%d"
+       "answer": "owner"
       }
      ]
     }
@@ -592,7 +736,85 @@
   }
  },
  {
-  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"Read system facts from the command line\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: 20\n    checks:\n      - key: codename\n        kind: flag\n        description: The release codename lsb_release prints on the Kali VM.\n        points: 10\n        answer: kali-rolling\n        hint: Open a terminal on the desktop and run lsb_release -cs.\n      - key: hello-file\n        kind: \"with: colon\"\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: true\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: \"!t\"\n        hint: echo hello > /tmp/guildhall.txt\n      - key: read-the-flag\n        kind: events\n        description: You read /root/flag.txt on the Kali VM, as the audit log shows.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        hint: Read it with sudo cat /root/flag.txt, then Submit again.\nnew: \"ünï\"\n",
+  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"with: colon\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: 20\n    debrief: |\n      You worked with two accounts. `kali` is an ordinary one, and `sudo` lent it the rights of `root` for one command. That is how `/root/flag.txt` opened.\n\n      Your Range noted it, too: its audit log keeps every program that runs. Look up your own command:\n\n      ```sh\n      sudo ausearch -i -x /usr/bin/cat | tail\n      ```\n\n      On a real server, a log like this one shows who read a file, and when.\n    checks:\n      - key: codename\n        kind: flag\n        description: The release codename lsb_release prints on the Kali VM.\n        points: 10\n        answer: kali-rolling\n        hints:\n          - The codename is one word that names the release, not its number.\n      - key: root-flag\n        description: The flag in /root/flag.txt on the Kali VM.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /root/flag.txt\n        hints:\n          - Only root can look into /root. Which command lets you act as root?\n          - The kali user may use sudo.\n      - key: hello-file\n        kind: state\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: true\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: hello\n        hints:\n          - The word goes into the file and nothing else does. Look at what is in it with cat.\n          - \"!t\"\n      - key: read-the-flag\n        kind: events\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        pattern: 'proctitle=.*cat /root/flag\\.txt'\n        hints:\n          - Read it with sudo cat /root/flag.txt, then Submit again.\nnew: \"ünï\"\n",
+  "says": {
+   "title": "Linux first steps",
+   "description": "Find your way around a Kali desktop and leave a file behind for the grader.",
+   "objectives": [
+    "Find your way around a Kali Linux desktop",
+    "with: colon",
+    "Use sudo to read a root-only file",
+    "Leave a file behind for a grader to check"
+   ],
+   "style": "course",
+   "units": [
+    {
+     "page": "intro.md",
+     "title": "Before you start"
+    },
+    {
+     "key": "find-your-way",
+     "title": "Find your way around",
+     "blueprint": "kali-desktop",
+     "instructions": "find-your-way.md",
+     "summary": "Explore the Kali desktop, read two flags, and leave a file for the grader.",
+     "minutes": 20,
+     "debrief": "You worked with two accounts. `kali` is an ordinary one, and `sudo` lent it the rights of `root` for one command. That is how `/root/flag.txt` opened.\n\nYour Range noted it, too: its audit log keeps every program that runs. Look up your own command:\n\n```sh\nsudo ausearch -i -x /usr/bin/cat | tail\n```\n\nOn a real server, a log like this one shows who read a file, and when.\n",
+     "checks": [
+      {
+       "key": "codename",
+       "kind": "flag",
+       "description": "The release codename lsb_release prints on the Kali VM.",
+       "points": 10,
+       "answer": "kali-rolling",
+       "hints": [
+        "The codename is one word that names the release, not its number."
+       ]
+      },
+      {
+       "key": "root-flag",
+       "description": "The flag in /root/flag.txt on the Kali VM.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/root/flag.txt",
+       "hints": [
+        "Only root can look into /root. Which command lets you act as root?",
+        "The kali user may use sudo."
+       ]
+      },
+      {
+       "key": "hello-file",
+       "kind": "state",
+       "description": "/tmp/guildhall.txt on the Kali VM holds the word hello.",
+       "points": 10,
+       "required": true,
+       "vm": "{{ range_id }}-desktop",
+       "command": "cat /tmp/guildhall.txt",
+       "output": "hello",
+       "hints": [
+        "The word goes into the file and nothing else does. Look at what is in it with cat.",
+        "!t"
+       ]
+      },
+      {
+       "key": "read-the-flag",
+       "kind": "events",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "source": "auditd",
+       "pattern": "proctitle=.*cat /root/flag\\.txt",
+       "hints": [
+        "Read it with sudo cat /root/flag.txt, then Submit again."
+       ]
+      }
+     ]
+    }
+   ],
+   "new": "ünï"
+  }
+ },
+ {
+  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"Read system facts from the command line\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: \" lead\"\n    debrief: |\n      You worked with two accounts. `kali` is an ordinary one, and `sudo` lent it the rights of `root` for one command. That is how `/root/flag.txt` opened.\n\n      Your Range noted it, too: its audit log keeps every program that runs. Look up your own command:\n\n      ```sh\n      sudo ausearch -i -x /usr/bin/cat | tail\n      ```\n\n      On a real server, a log like this one shows who read a file, and when.\n    checks:\n      - key: codename\n        kind: flag\n        description: The release codename lsb_release prints on the Kali VM.\n        points: 10\n        answer: kali-rolling\n        hints:\n          - The codename is one word that names the release, not its number.\n          - Open a terminal on the desktop and run lsb_release -cs.\n      - key: root-flag\n        kind: seeded_flag\n        description: The flag in /root/flag.txt on the Kali VM.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /root/flag.txt\n        hints:\n          - Only root can look into /root. Which command lets you act as root?\n          - key: new\n            prompt: |-\n              a\n                b\n                  c\n            choices:\n              - key: a\n                text: \"*x\"\n              - key: b\n                text: b\n      - key: hello-file\n        kind: state\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: \"it's\"\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: hello\n        hints:\n          - The word goes into the file and nothing else does. Look at what is in it with cat.\n          - echo hello > /tmp/guildhall.txt\n      - key: read-the-flag\n        kind: events\n        description: You read /root/flag.txt on the Kali VM, as the audit log shows.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        pattern: 'proctitle=.*cat /root/flag\\.txt'\n        hints:\n          - Read it with sudo cat /root/flag.txt, then Submit again.\n",
   "says": {
    "title": "Linux first steps",
    "description": "Find your way around a Kali desktop and leave a file behind for the grader.",
@@ -614,7 +836,8 @@
      "blueprint": "kali-desktop",
      "instructions": "find-your-way.md",
      "summary": "Explore the Kali desktop, read two flags, and leave a file for the grader.",
-     "minutes": 20,
+     "minutes": " lead",
+     "debrief": "You worked with two accounts. `kali` is an ordinary one, and `sudo` lent it the rights of `root` for one command. That is how `/root/flag.txt` opened.\n\nYour Range noted it, too: its audit log keeps every program that runs. Look up your own command:\n\n```sh\nsudo ausearch -i -x /usr/bin/cat | tail\n```\n\nOn a real server, a log like this one shows who read a file, and when.\n",
      "checks": [
       {
        "key": "codename",
@@ -622,90 +845,49 @@
        "description": "The release codename lsb_release prints on the Kali VM.",
        "points": 10,
        "answer": "kali-rolling",
-       "hint": "Open a terminal on the desktop and run lsb_release -cs."
+       "hints": [
+        "The codename is one word that names the release, not its number.",
+        "Open a terminal on the desktop and run lsb_release -cs."
+       ]
       },
       {
-       "key": "hello-file",
-       "kind": "with: colon",
-       "description": "/tmp/guildhall.txt on the Kali VM holds the word hello.",
-       "points": 10,
-       "required": true,
-       "vm": "{{ range_id }}-desktop",
-       "command": "cat /tmp/guildhall.txt",
-       "output": "!t",
-       "hint": "echo hello > /tmp/guildhall.txt"
-      },
-      {
-       "key": "read-the-flag",
-       "kind": "events",
-       "description": "You read /root/flag.txt on the Kali VM, as the audit log shows.",
+       "key": "root-flag",
+       "kind": "seeded_flag",
+       "description": "The flag in /root/flag.txt on the Kali VM.",
        "points": 10,
        "vm": "{{ range_id }}-desktop",
-       "source": "auditd",
-       "hint": "Read it with sudo cat /root/flag.txt, then Submit again."
-      }
-     ]
-    }
-   ],
-   "new": "ünï"
-  }
- },
- {
-  "yaml": "# A Course: pages and Range Units in order. `guildhall check` says what is wrong in it.\ntitle: Linux first steps\ndescription: Find your way around a Kali desktop and leave a file behind for the grader.\nobjectives:\n  - \"Find your way around a Kali Linux desktop\"\n  - \"Use sudo to read a root-only file\"\n  - \"Leave a file behind for a grader to check\"\n  - key: new\n    prompt: |-\n      a\n        b\n          c\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\nstyle: course\nunits:\n  - page: intro.md\n    title: Before you start\n  - key: find-your-way\n    title: Find your way around\n    blueprint: kali-desktop\n    instructions: find-your-way.md\n    summary: \"Explore the Kali desktop, read two flags, and leave a file for the grader.\"\n    minutes: 20\n    checks:\n      - key: codename\n        kind: flag\n        description: \"it's\"\n        points: 10\n        answer: kali-rolling\n        hint: Open a terminal on the desktop and run lsb_release -cs.\n      - key: hello-file\n        kind: state\n        description: /tmp/guildhall.txt on the Kali VM holds the word hello.\n        points: 10\n        required: true\n        vm: \"{{ range_id }}-desktop\"\n        command: cat /tmp/guildhall.txt\n        output: hello\n        hint: echo hello > /tmp/guildhall.txt\n      - key: read-the-flag\n        kind: events\n        description: You read /root/flag.txt on the Kali VM, as the audit log shows.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        source: auditd\n        pattern: 'proctitle=.*cat /root/flag\\.txt'\n        hint: Read it with sudo cat /root/flag.txt, then Submit again.\n      - key: root-flag\n        kind: seeded_flag\n        description: \" lead\"\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /root/flag.txt\n        hint: The kali user may use sudo.\n",
-  "says": {
-   "title": "Linux first steps",
-   "description": "Find your way around a Kali desktop and leave a file behind for the grader.",
-   "objectives": [
-    "Find your way around a Kali Linux desktop",
-    "Use sudo to read a root-only file",
-    "Leave a file behind for a grader to check",
-    {
-     "key": "new",
-     "prompt": "a\n  b\n    c",
-     "choices": [
-      {
-       "key": "a",
-       "text": "*x"
-      },
-      {
-       "key": "b",
-       "text": "b"
-      }
-     ]
-    }
-   ],
-   "style": "course",
-   "units": [
-    {
-     "page": "intro.md",
-     "title": "Before you start"
-    },
-    {
-     "key": "find-your-way",
-     "title": "Find your way around",
-     "blueprint": "kali-desktop",
-     "instructions": "find-your-way.md",
-     "summary": "Explore the Kali desktop, read two flags, and leave a file for the grader.",
-     "minutes": 20,
-     "checks": [
-      {
-       "key": "codename",
-       "kind": "flag",
-       "description": "it's",
-       "points": 10,
-       "answer": "kali-rolling",
-       "hint": "Open a terminal on the desktop and run lsb_release -cs."
+       "path": "/root/flag.txt",
+       "hints": [
+        "Only root can look into /root. Which command lets you act as root?",
+        {
+         "key": "new",
+         "prompt": "a\n  b\n    c",
+         "choices": [
+          {
+           "key": "a",
+           "text": "*x"
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ]
       },
       {
        "key": "hello-file",
        "kind": "state",
        "description": "/tmp/guildhall.txt on the Kali VM holds the word hello.",
        "points": 10,
-       "required": true,
+       "required": "it's",
        "vm": "{{ range_id }}-desktop",
        "command": "cat /tmp/guildhall.txt",
        "output": "hello",
-       "hint": "echo hello > /tmp/guildhall.txt"
+       "hints": [
+        "The word goes into the file and nothing else does. Look at what is in it with cat.",
+        "echo hello > /tmp/guildhall.txt"
+       ]
       },
       {
        "key": "read-the-flag",
@@ -715,16 +897,9 @@
        "vm": "{{ range_id }}-desktop",
        "source": "auditd",
        "pattern": "proctitle=.*cat /root/flag\\.txt",
-       "hint": "Read it with sudo cat /root/flag.txt, then Submit again."
-      },
-      {
-       "key": "root-flag",
-       "kind": "seeded_flag",
-       "description": " lead",
-       "points": 10,
-       "vm": "{{ range_id }}-desktop",
-       "path": "/root/flag.txt",
-       "hint": "The kali user may use sudo."
+       "hints": [
+        "Read it with sudo cat /root/flag.txt, then Submit again."
+       ]
       }
      ]
     }
@@ -732,11 +907,262 @@
   }
  },
  {
-  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: \"{{ range_id }}-x\"\n      title: >-\n        folded\n        text\n      other: [1, 2]\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \"say \\\"hi\\\"\"\n      - key: b\n        text: b\n  - key: new\n    prompt: \"\\n\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\n# tail\nstyle:  course   # keep\nnew: \"!t\"\n",
+  "yaml": "# A CTF for beginners on one Kali desktop. Guildhall leaves three files in a messy folder: find them, then put copies in order.\ntitle: Sort the inbox\ndescription: A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.\nobjectives:\n  - \"Find files by name in a folder you do not know, also hidden ones\"\n  - \"Open files whose names hold spaces or begin with a dash\"\n  - \"Copy and rename files into folders of your own\"\n  - \"Keep a folder private and pack it into one archive\"\nstyle: ctf\nunits:\n  - key: sort-the-inbox\n    title: Sort the inbox\n    blueprint: kali-desktop\n    instructions: sort-the-inbox.md\n    summary: \"Find three lost files, copy them into folders that make sense, and pack the result.\"\n    minutes: \"%d\"\n    # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.\n    pass_mark: 0.7\n    debrief: |\n      Names were the hard part here. A dot hides a file from a plain `ls`, a space splits a name in two, and a dash looks like an option. Quotes and a whole path help each time.\n\n      One command finds all three files at once:\n\n      ```sh\n      find /srv/inbox -type f\n      ```\n\n      You also left the inbox as it was and worked on copies. Keep that habit: once a file is changed or gone, nobody can check what it said.\n    checks:\n      - key: find-ledger\n        kind: seeded_flag\n        description: The secret in ledger.txt, somewhere below /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/incoming/2024/spring/ledger.txt\n        hints:\n          - You know the name of the file, but not its folder. One command searches a folder and everything below it.\n          - find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.\n      - key: find-handover\n        kind: seeded_flag\n        description: The secret in the hidden file at the top of /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/.handover\n        hints:\n          - A plain ls leaves some files out. What makes a file hidden on Linux?\n          - A name that begins with a dot is hidden. ls -a lists those too.\n      - key: find-list\n        kind: seeded_flag\n        description: The secret in the file whose name begins with a dash.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/to sort/-guest list.txt\n        hints:\n          - The shell splits at spaces, and a command takes a word that begins with a dash for an option.\n          - Quote a name with spaces, and give its whole path, so that the dash is not read as an option.\n      - key: sort-ledger\n        kind: state\n        description: A copy of ledger.txt lies in /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt\n        hints:\n          - \"{{ range_id }}-x\"\n          - mkdir -p makes a folder and those above it. cp copies a file into it.\n      - key: sort-people\n        kind: state\n        description: Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt\n        hints:\n          - A copy may have another name than the file it comes from. Compare your names with those in the task, letter by letter.\n          - cp takes the new name as its last word, as in cp old-name folder/new-name.\n          - key: new\n            prompt: \"\\n\"\n            choices:\n              - key: a\n                text: \"*x\"\n              - key: b\n                text: b\n      - key: keep-private\n        kind: state\n        description: Only you can open /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .\n        hints:\n          - ls -ld shows the rights of a folder, for its owner, its group and everybody else. Only the first three may be there.\n          - chmod 700 gives a folder's owner every right and everybody else none.\n      - key: pack\n        kind: state\n        description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: >-\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"\n        hints:\n          - List what is in your archive. Each path in it has to begin with the folder sorted.\n          - Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.\n      - key: new\n        prompt: \"1_000\"\n        choices:\n          - key: a\n            text: \"say \\\"hi\\\"\"\n          - key: b\n    new: \"!t\"\n",
+  "says": {
+   "title": "Sort the inbox",
+   "description": "A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.",
+   "objectives": [
+    "Find files by name in a folder you do not know, also hidden ones",
+    "Open files whose names hold spaces or begin with a dash",
+    "Copy and rename files into folders of your own",
+    "Keep a folder private and pack it into one archive"
+   ],
+   "style": "ctf",
+   "units": [
+    {
+     "key": "sort-the-inbox",
+     "title": "Sort the inbox",
+     "blueprint": "kali-desktop",
+     "instructions": "sort-the-inbox.md",
+     "summary": "Find three lost files, copy them into folders that make sense, and pack the result.",
+     "minutes": "%d",
+     "pass_mark": 0.7,
+     "debrief": "Names were the hard part here. A dot hides a file from a plain `ls`, a space splits a name in two, and a dash looks like an option. Quotes and a whole path help each time.\n\nOne command finds all three files at once:\n\n```sh\nfind /srv/inbox -type f\n```\n\nYou also left the inbox as it was and worked on copies. Keep that habit: once a file is changed or gone, nobody can check what it said.\n",
+     "checks": [
+      {
+       "key": "find-ledger",
+       "kind": "seeded_flag",
+       "description": "The secret in ledger.txt, somewhere below /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/incoming/2024/spring/ledger.txt",
+       "hints": [
+        "You know the name of the file, but not its folder. One command searches a folder and everything below it.",
+        "find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds."
+       ]
+      },
+      {
+       "key": "find-handover",
+       "kind": "seeded_flag",
+       "description": "The secret in the hidden file at the top of /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/.handover",
+       "hints": [
+        "A plain ls leaves some files out. What makes a file hidden on Linux?",
+        "A name that begins with a dot is hidden. ls -a lists those too."
+       ]
+      },
+      {
+       "key": "find-list",
+       "kind": "seeded_flag",
+       "description": "The secret in the file whose name begins with a dash.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/to sort/-guest list.txt",
+       "hints": [
+        "The shell splits at spaces, and a command takes a word that begins with a dash for an option.",
+        "Quote a name with spaces, and give its whole path, so that the dash is not read as an option."
+       ]
+      },
+      {
+       "key": "sort-ledger",
+       "kind": "state",
+       "description": "A copy of ledger.txt lies in /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt",
+       "hints": [
+        "{{ range_id }}-x",
+        "mkdir -p makes a folder and those above it. cp copies a file into it."
+       ]
+      },
+      {
+       "key": "sort-people",
+       "kind": "state",
+       "description": "Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt",
+       "hints": [
+        "A copy may have another name than the file it comes from. Compare your names with those in the task, letter by letter.",
+        "cp takes the new name as its last word, as in cp old-name folder/new-name.",
+        {
+         "key": "new",
+         "prompt": "\n",
+         "choices": [
+          {
+           "key": "a",
+           "text": "*x"
+          },
+          {
+           "key": "b",
+           "text": "b"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "key": "keep-private",
+       "kind": "state",
+       "description": "Only you can open /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .",
+       "hints": [
+        "ls -ld shows the rights of a folder, for its owner, its group and everybody else. Only the first three may be there.",
+        "chmod 700 gives a folder's owner every right and everybody else none."
+       ]
+      },
+      {
+       "key": "pack",
+       "kind": "state",
+       "description": "The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"",
+       "hints": [
+        "List what is in your archive. Each path in it has to begin with the folder sorted.",
+        "Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it."
+       ]
+      },
+      {
+       "key": "new",
+       "prompt": "1_000",
+       "choices": [
+        {
+         "key": "a",
+         "text": "say \"hi\""
+        },
+        {
+         "key": "b"
+        }
+       ]
+      }
+     ],
+     "new": "!t"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# A CTF for beginners on one Kali desktop. Guildhall leaves three files in a messy folder: find them, then put copies in order.\ntitle: Sort the inbox\ndescription: A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.\nobjectives:\n  - \"Find files by name in a folder you do not know, also hidden ones\"\n  - \"# not a comment\"\n  - \"Copy and rename files into folders of your own\"\n  - \"Keep a folder private and pack it into one archive\"\nstyle: ctf\nunits:\n  - key: sort-the-inbox\n    title: Sort the inbox\n    blueprint: kali-desktop\n    instructions: sort-the-inbox.md\n    summary: \"Find three lost files, copy them into folders that make sense, and pack the result.\"\n    minutes: 45\n    # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.\n    pass_mark: 0.7\n    debrief: |\n      Names were the hard part here. A dot hides a file from a plain `ls`, a space splits a name in two, and a dash looks like an option. Quotes and a whole path help each time.\n\n      One command finds all three files at once:\n\n      ```sh\n      find /srv/inbox -type f\n      ```\n\n      You also left the inbox as it was and worked on copies. Keep that habit: once a file is changed or gone, nobody can check what it said.\n    checks:\n      - key: find-ledger\n        kind: seeded_flag\n        description: The secret in ledger.txt, somewhere below /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/incoming/2024/spring/ledger.txt\n        hints:\n          - find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.\n          - You know the name of the file, but not its folder. One command searches a folder and everything below it.\n      - key: find-handover\n        kind: seeded_flag\n        description: The secret in the hidden file at the top of /srv/inbox.\n        vm: \"end:\"\n        path: /srv/inbox/.handover\n        hints:\n          - A plain ls leaves some files out. What makes a file hidden on Linux?\n          - A name that begins with a dot is hidden. ls -a lists those too.\n      - key: find-list\n        kind: seeded_flag\n        description: The secret in the file whose name begins with a dash.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/to sort/-guest list.txt\n        hints:\n          - The shell splits at spaces, and a command takes a word that begins with a dash for an option.\n          - Quote a name with spaces, and give its whole path, so that the dash is not read as an option.\n      - key: sort-ledger\n        kind: state\n        description: A copy of ledger.txt lies in /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt\n        hints:\n          - The folders have to be there before a file can go into them.\n          - mkdir -p makes a folder and those above it. cp copies a file into it.\n      - key: sort-people\n        kind: state\n        description: \"0x1F\"\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt\n        hints:\n          - A copy may have another name than the file it comes from. Compare your names with those in the task, letter by letter.\n          - cp takes the new name as its last word, as in cp old-name folder/new-name.\n      - key: keep-private\n        kind: state\n        description: Only you can open /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .\n        hints:\n          - ls -ld shows the rights of a folder, for its owner, its group and everybody else. Only the first three may be there.\n          - chmod 700 gives a folder's owner every right and everybody else none.\n      - key: pack\n        kind: state\n        description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: >-\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"\n        hints:\n          - List what is in your archive. Each path in it has to begin with the folder sorted.\n          - Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.\n",
+  "says": {
+   "title": "Sort the inbox",
+   "description": "A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.",
+   "objectives": [
+    "Find files by name in a folder you do not know, also hidden ones",
+    "# not a comment",
+    "Copy and rename files into folders of your own",
+    "Keep a folder private and pack it into one archive"
+   ],
+   "style": "ctf",
+   "units": [
+    {
+     "key": "sort-the-inbox",
+     "title": "Sort the inbox",
+     "blueprint": "kali-desktop",
+     "instructions": "sort-the-inbox.md",
+     "summary": "Find three lost files, copy them into folders that make sense, and pack the result.",
+     "minutes": 45,
+     "pass_mark": 0.7,
+     "debrief": "Names were the hard part here. A dot hides a file from a plain `ls`, a space splits a name in two, and a dash looks like an option. Quotes and a whole path help each time.\n\nOne command finds all three files at once:\n\n```sh\nfind /srv/inbox -type f\n```\n\nYou also left the inbox as it was and worked on copies. Keep that habit: once a file is changed or gone, nobody can check what it said.\n",
+     "checks": [
+      {
+       "key": "find-ledger",
+       "kind": "seeded_flag",
+       "description": "The secret in ledger.txt, somewhere below /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/incoming/2024/spring/ledger.txt",
+       "hints": [
+        "find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.",
+        "You know the name of the file, but not its folder. One command searches a folder and everything below it."
+       ]
+      },
+      {
+       "key": "find-handover",
+       "kind": "seeded_flag",
+       "description": "The secret in the hidden file at the top of /srv/inbox.",
+       "vm": "end:",
+       "path": "/srv/inbox/.handover",
+       "hints": [
+        "A plain ls leaves some files out. What makes a file hidden on Linux?",
+        "A name that begins with a dot is hidden. ls -a lists those too."
+       ]
+      },
+      {
+       "key": "find-list",
+       "kind": "seeded_flag",
+       "description": "The secret in the file whose name begins with a dash.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/to sort/-guest list.txt",
+       "hints": [
+        "The shell splits at spaces, and a command takes a word that begins with a dash for an option.",
+        "Quote a name with spaces, and give its whole path, so that the dash is not read as an option."
+       ]
+      },
+      {
+       "key": "sort-ledger",
+       "kind": "state",
+       "description": "A copy of ledger.txt lies in /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt",
+       "hints": [
+        "The folders have to be there before a file can go into them.",
+        "mkdir -p makes a folder and those above it. cp copies a file into it."
+       ]
+      },
+      {
+       "key": "sort-people",
+       "kind": "state",
+       "description": "0x1F",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt",
+       "hints": [
+        "A copy may have another name than the file it comes from. Compare your names with those in the task, letter by letter.",
+        "cp takes the new name as its last word, as in cp old-name folder/new-name."
+       ]
+      },
+      {
+       "key": "keep-private",
+       "kind": "state",
+       "description": "Only you can open /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .",
+       "hints": [
+        "ls -ld shows the rights of a folder, for its owner, its group and everybody else. Only the first three may be there.",
+        "chmod 700 gives a folder's owner every right and everybody else none."
+       ]
+      },
+      {
+       "key": "pack",
+       "kind": "state",
+       "description": "The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"",
+       "hints": [
+        "List what is in your archive. Each path in it has to begin with the folder sorted.",
+        "Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# top\nunits:   # why\n  # about a\n  - title: \"x\\n\"\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: \"{{ range_id }}-x\"\n      title: >-\n        folded\n        text\n      other:\n        - 1\n        - \"\\n\"\n  - key: new\n    prompt: \"1:30\"\n    choices:\n      - key: a\n        text: \"C:\\\\Users\\\\x\"\n      - key: b\n        text: b\n      - key: new\n        prompt: \"null\"\n        choices:\n          - key: a\n            text: 0.75\n          - key: b\n            text: b\n# tail\nstyle:  course   # keep\nnothing:\n",
   "says": {
    "units": [
     {
-     "key": "a"
+     "title": "x\n"
     },
     {
      "key": "b",
@@ -757,44 +1183,44 @@
      "title": "folded text",
      "other": [
       1,
-      2
+      "\n"
      ]
     },
     {
      "key": "new",
-     "prompt": "1_000",
+     "prompt": "1:30",
      "choices": [
       {
        "key": "a",
-       "text": "say \"hi\""
+       "text": "C:\\Users\\x"
       },
       {
        "key": "b",
        "text": "b"
-      }
-     ]
-    },
-    {
-     "key": "new",
-     "prompt": "\n",
-     "choices": [
-      {
-       "key": "a",
-       "text": "*x"
       },
       {
-       "key": "b",
-       "text": "b"
+       "key": "new",
+       "prompt": "null",
+       "choices": [
+        {
+         "key": "a",
+         "text": 0.75
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
       }
      ]
     }
    ],
    "style": "course",
-   "new": "!t"
+   "nothing": null
   }
  },
  {
-  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n    title: \"A\"\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: c\n      title: \"# not a comment\"\n      other:\n        - 2\n        - \"0x1F\"\n# tail\nstyle:  \"end:\"   # keep\nnothing:\n",
+  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n    title: \"A\"\n\n  # about b\n  # two lines\n  - key: b # flow\n    title: B\n    choices:\n      - {key: x, text: X}\n      - {key: y, text: \"two\\nlines\"}\n      - key: new\n        prompt: \"it's\"\n        choices:\n          - key: a\n            text: \"tab\\there\"\n          - key: b\n            text: b\n    new: \"with: colon\"\n  -   key: c\n      title: >-\n        folded\n        text\n      other:\n        - \"\\n\"\n# tail\nnothing:\n",
   "says": {
    "units": [
     {
@@ -811,86 +1237,74 @@
       },
       {
        "key": "y",
-       "text": "Y, or"
-      }
-     ]
-    },
-    {
-     "key": "c",
-     "title": "# not a comment",
-     "other": [
-      2,
-      "0x1F"
-     ]
-    }
-   ],
-   "style": "end:",
-   "nothing": null
-  }
- },
- {
-  "yaml": "list:\n- x: \"x\\n\"\n  y: |\n    q\n\n- x: 2\n- key: new\n  prompt: \"1:30\"\n  choices:\n    - key: a\n      text: \"C:\\\\Users\\\\x\"\n    - key: new\n      prompt: \"null\"\n      choices:\n        - key: a\n          text: \"\\n\"\n        - key: b\n          text: \"{{ range_id }}-x\"\n    - key: b\n      text: b",
-  "says": {
-   "list": [
-    {
-     "x": "x\n",
-     "y": "q\n"
-    },
-    {
-     "x": 2
-    },
-    {
-     "key": "new",
-     "prompt": "1:30",
-     "choices": [
-      {
-       "key": "a",
-       "text": "C:\\Users\\x"
+       "text": "two\nlines"
       },
       {
        "key": "new",
-       "prompt": "null",
+       "prompt": "it's",
        "choices": [
         {
          "key": "a",
-         "text": "\n"
+         "text": "tab\there"
         },
         {
          "key": "b",
-         "text": "{{ range_id }}-x"
+         "text": "b"
         }
        ]
-      },
-      {
-       "key": "b",
-       "text": "b"
-      }
-     ]
-    }
-   ]
-  }
- },
- {
-  "yaml": "a: \"\\n\"\nlist:\n- x: 1\n  y: |\n    q\n\n- key: new\n  prompt: |-\n    two\n    lines\n  choices:\n    - text: \"tab\\there\"\n  new: \"with: colon\"\n- x: 2",
-  "says": {
-   "a": "\n",
-   "list": [
-    {
-     "x": 1,
-     "y": "q\n"
-    },
-    {
-     "key": "new",
-     "prompt": "two\nlines",
-     "choices": [
-      {
-       "text": "tab\there"
       }
      ],
      "new": "with: colon"
     },
     {
+     "key": "c",
+     "title": "folded text",
+     "other": [
+      "\n"
+     ]
+    }
+   ],
+   "nothing": null
+  }
+ },
+ {
+  "yaml": "list:\n- x: 2\n- key: new\n  prompt: \"[x]\"\n  choices:\n    - key: a\n    - key: b\n      text: b\n  new: \"@a\"\n- x: \"\"\n  y: |\n    q\n  new: \"null\"\n",
+  "says": {
+   "list": [
+    {
      "x": 2
+    },
+    {
+     "key": "new",
+     "prompt": "[x]",
+     "choices": [
+      {
+       "key": "a"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ],
+     "new": "@a"
+    },
+    {
+     "x": "",
+     "y": "q\n",
+     "new": "null"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "a: \"say \\\"hi\\\"\"\nlist:\n- x: 1\n  y: |\n    q\n  new: |-\n    two\n    lines\n",
+  "says": {
+   "a": "say \"hi\"",
+   "list": [
+    {
+     "x": 1,
+     "y": "q\n",
+     "new": "two\nlines"
     }
    ]
   }

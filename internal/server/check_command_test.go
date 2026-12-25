@@ -47,7 +47,7 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 		t.Fatalf("a missing page: %s", out)
 	}
 	var found []check.Result
-	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 5 {
+	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 6 {
 		t.Fatalf("--json: %v %v", found, err)
 	}
 	for _, r := range found {

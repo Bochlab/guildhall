@@ -33,7 +33,7 @@ func TestACampaignIsCorrectedWhileItRuns(t *testing.T) {
 		ids[slug] = a.privateCourse(admin, slug, quizCourse(slug))
 	}
 	a.approvedKali(admin)
-	a.privateCourse(admin, "capture", ctfCourse())
+	a.privateCourse(admin, "final", styledCourse("exam"))
 	soc, red := a.newClass(admin, "SOC").body["id"], a.newClass(admin, "Red").body["id"]
 	a.joinClass(admin, samID, soc)
 	req := map[string]any{"kind": "campaign", "title": "Cheks", "goal": "Practice.", "courses": []any{"first", "second"}, "classIds": []any{soc}}
@@ -66,7 +66,7 @@ func TestACampaignIsCorrectedWhileItRuns(t *testing.T) {
 		"two Classes":          {map[string]any{"classIds": []any{soc, red}}, 409, "its Class"},
 		"a person by name":     {map[string]any{"personIds": []any{samID}}, 409, "its Class"},
 		"a Course twice":       {map[string]any{"courses": []any{"first", "second", "first"}}, 400, "twice"},
-		"a CTF":                {map[string]any{"courses": []any{"first", "second", "capture"}}, 400, "is a CTF"},
+		"an Exam":              {map[string]any{"courses": []any{"first", "second", "final"}}, 400, "is an Exam"},
 		"a Course not there":   {map[string]any{"courses": []any{"first", "second", "none"}}, 400, "no live Course"},
 		"no title":             {map[string]any{"title": " "}, 400, "a title"},
 		"no goal":              {map[string]any{"goal": ""}, 400, "a goal"},

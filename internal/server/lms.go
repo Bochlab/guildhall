@@ -41,6 +41,8 @@ var launchedRoutes = map[string]bool{
 	"GET /api/ranges/{id}":                              true,
 	"POST /api/ranges/{id}/destroy":                     true,
 	"POST /api/learn/courses/{slug}/units/{key}/launch": false,
+	"POST /api/learn/courses/{slug}/units/{key}/hint":   false,
+	"POST /api/learn/courses/{slug}/units/{key}/report": false,
 	"POST /api/learn/courses/{slug}/aus/{index}/launch": false,
 	"POST /api/learn/launches/{id}/start":               false,
 	"POST /api/learn/launches/{id}/submit":              false,

@@ -462,6 +462,9 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		co := api.LearnCourse{ID: r.ID, Slug: r.Slug, Version: r.Version, Title: r.Title, Description: r.Description,
 			Style: r.Style, Public: pub, Retired: retired, Banner: banners[r.ID], Units: []api.LearnUnit{}, Objectives: r.Objectives, Signed: signed,
 			Scoreboard: r.Style == "ctf" && slices.Contains(scoreboard, r.Slug)}
+		if slug != "" {
+			co.Campaigns = acc.campaignsOf(slug)
+		}
 		if r.Style != "exam" {
 			co.State, co.OpensOn, co.ClosesOn = acc.state(r.Slug)
 		}
@@ -544,8 +547,8 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 			lu := api.LearnUnit{Kind: u.Kind, Page: u.Page, Key: u.Key, Title: u.Title, Instructions: u.Instructions, Text: text[textFile(u)],
 				Summary: u.Summary, Minutes: u.Minutes, PassMark: u.PassMark, Submits: u.Submits, MoveOn: u.MoveOn}
 			// An activity a Trainee opens in the Course player: not a Range Unit, which launches from its own page, nor a
-			// page there only to read, which the Course page shows, unless it has media, which plays only in the player.
-			if i, ok := aus[u.Key]; ok && u.Kind != KindRange && (u.Kind != KindPage || u.MoveOn != MoveOnNotApplicable || len(u.Media) > 0) {
+			// page there only to read, which the Course page shows, unless it has media or is a sheet to print, which only the player does.
+			if i, ok := aus[u.Key]; ok && u.Kind != KindRange && (u.Kind != KindPage || u.MoveOn != MoveOnNotApplicable || len(u.Media) > 0 || u.Sheet) {
 				lu.AU = &i
 			}
 			if i, ok := aus[u.Key]; ok && u.Kind == KindRange {
@@ -700,6 +703,9 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 		p, err := take("", ref)
 		if err != nil {
 			return "", err
+		}
+		if err := checkDiagrams(co.files[p]); err != nil {
+			return "", fmt.Errorf("%s: %w", p, err)
 		}
 		text := mdCode.ReplaceAll(co.files[p], nil)
 		if m := mdRefImage.Find(text); m != nil {
@@ -904,6 +910,13 @@ var sysmonTemplates = regexp.MustCompile(`^win(11|2019|2022|2025)-`)
 // MaxAnswer is the longest answer, in bytes, Submit takes for one flag Check.
 const MaxAnswer = 1024
 
+// Limits on what a Range Unit says after a Submit: a Check's hints, the length of one, and of the unit's debrief.
+const (
+	maxHints   = 5
+	maxHint    = 500
+	maxDebrief = 8000
+)
+
 // maxPattern is the longest pattern an events Check takes.
 const maxPattern = 1000
 
@@ -943,6 +956,15 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 		return on("minutes", "Range Unit %q: minutes %d is not between 0 and %d", u.Key, u.Minutes, maxMinutes)
 	}
 	u.Summary = strings.TrimSpace(u.Summary)
+	if u.Debrief = strings.TrimSpace(u.Debrief); utf8.RuneCountInString(u.Debrief) > maxDebrief {
+		return on("debrief", "Range Unit %q: the debrief is longer than %d characters", u.Key, maxDebrief)
+	}
+	if text := mdCode.ReplaceAll([]byte(u.Debrief), nil); mdImage.Match(text) || mdRefImage.Match(text) {
+		return on("debrief", "Range Unit %q: the debrief shows an image, and it is text only; put the image on a page", u.Key)
+	}
+	if err := checkDiagrams([]byte(u.Debrief)); err != nil {
+		return on("debrief", "Range Unit %q: %w", u.Key, err)
+	}
 	keys[u.Key] = true
 	if u.PassMark == 0 {
 		u.PassMark = 1
@@ -995,6 +1017,21 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 			if err := checkEvents(*k, bvms[u.Blueprint]); err != nil {
 				return within(field, fmt.Errorf("%s: %w", where, err))
 			}
+		}
+		if len(k.Hints) > maxHints {
+			return on(field+"hints", "%s has %d hints, more than %d", where, len(k.Hints), maxHints)
+		}
+		for n, h := range k.Hints {
+			h = strings.TrimSpace(h)
+			switch at := fmt.Sprintf("%shints/%d", field, n); {
+			case h == "":
+				return on(at, "%s: hint %d is empty", where, n+1)
+			case utf8.RuneCountInString(h) > maxHint:
+				return on(at, "%s: hint %d is longer than %d characters", where, n+1, maxHint)
+			case slices.Contains(k.Hints[:n], h):
+				return on(at, "%s: hint %d says what an earlier one does", where, n+1)
+			}
+			k.Hints[n] = h
 		}
 		if k.Kind == "seeded_flag" {
 			// The grader writes each in Course order or by key, so two on one file leave a different flag.

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react"
-import { Button, CopyButton } from "@/components/ui"
+import { CopyButton } from "@/components/more"
+import { Button } from "@/components/ui"
 import { FormWindow, Window } from "@/components/Window"
 import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
 

@@ -218,7 +218,7 @@ export function CheckField({ y, at, label, hint }: FieldProps) {
 }
 
 /** A list of plain lines, or of some of a few values. */
-export function Lines({ y, at, label, add, hint, max, options }: { y: Yaml; at: Path; label: string; add: string; hint?: string; max: number; options?: [string, string][] }) {
+export function Lines({ y, at, label, add, hint, max, chars = 200, options }: { y: Yaml; at: Path; label: string; add: string; hint?: string; max: number; /** the most in one line of it */ chars?: number; options?: [string, string][] }) {
   const { w, focus } = useContext(Editing)
   const list = y.get(at), all = Array.isArray(list) ? list : []
   const remove = useRemove(y)
@@ -231,7 +231,7 @@ export function Lines({ y, at, label, add, hint, max, options }: { y: Yaml; at: 
         return (
           <Fragment key={i}><Undo y={y} list={at} i={i} />
           <div className="flex items-end gap-1.5">
-            {options ? <SelectField {...p} options={options} /> : <TextField {...p} max={200} />}
+            {options ? <SelectField {...p} options={options} /> : <TextField {...p} max={chars} rows={chars > 200 ? 2 : undefined} />}
             {!w.linked && <Button type="button" variant="plain" size="icon" aria-label={"Remove " + label.toLowerCase() + " " + (i + 1)} onClick={() => remove(at, i, label.toLowerCase() + " " + (i + 1))}><Trash2 aria-hidden /></Button>}
           </div></Fragment>
         )

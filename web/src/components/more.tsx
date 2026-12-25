@@ -1,7 +1,7 @@
-import { Eye } from "lucide-react"
+import { AlertTriangle, Check, Copy, Eye, XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { minute } from "@/lib/format"
-import { Button, StatusBadge } from "./ui"
+import { Badge, Button, RankGem, type Tone } from "./ui"
 
 // What few need, folded. Apart from ui.tsx, as Learn and the Arena start without it.
 
@@ -49,4 +49,88 @@ export function Versions({ versions, current, onOpen, detail }: { versions: Vers
       </ul>
     </section>
   )
+}
+
+/** The Rank filter: All, then one gem per Rank with its count. */
+export function RankFilter({ ranks, counts, total, value, onChange }: { ranks: string[]; counts: Record<string, number>; total: number; value: string; onChange: (r: string) => void }) {
+  return (
+    <div role="group" aria-label="Rank" className="flex flex-wrap items-center gap-1.5">
+      <span className="tb-label" aria-hidden>Rank</span>
+      <button type="button" className="chip" aria-pressed={value === "all"} onClick={() => onChange("all")}>
+        All<span className="n">{total}</span>
+      </button>
+      {ranks.map((r) => (
+        <button key={r} type="button" className="chip rchip" aria-pressed={value === r} disabled={!counts[r] && value !== r} onClick={() => onChange(r)}>
+          <RankGem rank={r} small />
+          <span className="n">{counts[r] ?? 0}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const LABEL: Record<string, string> = { all: "All", candidate: "In review", approved: "Approved", retired: "Retired", replaced: "Replaced" }
+
+/** The status filter chips, each with its count. */
+export function StatusChips<S extends string>({ statuses, counts, value, onChange }: { statuses: readonly S[]; counts: Record<S, number>; value: S; onChange: (s: S) => void }) {
+  return (
+    <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
+      {statuses.map((s) => (
+        <button key={s} type="button" className="chip" aria-pressed={value === s} onClick={() => onChange(s)}>
+          {LABEL[s]}<span className="n">{counts[s]}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const TONE: Record<string, Tone> = { candidate: "warn", approved: "ok", retired: "dim", replaced: "dim" }
+
+/** A Blueprint's or Dependency's status. */
+export function StatusBadge({ status }: { status: string }) {
+  const sym = status === "approved" ? <Check aria-hidden /> : status === "candidate" ? <span aria-hidden>◆</span> : <span aria-hidden>-</span>
+  return <Badge tone={TONE[status] ?? "dim"}>{sym}<span>{LABEL[status]}</span></Badge>
+}
+
+/** One health line: state icon, name, and a short value on the right. */
+export function CheckRow({ state, name, value, children }: { state: "ok" | "warn" | "fail"; name: string; value?: ReactNode; children?: ReactNode }) {
+  const Icon = state === "ok" ? Check : state === "warn" ? AlertTriangle : XCircle
+  const color = state === "ok" ? "text-green" : state === "warn" ? "text-gold" : "text-danger"
+  return (
+    <li className="flex-wrap">
+      <Icon className={`size-4 flex-none ${color}`} aria-label={state === "ok" ? "OK" : state === "warn" ? "Warning" : "Failed"} />
+      <span>{name}</span>
+      {value !== undefined && <span className="v">{value}</span>}
+      {children && <div className="w-full pl-6.5 text-small text-muted has-[>.sr-only]:sr-only">{children}</div>}
+    </li>
+  )
+}
+
+/** A copy button that says so once it has copied. */
+export function CopyButton({ text, label = "Copy", className = "" }: { text: string; label?: string; className?: string }) {
+  const [done, setDone] = useState("")
+  return (
+    <Button type="button" variant="normal" size="sm" className={className}
+      onClick={() => copy(text).then((ok) => { setDone(ok ? "Copied" : "Copy failed"); setTimeout(() => setDone(""), 1600) })}>
+      {done === "Copied" ? <Check aria-hidden /> : <Copy aria-hidden />} <span aria-live="polite">{done || label}</span>
+    </Button>
+  )
+}
+
+/** copy puts text on the clipboard. Plain http has no Clipboard API, so it falls back to the older copy command. */
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const t = document.createElement("textarea")
+    t.value = text
+    t.style.position = "fixed"
+    t.style.opacity = "0"
+    document.body.append(t)
+    t.select()
+    const ok = document.execCommand("copy")
+    t.remove()
+    return ok
+  }
 }
