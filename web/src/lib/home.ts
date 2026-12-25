@@ -40,13 +40,23 @@ export function completedText(r: CampaignReceipt) {
   return `Completed ${day(r.completedAt)} on ${r.versions.map((v, i) => `Course ${i + 1} v${v}`).join(", ")}`
 }
 
-/** Where an Assignment's Course or Blueprint is opened; a Campaign's, at the Course it is at (Home when none). */
-export function hrefOf(a: Pick<MyAssignment, "kind" | "slug" | "steps"> & { style?: string }) {
-  if (a.kind === "campaign") {
-    const at = campaignAt(a)
-    return at ? courseHref(at.slug!) : "/"
+/** What opens the locked Course at position: passing those before it, from the first the person has not passed. */
+export function unlocks(steps: CampaignStep[], position: number) {
+  const from = Math.min(steps.find((s) => s.status !== "passed")?.position ?? 1, position - 1)
+  return from === position - 1 ? `Opens once you pass Course ${from}` : `Opens once you pass Courses ${from} to ${position - 1}`
+}
+
+/** The Campaign that a Course on Home belongs to, with its place in it: "Shared folders, Course 3 of 5". */
+export function campaignOf(assigned: MyAssignment[], slug: string) {
+  for (const a of assigned) {
+    const s = a.receipt || !a.open ? undefined : a.steps?.find((x) => x.slug === slug && !x.locked)
+    if (s) return { id: a.id, title: a.title, place: `Course ${s.position} of ${a.steps!.length}` }
   }
-  return a.kind === "blueprint" ? `/ranges?launch=${a.slug}` : courseHref(a.slug, a.style)
+}
+
+/** Where an Assignment's Course or Blueprint is opened; a Campaign has a page of its own. */
+export function hrefOf(a: Pick<MyAssignment, "id" | "kind" | "slug"> & { style?: string }) {
+  return a.kind === "campaign" ? `/campaigns/${a.id}` : a.kind === "blueprint" ? `/ranges?launch=${a.slug}` : courseHref(a.slug, a.style)
 }
 
 /**

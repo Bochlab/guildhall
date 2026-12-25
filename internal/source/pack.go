@@ -273,8 +273,11 @@ func (p *pack) checkout(commit string) (Commit, Files, error) {
 	for _, key := range []string{"\ncommitter ", "\nauthor "} {
 		_, who, _ := bytes.Cut(head, []byte(key))
 		who, _, _ = bytes.Cut(who, []byte(">")) // the time comes after it
-		c.Emails = append(c.Emails, plainText(who[bytes.LastIndexByte(who, '<')+1:]))
-		c.Author = plainText(append(bytes.Clone(who), '>'))
+		at := bytes.LastIndexByte(who, '<') + 1
+		email := plainText(who[at:])
+		c.Emails = append(c.Emails, email)
+		// The whole email, whatever the name's length: erasing a person finds it by <email>.
+		c.Author = strings.TrimSpace(strings.TrimSpace(plainText(who[:max(at-1, 0)])) + " <" + email + ">")
 	}
 	t := newTree()
 	if err = p.walk(t, "", root); err == nil {

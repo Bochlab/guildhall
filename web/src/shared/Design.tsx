@@ -1,6 +1,6 @@
 import { Cpu, MemoryStick, Server } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import type { Blueprint, Dependency } from "@/api/types"
+import type { Blueprint, Dependency, LearnCourse } from "@/api/types"
 import { RankGem } from "@/components/ui"
 import { themeOf } from "@/lib/theme"
 import { Link } from "react-router"
@@ -52,6 +52,14 @@ export function BlueprintArt({ b, src, className = "" }: { b: Blueprint; src?: s
       <span className="cat">{theme.label}</span>
     </div>
   )
+}
+
+/** The picture of a Course: its own, else that of the first Range it launches, else one for all. */
+export function CourseArt({ c, className = "" }: { c?: LearnCourse; className?: string }) {
+  const first = c?.units.find((u) => u.blueprint)?.blueprint
+  const banner = c?.banner ? `/api/courses/${c.id}/files/banner.png` : undefined
+  return first ? <BlueprintArt b={first} src={banner} className={className} />
+    : <div className={`art hue-gray flex-none ${className}`} aria-hidden><img src={banner ?? "/art/banner-generic.png"} alt="" /></div>
 }
 
 export function Resources({ b }: { b: Blueprint }) {

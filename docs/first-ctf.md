@@ -8,7 +8,7 @@
 | --- | --- |
 | Memory | 6 GB: 4 for the desktop, 2 for the router Ludus adds |
 | Processors | 6 virtual ones, busy only while the desktop starts |
-| Time to deploy | about 10 minutes, one after another when many start at once |
+| Time to deploy | about 6 minutes, more when several start at once |
 | Time to play | about 45 minutes |
 | On Ludus | the template `kali-x64-desktop-template`, built |
 
@@ -32,6 +32,8 @@ An Instructor does this.
 2. In **Teach > Assignments**, press **New Assignment**, choose **Sort the inbox** and your Class, and set the days if it should open and close.
 
 The CTF is now in **Arena** for those people, and on their Home.
+
+A CTF can also be a step of a Campaign, in order with Courses. It has no Scoreboard there.
 
 ## While they play
 

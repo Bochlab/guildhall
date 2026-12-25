@@ -268,7 +268,6 @@ func TestACampaignIsRefusedWithTheReasonAndMakesNothing(t *testing.T) {
 	a.approvedKali(admin)
 	a.privateCourse(admin, "file-basics", titledCourse("File basics"))
 	a.privateCourse(admin, "shared-folders", titledCourse("Shared folders"))
-	a.privateCourse(admin, "flags", styledCourse("ctf"))
 	a.privateCourse(admin, "final", styledCourse("exam"))
 	gone := a.privateCourse(admin, "gone", titledCourse("Gone"))
 	if r := a.do("POST", fmt.Sprintf("/api/courses/%v/retire", gone), nil, "Cookie", admin); r.status != 204 {
@@ -295,7 +294,6 @@ func TestACampaignIsRefusedWithTheReasonAndMakesNothing(t *testing.T) {
 		{with("courses", []any{"file-basics", "nope"}), "no live Course"},
 		{with("courses", []any{"file-basics", "cand"}), "no live Course"},
 		{with("courses", []any{"file-basics", "gone"}), "retired"},
-		{with("courses", []any{"file-basics", "flags"}), "CTF"},
 		{with("courses", []any{"final", "file-basics"}), "Exam"},
 		{with("personIds", []any{samID}), "one Class"},
 		{with("classIds", []any{}), "one Class"},

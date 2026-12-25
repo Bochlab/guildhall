@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { MyAssignment } from "@/api/types"
 import { day, kindOf } from "./format"
-import { campaignNext, comingUp, completedText, byCourse, hrefOf, soonestFirst } from "./home"
+import { campaignAt, campaignNext, campaignOf, comingUp, completedText, byCourse, hrefOf, soonestFirst, unlocks } from "./home"
 
 const asg = (o: Partial<MyAssignment>): MyAssignment =>
   ({ id: 1, kind: "course", slug: "c", title: "C", style: "course", units: [], opensOn: "", closesOn: "", dueOn: "", open: true, createdBy: "", unitsPassed: 0, unitsTotal: 0, pastDue: false, ...o })
@@ -44,13 +44,23 @@ describe("a Campaign on Home", () => {
     const rows = byCourse([campaign(1, []), campaign(2, []), asg({ id: 3, slug: "file-basics" })])
     expect(rows.map((g) => g.map((a) => a.id))).toEqual([[1], [2], [3]])
   })
-  it("opens the first Course it opens, by slug, and never a locked one", () => {
-    expect(hrefOf(campaign(1, [{ position: 1, slug: "file-basics", title: "File basics", locked: false }, { position: 2, locked: true }]))).toBe("/courses/file-basics")
-    expect(hrefOf(campaign(1, [{ position: 1, locked: true }, { position: 2, slug: "shared", title: "Shared", locked: true }]))).toBe("/")
-    // Past a passed Course to the one it opens next; the last one opened once every one is passed.
-    const passed = { position: 1, slug: "file-basics", title: "File basics", locked: false, status: "passed" }
-    expect(hrefOf(campaign(1, [passed, { position: 2, slug: "shared", title: "Shared", locked: false, status: "not_started" }, { position: 3, locked: true }]))).toBe("/courses/shared")
-    expect(hrefOf(campaign(1, [passed, { position: 2, slug: "shared", title: "Shared", locked: false, status: "passed" }]))).toBe("/courses/shared")
+  const at = (position: number, status?: string, locked = false) => ({ position, slug: `c${position}`, title: `C ${position}`, status, locked })
+  it("opens its own page, which leads to the first open Course that is not passed, else to the last one", () => {
+    expect(hrefOf(campaign(7, []))).toBe("/campaigns/7")
+    expect(campaignAt(campaign(1, [at(1, "passed"), at(2, "not_started"), { position: 3, locked: true }]))?.position).toBe(2)
+    expect(campaignAt(campaign(1, [at(1, "passed"), at(2, "passed")]))?.position).toBe(2)
+    expect(campaignAt(campaign(1, [{ position: 1, locked: true }, at(2, "not_started", true)]))).toBeUndefined()
+  })
+  it("says what opens a locked Course", () => {
+    const steps = [at(1, "passed"), at(2, "in_progress"), { position: 3, locked: true }, { position: 4, locked: true }]
+    expect([3, 4].map((p) => unlocks(steps, p))).toEqual(["Opens once you pass Course 2", "Opens once you pass Courses 2 to 3"])
+  })
+  it("names itself beside a Course that it opens, until it is completed or closed", () => {
+    const c = { ...campaign(1, [at(1, "passed"), at(2, "in_progress"), at(3, "not_started", true)]) }
+    expect(campaignOf([asg({ slug: "c2" }), c], "c2")).toEqual({ id: 1, title: "Campaign 1", place: "Course 2 of 3" })
+    expect(campaignOf([c], "c3")).toBeUndefined()
+    expect(campaignOf([{ ...c, open: false }], "c2")).toBeUndefined()
+    expect(campaignOf([{ ...c, receipt: { completedAt: "2026-11-24T10:00:00Z", versions: [1, 1, 1] } }], "c2")).toBeUndefined()
   })
 })
 

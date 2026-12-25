@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Hourglass, Lock, Play } from "lucide-react"
+import { Check, Hourglass, Play } from "lucide-react"
 import { type ReactNode } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
-import { examState, STANDING, topRank, unitHref } from "@/lib/course"
+import { examState, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
-import { byCourse, campaignAt, comingUp, completedText, hrefOf, soonestFirst } from "@/lib/home"
+import { byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
@@ -67,6 +67,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const finished = (a: MyAssignment) => a.status === "passed" || ["review", "passed", "failed"].includes(a.examState ?? "")
   const left = assigned.filter((a) => !finished(a))
   const next = home.continue
+  const of = next && campaignOf(assigned, next.course)
   const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
   const waiting = assigned.find((a) => a.examState === "review")
   const groups = soonestFirst(byCourse(assigned), today)
@@ -107,6 +108,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
               <div className="min-w-[min(100%,12rem)] flex-1">
                 <div className="slot-label">{next.started ? "Continue" : "Up next"} · {next.courseTitle}</div>
                 <b className="text-body">{next.title}</b>
+                {of && <div className="text-small"><Link className="text-accent" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</div>}
                 <div className="text-small text-muted">
                   {next.kind === "range" ? (next.started ? "The Range Unit you last worked on" : "The next Range Unit") : next.started ? "The activity you last worked on" : next.kind === "publisher" ? "The next activity, in a window of its own" : "The next activity"} {next.xp > 0 && <span className="xpt ml-1">+{next.xp} XP</span>}
                 </div>
@@ -266,11 +268,9 @@ function windowState(g: MyAssignment, today: string) {
     : g.closesOn ? { tone: "warn" as const, text: `closes ${inDays(g.closesOn, today)}` } : null
 }
 
-/** A Campaign on Home: one row with its goal, how many of its Courses count, and its Courses in order.
- * A Course it keeps locked says so, and a Private one the person may not otherwise see stays unnamed: its place shows,
- * never its title. Open goes to the Course it is at; why it waits, when a result is not confirmed yet, is said below. */
+/** A Campaign on Home: its goal, how many of its Courses count and the one it is at. Its own page has them all. */
 function CampaignRow({ a, today }: { a: MyAssignment; today: string }) {
-  const steps = a.steps ?? []
+  const n = a.steps?.length ?? 0
   const at = campaignAt(a)
   // A completed Campaign says so, with its one local day, in place of its window: its receipt stands.
   const state = a.receipt ? { tone: "ok" as const, text: `Completed ${day(a.receipt.completedAt)}` } : windowState(a, today)
@@ -278,34 +278,14 @@ function CampaignRow({ a, today }: { a: MyAssignment; today: string }) {
     <li className="way [overflow-wrap:anywhere]">
       <div className="min-w-[min(100%,12rem)] flex-1">
         <b>{a.title}</b>
-        <div className="text-small text-muted">
-          Campaign · from {nameOf(a.createdBy)} · {steps.length} Courses in order · {a.stepsDone ?? 0}/{steps.length} done
-        </div>
+        <div className="text-small text-muted">Campaign · from {nameOf(a.createdBy)} · {a.stepsDone ?? 0}/{n} done{at && !a.receipt && <> · Course {at.position} of {n}: {at.title}</>}</div>
       </div>
       <div className="acts">
       {state && <Badge tone={state.tone}>{a.receipt && <Check aria-hidden />}{state.text}</Badge>}
-      {at && <Button asChild variant="normal" size="sm"><Link to={hrefOf(a)}>{at.status === "passed" ? "Review" : "Open"}<span className="sr-only"> {at.title}</span></Link></Button>}
+      <Button asChild variant="normal" size="sm"><Link to={hrefOf(a)}>Open<span className="sr-only"> {a.title}</span></Link></Button>
       </div>
-      <div className="w-full">
-        <p className="mb-2 text-small whitespace-pre-line">{a.goal}</p>
-        <ol className="grid grid-cols-[minmax(0,1fr)] gap-1" aria-label={`${a.title}: Courses in order`}>
-          {steps.map((s) => {
-            const [label, tone] = s.locked ? ["Locked", "dim" as const] : STANDING[s.status ?? ""] ?? ["Not started", "dim" as const]
-            return (
-              <li key={s.position} className="flex items-center gap-2.5 rounded-[5px] bg-control px-2 py-1.5">
-                <span className="w-6 flex-none text-small text-muted">{s.position}.</span>
-                <span className="min-w-0 flex-1 truncate">
-                  {s.title ?? <span className="text-muted">Course {s.position}<span className="sr-only">, its title shows once it opens to you</span></span>}
-                </span>
-                <Badge tone={tone}>{s.locked && <Lock aria-hidden />}{label}</Badge>
-              </li>
-            )
-          })}
-        </ol>
-        {a.receipt && <p className="mt-1.5 text-small text-muted">{completedText(a.receipt)}. A later version of a Course never takes this back.</p>}
-        {a.waiting && <Note tone="info" role="status" className="mt-1.5">{a.waiting}</Note>}
-        {!a.waiting && !a.receipt && steps.some((s) => s.locked) && <p className="mt-1.5 text-small text-muted">To open a Course, finish the Courses before it. Its title shows once it opens to you.</p>}
-      </div>
+      <div className="w-full"><p className="line-clamp-3 text-small whitespace-pre-line">{a.goal}</p></div>
+      {a.waiting && <Note tone="info" role="status" className="w-full">{a.waiting}</Note>}
     </li>
   )
 }

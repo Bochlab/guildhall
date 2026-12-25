@@ -28,7 +28,7 @@ func TestCampaignProgressKeepsCreditAndOpeningApart(t *testing.T) {
 		{"a late joiner with the first passed", []stepEvidence{ok(1), todo(2), todo(3)}, nil, "110", 1, "", "[{2 [1]}]"},
 		{"the second earned out of order", []stepEvidence{todo(1), ok(2), todo(3)}, nil, "100", 1, "", "[]"},
 		{"every Course passed", []stepEvidence{ok(1), ok(2), ok(3)}, []campaignOpening{opened(2, 1)}, "111", 3, "", "[{3 [1 2]}]"},
-		{"a Course made an Exam is never opened or skipped", []stepEvidence{ok(1), {}, ok(3)}, nil, "100", 2, "Course 2 is no longer an ordinary Course", "[]"},
+		{"a Course made an Exam is never opened or skipped", []stepEvidence{ok(1), {}, ok(3)}, nil, "100", 2, "Course 2 became an Exam", "[]"},
 		{"a retired first Course closes later Courses", []stepEvidence{{retired: true}, ok(2), todo(3)}, []campaignOpening{opened(3, 1, 2)}, "000", 1, "Course 1 was retired", "[]"},
 		{"credit on an unchanged version survives replacement of an earlier Course", []stepEvidence{todo(9), ok(2), todo(3)}, []campaignOpening{opened(3, 1, 2)}, "100", 1, "Course 1 has a new version", "[]"},
 		{"a retired Course stays required", []stepEvidence{ok(1), {retired: true}}, []campaignOpening{opened(2, 1)}, "10", 1, "Course 2 was retired", "[]"},

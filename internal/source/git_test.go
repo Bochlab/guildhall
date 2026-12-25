@@ -864,7 +864,7 @@ func FuzzTree(f *testing.F) {
 			}
 		}
 		c, _, err := p.checkout(fmt.Sprintf("%x", id{4}))
-		if err == nil && (len([]rune(c.Author)) > 200 || len([]rune(c.Message)) > 200 || strings.ContainsAny(c.Author+c.Message, "\n\x00\x07\x1b")) {
+		if err == nil && (len([]rune(c.Author)) > 403 || len([]rune(c.Message)) > 200 || strings.ContainsAny(c.Author+c.Message, "\n\x00\x07\x1b")) {
 			t.Errorf("the text is not plain: %q", c)
 		}
 	})

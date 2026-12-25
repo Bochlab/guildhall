@@ -753,7 +753,7 @@ export interface CourseReach {
 /**
  * ReachCampaign is a Campaign that holds a Course, as its Approval or retirement would change it: the Course
  * is its step Position; Unfinished is how many current members have no completion receipt of it, who resume at that
- * step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no Approved ordinary
+ * step if it changes. Gap says, when set, that this Approval or retirement leaves the step with no live release of the
  * Course, so only who started it can finish the Campaign; receipts already kept stay.
  */
 export interface ReachCampaign {
@@ -906,6 +906,19 @@ export interface LearnCourse {
    * outstanding that can be launched today, from the one last worked on; absent when none can be. Only on one Course.
    */
   next?: Continue;
+  /**
+   * Campaigns are those of the person that open the Course to them. Only on one Course.
+   */
+  campaigns?: CourseCampaign[];
+}
+/**
+ * CourseCampaign is a Campaign of the person asking, as a Course in it names it: the Course is number Position of Courses.
+ */
+export interface CourseCampaign {
+  id: number /* int64 */;
+  title: string;
+  position: number /* int */;
+  courses: number /* int */;
 }
 /**
  * ExamTake is a Trainee's sitting of an Exam, through the Assignment that gives it to them.
@@ -2100,7 +2113,7 @@ export interface Assignment {
   goal?: string;
   steps?: CampaignStep[];
   /**
-   * Gaps alert staff to a Campaign's Courses that have no Approved ordinary version now (retired, or an Exam or a
+   * Gaps alert staff to a Campaign's Courses that have no live version now (retired, or an Exam or a
    * CTF): each still counts as required, so nobody finishes it until one is approved.
    */
   gaps?: string[];
@@ -2170,6 +2183,10 @@ export interface CampaignStep {
    */
   slug?: string;
   title?: string;
+  /**
+   * Style is course or ctf, when Slug is shown: a CTF is taken in the Arena.
+   */
+  style?: string;
   /**
    * Locked is true, on Home, while the Campaign does not open the Course to the person: each Course after the first
    * one that does not count for them yet.
@@ -2355,8 +2372,8 @@ export interface AssignmentRequest {
   closesOn: string;
   dueOn: string;
   /**
-   * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+   * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two live
+   * Courses or CTFs by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
    * same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
    * ignore them.
    */

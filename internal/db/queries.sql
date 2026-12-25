@@ -654,10 +654,6 @@ UPDATE audit_events SET principal = CASE WHEN principal IN (@email, @by_key) THE
     target = CASE WHEN target = 'person:' || @email THEN @target ELSE target END
 WHERE principal IN (@email, @by_key) OR target = 'person:' || @email;
 
--- name: EraseLudusUserFromAudit :exec
--- The Ludus user an Admin linked to them may be called by their name.
-UPDATE audit_events SET target = CAST(@gone AS text) WHERE target = 'ludus_user:' || CAST(@ludus_user AS text);
-
 -- name: PeopleUpTo :one
 -- How many people there are up to ID upto, and the last ID: fewer later means that someone was removed meanwhile.
 SELECT count(*) AS n, CAST(coalesce(max(id), 0) AS bigint) AS last FROM people WHERE id <= @upto;

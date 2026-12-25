@@ -13,7 +13,7 @@ import (
 // CourseReach counts who a release or a retirement of Course version id reaches, and who worked on that version
 // itself, never on another version of the Course. It names each Campaign that holds the Course, at its
 // position, with its current members who have no completion receipt, and warns when the change leaves that position
-// with no Approved ordinary Course.
+// with no live Course.
 func (c *Catalog) CourseReach(ctx context.Context, id int64, today string) (api.CourseReach, error) {
 	q := db.Or(ctx, c.pool)
 	var out api.CourseReach

@@ -462,6 +462,9 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		co := api.LearnCourse{ID: r.ID, Slug: r.Slug, Version: r.Version, Title: r.Title, Description: r.Description,
 			Style: r.Style, Public: pub, Retired: retired, Banner: banners[r.ID], Units: []api.LearnUnit{}, Objectives: r.Objectives, Signed: signed,
 			Scoreboard: r.Style == "ctf" && slices.Contains(scoreboard, r.Slug)}
+		if slug != "" {
+			co.Campaigns = acc.campaignsOf(slug)
+		}
 		if r.Style != "exam" {
 			co.State, co.OpensOn, co.ClosesOn = acc.state(r.Slug)
 		}
