@@ -12,7 +12,7 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 | open Range Units from another LMS | [cmi5](#launch-from-another-lms) | an LMS an Admin listed |
 | watch that Guildhall runs | [health](#health) | nothing |
 
-People can also sign in through your own identity provider, over OpenID Connect. Register Guildhall there with the redirect URL `<GUILDHALL_URL>/api/oidc/callback`, and see the `OIDC_` settings in [`.env.example`](../.env.example).
+People can also sign in through [your own identity provider](single-sign-on.md), over OpenID Connect.
 
 Any other address under `/api/` belongs to Guildhall's own pages and changes without notice. Guildhall is in development: until the first release, what is on this page may change too.
 

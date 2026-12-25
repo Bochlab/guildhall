@@ -90,6 +90,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 | Guide | What it covers |
 | --- | --- |
 | [Connect Ludus](docs/ludus.md) | the admin user, the certificate, the tunnel, a new key or server |
+| [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
 | [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |
 | [Publisher packages](docs/packages.md) | cmi5 packages from elsewhere, and what they may do |

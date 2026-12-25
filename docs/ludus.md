@@ -60,6 +60,8 @@ An Admin can show the key of their own Ludus user on their Profile, to work with
 
 When someone is disabled, loses the role, or the setting is turned off, Guildhall has Ludus make another key within minutes, which nobody sees, so the shown one ends. It cannot take back a WireGuard config someone downloaded: that reaches their Ranges until you delete their Ludus user on People. The key of a Ludus user you linked is not Guildhall's to end.
 
+Staff who work in Ludus often can [sign in to it](single-sign-on.md#ludus-for-staff) with the provider they use for Guildhall.
+
 ## Move to another server
 
 Destroy Guildhall's Ranges first: another server is refused while there are any, as Guildhall would lose track of them. The same server under another name or address is recognised.
