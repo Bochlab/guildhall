@@ -11,3 +11,5 @@ func Routes() []string {
 
 // Watched is what a page may follow.
 func Watched() []string { return watched }
+
+var Slot = slot

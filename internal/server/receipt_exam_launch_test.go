@@ -231,7 +231,9 @@ func TestAShownLudusKeyKeepsTheAccountOutOfExams(t *testing.T) {
 // People keeps the receipt of the Ludus user the person holds.
 func TestAReceiptIsKeptOnlyForTheLudusUserThePersonHolds(t *testing.T) {
 	t.Parallel()
-	a := newApp(t)
+	a := newUnstartedApp(t)
+	a.cfg.Timeout = 2 * time.Second // linking waits until Guildhall gives up on the user it is making
+	a.start()
 	admin := a.adminCookie()
 	trainee := a.addPerson("trainee@example.com", false, false)
 	tid := a.personID(admin, "trainee@example.com")
