@@ -369,7 +369,15 @@ func (s *Server) revisions(w http.ResponseWriter, r *http.Request, p identity.Pe
 func (s *Server) templates(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	out, err := s.cat.Templates(r.Context())
 	if s.forgeErr(w, r, p, err) {
-		reply(w, http.StatusOK, map[string][]string{"templates": out})
+		reply(w, http.StatusOK, map[string][]api.LudusTemplate{"templates": out})
+	}
+}
+
+// configSchema is what the editor of a range config marks mistakes by.
+func (s *Server) configSchema(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	out, err := s.cat.ConfigSchema(r.Context())
+	if s.forgeErr(w, r, p, err) {
+		reply(w, http.StatusOK, out)
 	}
 }
 

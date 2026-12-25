@@ -217,7 +217,7 @@ export function SaveBar({ w, always }: { w: Work; always: boolean }) {
   }, [can])
   if (w.linked || (!always && !w.dirty)) return null
   return (
-    <section aria-label="Unsaved work" className={"panel mt-4.5 px-3.5 py-3" + (w.dirty || w.said ? " sm:sticky sm:bottom-[calc(var(--bottom)+0.5rem)] sm:z-10" : "")}>
+    <section aria-label="Unsaved work" className={"panel mt-4.5 px-3.5 py-3" + (w.dirty || w.said ? " sm:sticky sm:bottom-[calc(var(--bottom)+0.5rem)] sm:z-10 sm:[background:var(--fill),var(--bg)]" : "")}>
       {w.save.isError && (w.save.error instanceof ApiError && w.save.error.status === 401 ? (
         <Note tone="warn" role="alert" className="mb-2.5">
           Nothing was saved. Your work is still in this tab: sign in again, then save.

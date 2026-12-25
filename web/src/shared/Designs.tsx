@@ -131,7 +131,7 @@ export function DesignPage({ base }: { base: string }) {
               </ul>
             )}
             <Resources b={b} />
-            <NetworkMap vms={b.vms} network={b.network} wide />
+            <NetworkMap vms={b.vms} network={b.network} />
 
             <h2 className="section-title mt-5 mb-2">Workstation</h2>
             {b.workstation ? (

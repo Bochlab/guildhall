@@ -40,16 +40,18 @@ export default function Editor({ go, ...side }: Side & { go: Go }) {
           <GitBranch className="mr-1 inline size-4" aria-hidden />It comes from <span className="font-mono [overflow-wrap:anywhere]">{w.d.source.url}</span>, so it is read-only here. Change it in Git and pull, or unlink the repository, under <Link to="/forge/projects" className="font-semibold underline">Projects</Link>.
         </Note>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[14.5rem_minmax(0,1fr)]">
-        {w.d.project.kind === "design" ? <Design {...side} /> : <Course {...side} />}
-      </div>
+      {w.d.project.kind === "design" ? <Design {...side} /> : <Course {...side} />}
     </Editing.Provider>
   )
 }
 
+/** The outline beside the open part. A Range design's VM has the map there too, so DesignFrame places both. */
+const BESIDE = "grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[14.5rem_minmax(0,1fr)]"
+
 type Entry = { at: string; title: string; what?: string; problem?: boolean; comments?: number; icon?: ReactNode }
 
-function Outline({ what, entries, here, go, add }: { what: string; entries: Entry[]; here: string; go: Go; add?: { label: string; run: () => void } }) {
+/** row: beside the open YAML it is one row without the VMs, which the map names. */
+function Outline({ what, entries, here, go, add, row }: { row?: boolean; what: string; entries: Entry[]; here: string; go: Go; add?: { label: string; run: () => void } }) {
   const line = (e: Entry) => (
     <li key={e.at}>
       <button type="button" aria-current={e.at === here ? "true" : undefined} onClick={() => go({ at: e.at })}
@@ -63,12 +65,12 @@ function Outline({ what, entries, here, go, add }: { what: string; entries: Entr
   )
   const own = entries.filter((e) => /\/\d+$/.test(e.at)), rest = entries.filter((e) => !own.includes(e))
   return (
-    <nav aria-labelledby="outline-title" className="units panel p-0 lg:sticky lg:top-19">
-      <div className="p-4.5 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
-      <h2 id="outline-title" className="section-title mb-2">{what}</h2>
-      {own.length > 0 && <ol aria-label={what} className="-mx-1.5 grid grid-cols-[minmax(0,1fr)]">{own.map(line)}</ol>}
-      {add && <Button variant="normal" size="sm" className="mt-1.5" onClick={add.run}><Plus aria-hidden /> {add.label}</Button>}
-      <ul className="-mx-1.5 mt-2.5 grid grid-cols-[minmax(0,1fr)] border-t border-line pt-2">{rest.map(line)}</ul>
+    <nav aria-label={what} className={"units panel p-0 lg:sticky lg:top-19" + (row ? " halved:relative halved:top-0" : "")}>
+      <div className={"p-4.5 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" + (row ? " halved:flex halved:flex-wrap halved:items-center halved:gap-x-2 halved:px-3 halved:py-2" : "")}>
+      <h2 className={"section-title mb-2" + (row ? " halved:hidden" : "")}>{what}</h2>
+      {own.length > 0 && <ol aria-label={what} className={"-mx-1.5 grid grid-cols-[minmax(0,1fr)]" + (row ? " halved:hidden" : "")}>{own.map(line)}</ol>}
+      {add && <Button variant="normal" size="sm" className={"mt-1.5" + (row ? " halved:mt-0" : "")} onClick={add.run}><Plus aria-hidden /> {add.label}</Button>}
+      <ul className={"-mx-1.5 mt-2.5 grid grid-cols-[minmax(0,1fr)] border-t border-line pt-2" + (row ? " halved:m-0 halved:flex halved:flex-wrap halved:border-0 halved:p-0" : "")}>{rest.map(line)}</ul>
       </div>
     </nav>
   )
@@ -89,7 +91,7 @@ function Part({ at, ready, children }: { at: string; ready: boolean; children: R
     const opening = seen.current === null
     seen.current = at
     if (document.activeElement?.closest("[data-undo]")) return // where something was just removed
-    if (document.activeElement?.id === "file-text") return // at the line that was asked for
+    if (document.activeElement?.closest("[data-map], .cm-editor")) return // picked on the map, which stays in sight, or at the line that was asked for
     if (opening && at.split("/").length < 3) return
     for (let id = at; id; id = id.replace(/\/?[^/]*$/, "")) {
       const e = document.getElementById(id)
@@ -140,7 +142,7 @@ function Course({ w, place: asked, revisions, remove }: Side) {
   const i = Number(here.split("/")[1])
   const ids = useIds(units.map((u) => field(u, "key")))
   return (
-    <>
+    <div className={BESIDE}>
       <Outline what="Units" here={here} go={go} add={w.linked || !y.data ? undefined : { label: "Add a unit", run: () => setAdding(true) }} entries={[
         ...units.map((u, k) => ({ at: "units/" + k, title: u === BY_HAND ? "Unit " + (k + 1) : field(u, "title") || field(u, "key") || "No title", what: u === BY_HAND ? "Written by hand" : KIND_WORD[unitKind(u)] ?? unitKind(u), problem: clean && w.d.problems.some((p) => p.field?.startsWith("units/" + k + "/") || p.field === "units/" + k), comments: w.d.comments.filter((c) => !c.doneBy && (c.unit === field(u, "key") || filesOf(u).includes(c.path.slice(rootOf(w.d).length)))).length })),
         { at: "settings", title: "Course settings", icon: <Settings className={ICON} aria-hidden />, problem: clean && w.d.problems.some((p) => p.field && !p.field.startsWith("units/")) }, ...LAST]} />
@@ -156,7 +158,7 @@ function Course({ w, place: asked, revisions, remove }: Side) {
         {here === "settings" && remove}
       </Part>
       {adding && <NewUnit y={y} after={here.startsWith("units/") ? i : units.length - 1} onClose={() => setAdding(false)} />}
-    </>
+    </div>
   )
 }
 
@@ -164,6 +166,7 @@ function Design({ w, place, revisions, remove }: Side) {
   const { go } = useContext(Editing)
   const x = useDesign(w)
   const [adding, setAdding] = useState(false)
+  const [yaml, setYaml] = useState(false)
   const clean = !w.drafts[x.config.file]
   // The range config may say nothing while it is typed. Only without its text is there no form.
   const broken = !x.main.data ? x.main : typeof x.config.text !== "string" ? x.config : undefined
@@ -171,18 +174,22 @@ function Design({ w, place, revisions, remove }: Side) {
   const i = Number(here.split("/")[1])
   const ids = useIds(x.vms.map((v) => field(v, "vm_name")))
   const bad = (f: string) => clean && w.d.problems.some((p) => p.field?.startsWith(f))
+  const form = here !== "files" && here !== "revisions" && !broken
+  const outline = (
+    <Outline row={yaml && form} what="VMs" here={here} go={go} add={w.linked || !x.config.data ? undefined : { label: "Add a VM", run: () => setAdding(true) }} entries={[
+      ...x.vms.map((v, k) => ({ at: "ludus/" + k, title: v === BY_HAND ? "VM " + (k + 1) : shortName(field(v, "vm_name")) || "No name", what: v === BY_HAND ? "Written by hand" : field(v, "template"), problem: bad("ludus/" + k + "/") })),
+      { at: "network", title: "Network", icon: <Network className={ICON} aria-hidden />, problem: bad("network") },
+      { at: "settings", title: "Range design settings", icon: <Settings className={ICON} aria-hidden />, problem: w.d.problems.some((p) => p.path === x.main.file) && !w.drafts[x.main.file] }, ...LAST]} />
+  )
   return (
-    <>
-      <Outline what="VMs" here={here} go={go} add={w.linked || !x.config.data ? undefined : { label: "Add a VM", run: () => setAdding(true) }} entries={[
-        ...x.vms.map((v, k) => ({ at: "ludus/" + k, title: v === BY_HAND ? "VM " + (k + 1) : shortName(field(v, "vm_name")) || "No name", what: v === BY_HAND ? "Written by hand" : field(v, "template"), problem: bad("ludus/" + k + "/") })),
-        { at: "network", title: "Network", icon: <Network className={ICON} aria-hidden />, problem: bad("network") },
-        { at: "settings", title: "Range design settings", icon: <Settings className={ICON} aria-hidden />, problem: w.d.problems.some((p) => p.path === x.main.file) && !w.drafts[x.main.file] }, ...LAST]} />
+    <div className={form ? "" : BESIDE}>
+      {!form && outline}
       <Part at={place.at ?? here} ready={!broken}>
         {here === "settings" && <CommentsHere w={w} go={go} whole />}
         {here === "files" ? <Files w={w} place={place} go={go} /> : here === "revisions" ? revisions : broken ? <NoForm y={broken} go={go} /> : (
           <>
             <RefusedNote />
-            <DesignFrame x={x} at={here.startsWith("ludus/") ? ["ludus", i] : here === "network" ? ["network"] : []}>
+            <DesignFrame x={x} open={yaml} setOpen={setYaml} outline={outline} at={here.startsWith("ludus/") ? ["ludus", i] : here === "network" ? ["network"] : []}>
               <fieldset disabled={w.linked} className="min-w-0">
                 <Undo y={x.config} list={["ludus"]} go={go} />
                 {here === "network" ? <NetworkView x={x} /> : here === "settings" || !x.vms[i] ? <DesignSettings x={x} /> : <VMView key={ids[i]} x={x} i={i} n={x.vms.length} />}
@@ -193,7 +200,7 @@ function Design({ w, place, revisions, remove }: Side) {
         {here === "settings" && remove}
       </Part>
       {adding && <NewVM x={x} onClose={() => setAdding(false)} />}
-    </>
+    </div>
   )
 }
 
@@ -267,7 +274,7 @@ function OneFile({ w, path, line }: { w: Work; path: string; line: number }) {
         </Note>
       ) : t.q.isError ? <ReadError what="The file" error={t.q.error} onRetry={() => t.q.refetch()} retrying={t.q.isFetching} />
         : t.text === undefined ? <Loading what="the file" />
-          : t.text !== null ? <CodeArea id="file-text" label={path} value={t.text ?? ""} set={w.linked ? undefined : (v) => w.set(path, v)} line={line} marks={marks} />
+          : t.text !== null ? <CodeArea label={path} value={t.text ?? ""} set={w.linked ? undefined : (v) => w.set(path, v)} line={line} marks={marks} />
             : <>
               {/\.(png|jpe?g|gif|webp)$/i.test(path) && <img src={url} alt={"The picture " + path} className="mb-2 max-h-96 max-w-full rounded-md border" />}
               <p className="text-small text-muted">Not text, or too large to show here: {f?.size.toLocaleString("en")} bytes, SHA-256 <span className="font-mono">{f?.sha256.slice(0, 12)}</span>.</p>

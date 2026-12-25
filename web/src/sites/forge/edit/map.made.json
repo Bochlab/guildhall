@@ -50,6 +50,8 @@
   ],
   "network": {
    "interVlanDefault": "REJECT",
+   "externalDefault": "ACCEPT",
+   "wireguardDefault": "REJECT",
    "rules": [
     {
      "name": "Kali may try everything on the domain",
@@ -67,7 +69,8 @@
      "ports": "80,443,4444",
      "action": "ACCEPT"
     }
-   ]
+   ],
+   "blocked": []
   }
  },
  {
@@ -99,11 +102,14 @@
   ],
   "network": {
    "interVlanDefault": "ACCEPT",
-   "rules": []
+   "externalDefault": "ACCEPT",
+   "wireguardDefault": "REJECT",
+   "rules": [],
+   "blocked": []
   }
  },
  {
-  "yaml": "ludus:\n  - {vm_name: \"{{ range_id }}-a\", hostname: a, template: custom, vlan: 10, ip_last_octet: 5, ram_gb: 1.5, cpus: 1, windows: {sysprep: true}}\n  - {vm_name: b, linux: true}\nrouter: {vm_name: \"{{ range_id }}-gw\", hostname: gw, ram_gb: 4}\nnetwork:\n  inter_vlan_default: REJECT\n  rules:\n    - {name: web, vlan_src: 10, vlan_dst: public, protocol: tcp, ports: \"80:443\", action: ACCEPT}\n    - {name: one, vlan_src: 10, vlan_dst: 20, protocol: tcp, ports: 22, action: DROP}\n",
+  "yaml": "ludus:\n  - {vm_name: \"{{ range_id }}-a\", hostname: a, template: custom, vlan: 10, ip_last_octet: 5, ram_gb: 1.5, cpus: 1, windows: {sysprep: true}}\n  - {vm_name: b, linux: true}\nrouter: {vm_name: \"{{ range_id }}-gw\", hostname: gw, ram_gb: 4}\nnetwork:\n  inter_vlan_default: REJECT\n  external_default: REJECT\n  wireguard_vlan_default: ACCEPT\n  always_blocked_networks: [192.168.0.0/16, 172.16.0.0/12]\n  rules:\n    - {name: web, vlan_src: 10, vlan_dst: public, protocol: tcp, ports: \"80:443\", action: ACCEPT}\n    - {name: one, vlan_src: 10, vlan_dst: 20, protocol: tcp, ports: 22, action: DROP}\n    - {name: single, vlan_src: 10, ip_last_octet_src: 5, vlan_dst: 20, ip_last_octet_dst: 10-20, protocol: udp, ports: 53, action: ACCEPT}\n",
   "vms": [
    {
     "name": "{{ range_id }}-gw",
@@ -142,6 +148,8 @@
   ],
   "network": {
    "interVlanDefault": "REJECT",
+   "externalDefault": "REJECT",
+   "wireguardDefault": "ACCEPT",
    "rules": [
     {
      "name": "web",
@@ -158,7 +166,21 @@
      "protocol": "tcp",
      "ports": "22",
      "action": "DROP"
+    },
+    {
+     "name": "single",
+     "vlanSrc": "10",
+     "vlanDst": "20",
+     "hostSrc": "5",
+     "hostDst": "10-20",
+     "protocol": "udp",
+     "ports": "53",
+     "action": "ACCEPT"
     }
+   ],
+   "blocked": [
+    "192.168.0.0/16",
+    "172.16.0.0/12"
    ]
   }
  }

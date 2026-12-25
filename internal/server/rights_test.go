@@ -131,6 +131,7 @@ var rights = map[string]string{
 	"GET /api/forge":                                          "- x x o o o x",
 	"GET /api/forge/instructions":                             "- x x o o o x",
 	"GET /api/forge/templates":                                "- x x o o x x",
+	"GET /api/forge/config-schema":                            "- x x o o x x",
 	"POST /api/forge/projects":                                "- x x o o o x",
 	"POST /api/forge/archives":                                "- x x o o o x",
 	"GET /api/forge/ready":                                    "- x x o o x x",

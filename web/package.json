@@ -10,8 +10,18 @@
     "site": "node ../site/build.mjs && node ../site/check.mjs"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-yaml": "^6.1.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
     "@novnc/novnc": "^1.7.0",
     "@tanstack/react-query": "^5.108.9",
+    "@xyflow/react": "^13.1.0",
     "highlight.js": "^11.13.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

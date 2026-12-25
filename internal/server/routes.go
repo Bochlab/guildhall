@@ -139,6 +139,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/forge", author, s.forge},
 		{"GET /api/forge/instructions", author, s.forgeInstructions},
 		{"GET /api/forge/templates", author, s.templates},
+		{"GET /api/forge/config-schema", author, s.configSchema},
 		{"POST /api/forge/projects", author, sent(s.createProject)},
 		{"POST /api/forge/archives", author, s.importArchive},
 		{"GET /api/forge/ready", author, shows(s.catalogErr, s.readyMade)},

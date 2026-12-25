@@ -81,7 +81,9 @@ async function checkKeyboard(page: Page, where: string) {
       // Focus is visible when focusing changes the outline or the shadow; a resting shadow alone is not focus.
       // An outline whose style is none draws nothing, whatever its width and color.
       const look = (s: CSSStyleDeclaration) => `${s.outlineStyle === "none" ? "none" : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`} ${s.boxShadow}`
-      const focused = look(getComputedStyle(e))
+      // The text field of a file has its ring around the line numbers too.
+      const ring = e.closest(".cm-editor") ?? e
+      const focused = look(getComputedStyle(ring))
       let resting: string
       if (e instanceof HTMLInputElement && /^(date|time|datetime-local|month|week)$/.test(e.type)) {
         // Focusing one of these again starts over at its first segment, so Tab would never leave it:
@@ -93,7 +95,7 @@ async function checkKeyboard(page: Page, where: string) {
         twin.remove()
       } else {
         e.blur()
-        resting = look(getComputedStyle(e))
+        resting = look(getComputedStyle(ring))
         e.focus({ focusVisible: true } as FocusOptions)
       }
       return { kb: e.dataset.kb ?? "", focusRingShown: focused !== resting, name: e.outerHTML.slice(0, 120) }

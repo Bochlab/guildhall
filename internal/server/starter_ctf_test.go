@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The starter CTF, approved, is Private: who has no Assignment of it reads nothing. An Assignment puts it in the Arena of

@@ -144,7 +144,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         <Fold title="Network map">
           <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />
         </Fold>
-      ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} wide />)}
+      ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />)}
       {topology.isError && <Note tone="bad" role="alert" className="mb-3">{topology.error.message}</Note>}
       {logged && <>
         {compact ? <FoldedLog id={r.id} /> : <>

@@ -118,7 +118,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   return (
     <>
       <PlainHTTPBanner />
-      <header className="top">
+      <header className="topbar">
         <p className="brand"><b>Guildhall</b></p>
         <nav aria-label="Sites" className="sites">
           {sites.map((s) => {

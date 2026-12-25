@@ -38,7 +38,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/Bochlab/guildhall/internal/ludus"
 )
@@ -1026,10 +1026,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(w, 200, map[string]string{"result": "Template building started - this will take a while. Building 1 template(s) at a time."})
+	case "GET /ludus/schemas/range-config.json":
+		reply(w, 200, json.RawMessage(configSchema))
 	case "GET /api/v2/templates":
 		out := []map[string]any{}
 		for name, st := range s.templates {
-			out = append(out, map[string]any{"name": name, "built": st == "built", "status": st, "os": "linux"})
+			os := "linux"
+			if strings.HasPrefix(name, "win") {
+				os = "windows"
+			}
+			out = append(out, map[string]any{"name": name, "built": st == "built", "status": st, "os": os})
 		}
 		reply(w, 200, out)
 	case "POST /api/v2/sources":

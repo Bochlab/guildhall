@@ -534,15 +534,37 @@ export interface VM {
 }
 export interface Network {
   interVlanDefault: string;
+  /**
+   * ExternalDefault and WireGuardDefault say whether the VMs reach the internet, and those who are on the Range's VPN.
+   */
+  externalDefault: string;
+  wireguardDefault: string;
   rules: NetworkRule[];
+  /**
+   * Blocked are the networks outside that no VM reaches, whatever the rules say.
+   */
+  blocked: string[];
 }
 export interface NetworkRule {
   name: string;
   vlanSrc: string;
   vlanDst: string;
+  /**
+   * HostSrc and HostDst are the last number of the one address it is about, or a few as 10-20; empty for all of the VLAN.
+   */
+  hostSrc?: string;
+  hostDst?: string;
   protocol: string;
   ports: string;
   action: string;
+}
+/**
+ * LudusTemplate is a template of the Ludus server that a Range design may name.
+ */
+export interface LudusTemplate {
+  name: string;
+  built: boolean;
+  windows: boolean;
 }
 /**
  * Workstation is the Blueprint's Workstation definition: the VM, and the
