@@ -73,7 +73,7 @@ test("an Instructor makes a Class and invites its people from a CSV file, by key
   expect(saved).toHaveLength(4)
   expect(saved[1]).toBe(`"ana@example.com","${await link.inputValue()}"`)
   const members = main(ina).getByRole("list", { name: "People in Night shift" })
-  await expect(members.getByRole("listitem")).toHaveCount(4)
+  await expect(members.getByRole("listitem")).toHaveCount(5) // with the Instructor who made it
 
   const ctx = await ina.context().browser()!.newContext({ baseURL: app })
   const ana = await ctx.newPage()

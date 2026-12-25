@@ -174,6 +174,7 @@ var rights = map[string]string{
 	"GET /api/records/exports/{id}":                  "- x x x o x x",
 	"GET /api/records/actors":                        "- x x x o x x",
 	"POST /api/classes/{id}":                         "- x x x o x x",
+	"POST /api/classes/{id}/instructors":             "- x o x o x x",
 	"POST /api/classes/{id}/delete":                  "- x x x o x x",
 	"GET /api/ludus":                                 "- x x x o x x",
 	"POST /api/ludus":                                "- x x x o x x",

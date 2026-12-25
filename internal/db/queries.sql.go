@@ -257,6 +257,23 @@ func (q *Queries) AddCampaignReceiptCourse(ctx context.Context, arg AddCampaignR
 	return err
 }
 
+const addClassInstructor = `-- name: AddClassInstructor :execrows
+INSERT INTO class_instructors (class_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddClassInstructorParams struct {
+	ClassID  int64
+	PersonID int64
+}
+
+func (q *Queries) AddClassInstructor(ctx context.Context, arg AddClassInstructorParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, addClassInstructor, arg.ClassID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const addCourseDesign = `-- name: AddCourseDesign :exec
 INSERT INTO course_designs (course_id, slug, blueprint_id) VALUES ($1, $2, $3)
 `
@@ -2357,17 +2374,16 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 }
 
 const createClass = `-- name: CreateClass :one
-INSERT INTO classes (name, key, made_by) VALUES ($1, $2, $3) RETURNING id
+INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id
 `
 
 type CreateClassParams struct {
-	Name   string
-	Key    string
-	MadeBy sql.NullInt64
+	Name string
+	Key  string
 }
 
 func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createClass, arg.Name, arg.Key, arg.MadeBy)
+	row := q.db.QueryRowContext(ctx, createClass, arg.Name, arg.Key)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -4232,7 +4248,7 @@ func (q *Queries) GetBlueprintBanner(ctx context.Context, id int64) (GetBlueprin
 }
 
 const getClass = `-- name: GetClass :one
-SELECT id, name, key, created_at, made_by FROM classes WHERE id = $1
+SELECT id, name, key, created_at FROM classes WHERE id = $1
 `
 
 func (q *Queries) GetClass(ctx context.Context, id int64) (Class, error) {
@@ -4243,7 +4259,6 @@ func (q *Queries) GetClass(ctx context.Context, id int64) (Class, error) {
 		&i.Name,
 		&i.Key,
 		&i.CreatedAt,
-		&i.MadeBy,
 	)
 	return i, err
 }
@@ -7147,6 +7162,47 @@ func (q *Queries) ListCampaignReceipts(ctx context.Context, personID sql.NullInt
 	return items, nil
 }
 
+const listClassInstructors = `-- name: ListClassInstructors :many
+SELECT ci.class_id, p.id, p.email, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
+WHERE NOT p.disabled AND NOT p.deleting AND (p.is_admin OR p.is_instructor) ORDER BY p.email
+`
+
+type ListClassInstructorsRow struct {
+	ClassID int64
+	ID      int64
+	Email   string
+	Avatar  string
+}
+
+// Who teaches each Class now. Whoever is disabled or no longer staff does not, and does again once that is undone.
+func (q *Queries) ListClassInstructors(ctx context.Context) ([]ListClassInstructorsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listClassInstructors)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClassInstructorsRow
+	for rows.Next() {
+		var i ListClassInstructorsRow
+		if err := rows.Scan(
+			&i.ClassID,
+			&i.ID,
+			&i.Email,
+			&i.Avatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClassMembers = `-- name: ListClassMembers :many
 SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleting FROM people p WHERE p.class_id IS NOT NULL ORDER BY p.email
 `
@@ -7189,7 +7245,7 @@ func (q *Queries) ListClassMembers(ctx context.Context) ([]ListClassMembersRow, 
 }
 
 const listClasses = `-- name: ListClasses :many
-SELECT id, name, key, created_at, made_by FROM classes ORDER BY key
+SELECT id, name, key, created_at FROM classes ORDER BY key
 `
 
 func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
@@ -7206,7 +7262,6 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 			&i.Name,
 			&i.Key,
 			&i.CreatedAt,
-			&i.MadeBy,
 		); err != nil {
 			return nil, err
 		}
@@ -10698,8 +10753,12 @@ const reachedRanges = `-- name: ReachedRanges :many
 SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST($1 AS bigint) IS NULL OR r.id = $1)
-    AND (EXISTS (SELECT 1 FROM classes c WHERE c.id = p.class_id AND c.made_by = CAST($2 AS bigint))
-        OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = CAST($3 AS text)
+    AND (NOT (p.is_admin OR p.is_instructor OR p.is_author)
+            AND EXISTS (SELECT 1 FROM class_instructors ci WHERE ci.class_id = p.class_id AND ci.person_id = CAST($2 AS bigint))
+        OR EXISTS (SELECT 1 FROM assignments a WHERE (a.created_by = CAST($3 AS text)
+                OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_instructors ci ON ci.class_id = ac.class_id
+                    WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id AND ci.person_id = $2))
+            AND (r.created_at >= a.created_at OR NOT (p.is_admin OR p.is_instructor OR p.is_author))
             AND (a.kind = 'course' AND a.slug = r.course
                 OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
                 OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
@@ -10714,8 +10773,10 @@ type ReachedRangesParams struct {
 	InstructorEmail string
 }
 
-// The Ranges an Instructor looks after though they are another's: of whoever is now in a Class the Instructor made, and
-// those launched for what an Assignment the Instructor made gives their holder. Never a test's: that is the Forge's.
+// The Ranges an Instructor looks after though they are another's: of whoever now learns in a Class the Instructor
+// teaches, and those launched for what an Assignment the Instructor made gives its holder. Of a colleague, who is staff,
+// only those launched since for an Assignment that the Instructor made, or that names that Class: whatever else a
+// colleague launches is their own work. Never a test's: that is the Forge's.
 func (q *Queries) ReachedRanges(ctx context.Context, arg ReachedRangesParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, reachedRanges, arg.OnlyRange, arg.InstructorID, arg.InstructorEmail)
 	if err != nil {
@@ -11059,6 +11120,23 @@ func (q *Queries) ReleaseState(ctx context.Context, arg ReleaseStateParams) (int
 		arg.ID,
 		arg.Was,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const removeClassInstructor = `-- name: RemoveClassInstructor :execrows
+DELETE FROM class_instructors WHERE class_id = $1 AND person_id = $2
+`
+
+type RemoveClassInstructorParams struct {
+	ClassID  int64
+	PersonID int64
+}
+
+func (q *Queries) RemoveClassInstructor(ctx context.Context, arg RemoveClassInstructorParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeClassInstructor, arg.ClassID, arg.PersonID)
 	if err != nil {
 		return 0, err
 	}

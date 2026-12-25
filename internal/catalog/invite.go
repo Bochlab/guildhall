@@ -28,9 +28,13 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 		for _, co := range classes {
 			byID[co.ID] = co
 		}
-		if to, ok := byID[classID]; classID != 0 && !ok {
+		t, err := readTeachers(ctx, q)
+		if err != nil {
+			return err
+		}
+		if _, ok := byID[classID]; classID != 0 && !ok {
 			return ErrNoClass
-		} else if classID != 0 && !choosesFor(actor, to) {
+		} else if classID != 0 && !t.choose(actor, classID) {
 			return ErrNotYours
 		}
 		class = byID[classID].Name
@@ -59,8 +63,10 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 				i.Joins, i.Why = false, "They are being deleted. Invite them again once they are gone."
 			case i.Joins && p.LmsID.Valid:
 				i.Joins, i.Why = false, "They come from another LMS and cannot be in a Class."
-			case i.Joins && from.ID != 0 && !choosesFor(actor, from):
-				i.Joins, i.Why = false, "They stay in "+from.Name+". An Admin, or whoever made that Class, can move them."
+			case i.Joins && from.ID != 0 && !t.choose(actor, from.ID):
+				i.Joins, i.Why = false, "They stay in "+from.Name+". An Admin, or an Instructor of that Class, can move them."
+			case i.Joins && t.teaches(p.ID, classID):
+				i.Joins, i.Why = false, "They teach this Class."
 			}
 			if invite != nil && i.Link {
 				made, by, err := invite(ctx, email)

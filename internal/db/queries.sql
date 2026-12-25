@@ -234,13 +234,19 @@ WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bi
 ORDER BY r.created_at, r.id;
 
 -- name: ReachedRanges :many
--- The Ranges an Instructor looks after though they are another's: of whoever is now in a Class the Instructor made, and
--- those launched for what an Assignment the Instructor made gives their holder. Never a test's: that is the Forge's.
+-- The Ranges an Instructor looks after though they are another's: of whoever now learns in a Class the Instructor
+-- teaches, and those launched for what an Assignment the Instructor made gives its holder. Of a colleague, who is staff,
+-- only those launched since for an Assignment that the Instructor made, or that names that Class: whatever else a
+-- colleague launches is their own work. Never a test's: that is the Forge's.
 SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
-    AND (EXISTS (SELECT 1 FROM classes c WHERE c.id = p.class_id AND c.made_by = CAST(@instructor_id AS bigint))
-        OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = CAST(@instructor_email AS text)
+    AND (NOT (p.is_admin OR p.is_instructor OR p.is_author)
+            AND EXISTS (SELECT 1 FROM class_instructors ci WHERE ci.class_id = p.class_id AND ci.person_id = CAST(@instructor_id AS bigint))
+        OR EXISTS (SELECT 1 FROM assignments a WHERE (a.created_by = CAST(@instructor_email AS text)
+                OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_instructors ci ON ci.class_id = ac.class_id
+                    WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id AND ci.person_id = @instructor_id))
+            AND (r.created_at >= a.created_at OR NOT (p.is_admin OR p.is_instructor OR p.is_author))
             AND (a.kind = 'course' AND a.slug = r.course
                 OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
                 OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
@@ -1028,7 +1034,18 @@ SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleti
 SELECT * FROM classes WHERE id = $1;
 
 -- name: CreateClass :one
-INSERT INTO classes (name, key, made_by) VALUES ($1, $2, $3) RETURNING id;
+INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id;
+
+-- name: ListClassInstructors :many
+-- Who teaches each Class now. Whoever is disabled or no longer staff does not, and does again once that is undone.
+SELECT ci.class_id, p.id, p.email, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
+WHERE NOT p.disabled AND NOT p.deleting AND (p.is_admin OR p.is_instructor) ORDER BY p.email;
+
+-- name: AddClassInstructor :execrows
+INSERT INTO class_instructors (class_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveClassInstructor :execrows
+DELETE FROM class_instructors WHERE class_id = $1 AND person_id = $2;
 
 -- name: RenameClass :execrows
 UPDATE classes SET name = $2, key = $3 WHERE id = $1;

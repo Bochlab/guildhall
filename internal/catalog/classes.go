@@ -14,10 +14,12 @@ import (
 )
 
 var (
-	ErrNoClass    = errors.New("no such Class")
-	ErrClassTaken = errors.New("another Class has that name")
-	ErrNoMember   = errors.New("no such person, or they are being deleted")
-	ErrNotYours   = errors.New("only an Admin, or whoever made a Class, chooses who is in it")
+	ErrNoClass     = errors.New("no such Class")
+	ErrClassTaken  = errors.New("another Class has that name")
+	ErrNoMember    = errors.New("no such person, or they are being deleted")
+	ErrNotYours    = errors.New("only an Admin, or an Instructor of a Class, chooses who is in it")
+	ErrNotStaff    = errors.New("only an Instructor or an Admin can teach a Class")
+	ErrLastTeaches = errors.New("nobody else teaches this Class: add another Instructor first")
 )
 
 const maxClassName = 80
@@ -47,10 +49,27 @@ func nameTaken(err error) error {
 	return err
 }
 
-// choosesFor reports whether p chooses who is in the Class: an Admin, and whoever made it.
-func choosesFor(p db.Person, co db.Class) bool {
-	return p.IsAdmin || co.MadeBy.Valid && co.MadeBy.Int64 == p.ID
+// teachers are who teaches each Class now, by its ID.
+type teachers map[int64][]api.ClassMember
+
+func readTeachers(ctx context.Context, q *db.Queries) (teachers, error) {
+	rows, err := q.ListClassInstructors(ctx)
+	t := teachers{}
+	for _, r := range rows {
+		t[r.ClassID] = append(t[r.ClassID], api.ClassMember{ID: r.ID, Email: r.Email, Avatar: r.Avatar})
+	}
+	return t, err
 }
+
+// of are the Instructors of the Class.
+func (t teachers) of(class int64) []api.ClassMember { return append([]api.ClassMember{}, t[class]...) }
+
+func (t teachers) teaches(person, class int64) bool {
+	return slices.ContainsFunc(t[class], func(m api.ClassMember) bool { return m.ID == person })
+}
+
+// choose reports whether p chooses who is in the Class: an Admin, and its Instructors.
+func (t teachers) choose(p db.Person, class int64) bool { return p.IsAdmin || t.teaches(p.ID, class) }
 
 // Classes lists every Class by name, each with its members, as p sees them.
 func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error) {
@@ -63,13 +82,17 @@ func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error)
 	if err != nil {
 		return nil, err
 	}
+	t, err := readTeachers(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	heads, err := c.AssignmentHeads(ctx, true)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]api.Class, 0, len(rows))
 	for _, r := range rows {
-		co := api.Class{ID: r.ID, Name: r.Name, Yours: choosesFor(p, r), Members: []api.ClassMember{}, Assigned: []api.ClassAssignment{}}
+		co := api.Class{ID: r.ID, Name: r.Name, Yours: t.choose(p, r.ID), Instructors: t.of(r.ID), Members: []api.ClassMember{}, Assigned: []api.ClassAssignment{}}
 		for _, m := range ms {
 			if m.ClassID == r.ID {
 				co.Members = append(co.Members, api.ClassMember{ID: m.ID, Email: m.Email, Avatar: m.Avatar})
@@ -95,13 +118,20 @@ func (c *Catalog) ClassNames(ctx context.Context) (map[int64]string, error) {
 	return out, err
 }
 
-// CreateClass makes a Class of actor's and returns its ID and the name it was given, trimmed.
+// CreateClass makes a Class that actor teaches, and returns its ID and the name it was given, trimmed.
 func (c *Catalog) CreateClass(ctx context.Context, actor db.Person, name string) (int64, string, error) {
 	name, err := className(name)
 	if err != nil {
 		return 0, "", err
 	}
-	id, err := db.Or(ctx, c.pool).CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name), MadeBy: sql.NullInt64{Int64: actor.ID, Valid: true}})
+	var id int64
+	err = c.pool.Write(ctx, func(q *db.Queries) (err error) {
+		if id, err = q.CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name)}); err != nil {
+			return err
+		}
+		_, err = q.AddClassInstructor(ctx, db.AddClassInstructorParams{ClassID: id, PersonID: actor.ID})
+		return err
+	})
 	return id, name, nameTaken(err)
 }
 
@@ -150,10 +180,12 @@ type Move struct {
 	Email string // the person's
 	Name  string // the Class's, empty for none
 	Was   int64  // the Class they left, 0 for none
+	// Teaches is whether they teach the Class now, and Taught whether they did before.
+	Teaches, Taught bool
 }
 
-// SetClass puts the person in the Class classID, out of any other, or in none when classID is 0. actor must choose who
-// is in the Class they come to and in the one they leave.
+// SetClass has the person learn in the Class classID, out of any other, or in none when classID is 0. actor must choose who
+// is in the Class they come to and in the one they leave. Nobody learns in a Class they teach: they stop teaching it.
 func (c *Catalog) SetClass(ctx context.Context, actor db.Person, person, classID int64) (Move, error) {
 	var m Move
 	// The join and the receipts its prior work earns commit together, or neither does.
@@ -174,13 +206,70 @@ func (c *Catalog) SetClass(ctx context.Context, actor db.Person, person, classID
 				return err
 			}
 		}
-		if classID != 0 && !choosesFor(actor, to) || from.ID != 0 && !choosesFor(actor, from) {
+		t, err := readTeachers(ctx, q)
+		if err != nil {
+			return err
+		}
+		if classID != 0 && !t.choose(actor, classID) || from.ID != 0 && !t.choose(actor, from.ID) {
 			return ErrNotYours
 		}
-		m = Move{Email: p.Email, Name: to.Name, Was: from.ID}
+		m = Move{Email: p.Email, Name: to.Name, Was: from.ID, Taught: t.teaches(p.ID, classID)}
+		if err := stopTeaching(ctx, q, t, actor, p.ID, classID); err != nil {
+			return err
+		}
 		return join(ctx, q, p, classID)
 	})
 	return m, err
+}
+
+// SetInstructor has the person teach the Class id, or teach it no more. actor must choose who is in it. Whoever learned in
+// it teaches it instead. The last one who teaches it stays, unless an Admin says so.
+func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person int64, teaches bool) (Move, error) {
+	var m Move
+	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
+		q := db.New(tx)
+		co, err := getClass(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		t, err := readTeachers(ctx, q)
+		if err != nil {
+			return err
+		}
+		if !t.choose(actor, id) {
+			return ErrNotYours
+		}
+		p, err := q.GetPerson(ctx, person)
+		if err != nil {
+			return db.NoRow(err, ErrNoMember)
+		}
+		m = Move{Email: p.Email, Name: co.Name, Teaches: teaches, Taught: t.teaches(person, id)}
+		if !teaches {
+			return stopTeaching(ctx, q, t, actor, person, id)
+		}
+		if p.Disabled || p.Deleting || !p.IsAdmin && !p.IsInstructor {
+			return ErrNotStaff
+		}
+		if p.ClassID.Int64 == id {
+			m.Was = id
+			if err := join(ctx, q, p, 0); err != nil {
+				return err
+			}
+		}
+		_, err = q.AddClassInstructor(ctx, db.AddClassInstructorParams{ClassID: id, PersonID: person})
+		return err
+	})
+	return m, err
+}
+
+// stopTeaching takes the person off who teaches the Class. Only an Admin, who chooses for every Class, may leave it with no
+// Instructor.
+func stopTeaching(ctx context.Context, q *db.Queries, t teachers, actor db.Person, person, class int64) error {
+	if !actor.IsAdmin && t.teaches(person, class) && len(t[class]) == 1 {
+		return ErrLastTeaches
+	}
+	_, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: class, PersonID: person})
+	return err
 }
 
 // join puts p in the Class, or in none when it is 0, and records what their prior work completes there.

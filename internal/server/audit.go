@@ -88,6 +88,8 @@ var allowlist = map[string]rule{
 	"class.create":                   {key: "class", kind: "class"},
 	"class.rename":                   {key: "class", kind: "class"},
 	"class.delete":                   {key: "class", kind: "class"},
+	"class.add_instructor":           {key: "person", kind: "person", why: true}, // why is the Class
+	"class.remove_instructor":        {key: "person", kind: "person", why: true},
 	// Shared content, settings and the Ludus link.
 	// The Forge.
 	"forge.save": {key: "project", kind: "project"}, "forge.clear": {key: "project", kind: "project"}, "forge.delete": {key: "project", kind: "project"},

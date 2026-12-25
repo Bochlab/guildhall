@@ -164,11 +164,11 @@ type Ranges struct {
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
-// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. A table.column is one key alone:
-// whom they invited and which Classes they made stay without them. Every other table with a foreign key to people holds
+// before a removal), Assignment rosters, the Classes they teach and what Guildhall noted of their Ludus user. A
+// table.column is one key alone: whom they invited stays without them. Every other table with a foreign key to people holds
 // history, so a row there keeps the person, a table added later included.
 var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places",
-	"people.invited_by", "classes.made_by"}
+	"class_instructors", "people.invited_by"}
 
 // heldQuery makes, of the foreign keys to people, the one query that names, for person $1, each table other than
 // Ephemeral that holds a row of them.

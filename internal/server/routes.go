@@ -121,6 +121,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/classes", instructor, shows(s.classErr, s.classes)},
 		{"POST /api/classes", instructor, sent(s.createClass)},
 		{"POST /api/classes/{id}", admin, onID(s.renameClass)},
+		{"POST /api/classes/{id}/instructors", instructor, onID(s.setInstructor)},
 		{"POST /api/classes/{id}/delete", admin, onID(s.deleteClass)},
 		{"GET /api/classes/{id}/progress", instructor, shows(s.classErr, s.classProgress)},
 		{"GET /api/ludus", admin, s.ludusLink},

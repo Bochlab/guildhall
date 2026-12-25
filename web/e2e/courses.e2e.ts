@@ -72,12 +72,21 @@ test("group people in a Class and assign a Course to it", async () => {
   // An Admin also changes who is in a class on its own page.
   await classes.getByRole("link", { name: /^SOC 2026-Q4/ }).click()
   const members = page.getByRole("list", { name: "People in SOC 2026-Q4" })
-  await members.getByLabel("Class of admin@example.com").selectOption({ label: "No Class" })
-  await expect(page.getByText("Nobody in this Class yet")).toBeVisible()
+  await members.getByRole("button", { name: "Remove admin@example.com" }).click()
+  await expect(page.getByText("Nobody learns in this Class yet")).toBeVisible()
+  await expect(page.getByText("Nobody teaches this Class now.")).toBeVisible()
   await page.getByLabel("Add someone").selectOption("admin@example.com")
+  await expect(page.getByLabel("Role", { exact: true })).toHaveValue("learner")
   await page.getByRole("button", { name: "Add", exact: true }).click()
-  await expect(members.getByText("admin@example.com")).toBeVisible()
+  await expect(members.getByRole("combobox", { name: "Role of admin@example.com" })).toHaveValue("learner")
   await checkAll(page, "a class, as an Admin")
+  // Who learned in it teaches it, by the role beside the name; as before, the Admin learns in it for what follows.
+  const role = members.getByRole("combobox", { name: "Role of admin@example.com" })
+  await role.selectOption({ label: "Instructor" })
+  await expect(page.getByText(/^Taught by admin\. 0 members/)).toBeVisible()
+  await shots(page, "class-people")
+  await role.selectOption({ label: "Learner" })
+  await expect(page.getByText("Nobody teaches this Class now.")).toBeVisible()
 
   // An Assignment to the Class reaches its member.
   await nav(page, "Teach", /^Assignments/)

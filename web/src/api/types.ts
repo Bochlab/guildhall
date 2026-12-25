@@ -1409,9 +1409,10 @@ export interface ClassProgress {
   id: number /* int64 */;
   name: string;
   /**
-   * Yours is as a Class's.
+   * Yours and Instructors are as a Class's.
    */
   yours: boolean;
+  instructors: ClassMember[];
   /**
    * Campaigns are the Campaigns naming the Class, oldest first.
    */
@@ -1811,9 +1812,13 @@ export interface Class {
   id: number /* int64 */;
   name: string;
   /**
-   * Yours is true for who chooses who is in it: whoever made it, and an Admin.
+   * Yours is true for who chooses who is in it: its Instructors, and an Admin.
    */
   yours: boolean;
+  /**
+   * Instructors teach it. There is none once each of them was disabled, deleted or lost the role.
+   */
+  instructors: ClassMember[];
   members: ClassMember[];
   /**
    * Assigned are the Assignments that name it, newest first.
@@ -1851,6 +1856,13 @@ export interface ClassRequest {
  */
 export interface ClassMove {
   classId: number /* int64 */;
+}
+/**
+ * ClassInstructor has a person teach a Class, or teach it no more.
+ */
+export interface ClassInstructor {
+  personId: number /* int64 */;
+  teaches: boolean;
 }
 /**
  * PersonUpdate is what an Admin sets of a person on the People page.

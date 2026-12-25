@@ -69,7 +69,13 @@ CREATE TABLE people (
         AND class_id IS NULL AND NOT is_admin AND NOT is_instructor AND NOT is_author))
 );
 CREATE INDEX people_class ON people (class_id);
-ALTER TABLE classes ADD COLUMN made_by bigint REFERENCES people ON DELETE SET NULL; -- who chooses its people, besides an Admin
+-- Who teaches a Class: they choose its people, as an Admin does for every Class. The row counts while the person is staff (ListClassInstructors).
+CREATE TABLE class_instructors (
+    class_id bigint NOT NULL REFERENCES classes ON DELETE CASCADE,
+    person_id bigint NOT NULL REFERENCES people ON DELETE CASCADE,
+    PRIMARY KEY (class_id, person_id)
+);
+CREATE INDEX class_instructors_person ON class_instructors (person_id);
 
 CREATE TABLE sessions (
     token_hash bytea PRIMARY KEY,

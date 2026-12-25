@@ -1006,8 +1006,9 @@ type StaffCheckResult struct {
 type ClassProgress struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Yours is as a Class's.
-	Yours bool `json:"yours"`
+	// Yours and Instructors are as a Class's.
+	Yours       bool          `json:"yours"`
+	Instructors []ClassMember `json:"instructors"`
 	// Campaigns are the Campaigns naming the Class, oldest first.
 	Campaigns []ClassCampaign `json:"campaigns"`
 	// Courses are every Course a member is taking, by title.
@@ -1284,9 +1285,11 @@ type SSOLink struct {
 type Class struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Yours is true for who chooses who is in it: whoever made it, and an Admin.
-	Yours   bool          `json:"yours"`
-	Members []ClassMember `json:"members"`
+	// Yours is true for who chooses who is in it: its Instructors, and an Admin.
+	Yours bool `json:"yours"`
+	// Instructors teach it. There is none once each of them was disabled, deleted or lost the role.
+	Instructors []ClassMember `json:"instructors"`
+	Members     []ClassMember `json:"members"`
 	// Assigned are the Assignments that name it, newest first.
 	Assigned []ClassAssignment `json:"assigned"`
 }
@@ -1315,6 +1318,12 @@ type ClassRequest struct {
 // ClassMove puts a person in a Class, or in none when ClassID is 0.
 type ClassMove struct {
 	ClassID int64 `json:"classId"`
+}
+
+// ClassInstructor has a person teach a Class, or teach it no more.
+type ClassInstructor struct {
+	PersonID int64 `json:"personId"`
+	Teaches  bool  `json:"teaches"`
 }
 
 // PersonUpdate is what an Admin sets of a person on the People page.
