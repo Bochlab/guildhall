@@ -22,7 +22,7 @@ Connect to the server itself, not through a pooler such as PgBouncer: Guildhall 
 
 ## Back up
 
-The command is on each install page: [Docker](install-docker.md#back-up-restore-upgrade-remove), [Kubernetes](install-kubernetes.md#back-up-restore-upgrade-remove), [Linux](install-linux.md#back-up-restore-upgrade-remove), [Proxmox VE](install-proxmox.md#back-up-upgrade-remove). It works while Guildhall runs, and when it does not end with "Backup complete", the file is no backup.
+The command is on each install page: [Docker](install-docker.md#back-up-restore-upgrade-remove), [Kubernetes](install-kubernetes.md#back-up-restore-upgrade-remove), [Linux](install-linux.md#back-up-restore-upgrade-remove), [Proxmox VE](install-proxmox.md#back-up-upgrade-from-files-remove). It works while Guildhall runs, and when it does not end with "Backup complete", the file is no backup.
 
 The file holds the database and Guildhall's key files, so every login, all content with its answers, the Ludus key and the credentials of linked repositories. Keep it as safe as the server. It does not hold your settings and certificates: copy those too.
 
