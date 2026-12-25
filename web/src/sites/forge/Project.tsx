@@ -16,7 +16,6 @@ import { ClashWindow, readAhead, SaveBar, useWork, type Work } from "./edit/work
 import { CommentList, CommentsWindow, PendingRemarks, type Remarks, useAsk, useRemarks } from "./Comments"
 import { Panel } from "./Panel"
 import { useForgeAct } from "./act"
-import { FORGE_LINE } from "./Projects"
 import { usePreviewStart } from "./Preview"
 import { answerId, Approve, Before, NO_ANSWER, SendBack, typedOf, useGrade, Way } from "./Way"
 import { CodeList, Replaces } from "./Code"
@@ -54,7 +53,7 @@ export function ForgeProject() {
   if (!d || !me) {
     return (
       <>
-        <PageHeader title="Project" line={FORGE_LINE} />
+        <PageHeader title="Project" />
         {detail.isError ? <ReadError what="The project" error={detail.error} onRetry={() => detail.refetch()} retrying={detail.isFetching} /> : <Loading what="the project" />}
       </>
     )

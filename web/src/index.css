@@ -343,7 +343,7 @@
   .cards :is(th, td) { padding: 0.5rem 0.625rem; }
   .cards tr { position: relative; }
   /* What opens the row takes a press anywhere in it. */
-  .cards .opens::after { content: ""; position: absolute; inset: 0; }
+  :is(.cards, .way) .opens::after { content: ""; position: absolute; inset: 0; }
   .cards td :is(a, button, select, input):not(.opens) { position: relative; z-index: 1; }
   @media (width >= 640px) { .cards .lbl { display: none; } }
   @media (width < 640px) {

@@ -11,7 +11,6 @@ import { Attempts } from "@/shared/Attempts"
 import { ConfirmWindow } from "@/components/Window"
 import { useLive } from "@/shared/live"
 
-export const REVIEWS_LINE = "Finished Exams wait here for your sign-off, the oldest first."
 
 const keyOf = (r: Pick<Review, "assignmentId" | "personId">) => `${r.assignmentId}-${r.personId}`
 
@@ -41,7 +40,7 @@ export function Reviews() {
   const backToQueue = () => queue.current?.querySelector<HTMLElement>("[aria-current=true]")?.focus()
   return (
     <>
-      <PageHeader title="Reviews" line={REVIEWS_LINE} />
+      <PageHeader title="Reviews" />
       <div role="status">{said && <Note tone="ok" className="mb-4">{said}</Note>}</div>
       {list.isError && (
         <Note tone="bad" role="alert" className="mb-4">

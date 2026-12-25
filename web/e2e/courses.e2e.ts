@@ -133,7 +133,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   await checkAll(page, "Course page")
   // The Course page previews; nothing on it deploys. Its one call to action opens the first unit to read.
   await expect(page.getByRole("button", { name: /^Launch/ })).toHaveCount(0)
-  await expect(page.getByRole("list", { name: "Outline" }).getByText("4 Checks, 40 pts, 1 required")).toBeVisible()
+  await expect(page.getByRole("list", { name: "Outline" }).getByText(/^4 Checks · /)).toBeVisible()
   await page.getByRole("link", { name: /^Start: Find your way around/ }).click()
   await expect(page).toHaveURL(/\/courses\/linux-first-steps\/find-your-way$/)
   await expect(page.getByRole("heading", { level: 1, name: "Find your way around" })).toBeVisible()
@@ -188,7 +188,6 @@ test("Home offers to continue the Range Unit last worked on", async () => {
   await nav(page, "Learn", /^Home/)
   const next = page.getByRole("region", { name: "Your progress and what to do next" })
   await expect(next.getByText("Find your way around", { exact: true })).toBeVisible()
-  await expect(next.getByText("The Range Unit you last worked on")).toBeVisible()
   await checkAll(page, "Home")
   await shots(page, "home-continue")
   await next.getByRole("link", { name: /^Continue/ }).click()
@@ -367,30 +366,26 @@ units:
   await checkAll(page, "Preview")
 
   // The page, read in the Preview.
-  await page.getByRole("link", { name: "Play Read first" }).click()
+  await page.getByRole("link", { name: "Read first" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Read first" })).toBeVisible()
   await expect(page.getByText("A staff Preview of a draft")).toBeVisible()
-  await page.getByRole("button", { name: "Mark as read" }).click()
-  await expect(page.getByText("You marked this page as read.")).toBeVisible()
   await checkAll(page, "Preview activity")
-  await page.getByRole("button", { name: "Close and go back" }).click()
-  await expect(page.getByRole("heading", { level: 1, name: "Preview: Draft lesson" })).toBeVisible()
+  await page.getByRole("button", { name: "Mark as read and go on" }).click()
 
-  // The quiz, passed.
-  await page.getByRole("link", { name: "Play Quick quiz" }).click()
+  // The quiz comes next, passed.
+  await expect(page.getByRole("heading", { level: 1, name: "Quick quiz" })).toBeVisible()
   await page.getByRole("radio", { name: "ls" }).check()
   await page.getByRole("button", { name: "Submit answers" }).click()
   await expect(page.getByRole("status").getByText("100%")).toBeVisible()
-  await page.getByRole("button", { name: "Close and go back" }).click()
 
   // The Range Unit: no Range, a simulated grader marked so.
-  await page.getByRole("link", { name: "Play Hands-on" }).click()
+  await page.getByRole("button", { name: /^Next: Hands-on/ }).click()
   await expect(page.getByRole("heading", { level: 2, name: "Simulated grader" })).toBeVisible()
   await page.getByRole("button", { name: "Simulate a pass" }).click()
   await expect(page.getByText("Simulated: Passed")).toBeVisible()
   await checkAll(page, "Preview Range Unit")
   await shots(page, "preview-play-range")
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click()
 
   // End goes back to the project, with nothing released, and Back finds it ended.
   await page.getByRole("button", { name: "End Preview" }).click()
@@ -446,7 +441,7 @@ test("a phone opens the Arena outline and moves to another challenge", async () 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/arena/first-flag/flag")
   const nav = page.getByRole("navigation", { name: "Course", exact: true })
-  await nav.getByText("Outline", { exact: true }).click()
+  await nav.getByText(/^Unit 1 of \d+$/).click()
   const next = nav.getByRole("link", { name: "Second challenge", exact: true })
   await expect(next).toBeVisible()
   await checkAll(page, "open Arena outline")

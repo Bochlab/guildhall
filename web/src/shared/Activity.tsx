@@ -1,6 +1,5 @@
 import { Check } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { Link } from "react-router"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { OutlineLines } from "./Outline"
 
@@ -11,30 +10,24 @@ import { OutlineLines } from "./Outline"
  * opened now. */
 export type Around = { back: string; label: string; here: string; units: { key: string; kind: string; title: string; to?: string; done?: boolean }[] }
 
-/** The line above an activity: where it is in its Course, and its neighbors. The way back is the breadcrumb. lock: something is on its way, so nothing else may open under it; ahead: the activity
- * shows its own Next. */
-export function ActivityNav({ around: a, lock = false, ahead = false }: { around: Around; lock?: boolean; ahead?: boolean }) {
-  const at = a.units.findIndex((u) => u.key === a.here)
-  const way = (word: string, u?: Around["units"][number]) => u && !lock && (u.to
-    ? <Link to={u.to} className="hover:text-accent">{word}: {u.title}</Link>
-    : <span>{word}: {u.title}</span>)
+/** The line above an activity: where it is in its Course, and on a phone the way to its other units. The way back is the
+ * breadcrumb. lock: something is on its way, so nothing else may open under it. */
+export function ActivityNav({ around: a, lock = false }: { around: Around; lock?: boolean }) {
+  if (a.units.length < 2) return null
   return (
-    <nav aria-label="Course" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted">
-      <span>Unit {at + 1} of {a.units.length}</span>
-      <span className="flex-1" />
-      {way("Previous", a.units[at - 1])}
-      {!ahead && way("Next", a.units[at + 1])}
-      {a.units.length > 1 && <PhoneOutline key={a.here} around={a} lock={lock} />}
+    <nav aria-label="Course" className="mb-3 text-small text-muted lg:hidden">
+      <PhoneOutline key={a.here} around={a} lock={lock} />
     </nav>
   )
 }
+const place = (a: Around) => `Unit ${a.units.findIndex((u) => u.key === a.here) + 1} of ${a.units.length}`
 
 /** Keep a long outline out of the page until someone opens it on a narrow screen. */
 function PhoneOutline({ around, lock }: { around: Around; lock: boolean }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className="basis-full lg:hidden" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="w-fit cursor-pointer py-1.5 font-semibold text-accent">Outline</summary>
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="w-fit cursor-pointer py-1.5 font-semibold text-accent">{place(around)}</summary>
       {open && <UnitList around={around} lock={lock} />}
     </details>
   )
@@ -45,7 +38,7 @@ export function ActivityOutline({ around: a, lock = false }: { around: Around; l
   if (a.units.length < 2) return null
   return (
     <nav aria-label="Outline" className="panel hidden lg:block">
-      <h2 className="section-title mb-1.5">Outline</h2>
+      <h2 className="section-title mb-1.5">{place(a)}</h2>
       <UnitList around={a} lock={lock} />
     </nav>
   )
@@ -66,7 +59,7 @@ export function ActivityHead({ title, line, children }: { title: string; line: R
   return (
     <>
       <h1>{title}</h1>
-      <p className="mt-0.5 text-muted">{line}</p>
+      {line && <p className="mt-0.5 text-muted">{line}</p>}
       <ul className="mt-2 mb-4.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted max-sm:grid max-sm:grid-cols-[auto_auto] max-sm:justify-start" aria-label="At a glance">{children}</ul>
     </>
   )
@@ -78,8 +71,8 @@ export const ReadingText = ({ title, text, ...from }: ReadingFrom) => <CourseMar
 
 /** What an activity gives to read. */
 export const Reading = ({ heading, ...from }: ReadingFrom & { heading: string }) => (
-  <section className="panel" aria-labelledby="reading-title">
-    <h2 id="reading-title" className="section-title mb-2">{heading}</h2>
+  <section className="panel" aria-label={heading || "Page"}>
+    {heading && <h2 className="section-title mb-2">{heading}</h2>}
     <ReadingText {...from} />
   </section>
 )

@@ -9,7 +9,6 @@ import { CheckRow, ShowToo } from "@/components/more"
 import { local, minute, waited } from "@/lib/format"
 import { plural } from "@/lib/course"
 
-export const HEALTH_LINE = "Whether Guildhall and the services it needs work, and what waits on them."
 
 /** Each state's icon, badge tone and word. Degraded answers with a part wrong; down does not answer. */
 const STATE: Record<string, { row: "ok" | "warn" | "fail"; tone: Tone; word: string }> = {
@@ -40,7 +39,7 @@ export function Health() {
 
   return (
     <>
-      <PageHeader title="Health" line={HEALTH_LINE}>
+      <PageHeader title="Health">
         <Button onClick={() => health.refetch()} disabled={health.isFetching}>
           <RefreshCw aria-hidden className={health.isFetching ? "animate-spin" : ""} /> Check again
         </Button>

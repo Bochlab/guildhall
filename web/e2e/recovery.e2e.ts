@@ -90,7 +90,7 @@ ${pages.map((n) => `  - kind: page\n    key: ${n}\n    title: Page ${n}\n    pag
 
 test.afterAll(async () => { await browser?.close() })
 
-const trail = (p: Page) => p.getByRole("navigation", { name: "Course" })
+const outline = (p: Page) => p.getByRole("navigation", { name: "Outline" })
 
 /** The player's reference shots, at the four reference widths. */
 const shot = (p: Page, name: string) => shots(p, name)
@@ -129,62 +129,52 @@ async function shots(p: Page, name: string) {
   if (was) await p.setViewportSize(was)
 }
 
-test("Enter twice keeps unsaved answers, and a Save landing after Back stays with its own activity", async () => {
+test("leaving keeps unsaved answers, and a Save landing after Back stays with its own activity", async () => {
   await ana.goto(`/courses/${slug}`)
-  // Nothing opened yet: required work reads Not started, not as a requirement already missed.
+  // Nothing opened yet: required work says nothing, and not that it was missed.
   const finalRow = ana.getByRole("listitem").filter({ has: ana.getByRole("heading", { name: "Final quiz", exact: true }) })
-  await expect(finalRow.getByText("Not started")).toBeVisible()
-  await expect(finalRow.getByText("Requirement not met")).toHaveCount(0)
-  await ana.getByRole("link", { name: "Open Introduction", exact: true }).click()
-  await ana.getByRole("button", { name: "Mark as read" }).click()
-  await expect(ana.getByRole("button", { name: /^Next: Practice/ })).toBeVisible()
-  await expect(trail(ana).getByRole("link", { name: /^Next:/ })).toHaveCount(0)
-  await shot(ana, "play-page-next")
-  await ana.getByRole("button", { name: /^Next: Practice/ }).click()
+  await expect(finalRow.getByText(/Not done|Started/)).toHaveCount(0)
+  await ana.getByRole("link", { name: "Introduction", exact: true }).click()
+  await shot(ana, "play-page")
+  await ana.getByRole("button", { name: "Mark as read and go on" }).click()
   await expect(ana.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
   const q = ana.getByRole("group", { name: /Which letter/ })
   await q.getByLabel("x", { exact: true }).check()
   await q.getByRole("button", { name: /Check answer/ }).click()
   await expect(q.getByRole("status")).toContainText("Yes.")
-  // Its own Next is the one way on: the trail leaves its Next out.
-  await expect(trail(ana).getByRole("link", { name: /^Next:/ })).toHaveCount(0)
-  await expect(trail(ana).getByRole("link", { name: /^Previous: Introduction/ })).toBeVisible()
+  await expect(outline(ana).getByRole("link", { name: "Introduction", exact: true })).toBeVisible()
   await shot(ana, "play-knowledge-check")
   await ana.getByRole("button", { name: /^Next: Final quiz/ }).click()
   await expect(ana.getByRole("heading", { level: 1, name: "Final quiz" })).toBeVisible()
-  await expect(trail(ana)).toContainText("Unit 3 of 3")
+  await expect(outline(ana)).toContainText("Unit 3 of 3")
 
-  // An unsaved answer, then Enter on Close and Enter again: the window opens on Stay, and the answer stays.
+  // An unsaved answer, then away to another unit and back: the answer is there.
   await ana.getByLabel("B", { exact: true }).check()
-  await ana.getByRole("button", { name: "Close and go back" }).focus()
-  await ana.keyboard.press("Enter")
-  const leave = ana.getByRole("dialog", { name: "Leave with unsaved answers?" })
-  await expect(leave.getByRole("button", { name: "Stay" })).toBeFocused()
-  await ana.keyboard.press("Enter")
-  await expect(leave).toBeHidden()
-  await expect(ana).toHaveURL(new RegExp(`/courses/${slug}/final\\?`))
+  await outline(ana).getByRole("link", { name: "Practice", exact: true }).click()
+  await expect(ana.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
+  await outline(ana).getByRole("link", { name: "Final quiz", exact: true }).click()
   await expect(ana.getByLabel("B", { exact: true })).toBeChecked()
-  await expect(leave.getByRole("button", { name: "Leave without saving" })).toHaveCount(0)
+  await expect(ana.getByText("Your answers that were not saved are back.")).toBeVisible()
 
-  // While Save is on its way the trail offers nothing else; Back during it, and the late reply stays with the quiz.
+  // While Save is on its way the outline offers nothing else; Back during it, and the late reply stays with the quiz.
   let release = () => {}
   const held = new Promise<void>((r) => { release = r })
   await ana.route("**/api/learn/launches/*/state", async (route) => { await held; await route.continue() }, { times: 1 })
   await ana.getByRole("button", { name: "Save for later" }).click()
-  await expect(trail(ana).getByRole("link", { name: /^(Previous|Next):/ })).toHaveCount(0)
+  await expect(outline(ana).getByRole("link")).toHaveCount(0)
   await ana.goBack()
   await expect(ana.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
   release()
   await ana.waitForTimeout(1_000)
   await expect(ana.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
-  await expect(trail(ana)).toContainText("Unit 2 of 3")
+  await expect(outline(ana)).toContainText("Unit 2 of 3")
   await expect(ana).toHaveURL(new RegExp(`/courses/${slug}/practice\\?`))
   await expect(ana.getByRole("group", { name: /Which letter/ })).toBeVisible()
 })
 
-test("a first Submit in doubt can only be checked: no Close, Save, Review or Submit, and no stale standing", async () => {
+test("a first Submit in doubt can only be checked: no Save, Submit or other unit, and no stale standing", async () => {
   await ana.goto(`/courses/${slug}`)
-  await ana.getByRole("link", { name: "Open Final quiz", exact: true }).click()
+  await ana.getByRole("link", { name: "Final quiz", exact: true }).click()
   await expect(ana.getByRole("heading", { level: 1, name: "Final quiz" })).toBeVisible()
   await ana.getByLabel("A", { exact: true }).check()
   // The database had no turn for it: nothing was recorded, so nothing is in doubt and the same answers go again.
@@ -196,21 +186,15 @@ test("a first Submit in doubt can only be checked: no Close, Save, Review or Sub
   await ana.route("**/api/learn/launches/*/responses", async (route: Route) => { await route.fetch(); await route.abort() }, { times: 1 })
   await ana.getByRole("button", { name: "Submit answers" }).click()
   await expect(ana.getByRole("alert")).toContainText("may already be recorded")
-  await expect(ana.getByRole("button", { name: "Close and go back" })).toBeDisabled()
   await expect(ana.getByRole("button", { name: "Submit answers" })).toBeDisabled()
   await expect(ana.getByRole("button", { name: "Save for later" })).toBeDisabled()
-  await expect(ana.getByRole("link", { name: "Review", exact: true })).toHaveCount(0)
-  await expect(trail(ana).getByRole("link", { name: /^(Previous|Next):/ })).toHaveCount(0)
+  await expect(outline(ana).getByRole("link")).toHaveCount(0)
   const glance = ana.getByRole("list", { name: "At a glance" })
   await expect(glance.getByText("Checking submission")).toBeVisible()
   await expect(glance.getByText(/^(Passed|Failed|Not finished|Finished)$/)).toHaveCount(0)
-  const progress = ana.getByRole("complementary", { name: "Your progress" })
-  await expect(progress.getByText("Completed", { exact: true }).locator("+ dd")).toHaveText("checking...")
-  await ana.getByRole("button", { name: "Close and go back" }).click({ force: true }).catch(() => {})
-  await expect(ana.getByRole("dialog")).toHaveCount(0)
   await ana.getByRole("button", { name: "Check result" }).click()
   await expect(ana.getByRole("status").filter({ hasText: /(scored|last score was) 100%/ })).toContainText("passed")
-  await expect(ana.getByRole("button", { name: "Close and go back" })).toBeEnabled()
+  await expect(outline(ana).getByRole("link")).toHaveCount(2)
   // The last counted unit passed: the one next step is the Course's result, as after a Submit that answered.
   const result = ana.getByRole("button", { name: /View your Course result/ })
   await expect(result).toBeVisible()
@@ -221,10 +205,9 @@ test("a first Submit in doubt can only be checked: no Close, Save, Review or Sub
   await expect(ana.getByRole("heading", { level: 1, name: "Recovery" })).toBeFocused()
 })
 
-test("staff read what counts: each unit's mark, the window apart, each activity's result and the version of each standing", async () => {
+test("staff read what counts: each unit's mark, each activity's result and the version of each standing", async () => {
   await boss.goto(`/teach/assignments/${asg}`)
   const units = boss.getByRole("region", { name: "Course" }).getByRole("list", { name: "Units" })
-  await expect(boss.getByText(/^Window open: it can be launched today/)).toBeVisible()
   // Every unit of this Course counts: nothing is marked, and no count is given.
   await expect(units.getByRole("listitem")).toHaveCount(3)
   await expect(units.locator(".bdg")).toHaveCount(0)
@@ -267,7 +250,7 @@ test("staff read what counts: each unit's mark, the window apart, each activity'
   await roster.getByRole("link", { name: /^ana/ }).click()
   const acts = drawer.getByRole("region", { name: "Activities" })
   await expect(acts.getByRole("listitem").filter({ hasText: "Final quiz" })).toContainText(/best 100% in \d+ submissions?/)
-  await expect(acts.getByRole("listitem").filter({ hasText: "Final quiz" })).toContainText("Requirement met")
+  await expect(acts.getByRole("listitem").filter({ hasText: "Final quiz" })).toContainText("Done")
   await shots(boss, "trainee-activities")
   await boss.keyboard.press("Escape")
 })
@@ -649,9 +632,9 @@ test("single sign-on from a signed-out activity link comes back to it, path, que
   await ctx.close()
 })
 
-test("Mark as read hands focus on: to Next, to the Course result once it arrives, else to Close", async () => {
+test("Mark as read hands focus on: to the next unit, to the Course result once it arrives, else to what the page says", async () => {
   await ana.setViewportSize({ width: 390, height: 844 })
-  // The first page, its Course read as if nothing followed it: no Next comes, so focus stays on Close.
+  // The first page, its Course read as if nothing followed it: no Next comes, so focus goes to what the page says.
   await ana.route(`**/api/learn/courses/${read}`, async (r) => {
     const c = await (await r.fetch()).json()
     delete c.next
@@ -659,30 +642,29 @@ test("Mark as read hands focus on: to Next, to the Course result once it arrives
     await r.fulfill({ json: c })
   })
   await ana.goto(`/courses/${read}`)
-  await ana.getByRole("link", { name: "Open Page one", exact: true }).click()
-  const outline = ana.getByRole("navigation", { name: "Course", exact: true })
-  await outline.getByText("Outline", { exact: true }).press("Enter")
-  await expect(outline.locator("li[aria-current]")).toContainText("Page one")
-  await expect(outline.getByRole("link", { name: "Page three", exact: true })).toBeVisible()
+  await ana.getByRole("link", { name: "Page one", exact: true }).click()
+  const units = ana.getByRole("navigation", { name: "Course", exact: true })
+  await units.getByText("Unit 1 of 3", { exact: true }).press("Enter")
+  await expect(units.locator("li[aria-current]")).toContainText("Page one")
+  await expect(units.getByRole("link", { name: "Page three", exact: true })).toBeVisible()
   await shots(ana, "phone-outline")
-  await outline.getByText("Outline", { exact: true }).press("Space")
+  await units.getByText("Unit 1 of 3", { exact: true }).press("Space")
   await ana.getByRole("button", { name: "Mark as read" }).click()
-  await expect(ana.getByRole("button", { name: "Close and go back" })).toBeFocused()
+  await expect(ana.getByText("You read this page.")).toBeFocused()
   // Focus can move while the Course refresh is still inside route.fetch(). Let it finish before navigating.
   await ana.unrouteAll({ behavior: "wait" })
-  // A page with another after it: Next takes focus.
+  // A page with another after it: that one opens, with focus on its title.
   await ana.goto(`/courses/${read}`)
-  await ana.getByRole("link", { name: "Open Page two", exact: true }).click()
+  await ana.getByRole("link", { name: "Page two", exact: true }).click()
   await ana.getByRole("button", { name: "Mark as read" }).click()
-  await expect(ana.getByRole("button", { name: /^Next: Page three/ })).toBeFocused()
-  await ana.getByRole("button", { name: /^Next: Page three/ }).click()
+  await expect(ana.getByRole("heading", { level: 1, name: "Page three" })).toBeFocused()
   // The last: the Course's read that brings its result lands late, and focus moves to it, never left on the page.
   await ana.route(`**/api/learn/courses/${read}`, async (r) => { await new Promise((d) => setTimeout(d, 400)); await r.fallback() })
   await ana.getByRole("button", { name: "Mark as read" }).click()
-  // The page's own record lands with its Close, so here no result comes yet: focus is on Close, never the page.
-  await expect.poll(() => ana.evaluate(() => document.activeElement?.textContent?.trim()), { timeout: 3000 }).toMatch(/^(Close and go back|View your Course result)/)
+  // The page's own record lands with its Close, so here no result comes yet: focus is on what the page says, never on the body.
+  await expect.poll(() => ana.evaluate(() => document.activeElement?.textContent?.trim()), { timeout: 3000 }).toMatch(/^(You read this page|View your Course result)/)
   await ana.waitForTimeout(800)
-  expect(await ana.evaluate(() => document.activeElement?.textContent?.trim())).toMatch(/^(Close and go back|View your Course result)/)
+  expect(await ana.evaluate(() => document.activeElement?.textContent?.trim())).toMatch(/^(You read this page|View your Course result)/)
   await ana.unrouteAll({ behavior: "wait" })
   await ana.setViewportSize({ width: 1440, height: 900 })
 })

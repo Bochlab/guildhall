@@ -30,7 +30,7 @@ export function LudusLink() {
 
   return (
     <>
-      <PageHeader title="Ludus" line="The connection between Guildhall and your Ludus server.">
+      <PageHeader title="Ludus">
         <Button variant={entering ? "normal" : "primary"} onClick={() => link.refetch()} disabled={link.isFetching}>
           <RefreshCw aria-hidden className={link.isFetching ? "animate-spin" : ""} /> Check again
         </Button>

@@ -6,7 +6,7 @@ import { api } from "@/api/client"
 import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
-import { examState, topRank, unitHref } from "@/lib/course"
+import { examState, KIND_WORD, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
 import { byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
 import { mayEnter } from "@/lib/sites"
@@ -38,7 +38,7 @@ function Hero({ me, returning, children }: { me: Me; returning?: boolean; childr
   const lp = levelProgress(me.xp)
   return (
     <>
-      <PageHeader title={`${returning ? "Welcome back" : "Welcome"}, ${nameOf(me.email)}`} line={returning ? "Pick up where you left off." : "Find a Course or see what your Instructor assigned."} />
+      <PageHeader title={`${returning ? "Welcome back" : "Welcome"}, ${nameOf(me.email)}`}  />
       <section className="panel mb-6 grid items-center gap-x-6 gap-y-4 lg:grid-cols-2" aria-label="Your progress and what to do next">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar email={me.email} avatar={me.avatar} size={64} />
@@ -110,7 +110,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
                 <b className="text-body">{next.title}</b>
                 {of && <div className="text-small"><Link className="text-accent underline" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</div>}
                 <div className="text-small text-muted">
-                  {next.kind === "range" ? (next.started ? "The Range Unit you last worked on" : "The next Range Unit") : next.started ? "The activity you last worked on" : next.kind === "publisher" ? "The next activity, in a window of its own" : "The next activity"} {next.xp > 0 && <span className="xpt ml-1">+{next.xp} XP</span>}
+                  {KIND_WORD[next.kind] ?? "Activity"}{next.xp > 0 && <span className="xpt ml-2">+{next.xp} XP</span>}
                 </div>
               </div>
               <Button asChild className="max-sm:w-full">

@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
 import { approvedCourse, approvedExam, approvedSeed, invitedLearner, nav, onAdminPage, page, person, post, shots, openPerson } from "./staff"
@@ -16,6 +16,9 @@ onAdminPage(async () => {
   for (const slug of ["linux-first-steps", "first-flag"]) await post("/api/assignments", { kind: "course", slug, personIds: [learner] })
   await post("/api/assignments", { kind: "course", slug: "final-exam", personIds: [learner], opensOn: today, closesOn: today })
 })
+
+/** Back to the Course, by the breadcrumb. */
+const up = (p: Page) => p.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click()
 
 test("play a Course's page, knowledge check, and quiz in the Course player", async () => {
   test.setTimeout(300_000) // accessibility checks at three widths on six screens
@@ -117,24 +120,23 @@ $ cat notes.txt
   await expect(card).not.toContainText("Reading only")
   await page.goto("/courses/basics")
   const activities = page.getByRole("list", { name: "Outline" })
-  // Each row has one way in, its named Open; Review only once there is work to read back.
-  await expect(activities.getByRole("link", { name: "Open Introduction", exact: true })).toBeVisible()
-  await expect(activities.getByRole("link", { name: "Introduction", exact: true })).toHaveCount(0)
-  await expect(activities.getByRole("link", { name: "Review Introduction" })).toHaveCount(0)
+  // Each row is one link, named as its unit.
+  await expect(activities.getByRole("link", { name: "Introduction", exact: true })).toBeVisible()
+  await expect(activities.getByRole("listitem").filter({ hasText: "Introduction" }).getByRole("link")).toHaveCount(1)
   await checkAll(page, "Course page with activities")
 
   // A page: its video with captions and a transcript, then Mark as read, which records it once.
-  await activities.getByRole("link", { name: "Open Introduction", exact: true }).click()
+  await activities.getByRole("link", { name: "Introduction", exact: true }).click()
   await expect(page).toHaveURL(/\/courses\/basics\/intro\?v=\d+$/)
   await expect(page.getByRole("heading", { level: 1, name: "Introduction" })).toBeVisible()
-  await expect(page.getByRole("region", { name: "Read" }).getByText("Every file has an owner")).toBeVisible()
+  await expect(page.getByRole("region", { name: "Page" }).getByText("Every file has an owner")).toBeVisible()
   const watch = page.getByRole("region", { name: "Watch" })
   await expect(watch.locator("video track[kind=captions]")).toHaveAttribute("src", /\/api\/learn\/launches\/\d+\/files\/media\/demo\.vtt$/)
   await expect(watch.getByText("A terminal listing files")).toBeVisible()
   await watch.getByText("Transcript").click()
   await expect(watch.getByText("The presenter runs ls -l")).toBeVisible()
   await shots(page, "lesson", () => page.evaluate(() => window.scrollTo(0, 0)))
-  const read = page.getByRole("region", { name: "Read" })
+  const read = page.getByRole("region", { name: "Page" })
   await expect(read.getByRole("columnheader", { name: "Position" })).toBeVisible()
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await read.getByRole("button", { name: "Copy commands" }).click()
@@ -149,20 +151,23 @@ $ cat notes.txt
   }
   await page.setViewportSize(viewport)
   await checkAll(page, "page activity")
-  await page.getByRole("button", { name: "Mark as read" }).click()
-  await expect(page.getByRole("status").filter({ hasText: "You marked this page as read." })).toBeVisible()
+  // One press records it and opens the next unit, which the page names.
+  await expect(page.getByText("Next: Practice", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Mark as read and go on" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
+  // Opened again, it is done, and the one next step is right there.
+  await page.goBack()
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Finished")).toBeVisible()
-  // Done, the one next step is right there: the next activity the Course offers.
   await expect(page.getByRole("button", { name: /^Next: Practice/ })).toBeVisible()
   await checkAll(page, "page activity done, with its next step")
   await shots(page, "play-page-next")
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await up(page)
   await expect(page).toHaveURL(/\/courses\/basics$/)
-  await expect(activities.getByRole("link", { name: "Review Introduction" })).toBeVisible()
+  await expect(activities.getByRole("listitem").filter({ hasText: "Introduction" }).getByText("Done", { exact: true })).toBeVisible()
 
   // A page there to watch opens from the Course: its video plays, a caption cue loads, and the transcript's image,
   // one folder up from it, shows from the frozen version.
-  await activities.getByRole("link", { name: "Open Watch the listing", exact: true }).click()
+  await activities.getByRole("link", { name: "Watch the listing", exact: true }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Watch the listing" })).toBeVisible()
   const video = page.getByRole("region", { name: "Watch" }).locator("video")
   await video.evaluate((v: HTMLVideoElement) => { v.muted = true; v.textTracks[0].mode = "hidden"; return v.play() })
@@ -177,17 +182,16 @@ $ cat notes.txt
   const watchGlance = page.getByRole("list", { name: "At a glance" })
   await expect(watchGlance.getByText("Optional", { exact: true })).toBeVisible()
   await expect(watchGlance.getByText("Practice", { exact: true })).toHaveCount(0)
-  await expect(page.getByText(/^Optional: nothing to mark or score\./)).toBeVisible()
   await expect(page.getByText(/what you score here|Practice:/)).toHaveCount(0)
   await video.evaluate((v: HTMLVideoElement) => v.pause())
   await checkAll(page, "page to watch")
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await up(page)
 
   // A knowledge check: feedback on each answer, shown only beside the answer it is for, and it completes once every
   // question is answered.
-  await activities.getByRole("link", { name: "Open Practice", exact: true }).click()
+  await activities.getByRole("link", { name: "Practice", exact: true }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible()
-  await expect(page.getByRole("navigation", { name: "Course" })).toContainText(/Unit \d+ of \d+/)
+  await expect(page.getByRole("navigation", { name: "Outline" }).getByRole("heading")).toHaveText(/^Unit \d+ of \d+$/)
   const q = page.getByRole("group", { name: /Which letter lets the owner run a file/ })
   await q.getByLabel("r", { exact: true }).check()
   await q.getByRole("button", { name: /Check answer/ }).click()
@@ -234,14 +238,14 @@ $ cat notes.txt
   await shots(page, "play-practice")
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Finished")).toBeVisible()
   await checkAll(page, "knowledge check")
-  // Next leads straight on, closing this activity as Close does.
+  // Next closes this activity and leads straight on.
   await page.getByRole("button", { name: /^Next: Final quiz/ }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Final quiz" })).toBeVisible()
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await up(page)
 
-  // A quiz: Save for later says so, Close waits for it, and the answer comes back after Close. A failed save says
+  // A quiz: Save for later says so, the outline waits for it, and the answer comes back later. A failed save says
   // so and keeps the choices.
-  await activities.getByRole("link", { name: "Open Final quiz", exact: true }).click()
+  await activities.getByRole("link", { name: "Final quiz", exact: true }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Final quiz" })).toBeVisible()
   const question = (n: string) => page.getByRole("group", { name: new RegExp(n) })
   await question("lists files").getByLabel("ls").check()
@@ -253,9 +257,7 @@ $ cat notes.txt
     await route.continue()
   }, { times: 1 })
   await page.getByRole("button", { name: "Save for later" }).click()
-  await expect(page.getByRole("button", { name: "Close and go back" })).toBeDisabled()
-  await expect(page.getByRole("button", { name: "Review", exact: true })).toBeDisabled()
-  await expect(page.getByRole("link", { name: "Review", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Outline" }).getByRole("link")).toHaveCount(0)
   release()
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible()
   // The next edit is not saved yet: the confirmation goes, and the page says so beside Save.
@@ -270,20 +272,14 @@ $ cat notes.txt
   await page.getByRole("button", { name: "Save for later" }).click()
   await expect(page.getByRole("alert")).toContainText("could not be saved")
   await expect(question("working directory").getByLabel("rm")).toBeChecked()
-  // Close never drops them silently: it asks, and Stay keeps the page as it is.
-  await page.getByRole("button", { name: "Close and go back" }).click()
-  const leave = page.getByRole("dialog", { name: "Leave with unsaved answers?" })
-  await checkAll(page, "leaving with unsaved answers")
-  await shots(page, "play-quiz-unsaved")
-  await leave.getByRole("button", { name: "Stay" }).click()
-  await expect(question("working directory").getByLabel("rm")).toBeChecked()
-  await page.getByRole("button", { name: "Close and go back" }).click()
-  await leave.getByRole("button", { name: "Leave without saving" }).click()
+  // Leaving never drops them: they are back when the quiz opens again, the saved and the unsaved one.
+  await up(page)
   await expect(page).toHaveURL(/\/courses\/basics$/)
-  // Discarded, the saved choice is what opens again, and not the unsaved one.
-  await activities.getByRole("link", { name: "Open Final quiz", exact: true }).click()
+  await activities.getByRole("link", { name: "Final quiz", exact: true }).click()
   await expect(question("lists files").getByLabel("ls")).toBeChecked()
-  await expect(question("working directory").getByLabel("rm")).not.toBeChecked()
+  await expect(question("working directory").getByLabel("rm")).toBeChecked()
+  await expect(page.getByText("Your answers that were not saved are back.")).toBeVisible()
+  await shots(page, "play-quiz-unsaved")
 
   // One of three right fails: completed, but its rule not met. Try again opens it afresh, and two of three, the
   // mastery boundary, passes, even when the first reply to it is lost and it is submitted again.
@@ -292,18 +288,14 @@ $ cat notes.txt
   await page.getByRole("button", { name: "Submit answers" }).click()
   await expect(page.getByRole("status").filter({ hasText: "You scored 33%" })).toContainText("not passed; the quiz passes at 67%")
   await expect(page.getByRole("radio").first()).toBeDisabled()
-  const progress = page.getByRole("complementary", { name: "Your progress" })
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Failed")).toBeVisible()
-  await expect(progress.getByText("Completed", { exact: true }).locator("+ dd")).toHaveText("yes")
-  await expect(progress.getByText("Rule met", { exact: true }).locator("+ dd")).toHaveText("not yet")
+  await expect(page.getByRole("list", { name: "At a glance" }).getByText("Finished")).toHaveCount(0)
   await checkAll(page, "failed quiz")
   await shots(page, "play-quiz-failed")
   await page.getByRole("button", { name: "Edit and submit again" }).click()
   // A fresh attempt is in progress, with the last submission apart: not a failure still showing.
   await expect(page.getByRole("status").filter({ hasText: "Your last score was 33%" })).toBeVisible()
-  await expect(page.getByRole("list", { name: "At a glance" }).getByText("In progress")).toBeVisible()
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Failed")).toHaveCount(0)
-  await expect(progress.getByText("Last submission", { exact: true }).locator("+ dd")).toHaveText("33%, below 67%")
   await question("working directory").getByLabel("pwd").check()
   // The server takes the Submit and the reply is lost: the page never claims it failed, and checks before answering again.
   await page.route("**/api/learn/launches/*/responses", async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
@@ -315,21 +307,21 @@ $ cat notes.txt
   await page.getByRole("button", { name: "Check result" }).click()
   await expect(page.getByRole("status").filter({ hasText: /(scored|last score was) 67%/ })).toContainText("passed")
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Passed")).toBeVisible()
-  await expect(progress.getByText("Rule met", { exact: true }).locator("+ dd")).toHaveText("yes")
+  await expect(page.getByRole("list", { name: "At a glance" }).getByText("Finished")).toBeVisible()
   // Checked and passed, the Course is passed too: the one step on is its result, as after a Submit that answered.
   await expect(page.getByRole("button", { name: "View your Course result" })).toBeVisible()
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await up(page)
 
-  // Review, from its own link: the saved result, and nothing recorded: no Submit, nothing to change.
-  await activities.getByRole("link", { name: "Review Final quiz" }).click()
+  // Review, by its address: the saved result, and nothing recorded: no Submit, nothing to change.
+  await page.goto(`/courses/basics/final?mode=Review&v=${id}`)
   await expect(page).toHaveURL(/\/courses\/basics\/final\?mode=Review&v=\d+$/)
   await expect(page.getByText("Review: your saved work, to read.")).toBeVisible()
   await expect(page.getByRole("status").filter({ hasText: "Your last score was 67%" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Submit answers" })).toHaveCount(0)
   await expect(page.getByRole("radio").first()).toBeDisabled()
-  await expect(page.getByRole("link", { name: "Open normally" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Open it to work on it" })).toBeVisible()
   await checkAll(page, "quiz in Review")
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await up(page)
 
   // A learner does the same. Only their answers count in what people get wrong, as the Admin above is staff.
   const learner = await person("quiz-learner@example.com", {})

@@ -71,7 +71,7 @@ test("a link within a lesson does not make the breadcrumb go anywhere but up", a
   await unit.click()
   await expect(course).toHaveCount(0)
   await page.evaluate(() => { location.hash = "part" })
-  await page.getByRole("link", { name: /^Next/ }).first().click()
+  await page.getByRole("navigation", { name: "Outline" }).getByRole("link").first().click()
   await expect(page).not.toHaveURL(/#/)
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "File permissions" }).click()
   await expect(page).toHaveURL(/\/courses\/file-permissions(#part)?$/)
@@ -139,6 +139,11 @@ test("on a phone a Course and a CTF bring the person back to their card, and the
   const someone = await person("sam@example.com", {})
   const ctx = await browser.newContext({ baseURL: app, storageState: await someone.context().storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })
   const p = await ctx.newPage()
+  // Few Courses have no filter, so there are more of each here.
+  await ctx.route(/\/api\/learn\/courses\?/, async (route) => {
+    const all = (await (await route.fetch()).json()) as { slug: string; title: string }[]
+    await route.fulfill({ json: all.flatMap((c) => [c, ...Array.from({ length: 6 }, (_, i) => ({ ...c, slug: `${c.slug}-${i}`, title: `Other ${i} ${c.slug}` }))]) })
+  })
   for (const [at, noun, title] of [["/courses", /Courses/, "Linux first steps"], ["/arena", /CTFs/, "First flag"]] as const) {
     await p.goto(at)
     const word = title.slice(0, 5).toLowerCase()

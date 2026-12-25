@@ -301,7 +301,7 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   await page.route("**/api/forge", async (r) => { const res = await r.fetch(); await r.fulfill({ json: { ...(await res.json()), sources: [source] } }) })
   await page.reload()
   await expect(page.getByRole("list", { name: "Linked repositories" })).toContainText("the host did not answer")
-  await expect(page.getByText("Nobody checked who made a commit")).toBeVisible()
+  await expect(page.getByText("A commit's author is only what the commit says.")).toBeVisible()
   await checkAll(page, "the Forge with a linked repository")
   await shots(page, "forge")
   await page.unrouteAll({ behavior: "wait" })

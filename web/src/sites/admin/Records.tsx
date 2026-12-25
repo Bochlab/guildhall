@@ -17,7 +17,7 @@ export function Records() {
   const d = records.data
   return (
     <>
-      <PageHeader title="Settings" line="How Guildhall works for everyone on this install." />
+      <PageHeader title="Settings" />
       {records.isError && <ReadError what="The learning records settings" error={records.error} stale={!!d} retrying={records.isFetching} onRetry={() => records.refetch()} className="mb-4" />}
       {records.isPending && <Loading what="the learning records settings" />}
       {d && (

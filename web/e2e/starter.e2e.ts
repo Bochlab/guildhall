@@ -99,11 +99,11 @@ test("an Admin publishes the ready-made Courses with one button, and learners fi
   await expect(stands().getByRole("button")).toHaveCount(0)
   await page.getByRole("button", { name: "Preview", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Preview: File permissions" })).toBeVisible()
-  await page.getByRole("link", { name: "Play Check a handoff" }).click()
+  await page.getByRole("link", { name: "Check a handoff" }).click()
   for (const name of ["No access", "644"]) await page.getByRole("radio", { name }).check()
   await page.getByRole("button", { name: "Submit answers" }).click()
   await expect(page.getByRole("status").getByText("100%")).toBeVisible()
-  await page.getByRole("button", { name: "Close and go back" }).click()
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click()
   await page.getByRole("button", { name: "End Preview" }).click()
 
   const learner = await person("newcomer@example.com", {})

@@ -149,8 +149,7 @@ test("an Author makes a Course on a phone, someone else approves it, and a learn
   learner = ((await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]).find((p) => p.email === "kim@example.com")!.id
   await post("/api/assignments", { kind: "course", slug: "file-owners", personIds: [learner] })
   await kim.goto("/courses/file-owners/start")
-  await kim.getByRole("button", { name: "Mark as read" }).click()
-  await kim.locator("#play-next").click()
+  await kim.getByRole("button", { name: "Mark as read and go on" }).click()
   await kim.getByRole("radio", { name: "ls -l" }).check()
   await kim.getByRole("button", { name: "Submit answers" }).click()
   await expect(kim.getByText("Passed", { exact: true }).first()).toBeVisible()

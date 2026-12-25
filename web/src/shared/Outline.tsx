@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { ArrowRight, Check } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import { Badge } from "@/components/ui"
@@ -14,14 +14,12 @@ export function Passed({ at }: { at: string }) {
 }
 
 /** Where a unit stands for a person: its rule met or not, apart from any result; or that it counts for nothing (satisfied
- * is then absent). at is when the rule was met. */
-export function UnitState({ kind, satisfied, started = true, at }: { kind: string; satisfied?: boolean; started?: boolean; at?: string }) {
-  if (satisfied) return <Badge tone="ok"><Check aria-hidden /> Requirement met{at ? ` ${day(at)}` : ""}</Badge>
+ * is then absent). Work never opened says nothing, where started says so. at is when the rule was met. */
+export function UnitState({ kind, satisfied, started, at }: { kind: string; satisfied?: boolean; started?: boolean; at?: string }) {
+  if (satisfied) return <Badge tone="ok"><Check aria-hidden /> Done{at ? ` ${day(at)}` : ""}</Badge>
   // What counts toward nothing says so: Practice for questions, Optional for anything else.
-  if (satisfied === undefined) return <span className="text-small text-muted"><Badge tone="dim">{["quiz", "knowledge_check", "flashcards"].includes(kind) ? "Practice" : "Optional"}</Badge> · does not count</span>
-  // Required work never opened is not started; once worked on, its rule is what is still to meet.
-  if (!started) return <Badge tone="dim">Not started · required</Badge>
-  return <Badge tone="dim">Requirement not met</Badge>
+  if (satisfied === undefined) return <span className="text-small text-muted">{["quiz", "knowledge_check", "flashcards"].includes(kind) ? "Practice" : "Optional"}</span>
+  return started === undefined ? <Badge tone="dim">Not done</Badge> : started ? <Badge tone="info">Started</Badge> : null
 }
 
 /** One unit as a row to act on. next marks the one to take now; children are its facts and why it cannot be opened. */
@@ -30,15 +28,15 @@ export function OutlineRow({ id, n, of, next = false, gem, title, to, what, stat
   state?: ReactNode; actions?: ReactNode; children?: ReactNode
 }) {
   return (
-    <li id={id} className={`way items-center ${next ? "main" : ""}`} aria-current={next ? "step" : undefined}>
+    <li id={id} className={`way relative items-center ${next ? "main" : ""} ${to ? "hover:bg-hover" : ""}`} aria-current={next ? "step" : undefined}>
       <span className="w-4 flex-none text-center text-muted"><span aria-hidden>{n}</span><span className="sr-only">Unit {n} of {of}</span></span>
       {gem}
       <div className="grid min-w-[min(100%,12rem)] flex-1 gap-1">
-        <h3 className="text-body font-bold">{to ? <Link to={to} className="hover:text-accent">{title}</Link> : title}</h3>
+        <h3 className="text-body font-bold">{to ? <Link to={to} className="opens">{title}</Link> : title}</h3>
         <p className="text-small text-muted">{what}</p>
         {children}
       </div>
-      <div className="acts">{state}{actions}</div>
+      <div className="acts">{state}{actions}{to && <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />}</div>
     </li>
   )
 }

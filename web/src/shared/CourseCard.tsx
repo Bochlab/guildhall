@@ -33,16 +33,16 @@ export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }
 /** Courses as cards, with a filter once there are enough to look through. children draws those that match. */
 export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun: string; children: (shown: LearnCourse[]) => ReactNode }) {
   const [search, setSearch] = useKept("search", "")
-  const q = search.trim().toLowerCase()
+  const many = all.length > 6
+  const q = many ? search.trim().toLowerCase() : ""
   const shown = all.filter((c) => [c.title, c.description, ...c.units.map((u) => u.title)].some((s) => s.toLowerCase().includes(q)))
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-small text-muted">Showing {shown.length} of {all.length}</span>
-        {all.some((c) => c.units.some((u) => u.blueprint?.rank)) && <span className="text-small text-muted max-sm:hidden">· Rank runs from E, the easiest, to S+, the hardest</span>}
+      {many && <div className="mb-4 flex flex-wrap items-center gap-2">
+        {q && <span className="text-small text-muted">Showing {shown.length} of {all.length}</span>}
         <span className="flex-1 max-sm:hidden" />
         <SearchBox label={`Filter ${noun}`} className="min-w-40 flex-[0_1_16rem] max-sm:flex-1" value={search} onChange={setSearch} />
-      </div>
+      </div>}
       {shown.length === 0 ? (
         <EmptyState small title={`No ${noun} match this filter`} action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />
       ) : children(shown)}
@@ -52,7 +52,7 @@ export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun:
 
 /** One Course as a card, every part in its place whatever the Course has: its art, Rank and title, what it is about, its
  * facts, how far the person is, and its tags. when is how long it is still open. */
-export function CourseCard({ c, staff, when }: { c: LearnCourse; staff: boolean; when?: string }) {
+export function CourseCard({ c, when }: { c: LearnCourse; when?: string }) {
   const units = rangeUnits(c.units)
   const pages = c.units.filter((u) => u.kind === "page").length
   // An activity is known by its kind: a knowledge check, a quiz, or a publisher's AU.
@@ -86,12 +86,10 @@ export function CourseCard({ c, staff, when }: { c: LearnCourse; staff: boolean;
               </>
             ) : <span>{units.length > 0 ? "Nothing in it counts toward passing" : activities > 0 ? "No Range to launch: its activities play here" : "Reading only: no Range to launch"}</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {c.passedAt ? <Passed at={c.passedAt} />
-              : (c.exam || !!c.progress?.units) && <Badge tone={tone}>{state}</Badge>}
+              : (c.exam || c.progress?.status === "in_progress") && <Badge tone={tone}>{state}</Badge>}
             {c.style === "exam" && <Badge tone="warn">Exam</Badge>}
-            {staff && <span className={`bdg ${c.public ? "info" : "dim"}`}>{c.public ? "Public" : "Private"}</span>}
-            {staff && <span className="text-small text-muted">v{c.version}</span>}
             {when && <span className="ml-auto text-small text-muted">{when}</span>}
           </div>
         </div>

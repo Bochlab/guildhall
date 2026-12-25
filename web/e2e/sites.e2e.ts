@@ -68,7 +68,7 @@ test("an Instructor reads who everyone is, also on a phone", async () => {
   await expect(p.getByRole("link", { name: /change on the Admin site/ })).toHaveCount(0)
   // The columns' names are not shown there, so each cell brings its own; one with nothing to say is left out.
   await p.setViewportSize({ width: 390, height: 844 })
-  for (const label of ["Role", "Level", "Status"]) await expect(row.getByText(label, { exact: true })).toBeVisible()
+  for (const label of ["Role", "Level"]) await expect(row.getByText(label, { exact: true })).toBeVisible()
   await shots(p, "teach-everyone")
   await page.goto("/admin/people")
   await shots(page, "admin-people")

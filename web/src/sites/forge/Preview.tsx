@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Eye, FlaskConical, Play, Power, RotateCcw } from "lucide-react"
+import { Power, RotateCcw } from "lucide-react"
 import { useRef, useState } from "react"
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { Preview } from "@/api/types"
-import { Badge, Button, Note, PageHeader } from "@/components/ui"
+import { Button, Note, PageHeader } from "@/components/ui"
 import { KIND_WORD } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { MOVE_ON } from "@/lib/review"
@@ -74,7 +74,6 @@ export function PreviewPage() {
     <>
       <PageHeader title={`Preview: ${p.title}`} line={PREVIEW_LINE} />
       <ul className="-mt-2 mb-4.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">
-        <li><Badge tone="warn"><FlaskConical aria-hidden />Preview</Badge></li>
         <li>revision {p.revision}</li>
         <li>{p.activities.length} {p.activities.length === 1 ? "activity" : "activities"}</li>
         <li>ends by {minute(p.expiresAt)} unless used</li>
@@ -83,14 +82,11 @@ export function PreviewPage() {
         <div className="grid min-w-0 gap-5">
           <section aria-labelledby="acts-title">
             <h2 id="acts-title" className="section-title mb-3">Outline</h2>
-            <ol className="grid gap-3" aria-label="Outline">
+            <ol className="rows" aria-label="Outline">
               {p.activities.map((a, i) => (
                 <OutlineRow key={a.key} n={i + 1} of={p.activities.length} title={a.title}
                   what={<>{KIND_WORD[a.kind] ?? "Activity"} · {MOVE_ON[a.moveOn] ?? a.moveOn}</>}
-                  actions={<>
-                    <Button asChild size="sm" variant="plain"><Link to={activityPath(p.id, a.key, true)}><Eye aria-hidden /> Review<span className="sr-only"> {a.title}</span></Link></Button>
-                    <Button asChild size="sm" variant="normal"><Link to={activityPath(p.id, a.key)}><Play aria-hidden /> Play<span className="sr-only"> {a.title}</span></Link></Button>
-                  </>} />
+                  to={activityPath(p.id, a.key)} />
               ))}
             </ol>
           </section>
@@ -119,7 +115,10 @@ export function PreviewActivity() {
   if (!a) return <Navigate to={previewPath(id)} replace />
   const review = params.get("mode") === "Review"
   const at = `/api/previews/${encodeURIComponent(id)}`
+  const later = p.activities[p.activities.indexOf(a) + 1]
+  const onward = later && { title: later.title, to: activityPath(id, later.key) }
   return <Player key={`${unit}/${review}`} review={review} target={{
+    after: onward, onward,
     key: `preview/${id}`, course: p.title, edition: `draft, revision ${p.revision}`,
     around: { back: previewPath(id), label: `Preview: ${p.title}`, here: unit, units: p.activities.map((x) => ({ key: x.key, kind: x.kind, title: x.title, to: activityPath(id, x.key) })) },
     launch: async (r) => `${at}/launches/${(await api<{ id: number }>(`${at}/aus/${a.index}/launch`, { mode: r ? "Review" : "Normal" })).id}`,

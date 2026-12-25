@@ -19,7 +19,6 @@ const FIELDS: Field[] = [
 ]
 const FORGE: Field = { key: "forgeLimitGB", on: "forgeLimitOn", label: "Forge storage", unit: "GB", hint: "What all revisions and releases may take. Past it nobody can save, upload or pull. Keep it well below the space the database has." }
 
-const LINE = "How Guildhall works for everyone on this install."
 
 const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Limits>("/api/settings") })
 
@@ -35,7 +34,7 @@ export function LaunchLimits() {
 
   return (
     <>
-      <PageHeader title="Settings" line={LINE} />
+      <PageHeader title="Settings" />
       <ReadState query={settings} what="settings" />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.4fr)]">
         {s && (
@@ -55,7 +54,7 @@ export function Publishing() {
   const settings = useSettings()
   return (
     <>
-      <PageHeader title="Settings" line={LINE} />
+      <PageHeader title="Settings" />
       <ReadState query={settings} what="settings" />
       {settings.data && <SecondPerson s={settings.data} locked={settings.isError} />}
     </>

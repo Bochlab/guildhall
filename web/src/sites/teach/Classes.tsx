@@ -12,7 +12,7 @@ import { ConfirmWindow } from "@/components/Window"
 import { Cell, FilterLine, found, Listing, NoCell, paged, ShowMore, Table } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
-import { PeopleTable, StateOf, Who } from "@/shared/PeopleTable"
+import { PeopleTable, stateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
@@ -33,7 +33,7 @@ export function Classes() {
   const shown = all.filter((c) => found(search, [c.name, ...c.members.map((m) => m.email), ...c.instructors.map((m) => m.email)]))
   return (
     <>
-      <PageHeader title="Classes" line="Each intake of people as one Class: who is in it, and what is assigned to it.">
+      <PageHeader title="Classes">
         {!form && <Button variant="normal" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
         {!form && all.length > 0 && <Button onClick={() => setForm("make")}><Plus aria-hidden /> New Class</Button>}
       </PageHeader>
@@ -58,11 +58,11 @@ export function Everyone() {
   const name = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
   return (
     <>
-      <PageHeader title="Everyone" line="Everyone on this install, with their role and Class. An Admin changes roles." />
+      <PageHeader title="Everyone" />
       <div role="status">{gone && <Note tone="ok" className="mb-4">The invite of {gone} is taken back. Their link no longer works.</Note>}</div>
       <Listing what="people" {...paged(l)} empty={null}>
         <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
-        status={me?.isAdmin ? undefined : (p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.yourInvite && <Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button>}</span>} />
+        status={me?.isAdmin ? undefined : (p) => !p.yourInvite ? stateOf(p) : <span className="flex flex-wrap items-center gap-1.5">{stateOf(p)}<Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button></span>} />
       </Listing>
       {taking && <TakeBack p={taking} onDone={() => { setGone(taking.email); setTaking(undefined) }} onCancel={() => setTaking(undefined)} />}
     </>
@@ -204,8 +204,9 @@ export function ClassPage() {
   const [deleting, setDeleting] = useState(false)
   return (
     <>
-      <PageHeader title={g?.name ?? "Class"} line={g ? `${g.instructors.length ? `Taught by ${taughtBy(g.instructors)}. ` : ""}${n} ${n === 1 ? "member" : "members"}, and where each stands on every Course they are taking.` : "Members and their progress in Courses and Campaigns."}>
-        {g?.yours && !inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
+      <PageHeader title={g?.name ?? "Class"} line={g ? `${g.instructors.length ? `Taught by ${taughtBy(g.instructors)}. ` : ""}${n} ${n === 1 ? "member" : "members"}.` : undefined}>
+        {n > 0 && <Button asChild><Link to={`/teach/assignments/new?class=${id}`}><Plus aria-hidden /> New Assignment</Link></Button>}
+        {g?.yours && !inviting && <Button variant={n > 0 ? "normal" : "primary"} onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
         {g && me?.isAdmin && !renaming && <Button variant="normal" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Rename</Button>}
       </PageHeader>
       {g?.instructors.length === 0 && <Note tone="warn" className="mb-4">Nobody teaches this Class now. {me?.isAdmin ? "Add an Instructor below." : "Ask an Admin to add an Instructor."}</Note>}
@@ -281,7 +282,7 @@ export function ClassPage() {
               ))}
             </Table>
           )}
-          {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">Nobody here is taking a Course yet: assign one to the Class on the Assignments page.</p>}
+          {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">Nobody here is taking a Course yet.</p>}
         </>
       )}
       {g?.yours && <People id={id} name={g.name} instructors={g.instructors} />}
@@ -319,7 +320,7 @@ function People({ id, name, instructors }: { id: number; name: string; instructo
   return (
     <section className="panel mt-4.5 max-w-3xl" aria-labelledby="members-title">
       <h2 id="members-title" className="section-title mb-1.5">People</h2>
-      <p className="mb-3 text-small text-muted">What is assigned to {name} reaches whoever learns in it, from the day they join. A person learns in one Class at a time. Its Instructors choose who is in it, and may teach other Classes too.</p>
+      <p className="mb-3 text-small text-muted">A person learns in one Class at a time.</p>
       {(people.isError || classes.isError) && <ReadError what="The people" error={(people.error ?? classes.error)!} onRetry={() => { people.refetch(); classes.refetch() }} retrying={people.isFetching || classes.isFetching} className="mb-3" />}
       <ul className="grid gap-1.5" aria-label={`People in ${name}`}>
         {list.map((p) => (

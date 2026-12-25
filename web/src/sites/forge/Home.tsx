@@ -25,7 +25,7 @@ export function Home() {
   const mine = all.filter((p) => !p.waits && (p.savedBy === me?.email || kept(p))).sort((a, b) => kept(b) - kept(a) || b.savedAt.localeCompare(a.savedAt)).slice(0, SHOWN)
   return (
     <>
-      <PageHeader title="The Forge" line="Where Courses and Range designs are made.">
+      <PageHeader title="The Forge">
         <Button asChild variant="normal"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New project</Link></Button>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}

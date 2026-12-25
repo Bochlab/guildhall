@@ -19,7 +19,6 @@ import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
 
-export const ASSIGNMENTS_LINE = "Courses and Range designs granted to people and Classes. A Range Unit or Range design gives each person their own Range when they press Launch."
 
 const STATUS: Record<string, [string, "ok" | "warn" | "dim"]> = {
   passed: ["Passed", "ok"], in_progress: ["In progress", "warn"], launched: ["Launched", "ok"], not_started: ["Not started", "dim"],
@@ -39,10 +38,13 @@ export function Assignments() {
   const navigate = useNavigate()
   // What is being made has an address of its own.
   const making = useLocation().pathname === "/teach/assignments/new"
-  const kind = useSearchParams()[0].get("kind")
+  const [from] = useSearchParams()
+  const kind = from.get("kind")
+  // Made from the page of a Class or a Course, it leads back there.
+  const back = from.has("class") ? `/teach/classes/${from.get("class")}` : from.has("course") ? `/teach/courses/${encodeURIComponent(from.get("course")!)}` : "/teach/assignments"
   return (
     <>
-          <PageHeader title="Assignments" line={ASSIGNMENTS_LINE}>
+          <PageHeader title="Assignments">
             <Button asChild variant="normal"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
             <Button asChild><Link to="/teach/assignments/new"><Plus aria-hidden /> New Assignment</Link></Button>
           </PageHeader>
@@ -98,7 +100,7 @@ export function Assignments() {
           })}
         </Table>
       </Listing>
-      {making && (kind === "campaign" ? <CampaignWindow onClose={() => navigate("/teach/assignments")} /> : <AssignmentWindow onClose={() => navigate("/teach/assignments")} />)}
+      {making && (kind === "campaign" ? <CampaignWindow onClose={() => navigate("/teach/assignments")} /> : <AssignmentWindow onClose={() => navigate(back)} />)}
     </>
   )
 }
@@ -174,7 +176,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
   const course = a.kind === "course"
   // Someone measured on another version than the Assignment's units are of: their count is of that version.
   const other = (p: Assignment["people"][number]) => course && !!p.version && p.version !== a.version
-  // An activity uses no Range: a Course of activities alone has no Range column.
+  // A Course of activities alone has no Range column.
   const hasRange = !course || a.units.some((u) => u.kind === "range")
   const [ending, setEnding] = useState<AssignedPerson | null>(null)
   return (
@@ -214,7 +216,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
               </li>
             ) : (
               <li key={i} className="flex items-center gap-2.5">
-                <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b><span className="block text-small text-muted">{UNIT_KIND[u.kind] ?? "Activity"} · no Range</span></span>
+                <span className="min-w-0 flex-1"><b className="block truncate">{u.title}</b><span className="block text-small text-muted">{UNIT_KIND[u.kind] ?? "Activity"}</span></span>
                 {/* As the learner's outline marks it: a unit that counts toward nothing is practice, or optional. */}
                 {!u.counted && <span className="bdg dim">{["quiz", "knowledge_check", "flashcards"].includes(u.kind) ? "Practice" : "Optional"}</span>}
               </li>
@@ -222,9 +224,8 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
           </ul>
           {course && (a.units.some((u) => !u.counted) || a.people.some((p) => p.version && p.version !== a.version)) && <p className="mb-1.5 text-small text-muted">{countedLine(a)}</p>}
           {/* The window is the Assignment's; each person's sitting or standing is in the table below. */}
-          <p className="text-small text-muted">{a.open ? "Window open: it can be launched today."
-            : a.opensOn && a.opensOn > isoDay(new Date()) ? `Opens on ${day(a.opensOn)}: launches through it are refused until then.`
-              : a.closesOn ? `Closed on ${day(a.closesOn)}: launches through it are refused.` : "Closed today: launches through it are refused."}</p>
+          {!a.open && <p className="text-small text-muted">{a.opensOn && a.opensOn > isoDay(new Date()) ? `Opens on ${day(a.opensOn)}: launches through it are refused until then.`
+            : a.closesOn ? `Closed on ${day(a.closesOn)}: launches through it are refused.` : "Closed today: launches through it are refused."}</p>}
         </section>
       </div>
       <FilterLine what="its people" total={a.people.length} shown={shown.length} value={search} onChange={setSearch} />
@@ -311,9 +312,11 @@ function AssignmentWindow({ a, onClose }: { a?: Assignment; onClose: () => void 
   const blueprints = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
-  const [what, setWhat] = useState(a ? `${a.kind}:${a.slug}` : "")
+  // The page of a Course or a Class leads here with it chosen already.
+  const [from] = useSearchParams()
+  const [what, setWhat] = useState(a ? `${a.kind}:${a.slug}` : from.has("course") ? `course:${from.get("course")}` : "")
   const [chosen, setChosen] = useState<number[]>(a?.people.filter((p) => p.direct).map((p) => p.id) ?? [])
-  const [chosenClasses, setChosenClasses] = useState<number[]>(a?.classes.map((c) => c.id) ?? [])
+  const [chosenClasses, setChosenClasses] = useState<number[]>(a?.classes.map((c) => c.id) ?? from.getAll("class").map(Number))
   const [find, setFind] = useState("")
   const save = useMutation({
     mutationFn: (req: AssignmentRequest) => api(a ? `/api/assignments/${a.id}` : "/api/assignments", req),
@@ -342,7 +345,7 @@ function AssignmentWindow({ a, onClose }: { a?: Assignment; onClose: () => void 
   const exam = approvedCourses.some((c) => what === `course:${c.slug}` && c.style === "exam")
   return (
     <Window title={a ? `Change the Assignment of ${a.title}` : "New Assignment"} onClose={onClose}
-      line="A Range Unit or Range design gives each person their own Range when they press Launch; an activity uses none. A Class reaches whoever is in it, and whoever joins later. Changing it keeps what they did.">
+      line="A Class reaches whoever is in it, and whoever joins later.">
       <form className="mt-3" onSubmit={submit}>
             <label htmlFor="asg-what" className="mb-1 block text-small font-semibold">Assign</label>
             <select id="asg-what" required value={what} onChange={(e) => setWhat(e.target.value)} disabled={!!a?.kept} aria-describedby={a?.kept ? "asg-kept" : undefined}

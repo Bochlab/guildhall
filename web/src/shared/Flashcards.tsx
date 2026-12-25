@@ -60,5 +60,5 @@ export default function Flashcards({ cards, review, disabled, calm, onSay }: { c
 }
 
 const Box = ({ children }: { children: React.ReactNode }) => (
-  <section className="panel" aria-labelledby="cards-title"><h2 id="cards-title" className="section-title mb-2">Flashcards</h2>{children}</section>
+  <section className="panel" aria-label="Flashcards">{children}</section>
 )

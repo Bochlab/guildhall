@@ -4,7 +4,6 @@ import type { LearnCourse } from "@/api/types"
 import { Loading, PageHeader, ReadError } from "@/components/ui"
 import { ARENA_LINE } from "@/lib/course"
 import { day, inDays, isoDay } from "@/lib/format"
-import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
 import { CARDS } from "@/shared/Art"
 import { useMe } from "@/shared/me"
@@ -21,7 +20,6 @@ export function Home() {
   const me = useMe()
   const list = useQuery({ queryKey: ["ctfs"], queryFn: () => api<LearnCourse[]>("/api/learn/courses?style=ctf") })
   const all = list.data ?? []
-  const staff = mayEnter(me, "teach")
   return (
     <>
       <PageHeader title="Arena" line={ARENA_LINE} />
@@ -34,7 +32,7 @@ export function Home() {
             {PARTS.map((p) => ({ ...p, of: shown.filter((c) => c.state === p.state) })).filter((p) => p.of.length > 0).map((p) => (
               <section key={p.state} aria-labelledby={`ctfs-${p.state}`}>
                 <h2 id={`ctfs-${p.state}`} className="section-title mb-2.5">{p.title}</h2>
-                <ul className={CARDS} aria-label={p.title}>{p.of.map((c) => <CourseCard key={c.slug} c={c} staff={staff} when={p.when(c)} />)}</ul>
+                <ul className={CARDS} aria-label={p.title}>{p.of.map((c) => <CourseCard key={c.slug} c={c} when={p.when(c)} />)}</ul>
               </section>
             ))}
           </div>

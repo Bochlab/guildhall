@@ -33,12 +33,12 @@ function useCourses() {
 }
 
 /** Every Course that has a release, once, with its versions inside it. base: the address its pages are under. published: only what is or was live. */
-export function CourseList({ base, title, line, published }: { base: string; title: string; line: string; published?: boolean }) {
+export function CourseList({ base, title, published }: { base: string; title: string; published?: boolean }) {
   const me = useMe()
   const l = usePage<CourseRow>("courses", "/api/courses/page", { more: published ? "&published=1" : "" })
   return (
     <>
-      <PageHeader title={title} line={line} />
+      <PageHeader title={title} />
       <Listing what="Courses" {...paged(l)}
         empty={
           <EmptyState art="/art/empty-blueprints.png" title="No Courses yet"
@@ -112,11 +112,11 @@ export function useCourse(base: string) {
 export type OpenCourse = ReturnType<typeof useCourse>
 
 /** The head of a Course's staff pages: what it is, and its parts, where it has more than one. */
-export function CourseHead({ k, tabs, children }: { k: OpenCourse; tabs?: { part: string; label: string; n?: number; here: boolean }[]; children?: ReactNode }) {
+export function CourseHead({ k, tabs, action, children }: { k: OpenCourse; action?: ReactNode; tabs?: { part: string; label: string; n?: number; here: boolean }[]; children?: ReactNode }) {
   const { c, list } = k
   return (
     <>
-      <PageHeader title={c?.title ?? "Course"} line={c ? c.description || "No description." : "Its content, releases and settings."} />
+      <PageHeader title={c?.title ?? "Course"} line={c?.description}>{c?.status === "approved" && action}</PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {c && <>
           <StatusBadge status={c.status} />

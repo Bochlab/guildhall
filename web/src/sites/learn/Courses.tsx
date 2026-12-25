@@ -2,8 +2,6 @@ import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { LearnCourse } from "@/api/types"
 import { Loading, PageHeader, ReadError } from "@/components/ui"
-import { LEARN_LINE } from "@/lib/course"
-import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
 import { CARDS } from "@/shared/Art"
 import { useMe } from "@/shared/me"
@@ -13,14 +11,13 @@ export function LearnCourses() {
   const me = useMe()
   const list = useQuery({ queryKey: ["learn"], queryFn: () => api<LearnCourse[]>("/api/learn/courses?style=course&style=exam") })
   const all = list.data ?? []
-  const staff = mayEnter(me, "teach")
   return (
     <>
-      <PageHeader title="Courses" line={LEARN_LINE} />
+      <PageHeader title="Courses" />
       {list.isError && <ReadError what="Your Courses" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="your Courses" />}
       {list.isSuccess && all.length === 0 && <EmptyCourses me={me} />}
-      {all.length > 0 && <CourseCards all={all} noun="Courses">{(shown) => <ul className={CARDS} aria-label="Courses">{shown.map((c) => <CourseCard key={c.slug} c={c} staff={staff} />)}</ul>}</CourseCards>}
+      {all.length > 0 && <CourseCards all={all} noun="Courses">{(shown) => <ul className={CARDS} aria-label="Courses">{shown.map((c) => <CourseCard key={c.slug} c={c} />)}</ul>}</CourseCards>}
     </>
   )
 }

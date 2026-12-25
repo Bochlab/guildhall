@@ -24,13 +24,13 @@ export function ProjectRows({ label, of, repo }: { label: string; of: Project[];
               <span className="block text-small [overflow-wrap:anywhere] text-muted">
                 {KIND[p.kind]} · saved by {nameOf(p.savedBy)}{p.savedByKey && " with an API key"}, {minute(p.savedAt)}{from(p)}
               </span>
-              {p.waits && <span className="block text-small text-gold">{p.state === "review" ? "Waits for your review" : p.state === "returned" ? "Sent back to you" : "Yours, approved and not live yet"}</span>}
+              {p.waits && p.state === "returned" && <span className="block text-small text-gold">Sent back to you</span>}
             </span>
             <span className="acts">
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
             {p.reports > 0 && <Badge tone="warn"><Flag aria-hidden /> {plural(p.reports, "report")}</Badge>}
             {p.sourceId > 0 && <Badge tone="dim"><GitBranch aria-hidden /> Linked</Badge>}
-            <Standing p={p} />
+            <Standing p={p} under={label} />
             <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />
             </span>
           </Link>

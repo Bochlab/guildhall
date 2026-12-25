@@ -117,18 +117,16 @@ async function checkKeyboard(page: Page, where: string) {
   expect.soft({ missed, invisible: [...new Set(invisible)] }, where).toEqual({ missed: [], invisible: [] })
 }
 
-/** The page fits the viewport, with one title, one line of explanation, and at most one primary action (in the open dialog, if any). */
+/** The page fits the viewport, with one title and at most one primary action (in the open dialog, if any). */
 async function checkLayout(page: Page, where: string) {
   const l = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - window.innerWidth,
     h1: [...document.querySelectorAll("h1")].map((h) => h.textContent),
-    line: document.querySelector("h1 + p")?.textContent ?? "",
     primary: [...([...document.querySelectorAll("[role=dialog]")].at(-1) ?? document).querySelectorAll(".btn.primary")].filter((e) => (e as HTMLElement).checkVisibility()).length,
     title: document.title,
   }))
   expect.soft(l.overflow, `${where}: wider than the screen`).toBeLessThanOrEqual(0)
   expect.soft(l.h1, `${where}: one h1`).toHaveLength(1)
-  expect.soft(l.line, `${where}: one line under the title`).not.toBe("")
   expect.soft(l.primary, `${where}: primary actions`).toBeLessThanOrEqual(1)
   expect.soft(l.title, `${where}: a page title of its own`).toMatch(/^.+ - Guildhall$/)
 }
