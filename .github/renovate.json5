@@ -1,0 +1,61 @@
+// Opens a pull request for newer versions of what this repository pins. A person merges it, after the whole CI.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommitsDisabled"],
+  labels: ["dependencies"],
+  dependencyDashboard: {enabled: false},
+  timezone: "Etc/UTC",
+
+  // Once a week, together, and at least three days old, as bad releases are mostly found by then.
+  schedule: ["* * * * 1"],
+  prHourlyLimit: 0,
+  minimumReleaseAge: "3 days",
+  minimumReleaseAgeBehaviour: "timestamp-optional", // some registries give no dates
+
+  // A known hole does not wait for the day, nor for the three days.
+  osvVulnerabilityAlerts: true,
+  vulnerabilityAlerts: {labels: ["dependencies", "security"], schedule: ["at any time"], minimumReleaseAge: null},
+
+  // The conformance suites run at a fixed commit, with the Node.js of its day.
+  ignorePaths: ["**/node_modules/**", "test/adl/**", "test/demo/**", "starter/**"],
+
+  postUpdateOptions: ["gomodTidy"],
+  customManagers: [
+    {
+      description: "Go programs that scripts run by their version",
+      customType: "regex",
+      managerFilePatterns: ["scripts/*.sh"],
+      matchStrings: ["go run (?<depName>golang\\.org/x/vuln)/\\S+@(?<currentValue>v[\\d.]+)"],
+      datasourceTemplate: "go",
+    },
+  ],
+  packageRules: [
+    {
+      matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
+      groupName: "weekly updates",
+    },
+    {
+      description: "The Go that builds the image and the one that go.mod asks for are the same",
+      matchDatasources: ["golang-version", "docker"],
+      matchPackageNames: ["go", "golang", "docker.io/library/golang"],
+      groupName: "Go",
+      rangeStrategy: "bump",
+    },
+    {
+      description: "The Node.js of the image and of the actions are the same, and only versions with long support",
+      matchPackageNames: ["node", "actions/node-versions", "docker.io/library/node"],
+      groupName: "Node.js",
+    },
+    {
+      description: "A newer Postgres does not open the data of an older one, so the version of compose.yaml is moved by hand, with a guide",
+      matchPackageNames: ["postgres", "docker.io/library/postgres"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
+    },
+    {
+      description: "The SQLite driver needs exactly the libc that its own go.mod names, so it brings it along",
+      matchPackageNames: ["modernc.org/libc"],
+      enabled: false,
+    },
+  ],
+}
