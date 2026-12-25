@@ -20,5 +20,7 @@ test("an Admin's pages", () => everyPage("admin", {
   "/admin/settings/forge": 6,
   "/admin/settings/records": 7,
   "/admin/settings/lms": 6,
+  "/admin/audit": 7,
+  "/admin/audit/exports": 8,
   "/admin/health": 6,
 }))

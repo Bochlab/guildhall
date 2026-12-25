@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -15,9 +16,14 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
-// ErrCampaignFixed refuses a change to a Campaign, or of an Assignment into one: its Courses and their order are fixed
-// when it is made.
-var ErrCampaignFixed = errors.New("a Campaign's Courses, order and Class are fixed when it is made: to change it, remove it and make a new one. Nobody loses what they did")
+// Why a Campaign cannot change as asked. Its members opened its Courses in this order, and a receipt names the Courses
+// it was completed with, so both stay what they were.
+var (
+	ErrCampaignKind   = errors.New("a Campaign stays a Campaign, and no other Assignment becomes one: make a new one")
+	ErrCampaignClass  = errors.New("a Campaign stays with its Class: make a new one from it for another Class")
+	ErrCampaignOrder  = errors.New("the Courses of a Campaign and their order stay: a Course can only be added after the last. Make a new Campaign from it for other Courses")
+	ErrCampaignEarned = errors.New("someone has completed this Campaign, so no Course can be added to it. Make a new Campaign from it instead")
+)
 
 // The longest title and goal a Campaign takes, in characters.
 const (
@@ -32,74 +38,82 @@ type campaignStep struct {
 	granted  bool // the Campaign opens the Course to the person (progressOf)
 }
 
+// checkCampaign checks what req says of a Campaign, except its Courses and its Class, and gives its title, goal and days.
+func checkCampaign(req api.AssignmentRequest) (title, goal string, a assignment, err error) {
+	bad := func(format string, args ...any) { err = &AssignmentError{fmt.Sprintf(format, args...)} }
+	title, goal, a = strings.TrimSpace(req.Title), strings.TrimSpace(req.Goal), assignment{kind: "campaign"}
+	switch {
+	case req.Slug != "":
+		bad("a Campaign has no slug of its own: list its Courses by slug")
+	case title == "":
+		bad("give the Campaign a title")
+	case utf8.RuneCountInString(title) > maxCampaignTitle:
+		bad("the Campaign's title is longer than %d characters", maxCampaignTitle)
+	case goal == "":
+		bad("give the Campaign a goal: what its whole Class works toward")
+	case utf8.RuneCountInString(goal) > maxCampaignGoal:
+		bad("the Campaign's goal is longer than %d characters", maxCampaignGoal)
+	default:
+		err = parseDays(req, &a)
+	}
+	return title, goal, a, err
+}
+
+// addCampaignCourses puts the Courses slugs at the end of Campaign id, which holds the Courses have: each a live
+// ordinary Course that is not in it.
+func addCampaignCourses(ctx context.Context, q *db.Queries, id int64, have, slugs []string) error {
+	bad := func(format string, args ...any) error { return &AssignmentError{fmt.Sprintf(format, args...)} }
+	all := append(slices.Clone(have), slugs...)
+	for i := len(have); i < len(all); i++ {
+		slug := all[i]
+		if slices.Contains(all[:i], slug) {
+			return bad("the Course %q is in the Campaign twice", slug)
+		}
+		version, err := q.ApprovedCourse(ctx, slug)
+		if errors.Is(err, sql.ErrNoRows) {
+			return bad("there is no live Course %q to put in a Campaign: it is missing, retired or still in review", slug)
+		} else if err != nil {
+			return err
+		}
+		f, err := q.GetCourse(ctx, version)
+		if err != nil {
+			return err
+		}
+		switch f.Style {
+		case "ctf":
+			return bad("the Course %q is a CTF; a Campaign holds ordinary Courses only", slug)
+		case "exam":
+			return bad("the Course %q is an Exam; a Campaign holds ordinary Courses only", slug)
+		}
+		if err := q.AddCampaignCourse(ctx, db.AddCampaignCourseParams{AssignmentID: id, Position: int32(i + 1), Slug: slug, CourseID: version}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // createCampaign makes a Campaign by email from req: a title, a goal, at least two distinct Approved ordinary Courses
 // in order, and exactly one Class.
 func (c *Catalog) createCampaign(ctx context.Context, email string, req api.AssignmentRequest) (int64, error) {
-	bad := func(format string, args ...any) (int64, error) {
-		return 0, &AssignmentError{fmt.Sprintf(format, args...)}
-	}
-	title, goal := strings.TrimSpace(req.Title), strings.TrimSpace(req.Goal)
+	title, goal, a, err := checkCampaign(req)
 	switch {
-	case req.Slug != "":
-		return bad("a Campaign has no slug of its own: list its Courses by slug")
-	case title == "":
-		return bad("give the Campaign a title")
-	case utf8.RuneCountInString(title) > maxCampaignTitle:
-		return bad("the Campaign's title is longer than %d characters", maxCampaignTitle)
-	case goal == "":
-		return bad("give the Campaign a goal: what its whole Class works toward")
-	case utf8.RuneCountInString(goal) > maxCampaignGoal:
-		return bad("the Campaign's goal is longer than %d characters", maxCampaignGoal)
-	case len(req.PersonIDs) > 0 || len(req.ClassIDs) != 1:
-		return bad("a Campaign is assigned to exactly one Class, and to no one by name")
-	case len(req.Courses) < 2:
-		return bad("a Campaign has at least two Courses, in order")
-	}
-	for i, slug := range req.Courses {
-		if slices.Contains(req.Courses[:i], slug) {
-			return bad("the Course %q is in the Campaign twice", slug)
-		}
-	}
-	a := assignment{kind: "campaign"}
-	if err := parseDays(req, &a); err != nil {
+	case err != nil:
 		return 0, err
+	case len(req.PersonIDs) > 0 || len(req.ClassIDs) != 1:
+		return 0, &AssignmentError{"a Campaign is assigned to exactly one Class, and to no one by name"}
+	case len(req.Courses) < 2:
+		return 0, &AssignmentError{"a Campaign has at least two Courses, in order"}
 	}
 	var id int64
-	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
+	err = c.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
-		versions := make([]int64, len(req.Courses))
-		for i, slug := range req.Courses {
-			version, err := q.ApprovedCourse(ctx, slug)
-			if errors.Is(err, sql.ErrNoRows) {
-				_, err = bad("there is no live Course %q to put in a Campaign: it is missing, retired or still in review", slug)
-			}
-			if err != nil {
-				return err
-			}
-			versions[i] = version
-			f, err := q.GetCourse(ctx, version)
-			if err != nil {
-				return err
-			}
-			switch f.Style {
-			case "ctf":
-				_, err = bad("the Course %q is a CTF; a Campaign holds ordinary Courses only", slug)
-			case "exam":
-				_, err = bad("the Course %q is an Exam; a Campaign holds ordinary Courses only", slug)
-			}
-			if err != nil {
-				return err
-			}
-		}
 		var err error
 		id, err = q.CreateCampaign(ctx, db.CreateCampaignParams{Title: title, Goal: goal, OpensOn: a.opens, ClosesOn: a.closes, DueOn: a.dueDate, CreatedBy: email})
 		if err != nil {
 			return err
 		}
-		for i, slug := range req.Courses {
-			if err := q.AddCampaignCourse(ctx, db.AddCampaignCourseParams{AssignmentID: id, Position: int32(i + 1), Slug: slug, CourseID: versions[i]}); err != nil {
-				return err
-			}
+		if err := addCampaignCourses(ctx, q, id, nil, req.Courses); err != nil {
+			return err
 		}
 		n, err := q.AddAssignmentClasses(ctx, db.AddAssignmentClassesParams{AssignmentID: id, ClassIds: db.In(req.ClassIDs)})
 		if err == nil && n != 1 {
@@ -111,6 +125,58 @@ func (c *Catalog) createCampaign(ctx context.Context, email string, req api.Assi
 		return receiptsAtCreation(ctx, q, id, req.ClassIDs[0], req.Courses)
 	})
 	return id, err
+}
+
+// changeCampaign changes the title, goal and days of the Campaign cur, and adds Courses after its last while nobody has
+// completed it. It says what changed.
+func changeCampaign(ctx context.Context, q *db.Queries, cur db.Assignment, req api.AssignmentRequest) (string, error) {
+	title, goal, a, err := checkCampaign(req)
+	if err != nil {
+		return "", err
+	}
+	of, err := q.CampaignHas(ctx, cur.ID)
+	if err != nil {
+		return "", err
+	}
+	// Its Class may have been deleted, which leaves none.
+	if len(req.PersonIDs) > 0 || len(req.ClassIDs) > 1 || len(req.ClassIDs) == 1 && req.ClassIDs[0] != of.ClassID || len(req.ClassIDs) == 0 && of.ClassID != 0 {
+		return "", ErrCampaignClass
+	}
+	rows, err := q.ListCampaignCourses(ctx)
+	if err != nil {
+		return "", err
+	}
+	var have []string
+	for _, r := range rows {
+		if r.AssignmentID == cur.ID {
+			have = append(have, r.Slug)
+		}
+	}
+	if len(req.Courses) < len(have) || !slices.Equal(req.Courses[:len(have)], have) {
+		return "", ErrCampaignOrder
+	}
+	added := req.Courses[len(have):]
+	if len(added) > 0 && of.Completed {
+		return "", ErrCampaignEarned
+	}
+	if err := addCampaignCourses(ctx, q, cur.ID, have, added); err != nil {
+		return "", err
+	}
+	if n, err := q.UpdateCampaign(ctx, db.UpdateCampaignParams{ID: cur.ID, Title: title, Goal: goal, OpensOn: a.opens, ClosesOn: a.closes, DueOn: a.dueDate}); err != nil || n == 0 {
+		return "", cmp.Or(err, ErrNoAssignment)
+	}
+	var did []string
+	if title != cur.Title {
+		did = append(did, "title")
+	}
+	if goal != cur.Goal {
+		did = append(did, "goal")
+	}
+	did = append(did, daysChanged(cur, a)...)
+	for _, slug := range added {
+		did = append(did, "added "+slug)
+	}
+	return whatChanged(did), nil
 }
 
 // receiptsAtCreation keeps, in the transaction that makes Campaign id of the Courses slugs for Class class, the

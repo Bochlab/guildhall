@@ -64,7 +64,7 @@ export function byCourse(assigned: MyAssignment[]): MyAssignment[][] {
 }
 
 /** The days that count for an Assignment still to be done: when it opens, else when it is due and when it closes. */
-export function datesOf(a: Pick<MyAssignment, "opensOn" | "dueOn" | "closesOn" | "pastDue">, today: string) {
+function datesOf(a: Pick<MyAssignment, "opensOn" | "dueOn" | "closesOn" | "pastDue">, today: string) {
   if (a.opensOn > today) return [{ day: a.opensOn, what: "opens" }]
   return [
     ...(a.dueOn && (a.dueOn >= today || a.pastDue) ? [{ day: a.dueOn, what: a.pastDue ? "was due" : "due" }] : []),

@@ -2,7 +2,7 @@ import type { Blueprint, Usage } from "@/api/types"
 
 /** A Blueprint's look on its card: banner art, the hue behind it, and the category label. */
 export type Theme = { banner: string; hue: Hue; label: string }
-export type Hue = "blue" | "vio" | "teal" | "gold" | "hot" | "gray"
+type Hue = "blue" | "vio" | "teal" | "gold" | "hot" | "gray"
 
 // First match wins, so a domain lab with a Kali box reads as Active Directory.
 const THEMES: { tags: string[]; template?: RegExp; theme: Theme }[] = [

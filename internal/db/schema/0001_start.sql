@@ -47,6 +47,7 @@ CREATE TABLE people (
     avatar text NOT NULL DEFAULT '',
     theme text NOT NULL DEFAULT '', -- the look they chose; empty is the install's
     deleting boolean NOT NULL DEFAULT false,
+    erasing boolean NOT NULL DEFAULT false, -- deleting, and their records and name go too (internal/ranges/erase.go)
     class_id bigint REFERENCES classes ON DELETE SET NULL,
     oidc_issuer text,
     oidc_subject text,
@@ -69,7 +70,13 @@ CREATE TABLE people (
         AND class_id IS NULL AND NOT is_admin AND NOT is_instructor AND NOT is_author))
 );
 CREATE INDEX people_class ON people (class_id);
-ALTER TABLE classes ADD COLUMN made_by bigint REFERENCES people ON DELETE SET NULL; -- who chooses its people, besides an Admin
+-- Who teaches a Class: they choose its people, as an Admin does for every Class. The row counts while the person is staff (ListClassInstructors).
+CREATE TABLE class_instructors (
+    class_id bigint NOT NULL REFERENCES classes ON DELETE CASCADE,
+    person_id bigint NOT NULL REFERENCES people ON DELETE CASCADE,
+    PRIMARY KEY (class_id, person_id)
+);
+CREATE INDEX class_instructors_person ON class_instructors (person_id);
 
 CREATE TABLE sessions (
     token_hash bytea PRIMARY KEY,
@@ -814,7 +821,7 @@ CREATE TABLE audit_events (
 );
 CREATE INDEX audit_refusals ON audit_events (action, principal, target, reason, id) WHERE outcome = 'denied';
 CREATE INDEX audit_refusals_by_age ON audit_events (id) WHERE outcome = 'denied';
-CREATE INDEX audit_repeats ON audit_events (principal, action, id) WHERE action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff'); -- CountRepeat
+CREATE INDEX audit_repeats ON audit_events (principal, action, id) WHERE action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff', 'audit.read'); -- CountRepeat
 CREATE INDEX audit_done_by_age ON audit_events (id) WHERE outcome <> 'denied';
 CREATE INDEX audit_done_by_person ON audit_events (principal, id) WHERE outcome <> 'denied'; -- DropAuditEvents
 CREATE UNIQUE INDEX audit_destroy_request ON audit_events (correlation, target) WHERE action IN ('range.destroy', 'range.destroy_retry', 'range.destroy_failed');

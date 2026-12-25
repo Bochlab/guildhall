@@ -72,9 +72,9 @@ var (
 	ErrInviteUsed      = errors.New("this person has used their invite: an Admin disables or deletes them")
 	ErrNotYourInvite   = errors.New("only an Admin, or whoever invited this person, takes the invite back")
 	ErrPersonGoing     = errors.New("this person is being deleted")
-	// ErrRecordsRetained refuses removing a person who has learning records: they stay until an explicit
-	// erasure decision, so Disable is how to offboard them.
-	ErrRecordsRetained = errors.New("this person has learning records, which Guildhall keeps until an explicit erasure decision; disable them to offboard instead")
+	// ErrRecordsRetained refuses removing a person who has learning records: they stay until an Admin
+	// erases the person (ErasePerson), so Disable is how to offboard them.
+	ErrRecordsRetained = errors.New("this person has learning records, which a Delete does not take: disable them, or erase them with their records")
 	ErrNoReset         = errors.New("only a Range Unit's Range has a snapshot to reset to")
 	// ErrSubmitWaits asks the owner of a Range before a Destroy that uses up an Exam's Submit.
 	ErrSubmitWaits = errors.New("Your Exam Submit on this Range still waits to be graded. Destroy the Range now and that Submit counts as used, with every Check on a VM failed")
@@ -164,11 +164,11 @@ type Ranges struct {
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
-// before a removal), Assignment rosters and what Guildhall noted of their Ludus user. A table.column is one key alone:
-// whom they invited and which Classes they made stay without them. Every other table with a foreign key to people holds
+// before a removal), Assignment rosters, the Classes they teach and what Guildhall noted of their Ludus user. A
+// table.column is one key alone: whom they invited stays without them. Every other table with a foreign key to people holds
 // history, so a row there keeps the person, a table added later included.
 var Ephemeral = []string{"sessions", "ranges", "assignment_people", "collection_receipts", "ludus_keys_shown", "ludus_unbound", "api_keys", "sign_in_places",
-	"people.invited_by", "classes.made_by"}
+	"class_instructors", "people.invited_by"}
 
 // heldQuery makes, of the foreign keys to people, the one query that names, for person $1, each table other than
 // Ephemeral that holds a row of them.
@@ -2244,8 +2244,18 @@ func (r *Ranges) Impact(ctx context.Context, person int64) (db.PersonRecordsRow,
 	return n, held, err
 }
 
+// remove takes the row of p, whom an Admin deleted or erased, with every row that is theirs.
+func remove(ctx context.Context, q *db.Queries, p db.Person) error {
+	if p.Erasing {
+		if err := erase(ctx, q, p); err != nil {
+			return err
+		}
+	}
+	return q.RemovePerson(ctx, p.ID)
+}
+
 // deleteLudusUser waits until the person's Ranges are gone, then deletes or unlinks their Ludus user,
-// and removes a person an Admin deleted.
+// and removes a person an Admin deleted or erased.
 // The claim keeps a launch of theirs from making a Range in Ludus meanwhile (create).
 func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) {
 	defer func() {
@@ -2260,6 +2270,12 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 	}
 	defer c.Release()
 	var p db.Person
+	who := func() string { // for the log, which an erased person's email stays out of
+		if p.Erasing {
+			return fmt.Sprint(p.ID)
+		}
+		return p.Email
+	}
 	var again, idle, removed, kept bool
 	// ready reads the person: idle when there is nothing to do, again while they still have a Range.
 	ready := func(q *db.Queries) (err error) {
@@ -2280,7 +2296,7 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 			return err
 		}
 		// A removal whose person gained records since keeps them: the person stays, disabled, and only their Ludus user goes.
-		if p.Deleting {
+		if p.Deleting && !p.Erasing {
 			held, err := r.Held(ctx, tx, p.ID)
 			if err != nil {
 				return err
@@ -2300,13 +2316,13 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 			return nil
 		}
 		removed = true
-		return q.RemovePerson(ctx, p.ID)
+		return remove(ctx, q, p)
 	})
 	if err != nil {
 		return err
 	}
 	if kept {
-		r.audit("person.remove_refused", "person", p.Email, "reason", "learning records are kept")
+		r.audit("person.remove_refused", "person", who(), "reason", "learning records are kept")
 	}
 	if !idle && !again {
 		userID, action := p.LudusUserID, "person.unlink_ludus_user"
@@ -2315,7 +2331,7 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 			case err != nil:
 				return err
 			case id != "":
-				r.audit("ludus.delete_user", "user_id", id, "person", p.Email)
+				r.audit("ludus.delete_user", "user_id", id, "person", who())
 			case r.mayRun(p.LudusUserAttemptedAt, createLimit):
 				return jobs.Later(r.cfg.Poll) // Ludus may still be making it
 			}
@@ -2340,17 +2356,17 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 				return err
 			}
 			removed = true
-			return q.RemovePerson(ctx, p.ID)
+			return remove(ctx, q, p)
 		})
 		if err != nil {
 			return err
 		}
 		if userID.Valid {
-			r.audit(action, "user_id", userID.String, "person", p.Email)
+			r.audit(action, "user_id", userID.String, "person", who())
 		}
 	}
 	if removed {
-		r.audit("person.removed", "person", p.Email)
+		r.audit("person.removed", "person", who())
 	}
 	if again {
 		return jobs.Later(r.cfg.Poll)

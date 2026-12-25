@@ -153,7 +153,7 @@ func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T
 }
 
 // An Instructor chooses who is in the Classes they made, and in no other: they neither add to another's nor take from it.
-func TestAnInstructorChoosesWhoIsInTheClassesTheyMade(t *testing.T) {
+func TestAnInstructorChoosesWhoIsInTheClassesTheyTeach(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
@@ -192,6 +192,78 @@ func TestAnInstructorChoosesWhoIsInTheClassesTheyMade(t *testing.T) {
 			t.Errorf("%s by who made it: %d", path, r.status)
 		}
 	}
+}
+
+// teach has a person teach a Class, or teach it no more.
+func (a *app) teach(cookie string, class, person any, teaches bool) resp {
+	a.t.Helper()
+	return a.do("POST", fmt.Sprintf("/api/classes/%v/instructors", class), map[string]any{"personId": person, "teaches": teaches}, "Cookie", cookie)
+}
+
+// teachers is the emails of a Class's Instructors, in order.
+func teachers(c map[string]any) string {
+	var out []string
+	for _, m := range c["instructors"].([]any) {
+		out = append(out, m.(map[string]any)["email"].(string))
+	}
+	return strings.Join(out, ",")
+}
+
+// A Class has several Instructors, and each of them chooses its people and its Instructors. One keeps it unless an Admin says
+// so, and a Class whose Instructors all left shows none.
+func TestAClassHasSeveralInstructors(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ina, ivo := a.addPerson("ina@example.com", false, true), a.addPerson("ivo@example.com", false, true)
+	a.addPerson("tom@example.com", false, false)
+	id := func(name string) any { return a.personID(admin, name+"@example.com") }
+	class := a.must(201, a.newClass(ina, "SOC"))["id"]
+	soc := func() map[string]any { return a.classes(admin)["SOC"] }
+	did := func(what string, r resp, want int, teach, learn string) {
+		t.Helper()
+		if c := soc(); r.status != want || teachers(c) != teach || members(c) != learn {
+			t.Fatalf("%s: %d %v, want %d; taught by %q, want %q; members %q, want %q", what, r.status, r.body, want, teachers(c), teach, members(c), learn)
+		}
+	}
+	const one, two = "ina@example.com", "ina@example.com,ivo@example.com"
+	did("someone who does not teach it adds themselves", a.teach(ivo, class, id("ivo"), true), 403, one, "")
+	did("a learner as Instructor", a.teach(ina, class, id("tom"), true), 409, one, "")
+	did("nobody", a.teach(ina, class, 4711, true), 404, one, "")
+	did("the only Instructor leaves", a.teach(ina, class, id("ina"), false), 409, one, "")
+	did("the only Instructor learns in it", a.joinClass(ina, id("ina"), class), 409, one, "")
+
+	did("a colleague who learns", a.joinClass(ina, id("ivo"), class), 204, one, "ivo@example.com")
+	did("and now teaches", a.teach(ina, class, id("ivo"), true), 204, two, "")
+	if e := a.auditEvents(admin, nil)[0]; e["action"] != "class.add_instructor" || e["principal"] != one || e["target"] != "person:ivo@example.com" || e["reason"] != fmt.Sprintf("class:%v", class) {
+		t.Fatalf("the audit: %v", e)
+	}
+	did("the second chooses its people", a.joinClass(ivo, id("tom"), class), 204, two, "tom@example.com")
+	if g := a.must(200, a.do("GET", fmt.Sprintf("/api/classes/%v/progress", class), nil, "Cookie", ivo)); g["yours"] != true || teachers(g) != two || len(g["members"].([]any)) != 1 {
+		t.Fatalf("the Class page of the second: %v", g)
+	}
+	did("the second takes the first off", a.teach(ivo, class, id("ina"), false), 204, "ivo@example.com", "tom@example.com")
+	if e := a.auditEvents(admin, nil)[0]; e["action"] != "class.remove_instructor" || e["principal"] != "ivo@example.com" || e["target"] != "person:"+one {
+		t.Fatalf("the audit: %v", e)
+	}
+	did("who no longer teaches it", a.joinClass(ina, id("tom"), 0), 403, "ivo@example.com", "tom@example.com")
+
+	// Without the role nobody teaches: the Class shows that it has no Instructor, and an Admin adds one.
+	role := func(is bool) resp {
+		return a.do("POST", fmt.Sprintf("/api/people/%v", id("ivo")), map[string]any{"isInstructor": is}, "Cookie", admin)
+	}
+	did("the last loses the role", role(false), 200, "", "tom@example.com")
+	// Invited into it as a learner meanwhile, they do not teach it again with the role.
+	did("invited into it as a learner", a.do("POST", "/api/invites", map[string]any{"list": "ivo@example.com", "classId": class}, "Cookie", admin), 201, "", "ivo@example.com,tom@example.com")
+	did("with the role again", role(true), 200, "", "ivo@example.com,tom@example.com")
+	did("and now teaches", a.teach(admin, class, id("ivo"), true), 204, "ivo@example.com", "tom@example.com")
+	did("loses the role again", role(false), 200, "", "tom@example.com")
+	did("is taken off without it", a.teach(admin, class, id("ivo"), false), 204, "", "tom@example.com")
+	if e := a.auditEvents(admin, nil)[0]; e["action"] != "class.remove_instructor" || e["target"] != "person:ivo@example.com" {
+		t.Fatalf("the audit: %v", e)
+	}
+	did("an Admin adds another", a.teach(admin, class, id("ina"), true), 204, one, "tom@example.com")
+	did("an Admin leaves it with none", a.teach(admin, class, id("ina"), false), 204, "", "tom@example.com")
 }
 
 // classesOn is the names of the Classes an Assignment names, in order.

@@ -47,7 +47,7 @@ An assignable unit of a Course with single-choice practice questions and feedbac
 _Avoid_: Quiz (for the unscored kind), question set
 
 **Quiz**:
-An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark. Ordinary learning only: it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
 _Avoid_: Test, exam (for a quiz)
 
 **Assignment**:
@@ -250,9 +250,13 @@ A person who launches assigned or self-selected training and works in its Range.
 _Avoid_: Student, user
 
 **Class**:
-A named group of Trainees that can receive Assignments together. A person is in one Class at a time, and joining it gives them what the Class was assigned. An Instructor chooses who is in the Classes they made, an Admin in every Class.
+A named group of Trainees that can receive Assignments together. A person is in one Class at a time, and joining it gives them what the Class was assigned. A Class has one or more Instructors, who choose its people; an Admin does so in every Class. Staff may learn in a Class too.
 _Avoid_: Cohort, team, group
 
+**Erase**:
+Deleting a person with everything they did, and taking their email out of what stays. An Admin does it, to someone disabled, with their email typed as the confirmation. What others use stays, as by an "erased person". Deleting without erasing is only for someone who has no history.
+_Avoid_: Purge, anonymize, forget
+
 **Campaign**:
-An Assignment of an ordered list of two or more ordinary Courses to one Class, with a title and a goal written for the whole Class. Members start with the first Course. Each later Course opens through the Campaign once all preceding Courses are passed, and stays open for good once opened. Credit earned out of order adds to the count without opening a Course. A locked Private Course stays unnamed unless the member has another grant. Staff change the order by removing the Campaign and making another. Its roster on the Assignments page and its column in the Class's grid show each member the same count, current Course and reason to wait as their Home. Once a member completes it, Guildhall keeps one dated completion receipt with the exact Course versions, which a later Approval, retirement or removal never withdraws.
+An Assignment of an ordered list of two or more ordinary Courses to one Class, with a title and a goal written for the whole Class. Members start with the first Course. Each later Course opens through the Campaign once all preceding Courses are passed, and stays open for good once opened. Credit earned out of order adds to the count without opening a Course. A locked Private Course stays unnamed unless the member has another grant. Staff may change its title, goal and days, and add a Course after the last until someone completes it. Its Class and the order of its Courses stay; Use again makes a new Campaign from it for another Class or order. Its roster on the Assignments page and its column in the Class's grid show each member the same count, current Course and reason to wait as their Home. Once a member completes it, Guildhall keeps one dated completion receipt with the exact Course versions, which a later Approval, retirement or removal never withdraws.
 _Avoid_: Program, path, track, curriculum

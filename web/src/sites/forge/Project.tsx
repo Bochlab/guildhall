@@ -22,6 +22,7 @@ import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
 import { SwitchTo } from "@/shared/ViewAs"
 import { ROLE } from "@/lib/sites"
+import { useMe } from "@/shared/me"
 
 const Changes = lazy(() => import("@/shared/Changes"))
 // The YAML reader and the forms load with the Draft step alone.
@@ -31,7 +32,7 @@ const Editor = lazy(() => import("./edit/Editor"))
 export function ForgeProject() {
   const { id = "" } = useParams()
   const at = `/api/forge/projects/${encodeURIComponent(id)}`
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const qc = useQueryClient()
   const detail = useQuery({ queryKey: ["forge", "project", id], retry: false, queryFn: async () => {
     const d = await api<ProjectDetail>(at)

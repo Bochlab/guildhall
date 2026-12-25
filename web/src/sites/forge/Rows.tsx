@@ -1,19 +1,18 @@
-import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, GitBranch } from "lucide-react"
 import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
-import { api } from "@/api/client"
-import type { Imported, Me, Project } from "@/api/types"
+import type { Imported, Project } from "@/api/types"
 import { Badge, Note } from "@/components/ui"
 import { KIND, projectPath, STATE, stateOf, stepOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { isUnsaved } from "@/lib/unsaved"
+import { useMe } from "@/shared/me"
 
 /** Projects in one panel, each a link to its page. step: the step of its path the link opens, else where it is; repo names its repository. */
 export function ProjectRows({ label, of, step, repo }: { label: string; of: Project[]; step?: (p: Project) => string; repo?: (p: Project) => string | undefined }) {
   const from = (p: Project) => { const url = repo?.(p); return url && ` · from ${url.replace(/^https?:\/\//, "")}` }
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   return (
     <div className="@container"><ul aria-label={label} className="rows @min-[90rem]:grid @min-[90rem]:grid-cols-2 @min-[90rem]:*:-mt-px @min-[90rem]:*:border-t">
       {of.map((p) => (

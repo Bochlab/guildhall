@@ -302,7 +302,7 @@ func parseID(s string) (out id, err error) {
 	return id(b), nil
 }
 
-// walk adds the folder dir. checkPath bounds its depth, and claim the number of folders.
+// walk adds the folder dir. CheckPath bounds its depth, and Claim the number of folders.
 func (p *pack) walk(t *tree, dir string, tree id) error {
 	o, ok := p.objects[tree]
 	if !ok || o.kind != kindTree {
@@ -317,7 +317,7 @@ func (p *pack) walk(t *tree, dir string, tree id) error {
 		child := id(after[:sha1.Size])
 		rest = after[sha1.Size:]
 		path := strings.TrimPrefix(dir+"/"+name, "/")
-		if err := checkPath(path); err != nil {
+		if err := CheckPath(path); err != nil {
 			return err
 		}
 		if strings.Contains(name, "/") || isGit(name) {
@@ -331,13 +331,13 @@ func (p *pack) walk(t *tree, dir string, tree id) error {
 		default:
 			return fmt.Errorf("%q has a file mode that Guildhall does not know", path)
 		}
-		folder, before := mode == "40000", len(t.seen)
-		if err := t.claim(path, folder); err != nil {
+		folder, before := mode == "40000", len(t.names.seen)
+		if err := t.names.Claim(path, folder); err != nil {
 			return err
 		}
 		if folder {
 			// Folders named twice would let a few small trees take forever to walk.
-			if len(t.seen) == before {
+			if len(t.names.seen) == before {
 				return fmt.Errorf("%q is there twice", path)
 			}
 			if err := p.walk(t, path, child); err != nil {

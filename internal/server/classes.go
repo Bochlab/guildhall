@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/Bochlab/guildhall/internal/api"
@@ -60,7 +61,36 @@ func (s *Server) moveToClass(w http.ResponseWriter, r *http.Request, p identity.
 		return
 	}
 	if s.classErr(w, err) {
+		if m.Taught {
+			s.audit(r, "class.remove_instructor", p.Email, "person", m.Email, "reason", fmt.Sprintf("class:%d", req.ClassID))
+		}
 		s.audit(r, "person.class", p.Email, "person", m.Email, "class", req.ClassID, "name", m.Name, "was", m.Was)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setInstructor has a person teach a Class, or teach it no more. Whether the caller may, SetInstructor asks.
+func (s *Server) setInstructor(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	var req api.ClassInstructor
+	if !decode(w, r, &req) {
+		return
+	}
+	m, err := s.cat.SetInstructor(r.Context(), p, id, req.PersonID, req.Teaches)
+	if errors.Is(err, catalog.ErrNotYours) {
+		s.forbid(w, r, p, err.Error())
+		return
+	}
+	if s.classErr(w, err) {
+		if m.Was != 0 {
+			s.audit(r, "person.class", p.Email, "person", m.Email, "class", 0, "was", m.Was)
+		}
+		if m.Teaches != m.Taught {
+			action := "class.remove_instructor"
+			if m.Teaches {
+				action = "class.add_instructor"
+			}
+			s.audit(r, action, p.Email, "person", m.Email, "reason", fmt.Sprintf("class:%d", id), "name", m.Name)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -73,7 +103,7 @@ func (s *Server) classErr(w http.ResponseWriter, err error) bool {
 		return true
 	case errors.Is(err, catalog.ErrNoClass), errors.Is(err, catalog.ErrNoMember):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, catalog.ErrClassTaken):
+	case errors.Is(err, catalog.ErrClassTaken), errors.Is(err, catalog.ErrNotStaff), errors.Is(err, catalog.ErrLastTeaches):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &bad):
 		fail(w, http.StatusBadRequest, err.Error())

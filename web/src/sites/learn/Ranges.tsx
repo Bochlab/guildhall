@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, LaunchRequest, Me, Range, Status } from "@/api/types"
+import type { Blueprint, LaunchRequest, Range, Status } from "@/api/types"
 import { Button, EmptyState, Note, PageHeader, RankFilter, RankGem, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { filterByRank, RANKS } from "@/lib/blueprintFilter"
@@ -13,10 +13,11 @@ import { FilterLine } from "@/shared/Listing"
 import { LudusAway, Outside, RangeList } from "@/shared/Ranges"
 import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
+import { useMe } from "@/shared/me"
 
 /** The person's own Ranges and every way into them, then what they may launch. */
 export function Ranges() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const list = useLive<Range[]>(["ranges"], "/api/ranges")
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data
   const usage = status?.usage

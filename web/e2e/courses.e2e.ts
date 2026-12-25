@@ -72,12 +72,21 @@ test("group people in a Class and assign a Course to it", async () => {
   // An Admin also changes who is in a class on its own page.
   await classes.getByRole("link", { name: /^SOC 2026-Q4/ }).click()
   const members = page.getByRole("list", { name: "People in SOC 2026-Q4" })
-  await members.getByLabel("Class of admin@example.com").selectOption({ label: "No Class" })
-  await expect(page.getByText("Nobody in this Class yet")).toBeVisible()
+  await members.getByRole("button", { name: "Remove admin@example.com" }).click()
+  await expect(page.getByText("Nobody learns in this Class yet")).toBeVisible()
+  await expect(page.getByText("Nobody teaches this Class now.")).toBeVisible()
   await page.getByLabel("Add someone").selectOption("admin@example.com")
+  await expect(page.getByLabel("Role", { exact: true })).toHaveValue("learner")
   await page.getByRole("button", { name: "Add", exact: true }).click()
-  await expect(members.getByText("admin@example.com")).toBeVisible()
+  await expect(members.getByRole("combobox", { name: "Role of admin@example.com" })).toHaveValue("learner")
   await checkAll(page, "a class, as an Admin")
+  // Who learned in it teaches it, by the role beside the name; as before, the Admin learns in it for what follows.
+  const role = members.getByRole("combobox", { name: "Role of admin@example.com" })
+  await role.selectOption({ label: "Instructor" })
+  await expect(page.getByText(/^Taught by admin\. 0 members/)).toBeVisible()
+  await shots(page, "class-people")
+  await role.selectOption({ label: "Learner" })
+  await expect(page.getByText("Nobody teaches this Class now.")).toBeVisible()
 
   // An Assignment to the Class reaches its member.
   await nav(page, "Teach", /^Assignments/)
@@ -202,6 +211,35 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   await expect(report.getByText(/sessions?$/)).toBeVisible()
   await checkAll(page, "a Course's Trainees")
   await shots(page, "course-trainees-drawer")
+  // Back from a person, the list is as it was left: what was searched for, and the focus on their name.
+  await page.route(/\/api\/courses\/\d+\/trainees$/, async (route) => {
+    const res = await route.fetch()
+    const [one] = (await res.json()) as { id: number; email: string }[]
+    await route.fulfill({ response: res, json: [one, ...["ann", "bob", "cyd"].map((n, i) => ({ ...one, id: 90001 + i, email: `${n}@example.com` }))] })
+  })
+  await page.reload()
+  const search = drawer.getByRole("searchbox", { name: "Search people" })
+  await search.fill("admin")
+  // The first time they go back before the person's Attempts are read, while the focus is on the page's heading.
+  let letGo = () => {}
+  const held = new Promise<void>((r) => (letGo = r))
+  const attemptsOf = /\/api\/courses\/\d+\/trainees\/\d+$/
+  await page.route(attemptsOf, async (route) => { await held; await route.continue() })
+  for (const [back, took] of [
+    [() => page.goBack(), () => drawer.getByRole("heading", { level: 1 })],
+    [() => page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Linux first steps" }).click(), () => drawer.locator("b[tabindex='-1']")],
+  ] as const) {
+    await expect(trainees.getByRole("link")).toHaveCount(1)
+    await trainees.getByRole("link", { name: /^admin/ }).click()
+    await expect(trainees).toHaveCount(0)
+    await expect(took()).toBeFocused()
+    await back()
+    letGo()
+    await expect(search).toHaveValue("admin")
+    await expect(trainees.getByRole("link", { name: /^admin/ })).toBeFocused()
+  }
+  await page.unroute(attemptsOf)
+  await page.unroute(/\/api\/courses\/\d+\/trainees$/)
   // Each Check of an Attempt shows what it expected beside what was found.
   await trainees.getByRole("link", { name: /^admin/ }).click()
   const attempts = drawer.getByRole("region", { name: "Attempts at Find your way around" })

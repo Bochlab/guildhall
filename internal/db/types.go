@@ -153,3 +153,7 @@ func Who(person int64) People {
 	}
 	return People{person, person}
 }
+
+// Erased stands where the email of an erased person was (internal/ranges/erase.go). It is no email, so nobody can ever sign
+// in as it.
+const Erased = "erased person"

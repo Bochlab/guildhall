@@ -75,6 +75,8 @@ var allowlist = map[string]rule{
 	"person.delete_ludus_user":       {key: "person", kind: "person"},
 	"person.delete":                  {key: "person", kind: "person"},
 	"person.delete_refused":          {key: "person_id", kind: "person", outcome: audit.Denied},
+	"person.erase":                   {key: "person_id", kind: "person"},
+	"person.erase_refused":           {key: "person_id", kind: "person", outcome: audit.Denied},
 	"person.change_password":         {kind: "password"},
 	"person.change_password_refused": {kind: "password", outcome: audit.Denied},
 	"person.show_ludus_key":          {key: "user_id", kind: "ludus_user"},
@@ -88,6 +90,8 @@ var allowlist = map[string]rule{
 	"class.create":                   {key: "class", kind: "class"},
 	"class.rename":                   {key: "class", kind: "class"},
 	"class.delete":                   {key: "class", kind: "class"},
+	"class.add_instructor":           {key: "person", kind: "person", why: true}, // why is the Class
+	"class.remove_instructor":        {key: "person", kind: "person", why: true},
 	// Shared content, settings and the Ludus link.
 	// The Forge.
 	"forge.save": {key: "project", kind: "project"}, "forge.clear": {key: "project", kind: "project"}, "forge.delete": {key: "project", kind: "project"},
@@ -114,7 +118,7 @@ var allowlist = map[string]rule{
 	"ludus.old_server_gone":        {key: "ranges", kind: "ranges_given_up", destroy: true},
 	"ludus.set_endpoint":           {kind: "ludus"},
 	"assignment.create":            {key: "assignment", kind: "assignment"},
-	"assignment.change":            {key: "assignment", kind: "assignment"},
+	"assignment.change":            {key: "assignment", kind: "assignment", why: true}, // what changed
 	"assignment.remove":            {key: "assignment", kind: "assignment"},
 	// Approvals.
 	"catalog.retire_blueprint": {key: "blueprint", kind: "blueprint"},

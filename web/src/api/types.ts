@@ -1409,9 +1409,10 @@ export interface ClassProgress {
   id: number /* int64 */;
   name: string;
   /**
-   * Yours is as a Class's.
+   * Yours and Instructors are as a Class's.
    */
   yours: boolean;
+  instructors: ClassMember[];
   /**
    * Campaigns are the Campaigns naming the Class, oldest first.
    */
@@ -1763,6 +1764,10 @@ export interface Person {
    */
   deleting: boolean;
   /**
+   * Erasing is true from an Admin's Erase until they are gone, with their records and their name.
+   */
+  erasing: boolean;
+  /**
    * XP is what the person earned; only staff see another person's.
    */
   xp: number /* int */;
@@ -1811,9 +1816,13 @@ export interface Class {
   id: number /* int64 */;
   name: string;
   /**
-   * Yours is true for who chooses who is in it: whoever made it, and an Admin.
+   * Yours is true for who chooses who is in it: its Instructors, and an Admin.
    */
   yours: boolean;
+  /**
+   * Instructors teach it. There is none once each of them was disabled, deleted or lost the role.
+   */
+  instructors: ClassMember[];
   members: ClassMember[];
   /**
    * Assigned are the Assignments that name it, newest first.
@@ -1851,6 +1860,13 @@ export interface ClassRequest {
  */
 export interface ClassMove {
   classId: number /* int64 */;
+}
+/**
+ * ClassInstructor has a person teach a Class, or teach it no more.
+ */
+export interface ClassInstructor {
+  personId: number /* int64 */;
+  teaches: boolean;
 }
 /**
  * PersonUpdate is what an Admin sets of a person on the People page.
@@ -2073,6 +2089,10 @@ export interface Assignment {
    * Kept says why it can be neither removed nor pointed at another Course: someone started an Exam through it.
    */
   kept?: string;
+  /**
+   * Completed says that someone completed the Campaign, so no Course can be added to it.
+   */
+  completed?: boolean;
   /**
    * Goal and Steps are a Campaign's (Kind campaign, Slug empty, Title its own): what its Class works toward, and its
    * Courses in order, each named. Absent for other Assignments.
@@ -2322,7 +2342,7 @@ export interface AssignedRange {
  */
 export interface AssignmentRequest {
   /**
-   * Kind is course or blueprint, Slug naming an Approved one; or campaign, which is made once and never changed.
+   * Kind is course or blueprint, Slug naming an Approved one; or campaign, which stays one.
    */
   kind: string;
   slug: string;
@@ -2336,7 +2356,9 @@ export interface AssignmentRequest {
   dueOn: string;
   /**
    * Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. Other kinds ignore them.
+   * ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+   * same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
+   * ignore them.
    */
   title?: string;
   goal?: string;
@@ -2976,7 +2998,7 @@ export interface HealthAction {
  * Reviews, registrations and launches, and whether they have an xAPI actor; and Held, every table that holds history
  * of them (any table with a foreign key to people but the ephemeral ones, such as logins), by name. Retained is true
  * when Held names any: Guildhall then refuses the removal and keeps the person, since learning records stay until an
- * explicit erasure decision. Disable is how to offboard them.
+ * Admin erases them. Disable is how to offboard them.
  */
 export interface PersonImpact {
   held: string[];
@@ -2987,6 +3009,24 @@ export interface PersonImpact {
   launches: number /* int */;
   actor: boolean;
   retained: boolean;
+  /**
+   * What stays when they are erased, without their name: the saves and releases they made or approved in the Forge, the
+   * Assignments they made, and the Exam results of others they signed off.
+   */
+  revisions: number /* int */;
+  releases: number /* int */;
+  assignments: number /* int */;
+  signOffs: number /* int */;
+  /**
+   * EraseWaits is why they cannot be erased now, empty when they can.
+   */
+  eraseWaits: string;
+}
+/**
+ * EraseRequest erases a person for good. Email is theirs, typed to confirm it.
+ */
+export interface EraseRequest {
+  email: string;
 }
 /**
  * RecordFilters are the bounds of a records export, as the request gave them: one person, a Course by slug or one

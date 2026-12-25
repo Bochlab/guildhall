@@ -7,7 +7,7 @@ export const MOVE_ON: Record<string, string> = {
 }
 
 /** A mastery score as a percentage, exact to a hundredth of a percent, so 0.675 and 0.68 read apart. */
-export const masteryPct = (m?: number) => (m === undefined || m === null ? "none" : `${+(m * 100).toFixed(2)}%`)
+const masteryPct = (m?: number) => (m === undefined || m === null ? "none" : `${+(m * 100).toFixed(2)}%`)
 
 /** A rule in words, with the mastery score it passes at: "done once passed at 80%". */
 export function ruleWords(moveOn: string, mastery?: number) {

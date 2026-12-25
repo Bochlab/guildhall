@@ -855,11 +855,11 @@ func FuzzTree(f *testing.F) {
 		p := &pack{objects: map[id]object{{1}: {kind: kindBlob, data: []byte("x")}, self: {kind: kindTree, data: data}, {3}: {kind: kindTree}, {4}: {kind: kindCommit, data: data}}}
 		tree := newTree()
 		p.walk(tree, "", self)
-		if len(tree.seen) > limits.nodes || len(tree.files) > limits.files {
+		if len(tree.names.seen) > limits.nodes || len(tree.files) > limits.files {
 			t.Error("more files or folders than the limit")
 		}
 		for name := range tree.files {
-			if checkPath(name) != nil || strings.Contains("/"+strings.ToLower(name)+"/", "/.git/") {
+			if CheckPath(name) != nil || strings.Contains("/"+strings.ToLower(name)+"/", "/.git/") {
 				t.Errorf("the path %q is accepted", name)
 			}
 		}

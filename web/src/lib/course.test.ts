@@ -3,11 +3,17 @@ import type { LearnUnit } from "@/api/types"
 import { duration, examState, passAt, plural, practiceLine, rangeUnits, styleBadge, submitsLeft, summaryOf, listOf, outlineUnits, requirements, segments, topRank, unitHref } from "./course"
 
 describe("passAt", () => {
-  it("rounds up as the grader does, without float error", () => {
+  it("takes the points that reach the mark as the grader does, without float error", () => {
     expect(passAt(0.7, 10)).toBe(7)
     expect(passAt(0.1, 30)).toBe(3)
     expect(passAt(0.5, 15)).toBe(8)
     expect(passAt(undefined, 30)).toBe(30)
+    expect(passAt(0.63, 8)).toBe(5)
+    expect(passAt(0.64, 8)).toBe(6)
+    expect(passAt(0.67, 3)).toBe(2)
+    expect(passAt(0.624, 100)).toBe(63)
+    expect(passAt(1, 300)).toBe(300)
+    expect(passAt(0.99, 300)).toBe(296)
   })
 })
 

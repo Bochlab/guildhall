@@ -217,6 +217,9 @@ func TestAStuckWriteEndsAndTheServerGoesOn(t *testing.T) {
 	if _, err := lock.Exec("LOCK TABLE classes IN SHARE MODE"); err != nil {
 		t.Fatal(err)
 	}
+	a.queries.mu.Lock()
+	a.queries.stuck = true
+	a.queries.mu.Unlock()
 	began := time.Now()
 	if r := a.newClass(admin, "stuck"); r.status != 503 {
 		t.Errorf("the stuck write: %d %v", r.status, r.body)

@@ -6,11 +6,11 @@ Both are kept in Guildhall's database and in its backups, and an Admin reads the
 
 It keeps what people did to the installation: sign-ins and refusals, invites, reset links, roles, approvals, Assignments, settings, the Ludus connection, Range destroys, exports, and reads of the audit itself. It holds no passwords, tokens, answers or launch links.
 
-Read it in the browser you are signed in with, at `<GUILDHALL_URL>/api/audit`, newest first. Filters:
+Read it in **Admin > Records > Audit**, newest first, by person, kind of event and dates. A script or a browser you are signed in with reads the same at `<GUILDHALL_URL>/api/audit`, with more filters:
 
 | Filter | Example |
 |---|---|
-| `action`, whole or up to a dot | `action=catalog.` |
+| `action`, whole, or with a dot at the end for all that begin with it | `action=catalog.` |
 | `principal`, who did it, also with an API key; `operator` is a command on the host | `principal=sam@example.com` |
 | `target` | `target=range:40` |
 | `outcome`: `ok`, `denied`, `failed` | `outcome=denied` |
@@ -18,7 +18,7 @@ Read it in the browser you are signed in with, at `<GUILDHALL_URL>/api/audit`, n
 | `since`, `until` | `since=2026-12-18T00:00:00Z` |
 | `limit`, up to 500, and `before` for the next page | `before=<next of the last answer>` |
 
-It keeps 1,000,000 events of what was done, about 200 MB, and `oldest` is the time of the first. Past that number the oldest events of whoever has the most go, so what one account does in a loop pushes out only its own. Refusals are kept apart, the newest 100,000, so however many there are they push out nothing that was done. The same refusal of the same person within an hour is one event: `times` says how often it came and `last` when. So are a person's sign-ins, sign-outs and Course launches, each kind by itself: the event names the first launch, and the learning records have them all. It is a record for operators, not proof: whoever has the database can change it.
+It keeps 1,000,000 events of what was done, about 200 MB, and `oldest` is the time of the first. Past that number the oldest events of whoever has the most go, so what one account does in a loop pushes out only its own. Refusals are kept apart, the newest 100,000, so however many there are they push out nothing that was done. The same refusal of the same person within an hour is one event: `times` says how often it came and `last` when. So are a person's sign-ins, sign-outs, Course launches and reads of the audit, each kind by itself: the event names the first launch, and the learning records have them all. It is a record for operators, not proof: whoever has the database can change it.
 
 ### What happened to a Range
 
@@ -43,16 +43,18 @@ One event ends it:
 
 ## Learning records
 
-They stay until someone erases them. A person with any history cannot be deleted, and People says what they hold. Disable them: they can no longer sign in, and their records stay.
+They stay until an Admin erases the person. **Delete** does not take a person with any history, and People says what they hold. Disable them: they can no longer sign in, and their records stay.
 
 ### Export
 
-An export captures a snapshot. After 24 hours the API stops serving it. Guildhall deletes expired snapshots when it saves another export. Until then, the data remains in the database and can enter backups.
+**Admin > Records > Exports** makes an export, lists those kept and downloads each as a file with one JSON record to a line. An export is a snapshot. Guildhall serves it for 24 hours, then deletes it from the database within 10 minutes, so a later backup does not hold it.
 
-An Admin can use these endpoints.
+A script can do the same as an Admin:
 
 - `POST /api/records/exports` with `{"kind": "results", "filters": {}}` answers its `id` and `total`.
+- `GET /api/records/exports` lists those kept.
 - `GET /api/records/exports/<id>?after=0&limit=500` reads a page. `next` is the `after` of the next one, and `complete` is true on the last.
+- `GET /api/records/exports/<id>/file` downloads it whole.
 
 | Kind | What it holds | Filters |
 |---|---|---|
@@ -67,10 +69,25 @@ In Settings an Admin can give another system a read-only key to the records, ove
 
 ### Erase a person
 
-Guildhall has no complete erasure command. Disable the account in People to stop sign-in. Finish outstanding work and destroy the person's Guildhall Ranges before removing the account.
+In **Admin > People** open the person, **Disable** them, then **Erase with records**. The window says what goes and what stays, and asks for their email. Guildhall refuses while they have a Range or a Submit is being graded, and says which. It cannot be undone.
 
-Deleting a row from `people` alone leaves identifying data behind. Before using Guildhall with real learners, plan how you will find and handle each of these records.
+It deletes their Ludus user first, so while Ludus does not answer they stay there as **Erasing**, unable to sign in. A Ludus user an Admin linked is unlinked and stays in Ludus.
 
-- Forge revisions, Git author and committer details, submissions, approvals and Exam sign-offs can hold names or email addresses independently of the account.
-- Audit events, stored export snapshots, downloaded files and backups can identify people. Restoring a backup can bring those records back.
-- Other systems can hold copies. Check record readers, destination record stores and any LMS that launched the learner's work. Removing a reader ends future access and leaves earlier copies with that system.
+| Goes | Stays |
+|---|---|
+| the account, its logins and API keys | what they made that others use, as by an "erased person": Forge saves, releases, approvals, Assignments, sign-offs |
+| their Attempts, Exam results, Course registrations, statements and Campaign receipts | the audit of what they did, as by an "erased person"; what was done to them, by their ID |
+| their places in Classes, Assignments and Scoreboards | that they were erased, when and by whom, with their ID |
+| every export kept, as any may hold them | |
+
+Class results, Scoreboards and counts are then of the people who are left. An Admin manages the Assignments they made, and approves a release they helped to make: with a new account they would look like anyone else.
+
+Guildhall cannot reach these, so handle each yourself:
+
+- **The free space of a Postgres** can hold deleted rows until its own cleanup (`VACUUM`) uses it again. In SQLite they are overwritten at once.
+- **Backups made earlier** hold the person, and restoring one brings them back. Delete those backups or let them expire. After a restore, erase the person again.
+- **Text people wrote**, such as a name in a Course page, a note on an Exam or a commit message, stays as it is.
+- **Git repositories** keep their commits. A pull reads the name of a commit's author again.
+- **Another record store** keeps the statements it was sent or read. **An LMS** that launched them keeps its own results.
+- **Files someone downloaded**, and Guildhall's own log, which names people by email.
+- Ranges they held in Ludus that Guildhall did not make.

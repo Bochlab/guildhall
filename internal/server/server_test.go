@@ -262,6 +262,7 @@ type queryCount struct {
 	waitingHTTP atomic.Int64          // of those, only HTTP requests, so a sweep cannot stand in for one
 	after       string                // the hold or failure of the next commit
 	takes       map[string]int        // tries for each claim, by its name
+	stuck       bool                  // a test holds up a write on purpose: none is too slow
 }
 
 // queryHold is one held query: reached closes when it is about to run, and it runs once release closes.
@@ -334,7 +335,7 @@ func (a *app) hook(dead <-chan struct{}) func(context.Context, string) error {
 		case query == "begin":
 			began, names, waited = time.Now(), nil, false
 		case query == "commit" || query == "rollback":
-			if !waited && !began.IsZero() && took > slowWrite {
+			if !waited && !c.stuck && !began.IsZero() && took > slowWrite {
 				a.t.Errorf("a write transaction took %v: %v", took, names)
 			}
 			began = time.Time{}
@@ -623,7 +624,7 @@ func (a *app) start() {
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }}, log)
 	a.rg, err = ranges.New(pool, lc, ranges.Config{Reserved: reserved, Secret: []byte(a.secret), Poll: cmp.Or(a.poll, 20*time.Millisecond), Sweep: sweep, Timeout: a.timeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }, Grader: grader, Tunnel: a.vm, OutsidePublishing: a.publishing, Results: launches,
-		Audit: audit.New(pool, a.auditKeep), Sweeps: id.Sweeps()}, log)
+		Audit: audit.New(pool, a.auditKeep), Sweeps: append(id.Sweeps(), cat.Sweeps()...)}, log)
 	if err != nil {
 		a.t.Fatal(err)
 	}

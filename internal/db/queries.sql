@@ -234,13 +234,19 @@ WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bi
 ORDER BY r.created_at, r.id;
 
 -- name: ReachedRanges :many
--- The Ranges an Instructor looks after though they are another's: of whoever is now in a Class the Instructor made, and
--- those launched for what an Assignment the Instructor made gives their holder. Never a test's: that is the Forge's.
+-- The Ranges an Instructor looks after though they are another's: of whoever now learns in a Class the Instructor
+-- teaches, and those launched for what an Assignment the Instructor made gives its holder. Of a colleague, who is staff,
+-- only those launched since for an Assignment that the Instructor made, or that names that Class: whatever else a
+-- colleague launches is their own work. Never a test's: that is the Forge's.
 SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
-    AND (EXISTS (SELECT 1 FROM classes c WHERE c.id = p.class_id AND c.made_by = CAST(@instructor_id AS bigint))
-        OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = CAST(@instructor_email AS text)
+    AND (NOT (p.is_admin OR p.is_instructor OR p.is_author)
+            AND EXISTS (SELECT 1 FROM class_instructors ci WHERE ci.class_id = p.class_id AND ci.person_id = CAST(@instructor_id AS bigint))
+        OR EXISTS (SELECT 1 FROM assignments a WHERE (a.created_by = CAST(@instructor_email AS text)
+                OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_instructors ci ON ci.class_id = ac.class_id
+                    WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id AND ci.person_id = @instructor_id))
+            AND (r.created_at >= a.created_at OR NOT (p.is_admin OR p.is_instructor OR p.is_author))
             AND (a.kind = 'course' AND a.slug = r.course
                 OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
                 OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
@@ -587,6 +593,79 @@ UPDATE people SET deleting = true, disabled = true WHERE id = $1;
 -- Someone who has not used their invite, which ends here. Whoever uses it first stays.
 UPDATE people SET deleting = true, disabled = true WHERE id = $1 AND invite_hash IS NOT NULL;
 
+-- name: MarkPersonErasing :exec
+-- An Admin erases the person: the same, and their records and name go with them.
+UPDATE people SET deleting = true, disabled = true, erasing = true WHERE id = $1;
+
+-- name: PersonBusy :one
+-- What holds up erasing a person: the Ranges they have, and the Submits not graded yet.
+SELECT (SELECT count(*) FROM ranges r WHERE r.person_id = CAST(@person_id AS bigint)) AS ranges,
+    (SELECT count(*) FROM attempts a WHERE a.person_id = CAST(@person_id AS bigint) AND a.graded_at IS NULL) AS submits;
+
+-- name: PersonMade :one
+-- What a person made or decided that others use: it stays when they are erased, without their name.
+SELECT (SELECT count(*) FROM revisions v WHERE v.person = CAST(@person_id AS bigint)) AS revisions,
+    (SELECT count(*) FROM releases r WHERE r.person = CAST(@person_id AS bigint) OR r.approver = CAST(@person_id AS bigint)) AS releases,
+    (SELECT count(*) FROM assignments a WHERE a.created_by = @email) AS assignments,
+    (SELECT count(*) FROM exam_takes t WHERE t.signed_by = @email AND t.person_id <> CAST(@person_id AS bigint)) AS sign_offs;
+
+-- The erase queries take a person's email out of every row that outlives them, each table that keeps one by its text.
+-- TestErasingLeavesNoName reads the whole database for one that is missing here.
+
+-- name: EraseFromAssignments :exec
+UPDATE assignments SET created_by = @gone WHERE created_by = @email;
+
+-- name: EraseFromExams :exec
+UPDATE exam_takes SET signed_by = CASE WHEN signed_by = @email THEN @gone ELSE signed_by END, ended_by = CASE WHEN ended_by = @email THEN @gone ELSE ended_by END
+WHERE signed_by = @email OR ended_by = @email;
+
+-- name: EraseFromDesigns :exec
+UPDATE blueprints SET submitted_by = @gone WHERE submitted_by = @email;
+
+-- name: EraseFromCourses :exec
+UPDATE courses SET submitted_by = @gone WHERE submitted_by = @email;
+
+-- name: EraseFromSources :exec
+UPDATE sources SET created_by = CASE WHEN created_by = @email THEN @gone ELSE created_by END,
+    commit_author = CASE WHEN strpos(lower(commit_author), '<' || @email || '>') > 0 THEN @gone ELSE commit_author END
+WHERE created_by = @email OR strpos(lower(commit_author), '<' || @email || '>') > 0;
+
+-- name: EraseFromRevisions :exec
+UPDATE revisions SET email = CASE WHEN email = @email THEN @gone ELSE email END, linked_email = CASE WHEN linked_email = @email THEN @gone ELSE linked_email END
+WHERE email = @email OR linked_email = @email;
+
+-- name: CommitsNaming :many
+SELECT id, commit_emails FROM revisions WHERE strpos(commit_emails, @email) > 0;
+
+-- name: SetCommitEmails :exec
+UPDATE revisions SET commit_emails = $2 WHERE id = $1;
+
+-- name: EraseFromReleases :exec
+UPDATE releases SET email = CASE WHEN email = @email THEN @gone ELSE email END, code_by = CASE WHEN code_by = @email THEN @gone ELSE code_by END,
+    approver_email = CASE WHEN approver_email = @email THEN @gone ELSE approver_email END
+WHERE email = @email OR code_by = @email OR approver_email = @email;
+
+-- name: EraseFromTestRuns :exec
+UPDATE test_runs SET email = @gone WHERE email = @email;
+
+-- name: EraseFromAudit :exec
+-- by_key is their email as an API key of theirs is named. What was done to them keeps their ID, which names nobody.
+UPDATE audit_events SET principal = CASE WHEN principal IN (@email, @by_key) THEN @gone ELSE principal END,
+    target = CASE WHEN target = 'person:' || @email THEN @target ELSE target END
+WHERE principal IN (@email, @by_key) OR target = 'person:' || @email;
+
+-- name: EraseLudusUserFromAudit :exec
+-- The Ludus user an Admin linked to them may be called by their name.
+UPDATE audit_events SET target = CAST(@gone AS text) WHERE target = 'ludus_user:' || CAST(@ludus_user AS text);
+
+-- name: PeopleUpTo :one
+-- How many people there are up to ID upto, and the last ID: fewer later means that someone was removed meanwhile.
+SELECT count(*) AS n, CAST(coalesce(max(id), 0) AS bigint) AS last FROM people WHERE id <= @upto;
+
+-- name: DeleteRecordExports :exec
+-- Every export kept: any of them may hold the person.
+DELETE FROM record_exports;
+
 -- name: RemovePerson :exec
 -- Their sessions go with them.
 DELETE FROM people WHERE id = $1;
@@ -925,6 +1004,12 @@ UPDATE assignments SET kind = $2, slug = $3, opens_on = $4, closes_on = $5, due_
 -- name: DeleteAssignment :one
 DELETE FROM assignments WHERE id = $1 RETURNING kind, slug;
 
+-- name: AssignmentReach :many
+-- Whom an Assignment names, for what a change of it says: its people, then its Classes.
+SELECT CAST('person' AS text) AS kind, ap.person_id AS id FROM assignment_people ap WHERE ap.assignment_id = @id
+UNION ALL SELECT CAST('class' AS text), ac.class_id FROM assignment_classes ac WHERE ac.assignment_id = @id
+ORDER BY 1 DESC, 2;
+
 -- name: ClearAssignmentPeople :exec
 DELETE FROM assignment_people WHERE assignment_id = $1;
 
@@ -1028,7 +1113,18 @@ SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleti
 SELECT * FROM classes WHERE id = $1;
 
 -- name: CreateClass :one
-INSERT INTO classes (name, key, made_by) VALUES ($1, $2, $3) RETURNING id;
+INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id;
+
+-- name: ListClassInstructors :many
+-- Who teaches each Class now. Whoever is disabled or no longer staff does not, and does again once that is undone.
+SELECT ci.class_id, p.id, p.email, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
+WHERE NOT p.disabled AND NOT p.deleting AND (p.is_admin OR p.is_instructor) ORDER BY p.email;
+
+-- name: AddClassInstructor :execrows
+INSERT INTO class_instructors (class_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveClassInstructor :execrows
+DELETE FROM class_instructors WHERE class_id = $1 AND person_id = $2;
 
 -- name: RenameClass :execrows
 UPDATE classes SET name = $2, key = $3 WHERE id = $1;
@@ -1370,7 +1466,7 @@ UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
 -- What a person does again and again, any account and as fast as it likes, is one more of the event there is since the given
 -- time, whichever launch it is of: the launches have rows of their own.
 UPDATE audit_events SET times = times + 1, last_at = now() WHERE id = (
-    SELECT max(e.id) FROM audit_events e WHERE e.action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff') AND e.action = @action AND e.principal = @principal
+    SELECT max(e.id) FROM audit_events e WHERE e.action IN ('login', 'login.oidc', 'logout', 'course.launch', 'course.handoff', 'audit.read') AND e.action = @action AND e.principal = @principal
         AND e.outcome = 'ok' AND e.at > @since);
 
 -- name: DropAuditEvents :exec
@@ -1389,12 +1485,12 @@ DELETE FROM audit_events WHERE outcome = 'denied' AND id <= (
     SELECT e.id FROM audit_events e WHERE e.outcome = 'denied' ORDER BY e.id DESC LIMIT 1 OFFSET @keep);
 
 -- name: AuditEvents :many
--- Newest first, before the cursor, each filter applying when set. An action ending in "." is a prefix. A person's email
+-- Newest first, before the cursor, each filter applying when set. An action ending in "." is a prefix, or the whole. A person's email
 -- also finds what their API keys did, and a time finds a counted refusal from its first to its last.
 SELECT id, at, action, principal, target, outcome, correlation, owner_id, ludus_range_id, reason, times, last_at FROM audit_events
 WHERE (CAST(sqlc.narg(before) AS bigint) IS NULL OR id < sqlc.narg(before))
   AND (CAST(sqlc.narg(action) AS text) IS NULL OR action = sqlc.narg(action)
-       OR (sqlc.narg(action) LIKE '%.' AND strpos(action, sqlc.narg(action)) = 1))
+       OR (sqlc.narg(action) LIKE '%.' AND strpos(action || '.', sqlc.narg(action)) = 1))
   AND (CAST(sqlc.narg(principal) AS text) IS NULL OR lower(principal) IN (sqlc.narg(principal), sqlc.narg(principal) || ' (api key)'))
   AND (CAST(sqlc.narg(target) AS text) IS NULL OR target = sqlc.narg(target))
   AND (CAST(sqlc.narg(outcome) AS text) IS NULL OR outcome = sqlc.narg(outcome))
@@ -1482,7 +1578,7 @@ SELECT CAST(1 AS integer) AS ready;
 
 -- name: PersonRecords :one
 -- What removing person person_id would take with it: their learning records. Any of them keeps the person: records stay
--- until an explicit erasure decision, and Disable is how to offboard.
+-- until an Admin erases the person, and Disable is how to offboard.
 SELECT
     (SELECT count(*) FROM attempts a WHERE a.person_id = CAST(@person_id AS bigint)) AS attempts,
     (SELECT count(*) FROM exam_records r WHERE r.person_id = CAST(@person_id AS bigint)) AS exam_records,
@@ -1548,6 +1644,10 @@ INSERT INTO record_export_items (export_id, seq, body) VALUES ($1, $2, $3);
 -- An export still kept.
 SELECT id, kind, filters, counts, total, created_at, expires_at FROM record_exports WHERE id = @id AND expires_at > @now;
 
+-- name: ListRecordExports :many
+-- The exports still served, the newest first.
+SELECT id, kind, filters, counts, total, created_at, expires_at FROM record_exports WHERE expires_at > @now ORDER BY id DESC;
+
 -- name: RecordExportItems :many
 -- The items of export export_id after seq after, at most lim, in order.
 SELECT seq, body FROM record_export_items WHERE export_id = CAST(@export_id AS bigint) AND seq > CAST(@after AS integer) ORDER BY seq LIMIT CAST(@lim AS integer);
@@ -1564,6 +1664,14 @@ ORDER BY p.id LIMIT CAST(@lim AS integer);
 -- A Campaign: an Assignment of kind campaign, with its own title and goal and no slug.
 INSERT INTO assignments (kind, slug, title, goal, opens_on, closes_on, due_on, created_by)
 VALUES ('campaign', '', @title, @goal, @opens_on, @closes_on, @due_on, @created_by) RETURNING id;
+
+-- name: UpdateCampaign :execrows
+UPDATE assignments SET title = @title, goal = @goal, opens_on = @opens_on, closes_on = @closes_on, due_on = @due_on WHERE id = @id AND kind = 'campaign';
+
+-- name: CampaignHas :one
+-- What a change of a Campaign asks: its Class, 0 when it was deleted, and whether anyone completed it.
+SELECT CAST(coalesce((SELECT max(ac.class_id) FROM assignment_classes ac WHERE ac.assignment_id = @id), 0) AS bigint) AS class_id,
+    CAST(EXISTS (SELECT 1 FROM campaign_receipts r WHERE r.assignment_id = @id) AS boolean) AS completed;
 
 -- name: AddCampaignCourse :exec
 INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES ($1, $2, $3, $4);

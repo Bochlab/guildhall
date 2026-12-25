@@ -41,6 +41,34 @@ For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](te
 
 ## The project
 
-- Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. `golang.zx2c4.com/wireguard` is there for the tunnel. The browser package `yaml` (ISC, no dependencies, 30 kB compressed) is there for the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. Only the editor loads it, and the build fails if another page would.
+- Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. Each one that ends up in the binary has its reason [below](#dependencies); a new one needs one there.
 - **The site** (`site/`) is plain files made by one Node script, with the Markdown and highlighting packages the web app already has, and the app's own fonts, tokens and art. Every link in it is relative, so it works at any address and below any path, and it loads nothing from elsewhere. The search reads one file of the site, `search.json`, when a visitor first opens it. `site/check.mjs` holds the links, anchors and pictures of the README, the docs and the site, the version they name, the search, and axe at 390, 1024 and 1440 px. It is published only by hand (`.github/workflows/pages.yml`).
 - **What programs may rely on** is [the API reference](../api.md) and nothing else: what an API key opens (`keyRoutes`), MCP, the record readers, the audit and exports, launches from another LMS, and the health probes. It is written by hand. `site/reference.mjs` reads the server's code beside it, and the site's check fails when it names an address, a tool, an argument or a field the server has not, or misses an address a key opens, a tool or its argument. It cannot see what a field means or how large a limit is, so change those here with the code.
+
+## Dependencies
+
+Those Guildhall names itself. What they bring along is in `go.sum` and `web/package-lock.json`.
+
+| Go module | Why it is here |
+| --- | --- |
+| `github.com/coreos/go-oidc`, `golang.org/x/oauth2` | single sign-on: finding the provider, checking the signature of what it says, trading the code |
+| `github.com/hashicorp/hcl`, `github.com/zclconf/go-cty` | read a template's Packer files as Packer does, to know what Ludus will call it. `go-cty` holds the values `hcl` gives |
+| `github.com/jackc/pgx` | Postgres |
+| `modernc.org/sqlite` | SQLite without C, so that the binary builds for each platform and needs nothing on it |
+| `github.com/masterzen/winrm` | Checks on Windows VMs: WinRM with a login sealed by NTLM, which Windows has on without an agent |
+| `golang.org/x/crypto` | SSH for Checks on Linux VMs and for private Git repositories, Argon2id for passwords |
+| `golang.org/x/text` | Unicode normalization and case folding: which two names are one file elsewhere, and which language tags are valid |
+| `golang.zx2c4.com/wireguard` | the tunnel into Ranges, inside the program, with no right on the host |
+| `gopkg.in/yaml.v3` | the files of Courses, Range designs and roles, with the line of each mistake |
+
+| Browser package | Why it is here |
+| --- | --- |
+| `react`, `react-dom`, `react-router` | the pages and their addresses |
+| `@tanstack/react-query` | what was read from the server: once for all who show it, again when it changed, with its error |
+| `react-markdown`, `remark-gfm` | Course pages, as React elements and never as HTML text, so that a page an Author wrote can run nothing |
+| `highlight.js` | colors in the code of a Course page |
+| `@novnc/novnc` | the console of a Range VM |
+| `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. Only the editor loads it, and the build fails if another page would |
+| `lucide-react` | the icons, each one alone in the build |
+
+`tygo` and `sqlc` make code (`go generate ./...`) and are not in the binary. The packages under `devDependencies` build and test the page.

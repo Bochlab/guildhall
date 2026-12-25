@@ -184,7 +184,11 @@ type Class struct {
 	Name      string
 	Key       string
 	CreatedAt Time
-	MadeBy    sql.NullInt64
+}
+
+type ClassInstructor struct {
+	ClassID  int64
+	PersonID int64
 }
 
 type Cmi5Attachment struct {
@@ -524,6 +528,7 @@ type Person struct {
 	Avatar               string
 	Theme                string
 	Deleting             bool
+	Erasing              bool
 	ClassID              sql.NullInt64
 	OidcIssuer           sql.NullString
 	OidcSubject          sql.NullString

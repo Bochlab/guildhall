@@ -3,7 +3,7 @@ import { ArrowRight, Check, Clock, ListChecks, Send, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Attempt, Continue, Launch, LearnCourse, LearnUnit, LMSSession, Me, Range, Status, Usage } from "@/api/types"
+import type { Attempt, Continue, Launch, LearnCourse, LearnUnit, LMSSession, Range, Status, Usage } from "@/api/types"
 import { Badge, Button, Input, Label, Note, RankGem, ReadError } from "@/components/ui"
 import { courseHref, duration, passAt, plural, submitsLeft, summaryOf, unitHref } from "@/lib/course"
 import { day, until } from "@/lib/format"
@@ -19,6 +19,8 @@ import { LudusAway } from "./Ranges"
 import { ConfirmWindow } from "@/components/Window"
 import { LaunchPreview } from "./Launch"
 import { useLive } from "./live"
+import { useMe } from "./me"
+import { useNow } from "./now"
 
 /** onVM: the Check is graded on its VM (a state or events Check), so the Trainee types no answer. */
 const onVM = (kind: string) => kind === "state" || kind === "events"
@@ -177,13 +179,8 @@ const STEPS = [
 
 /** While a Range comes up: its steps, how long so far, and that the page may be left. */
 function DeployProgress({ r }: { r: Range }) {
-  const [now, setNow] = useState(() => Date.now())
   const busy = STEPS.some((s) => s.states.includes(r.state))
-  useEffect(() => {
-    if (!busy) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [busy])
+  const now = useNow(busy)
   if (!busy) return null
   const at = STEPS.findIndex((s) => s.states.includes(r.state))
   const secs = Math.max(0, Math.round((now - new Date(r.createdAt).getTime()) / 1000))
@@ -243,7 +240,7 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
     onMutate: () => setBefore(me?.xp),
     onSuccess: () => { onSubmitted(); return qc.invalidateQueries({ queryKey: ["learn", slug] }) },
   })
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const [before, setBefore] = useState<number>() // the person's XP at Submit
   const attempts = u.attempts ?? []
   const last = attempts[0]

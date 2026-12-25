@@ -1,8 +1,8 @@
 import type { UseQueryResult } from "@tanstack/react-query"
-import { Search } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import type { Page } from "@/api/types"
-import { Button, EmptyState, Input, Loading, ReadError } from "@/components/ui"
+import { Button, EmptyState, Loading, ReadError } from "@/components/ui"
+import { SearchBox } from "./SearchBox"
 
 /** How many rows of a long list the server sends at first, and how many each press of Show more adds. */
 export const PAGE = 50
@@ -27,10 +27,7 @@ export function FilterLine({ what, total, shown, found = shown, value, onChange,
       {search && <span role="status" className="text-small text-muted">Showing {shown} of {found > shown && found < total ? `${found} found` : total}</span>}
       <span className="flex-1" />
       {search && (
-        <div className="relative max-w-full min-w-0">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input type="search" aria-label={`Search ${what}`} placeholder="Search" className="w-56 max-w-full pl-8" value={value} onChange={(e) => onChange(e.target.value)} />
-        </div>
+        <SearchBox label={`Search ${what}`} placeholder="Search" className="w-56 max-w-full min-w-0" value={value} onChange={onChange} />
       )}
       {after}
     </div>

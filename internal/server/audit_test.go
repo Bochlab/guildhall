@@ -246,13 +246,13 @@ func TestTheAuditIsBoundedAndPagesExactlyOnce(t *testing.T) {
 		a.do("POST", "/api/login", map[string]string{"email": fmt.Sprintf("nobody%d@example.com", i), "password": "wrong password here"})
 	}
 	a.start() // a restart keeps them
-	r := a.auditRead(admin, url.Values{"action": {"login."}})
+	r := a.auditRead(admin, url.Values{"action": {"login.refused"}})
 	evs := r.body["events"].([]any)
 	if r.status != 200 || len(evs) != 5 {
 		t.Fatalf("after a restart: %d %v", r.status, r.body)
 	}
 	for range 60 {
-		a.auditRead(admin, nil)
+		a.do("GET", "/api/records/actors", nil, "Cookie", admin)
 	}
 	if slices.Contains(actions(a.auditEvents(admin, nil)), "setup.first_admin") {
 		t.Fatal("the oldest was kept")

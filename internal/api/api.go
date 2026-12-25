@@ -1006,8 +1006,9 @@ type StaffCheckResult struct {
 type ClassProgress struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Yours is as a Class's.
-	Yours bool `json:"yours"`
+	// Yours and Instructors are as a Class's.
+	Yours       bool          `json:"yours"`
+	Instructors []ClassMember `json:"instructors"`
 	// Campaigns are the Campaigns naming the Class, oldest first.
 	Campaigns []ClassCampaign `json:"campaigns"`
 	// Courses are every Course a member is taking, by title.
@@ -1248,6 +1249,8 @@ type Person struct {
 	LudusUserLinked bool `json:"ludusUserLinked"`
 	// Deleting is true from an Admin's Delete until the person is gone, once their Ranges and Ludus user are.
 	Deleting bool `json:"deleting"`
+	// Erasing is true from an Admin's Erase until they are gone, with their records and their name.
+	Erasing bool `json:"erasing"`
 	// XP is what the person earned; only staff see another person's.
 	XP int `json:"xp"`
 	// ClassID is the Class the person is in; 0 when they are in none.
@@ -1284,9 +1287,11 @@ type SSOLink struct {
 type Class struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Yours is true for who chooses who is in it: whoever made it, and an Admin.
-	Yours   bool          `json:"yours"`
-	Members []ClassMember `json:"members"`
+	// Yours is true for who chooses who is in it: its Instructors, and an Admin.
+	Yours bool `json:"yours"`
+	// Instructors teach it. There is none once each of them was disabled, deleted or lost the role.
+	Instructors []ClassMember `json:"instructors"`
+	Members     []ClassMember `json:"members"`
 	// Assigned are the Assignments that name it, newest first.
 	Assigned []ClassAssignment `json:"assigned"`
 }
@@ -1315,6 +1320,12 @@ type ClassRequest struct {
 // ClassMove puts a person in a Class, or in none when ClassID is 0.
 type ClassMove struct {
 	ClassID int64 `json:"classId"`
+}
+
+// ClassInstructor has a person teach a Class, or teach it no more.
+type ClassInstructor struct {
+	PersonID int64 `json:"personId"`
+	Teaches  bool  `json:"teaches"`
 }
 
 // PersonUpdate is what an Admin sets of a person on the People page.
@@ -1465,6 +1476,8 @@ type Assignment struct {
 	People []AssignedPerson `json:"people"`
 	// Kept says why it can be neither removed nor pointed at another Course: someone started an Exam through it.
 	Kept string `json:"kept,omitempty"`
+	// Completed says that someone completed the Campaign, so no Course can be added to it.
+	Completed bool `json:"completed,omitempty"`
 	// Goal and Steps are a Campaign's (Kind campaign, Slug empty, Title its own): what its Class works toward, and its
 	// Courses in order, each named. Absent for other Assignments.
 	Goal  string         `json:"goal,omitempty"`
@@ -1631,7 +1644,7 @@ type AssignedRange struct {
 
 // AssignmentRequest creates or changes an Assignment.
 type AssignmentRequest struct {
-	// Kind is course or blueprint, Slug naming an Approved one; or campaign, which is made once and never changed.
+	// Kind is course or blueprint, Slug naming an Approved one; or campaign, which stays one.
 	Kind      string  `json:"kind"`
 	Slug      string  `json:"slug"`
 	PersonIDs []int64 `json:"personIds"`
@@ -1641,7 +1654,9 @@ type AssignmentRequest struct {
 	ClosesOn string `json:"closesOn"`
 	DueOn    string `json:"dueOn"`
 	// Title, Goal, and Courses make a Campaign: its own title, what the Class works toward, and at least two Approved
-	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. Other kinds ignore them.
+	// ordinary Courses by slug, in order. A Campaign goes to exactly one Class and no one by name. A change of it names the
+	// same Class and the same Courses, with new ones only after the last, and none once someone completed it. Other kinds
+	// ignore them.
 	Title   string   `json:"title,omitempty"`
 	Goal    string   `json:"goal,omitempty"`
 	Courses []string `json:"courses,omitempty"`
@@ -2121,7 +2136,7 @@ type HealthAction struct {
 // Reviews, registrations and launches, and whether they have an xAPI actor; and Held, every table that holds history
 // of them (any table with a foreign key to people but the ephemeral ones, such as logins), by name. Retained is true
 // when Held names any: Guildhall then refuses the removal and keeps the person, since learning records stay until an
-// explicit erasure decision. Disable is how to offboard them.
+// Admin erases them. Disable is how to offboard them.
 type PersonImpact struct {
 	Held          []string `json:"held"`
 	Attempts      int      `json:"attempts"`
@@ -2131,6 +2146,19 @@ type PersonImpact struct {
 	Launches      int      `json:"launches"`
 	Actor         bool     `json:"actor"`
 	Retained      bool     `json:"retained"`
+	// What stays when they are erased, without their name: the saves and releases they made or approved in the Forge, the
+	// Assignments they made, and the Exam results of others they signed off.
+	Revisions   int `json:"revisions"`
+	Releases    int `json:"releases"`
+	Assignments int `json:"assignments"`
+	SignOffs    int `json:"signOffs"`
+	// EraseWaits is why they cannot be erased now, empty when they can.
+	EraseWaits string `json:"eraseWaits"`
+}
+
+// EraseRequest erases a person for good. Email is theirs, typed to confirm it.
+type EraseRequest struct {
+	Email string `json:"email"`
 }
 
 // RecordFilters are the bounds of a records export, as the request gave them: one person, a Course by slug or one

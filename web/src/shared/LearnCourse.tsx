@@ -3,7 +3,7 @@ import { ArrowDown, ArrowRight, CalendarDays, Check, Clock, ExternalLink, FileTe
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Me, Scoreboard, Status } from "@/api/types"
+import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Scoreboard, Status } from "@/api/types"
 import { Avatar, Badge, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { cookiesApart } from "@/lib/cookies"
 import { auRow, duration, examState, KIND_WORD, LEARN_LINE, outlineUnits, passAt, plural, rangeUnits, requirements, segments, styleBadge, submitsLeft, summaryOf, unitHref } from "@/lib/course"
@@ -17,12 +17,13 @@ import { OutlineRow, Passed, UnitState } from "@/shared/Outline"
 import { StateBadge } from "@/shared/RangeState"
 import { NoCourse, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
 import { useTrail } from "@/shared/trail"
+import { useMe } from "./me"
 
 /** One Course as a full preview: what it teaches, every unit with its Checks and cost, and where to start. Nothing here deploys. */
 export function LearnCoursePage() {
   const slug = useParams().slug ?? ""
   const course = useLearnCourse(slug)
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const usage = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage
   const c = course.data
   const elsewhere = useOwnSite(c)

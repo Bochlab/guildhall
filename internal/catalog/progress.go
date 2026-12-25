@@ -313,7 +313,11 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	if err != nil {
 		return api.ClassProgress{}, err
 	}
-	out := api.ClassProgress{ID: co.ID, Name: co.Name, Yours: choosesFor(viewer, co), Campaigns: []api.ClassCampaign{}, Courses: []api.ClassCourse{}, Members: []api.ClassMemberProgress{}}
+	t, err := readTeachers(ctx, q)
+	if err != nil {
+		return api.ClassProgress{}, err
+	}
+	out := api.ClassProgress{ID: co.ID, Name: co.Name, Yours: t.choose(viewer, co.ID), Instructors: t.of(co.ID), Campaigns: []api.ClassCampaign{}, Courses: []api.ClassCourse{}, Members: []api.ClassMemberProgress{}}
 	ms, err := q.ListClassMembers(ctx)
 	if err != nil {
 		return out, err

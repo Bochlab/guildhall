@@ -223,7 +223,7 @@ func TestWhatAnAssignmentLetsAnInstructorLookAfter(t *testing.T) {
 		t.Error("the Campaign is removed, and its Range is still looked after")
 	}
 
-	a.sql("UPDATE classes SET made_by = $1 WHERE id = $2", a.personID(admin, "instructor@example.com"), class)
+	a.must(204, a.teach(admin, class, a.personID(admin, "instructor@example.com"), true))
 	if !reaches(had) {
 		t.Error("the Class is theirs, and its member's Range is not looked after")
 	}
@@ -233,6 +233,57 @@ func TestWhatAnAssignmentLetsAnInstructorLookAfter(t *testing.T) {
 			t.Errorf("a test's Range (%s) is looked after", column)
 		}
 		a.sql("UPDATE ranges SET "+column+" = 0 WHERE id = $1", had)
+	}
+}
+
+// Teaching a Class opens the Ranges of its learners. Of a colleague in it, only what they launched since for an Assignment
+// that names the Class, or that the Instructor made: the rest is the colleague's own work. Teaching one Class opens nothing in
+// another.
+func TestTeachingAColleagueOpensOnlyWhatTheClassGaveThem(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ina, ivo, col := a.addPerson("ina@example.com", false, true), a.addPerson("ivo@example.com", false, true), a.addPerson("col@example.com", false, true)
+	id := func(name string) any { return a.personID(admin, name+"@example.com") }
+	a.approvedKali(admin)
+	kali := map[string]any{"blueprintId": a.submitted(admin)["kali-desktop"]["id"]}
+	a.publicCourse(admin, "one-flag", oneFlagCourse())
+	class, other := a.must(201, a.newClass(ina, "SOC"))["id"], a.must(201, a.newClass(ivo, "Red Cell"))["id"]
+	a.must(204, a.joinClass(ina, id("col"), class))
+	reaches := func(cookie string, id float64) bool {
+		t.Helper()
+		return a.do("GET", fmt.Sprintf("/api/ranges/%v", id), nil, "Cookie", cookie).status == 200
+	}
+	own := a.launch(col, kali)["id"].(float64)
+	before := a.launchUnit(col, "one-flag", "one").body["id"].(float64)
+	a.waitState(col, own, "deploying")
+	a.waitState(col, before, "deploying")
+	if reaches(ina, own) || reaches(ina, before) {
+		t.Fatalf("a colleague's own Ranges: %v %v", reaches(ina, own), reaches(ina, before))
+	}
+	// Assigned to the Class by someone else: what the colleague launches from then on is the Class's, and nobody's in another.
+	a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "one-flag", "classIds": []any{class}}))
+	if reaches(ina, before) {
+		t.Fatal("the Range they had before the Assignment is looked after")
+	}
+	a.must(202, a.destroyRange(col, before))
+	a.waitGone(col, before)
+	since := a.launchUnit(col, "one-flag", "one").body["id"].(float64)
+	a.waitState(col, since, "deploying")
+	if !reaches(ina, since) || reaches(ina, own) || reaches(ivo, since) {
+		t.Fatalf("what the Class was assigned: %v; the colleague's own %v; an Instructor of another Class %v", reaches(ina, since), reaches(ina, own), reaches(ivo, since))
+	}
+	// A learner's Ranges are looked after whatever they are for, by each Instructor of their Class.
+	tom := a.addPerson("tom@example.com", false, false)
+	a.must(204, a.joinClass(ivo, id("tom"), other))
+	theirs := a.launch(tom, kali)["id"].(float64)
+	a.waitState(tom, theirs, "deploying")
+	if reaches(ina, theirs) || !reaches(ivo, theirs) {
+		t.Fatalf("a learner's: by another Class's Instructor %v, by their own %v", reaches(ina, theirs), reaches(ivo, theirs))
+	}
+	a.must(204, a.teach(ivo, other, id("ina"), true))
+	if !reaches(ina, theirs) || reaches(ina, own) {
+		t.Fatalf("once she teaches it too: the learner's %v, her colleague's own %v", reaches(ina, theirs), reaches(ina, own))
 	}
 }
 

@@ -16,11 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
-
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
 )
 
 // Files holds the content of each file by its slash path. Every path is a fs.ValidPath. Two paths may share one slice,
@@ -169,7 +164,7 @@ func (t *tree) entry(name, kind string, size int64, open func() (io.ReadCloser, 
 			return nil
 		}
 	}
-	if err := checkPath(name); err != nil {
+	if err := CheckPath(name); err != nil {
 		return err
 	}
 	if slices.ContainsFunc(strings.Split(name, "/"), isGit) {
@@ -182,7 +177,7 @@ func (t *tree) entry(name, kind string, size int64, open func() (io.ReadCloser, 
 	if kind != "file" && kind != "folder" {
 		return fmt.Errorf("%q is a %s; only plain files and folders are accepted", name, kind)
 	}
-	if err := t.claim(name, kind == "folder"); err != nil || kind == "folder" {
+	if err := t.names.Claim(name, kind == "folder"); err != nil || kind == "folder" {
 		return err
 	}
 	r, err := open()
@@ -223,7 +218,7 @@ func dropTop(files Files) (Files, string) {
 // tree collects files, from an archive or from Git, under one set of rules.
 type tree struct {
 	files Files
-	seen  map[string]node // files and folders by folded path
+	names Names
 	total int64
 	left  []leftOut
 }
@@ -231,12 +226,7 @@ type tree struct {
 // leftOut is a path with nothing in it that Guildhall could read, and why.
 type leftOut struct{ path, why string }
 
-type node struct {
-	name string
-	dir  bool
-}
-
-func newTree() *tree { return &tree{files: Files{}, seen: map[string]node{}} }
+func newTree() *tree { return &tree{files: Files{}, names: Names{Max: limits.nodes}} }
 
 // gitLinks are the modes of a Git folder's entries that hold no file.
 var gitLinks = map[string]string{"120000": "a symbolic link", "160000": "a submodule, which Guildhall does not fetch"}
@@ -259,65 +249,12 @@ func (t *tree) leftOut(top string) ([]string, error) {
 		if top != "" {
 			name = strings.TrimPrefix(name, top+"/")
 		}
-		if dir, _, _ := strings.Cut(name, "/"); slices.Contains(contentRoots, fold(dir)) {
+		if dir, _, _ := strings.Cut(name, "/"); slices.Contains(contentRoots, Fold(dir)) {
 			return nil, fmt.Errorf("%q is %s; only plain files and folders are accepted there", l.path, l.why)
 		}
 		out = append(out, name)
 	}
 	return out, nil
-}
-
-// checkPath refuses a path that could leave its folder or mean something else on another system.
-func checkPath(name string) error {
-	switch {
-	case !utf8.ValidString(name):
-		return fmt.Errorf("the name %q is not UTF-8", name)
-	case strings.ContainsFunc(name, unicode.IsControl):
-		return fmt.Errorf("the name %q has a control character", name)
-	case strings.ContainsAny(name, "\\:"):
-		return fmt.Errorf("the name %q has a backslash or a colon", name)
-	case len(name) > maxPath || strings.Count(name, "/") >= maxDepth:
-		return fmt.Errorf("the path %.100q is too long or too deep", name)
-	case !fs.ValidPath(name) || name == ".":
-		return fmt.Errorf("%q is not a plain relative path (no leading /, no empty, . or .. parts)", name)
-	}
-	return nil
-}
-
-func isGit(part string) bool { return strings.EqualFold(part, ".git") }
-
-// fold is a name as a file system that ignores case and Unicode form may store it. Folding can undo the first
-// normalization, so there is a second.
-func fold(name string) string { return norm.NFC.String(cases.Fold().String(norm.NFC.String(name))) }
-
-// claim records a checked path and the folders above it, and refuses one that another path already means.
-func (t *tree) claim(name string, dir bool) error {
-	parts := strings.Split(name, "/")
-	folded := make([]string, len(parts))
-	for i, p := range parts {
-		folded[i] = fold(p)
-	}
-	key := strings.Join(folded, "/")
-	k, n := 0, 0 // the ends of this part in key and in name
-	for i := range parts {
-		k, n = k+len(folded[i]), n+len(parts[i])
-		isDir := dir || i < len(parts)-1
-		old, ok := t.seen[key[:k]]
-		switch {
-		case !ok && len(t.seen) >= limits.nodes:
-			return fmt.Errorf("there are more than %d files and folders", limits.nodes)
-		case !ok:
-			t.seen[key[:k]] = node{name[:n], isDir}
-		case old.dir != isDir:
-			return fmt.Errorf("%q is both a file and a folder", name[:n])
-		case old.name != name[:n]:
-			return fmt.Errorf("%q and %q are one name on many systems (they differ only in case or Unicode form)", old.name, name[:n])
-		case !isDir:
-			return fmt.Errorf("%q is there twice", name)
-		}
-		k, n = k+1, n+1
-	}
-	return nil
 }
 
 // put keeps a claimed file, within the limits.

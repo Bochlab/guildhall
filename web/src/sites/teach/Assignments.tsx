@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, Pencil, Plus, X } from "lucide-react"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useLocation, useSearchParams, useParams, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Person } from "@/api/types"
+import type { AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Created, Person } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { courseHref, examState } from "@/lib/course"
 import { day, isoDay, kindOf, windowText } from "@/lib/format"
@@ -110,6 +110,7 @@ export function AssignmentPage() {
   const one = useLive<Assignment>(["assignments", id], `/api/assignments/${encodeURIComponent(id)}`)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [again, setAgain] = useState(false)
   const a = one.data
   useTrail(a?.title)
   const missing = one.error instanceof ApiError && one.error.status === 404
@@ -126,9 +127,10 @@ export function AssignmentPage() {
   const Page = a.kind === "campaign" ? CampaignDetail : AssignmentDetail
   return (
     <>
-      <Page a={a} locked={one.isError} onEdit={() => setEditing(true)} onRemove={() => setRemoving(true)}
+      <Page a={a} locked={one.isError} onEdit={() => setEditing(true)} onAgain={() => setAgain(true)} onRemove={() => setRemoving(true)}
         stale={one.isError && <ReadError what={a.kind === "campaign" ? "This Campaign" : "This Assignment"} error={one.error} onRetry={() => one.refetch()} retrying={one.isFetching} stale className="mb-4" />} />
-      {editing && <AssignmentWindow a={a} onClose={() => setEditing(false)} />}
+      {editing && (a.kind === "campaign" ? <CampaignWindow a={a} onClose={() => setEditing(false)} /> : <AssignmentWindow a={a} onClose={() => setEditing(false)} />)}
+      {again && <CampaignWindow from={a} onClose={(made) => { setAgain(false); if (made) navigate(`/teach/assignments/${made}`) }} />}
       {removing && <RemoveWindow a={a} locked={one.isError} onDone={() => navigate("/teach/assignments")} onCancel={() => setRemoving(false)} />}
     </>
   )
@@ -434,9 +436,8 @@ function RemoveWindow({ a, locked, onDone, onCancel }: { a: Assignment; locked: 
   )
 }
 
-/** A Campaign drilled down: its goal, its Courses in order, and who its Class reaches now. Its Courses,
- * order and Class are fixed, so it has Remove and no Change. */
-function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked: boolean; stale: ReactNode; onRemove: () => void }) {
+/** A Campaign drilled down: its goal, its Courses in order, and who its Class reaches now. */
+function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: Assignment; locked: boolean; stale: ReactNode; onEdit: () => void; onAgain: () => void; onRemove: () => void }) {
   const steps = a.steps ?? []
   const [search, setSearch] = useState("")
   // Each member as their Home shows them: how many Courses count, the one they are at, and what comes next.
@@ -446,7 +447,12 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
   const count = (label: string) => rows.filter((r) => r.next?.label === label).length
   return (
     <>
-      <PageHeader title={<span className="[overflow-wrap:anywhere]">{a.title}</span>} line={`Campaign for ${a.to}, ${locked ? "" : `${peopleWord(a.people.length)} now, `}by ${a.createdBy} on ${day(a.createdAt)}.${windowText(a) ? ` Window: ${windowText(a)}.` : ""}`} />
+      <PageHeader title={<span className="[overflow-wrap:anywhere]">{a.title}</span>} line={`Campaign for ${a.to}, ${locked ? "" : `${peopleWord(a.people.length)} now, `}by ${a.createdBy} on ${day(a.createdAt)}.${windowText(a) ? ` Window: ${windowText(a)}.` : ""}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="plain" onClick={onAgain}><Copy aria-hidden /> Use again</Button>
+          <Button variant="normal" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
+        </div>
+      </PageHeader>
       {stale}
       {/* A Course with no Approved ordinary version stays required: staff see it before anyone asks. */}
       {(a.gaps?.length ?? 0) > 0 && (
@@ -476,7 +482,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
               : a.gaps?.length || !a.classes.length ? "Window open." : "Window open: its first Course can be launched through it today."}
             {!!a.gaps?.length && " Members cannot launch an unavailable Course or any Course after it through this Campaign. It opens again once a new release of it is published in the Forge."}
           </p>
-          <p className="mt-1 text-small text-muted">Members stay on the release they started. A Course's own page gives them its newest one. The Courses, their order and the Class are fixed: to change them, remove it and make a new Campaign: nobody loses what they did.</p>
+          <p className="mt-1 text-small text-muted">Members stay on the release they started. A Course's own page gives them its newest one. The order and the Class stay. {a.completed ? "Someone has completed it, so no Course can be added." : "A Course can be added at the end until someone completes it."}</p>
         </section>
       </div>
       {a.people.length > 0 && (
@@ -490,7 +496,7 @@ function CampaignDetail({ a, locked, stale, onRemove }: { a: Assignment; locked:
       )}
       {a.people.length === 0 ? (
         <EmptyState small title={locked ? "Retry to check current membership." : a.classes.length ? `Nobody is in ${a.to} yet.` : "The Class was deleted."}>
-          {!locked && (a.classes.length ? "Whoever joins it gets the Campaign at once." : "To assign these Courses to another Class, remove this Campaign and make a new one.")}
+          {!locked && (a.classes.length ? "Whoever joins it gets the Campaign at once." : "Use again gives its Courses to another Class.")}
         </EmptyState>
       ) : shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
         <Table label={`People on ${a.title}`} head={["Person", "Courses done", "Next", ...(ranged ? ["Range"] : []), "Due"]}>
@@ -534,43 +540,50 @@ const Remove = ({ what, locked, onRemove }: { what: string; locked: boolean; onR
   <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" disabled={locked} onClick={onRemove}>Remove {what}</Button>
 )
 
-/** New Campaign: a title, a goal, at least two Approved ordinary Courses in order, one Class, and its days. */
-function CampaignWindow({ onClose }: { onClose: () => void }) {
+/** New Campaign: a title, a goal, at least two Approved ordinary Courses in order, one Class, and its days. With from, one
+ * that starts as a copy of another. With a, a change to that one: its Class and the Courses it has stay as they are. */
+function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignment; onClose: (made?: number) => void }) {
   const qc = useQueryClient()
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
-  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
-  const [chosen, setChosen] = useState<string[]>([])
+  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes"), enabled: !a })
+  const start = a ?? from
+  const [picked, setChosen] = useState<string[]>(start?.steps?.flatMap((s) => s.slug ?? []) ?? [])
   const [adding, setAdding] = useState("")
   const save = useMutation({
-    mutationFn: (req: AssignmentRequest) => api("/api/assignments", req),
-    onSuccess: () => { qc.invalidateQueries(); onClose() },
+    mutationFn: (req: AssignmentRequest) => api<Created | undefined>(a ? `/api/assignments/${a.id}` : "/api/assignments", req),
+    onSuccess: (made) => { qc.invalidateQueries(); onClose(made?.id) },
   })
   // Ordinary Courses only: a Campaign never holds an Exam or a CTF.
   const ordinary = new Map((courses.data ?? []).filter((c) => c.status === "approved" && c.style === "course").map((c) => [c.slug, c]))
-  const titleOf = (slug: string) => ordinary.get(slug)?.title ?? slug
+  const titleOf = (slug: string) => ordinary.get(slug)?.title ?? start?.steps?.find((s) => s.slug === slug)?.title ?? slug
+  const fixed = a?.steps?.length ?? 0
+  // A copy starts without the Courses that have no live release any more.
+  const gone = from && courses.data ? (from.steps ?? []).flatMap((s) => s.slug ?? []).filter((slug) => !ordinary.has(slug)) : []
+  const chosen = picked.filter((slug) => !gone.includes(slug))
   const move = (i: number, by: number) => {
     const next = [...chosen]
     const to = i + by
     ;[next[i], next[to]] = [next[to], next[i]]
     setChosen(next)
     // At either end the pressed arrow becomes disabled. Keep focus on the Course that moved.
-    const direction = to === 0 || (by > 0 && to < next.length - 1) ? "down" : "up"
+    const direction = to === fixed || (by > 0 && to < next.length - 1) ? "down" : "up"
     requestAnimationFrame(() => document.getElementById(`cmp-${direction}-${to}`)?.focus())
   }
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    save.mutate({ kind: "campaign", slug: "", title: String(f.get("title")), goal: String(f.get("goal")), courses: chosen, personIds: [], classIds: [Number(f.get("class"))],
+    save.mutate({ kind: "campaign", slug: "", title: String(f.get("title")), goal: String(f.get("goal")), courses: chosen, personIds: [], classIds: a ? a.classes.map((c) => c.id) : [Number(f.get("class"))],
       opensOn: String(f.get("opens")), closesOn: String(f.get("closes")), dueOn: String(f.get("due")) })
   }
   return (
-    <Window title="New Campaign" onClose={onClose} back="new-campaign"
-      line="Members of one Class take these Courses in order. Each later Course stays locked until they finish the preceding Courses. The order and Class are fixed once saved.">
+    <Window title={a ? `Change ${a.title}` : from ? `Use ${from.title} again` : "New Campaign"} onClose={() => onClose()} back={start ? undefined : "new-campaign"}
+      line={a ? "Members see the change at once. What they opened, passed and completed stays."
+        : "Members of one Class take these Courses in order. Each later Course stays locked until they finish the preceding Courses. Once saved, the order and the Class stay; a Course can only be added at the end."}>
       <form className="mt-3" onSubmit={submit}>
             <label htmlFor="cmp-title" className="mb-1 block text-small font-semibold">Title</label>
-            <Input id="cmp-title" name="title" required maxLength={200} className="mb-3" />
+            <Input id="cmp-title" name="title" required maxLength={200} defaultValue={start?.title} className="mb-3" />
             <label htmlFor="cmp-goal-text" className="mb-1 block text-small font-semibold">Goal</label>
-            <textarea id="cmp-goal-text" name="goal" required maxLength={2000} rows={3} aria-describedby="cmp-goal-help" className="input mb-1 py-1.5" />
+            <textarea id="cmp-goal-text" name="goal" required maxLength={2000} rows={3} defaultValue={start?.goal} aria-describedby="cmp-goal-help" className="input mb-1 py-1.5" />
             <p id="cmp-goal-help" className="mb-3 text-small text-muted">Every member reads the goal. Leave out Private titles that only some members may see.</p>
             <fieldset className="mb-3">
               <legend className="mb-1 text-small font-semibold">Courses, in order <span className="font-normal text-muted">({chosen.length} chosen, at least 2)</span></legend>
@@ -581,41 +594,52 @@ function CampaignWindow({ onClose }: { onClose: () => void }) {
                     <li key={slug} className="flex items-center gap-1.5 rounded px-1.5 py-1">
                       <span className="w-5 text-small text-muted">{i + 1}.</span>
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{titleOf(slug)}</b><span className="block text-small text-muted">{slug}</span></span>
-                      <Button type="button" size="icon-sm" variant="plain" id={`cmp-up-${i}`} aria-label={`Move ${titleOf(slug)} (${slug}) up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp aria-hidden /></Button>
-                      <Button type="button" size="icon-sm" variant="plain" id={`cmp-down-${i}`} aria-label={`Move ${titleOf(slug)} (${slug}) down`} disabled={i === chosen.length - 1} onClick={() => move(i, 1)}><ArrowDown aria-hidden /></Button>
-                      <Button type="button" size="icon-sm" variant="plain" aria-label={`Take ${titleOf(slug)} (${slug}) out`} onClick={() => { setChosen((c) => c.filter((x) => x !== slug)); document.getElementById("cmp-add")?.focus() }}><X aria-hidden /></Button>
+                      {i >= fixed && (
+                        <>
+                          <Button type="button" size="icon-sm" variant="plain" id={`cmp-up-${i}`} aria-label={`Move ${titleOf(slug)} (${slug}) up`} disabled={i === fixed} onClick={() => move(i, -1)}><ArrowUp aria-hidden /></Button>
+                          <Button type="button" size="icon-sm" variant="plain" id={`cmp-down-${i}`} aria-label={`Move ${titleOf(slug)} (${slug}) down`} disabled={i === chosen.length - 1} onClick={() => move(i, 1)}><ArrowDown aria-hidden /></Button>
+                          <Button type="button" size="icon-sm" variant="plain" aria-label={`Take ${titleOf(slug)} (${slug}) out`} onClick={() => { setChosen(chosen.filter((x) => x !== slug)); document.getElementById("cmp-add")?.focus() }}><X aria-hidden /></Button>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ol>
               )}
-              <div className="flex gap-2">
-                <select id="cmp-add" aria-label="Course to add" value={adding} onChange={(e) => setAdding(e.target.value)} className="input mb-0 min-w-0 flex-1">
-                  <option value="">{courses.isPending ? "Loading Courses..." : "Choose a Course to add"}</option>
-                  {[...ordinary.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}){c.public ? "" : " (Private)"}</option>)}
-                </select>
-                <Button type="button" variant="normal" disabled={!adding} onClick={() => { setChosen((c) => [...c, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
-              </div>
+              {gone.length > 0 && <p className="mb-1.5 text-small text-gold">Left out, as no release of it is live now: {gone.map(titleOf).join(", ")}.</p>}
+              {a?.completed ? <p className="text-small text-muted">Someone has completed this Campaign, so no Course can be added. Use again makes a new one from it.</p> : (
+                <div className="flex gap-2">
+                  <select id="cmp-add" aria-label="Course to add" value={adding} onChange={(e) => setAdding(e.target.value)} className="input mb-0 min-w-0 flex-1">
+                    <option value="">{courses.isPending ? "Loading Courses..." : "Choose a Course to add"}</option>
+                    {[...ordinary.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}){c.public ? "" : " (Private)"}</option>)}
+                  </select>
+                  <Button type="button" variant="normal" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
+                </div>
+              )}
               {courses.isError && <ReadError what="The Courses to choose from" error={courses.error} stale={!!courses.data} retrying={courses.isFetching} onRetry={() => courses.refetch()} className="mt-1.5" />}
             </fieldset>
-            <label htmlFor="cmp-class" className="mb-1 block text-small font-semibold">Class</label>
-            <select id="cmp-class" name="class" required defaultValue="" className="input mb-3">
-              <option value="">{classes.isPending ? "Loading Classes..." : classes.isError && !classes.data ? "Classes unavailable" : classes.data?.length ? "Choose one Class" : "No Classes yet: an Admin makes one under Classes"}</option>
-              {(classes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({peopleWord(c.members.length)})</option>)}
-            </select>
-            {classes.isError && <ReadError what="The Classes" error={classes.error} stale={!!classes.data} retrying={classes.isFetching} onRetry={() => classes.refetch()} className="-mt-1.5 mb-3" />}
+            {a ? <p className="mb-3 text-small"><b className="font-semibold">Class</b> {a.classes[0]?.name ?? "Deleted"}</p> : (
+              <>
+                <label htmlFor="cmp-class" className="mb-1 block text-small font-semibold">Class</label>
+                <select id="cmp-class" name="class" required defaultValue="" className="input mb-3">
+                  <option value="">{classes.isPending ? "Loading Classes..." : classes.isError && !classes.data ? "Classes unavailable" : classes.data?.length ? "Choose one Class" : "No Classes yet: an Admin makes one under Classes"}</option>
+                  {(classes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({peopleWord(c.members.length)})</option>)}
+                </select>
+                {classes.isError && <ReadError what="The Classes" error={classes.error} stale={!!classes.data} retrying={classes.isFetching} onRetry={() => classes.refetch()} className="-mt-1.5 mb-3" />}
+              </>
+            )}
             <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {([["opens", "Opens"], ["closes", "Closes"], ["due", "Due"]] as const).map(([name, label]) => (
+              {([["opens", "Opens", a?.opensOn], ["closes", "Closes", a?.closesOn], ["due", "Due", a?.dueOn]] as const).map(([name, label, value]) => (
                 <div key={name}>
                   <label htmlFor={`cmp-${name}`} className="mb-1 block text-small font-semibold">{label} <span className="font-normal text-muted">(optional)</span></label>
-                  <Input id={`cmp-${name}`} name={name} type="date" />
+                  <Input id={`cmp-${name}`} name={name} type="date" defaultValue={value ?? ""} />
                 </div>
               ))}
             </div>
             <p className="mb-1 text-small text-muted">Outside its days a launch through the Campaign is refused; other Assignments of its Courses hold on their own. A due date never blocks.</p>
             {save.isError && <Note tone="bad" role="alert" className="mt-2">{save.error.message}</Note>}
             <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="plain" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={save.isPending || courses.isError || classes.isError || chosen.length < 2}>Assign Campaign</Button>
+              <Button type="button" variant="plain" onClick={() => onClose()}>Cancel</Button>
+              <Button type="submit" disabled={save.isPending || (!a && (courses.isError || classes.isError || chosen.length < 2))}>{a ? "Save" : "Assign Campaign"}</Button>
             </div>
       </form>
     </Window>

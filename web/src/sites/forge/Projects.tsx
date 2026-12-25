@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Download, GitBranch, Link2, Plus, Search, Unlink, Upload } from "lucide-react"
+import { Download, GitBranch, Link2, Plus, Unlink, Upload } from "lucide-react"
 import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
@@ -11,6 +11,7 @@ import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { FormField } from "@/shared/Form"
 import { ShowMore } from "@/shared/Listing"
+import { SearchBox } from "@/shared/SearchBox"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { useForgeAct } from "./act"
 import { Brought, ProjectRows } from "./Rows"
@@ -82,10 +83,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
             <span className="text-small text-muted">Showing {Math.min(max, found.length)} of {all.length}</span>
             <span className="flex-1" />
             <Button asChild variant="plain" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>
-            <div className="relative max-sm:w-full">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <Input type="search" aria-label="Filter projects" placeholder="Filter projects" className="w-52 pl-8 max-sm:w-full" value={search} onChange={(e) => { setSearch(e.target.value); setMax(PAGE) }} />
-            </div>
+            <SearchBox label="Filter projects" className="w-52 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
           </div>
           {found.length === 0 && <EmptyState small title="No projects match this filter" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
           <ProjectRows label={title} of={found.slice(0, max)} repo={(p) => repo.get(p.sourceId)?.url} />
