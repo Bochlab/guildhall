@@ -85,7 +85,7 @@ A Range design folder holds:
 - ` + "`blueprint.yml`" + `: ` + "`id`" + ` (the folder name), ` + "`name`" + `, ` + "`version`" + `, ` + "`config`" + ` (the range config's file name), ` + "`description`" + `, and ` + "`tags`" + `. Write a description: it tells people what the Range is for. Raise ` + "`version`" + ` with each change.
 - The range config, usually ` + "`range-config.yml`" + `: a Ludus range config. Give every VM ` + "`vm_name`" + `, ` + "`hostname`" + `, ` + "`template`" + `, ` + "`vlan`" + ` (2 to 255), ` + "`ip_last_octet`" + ` (1 to 253), ` + "`ram_gb`" + ` (whole) and ` + "`cpus`" + `. Windows keeps 15 characters of a hostname, and ` + "`{{ range_id }}`" + ` takes 6 of them. Use only templates on this server (below) or in ` + "`templates/`" + `.
 - ` + "`banner.png`" + `, optional: the 384x128 pixel-art picture on its card. Make it with the guildhall-art skill (in the starter repository, ` + "`.agents/skills/`" + `); without one, Guildhall picks built-in art from the tags.
-- ` + "`requirements.yml`" + `, when it needs galaxy roles or collections: each with a pinned ` + "`version`" + `.
+- ` + "`requirements.yml`" + `, when it needs galaxy roles or collections: each with a pinned ` + "`version`" + `. A VM names a role of a collection in full, as ` + "`namespace.collection.role`" + `.
 - ` + "`guildhall.yml`" + `: the Workstation, the VM people work from in the browser:
 
   ` + "```yaml" + `

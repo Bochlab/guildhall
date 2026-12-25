@@ -229,6 +229,9 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 	d = copyKali("unpinned")
 	edit(filepath.Join(d, "range-config.yml"), "- guildhall_xrdp", "- guildhall_xrdp\n      - geerlingguy.docker")
 	write(filepath.Join(d, "requirements.yml"), "roles:\n  - name: geerlingguy.docker\n")
+	d = copyKali("other-collection")
+	edit(filepath.Join(d, "range-config.yml"), "- guildhall_xrdp", "- guildhall_xrdp\n      - acme.windows.users")
+	write(filepath.Join(d, "requirements.yml"), "collections:\n  - name: acme.linux\n    version: 1.0.0\n")
 	d = copyKali("escapes")
 	edit(filepath.Join(d, "blueprint.yml"), "config: range-config.yml", "config: ../../../../"+outside)
 	d = copyKali("wrong-id")
@@ -254,6 +257,7 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 		"grader-role":       "uses the role guildhall_grader, which is Guildhall's own",
 		"unknown-template":  "made-up-template. The server has: debian-13-x64-server-template, kali-x64-desktop-template, win11-22h2-x64-enterprise-template, win2022-server-x64-template.",
 		"unpinned":          `the role "geerlingguy.docker" needs a pinned version`,
+		"other-collection":  `uses the role "acme.windows.users", which is neither in ansible/roles nor in requirements.yml`,
 		"escapes":           "is outside the Range design's folder",
 		"wrong-id":          `the id "other" must be the folder's name`,
 		"too-big":           "over 32 MB",
@@ -280,6 +284,28 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 	}
 	if l := a.auditOf("forge.release"); len(l) != 0 {
 		t.Fatalf("a refused release wrote an audit line: %v", l)
+	}
+}
+
+// A role of a collection comes with it, so a Range design that pins the collection may name it on a VM and needs no more.
+func TestARangeDesignUsesARoleOfItsCollection(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	cookie := a.adminCookie()
+	a.editContent(map[string]func(string) string{
+		"blueprints/kali-desktop/range-config.yml": func(s string) string {
+			return strings.Replace(s, "- guildhall_xrdp", "- guildhall_xrdp\n      - acme.windows.users\n      - name: acme.windows.shares", 1)
+		},
+	})
+	os.WriteFile(filepath.Join(a.content, "blueprints/kali-desktop/requirements.yml"), []byte("collections:\n  - name: acme.windows\n    version: 1.0.0\n"), 0o644)
+	got := []string{}
+	for _, d := range a.submitted(cookie)["kali-desktop"]["dependencies"].([]any) {
+		d := d.(map[string]any)
+		got = append(got, fmt.Sprint(d["kind"], " ", d["name"]))
+	}
+	slices.Sort(got)
+	if want := []string{"collection acme.windows", "role guildhall_xrdp", "template debian-13-x64-server-template", "template kali-x64-desktop-template"}; !slices.Equal(got, want) {
+		t.Fatalf("it needs %q, want %q", got, want)
 	}
 }
 

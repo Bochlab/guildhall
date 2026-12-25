@@ -372,10 +372,17 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 		}
 		galaxy[role.Name] = role.Version
 	}
+	collections := map[string]bool{}
 	for _, c := range r.Collections {
 		if c.Version == "" {
 			return b, inFile("requirements.yml", "collections", fmt.Errorf("requirements.yml: the collection %q needs a pinned version", c.Name))
 		}
+		collections[c.Name] = true
+	}
+	// inCollection reports whether name is a role of a pinned collection, as namespace.collection.role.
+	inCollection := func(name string) bool {
+		p := strings.Split(name, ".")
+		return len(p) == 3 && p[2] != "" && collections[p[0]+"."+p[1]]
 	}
 	useRoles := func(vm string, roles []any) error {
 		for _, ref := range roles {
@@ -390,6 +397,7 @@ func seedBlueprint(fsys fs.FS, dir string, localRoles map[string]string, add fun
 				return fmt.Errorf("VM %s uses the role %q, which Ludus installs as %q (from galaxy_info in its meta/main.yml): use that name", vm, name, localRoles[name])
 			case ok:
 				need(add(dep{Kind: "role", Name: name, Version: v, Origin: "galaxy"}))
+			case inCollection(name): // it comes with the collection, which the Range design needs anyway
 			default:
 				return fmt.Errorf("VM %s uses the role %q, which is neither in ansible/roles nor in requirements.yml", vm, name)
 			}
