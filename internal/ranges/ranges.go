@@ -2352,8 +2352,16 @@ func (r *Ranges) deleteLudusUser(ctx context.Context, job jobs.Job) (err error) 
 			if err := q.ClearLudusUser(ctx, p.ID, db.At(r.cfg.Now())); err != nil {
 				return err
 			}
-			if err := ready(q); err != nil || idle || again {
+			if err := ready(q); err != nil {
 				return err
+			}
+			if p.Erasing && userID.Valid { // again: the end of their key may have come into the audit since ErasePerson
+				if err := q.EraseLudusUserFromAudit(ctx, db.EraseLudusUserFromAuditParams{LudusUser: userID.String, Gone: "ludus_user:" + db.Erased}); err != nil {
+					return err
+				}
+			}
+			if idle || again {
+				return nil
 			}
 			removed = true
 			return remove(ctx, q, p)
