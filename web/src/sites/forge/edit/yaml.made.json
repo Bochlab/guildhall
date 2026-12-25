@@ -732,34 +732,15 @@
   }
  },
  {
-  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: \"{{ range_id }}-x\"\n      title: >-\n        folded\n        text\n      other: [1, 2]\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \"say \\\"hi\\\"\"\n      - key: b\n        text: b\n  - key: new\n    prompt: \"\\n\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\n# tail\nstyle:  course   # keep\nnew: \"!t\"\n",
+  "yaml": "# A CTF for beginners on one Kali desktop. Guildhall leaves three files in a messy folder: find them, then put copies in order.\ntitle: \"{{ range_id }}-x\"\ndescription: A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.\nobjectives:\n  - \"Find files by name in a folder you do not know, also hidden ones\"\n  - \"Open files whose names hold spaces or begin with a dash\"\n  - \"Copy and rename files into folders of your own\"\n  - \"Keep a folder private and pack it into one archive\"\n  - key: new\n    prompt: \"1_000\"\n    choices:\n      - key: a\n        text: \"say \\\"hi\\\"\"\n      - key: b\n        text: b\n  - key: new\n    prompt: \"\\n\"\n    choices:\n      - key: a\n        text: \"*x\"\n      - key: b\n        text: b\nstyle: ctf\nunits:\n  - key: sort-the-inbox\n    title: Sort the inbox\n    blueprint: kali-desktop\n    instructions: sort-the-inbox.md\n    summary: \"Find three lost files, copy them into folders that make sense, and pack the result.\"\n    minutes: \"%d\"\n    # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.\n    pass_mark: 0.7\n    checks:\n      - key: find-ledger\n        kind: seeded_flag\n        description: The secret in ledger.txt, somewhere below /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/incoming/2024/spring/ledger.txt\n        hint: find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.\n      - key: find-handover\n        kind: seeded_flag\n        description: The secret in the hidden file at the top of /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/.handover\n        hint: A name that begins with a dot is hidden. ls -a lists those too.\n        new: \"!t\"\n      - key: find-list\n        kind: seeded_flag\n        description: The secret in the file whose name begins with a dash.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        hint: Quote a name with spaces, and give its whole path, so that the dash is not read as an option.\n      - key: sort-ledger\n        kind: state\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt\n        hint: mkdir -p makes a folder and those above it. cp copies a file into it.\n      - key: sort-people\n        kind: state\n        description: Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt\n        hint: cp takes the new name as its last word, as in cp old-name folder/new-name.\n      - key: keep-private\n        kind: state\n        description: Only you can open /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .\n        hint: chmod 700 gives a folder's owner every right and everybody else none.\n      - key: pack\n        kind: state\n        description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: >-\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover &&\n          sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"\n        hint: Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.\n    new: \"a # b\"\n",
   "says": {
-   "units": [
-    {
-     "key": "a"
-    },
-    {
-     "key": "b",
-     "title": "B",
-     "choices": [
-      {
-       "key": "x",
-       "text": "X"
-      },
-      {
-       "key": "y",
-       "text": "Y, or"
-      }
-     ]
-    },
-    {
-     "key": "{{ range_id }}-x",
-     "title": "folded text",
-     "other": [
-      1,
-      2
-     ]
-    },
+   "title": "{{ range_id }}-x",
+   "description": "A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.",
+   "objectives": [
+    "Find files by name in a folder you do not know, also hidden ones",
+    "Open files whose names hold spaces or begin with a dash",
+    "Copy and rename files into folders of your own",
+    "Keep a folder private and pack it into one archive",
     {
      "key": "new",
      "prompt": "1_000",
@@ -789,17 +770,180 @@
      ]
     }
    ],
-   "style": "course",
-   "new": "!t"
+   "style": "ctf",
+   "units": [
+    {
+     "key": "sort-the-inbox",
+     "title": "Sort the inbox",
+     "blueprint": "kali-desktop",
+     "instructions": "sort-the-inbox.md",
+     "summary": "Find three lost files, copy them into folders that make sense, and pack the result.",
+     "minutes": "%d",
+     "pass_mark": 0.7,
+     "checks": [
+      {
+       "key": "find-ledger",
+       "kind": "seeded_flag",
+       "description": "The secret in ledger.txt, somewhere below /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/incoming/2024/spring/ledger.txt",
+       "hint": "find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds."
+      },
+      {
+       "key": "find-handover",
+       "kind": "seeded_flag",
+       "description": "The secret in the hidden file at the top of /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/.handover",
+       "hint": "A name that begins with a dot is hidden. ls -a lists those too.",
+       "new": "!t"
+      },
+      {
+       "key": "find-list",
+       "kind": "seeded_flag",
+       "description": "The secret in the file whose name begins with a dash.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "hint": "Quote a name with spaces, and give its whole path, so that the dash is not read as an option."
+      },
+      {
+       "key": "sort-ledger",
+       "kind": "state",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt",
+       "hint": "mkdir -p makes a folder and those above it. cp copies a file into it."
+      },
+      {
+       "key": "sort-people",
+       "kind": "state",
+       "description": "Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt",
+       "hint": "cp takes the new name as its last word, as in cp old-name folder/new-name."
+      },
+      {
+       "key": "keep-private",
+       "kind": "state",
+       "description": "Only you can open /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .",
+       "hint": "chmod 700 gives a folder's owner every right and everybody else none."
+      },
+      {
+       "key": "pack",
+       "kind": "state",
+       "description": "The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover && sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - \"/srv/inbox/to sort/-guest list.txt\"",
+       "hint": "Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it."
+      }
+     ],
+     "new": "a # b"
+    }
+   ]
   }
  },
  {
-  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n    title: \"A\"\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: c\n      title: \"# not a comment\"\n      other:\n        - 2\n        - \"0x1F\"\n# tail\nstyle:  \"end:\"   # keep\nnothing:\n",
+  "yaml": "# A CTF for beginners on one Kali desktop. Guildhall leaves three files in a messy folder: find them, then put copies in order.\ntitle: Sort the inbox\ndescription: A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.\nobjectives:\n  - \"Find files by name in a folder you do not know, also hidden ones\"\n  - \"Open files whose names hold spaces or begin with a dash\"\n  - \"Copy and rename files into folders of your own\"\n  - \"Keep a folder private and pack it into one archive\"\nstyle: ctf\nunits:\n  - key: sort-the-inbox\n    title: Sort the inbox\n    blueprint: kali-desktop\n    instructions: sort-the-inbox.md\n    summary: \"Find three lost files, copy them into folders that make sense, and pack the result.\"\n    minutes: 45\n    # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.\n    pass_mark: 0.7\n    checks:\n      - key: find-ledger\n        kind: seeded_flag\n        description: The secret in ledger.txt, somewhere below /srv/inbox.\n        points: 10\n        vm: \"end:\"\n        path: \"0x1F\"\n        hint: find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.\n      - key: \"# not a comment\"\n        kind: seeded_flag\n        description: The secret in the hidden file at the top of /srv/inbox.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/.handover\n        hint: A name that begins with a dot is hidden. ls -a lists those too.\n      - key: find-list\n        kind: seeded_flag\n        description: The secret in the file whose name begins with a dash.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        path: /srv/inbox/to sort/-guest list.txt\n        hint: Quote a name with spaces, and give its whole path, so that the dash is not read as an option.\n      - key: sort-ledger\n        kind: state\n        description: A copy of ledger.txt lies in /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt\n        hint: mkdir -p makes a folder and those above it. cp copies a file into it.\n      - key: sort-people\n        kind: state\n        description: Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt\n        hint: cp takes the new name as its last word, as in cp old-name folder/new-name.\n      - key: keep-private\n        kind: state\n        description: Only you can open /home/kali/sorted/finance.\n        points: 10\n        vm: \"{{ range_id }}-desktop\"\n        command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .\n        hint: chmod 700 gives a folder's owner every right and everybody else none.\n      - key: pack\n        kind: state\n        description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.\n        points: 20\n        vm: \"{{ range_id }}-desktop\"\n        hint: Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.\n",
+  "says": {
+   "title": "Sort the inbox",
+   "description": "A colleague left in a hurry and their inbox is a mess. Find the three files that matter and put them in order.",
+   "objectives": [
+    "Find files by name in a folder you do not know, also hidden ones",
+    "Open files whose names hold spaces or begin with a dash",
+    "Copy and rename files into folders of your own",
+    "Keep a folder private and pack it into one archive"
+   ],
+   "style": "ctf",
+   "units": [
+    {
+     "key": "sort-the-inbox",
+     "title": "Sort the inbox",
+     "blueprint": "kali-desktop",
+     "instructions": "sort-the-inbox.md",
+     "summary": "Find three lost files, copy them into folders that make sense, and pack the result.",
+     "minutes": 45,
+     "pass_mark": 0.7,
+     "checks": [
+      {
+       "key": "find-ledger",
+       "kind": "seeded_flag",
+       "description": "The secret in ledger.txt, somewhere below /srv/inbox.",
+       "points": 10,
+       "vm": "end:",
+       "path": "0x1F",
+       "hint": "find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds."
+      },
+      {
+       "key": "# not a comment",
+       "kind": "seeded_flag",
+       "description": "The secret in the hidden file at the top of /srv/inbox.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/.handover",
+       "hint": "A name that begins with a dot is hidden. ls -a lists those too."
+      },
+      {
+       "key": "find-list",
+       "kind": "seeded_flag",
+       "description": "The secret in the file whose name begins with a dash.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "path": "/srv/inbox/to sort/-guest list.txt",
+       "hint": "Quote a name with spaces, and give its whole path, so that the dash is not read as an option."
+      },
+      {
+       "key": "sort-ledger",
+       "kind": "state",
+       "description": "A copy of ledger.txt lies in /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt",
+       "hint": "mkdir -p makes a folder and those above it. cp copies a file into it."
+      },
+      {
+       "key": "sort-people",
+       "kind": "state",
+       "description": "Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s \"/srv/inbox/to sort/-guest list.txt\" /home/kali/sorted/people/guest-list.txt",
+       "hint": "cp takes the new name as its last word, as in cp old-name folder/new-name."
+      },
+      {
+       "key": "keep-private",
+       "kind": "state",
+       "description": "Only you can open /home/kali/sorted/finance.",
+       "points": 10,
+       "vm": "{{ range_id }}-desktop",
+       "command": "sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .",
+       "hint": "chmod 700 gives a folder's owner every right and everybody else none."
+      },
+      {
+       "key": "pack",
+       "kind": "state",
+       "description": "The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.",
+       "points": 20,
+       "vm": "{{ range_id }}-desktop",
+       "hint": "Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "# top\nunits:   # why\n  # about a\n  - title: \"x\\n\"\n\n  # about b\n  # two lines\n  - {key: b, title: B, choices: [{key: x, text: X}, {key: y, text: \"Y, or\"}]} # flow\n  -   key: \"{{ range_id }}-x\"\n      title: >-\n        folded\n        text\n      other:\n        - 1\n        - \"\\n\"\n  - key: new\n    prompt: \"1:30\"\n    choices:\n      - key: a\n        text: \"C:\\\\Users\\\\x\"\n      - key: b\n        text: b\n      - key: new\n        prompt: \"null\"\n        choices:\n          - key: a\n            text: 0.75\n          - key: b\n            text: b\n# tail\nstyle:  course   # keep\nnothing:\n",
   "says": {
    "units": [
     {
-     "key": "a",
-     "title": "A"
+     "title": "x\n"
     },
     {
      "key": "b",
@@ -816,28 +960,12 @@
      ]
     },
     {
-     "key": "c",
-     "title": "# not a comment",
+     "key": "{{ range_id }}-x",
+     "title": "folded text",
      "other": [
-      2,
-      "0x1F"
+      1,
+      "\n"
      ]
-    }
-   ],
-   "style": "end:",
-   "nothing": null
-  }
- },
- {
-  "yaml": "list:\n- x: \"x\\n\"\n  y: |\n    q\n\n- x: 2\n- key: new\n  prompt: \"1:30\"\n  choices:\n    - key: a\n      text: \"C:\\\\Users\\\\x\"\n    - key: new\n      prompt: \"null\"\n      choices:\n        - key: a\n          text: \"\\n\"\n        - key: b\n          text: \"{{ range_id }}-x\"\n    - key: b\n      text: b",
-  "says": {
-   "list": [
-    {
-     "x": "x\n",
-     "y": "q\n"
-    },
-    {
-     "x": 2
     },
     {
      "key": "new",
@@ -848,49 +976,116 @@
        "text": "C:\\Users\\x"
       },
       {
+       "key": "b",
+       "text": "b"
+      },
+      {
        "key": "new",
        "prompt": "null",
        "choices": [
         {
          "key": "a",
-         "text": "\n"
+         "text": 0.75
         },
         {
          "key": "b",
-         "text": "{{ range_id }}-x"
+         "text": "b"
         }
        ]
-      },
-      {
-       "key": "b",
-       "text": "b"
       }
      ]
     }
-   ]
+   ],
+   "style": "course",
+   "nothing": null
   }
  },
  {
-  "yaml": "a: \"\\n\"\nlist:\n- x: 1\n  y: |\n    q\n\n- key: new\n  prompt: |-\n    two\n    lines\n  choices:\n    - text: \"tab\\there\"\n  new: \"with: colon\"\n- x: 2",
+  "yaml": "# top\nunits:   # why\n  # about a\n  - key: a # first\n    title: \"A\"\n\n  # about b\n  # two lines\n  - key: b # flow\n    title: B\n    choices:\n      - {key: x, text: X}\n      - {key: y, text: \"two\\nlines\"}\n      - key: new\n        prompt: \"it's\"\n        choices:\n          - key: a\n            text: \"tab\\there\"\n          - key: b\n            text: b\n    new: \"with: colon\"\n  -   key: c\n      title: >-\n        folded\n        text\n      other:\n        - \"\\n\"\n# tail\nnothing:\n",
   "says": {
-   "a": "\n",
-   "list": [
+   "units": [
     {
-     "x": 1,
-     "y": "q\n"
+     "key": "a",
+     "title": "A"
     },
     {
-     "key": "new",
-     "prompt": "two\nlines",
+     "key": "b",
+     "title": "B",
      "choices": [
       {
-       "text": "tab\there"
+       "key": "x",
+       "text": "X"
+      },
+      {
+       "key": "y",
+       "text": "two\nlines"
+      },
+      {
+       "key": "new",
+       "prompt": "it's",
+       "choices": [
+        {
+         "key": "a",
+         "text": "tab\there"
+        },
+        {
+         "key": "b",
+         "text": "b"
+        }
+       ]
       }
      ],
      "new": "with: colon"
     },
     {
+     "key": "c",
+     "title": "folded text",
+     "other": [
+      "\n"
+     ]
+    }
+   ],
+   "nothing": null
+  }
+ },
+ {
+  "yaml": "list:\n- x: 2\n- key: new\n  prompt: \"[x]\"\n  choices:\n    - key: a\n    - key: b\n      text: b\n  new: \"@a\"\n- x: \"\"\n  y: |\n    q\n  new: \"null\"\n",
+  "says": {
+   "list": [
+    {
      "x": 2
+    },
+    {
+     "key": "new",
+     "prompt": "[x]",
+     "choices": [
+      {
+       "key": "a"
+      },
+      {
+       "key": "b",
+       "text": "b"
+      }
+     ],
+     "new": "@a"
+    },
+    {
+     "x": "",
+     "y": "q\n",
+     "new": "null"
+    }
+   ]
+  }
+ },
+ {
+  "yaml": "a: \"say \\\"hi\\\"\"\nlist:\n- x: 1\n  y: |\n    q\n  new: |-\n    two\n    lines\n",
+  "says": {
+   "a": "say \"hi\"",
+   "list": [
+    {
+     "x": 1,
+     "y": "q\n",
+     "new": "two\nlines"
     }
    ]
   }

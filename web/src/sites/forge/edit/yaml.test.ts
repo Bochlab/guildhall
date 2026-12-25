@@ -87,7 +87,7 @@ test("every file of starter/ comes back as it was, and a picture is never text",
 test("random changes to every YAML file of starter/ do what they say and no more", () => {
   const made: { yaml: string; says: unknown }[] = []
   const sources = [...files.filter((f) => /\.ya?ml$/.test(f)).map((f) => text(f)!), HAND, NO_END]
-  expect(sources.length).toBe(13)
+  expect(sources.length).toBe(14)
   let refused = 0
   sources.forEach((s, i) => {
     if (!values(s).data) return // a role's task file is a list, which no form shows
