@@ -28,6 +28,7 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+	_ "unsafe" // for go:linkname
 
 	"github.com/Bochlab/guildhall/internal/audit"
 	"github.com/Bochlab/guildhall/internal/catalog"
@@ -90,7 +91,19 @@ func takeSlot(t *testing.T) func() {
 	}
 }
 
+// The cost of a password hash. These tests sign in thousands of times, and at the real cost that was a third of their
+// work. Linked by name, so that nothing in Guildhall offers to lower it. internal/identity tests the real cost.
+var (
+	//go:linkname argonMemory github.com/Bochlab/guildhall/internal/identity.argonMemory
+	argonMemory uint32
+	//go:linkname argonTime github.com/Bochlab/guildhall/internal/identity.argonTime
+	argonTime uint32
+)
+
 func TestMain(m *testing.M) {
+	if os.Getenv("GUILDHALL_TEST_SLOW_WRITE") == "" { // which looks for a hash inside a write
+		argonMemory, argonTime = 64, 1
+	}
 	drop, err := makeTemplate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "make the template database:", err)
