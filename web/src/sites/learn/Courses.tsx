@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import type { LearnCourse, Me } from "@/api/types"
+import type { LearnCourse } from "@/api/types"
 import { Loading, PageHeader, ReadError } from "@/components/ui"
 import { LEARN_LINE } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
 import { CARDS } from "@/shared/Design"
+import { useMe } from "@/shared/me"
 
 /** The Courses and Exams a person may take, as cards. CTFs are in the Arena. */
 export function LearnCourses() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const list = useQuery({ queryKey: ["learn"], queryFn: () => api<LearnCourse[]>("/api/learn/courses?style=course&style=exam") })
   const all = list.data ?? []
   const staff = mayEnter(me, "teach")

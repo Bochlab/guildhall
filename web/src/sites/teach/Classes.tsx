@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import type { Me, Class, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress } from "@/api/types"
+import type { Class, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress } from "@/api/types"
 import { Fragment, useState } from "react"
 import { useNavigate, useParams, Link } from "react-router"
 import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
@@ -19,6 +19,7 @@ import { UnitsBar, StandingBadges } from "./Progress"
 import { useMoveTo } from "@/shared/ClassOf"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
+import { useMe } from "@/shared/me"
 
 const CLASSES = 25
 
@@ -49,7 +50,7 @@ export function Classes() {
 
 /** Everyone on this install, to read: an Admin changes people on the Admin site. */
 export function Everyone() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const l = usePage<Person>("people", "/api/people/page")
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [taking, setTaking] = useState<Person>()
@@ -197,7 +198,7 @@ export function ClassPage() {
   const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))
   const n = g?.members.length ?? 0
   const ranged = !!g?.members.some((m) => m.ranges.length)
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)

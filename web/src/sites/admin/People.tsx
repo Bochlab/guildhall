@@ -14,6 +14,7 @@ import { Listing, paged } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
 import { PeopleTable, StateOf } from "@/shared/PeopleTable"
+import { useMe } from "@/shared/me"
 
 const ROLES = ["Learner", "Author", "Instructor", "Instructor and Author", "Admin"]
 
@@ -39,7 +40,7 @@ function LMSBadge({ id }: { id: number }) {
 }
 
 export function People() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const l = usePage<Person>("people", "/api/people/page")
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [inviting, setInviting] = useState(false)

@@ -1,15 +1,16 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import type { Me, OutsideRange, Range, Status } from "@/api/types"
+import type { OutsideRange, Range, Status } from "@/api/types"
 import { Note, RankGem, ReadState } from "@/components/ui"
 import { Detail } from "./Range"
 import { useLive } from "./live"
 import { Countdown, QueuePlace, RangeFor, StateBadge, useRankOf } from "./RangeState"
+import { useMe } from "./me"
 
 /** Says on a page of Ranges that Ludus does not answer. What an Admin has to do about it, the frame tells them on every page. */
 export function LudusAway({ status }: { status?: Status }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   if (!status || status.ludusVersion || (status.ludusProblem && me?.isAdmin)) return null
   return (
     <Note tone="warn" role="status" className="mb-4">
@@ -23,7 +24,7 @@ export function LudusAway({ status }: { status?: Status }) {
 export function RangeList({ list, label, at, far, more, onPick, everyone, stale }: {
   list: Range[]; label: string; at: string | null; far?: Range; more?: ReactNode; onPick: (r: Range) => void; everyone?: boolean; stale?: ReactNode
 }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data
   const rankOf = useRankOf()
   const picked = list.find((r) => String(r.id) === at) ?? (list.length > 1 ? far : undefined) ?? list[0]
@@ -58,7 +59,7 @@ export function RangeList({ list, label, at, far, more, onPick, everyone, stale 
 /** The person's Ranges made outside Guildhall, or with all everyone's, such as with a staff member's own Ludus key, while an Admin tracks them. Guildhall reads them
  * from Ludus about once a minute and only shows them: it never changes or destroys one. */
 export function Outside({ all }: { all?: boolean }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const tracked = !!useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage.outsideTracked
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
   const list = ((tracked && outside.data) || []).filter((r) => all || r.owner === me?.email)

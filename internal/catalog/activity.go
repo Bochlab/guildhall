@@ -231,13 +231,19 @@ func rangeUnits(raw []byte) ([]api.CourseUnit, error) {
 	return slices.DeleteFunc(us, func(u api.CourseUnit) bool { return u.Kind != KindRange }), err
 }
 
-// QuizPassed reports whether a quiz with the pass mark passMark passes on correct of total weight: the share correct,
-// rounded to the two decimals a pass mark may have, is at least the pass mark.
-func QuizPassed(correct, total int, passMark float64) bool {
-	if total <= 0 {
+// Reaches reports whether got of total points reach a pass mark, for a quiz and a Range Unit alike: the share does, as it
+// is or rounded to the whole percent people see. So 2 of 3 reach 0.67, and 5 of 8 reach 0.63. A mark of 1 takes every
+// point. passAt in web/src/lib/course.ts is the same rule.
+func Reaches(got, total int, passMark float64) bool {
+	const slack = 1e-9 // 0.7 of 30 is 21, not 21.000000000000004
+	switch {
+	case got <= 0 || total <= 0:
 		return false
+	case passMark >= 1:
+		return got >= total
 	}
-	return math.Round(float64(correct)*100/float64(total)) >= math.Round(passMark*100)
+	share := float64(got) * 100 / float64(total) // in this order 23 of 40 is 57.5, not a little less
+	return max(share, math.Round(share)) >= passMark*100-slack
 }
 
 // hundredths reports whether f is a whole number of hundredths from 0.01 to 1, as a pass mark is published.

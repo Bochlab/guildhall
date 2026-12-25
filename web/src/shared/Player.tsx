@@ -1,15 +1,16 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, BookOpen, Check, Clock, Eye, FileText, FlaskConical, ListChecks, LogIn, RotateCcw, Save, Send, X } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AUMedia, AUQuestion, AUView, Me } from "@/api/types"
+import type { AUMedia, AUQuestion, AUView } from "@/api/types"
 import { Badge, Button, Note } from "@/components/ui"
 import { duration, plural } from "@/lib/course"
 import { draftKey, dropDraft, keepDraft, readDraft, sameAnswers } from "@/lib/draft"
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { ConfirmWindow } from "@/components/Window"
+import { useMe } from "./me"
 
 const PLAY_LINE = "One activity of a Course, played and recorded by Guildhall."
 
@@ -154,7 +155,7 @@ function Activity({ v, base, target, onView, onAgain, onState, onClose }: {
   onState: (waiting: boolean, next: boolean) => void; onClose: (to?: string) => Promise<void>
 }) {
   const qc = useQueryClient()
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const readOnly = v.kind === "page" && v.moveOn === "NotApplicable"
   const practice = target.practice
   // Uncounted work with no questions (a page, a video) is optional: nothing about it is scored, so never "Practice".

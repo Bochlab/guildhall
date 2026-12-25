@@ -573,9 +573,7 @@ func gradeUnit(u api.CourseUnit, answers, flags map[string]string, runs map[stri
 		}
 		results = append(results, res)
 	}
-	// A little slack, so 0.7 of 30 points is 21, not 21.000000000000004.
-	passed = passed && float64(points) >= u.PassMark*float64(total)-1e-9
-	return results, points, total, passed
+	return results, points, total, passed && catalog.Reaches(points, total, u.PassMark)
 }
 
 // Attempts returns personID's Attempts at a Course's Range Units, newest first, by unit key. What a state Check

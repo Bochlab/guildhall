@@ -3,7 +3,7 @@ import { Archive, RefreshCw, Users } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, Me, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
+import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge } from "@/components/ui"
 import { Versions } from "@/components/more"
 import { plural, styleBadge } from "@/lib/course"
@@ -21,8 +21,8 @@ import { movedText, MoveWindow } from "./MoveRelease"
 import { ConfirmWindow } from "@/components/Window"
 import { useTrail } from "./trail"
 import { HistorySettings, VisibilitySwitch } from "./Visibility"
+import { useMe } from "./me"
 
-const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
 
 /** Every Course that has a release, and the Rank a Range Unit launches at: its design's Approved version's, none until one is. */
 function useCourses() {

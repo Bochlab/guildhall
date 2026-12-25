@@ -13,19 +13,15 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
+	"github.com/Bochlab/guildhall/internal/source"
 )
 
 // The limits on an imported cmi5 ZIP, and on the package composed from it. The compressed size, the
 // entry count and cmi5.xml share the generated package's limits.
 const (
-	maxExpanded  = 256 << 20
-	maxPathDepth = 64
-	maxXMLDepth  = 64
+	maxExpanded = 256 << 20
+	maxXMLDepth = 64
 )
 
 // reservedRoot is where Guildhall puts what it adds to an imported package. No publisher's file may be there.
@@ -152,80 +148,37 @@ func kindOfMode(m fs.FileMode) string {
 	return "special file"
 }
 
-// pathSet holds the names of an archive, to refuse a name that is not canonical, is reserved, or aliases another: the
-// same name twice, two names equal once case and Unicode normalization are set aside (one file on many systems), or a
-// file that is also a folder.
+// pathSet holds the names of an archive, to refuse a name that is no plain path, is reserved, or is one file or folder
+// with another on some system.
 type pathSet struct {
-	ours  bool // the final names of a composed package, where Guildhall's own entries are under the reserved root
-	exact map[string]bool
-	files map[string]string // folded file name to the name as written
-	dirs  map[string]string // folded folder name to the name as written
+	ours    bool // the final names of a composed package, where Guildhall's own entries are under the reserved root
+	names   source.Names
+	folders map[string]bool // that have an entry of their own
 }
-
-// fold is a name as a case-insensitive, normalizing file system may store it: NFC, Unicode case folding (so σ and ς,
-// or K and the Kelvin sign, are one name), then NFC again, since folding can undo the first (ΐ folds to a sequence
-// that composes back to it). Every entry name and every folder above it, of the ZIP and of the composed package, goes
-// through it.
-func fold(name string) string { return norm.NFC.String(cases.Fold().String(norm.NFC.String(name))) }
 
 func (s *pathSet) add(name string, dir bool) error {
-	if s.exact == nil {
-		s.exact, s.files, s.dirs = map[string]bool{}, map[string]string{}, map[string]string{}
+	clean := name
+	if dir {
+		clean = strings.TrimSuffix(name, "/")
 	}
-	clean := strings.TrimSuffix(name, "/")
-	switch {
-	case !utf8.ValidString(name):
-		return archiveError("an entry's name is not UTF-8 (%q); export the package with UTF-8 names", name)
-	case strings.ContainsFunc(name, unicode.IsControl):
-		return archiveError("the entry %q has a control character in its name", name)
-	case strings.ContainsAny(name, "\\:"):
-		return archiveError("the entry %q holds a backslash or colon; a package names its files with / only, relative to its root", name)
-	case !fs.ValidPath(clean) || clean == ".":
-		return archiveError("the entry %q is not a plain path inside the package (no leading /, no . or .. parts, no empty parts)", name)
-	case strings.Count(clean, "/")+1 > maxPathDepth:
-		return archiveError("the entry %q is more than %d folders deep", name, maxPathDepth)
-	case s.exact[clean]:
-		return archiveError("the entry %q is in the archive twice", name)
+	if err := source.CheckPath(clean); err != nil {
+		return archiveError("%v", err)
 	}
-	f := fold(clean)
-	if !s.ours && (f+"/" == reservedRoot || strings.HasPrefix(f+"/", reservedRoot)) {
+	if f := source.Fold(clean) + "/"; !s.ours && strings.HasPrefix(f, reservedRoot) {
 		return archiveError("the entry %q is under %s, which Guildhall keeps for what it adds; move it", name, reservedRoot)
 	}
-	s.exact[clean] = true
-	// Every folder above it, and it if it is one: a file there would be a file and a folder at once, and a folder
-	// spelled two ways is one folder on many systems.
-	folders := []string{}
-	for i := strings.Index(clean, "/"); i >= 0; i = nextSlash(clean, i) {
-		folders = append(folders, clean[:i])
+	if err := s.names.Claim(clean, dir); err != nil {
+		return archiveError("%v", err)
 	}
-	if dir {
-		folders = append(folders, clean)
-	} else {
-		if other, ok := s.files[f]; ok {
-			return archiveError("the files %q and %q are one file on many systems (they differ only in case or Unicode form)", other, clean)
+	if dir && s.folders[clean] {
+		return archiveError("%q is there twice", name)
+	} else if dir {
+		if s.folders == nil {
+			s.folders = map[string]bool{}
 		}
-		if other, ok := s.dirs[f]; ok {
-			return archiveError("%q is both a file and a folder (%q)", clean, other)
-		}
-		s.files[f] = clean
-	}
-	for _, d := range folders {
-		if other, ok := s.files[fold(d)]; ok {
-			return archiveError("%q is both a file and a folder (%q)", other, name)
-		}
-		if other, ok := s.dirs[fold(d)]; ok && other != d {
-			return archiveError("the folders %q and %q are one folder on many systems (they differ only in case or Unicode form)", other, d)
-		}
-		s.dirs[fold(d)] = d
+		s.folders[clean] = true
 	}
 	return nil
-}
-
-func nextSlash(s string, i int) int {
-	if j := strings.Index(s[i+1:], "/"); j >= 0 {
-		return i + 1 + j
-	}
-	return -1
 }
 
 // The ZIP record signatures.

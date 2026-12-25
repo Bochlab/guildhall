@@ -10,9 +10,10 @@ import type { AvatarRequest, Key, LudusKey, Me, PasswordRequest } from "@/api/ty
 import { isAuthor } from "@/shared/ForgeLink"
 import { ConfirmWindow } from "@/components/Window"
 import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
+import { useMe } from "@/shared/me"
 
 export function Profile() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const [changing, setChanging] = useState(false)
   const change = useMutation({
     mutationFn: (r: PasswordRequest) => api("/api/me/password", r),

@@ -17,7 +17,7 @@ const Changes = lazy(() => import("@/shared/Changes"))
 
 /** A changed file: its text, or null when it is deleted. was is the digest of the file it began from, "" for a new one,
  * and since the revision that was in. */
-export type Draft = { text: string | null; was: string; since: number }
+type Draft = { text: string | null; was: string; since: number }
 export type Drafts = Record<string, Draft>
 /** A file that someone else changed too: their text, null when they deleted it, undefined when it is no text. */
 type Clash = { path: string; theirs: string | null | undefined; sha: string }

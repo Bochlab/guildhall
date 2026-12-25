@@ -3,12 +3,13 @@ import { Bot, Plus } from "lucide-react"
 import { lazy, Suspense, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Forge, Me, Project } from "@/api/types"
+import type { Forge, Project } from "@/api/types"
 import { Button, EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
 import { releaseStep } from "@/lib/forge"
 import { ProjectSection } from "./Rows"
 import { Starter } from "./Starter"
 import { isUnsaved } from "@/lib/unsaved"
+import { useMe } from "@/shared/me"
 
 const AgentWindow = lazy(() => import("./Agent"))
 
@@ -17,7 +18,7 @@ const SHOWN = 5
 /** The Forge: the releases that wait for the person, and what else they worked on last. */
 export function Home() {
   const [helping, setHelping] = useState(false)
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<Forge>("/api/forge") })
   const all = forge.data?.projects ?? []
   const waits = all.filter((p) => p.waits)

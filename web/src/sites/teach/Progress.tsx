@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Activity, Check, Clock, ListChecks, Target, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api } from "@/api/client"
-import type { Course, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts, Me } from "@/api/types"
+import type { Course, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ShowToo } from "@/components/more"
 import { STANDING } from "@/lib/course"
@@ -14,6 +14,8 @@ import { Who } from "@/shared/PeopleTable"
 import { OutlineLines, UnitState } from "@/shared/Outline"
 import { OpenCourse } from "@/shared/Course"
 import { useLocation, Link } from "react-router"
+import { useKept } from "@/shared/place"
+import { useMe } from "@/shared/me"
 
 /** A person's status in a Course, as a word in its tone, past due when they are, and on the roster the version it measures. */
 export function StandingBadges({ s, version }: { s: CourseStanding; version?: number }) {
@@ -44,10 +46,10 @@ export function UnitsBar({ s, who }: { s: CourseStanding; who: string }) {
  * evidence.
  */
 export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Course; list: CourseTrainee[]; person: number | null }) {
-  const admin = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data?.isAdmin
+  const admin = useMe()?.isAdmin
   // The Approved version when c is another one, to open from here.
   const approved = k.versions.find((v) => v.status === "approved" && v.id !== c.id)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("search", "")
   // Back from a person, focus returns to their name in the list, as Reviews returns to the picked item.
   const from = (useLocation().state as { from?: number } | null)?.from
   useEffect(() => { if (person === null && from) document.getElementById(`trainee-${from}`)?.focus() }, [person, from])

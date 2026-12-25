@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, Hourglass, Lock, Play } from "lucide-react"
-import { useEffect, useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
@@ -13,10 +13,12 @@ import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
+import { useMe } from "@/shared/me"
+import { useNow } from "@/shared/now"
 
 /** Learn: what to do next, what is assigned, and the Ranges that run. */
 export function Home() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const home = useLive<HomeData>(["home"], "/api/home")
   if (!me) return <></>
   // Welcome back only to someone who has been here before: worked on something, or earned anything.
@@ -192,12 +194,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
 function RangeRow({ r, canExtend }: { r: Range; canExtend: boolean }) {
   const qc = useQueryClient()
   // The time left ticks, as on the Ranges page.
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!r.endsAt) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [r.endsAt])
+  const now = useNow(!!r.endsAt)
   const rankOf = useRankOf()
   const extend = useMutation({
     mutationFn: () => api<Range>(`/api/ranges/${r.id}/extend`, {}),

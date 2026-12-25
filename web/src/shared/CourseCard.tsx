@@ -1,14 +1,15 @@
-import { CalendarDays, FileText, ListChecks, Network, Search } from "lucide-react"
+import { CalendarDays, FileText, ListChecks, Network } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { LearnCourse, Me } from "@/api/types"
-import { Badge, Button, EmptyState, Input, RankGem } from "@/components/ui"
+import { Badge, Button, EmptyState, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
 import { days } from "@/lib/format"
 import { BlueprintArt } from "@/shared/Design"
 import { Passed } from "@/shared/Outline"
 import { useKept } from "@/shared/place"
+import { SearchBox } from "./SearchBox"
 
 /** An empty personal list says nothing about what is already in the Catalog. */
 export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }) {
@@ -40,10 +41,7 @@ export function CourseCards({ all, noun, children }: { all: LearnCourse[]; noun:
         <span className="text-small text-muted">Showing {shown.length} of {all.length}</span>
         {all.some((c) => c.units.some((u) => u.blueprint?.rank)) && <span className="text-small text-muted max-sm:hidden">· Rank runs from E, the easiest, to S+, the hardest</span>}
         <span className="flex-1 max-sm:hidden" />
-        <div className="relative min-w-40 flex-[0_1_16rem] max-sm:flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input type="search" aria-label={`Filter ${noun}`} placeholder={`Filter ${noun}`} className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <SearchBox label={`Filter ${noun}`} className="min-w-40 flex-[0_1_16rem] max-sm:flex-1" value={search} onChange={setSearch} />
       </div>
       {shown.length === 0 ? (
         <EmptyState small title={`No ${noun} match this filter`} action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />

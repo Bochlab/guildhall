@@ -264,8 +264,7 @@ func buildImport(in packageInput) (Package, error) {
 		return Package{}, fmt.Errorf("the composed package would expand to %d bytes, and a package may expand to at most %d", expanded, maxExpanded)
 	}
 
-	// The final names pass the checks a publisher's names do, Guildhall's own under the reserved root included: canonical,
-	// at most maxPathDepth deep, no two one name once folded.
+	// The final names pass the checks a publisher's names do, Guildhall's own under the reserved root included.
 	final := pathSet{ours: true}
 	for _, name := range names {
 		if err := final.add(name, false); err != nil {

@@ -31,13 +31,13 @@ export function nameFor(name: string, folder: string, taken: Set<string>, keep =
 }
 
 /** Uploads files into a folder as one revision, all or none of them, and answers their paths in order. keep leaves a name that is fine as it is. */
-export async function uploadTo(w: Work, folder: string, files: File[], note: string, keep = false) {
+async function uploadTo(w: Work, folder: string, files: File[], note: string, keep = false) {
   const data = await Promise.all(files.map(base64))
   return w.add.mutateAsync({ note, make: (taken) => Object.fromEntries(files.map((f, i) => [nameFor(f.name, folder, taken, keep), data[i]])) })
 }
 
 /** A button that asks for files. */
-export function PickFiles({ label, icon, accept, multiple, busy, onPick }: { label: string; /** shown alone, with the label as its name */ icon?: ReactNode; accept?: string; multiple?: boolean; busy?: boolean; onPick: (files: File[]) => void }) {
+function PickFiles({ label, icon, accept, multiple, busy, onPick }: { label: string; /** shown alone, with the label as its name */ icon?: ReactNode; accept?: string; multiple?: boolean; busy?: boolean; onPick: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>

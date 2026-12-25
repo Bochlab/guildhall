@@ -4,7 +4,7 @@
  * version and activity, over the saved copy it was picked from: once that copy changes (saved elsewhere, or newer work
  * in another tab), the draft is stale and goes, so it never replaces newer work.
  */
-export type Draft = { base: Record<string, string>; picked: Record<string, string> }
+type Draft = { base: Record<string, string>; picked: Record<string, string> }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">
 const session = (): Store | undefined => (typeof sessionStorage === "undefined" ? undefined : sessionStorage)

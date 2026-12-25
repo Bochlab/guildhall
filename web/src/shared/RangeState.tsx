@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
 import { api } from "@/api/client"
-import type { Blueprint, Me, Range } from "@/api/types"
+import type { Blueprint, Range } from "@/api/types"
 import { Badge, type Tone } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { minute } from "@/lib/format"
+import { useMe } from "./me"
+import { useNow } from "./now"
 
 const STATE: Record<string, { label: string; tone: Tone }> = {
   launching: { label: "Launching", tone: "warn" },
@@ -20,11 +21,7 @@ const STATE: Record<string, { label: string; tone: Tone }> = {
 
 /** Time left until Guildhall destroys the Range, ticking each second. */
 export function Countdown({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
+  const now = useNow()
   return (
     <span className="text-small text-muted">
       <span className="sr-only">Time left: </span>{timeLeft(new Date(endsAt).getTime() - now)} · Ends {minute(endsAt)}
@@ -53,7 +50,7 @@ export const busy = (state: string) => ["launching", "queued", "deploying", "sna
 /** useRankOf finds a Range's Rank from its Approved Blueprint in the list of designs; "" for a Candidate's test deploy. */
 export function useRankOf() {
   // Someone whom another LMS launched has no Ranges page.
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const list = useQuery({ queryKey: ["designs"], queryFn: () => api<Blueprint[]>("/api/designs"), enabled: !!me && !me.launched })
   return (r: Range) => list.data?.find((b) => b.name === r.blueprint && b.version === r.blueprintVersion)?.rank ?? ""
 }

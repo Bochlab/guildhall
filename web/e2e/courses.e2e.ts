@@ -211,6 +211,24 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   await expect(report.getByText(/sessions?$/)).toBeVisible()
   await checkAll(page, "a Course's Trainees")
   await shots(page, "course-trainees-drawer")
+  // Back from a person, the list is as it was left: what was searched for, and the focus on their name.
+  await page.route(/\/api\/courses\/\d+\/trainees$/, async (route) => {
+    const res = await route.fetch()
+    const [one] = (await res.json()) as { id: number; email: string }[]
+    await route.fulfill({ response: res, json: [one, ...["ann", "bob", "cyd"].map((n, i) => ({ ...one, id: 90001 + i, email: `${n}@example.com` }))] })
+  })
+  await page.reload()
+  const search = drawer.getByRole("searchbox", { name: "Search people" })
+  await search.fill("admin")
+  for (const back of [() => page.goBack(), () => page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Linux first steps" }).click()]) {
+    await expect(trainees.getByRole("link")).toHaveCount(1)
+    await trainees.getByRole("link", { name: /^admin/ }).click()
+    await expect(trainees).toHaveCount(0)
+    await back()
+    await expect(search).toHaveValue("admin")
+    await expect(trainees.getByRole("link", { name: /^admin/ })).toBeFocused()
+  }
+  await page.unroute(/\/api\/courses\/\d+\/trainees$/)
   // Each Check of an Attempt shows what it expected beside what was found.
   await trainees.getByRole("link", { name: /^admin/ }).click()
   const attempts = drawer.getByRole("region", { name: "Attempts at Find your way around" })

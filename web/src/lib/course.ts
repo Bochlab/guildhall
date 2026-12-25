@@ -94,9 +94,14 @@ export function practiceLine(style: string, us: Pick<LearnUnit, "kind" | "au" | 
   return `It counts toward nothing in ${what}.`
 }
 
-/** The points a Range Unit passes at, as the grader decides it: the pass mark's share of the total, rounded up. */
-export function passAt(passMark: number | undefined, total: number) {
-  return Math.ceil((passMark ?? 1) * total - 1e-9)
+/** The fewest points a Range Unit passes at, as the grader decides it (Reaches in internal/catalog/activity.go): their share
+ * reaches the pass mark, as it is or rounded to the whole percent. A mark of 1 takes them all. */
+export function passAt(passMark = 1, total: number) {
+  if (passMark >= 1) return total
+  const reaches = (n: number) => Math.max((100 * n) / total, Math.round((100 * n) / total)) >= passMark * 100 - 1e-9
+  let n = Math.max(1, Math.ceil(passMark * total - 1e-9))
+  while (n > 1 && reaches(n - 1)) n--
+  return n
 }
 
 /** One line on what a Range Unit asks: its own summary, else the first plain paragraph of its instructions, else its Blueprint's description. */

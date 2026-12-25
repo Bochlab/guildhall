@@ -469,21 +469,21 @@ func TestAnImportedZipIsRefusedWithTheReason(t *testing.T) {
 		{"local header names another file", patch(t, minimalWith(file("aaaa.html", "x", 0)), "aaaa.html", "bbbb.html"), "the local header of aaaa.html names another file"},
 		{"data before the first entry", append([]byte("<html>polyglot</html>"), minimalWith()...), "ZIP headers do not agree"},
 		// names
-		{"traversal", geo(entry{"../evil.html", "x"}), "is not a plain path inside the package"},
-		{"absolute", geo(entry{"/etc/evil.html", "x"}), "is not a plain path"},
-		{"backslash", geo(entry{"a\\b.html", "x"}), "backslash or colon"},
-		{"drive letter", geo(entry{"C:/evil.html", "x"}), "backslash or colon"},
-		{"dot segment", geo(entry{"a/./b.html", "x"}), "is not a plain path"},
-		{"empty segment", geo(entry{"a//b.html", "x"}), "is not a plain path"},
+		{"traversal", geo(entry{"../evil.html", "x"}), "is not a plain relative path"},
+		{"absolute", geo(entry{"/etc/evil.html", "x"}), "is not a plain relative path"},
+		{"backslash", geo(entry{"a\\b.html", "x"}), "backslash or a colon"},
+		{"drive letter", geo(entry{"C:/evil.html", "x"}), "backslash or a colon"},
+		{"dot segment", geo(entry{"a/./b.html", "x"}), "is not a plain relative path"},
+		{"empty segment", geo(entry{"a//b.html", "x"}), "is not a plain relative path"},
 		{"control character", geo(entry{"a\x01.html", "x"}), "control character"},
 		{"not UTF-8", geo(entry{"\xff.html", "x"}), "is not UTF-8"},
-		{"same name twice", geo(entry{"wrap.html", "again"}), "is in the archive twice"},
+		{"same name twice", geo(entry{"wrap.html", "again"}), "is there twice"},
 		{"case alias", geo(entry{"Wrap.html", "x"}), "differ only in case or Unicode form"},
 		{"Unicode alias", geo(entry{"caf\u00e9.html", "x"}, entry{"cafe\u0301.html", "y"}), "differ only in case or Unicode form"},
 		{"folder alias", geo(entry{"Lesson One/x.html", "x"}), "differ only in case or Unicode form"},
 		{"file and folder", geo(entry{"wrap.html/x.html", "x"}), "is both a file and a folder"},
 		{"folder entry over a file", geo(entry{"Wrap.html/", ""}), "is both a file and a folder"},
-		{"too deep", geo(entry{deep, "x"}), "more than 64 folders deep"},
+		{"too deep", geo(entry{deep, "x"}), "too long or too deep"},
 		{"symlink", minimalWith(file("link.html", "/etc/passwd", os.ModeSymlink|0o777)), "link.html is a link"},
 		{"reserved root", geo(entry{"guildhall/v1/au/0123456789abcdef/index.html", "x"}), "which Guildhall keeps for what it adds"},
 		{"reserved root in another case", geo(entry{"GUILDHALL/x.html", "x"}), "which Guildhall keeps"},
@@ -987,8 +987,8 @@ func TestTheComposedPackageNamesAreCanonicalAndDistinct(t *testing.T) {
 		want    string
 	}{
 		{"64 parts with guildhall/v1/content/", map[string]string{"course.yml": "units:\n" + unit("deep", deep(60)), deep(60): "# x\n"}, ""},
-		{"65 parts", map[string]string{"course.yml": "units:\n" + unit("deep", deep(61)), deep(61): "# x\n"}, "more than 64 folders deep"},
-		{"two instructions one file apart in case", map[string]string{"course.yml": "units:\n" + unit("one", "A.md") + unit("two", "a.md"), "A.md": "# A\n", "a.md": "# a\n"}, "one file on many systems"},
+		{"65 parts", map[string]string{"course.yml": "units:\n" + unit("deep", deep(61)), deep(61): "# x\n"}, "too long or too deep"},
+		{"two instructions one file apart in case", map[string]string{"course.yml": "units:\n" + unit("one", "A.md") + unit("two", "a.md"), "A.md": "# A\n", "a.md": "# a\n"}, "are one name on many systems"},
 	} {
 		dir := importFolder(t, geology(t), c.sidecar)
 		if files, _ := filepath.Glob(filepath.Join(dir, "[aA].md")); c.sidecar["a.md"] != "" && len(files) != 2 {
@@ -1007,11 +1007,11 @@ func TestTheComposedPackageNamesAreCanonicalAndDistinct(t *testing.T) {
 		files []entry
 		want  string
 	}{
-		{"σ and ς", []entry{{"σ.html", "a"}, {"ς.html", "b"}}, "one file on many systems"},
-		{"ΐ and Ϊ́", []entry{{upsilon + ".html", "a"}, {iota + ".html", "b"}}, "one file on many systems"},
+		{"σ and ς", []entry{{"σ.html", "a"}, {"ς.html", "b"}}, "are one name on many systems"},
+		{"ΐ and Ϊ́", []entry{{upsilon + ".html", "a"}, {iota + ".html", "b"}}, "are one name on many systems"},
 		{"ΐ alone", []entry{{upsilon + ".html", "a"}}, ""},
 		{"Ϊ́ alone", []entry{{iota + ".html", "b"}}, ""},
-		{"folders ΐ and Ϊ́", []entry{{upsilon + "/a.html", "a"}, {iota + "/b.html", "b"}}, "folder"},
+		{"folders ΐ and Ϊ́", []entry{{upsilon + "/a.html", "a"}, {iota + "/b.html", "b"}}, "are one name on many systems"},
 	} {
 		_, err := catalog.FolderPackage(importFolder(t, geologyFiles(t, geologyXML, c.files...), nil), nil)
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {

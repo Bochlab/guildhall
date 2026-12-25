@@ -3,7 +3,7 @@ import { Archive, LayoutGrid, List } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams, useParams, useNavigate } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, DesignRow, Me } from "@/api/types"
+import type { Blueprint, DesignRow } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError, StatusBadge, StatusChips } from "@/components/ui"
 import { Versions } from "@/components/more"
 import { STATUSES, type StatusFilter } from "@/lib/blueprintFilter"
@@ -19,10 +19,11 @@ import { HistorySettings, VisibilitySwitch } from "@/shared/Visibility"
 import { useTrail } from "./trail"
 import { mayEnter } from "@/lib/sites"
 import { useKept } from "@/shared/place"
+import { useMe } from "./me"
 
 /** Every Range design that has a release, once, with its versions inside it. base: the address its pages are under. */
 export function DesignList({ base, title, line }: { base: string; title: string; line: string }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const [status, setStatus] = useKept<StatusFilter>("status", "all")
   const [view, setView] = useKept<"cards" | "table">("view", "cards")
   const l = usePage<DesignRow>("blueprints", "/api/blueprints/page", { only: status === "all" ? "" : status })
@@ -91,7 +92,7 @@ export function DesignPage({ base }: { base: string }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const list = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const release = params.get("release")
   const entry = oneEach(list.data ?? [], (b) => b.slug).find((e) => e.key === slug)

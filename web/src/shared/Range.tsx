@@ -3,12 +3,13 @@ import { Download as DownloadIcon, Hourglass, Monitor, Power, RotateCcw, Trash2 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { DestroyRequest, LogLines, Me, PowerRequest, Range, Status, Topology } from "@/api/types"
+import type { DestroyRequest, LogLines, PowerRequest, Range, Status, Topology } from "@/api/types"
 import { Button, CopyButton, Note, RankGem } from "@/components/ui"
 import { NetworkMap } from "./NetworkMap"
 import { useShown } from "./live"
 import { busy, Countdown, QueuePlace, rangeName, StateBadge, useRankOf } from "./RangeState"
 import { ConfirmWindow } from "@/components/Window"
+import { useMe } from "./me"
 
 /** One Range: how to get in, then what else can be done with it. compact: one column for a side panel, as on a Range Unit's page, with the rest folded away. art: a banner across its top.
  * lead: the way in is the step to take now, so its button is the primary one. onOpen says it was taken. */
@@ -16,7 +17,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
   const locked = !!stale
   const qc = useQueryClient()
   const { pathname } = useLocation()
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const later = useLater()
   const at = `/${r.course}/${r.unit}`
   const rankOf = useRankOf()
@@ -181,7 +182,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
 
 /** What is said while Ludus does not answer: a Reset or a Destroy is kept, and done once it does. */
 function useLater() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !!me && !me.launched }).data
   return status && !status.ludusVersion && <p className="mt-2 text-gold">Ludus does not answer now, so this waits and is done once Ludus is back.</p>
 }

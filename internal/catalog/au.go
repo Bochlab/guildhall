@@ -564,8 +564,11 @@ func (r *auRun) submit(ctx context.Context, responses map[string]string) error {
 			correct += w
 		}
 	}
-	passed := QuizPassed(correct, total, u.PassMark)
+	passed := Reaches(correct, total, u.PassMark)
 	score := math.Round(float64(correct)*100/float64(total)) / 100
+	if !passed {
+		score = min(score, 0.99) // 299 of 300 are not every point, and a score at the mark cannot have failed (9.3.6)
+	}
 	if err := r.complete(ctx); err != nil {
 		return err
 	}

@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import type { LearnCourse, Me } from "@/api/types"
+import type { LearnCourse } from "@/api/types"
 import { Loading, PageHeader, ReadError } from "@/components/ui"
 import { ARENA_LINE } from "@/lib/course"
 import { day, inDays, isoDay } from "@/lib/format"
 import { mayEnter } from "@/lib/sites"
 import { CourseCard, CourseCards, EmptyCourses } from "@/shared/CourseCard"
 import { CARDS } from "@/shared/Design"
+import { useMe } from "@/shared/me"
 
 const today = () => isoDay(new Date())
 const PARTS = [
@@ -17,7 +18,7 @@ const PARTS = [
 
 /** The Arena: the CTFs a person may play, those open now first. */
 export function Home() {
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const list = useQuery({ queryKey: ["ctfs"], queryFn: () => api<LearnCourse[]>("/api/learn/courses?style=ctf") })
   const all = list.data ?? []
   const staff = mayEnter(me, "teach")

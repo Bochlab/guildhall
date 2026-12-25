@@ -5,6 +5,7 @@ What a Check proves, when a Submit counts, and how Exams, CTFs and Campaigns use
 ## Grading
 
 - Guildhall grades from outside the VM, with an account made for that Range. State Checks run a command over SSH or WinRM; events Checks read the VM's own logs at Submit.
+- **A pass mark** is reached by one rule, for a quiz and a Range Unit alike (`Reaches`): the share of the points is at least the mark, as it is or rounded to the whole percent people see, so 5 of 8 reach 63%. A mark of 100% takes every point. A required Check that failed fails the unit whatever the share.
 - A seeded flag on Linux is a file every account of the VM can read (owner root, mode 0644), unless its folder keeps them out. Where getting an account is what a unit teaches, its Range design makes that folder first.
 - A Check proves what the VM answered to the grader's account, not who did it or that the VM told the truth: a learner is often an administrator there and can change what it answers, and Guildhall does not check its SSH host key or certificate. What matters most is graded by something a learner cannot make up, such as a seeded flag, or reviewed by a person.
 - What a VM sends is bounded: 80 MB on one SSH connection, 256 KB in one WinRM answer, 1 MB in one log event, and the Check's own time. Over that Guildhall stops reading and the Check fails with the reason. The WinRM library has no such limits, so Guildhall stands a small relay in memory between it and the VM, and reads the XML of each unsealed answer (`boundedXML`) before the library may parse it.

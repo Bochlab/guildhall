@@ -3,13 +3,14 @@ import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Assignment, ClassProgress, Me, Range } from "@/api/types"
+import type { Assignment, ClassProgress, Range } from "@/api/types"
 import { Button, EmptyState, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
 import { DestroyWindow, Log } from "@/shared/Range"
 import { Countdown, QueuePlace, StateBadge } from "@/shared/RangeState"
 import { type Step, useTrail } from "@/shared/trail"
+import { useMe } from "@/shared/me"
 
 /** A Range of someone on an Assignment. */
 export function AssignmentRange() {
@@ -28,7 +29,7 @@ export function ClassRange() {
 /** What went wrong with a learner's Range and the way to a new one. Every way into the Range stays its owner's. */
 function HeldRange({ above }: { above: Step }) {
   const { range = "" } = useParams()
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me") }).data
+  const me = useMe()
   const one = useLive<Range>(["range", range], `/api/ranges/${encodeURIComponent(range)}`)
   const [asking, setAsking] = useState(false)
   const [destroyed, setDestroyed] = useState(false) // from here; else a Range that cannot be read may also have left their reach

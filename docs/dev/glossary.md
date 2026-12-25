@@ -47,7 +47,7 @@ An assignable unit of a Course with single-choice practice questions and feedbac
 _Avoid_: Quiz (for the unscored kind), question set
 
 **Quiz**:
-An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark. Ordinary learning only: it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
 _Avoid_: Test, exam (for a quiz)
 
 **Assignment**:
