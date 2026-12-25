@@ -125,7 +125,7 @@ func (x *readyMade) same(ctx context.Context, q *db.Queries, id int64) (bool, er
 }
 
 // shipped reports whether release r is ready-made content of this program, unchanged: every file of its revision, and of
-// a Course also each Range design it launches.
+// a Course also each Range design it launches. A release without an ID is the one its revision would become now.
 func (c *Catalog) shipped(ctx context.Context, q *db.Queries, r db.Release) (bool, error) {
 	pr, err := q.GetProject(ctx, r.ProjectID)
 	if err != nil {
@@ -143,10 +143,15 @@ func (c *Catalog) shipped(ctx context.Context, q *db.Queries, r db.Release) (boo
 		return false, err
 	}
 	if x.Kind == KindDesign {
-		return r.Digest == x.digest, nil
+		return r.ID == 0 || r.Digest == x.digest, nil
 	}
 	for _, slug := range x.uses {
-		b, err := q.CourseDesign(ctx, db.CourseDesignParams{CourseID: r.CourseID.Int64, Slug: slug})
+		var b db.Blueprint
+		if r.ID == 0 {
+			b, err = q.ApprovedBlueprint(ctx, slug)
+		} else {
+			b, err = q.CourseDesign(ctx, db.CourseDesignParams{CourseID: r.CourseID.Int64, Slug: slug})
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
 		} else if err != nil {
@@ -165,6 +170,7 @@ const (
 	readyLudus     = "ludus"     // Ludus is not connected, or does not answer
 	readyTemplate  = "template"  // Ludus has not built a template it needs
 	readyBusy      = "busy"      // approved, and not live yet
+	readyDesign    = "design"    // a Course whose Range design is approved, and not live yet
 	readyPublished = "published" // live, as it came
 	readyOther     = "other"     // people have something else under its name, so it is published from its project or not at all
 )
@@ -221,6 +227,10 @@ func (c *Catalog) ReadyMade(ctx context.Context) (api.ReadyMade, error) {
 				it.Uses = append(it.Uses, d.Title)
 				switch d.State {
 				case readyNow, readyPublished:
+				case readyBusy:
+					if it.State == readyNow {
+						it.State = readyDesign
+					}
 				case readyOther:
 					it.State, it.Why = readyOther, fmt.Sprintf("It runs on the Range design %s, and yours is not the one that comes with Guildhall.", d.Title)
 				default:
@@ -319,7 +329,7 @@ func (c *Catalog) standing(ctx context.Context, q *db.Queries, x *readyMade, it 
 		}
 		return other("Another version of it is published here.")
 	case was:
-		return other("It is retired. Bring it back from its project.")
+		return other("It is retired. Bring it back in the Library.")
 	case pr.SourceID.Valid:
 		return other("It comes from a Git repository here, so it is published from its project.")
 	}

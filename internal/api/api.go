@@ -2749,7 +2749,7 @@ type ReadyItem struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	// State is ready, ludus (it waits for Ludus), template (it waits for one to be built), busy (approved, and not live
-	// yet), published, or other: people have something else under its name.
+	// yet), design (a Course whose Range design is busy), published, or other: people have something else under its name.
 	State string `json:"state"`
 	Why   string `json:"why"`
 	// Uses names the Range designs a Course runs on.

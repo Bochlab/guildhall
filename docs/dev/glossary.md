@@ -242,7 +242,7 @@ A Course or Range design that comes with this version of Guildhall. An Admin pub
 _Avoid_: Starter content (the folder in the repository), sample, template (a Ludus template)
 
 **Candidate**:
-A version of a Range design, Course or Dependency in a release that is not published yet. The pages say Being tested or Waiting for review.
+A version of a Range design, Course or Dependency in a release that is not published yet. The pages say Being tested, Waiting for review or, in a list of versions, Not published yet.
 _Avoid_: Draft (a project's newest revision), proposal
 
 **Replaced**:

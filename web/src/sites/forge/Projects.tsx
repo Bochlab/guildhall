@@ -97,10 +97,10 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
           <ShowMore shown={Math.min(max, found.length)} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
         </div>
       )}
-      {kind === "course" && d && d.sources.length > 0 && (
+      {d && d.sources.length > 0 && (
         <section aria-labelledby="sources-title">
           <h2 id="sources-title" className="section-title mb-1.5">Linked repositories</h2>
-          <p className="mb-3 text-small text-muted">Their projects, Range designs too, are read-only here: change them in Git, then pull. Nobody checked who made a commit: its author is what the commit says.</p>
+          <p className="mb-3 text-small text-muted">Their Courses and Range designs are read-only here: change them in Git, then pull. Nobody checked who made a commit: its author is what the commit says.</p>
           <ul aria-label="Linked repositories" className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {d.sources.map((s) => <SourceRow key={s.id} s={s} projects={d.projects.filter((p) => p.sourceId === s.id).length} onPulled={(list) => setBrought({ from: s.url, list })} />)}
           </ul>

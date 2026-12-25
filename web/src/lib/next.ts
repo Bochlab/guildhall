@@ -3,14 +3,14 @@ import { isOpen } from "./forge"
 
 // What comes next on a project, for its page alone.
 
-export type Step = "approved" | "approve" | "others" | "nobody" | "save" | "fix" | "retired" | "done" | "solve" | "running" | "let" | "code" | "test" | "send" | "publish"
+export type Step = "approved" | "approve" | "others" | "nobody" | "save" | "fix" | "retired" | "done" | "solve" | "running" | "let" | "code" | "test" | "send" | "theirs" | "publish"
 
 /** The one thing to do now on a project, for the person who asks: unit is the Range Unit it is about, "" for a Range design,
- * and who those who may do it when they may not. */
+ * and who the others who may do it when they may not: none when it is they themselves, but in another role. */
 export function nextOf(d: Pick<ProjectDetail, "project" | "releases" | "problems" | "testUnits" | "secondPerson" | "approvers">, email: string, dirty = false): { step: Step; unit?: string; who: string[] } {
   const p = d.project
   const open = d.releases.find(isOpen)
-  const waitFor = (step: Step, who: string[]) => ({ step: who.length ? step : "nobody" as const, who })
+  const waitFor = (step: Step, who: string[]) => ({ step: who.length ? step : "nobody" as const, who: who.filter((x) => x !== email) })
   if (open?.state === "approved") return { step: "approved", who: [] }
   if (open?.state === "review") return open.whyNot ? waitFor("others", open.approvers) : { step: "approve", who: [] }
   if (dirty) return { step: "save", who: [] }
@@ -31,10 +31,15 @@ export function nextOf(d: Pick<ProjectDetail, "project" | "releases" | "problems
     return free === undefined ? { step: "running", unit: left[0], who: [] } : { step: "test", unit: free, who: [] }
   }
   if (!r && d.testUnits) return { step: "test", who: [] }
-  // With the second person on, whoever made it is no approver of it, but for ready-made content.
-  if (!d.secondPerson || d.approvers.includes(email)) return { step: "publish", who: [] }
+  if (r?.whyNot) return waitFor("send", r.approvers)
+  if (needsNobody(d, email)) return { step: "publish", who: [] }
+  // Whoever sends a release to review has a hand in it. So who could approve it leaves that to the one who made it.
+  if (r && r.submittedBy !== email) return { step: "theirs", who: [r.submittedBy] }
   return waitFor("send", (r ?? d).approvers)
 }
+
+/** Whether a person publishes what they make: with the second person on nobody does, but an Admin what comes with Guildhall. */
+export const needsNobody = (d: Pick<ProjectDetail, "secondPerson" | "approvers">, email: string) => !d.secondPerson || d.approvers.includes(email)
 
 /** What a release still has to show on a real Range: Range Units by key, or "" for a Range design. */
 export const leftOf = (r: Pick<Release, "kind" | "tests" | "untested">) =>

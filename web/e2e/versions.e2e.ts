@@ -42,7 +42,7 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await checkAll(page, "Range design cards with a newer release")
   await shots(page, "design-list")
   await once(page.locator("li[data-key]"), keysOf("/api/blueprints", (b) => b.slug), "the Range design cards")
-  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^In review/ }).click()
+  await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^Not published yet/ }).click()
   await expect(card).toHaveCount(1)
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^All/ }).click()
   await card.click()

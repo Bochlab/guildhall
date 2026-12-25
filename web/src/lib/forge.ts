@@ -25,7 +25,7 @@ export const STATES: Record<State, string> = {
 
 /** A release's state in words, with the tone of its badge. */
 export const STATE: Record<string, [string, "ok" | "warn" | "bad" | "info" | "dim"]> = {
-  testing: ["Testing", "info"], review: ["In review", "warn"], approved: ["Approved, not live yet", "warn"],
+  testing: [STATES.testing, "info"], review: [STATES.review, "warn"], approved: [STATES.approved, "warn"],
   published: ["Published", "ok"], returned: ["Sent back", "bad"], replaced: ["Replaced", "dim"],
   past: ["Was live", "dim"], retired: ["Retired", "dim"],
 }

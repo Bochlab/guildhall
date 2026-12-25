@@ -18,13 +18,14 @@ export const useReady = (on = true) => useQuery({
 export function ReadyOffer({ me }: { me: Me }) {
   const key = "ready-made-hidden:" + me.email
   const [hidden, setHidden] = useState(() => { try { return !!localStorage.getItem(key) } catch { return false } })
-  const n = useReady(me.isAdmin && !hidden).data?.items.filter((x) => x.state === "ready").length ?? 0
+  const ready = useReady(me.isAdmin && !hidden).data?.items.filter((x) => x.state === "ready") ?? []
+  const n = ready.length
   if (hidden || !n) return null
   return (
     <section className="way main mb-5" aria-labelledby="ready-title">
       <span className="ic"><Package aria-hidden /></span>
       <div className="min-w-[min(100%,12rem)] flex-1">
-        <h2 id="ready-title" className="font-display text-body font-semibold">Start with {n === 1 ? "a ready-made Course" : `${n} ready-made Courses and Range designs`}</h2>
+        <h2 id="ready-title" className="font-display text-body font-semibold">Start with {n === 1 ? ready[0].title : `${n} ready-made Courses and Range designs`}</h2>
         <p className="text-small text-muted">{n === 1 ? "It comes with Guildhall and is" : "They come with Guildhall and are"} tested. One button publishes {n === 1 ? "it" : "them"}.</p>
       </div>
       <span className="acts">

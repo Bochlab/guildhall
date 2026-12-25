@@ -43,10 +43,21 @@ describe("nextOf", () => {
     expect(next({ ...team, releases: [release({ state: "review", whyNot: "you made it" })] })).toBe("nobody")
     expect(next({ ...team, releases: [release({ state: "review", submittedBy: kim })] })).toBe("approve")
   })
+  it("lets who made a release send it, so that the other one can approve it", () => {
+    const team = { secondPerson: true, approvers: [kim], testUnits: 0 }
+    expect(next({ ...team, releases: [release({ submittedBy: kim, approvers: [sam] })] })).toBe("theirs " + kim)
+    expect(next({ ...team, releases: [release({ submittedBy: kim, whyNot: "you helped", approvers: [] })] })).toBe("nobody")
+  })
+  it("names nobody to themselves: an Admin who works as an Author switches", () => {
+    expect(next({ releases: [release({ state: "review", whyNot: "an Admin approves it", approvers: [sam] })] })).toBe("others")
+    expect(next({ releases: [release({ kind: "design", code: ["role x"], whyNot: "an Admin approves it", approvers: [sam, kim] })] })).toBe("code " + kim)
+  })
   it("leaves code for the Ludus host to an Admin", () => {
     const code = { kind: "design", code: ["role x"] }
     expect(next({ releases: [release({ ...code, whyNot: "an Admin approves it", approvers: [kim] })] })).toBe("code " + kim)
     expect(next({ releases: [release(code)] })).toBe("test") // asks in the same window
+    const passed = { tests: [{ unit: "", state: "passed", counts: true }], codeBy: kim }
+    expect(next({ releases: [release({ ...code, ...passed, whyNot: "an Admin approves it", approvers: [kim] })] })).toBe("send " + kim)
     expect(next({ releases: [release({ ...code, submittedBy: kim })] })).toBe("let")
   })
 })

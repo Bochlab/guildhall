@@ -48,6 +48,20 @@ func (a *app) projectsBySlug(cookie string) map[string]map[string]any {
 	return out
 }
 
+// starterFiles names the files of folder in starter/.
+func starterFiles(t *testing.T, folder string) (out []string) {
+	t.Helper()
+	if err := fs.WalkDir(os.DirFS("../../starter"), folder, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out = append(out, p)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func allAre(all string) map[string]string {
 	out := map[string]string{}
 	for _, slug := range []string{"file-permissions", "linux-first-steps", "sort-the-inbox", "kali-desktop", "ad-basic"} {
@@ -91,6 +105,10 @@ func TestOnePressPublishesWhatComesWithGuildhall(t *testing.T) {
 		if p["live"] != 1.0 || p["revision"] != 1.0 {
 			t.Errorf("%s: %v", slug, p)
 		}
+		// Its own page knows it too, and asks an Admin for nobody else.
+		if got := a.must(200, a.do("GET", fmt.Sprintf("/api/forge/projects/%v", p["id"]), nil, "Cookie", admin)); !slices.Contains(strs(got["approvers"]), adminEmail) {
+			t.Errorf("the page of %s wants a second person: %v", slug, got["approvers"])
+		}
 		folder := "courses/" + slug
 		if p["kind"] == "design" {
 			folder = "blueprints/" + slug
@@ -104,7 +122,7 @@ func TestOnePressPublishesWhatComesWithGuildhall(t *testing.T) {
 			t.Errorf("a Learner opens %s: %d %v", slug, r.status, r.body)
 		}
 	}
-	for action, n := range map[string]int{"forge.save": 5, "forge.release": 5, "forge.approve": 5, "forge.approve_untested": 4, "catalog.course_visibility": 3, "catalog.install_dependency": 1} {
+	for action, n := range map[string]int{"forge.ready_made": 1, "forge.save": 5, "forge.release": 5, "forge.approve": 5, "forge.approve_untested": 4, "catalog.course_visibility": 3, "catalog.install_dependency": 1} {
 		if got := len(a.auditOf(action)); got != n {
 			t.Errorf("the audit holds %d %s, not %d", got, action, n)
 		}
@@ -262,7 +280,7 @@ func TestAFailedInstallKeepsReadyMadeCoursesBack(t *testing.T) {
 	if r := a.publishReadyMade(admin, plan["digest"]); r.status < 400 || !strings.Contains(fmt.Sprint(r.body["error"]), "Kali desktop") {
 		t.Fatalf("a failed install: %d %v", r.status, r.body)
 	}
-	want := map[string]string{"file-permissions": "published", "linux-first-steps": "busy", "sort-the-inbox": "busy", "kali-desktop": "busy", "ad-basic": "published"}
+	want := map[string]string{"file-permissions": "published", "linux-first-steps": "design", "sort-the-inbox": "design", "kali-desktop": "busy", "ad-basic": "published"}
 	if plan, state := a.readyMade(admin); !sameStates(state, want) {
 		t.Fatalf("after a failed install: %v", plan)
 	}
@@ -322,6 +340,72 @@ func TestAnUpdatePublishesNothingByItself(t *testing.T) {
 	}
 	if r := a.publishReadyMade(admin, plan["digest"]); r.status != 409 {
 		t.Errorf("a press over older content: %d %v", r.status, r.body)
+	}
+}
+
+// Who may take a Course is an Admin's to say, also at the press that publishes it, and an Exam is nobody's to open.
+func TestOnlyAnAdminOpensACourseAsItGoesLive(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin, ann, learner := a.adminCookie(), a.author("ann@example.com"), a.addPerson("alice@example.com", false, false)
+	a.writeCourse("pages", pages("# One\n"))
+	rel := a.must(200, a.freeze(ann, "courses/pages"))
+	press := func(cookie string, public bool) resp {
+		return a.step(cookie, rel["id"], "approve", map[string]any{"digest": rel["digest"], "public": public})
+	}
+	for _, public := range []bool{true, false} {
+		if r := press(ann, public); r.status != 403 {
+			t.Fatalf("an Author says who may take it (%v): %d %v", public, r.status, r.body)
+		}
+	}
+	if got := a.release(ann, rel["id"]); got["state"] != "testing" {
+		t.Fatalf("a refused press left it %v", got["state"])
+	}
+	if got := a.must(200, press(admin, true)); got["state"] != "published" {
+		t.Fatalf("an Admin opens it: %v", got)
+	}
+	a.must(200, a.do("GET", "/api/learn/courses/pages", nil, "Cookie", learner))
+	if got := a.auditOf("catalog.course_visibility"); len(got) != 1 {
+		t.Errorf("the audit has %v", got)
+	}
+}
+
+// Ready-made content that an Author put into a release is theirs to send to review, not to publish: only an Admin needs
+// nobody else for it. A press that is refused changes nothing. Who may approve is for the page, not for an API key.
+func TestAnAuthorDoesNotPublishReadyMadeContentAlone(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin, ann, bob := a.adminCookie(), a.author("ann@example.com"), a.author("bob@example.com")
+	a.secondPerson(true)
+	files := map[string]string{}
+	for _, name := range starterFiles(t, "courses/file-permissions") {
+		b, err := os.ReadFile("../../starter/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[strings.TrimPrefix(name, "courses/file-permissions/")] = string(b)
+	}
+	a.writeCourse("file-permissions", files)
+	rel := a.must(200, a.freeze(ann, "courses/file-permissions"))
+	if got := strs(rel["approvers"]); !slices.Contains(got, adminEmail) || !slices.Contains(got, "bob@example.com") || slices.Contains(got, "ann@example.com") {
+		t.Errorf("who may approve it: %v", got)
+	}
+	for who, cookie := range map[string]string{"its maker": ann, "another Author": bob} {
+		if r := a.step(cookie, rel["id"], "approve", map[string]any{"digest": rel["digest"]}); r.status != 403 && r.status != 409 {
+			t.Fatalf("%s: %d %v", who, r.status, r.body)
+		}
+		if got := a.release(ann, rel["id"]); got["state"] != "testing" || got["submittedBy"] != rel["submittedBy"] {
+			t.Fatalf("%s left it %v", who, got)
+		}
+	}
+	key := a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 1}, "Cookie", ann))["key"].(string)
+	for _, path := range []string{fmt.Sprintf("/api/forge/projects/%v", rel["projectId"]), fmt.Sprintf("/api/forge/releases/%v", rel["id"])} {
+		if r := a.do("GET", path, nil, "Authorization", "Bearer "+key); r.status != 200 || strings.Contains(fmt.Sprint(r.body), "bob@example.com") {
+			t.Errorf("%s tells a key who may approve: %d %v", path, r.status, r.body)
+		}
+	}
+	if got := a.must(200, a.step(admin, rel["id"], "approve", map[string]any{"digest": rel["digest"]})); got["state"] != "published" {
+		t.Fatalf("an Admin: %v", got)
 	}
 }
 

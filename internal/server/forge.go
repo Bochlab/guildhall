@@ -90,6 +90,14 @@ func maker(r *http.Request, actor string) string {
 	return actor
 }
 
+// releaseForKey is forKey for a release. It leaves out who may approve it too: that is for the page.
+func releaseForKey(r *http.Request, x *api.Release) {
+	forKey(r, x.Tests)
+	if byKey(r) {
+		x.Approvers = []string{}
+	}
+}
+
 // forKey takes from test runs the secrets Guildhall wrote on their Ranges, when a key asks: they are for whoever reads
 // them there. The person sees them on the page.
 func forKey(r *http.Request, tests []api.TestRun) {
@@ -280,7 +288,12 @@ func (s *Server) readyMade(r *http.Request, _ identity.Person) (any, error) {
 
 // publishReadyMade publishes what is ready of it. It takes no content from the page, only the digest of what that showed.
 func (s *Server) publishReadyMade(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReadyPublish) {
+	pressed := false
 	err := s.cat.PublishReadyMade(r.Context(), p, req.Digest, func(step, slug string, rel db.Release, done []catalog.Installation) {
+		if !pressed {
+			pressed = true
+			s.audit(r, "forge.ready_made", p.Email, "digest", req.Digest)
+		}
 		for _, d := range done {
 			s.auditInstall(r, p, d)
 		}
@@ -289,7 +302,7 @@ func (s *Server) publishReadyMade(w http.ResponseWriter, r *http.Request, p iden
 			return
 		}
 		s.auditRelease(r, p, step, rel)
-		if step == "approve" && rel.CourseID.Valid {
+		if step == "approve" && rel.CourseID.Valid && rel.State == "published" {
 			s.audit(r, "catalog.course_visibility", p.Email, "slug", slug, "public", true)
 		}
 	})
@@ -335,8 +348,11 @@ func (s *Server) auditImport(r *http.Request, p identity.Person, out []api.Impor
 func (s *Server) project(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	out, err := s.cat.Project(r.Context(), p, pathID(r))
 	if s.forgeErr(w, r, p, err) {
-		for _, x := range out.Releases {
-			forKey(r, x.Tests)
+		for i := range out.Releases {
+			releaseForKey(r, &out.Releases[i])
+		}
+		if byKey(r) {
+			out.Approvers = []string{}
 		}
 		reply(w, http.StatusOK, out)
 	}
@@ -436,7 +452,7 @@ func (s *Server) makeRelease(w http.ResponseWriter, r *http.Request, p identity.
 func (s *Server) replyRelease(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
 	out, err := s.cat.Release(r.Context(), p, id)
 	if s.forgeErr(w, r, p, err) {
-		forKey(r, out.Tests)
+		releaseForKey(r, &out)
 		reply(w, http.StatusOK, out)
 	}
 }
@@ -533,7 +549,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	now, nerr := s.cat.Release(r.Context(), p, id)
 	if err == nil || step == "approve" && rel.ID != 0 { // approved also when it cannot go live yet
 		s.auditRelease(r, p, step, rel)
-		if step == "approve" && req.Public != nil && rel.CourseID.Valid {
+		if step == "approve" && req.Public != nil && rel.CourseID.Valid && rel.State == "published" {
 			s.audit(r, "catalog.course_visibility", p.Email, "slug", now.Slug, "public", *req.Public)
 		}
 	}

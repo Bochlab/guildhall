@@ -351,11 +351,14 @@ func (c *Catalog) mayApprove(ctx context.Context, q *db.Queries, id int64, r db.
 	return nil
 }
 
-// alone reports whether release r needs no second person. Who may approve it is mayApprove's to say.
-func (c *Catalog) alone(ctx context.Context, q *db.Queries, r db.Release) (bool, error) {
+// alone reports whether p needs no second person for release r. Whether they may approve it is mayApprove's to say.
+func (c *Catalog) alone(ctx context.Context, q *db.Queries, r db.Release, p db.Person) (bool, error) {
 	s, err := q.GetSettings(ctx)
 	if err != nil || !s.SecondPerson {
 		return err == nil, err
+	}
+	if !p.IsAdmin {
+		return false, nil
 	}
 	return c.shipped(ctx, q, r)
 }
@@ -559,11 +562,15 @@ func (c *Catalog) approveCode(ctx context.Context, q *db.Queries, r db.Release) 
 
 // Approve records that person p approves release id as they were shown it, by digest, and makes it live. req.Reason is
 // theirs when its test runs did not pass. A release that was not sent to review goes there by the same press when p needs
-// nobody else: with the second person off, or for ready-made content.
+// nobody else: with the second person off, or for ready-made content. Whom a Course is for, req.Public, is an Admin's to
+// say, and counts from the moment it goes live by this press: one that does not stays as it was.
 func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.ReleaseApprove) (db.Release, []Installation, error) {
 	why, err := checkNote(req.Reason)
 	if err != nil {
 		return db.Release{}, nil, err
+	}
+	if req.Public != nil && !p.IsAdmin {
+		return db.Release{}, nil, forbidden("an Admin decides whether everyone can take a Course")
 	}
 	var r db.Release
 	err = c.pool.Tx(ctx, func(tx *db.Tx) error {
@@ -580,7 +587,7 @@ func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.Re
 			return err
 		}
 		if r.State == stateTesting {
-			if yes, err := c.alone(ctx, q, r); err != nil {
+			if yes, err := c.alone(ctx, q, r, p); err != nil {
 				return err
 			} else if yes {
 				if _, err := q.SubmitRelease(ctx, db.SubmitReleaseParams{ID: id, Note: r.Note, Person: p.ID, Email: p.Email}); err != nil {
@@ -613,9 +620,11 @@ func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.Re
 			}
 		} else {
 			req.Rank = ""
-			if req.Public != nil { // before blocks, which refuses a Public Exam
-				if _, err := q.SetCoursePublic(ctx, db.SetCoursePublicParams{ID: r.CourseID.Int64, Public: *req.Public}); err != nil {
+			if req.Public != nil && *req.Public {
+				if co, err := q.GetCourse(ctx, r.CourseID.Int64); err != nil {
 					return err
+				} else if co.Style == "exam" {
+					return ErrExamPublic
 				}
 			}
 		}
@@ -632,7 +641,7 @@ func (c *Catalog) Approve(ctx context.Context, p db.Person, id int64, req api.Re
 	if err != nil {
 		return db.Release{}, nil, err // nothing was approved
 	}
-	now, done, err := c.Publish(ctx, id)
+	now, done, err := c.publish(ctx, id, req.Public)
 	if now.ID == 0 {
 		now = r
 	}
@@ -675,6 +684,11 @@ func (c *Catalog) findings(ctx context.Context, r db.Release, designs func(conte
 // in one step. Until then the old release stays live. What stops it is kept with the release, and calling it again
 // goes on from there. Its approver must still be one who may approve it.
 func (c *Catalog) Publish(ctx context.Context, id int64) (r db.Release, done []Installation, err error) {
+	return c.publish(ctx, id, nil)
+}
+
+// publish is Publish, and makes a Course Public or Private as it goes live; public nil leaves that as it is.
+func (c *Catalog) publish(ctx context.Context, id int64, public *bool) (r db.Release, done []Installation, err error) {
 	cl, err := c.pool.Claim(ctx, fmt.Sprintf("release %d", id))
 	if err != nil {
 		return r, nil, err
@@ -691,7 +705,7 @@ func (c *Catalog) Publish(ctx context.Context, id int64) (r db.Release, done []I
 		done, err = c.installCode(ctx, r, false)
 	}
 	if err == nil {
-		err = c.pool.Tx(ctx, func(tx *db.Tx) error { return c.goLive(ctx, tx, r) })
+		err = c.pool.Tx(ctx, func(tx *db.Tx) error { return c.goLive(ctx, tx, r, public) })
 	}
 	if err != nil {
 		// Kept also when the request that asked is gone.
@@ -720,10 +734,15 @@ func (c *Catalog) stillApproved(ctx context.Context, q *db.Queries, r db.Release
 	return nil
 }
 
-func (c *Catalog) goLive(ctx context.Context, tx *db.Tx, r db.Release) error {
+func (c *Catalog) goLive(ctx context.Context, tx *db.Tx, r db.Release, public *bool) error {
 	q, ctx := db.New(tx), db.InTx(ctx, tx)
 	if err := c.stillApproved(ctx, q, r); err != nil {
 		return err
+	}
+	if public != nil && r.CourseID.Valid { // before blocks, which refuses a Public Exam
+		if _, err := q.SetCoursePublic(ctx, db.SetCoursePublicParams{ID: r.CourseID.Int64, Public: *public}); err != nil {
+			return err
+		}
 	}
 	if err := c.blocks(ctx, r); err != nil {
 		return err
@@ -1255,16 +1274,16 @@ func (c *Catalog) approvers(ctx context.Context, q *db.Queries, r db.Release, ms
 	if err != nil {
 		return nil, err
 	}
-	alone, err := c.alone(ctx, q, r)
+	s, err := q.GetSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	s, err := q.GetSettings(ctx)
+	shipped, err := c.shipped(ctx, q, r)
 	out := []string{}
 	for _, x := range people {
 		switch {
-		case code && !x.IsAdmin, s.SecondPerson && alone && !x.IsAdmin: // ready-made content is an Admin's
-		case alone, !helped(x.ID, x.Email, ms) && !slices.Contains(commits, x.Email) && (x.IsAdmin || !erasedMaker(ms, commits)):
+		case code && !x.IsAdmin:
+		case !s.SecondPerson, shipped && x.IsAdmin, !helped(x.ID, x.Email, ms) && !slices.Contains(commits, x.Email) && (x.IsAdmin || !erasedMaker(ms, commits)):
 			out = append(out, x.Email)
 		}
 	}

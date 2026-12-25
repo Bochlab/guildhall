@@ -3762,7 +3762,7 @@ export interface ReadyItem {
   description: string;
   /**
    * State is ready, ludus (it waits for Ludus), template (it waits for one to be built), busy (approved, and not live
-   * yet), published, or other: people have something else under its name.
+   * yet), design (a Course whose Range design is busy), published, or other: people have something else under its name.
    */
   state: string;
   why: string;

@@ -8,8 +8,9 @@ import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 import { RANKS } from "@/lib/blueprintFilter"
 import { plural } from "@/lib/course"
 import { isOpen, statesOf } from "@/lib/forge"
-import { anyOf, leftOf, nextOf, type Step } from "@/lib/next"
+import { anyOf, leftOf, needsNobody, nextOf, type Step } from "@/lib/next"
 import { minute } from "@/lib/format"
+import { useMe } from "@/shared/me"
 import { SwitchTo } from "@/shared/ViewAs"
 import { type Remarks, toSend } from "./Comments"
 import { useForgeAct } from "./act"
@@ -47,8 +48,9 @@ export const Before = ({ d, r }: { d: ProjectDetail; r: Release }) => (
 export function Approve({ d, r, ready = true, action, onDone, children }: { d: ProjectDetail; r: Release; ready?: boolean; action: [string, string]; onDone: () => void; children?: ReactNode }) {
   const [rank, setRank] = useState(r.rank)
   const [reason, setReason] = useState("")
-  // Asked once, when people first get it. An Exam is only ever assigned.
-  const asks = r.kind === "course" && !d.project.live && !d.exam
+  // Asked once, when people first get it, and of an Admin. An Exam is only ever assigned.
+  const first = r.kind === "course" && !d.project.live && !d.exam
+  const asks = first && !!useMe()?.isAdmin
   const [open, setOpen] = useState(true)
   const approve = useForgeAct(() => api<Release>(step(r, "approve"), { digest: r.digest, rank, reason: reason.trim(), ...(asks ? { public: open } : {}) } satisfies ReleaseApprove), onDone)
   return (
@@ -61,6 +63,7 @@ export function Approve({ d, r, ready = true, action, onDone, children }: { d: P
           ))}
         </fieldset>
       )}
+      {first && !asks && <p className="mt-3 text-small text-muted">Only people it is assigned to can take it, until an Admin opens it to everyone.</p>}
       {r.kind === "course" && d.project.live > 0 && <p className="mt-3 text-small text-muted">Who began the release before stays on it: an Instructor moves them on the Assignment.</p>}
       {r.kind === "design" && (
         <div className="mt-3.5">
@@ -136,8 +139,12 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
   const size = d.testRamGB ? ` It takes ${d.testRamGB} GB of RAM.` : ""
   const again = r?.tests.some((t) => t.unit === unit && t.state === "failed")
   const back = d.releases[0]?.state === "returned" ? d.releases[0] : undefined
-  const alone = !d.secondPerson || d.approvers.includes(me.email)
-  const untested = <Button key="untested" variant="plain" disabled={busy} onClick={() => (alone ? publish.mutate(undefined) : setAsking("send"))}>{alone ? "Publish without a test run" : "Send to review without a test run"}</Button>
+  const alone = needsNobody(d, me.email) && !r?.whyNot
+  const others = (r ?? d).approvers.filter((x) => x !== me.email)
+  // Whoever sends it has a hand in it, so who could approve another's release does not send it.
+  const mine = !r || r.submittedBy === me.email || !!r.whyNot
+  const by = anyOf(who) || "an Admin"
+  const untested = (alone || mine && others.length > 0) && <Button key="untested" variant="plain" disabled={busy} onClick={() => (alone ? publish.mutate(undefined) : setAsking("send"))}>{alone ? "Publish without a test run" : "Send to review without a test run"}</Button>
   const takeBack = open && open.state !== "testing" && open.submittedBy === me.email && <Button variant="normal" onClick={() => setAsking("back")}><Undo2 aria-hidden /> Take it back</Button>
   const startTest = <Button disabled={busy} onClick={() => test.mutate(undefined)}><Play aria-hidden /> {test.isPending ? "Starting..." : again ? "Test it again" : "Start a test run"}</Button>
 
@@ -146,13 +153,14 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
     fix: [w.linked ? "Next: fix in Git what the check found, then pull." : "Next: fix what the check found.", <Button onClick={fix}>{w.linked ? "See" : "Fix"} {plural(d.problems.length, "problem")}</Button>],
     test: [again ? "The last test run failed. Next: fix it, or test it again." : `Next: try ${name} on a real Range.${size}`, startTest, d.testUnits > 0 && untested],
     let: [`Next: read its code for the Ludus server under Review, and let it in. Then ${nameOf(open?.submittedBy ?? "")} can test it.`, <Button disabled={busy} onClick={() => setAsking({ what: "let", r: open! })}><ShieldCheck aria-hidden /> Let this code in</Button>],
-    code: [`Next: ${anyOf(who)} lets its code onto the Ludus server, as an Admin. Then you can test it.`],
+    code: [`Next: ${by} lets its code onto the Ludus server, as an Admin. Then you can test it.`],
     running: [solvingBy(r, unit) ? `${nameOf(solvingBy(r, unit)!)} does the exercise on the test Range now.` : "The test run is going on. This page follows it.", undefined, view !== "test-runs" && <Button variant="normal" onClick={() => show("test-runs")}>Look at it</Button>],
     solve: [`Next: do the exercise${d.testUnits > 1 ? ` of ${unit}` : ""} on your test Range, then have it graded.`, <Button disabled={grade.isPending} onClick={solved}><Check aria-hidden /> {grade.isPending ? "Grading..." : "Grade my solution"}</Button>],
     publish: [r && !r.untested && d.testUnits ? "It is tested and ready." : "It is ready.", <Button disabled={busy} onClick={() => publish.mutate(undefined)}><Send aria-hidden /> {publish.isPending ? "One moment..." : "Publish"}</Button>],
-    send: [`Next: ${anyOf(who)} approves it.`, <Button disabled={busy} onClick={() => setAsking("send")}><Send aria-hidden /> Send to review</Button>],
+    send: [`Next: ${by} approves it.`, <Button disabled={busy} onClick={() => setAsking("send")}><Send aria-hidden /> Send to review</Button>],
+    theirs: [`Next: ${by} sends it to review. Then you can approve it.`],
     approve: ["Next: read what changed, then publish it or send it back.", view !== "review" && <Button onClick={() => show("review")}>Read the changes</Button>, takeBack],
-    others: [`Next: ${anyOf(who)} approves it. ${open?.makers.includes(me.email) ? "You made it, so you cannot." : `You cannot: ${open?.whyNot}.`}`, undefined, takeBack],
+    others: [`Next: ${by} approves it. ${open?.makers.includes(me.email) ? "You made it, so you cannot." : `You cannot: ${open?.whyNot}.`}`, undefined, takeBack],
     nobody: [me.isAdmin ? "Someone else has to approve it, and nobody else here can." : "Someone else has to approve it, and nobody here can. Ask an Admin to invite someone, or to let people publish on their own.",
       me.isAdmin && <Button asChild><Link to="/admin/settings/forge"><Settings aria-hidden /> Let me publish on my own</Link></Button>,
       <>{me.isAdmin && <Button asChild variant="normal"><Link to="/admin/people"><UserPlus aria-hidden /> Invite someone</Link></Button>}{takeBack}</>],
@@ -168,14 +176,14 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
         <p className="flex flex-wrap gap-2"><Standing p={p} /></p>
         <p className="mt-1.5 text-body [overflow-wrap:anywhere]">{seenAs(d)} <span className="text-muted" role="status">{line}</span></p>
         {back && <p className="mt-1.5 text-small [overflow-wrap:anywhere] whitespace-pre-wrap text-gold">It was sent back{back.reason ? `: ${back.reason}` : "."}</p>}
-        {(now === "code" || now === "others") && open!.code.length > 0 && <SwitchTo me={me} role="admin" className="mt-2.5" />}
+        {(now === "nobody" || (now === "code" || now === "others") && open!.code.length > 0) && <SwitchTo me={me} role="admin" className="mt-2.5" />}
       </div>
       {/* The main button is the last one beside the text, and the first one under it on a phone. */}
       {(main || more) && <span className="acts max-sm:flex-col max-sm:items-start sm:flex-row-reverse">{main}{more}</span>}
       {failed && !(failed instanceof ApiError && failed.message === open?.problem) && <Note tone="bad" role="alert" className="w-full">{failed.message}</Note>}
 
       {asking === "send" && !["others", "nobody"].includes(now) && (
-        <FormWindow title="Send it to review?" line={`${anyOf((r ?? d).approvers)} reads what changed and publishes it, or sends it back.${r?.untested || (!r && d.testUnits) ? " Without a passed test run they have to say why." : ""}`} action={send.isPending ? "Sending..." : "Send to review"}
+        <FormWindow title="Send it to review?" line={`${anyOf(others) || "An Admin"} reads what changed and publishes it, or sends it back.${r?.untested || (!r && d.testUnits) ? " Without a passed test run they have to say why." : ""}`} action={send.isPending ? "Sending..." : "Send to review"}
           busy={send.isPending} error={send.error} onCancel={() => { send.reset(); close() }} onSubmit={(v) => send.mutate(v.note)}>
           <Label htmlFor="submit-note" className="mt-3.5 mb-1.5 text-small font-semibold">Note for the reviewer (optional)</Label>
           <textarea id="submit-note" name="note" rows={3} maxLength={4000} className="input" placeholder="What changed, and how you tested it." />
@@ -194,7 +202,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
           {asking.r.whyNot ? (
             <div className="mt-5 flex flex-wrap justify-end gap-2.5">
               <Button variant="normal" onClick={close}>Close</Button>
-              {asking.r.approvers.length > 0 ? <Button onClick={() => setAsking("send")}>Send it to {anyOf(asking.r.approvers)}</Button> : <p className="w-full text-small">Nobody here can. Ask for an Admin's help.</p>}
+              {asking.r.approvers.some((x) => x !== me.email) ? <Button onClick={() => setAsking("send")}>Send it to {anyOf(asking.r.approvers.filter((x) => x !== me.email))}</Button> : <p className="w-full text-small">Nobody here can. Ask for an Admin's help.</p>}
             </div>
           ) : <>
             <Before d={d} r={asking.r} />

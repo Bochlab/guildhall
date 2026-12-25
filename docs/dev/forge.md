@@ -34,11 +34,12 @@ A **project** is one Course (a CTF or an Exam too) or one Range design. Several 
 
 The program holds the Courses and Range designs of `starter/` (`ready.go`). An Admin publishes what is ready of them with one button, in the setup or under Library.
 
-- **What it skips**: the Test run on this Ludus, and the second person where that rule is on. Both were done where Guildhall is built, for these files, and whoever runs this program already trusts what is in it. An approval keeps that reason in the audit.
+- **What it skips**: the Test run on this Ludus, and the second person where that rule is on. Both were done where Guildhall is built, for these files, and whoever runs this program already trusts what is in it. The audit has a line for the button, and one for each release.
 - **What it does not skip**: it takes an Admin, signed in, as a design brings a role to the Ludus host. The page names that code and what it takes the place of there. The button names the digest of what was shown, and anything else is refused. Check runs, the release is frozen, and it goes live by the same steps as any other.
-- **What counts as ready-made is decided by content**, each time: every file of the revision and, for a Course, the digest of each live design it launches (`shipped`). No mark is kept that a changed copy could carry along. An edited copy goes the ordinary path. After an update of Guildhall, an approval that is not live yet no longer counts if its content is no longer what this version holds.
+- **What counts as ready-made is decided by content**, each time: every file of the revision and, for a Course, the digest of each live design it launches (`shipped`). No mark is kept that a changed copy could carry along. An edited copy goes the ordinary path. Where the second-person rule is on, an approval by a maker that waits for Ludus stops counting if an update of Guildhall changed that content meanwhile.
 - **It never goes on top of anything.** A project of that name with other files, one from a repository, another live version or a retired one stays as it is, and the page says why. Nothing is published without the button, so an update of Guildhall changes no content.
 - A design that fails keeps back only the Courses that launch it. The Courses become Public, which the page says before.
+- **Whom a Course is for** is an Admin's to say, here and at any first release: publishing by an Author leaves it Private. It counts from the moment the release goes live.
 - `ready_test.go` proves each of these.
 
 ### Every approval

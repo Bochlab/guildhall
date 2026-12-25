@@ -78,6 +78,7 @@ export function Ready({ me, wide }: { me: Me; wide?: boolean }) {
           {build.isError && <Note tone="bad" role="alert" className="mt-3">{build.error.message}</Note>}
         </Group>
       )}
+      <Group title="Waits for its Range design" of={on("design")} line="Publish these once it is live. This page follows it." />
       <Group title="Published" of={on("published", "busy")} />
       <Group title="Yours is another one" of={on("other")} line="The Forge has something of its own under these names, and that stays as it is." />
     </>
