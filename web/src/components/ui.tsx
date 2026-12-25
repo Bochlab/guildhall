@@ -73,13 +73,14 @@ export function ReadError({ what, error, onRetry, retrying, stale, className = "
   const says = stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`
   if (error instanceof ApiError && error.status === 401) return <Note tone="warn" className={className}>{says}</Note>
   return (
-    <Note tone={stale ? "warn" : "bad"} role="alert" className={className}>
-      <p>
+    <Note tone={stale ? "warn" : "bad"} className={className}>
+      <p role="alert">
         {says}
         {error?.message && <span className="text-muted"> {error.message}</span>}
       </p>
-      {/* type="button": a Retry inside a form only reads again, never submits it. */}
-      <Button type="button" variant="normal" size="sm" className="mt-1.5" disabled={retrying} onClick={onRetry}>
+      {/* type="button": a Retry inside a form only reads again, never submits it. A disabled button would lose the keyboard's
+          focus, and in the alert its text would have the whole message read out again. */}
+      <Button type="button" variant="normal" size="sm" className="mt-1.5" aria-disabled={retrying} onClick={() => { if (!retrying) onRetry() }}>
         <RefreshCw aria-hidden /> {retrying ? "Retrying..." : "Retry"}<span className="sr-only"> {what}</span>
       </Button>
     </Note>

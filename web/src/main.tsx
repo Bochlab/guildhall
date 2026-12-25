@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { BrowserRouter } from "react-router"
 import { ApiError, FRESH } from "@/api/client"
+import { keepFailures } from "@/lib/failures"
 import { App } from "./App"
 import "./index.css"
 
@@ -14,6 +15,8 @@ const queryClient = new QueryClient({
   // Whatever was changed, what the next page asks for is read again.
   mutationCache: new MutationCache({ onError: refused, onSuccess: () => { void queryClient.invalidateQueries({ refetchType: "none" }) } }),
 })
+
+keepFailures(queryClient.getQueryCache())
 
 // After an upgrade an open tab may ask for a file that is gone: read the new page, once.
 window.addEventListener("vite:preloadError", (e) => {
