@@ -181,6 +181,12 @@ export async function openPerson(p: Page, email: string) {
   return win
 }
 
+/** Where a project of the Forge stands, with its next step, and one of the parts of its page. */
+export const stands = (p: Page = page) => p.getByRole("region", { name: "Where it stands" })
+export const part = (p: Page, name: "Edit" | "Test runs" | "Review" | "Releases") => p.getByRole("navigation", { name: "Parts of the project" }).getByRole("button", { name, exact: true })
+/** Every project in the list of the Forge's page, published ones first. */
+export const listed = (p: Page = page) => p.getByRole("main").locator("ul.rows > li")
+
 /** Destroys the open Range, which must ask first. */
 export async function destroy(page: Page, name = /AD basic/) {
   const range = page.getByRole("region", { name })

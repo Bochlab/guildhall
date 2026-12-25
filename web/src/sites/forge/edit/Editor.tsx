@@ -181,7 +181,6 @@ function Design({ w, place, revisions, remove }: Side) {
         {here === "settings" && <CommentsHere w={w} go={go} whole />}
         {here === "files" ? <Files w={w} place={place} go={go} /> : here === "revisions" ? revisions : broken ? <NoForm y={broken} go={go} /> : (
           <>
-            {clean && w.d.problems.map((p, k) => <Note key={k} tone="bad" className="mb-3"><p className="[overflow-wrap:anywhere]">{p.message}</p>{p.field && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: p.field })}>Go to it</Button>}</Note>)}
             <RefusedNote />
             <DesignFrame x={x} at={here.startsWith("ludus/") ? ["ludus", i] : here === "network" ? ["network"] : []}>
               <fieldset disabled={w.linked} className="min-w-0">

@@ -1,20 +1,26 @@
 import type { FileChange, Project, ProjectDetail, ProjectProgress, Release } from "@/api/types"
 import { lineDiff } from "./lineDiff"
 
-/** The one path of a project, in order. */
-export const STEPS = ["Draft", "Check", "Test run", "Review", "Published"] as const
-export type Step = 0 | 1 | 2 | 3 | 4
-
 const OPEN = ["testing", "review", "approved"]
 /** Whether a release is still on its way: tested, reviewed, or approved and not live yet. */
 export const isOpen = (r: Pick<Release, "state">) => OPEN.includes(r.state)
 
-/** Where a project is on its path. Without a release on its way it is a draft, unless its newest revision is the one
- * published. */
-export function stepOf(p: Pick<Project, "state" | "revision" | "releaseRevision">): Step {
-  if (p.state === "testing") return 2
-  if (p.state === "review" || p.state === "approved") return 3
-  return (p.state === "published" || p.state === "retired") && p.releaseRevision === p.revision ? 4 : 0
+export type State = "draft" | "testing" | "review" | "approved" | "published" | "changes" | "retired"
+type Standing = Pick<Project, "state" | "revision" | "releaseRevision" | "live" | "testing">
+
+/** Where a project stands: one state, and for what is published a second one while something newer is on its way. */
+export function statesOf(p: Standing): State[] {
+  const last = (p.state === "published" || p.state === "retired") && p.releaseRevision === p.revision
+  const now: State[] = p.state === "review" || p.state === "approved" ? [p.state] : p.testing ? ["testing"] : last ? [] : ["changes"]
+  if (p.live) return ["published", ...now]
+  if (p.state === "retired") return ["retired", ...now]
+  return now[0] === "changes" ? ["draft"] : now
+}
+
+/** The states in words, as every list and page says them. */
+export const STATES: Record<State, string> = {
+  draft: "Draft", testing: "Being tested", review: "Waiting for review", approved: "Approved, goes live soon",
+  published: "Published", changes: "Newer changes, not published", retired: "Retired",
 }
 
 /** A release's state in words, with the tone of its badge. */
@@ -29,12 +35,6 @@ export function isNewest(d: ProjectDetail, now: ProjectProgress) {
   const of = (x: ProjectProgress) => JSON.stringify([x.project, x.commentChanges, x.problem, x.tests.map((t) => [t.unit, t.at, t.state, t.rangeId])])
   const r = d.releases.find((r) => r.id === d.project.releaseId)
   return of({ project: d.project, commentChanges: d.commentChanges, problem: r?.problem ?? "", tests: r?.tests ?? [] }) === of(now)
-}
-
-/** The Range Units of a Course's release: those with a test run, and those the server says have no passed one. */
-export function unitsOf(r: Pick<Release, "tests" | "untested">): string[] {
-  const missing = /have no passed test run: (.+)$/.exec(r.untested)?.[1].split(", ") ?? []
-  return [...new Set([...r.tests.map((t) => t.unit), ...missing])].sort()
 }
 
 /** Whether a file of a Range design is code that runs on the Ludus host: a role, a collection or a template. */
@@ -102,18 +102,12 @@ export function fileOf(text: string) {
   return btoa(s)
 }
 
-/** A release that is tested, reviewed, approved and not live, or sent back: not finished. */
-export const unfinished = (p: Pick<Project, "state">) => p.state === "returned" || OPEN.includes(p.state)
-
-/** The step of a project's path where its unfinished release is worked on. */
-export const releaseStep = (p: Pick<Project, "state">) => (p.state === "testing" ? "test-run" : "review")
+/** Whether something of a project is on its way to people, or was sent back. */
+export const unfinished = (p: Pick<Project, "state" | "testing">) => p.testing || ["review", "approved", "returned"].includes(p.state)
 
 export const KIND: Record<string, string> = { course: "Course", design: "Range design" }
 
 export const projectPath = (id: number) => `/forge/projects/${id}`
-
-/** Where a project is on its path, in words. */
-export const stateOf = (p: Project) => (p.state === "approved" || p.state === "retired" ? STATE[p.state][0] : STEPS[stepOf(p)])
 
 /** Words as lower-case letters and digits joined by dashes, without accents: for a key, a short name or a file name. */
 export const plain = (words: string) => words.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")

@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { app, test } from "./server"
-import { admin, approveAlone, inReview, publish } from "./staff"
+import { admin, approveAlone, inReview, publish, stands } from "./staff"
 
 // One Course over its releases, as staff read it on the Courses page: a change of source, a release replaced while its
 // review was open, and a retirement while the drawer was open.
@@ -148,7 +148,7 @@ test("a new version from a publisher's ZIP stays one Course, and nothing in it r
 test("Approve on a page whose release a newer one replaced is refused, and the page says so", async () => {
   await page.keyboard.press("Escape")
   await page.goto("/forge/projects")
-  await page.getByRole("list", { name: "Projects" }).getByRole("link", { name: /Geology/ }).first().click()
+  await page.getByRole("main").getByRole("link", { name: /Geology/ }).first().click()
   await expect(page.getByRole("button", { name: "Approve and publish" })).toBeEnabled()
   // An activity of a publisher's can give answers away where Guildhall cannot see it: the approver is told.
   await expect(page.getByText(/It holds a publisher's cmi5 package/)).toBeVisible()
@@ -165,7 +165,7 @@ test("Approve on a page whose release a newer one replaced is refused, and the p
   expect(list.filter((c) => c.slug === slug).map((c) => c.status)).toContain("replaced")
   expect(list.filter((c) => c.slug === slug && c.status === "approved")).toHaveLength(1)
   await page.getByRole("button", { name: "Approve and publish" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  await expect(stands(page).getByText("Published", { exact: true })).toBeVisible()
   await page.getByRole("link", { name: "Open it in the Library" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Introduction to Geology" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Retire" })).toBeEnabled()

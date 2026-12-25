@@ -85,8 +85,9 @@ test("the setup step shows the fingerprint before the key is sent", async ({ pag
   await expect(page.getByRole("status").filter({ hasText: "connected to Ludus, and the tunnel into Ranges is up" })).toBeVisible()
   await checkAll(page, "Ludus connected")
   await shots(page, "setup-ludus-connected")
-  await page.getByRole("link", { name: "Continue to the Forge" }).click()
-  await expect(page).toHaveURL(/\/forge$/)
+  await page.getByRole("link", { name: "Continue" }).click()
+  await expect(page).toHaveURL(/\/setup\/courses$/)
+  await page.goto("/forge")
   await expect(page.getByText("No Range can launch.")).toHaveCount(0)
 })
 

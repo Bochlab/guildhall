@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { inReview, onAdminPage, page, person, post, shots } from "./staff"
+import { inReview, onAdminPage, page, person, post, shots, stands } from "./staff"
 
 // Comments in a review: written on a line and on a unit, sent with the return, answered in the editor, and read in the
 // next review. Ann writes the Course, the Admin reviews it.
@@ -85,7 +85,7 @@ test("a reviewer comments on a line and a unit, and the comments outlast a new r
 
 test("the Author goes to each comment, answers it, and marks it done", async () => {
   test.setTimeout(180_000)
-  await ann.goto(at + "?step=draft")
+  await ann.goto(at + "?tab=edit")
   await ann.getByRole("button", { name: "3 open comments" }).click()
   const all = ann.getByRole("dialog", { name: "Review comments" })
   await expect(all.getByRole("list", { name: "Open comments" }).locator("> li")).toHaveCount(3)
@@ -157,7 +157,7 @@ test("the next review, on a phone, shows what is open and answered, and approves
   await page.getByRole("button", { name: /^Mark as done ?: the comment on Practice$/ }).click()
   await expect(open.locator("> li")).toHaveCount(1)
   await page.getByRole("button", { name: "Approve and publish" }).click()
-  await expect(page.getByRole("heading", { level: 2, name: "Live" })).toBeVisible()
+  await expect(stands().getByText("Published", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "1 open comment" })).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
 })

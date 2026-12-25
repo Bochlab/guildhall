@@ -458,7 +458,7 @@ test("a learner reports a problem with a unit, and an Author reads and closes it
 test("an Author reads which wrong answers people gave and accepts one", async () => {
   test.setTimeout(120_000)
   const { projects } = (await (await page.request.get("/api/forge")).json()) as { projects: { id: number; slug: string }[] }
-  await page.goto(`/forge/projects/${projects.find((p) => p.slug === "basics")!.id}?step=draft&at=units/1`)
+  await page.goto(`/forge/projects/${projects.find((p) => p.slug === "basics")!.id}?tab=edit&at=units/1`)
   const items = page.getByRole("list", { name: "Questions" }).locator("> li")
   await expect(items).toHaveCount(3)
   await items.nth(1).getByText("Wrong answers that people gave").click()
