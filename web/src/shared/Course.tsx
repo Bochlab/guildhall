@@ -224,10 +224,13 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
               <li key={q.key} className="rounded-md border border-line bg-control p-2.5 text-small">
                 <p className="mb-1 flex flex-wrap gap-1.5"><span className="text-small text-muted">{n + 1}.</span><span className="flex-1 whitespace-pre-wrap">{q.prompt}</span>
                   {u.kind === "quiz" && <span className="text-small text-muted">weight {q.weight ?? 1}</span>}</p>
+                {!!q.orders?.length && <p className="text-muted">Also right: {q.orders.map((o) => o.replaceAll(",", ", ")).join("; ")}</p>}
+                {q.feedback && <p className="text-muted">Feedback: {q.feedback}</p>}
                 <ul className="grid gap-0.5">
-                  {q.choices.map((ch) => (
+                  {q.answers?.map((a) => <li key={a}><span className="bdg ok">Answer</span> <span className="font-mono">{a}</span></li>)}
+                  {q.choices?.map((ch, step) => (
                     <li key={ch.key}>
-                      {ch.key === q.answer ? <span className="bdg ok">Answer</span> : <span className="bdg">Choice</span>} {ch.text}
+                      {q.kind === "ordering" ? <span className="bdg">Step {step + 1}, {ch.key}</span> : ch.key === q.answer ? <span className="bdg ok">Answer</span> : <span className="bdg">Choice</span>} {ch.text}
                       {ch.feedback && <span className="text-muted"> - {ch.feedback}</span>}
                     </li>
                   ))}

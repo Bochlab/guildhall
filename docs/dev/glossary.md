@@ -43,12 +43,15 @@ An assignable unit of a Course that gives the Trainee a Range and is graded by C
 _Avoid_: Lab, challenge unit, exercise
 
 **Knowledge check**:
-An assignable unit of a Course with single-choice practice questions and feedback on every choice, not scored. Satisfied once completed by default; it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with practice questions and feedback on every answer, not scored. Satisfied once completed by default; it never earns XP, Exam credit or CTF points.
 _Avoid_: Quiz (for the unscored kind), question set
 
 **Quiz**:
-An assignable unit of a Course with scored single-choice questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
+An assignable unit of a Course with scored questions, each with a weight, passed when the share of weight answered right reaches its pass mark, as it is or rounded to the whole percent. Ordinary learning only: it never earns XP, Exam credit or CTF points.
 _Avoid_: Test, exam (for a quiz)
+
+**Question**:
+Part of a Knowledge check or a Quiz: a single choice, a fill-in (a short typed answer, compared without its capital letters and extra spaces) or an ordering (steps put in order). It may have more than one right answer or order.
 
 **Assignment**:
 An Instructor's grant of a Course or Range design to Trainees or a Class, giving each Trainee their own Range. It may carry a window of days outside which it cannot be launched, a due date that only reminds, or for an Exam the day it is scheduled. A Campaign is the kind of Assignment that gives one Class several Courses in order.

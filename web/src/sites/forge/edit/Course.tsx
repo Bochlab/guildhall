@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
 import { Fragment, lazy, startTransition, Suspense, useContext, useDeferredValue, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Forge, ProjectDetail } from "@/api/types"
-import { Button, Label, Note } from "@/components/ui"
+import type { Blueprint, Forge, ProjectDetail, WrongAnswer } from "@/api/types"
+import { Button, Input, Label, Note } from "@/components/ui"
 import { KIND_WORD, plural } from "@/lib/course"
 import { fileUrl, projectPath } from "@/lib/forge"
 import { FormField } from "@/shared/Form"
@@ -158,7 +158,7 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
   const all = rows(y.get(at)), ids = useIds(keysOf(all))
   return (
     <Panel id="questions-title" title="Questions">
-      <p className="mb-3 text-small text-muted">{quiz ? "Each has one right answer: mark it. Learners see their score, never which answer was right." : "Each has one right answer: mark it. Learners read the feedback of the answer they pick, and nothing is scored."}</p>
+      <p className="mb-3 text-small text-muted">{quiz ? "Learners see their score, never which answer was right." : "Learners read the feedback after each answer, and nothing is scored."}</p>
       <ol className="grid gap-4" aria-label="Questions">
         {all.map((q, i) => (
           <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
@@ -173,17 +173,137 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
   )
 }
 
+const ANSWERS: [string, string][] = [["choice", "The learner picks one answer"], ["fill_in", "The learner types a short answer"], ["ordering", "The learner puts steps in order"]]
+
+/** How a question is answered. What is written stays as far as the other kind takes it. */
+function QuestionKind({ y, at, kind }: { y: Yaml; at: Path; kind: string }) {
+  const id = [...at, "kind"].join("/")
+  const change = (to: string) => y.run((s) => {
+    const q = y.get(at) as Record<string, unknown>
+    const steps = rows(q.choices), answers = rows(q.answers).map(String)
+    const set = (k: string, v: Value | undefined) => { if (v !== undefined || q[k] !== undefined) s = setAt(s, [...at, k], v) }
+    set("kind", to === "choice" ? undefined : to)
+    set("answer", undefined)
+    set("orders", undefined)
+    if (to === "fill_in") {
+      set("choices", undefined)
+      set("answers", [str(steps.find((c) => str(c, "key") === q.answer), "text")])
+    } else {
+      set("answers", undefined)
+      if (kind === "fill_in") set("choices", [{ key: "a", text: answers[0] ?? "" }, { key: "b", text: "" }])
+      else if (to === "ordering") steps.forEach((c, k) => { if (str(c, "feedback")) s = setAt(s, [...at, "choices", k, "feedback"], undefined) })
+      if (to === "choice") set("feedback", undefined)
+    }
+    return s
+  }, at)
+  return (
+    <div className="mt-3">
+      <Label htmlFor={id} className="mb-1.5 text-small font-semibold">How it is answered</Label>
+      <select id={id} className="input" value={kind || "choice"} onChange={(e) => change(e.target.value)}>
+        {!ANSWERS.some(([v]) => v === (kind || "choice")) && <option value={kind}>{kind}</option>}
+        {ANSWERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  )
+}
+
+/** The steps of an ordering, in the right order, and the other orders that are right too. */
+function Steps({ y, at, name, within }: { y: Yaml; at: Path; name: string; within: string }) {
+  const { w, focus } = useContext(Editing)
+  const inner = [...at, "choices"], steps = rows(y.get(inner)), orders = rows(y.get([...at, "orders"])), ids = useIds(keysOf(steps))
+  const remove = useRemove(y)
+  const without = (key: string) => (s: string) => orders.reduce<string>((t, o, i) => setAt(t, [...at, "orders", i], keysIn(o).filter((k) => k !== key).join(", ")), s)
+  return (
+    <fieldset className="mt-4 min-w-0">
+      <legend className="text-small font-semibold">Steps, in the right order</legend>
+      <p className="text-small text-muted">Learners get them sorted by the alphabet, so leave out numbers and words that give the order away.</p>
+      {steps.map((c, k) => (
+        <Fragment key={ids[k]}><Undo y={y} list={inner} i={k} />
+        <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="flex min-w-0 items-end gap-1">
+          <TextField y={y} at={[...inner, k, "text"]} label={<span className="sr-only">Step {k + 1} of {name}</span>} max={200} className="mt-1.5! flex-1" />
+          {!w.linked && <>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} up`} disabled={k === 0} onClick={() => y.run((s) => moveItem(s, inner, k, k - 1), inner)}><ArrowUp aria-hidden /></Button>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} down`} disabled={k === steps.length - 1} onClick={() => y.run((s) => moveItem(s, inner, k, k + 1), inner)}><ArrowDown aria-hidden /></Button>
+            <Button type="button" variant="plain" size="icon" aria-label={`Remove step ${k + 1} of ${name}`} disabled={steps.length <= 2} onClick={() => remove(inner, k, `step ${k + 1} of ${name}`, orders.length ? { edit: without(str(c, "key")), and: "its place in the other orders" } : {})}><Trash2 aria-hidden /></Button>
+          </>}
+        </div></Fragment>
+      ))}
+      <Undo y={y} list={inner} i={steps.length} />
+      {orders.map((o, k) => <OtherOrder key={k} y={y} at={[...at, "orders", k]} order={keysIn(o)} steps={keysOf(steps)} n={k + 1} onRemove={() => remove([...at, "orders"], k, `order ${k + 1} of ${name}`)} />)}
+      <Undo y={y} list={[...at, "orders"]} />
+      {!w.linked && <div className="mt-2 flex flex-wrap gap-2">
+        {steps.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+          const taken = takenIn(w, within, keysOf(steps)), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("s", 2, taken)
+          if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, steps.length].join("/"))
+        }}><Plus aria-hidden /> Add a step</Button>}
+        {orders.length < 20 && steps.length > 1 && <Button type="button" variant="normal" size="sm" onClick={() => { if (y.run((s) => addItem(s, [...at, "orders"], keysOf(steps).toReversed().join(", ")), [...at, "orders"])) focus([...at, "orders", orders.length].join("/")) }}><Plus aria-hidden /> Add another right order</Button>}
+      </div>}
+    </fieldset>
+  )
+}
+
+const keysIn = (order: unknown) => String(order ?? "").split(",").map((k) => k.trim()).filter(Boolean)
+
+/** One more right order, by the numbers of the steps above. */
+function OtherOrder({ y, at, order, steps, n, onRemove }: { y: Yaml; at: Path; order: string[]; steps: string[]; n: number; onRemove: () => void }) {
+  const { w } = useContext(Editing)
+  const id = at.join("/"), now = order.map((k) => steps.indexOf(k) + 1 || "?").join(", ")
+  const [typed, setTyped] = useState<string>()
+  const read = (s: string) => { const p = s.split(/[\s,]+/).filter(Boolean).map((x) => steps[Number(x) - 1]); return p.length === steps.length && p.every(Boolean) && new Set(p).size === p.length ? p : undefined }
+  const bad = typed !== undefined ? !read(typed) : !read(now)
+  return (
+    <div className="mt-3">
+      <Label htmlFor={id} className="mb-1.5 text-small font-semibold">Also right: order {n}</Label>
+      <div className="flex items-center gap-1.5">
+        <Input id={id} className="flex-1 font-mono" value={typed ?? now} readOnly={w.linked} autoComplete="off" inputMode="numeric" aria-invalid={bad || undefined} aria-describedby={id + "-hint"}
+          onChange={(e) => { setTyped(e.target.value); const p = read(e.target.value); if (p) y.set(at, p.join(", ")) }} onBlur={() => { if (!bad) setTyped(undefined) }} />
+        {!w.linked && <Button type="button" variant="plain" size="icon" aria-label={`Remove order ${n}`} onClick={onRemove}><Trash2 aria-hidden /></Button>}
+      </div>
+      <p id={id + "-hint"} className={"mt-1 text-small " + (bad ? "text-gold" : "text-muted")}>{bad ? "Name each step above once, by its number." : "The numbers of the steps above, in this other order."}</p>
+    </div>
+  )
+}
+
+/** What people answered wrongly in the releases so far, to find a right answer that was missed. */
+function WrongAnswers({ y, at, within }: { y: Yaml; at: Path; within: string }) {
+  const { w } = useContext(Editing)
+  const id = w.d.project.id, mine = within.replace(/\/$/, "")
+  const q = useQuery({ queryKey: ["forge", "answers", id], queryFn: () => api<WrongAnswer[]>(`/api/forge/projects/${id}/answers`), enabled: w.d.released.includes(mine) })
+  const list = (q.data ?? []).filter((a) => a.unit + "/" + a.question === mine)
+  if (!list.length) return null
+  const steps = rows(y.get([...at, "choices"])), typed = str(y.get(at), "kind") === "fill_in"
+  const text = (r: string) => (typed ? r : r.split(",").map((k) => str(steps.find((c) => str(c, "key") === k), "text") || k).join(", then "))
+  const has = rows(y.get([...at, "answers"])).map((a) => String(a).trim().replace(/\s+/g, " ").toLowerCase())
+  return (
+    <details className="mt-3 text-small">
+      <summary className="cursor-pointer font-semibold">Wrong answers that people gave</summary>
+      <ul className="mt-1.5 grid gap-1">
+        {list.map((a) => (
+          <li key={a.response} className="flex flex-wrap items-center gap-2 border-t border-line pt-1">
+            <span className={"min-w-0 flex-1 [overflow-wrap:anywhere]" + (typed ? " font-mono" : "")}>{text(a.response)}</span>
+            <span className="text-muted">{a.people === 1 ? "1 person" : a.people + " people"}</span>
+            {typed && !w.linked && has.length < 20 && (has.includes(a.response) ? <span className="text-green">Accepted now</span>
+              : <Button type="button" variant="normal" size="sm" onClick={() => y.run((s) => addItem(s, [...at, "answers"], a.response), [...at, "answers"])}>Accept it<span className="sr-only">: {a.response}</span></Button>)}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i: number; n: number; list: Path; quiz: boolean; within: string }) {
   const { w, focus } = useContext(Editing)
   const inner = [...at, "choices"], choices = rows(y.get(inner)), answer = str(y.get(at), "answer")
   const name = "question " + (i + 1), ids = useIds(keysOf(choices))
   const remove = useRemove(y)
+  const kind = str(y.get(at), "kind") === "choice" ? "" : str(y.get(at), "kind")
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Question {i + 1}</legend>
       <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
       <TextField y={y} at={[...at, "prompt"]} label="Question" rows={2} max={2000} className="mt-2!" />
-      <div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
+      <QuestionKind y={y} at={at} kind={kind} />
+      {kind === "" ? <><div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
         {choices.map((c, k) => (
           <Fragment key={ids[k]}><Undo y={y} list={inner} i={k} />
           <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="min-w-0 border-t border-line pt-2">
@@ -200,13 +320,18 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
         <Undo y={y} list={inner} i={choices.length} />
       </div>
       {!choices.some((c) => c === BY_HAND || (answer && str(c, "key") === answer)) && <p className="mt-2.5 text-small text-gold">No answer is marked as right yet.</p>}
+      </> : kind === "fill_in" ? (
+        <Lines y={y} at={[...at, "answers"]} label="Right answer" add="Add another right answer" max={20} hint="Any of them is right. Capital letters do not count, nor how many spaces stand together or at the ends." />
+      ) : <Steps y={y} at={at} name={name} within={within} />}
+      {kind !== "" && <TextField y={y} at={[...at, "feedback"]} label={"Feedback" + (quiz ? " (optional)" : "")} rows={2} max={2000} optional hint={quiz ? "A quiz never shows it: it is there for when you make this practice." : "Shown after each answer, right or wrong."} />}
       <div className="mt-2.5 flex flex-wrap items-end gap-3">
-        {!w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+        {kind === "" && !w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
           const taken = takenIn(w, within, [...keysOf(choices), answer]), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("a", 2, taken)
           if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, choices.length].join("/"))
         }}><Plus aria-hidden /> Add an answer</Button>}
         {quiz && <NumberField y={y} at={[...at, "weight"]} label="Counts" min={1} max={100} placeholder="1" className="mt-0! w-20" />}
       </div>
+      <WrongAnswers y={y} at={at} within={within} />
     </fieldset>
   )
 }

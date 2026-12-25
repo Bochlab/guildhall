@@ -2019,6 +2019,30 @@ func (q *Queries) CopyWorks(ctx context.Context) error {
 	return err
 }
 
+const countAnswer = `-- name: CountAnswer :exec
+INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now()
+`
+
+type CountAnswerParams struct {
+	RegistrationID int64
+	Unit           string
+	Question       string
+	Response       string
+	Correct        bool
+}
+
+func (q *Queries) CountAnswer(ctx context.Context, arg CountAnswerParams) error {
+	_, err := q.db.ExecContext(ctx, countAnswer,
+		arg.RegistrationID,
+		arg.Unit,
+		arg.Question,
+		arg.Response,
+		arg.Correct,
+	)
+	return err
+}
+
 const countExamSubmits = `-- name: CountExamSubmits :one
 SELECT CAST(count(*) AS integer) FROM attempts WHERE assignment_id = $1 AND person_id = $2 AND unit = $3 AND NOT given_back
 `
@@ -13410,6 +13434,51 @@ func (q *Queries) WaitingReleases(ctx context.Context, now Time) ([]int64, error
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const wrongAnswers = `-- name: WrongAnswers :many
+SELECT a.unit, a.question, a.response, CAST(count(DISTINCT g.person_id) AS integer) AS people, CAST(sum(a.times) AS integer) AS times
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id JOIN courses c ON c.id = g.course_id
+WHERE c.slug = $1 AND NOT a.correct
+GROUP BY a.unit, a.question, a.response ORDER BY a.unit, a.question, people DESC, times DESC, a.response
+`
+
+type WrongAnswersRow struct {
+	Unit     string
+	Question string
+	Response string
+	People   int32
+	Times    int32
+}
+
+// What people answered wrongly in any release of the Course $1, by question, the answer most of them gave first.
+func (q *Queries) WrongAnswers(ctx context.Context, slug string) ([]WrongAnswersRow, error) {
+	rows, err := q.db.QueryContext(ctx, wrongAnswers, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WrongAnswersRow
+	for rows.Next() {
+		var i WrongAnswersRow
+		if err := rows.Scan(
+			&i.Unit,
+			&i.Question,
+			&i.Response,
+			&i.People,
+			&i.Times,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

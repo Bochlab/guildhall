@@ -236,8 +236,20 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"        weight: 3                  # a whole number from 1 to 100; 1 when left out\n" +
 	"        choices: [{key: none, text: Nothing}, {key: read, text: Read}]   # feedback optional in a quiz\n" +
 	"        answer: none\n" +
+	"      - key: q2\n" +
+	"        kind: fill_in              # the learner types a short answer\n" +
+	"        prompt: Which command changes the mode of a file?\n" +
+	"        answers: [chmod, /usr/bin/chmod]   # any of these is right\n" +
+	"      - key: q3\n" +
+	"        kind: ordering             # the learner puts the choices in order\n" +
+	"        prompt: Put the parts of a mode in the order that ls shows them.\n" +
+	"        choices: [{key: u, text: Owner}, {key: g, text: Group}, {key: o, text: Others}]   # in a right order\n" +
+	"        orders: [\"u, o, g\"]        # optional: other orders that are right too, by key\n" +
 	"```\n\n" +
-	"A question has from 2 to 12 choices and one answer; question keys are unique in their unit, choice keys in their question. " +
+	"A question is a single `choice` unless its `kind` says `fill_in` or `ordering`. A choice has from 2 to 12 choices and one answer; question keys are unique in their unit, choice keys in their question. " +
+	"A `fill_in` has 1 to 20 `answers` of at most 200 characters and accepts any of them. Capital letters do not count, nor spaces at the ends, and several spaces are one; everything else does, so list each spelling that is right, with and without a dot at the end if both are. Where capitals matter, as in a flag of a command, ask with a choice or a Check instead. " +
+	"An `ordering` has 2 to 12 choices, its steps, written in a right order, and accepts up to 20 other `orders`, each the keys of all its choices with commas between them. Learners get the steps sorted by the alphabet under other keys, so neither the file's order nor its keys tell anything: keep numbers and words such as \"first\" out of their text, and list every order that is right. " +
+	"In a knowledge check, a `fill_in` and an `ordering` need a `feedback` of their own, shown after each answer; a choice has it at each choice. " +
 	"A quiz passes when the share of weight answered right, rounded to two decimals, is at least its pass mark. " +
 	"`move_on` says what satisfies a unit: `Completed`, `Passed`, `CompletedAndPassed`, `CompletedOrPassed`, or `NotApplicable` (nothing to do). " +
 	"A page and a knowledge check take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +

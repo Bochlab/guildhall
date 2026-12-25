@@ -45,6 +45,13 @@ units:
           - {key: r, text: r, feedback: "No: r lets them read it."}
           - {key: x, text: x, feedback: "Yes: x lets them run it."}
         answer: x
+      - {key: where, kind: fill_in, prompt: "Which command prints the working directory?", answers: [pwd], feedback: It is short for print working directory.}
+      - key: safe
+        kind: ordering
+        prompt: Put the steps of a safe change in order.
+        choices: [{key: copy, text: Copy the file}, {key: edit, text: Change the file}, {key: compare, text: Compare both files}]
+        orders: ["copy, compare, edit"]
+        feedback: Keep a copy before you change anything.
   - kind: quiz
     key: final
     title: Final quiz
@@ -189,6 +196,38 @@ $ cat notes.txt
   await expect(q.getByRole("status")).toHaveCount(0)
   await q.getByRole("button", { name: /Check answer/ }).click()
   await expect(q.getByRole("status")).toContainText("Right. Yes: x lets them run it.")
+  // A typed answer: its capital letters and spaces do not count, and Enter checks it.
+  const typed = page.getByRole("group", { name: /prints the working directory/ })
+  await expect(typed.getByRole("button", { name: /Check answer/ })).toBeDisabled()
+  await typed.getByRole("textbox").fill("print")
+  await typed.getByRole("textbox").press("Enter")
+  await expect(typed.getByRole("status")).toContainText("Not quite. It is short for")
+  await typed.getByRole("textbox").fill("  PWD ")
+  await expect(typed.getByRole("status")).toHaveCount(0)
+  await typed.getByRole("button", { name: /Check answer/ }).click()
+  await expect(typed.getByRole("status")).toContainText("Right.")
+  // Steps come sorted by the alphabet, move with the keyboard alone, and the focus goes along with the step.
+  const steps = page.getByRole("group", { name: /steps of a safe change/ })
+  const now = () => steps.getByRole("listitem").allInnerTexts().then((all) => all.map((t) => t.replace(/^\d+\s*/, "").trim()))
+  expect(await now()).toEqual(["Change the file", "Compare both files", "Copy the file"])
+  await expect(steps.getByRole("button", { name: /Check answer/ })).toBeDisabled()
+  await steps.getByRole("button", { name: "Keep this order" }).click()
+  await steps.getByRole("button", { name: /Check answer/ }).click()
+  await expect(steps.getByText("Not quite. Keep a copy")).toBeVisible()
+  await steps.getByRole("button", { name: "Move Copy the file up" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(steps.getByRole("button", { name: "Move Copy the file up" })).toBeFocused()
+  await expect(steps.getByText("Copy the file is now step 2 of 3.")).toBeAttached()
+  await page.keyboard.press("Enter")
+  await expect(steps.getByRole("button", { name: "Move Copy the file down" })).toBeFocused()
+  expect(await now()).toEqual(["Copy the file", "Change the file", "Compare both files"])
+  await steps.getByRole("button", { name: /Check answer/ }).click()
+  await expect(steps.getByText("Right. Keep a copy")).toBeVisible()
+  // By touch it is a tap on the same buttons: the other right order.
+  await steps.getByRole("button", { name: "Move Change the file down" }).click()
+  await steps.getByRole("button", { name: /Check answer/ }).click()
+  await expect(steps.getByText("Right. Keep a copy")).toBeVisible()
+  await shots(page, "play-practice")
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Finished")).toBeVisible()
   await checkAll(page, "knowledge check")
   // Next leads straight on, closing this activity as Close does.
@@ -305,6 +344,40 @@ $ cat notes.txt
     await expect(quizTimeline).not.toContainText(secret)
   }
   await page.keyboard.press("Escape")
+})
+
+test("an Author reads which wrong answers people gave and accepts one", async () => {
+  test.setTimeout(120_000)
+  const { projects } = (await (await page.request.get("/api/forge")).json()) as { projects: { id: number; slug: string }[] }
+  await page.goto(`/forge/projects/${projects.find((p) => p.slug === "basics")!.id}?step=draft&at=units/1`)
+  const items = page.getByRole("list", { name: "Questions" }).locator("> li")
+  await expect(items).toHaveCount(3)
+  await items.nth(1).getByText("Wrong answers that people gave").click()
+  await expect(items.nth(1).getByRole("listitem").filter({ hasText: "print" })).toContainText("1 person")
+  await items.nth(1).getByRole("button", { name: /^Accept it ?: print$/ }).click()
+  await expect(items.nth(1).getByText("Accepted now")).toBeVisible()
+  await items.nth(2).getByText("Wrong answers that people gave").click()
+  await expect(items.nth(2).getByText("Change the file, then Compare both files, then Copy the file")).toBeVisible()
+  // Another right order, by the numbers of the steps.
+  await expect(items.nth(2).getByLabel("Also right: order 1")).toHaveValue("1, 3, 2")
+  await items.nth(2).getByLabel("Also right: order 1").fill("1, 3, 3")
+  await expect(items.nth(2).getByText("Name each step above once, by its number.")).toBeVisible()
+  await items.nth(2).getByLabel("Also right: order 1").fill("2, 1, 3")
+  await expect(page.getByText("This cannot be changed here")).toHaveCount(0)
+  await checkAll(page, "questions with their wrong answers")
+  await shots(page, "editor-questions")
+  // A step more, and the other order names it once its number is there. Removed, it leaves that order too.
+  await items.nth(2).getByRole("button", { name: "Add a step" }).click()
+  await items.nth(2).getByLabel("Step 4 of question 3", { exact: true }).fill("Delete the copy")
+  await expect(items.nth(2).getByText("Name each step above once, by its number.")).toBeVisible()
+  await items.nth(2).getByLabel("Also right: order 1").fill("2, 1, 4, 3")
+  await items.nth(2).getByRole("button", { name: "Remove step 1 of question 3" }).click()
+  await expect(items.nth(2).getByLabel("Also right: order 1")).toHaveValue("1, 3, 2")
+  // The last question becomes a typed answer: what the other kind took is gone from the file.
+  await items.nth(2).getByLabel("How it is answered").selectOption({ label: "The learner types a short answer" })
+  await items.nth(2).getByLabel("Right answer 1", { exact: true }).fill("copy")
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByRole("region", { name: "Unsaved work" })).toContainText("Saved as revision 2")
 })
 
 test("the one standing on Home, Assignments, the Course list and a Course page (UI gate shots)", async () => {

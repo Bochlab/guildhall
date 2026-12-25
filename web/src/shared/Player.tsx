@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, BookOpen, Check, Clock, Eye, FileText, FlaskConical, ListChecks, LogIn, RotateCcw, Save, Send, X } from "lucide-react"
+import { ArrowDown, ArrowRight, ArrowUp, BookOpen, Check, Clock, Eye, FileText, FlaskConical, ListChecks, LogIn, RotateCcw, Save, Send, X } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { AUMedia, AUQuestion, AUView } from "@/api/types"
-import { Badge, Button, Note } from "@/components/ui"
+import { Badge, Button, Input, Note } from "@/components/ui"
 import { duration, plural } from "@/lib/course"
 import { draftKey, dropDraft, keepDraft, readDraft, sameAnswers } from "@/lib/draft"
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
@@ -447,7 +447,7 @@ function Questions({ v, picked, busy, locked, dirty, restored, practice, retryPr
   const quiz = v.kind === "quiz"
   const result = v.saved.result
   const frozen = locked || (quiz && (!!result?.thisSession || v.saved.passed))
-  const all = (v.questions ?? []).every((q) => picked[q.key])
+  const all = (v.questions ?? []).every((q) => picked[q.key]?.trim())
   const mark = pct(v.passMark ?? 1)
   return (
     <section className="panel min-w-0" aria-labelledby="questions-title">
@@ -456,7 +456,7 @@ function Questions({ v, picked, busy, locked, dirty, restored, practice, retryPr
       <ol className="grid gap-4">
         {v.questions?.map((q, i) => (
           <Question key={q.key} q={q} n={i + 1} quiz={quiz} value={picked[q.key]} disabled={frozen}
-            feedback={v.saved.feedback?.[q.key]?.choice === picked[q.key] ? v.saved.feedback?.[q.key] : undefined}
+            feedback={v.saved.feedback?.[q.key]?.response === picked[q.key] ? v.saved.feedback?.[q.key] : undefined}
             onPick={(c) => onPick(q.key, c)} onCheck={() => onCheck(q.key, picked[q.key])} />
         ))}
       </ol>
@@ -502,7 +502,10 @@ function Question({ q, n, quiz, value, disabled, feedback, onPick, onCheck }: {
           <span className="mr-2 text-muted">{n}</span>{q.prompt}
           {quiz && !!q.weight && q.weight > 1 && <span className="ml-2 text-small font-normal text-muted">counts {q.weight}</span>}
         </legend>
-        {q.choices.map((c) => (
+        {q.kind === "fill_in" ? (
+          <Input aria-label={`Answer to question ${n}`} className="font-mono" value={value ?? ""} disabled={disabled} maxLength={200} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(e) => onPick(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !quiz && value?.trim()) onCheck() }} />
+        ) : q.kind === "ordering" ? <Ordering q={q} n={n} value={value} disabled={disabled} onPick={onPick} /> : q.choices?.map((c) => (
           <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-ui hover:bg-hover has-[:checked]:bg-active">
             <input type="radio" name={name} value={c.key} checked={value === c.key} disabled={disabled} onChange={() => onPick(c.key)} />
             {c.text}
@@ -510,7 +513,7 @@ function Question({ q, n, quiz, value, disabled, feedback, onPick, onCheck }: {
         ))}
         {!quiz && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="normal" size="sm" disabled={disabled || !value} onClick={onCheck}>Check answer<span className="sr-only"> to question {n}</span></Button>
+            <Button variant="normal" size="sm" disabled={disabled || !value?.trim()} onClick={onCheck}>Check answer<span className="sr-only"> to question {n}</span></Button>
           </div>
         )}
         {!quiz && feedback && (
@@ -520,5 +523,41 @@ function Question({ q, n, quiz, value, disabled, feedback, onPick, onCheck }: {
         )}
       </fieldset>
     </li>
+  )
+}
+
+/** The steps of an ordering question, each with buttons that move it. It has no answer until something moved, or the
+ * person says that it is right as it stands. */
+function Ordering({ q, n, value, disabled, onPick }: { q: AUQuestion; n: number; value?: string; disabled: boolean; onPick: (order: string) => void }) {
+  const steps = q.choices ?? []
+  const order = value ? value.split(",") : steps.map((c) => c.key)
+  const [said, setSaid] = useState("")
+  const list = useRef<HTMLOListElement>(null)
+  const text = (key: string) => steps.find((c) => c.key === key)?.text ?? key
+  const move = (from: number, to: number) => {
+    const next = order.toSpliced(from, 1).toSpliced(to, 0, order[from])
+    onPick(next.join(","))
+    setSaid(`${text(order[from])} is now step ${to + 1} of ${order.length}.`)
+    // The focus stays on the button that moved it, or on the other one at the end of the list.
+    requestAnimationFrame(() => {
+      const [up, down] = list.current?.children[to]?.querySelectorAll("button") ?? []
+      ;((to < from ? up : down)?.disabled ? (to < from ? down : up) : to < from ? up : down)?.focus()
+    })
+  }
+  return (
+    <>
+      <ol ref={list} className="grid gap-1.5" aria-label={`Steps of question ${n}, in your order`}>
+        {order.map((key, i) => (
+          <li key={key} className="flex items-center gap-2 rounded-md border border-line px-2 py-1.5 text-ui">
+            <span className="w-5 flex-none text-center font-mono text-small text-accent" aria-hidden>{i + 1}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text(key)}</span>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move ${text(key)} up`} disabled={disabled || i === 0} onClick={() => move(i, i - 1)}><ArrowUp aria-hidden /></Button>
+            <Button type="button" variant="plain" size="icon" aria-label={`Move ${text(key)} down`} disabled={disabled || i === order.length - 1} onClick={() => move(i, i + 1)}><ArrowDown aria-hidden /></Button>
+          </li>
+        ))}
+      </ol>
+      <span className="sr-only" role="status">{said}</span>
+      {!value && !disabled && <p className="flex flex-wrap items-center gap-2 text-small text-muted">Move the steps into the right order, or <Button type="button" variant="normal" size="sm" onClick={() => { onPick(order.join(",")); setSaid("Your answer is the order as it stands.") }}>Keep this order</Button></p>}
+    </>
   )
 }

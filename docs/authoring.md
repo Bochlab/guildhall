@@ -46,6 +46,29 @@ Use the `ludus` CLI on your own Ludus account, one scratch Range per experiment,
 
 Keep keys, WireGuard configs, Range passwords and raw logs out of the content, Git and the agent's context.
 
+## Questions
+
+A knowledge check or a quiz asks three kinds of questions:
+
+- **One answer picked** from 2 to 12 choices.
+- **A typed answer** (`kind: fill_in`), right when it equals one of up to 20 `answers`. Capital letters do not count, nor spaces at the ends, and several spaces are one. Everything else counts, so list each spelling that is right. Where capitals matter, as in the flags of a command, use a choice or a Check on a Range.
+- **Steps put in order** (`kind: ordering`), written in a right order. When more than one is right, add the others as `orders`, each one line of keys such as `"b, a, c"`. Learners get the steps sorted by the alphabet and move them with buttons, by mouse, touch or keyboard.
+
+```yaml
+      - key: show
+        kind: fill_in
+        prompt: Which command prints the working directory?
+        answers: [pwd, /bin/pwd]
+        feedback: "pwd is short for print working directory."
+      - key: order
+        kind: ordering
+        prompt: Put the steps of a safe change in order.
+        choices: [{key: a, text: Copy the file}, {key: b, text: Edit it}, {key: c, text: Compare both}]
+        feedback: Keep a copy before you change anything.
+```
+
+In a knowledge check these two need their own `feedback`, shown after each answer. Once a release is in use, the editor shows under each question the wrong answers people gave and how many people gave each, without names. If one of them is right after all, press **Accept it** and make a new release; scores that were recorded stay as they are.
+
 ## Hints and the debrief
 
 A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.

@@ -1540,6 +1540,17 @@ WHERE g.course_id = $1;
 SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer) AS best, CAST(max(total) AS integer) AS total FROM attempts
 WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
 
+-- name: CountAnswer :exec
+INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now();
+
+-- name: WrongAnswers :many
+-- What people answered wrongly in any release of the Course $1, by question, the answer most of them gave first.
+SELECT a.unit, a.question, a.response, CAST(count(DISTINCT g.person_id) AS integer) AS people, CAST(sum(a.times) AS integer) AS times
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id JOIN courses c ON c.id = g.course_id
+WHERE c.slug = $1 AND NOT a.correct
+GROUP BY a.unit, a.question, a.response ORDER BY a.unit, a.question, people DESC, times DESC, a.response;
+
 -- name: VersionQuizScores :many
 -- Each generated quiz AU of Course version $1: the submissions, and the best scaled score of one.
 SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best

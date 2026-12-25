@@ -109,7 +109,7 @@ description: ~
 style: course
 objectives: [1.50, yes, '010']
 units:
-  - {kind: quiz, key: 01, title: 1_0, pass_mark: 0.80, questions: [{key: 1, prompt: 1.50, answer: 010, weight: 010, choices: [{key: 010, text: 0042, feedback: 1.10}, {key: 8, text: no}]}, {key: q, prompt: p, answer: a, weight: 1_0, choices: []}]}
+  - {kind: quiz, key: 01, title: 1_0, pass_mark: 0.80, questions: [{key: 1, prompt: 1.50, answer: 010, weight: 010, choices: [{key: 010, text: 0042, feedback: 1.10}, {key: 8, text: no}]}, {key: q, prompt: p, answer: a, weight: 1_0, choices: []}, {key: f, kind: fill_in, prompt: 0x1, answers: [010, no], feedback: ~}, {key: o, kind: ordering, prompt: p, choices: [{key: 1, text: 2}], orders: [1]}]}
   - kind: range
     key: lab
     title: on
@@ -135,7 +135,7 @@ const FIELDS: [RegExp, "text" | "whole" | "number" | "yes" | "any"][] = [
   [/^(title|description|style|objectives\/\d+)$/, "text"],
   [/^units\/\d+\/(kind|key|title|page|instructions|blueprint|summary|debrief|move_on)$/, "text"],
   [/^units\/\d+\/(minutes|submits)$/, "whole"], [/^units\/\d+\/pass_mark$/, "number"],
-  [/^units\/\d+\/questions\/\d+\/(key|prompt|answer|choices\/\d+\/(key|text|feedback))$/, "text"], [/^units\/\d+\/questions\/\d+\/weight$/, "whole"],
+  [/^units\/\d+\/questions\/\d+\/(key|kind|prompt|answer|answers\/\d+|orders\/\d+|feedback|choices\/\d+\/(key|text|feedback))$/, "text"], [/^units\/\d+\/questions\/\d+\/weight$/, "whole"],
   [/^units\/\d+\/checks\/\d+\/(key|kind|description|expect|hints\/\d+|answer|vm|path|command|output|source|pattern)$/, "text"],
   [/^units\/\d+\/checks\/\d+\/(points|event_id)$/, "whole"], [/^units\/\d+\/checks\/\d+\/required$/, "yes"],
   [/^ludus\/\d+\/(vm_name|hostname|template)$/, "text"], [/^ludus\/\d+\/(vlan|ip_last_octet|cpus)$/, "whole"], [/^ludus\/\d+\/ram_gb$/, "number"],

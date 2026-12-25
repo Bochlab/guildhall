@@ -257,7 +257,7 @@ func TestAQuizFailsThenPassesOnRetryAtItsMasteryBoundary(t *testing.T) {
 	if r.status != 200 || res["passed"] != false || res["score"] != 0.33 {
 		t.Fatalf("one of three: %d %v", r.status, r.body)
 	}
-	if v := a.verbs(); !slices.Equal(v, []string{"initialized", "completed", "failed"}) {
+	if v := a.verbs(); !slices.Equal(v, []string{"initialized", "answered", "answered", "answered", "completed", "failed"}) {
 		t.Fatalf("statements %v", v)
 	}
 	// The same submission again is the same answer; another one in this session is refused.
@@ -287,7 +287,7 @@ func TestAQuizFailsThenPassesOnRetryAtItsMasteryBoundary(t *testing.T) {
 			t.Fatalf("two of three: %d %v", r.status, r.body)
 		}
 	}
-	if v := a.verbs(); !slices.Equal(v, []string{"initialized", "completed", "failed", "initialized", "passed"}) {
+	if v := a.verbs(); !slices.Equal(v, []string{"initialized", "answered", "answered", "answered", "completed", "failed", "initialized", "answered", "answered", "answered", "passed"}) {
 		t.Fatalf("statements %v", v)
 	}
 	// After a pass, a new attempt records nothing.

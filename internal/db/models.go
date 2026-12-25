@@ -569,6 +569,16 @@ type ProjectFile struct {
 	Data      []byte
 }
 
+type QuestionAnswer struct {
+	RegistrationID int64
+	Unit           string
+	Question       string
+	Response       string
+	Correct        bool
+	Times          int32
+	LastAt         Time
+}
+
 type Range struct {
 	ID                 int64
 	LudusRangeID       string

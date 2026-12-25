@@ -164,6 +164,11 @@ func (s *Server) projects(ctx context.Context, p identity.Person) ([]api.Project
 	return s.cat.Projects(ctx, p, *set.SecondPerson)
 }
 
+// wrongAnswers is what people answered wrongly to a Course's questions, without who, for its Author.
+func (s *Server) wrongAnswers(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.WrongAnswers(r.Context(), pathID(r))
+}
+
 // forgeInstructions is what an AI agent reads before it writes content for this Guildhall.
 func (s *Server) forgeInstructions(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	text, err := s.cat.Instructions(r.Context(), s.ranges.Reserved())

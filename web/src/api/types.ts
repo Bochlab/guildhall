@@ -1578,15 +1578,36 @@ export interface Media {
   transcript?: string;
 }
 /**
- * Question is one single-choice question of a knowledge check or a quiz. Answer is the key of the right Choice; Weight
- * is what it counts in a quiz, 1 unless set.
+ * Question is one question of a knowledge check or a quiz. Weight is what it counts in a quiz, 1 unless set.
  */
 export interface Question {
   key: string;
+  /**
+   * Kind is fill_in (a short answer the learner types) or ordering (Choices to put in order); empty for a single choice.
+   */
+  kind?: string;
   prompt: string;
   weight?: number /* int */;
-  choices: Choice[];
-  answer: string;
+  /**
+   * Choices are what a single choice offers, or the steps of an ordering, in a right order.
+   */
+  choices?: Choice[];
+  /**
+   * Answer is the key of the right Choice of a single choice.
+   */
+  answer?: string;
+  /**
+   * Answers are the texts a fill-in accepts: case does not count, nor how many spaces stand together or at the ends.
+   */
+  answers?: string[];
+  /**
+   * Orders are the other right orders of an ordering, each the keys of all its Choices with commas between them.
+   */
+  orders?: string[];
+  /**
+   * Feedback is shown after an answer to a fill-in or an ordering of a knowledge check.
+   */
+  feedback?: string;
 }
 /**
  * Choice is one answer a Question offers, with the Feedback shown once it is picked; a knowledge check's needs one.
@@ -2738,10 +2759,12 @@ export interface AUMedia {
   transcriptPath?: string;
 }
 /**
- * AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer.
+ * AUQuestion is one question as the learner sees it: its prompt and choices, a quiz's weight, never the answer. An
+ * ordering's choices are its steps by their text, in the alphabet's order, with keys that say nothing about the right one.
  */
 export interface AUQuestion {
   key: string;
+  kind?: string;
   prompt: string;
   weight?: number /* int */;
   choices: AUChoice[];
@@ -2778,13 +2801,13 @@ export interface AUSaved {
   satisfied: boolean;
 }
 /**
- * AUFeedback is a knowledge check's answer to one response: whether it was right, and the chosen choice's feedback.
+ * AUFeedback is a knowledge check's answer to one response: whether it was right, and what its Author says to it.
  */
 export interface AUFeedback {
   /**
-   * Choice is the response the feedback answers.
+   * Response is what the feedback answers.
    */
-  choice: string;
+  response: string;
   correct: boolean;
   feedback?: string;
 }
@@ -2827,10 +2850,23 @@ export interface PreviewActivity {
 }
 /**
  * AUResponses answers questions of a knowledge check or a quiz (all of them, for a quiz), or saves a quiz's answers
- * before it is submitted: question key to choice key.
+ * before it is submitted, by question key: the key of the choice, the text typed, or an ordering's keys in order, with
+ * commas between them.
  */
 export interface AUResponses {
   responses: { [key: string]: string};
+}
+/**
+ * WrongAnswer is one wrong answer that people gave to a question of a Course, in any of its releases, without who:
+ * Response is a choice's key, an ordering's keys in the order given with commas between them, or a typed text in small
+ * letters with single spaces.
+ */
+export interface WrongAnswer {
+  unit: string;
+  question: string;
+  response: string;
+  people: number /* int */;
+  times: number /* int */;
 }
 /**
  * AuditEvent is one event of the local administrative audit.

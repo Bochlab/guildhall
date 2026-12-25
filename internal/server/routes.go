@@ -147,6 +147,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/forge/projects/{id}/revisions", author, s.revisions},
 		{"GET /api/forge/projects/{id}/files/{revision}/{path...}", author, s.projectFile},
 		{"GET /api/forge/projects/{id}/compare", author, s.compareProject},
+		{"GET /api/forge/projects/{id}/answers", author, shows(s.catalogErr, s.wrongAnswers)},
 		{"POST /api/forge/projects/{id}/save", author, s.saveProject},
 		{"POST /api/forge/projects/{id}/restore", author, sent(s.restoreProject)},
 		{"POST /api/forge/projects/{id}/clear", author, sent(s.clearRevisions)},

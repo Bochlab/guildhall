@@ -624,6 +624,19 @@ CREATE TABLE au_sessions (
     created_at timestamptz NOT NULL DEFAULT (now())
 );
 
+-- What people answered to the questions of knowledge checks and quizzes, each different answer once with how often. The
+-- text of a typed one is as it is compared; an ordering's is its steps' keys in the order given.
+CREATE TABLE question_answers (
+    registration_id bigint NOT NULL REFERENCES registrations ON DELETE CASCADE,
+    unit text NOT NULL,
+    question text NOT NULL,
+    response text NOT NULL,
+    correct boolean NOT NULL,
+    times integer NOT NULL DEFAULT 1,
+    last_at timestamptz NOT NULL DEFAULT (now()),
+    PRIMARY KEY (registration_id, unit, question, response)
+);
+
 CREATE TABLE deliveries (
     launch_id bigint PRIMARY KEY REFERENCES launches ON DELETE CASCADE,
     host text NOT NULL UNIQUE,
