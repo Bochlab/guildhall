@@ -216,6 +216,7 @@ test("Health counts what needs attention, and a failed read shows neither succes
   answer = ok
   // One retry: the page's own Check again.
   await expect(page.getByRole("alert").getByRole("button")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Retry/ })).toHaveCount(0)
   await page.getByRole("button", { name: "Check again" }).click()
   await expect(status).toContainText("Every service Guildhall uses answers")
   await expect(page.getByRole("alert")).toHaveCount(0)

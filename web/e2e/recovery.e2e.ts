@@ -304,6 +304,59 @@ test("failed lists and settings offer a Retry before showing empty states or dep
   }
 })
 
+test("a read that fails again keeps its message, and the keyboard's place on Retry", async () => {
+  let reads = 0, answer = () => {}, works = false
+  await boss.route("**/api/classes", async (r) => {
+    if (r.request().method() !== "GET" || works) return r.fallback()
+    if (reads++) await new Promise<void>((done) => { answer = done })
+    await r.fulfill({ status: 500, json: { error: "unavailable" } })
+  })
+  await boss.goto("/teach/classes")
+  const retry = boss.getByRole("button", { name: /^Retry(ing\.\.\.)? The Classes$/ }), says = boss.getByRole("alert").filter({ hasText: "The Classes could not be loaded." })
+  await expect(retry).toHaveText("Retry The Classes")
+  await retry.focus()
+  // Whatever takes the message or the button off the page, for however short a time, shows here.
+  await says.evaluate((el) => new MutationObserver(() => { if (!el.isConnected) document.body.dataset.gone = "yes" }).observe(document.body, { childList: true, subtree: true }))
+  for (const _ of [1, 2]) {
+    const before = reads
+    await retry.press("Enter")
+    await expect(retry).toHaveText("Retrying... The Classes")
+    await expect(retry).toBeFocused()
+    await expect(boss.getByText("Reading it again.")).toHaveRole("status")
+    await retry.press("Enter") // reads once at a time
+    await expect(says).toBeVisible()
+    await expect.poll(() => reads).toBe(before + 1)
+    answer()
+    await expect(retry).toHaveText("Retry The Classes")
+    await expect(retry).toBeFocused()
+    await expect(boss.getByText("It failed again.")).toHaveRole("status")
+  }
+  expect(await boss.evaluate(() => document.body.dataset.gone)).toBeUndefined()
+  await checkAll(boss, "a read that failed again")
+  works = true
+  await retry.press("Enter")
+  await expect(retry).toHaveCount(0)
+  await expect(says).toHaveCount(0)
+  await boss.unroute("**/api/classes")
+
+  // The same on a page that reads again by itself.
+  let more = 0, reply = () => {}
+  await boss.route("**/api/classes/5/progress", async (r) => {
+    if (more++) await new Promise<void>((done) => { reply = done })
+    await r.fulfill({ status: 500, json: { error: "unavailable" } })
+  })
+  await boss.goto("/teach/classes/5")
+  const again = boss.getByRole("button", { name: /^Retry(ing\.\.\.)? This Class's progress$/ })
+  await again.focus()
+  await expect(again).toHaveText("Retrying... This Class's progress", { timeout: 15_000 })
+  await expect(again).toBeFocused()
+  reply()
+  await expect(again).toHaveText("Retry This Class's progress")
+  await expect(again).toBeFocused()
+  await expect(boss.getByText("It failed again.")).toHaveCount(0) // nobody pressed it
+  await boss.unrouteAll({ behavior: "ignoreErrors" })
+})
+
 test("Missing Courses open by touch without leaving the list", async () => {
   const ctx = await browser.newContext({ baseURL: app, storageState: await staff.storageState(), hasTouch: true, viewport: { width: 390, height: 844 } })
   const p = await ctx.newPage()

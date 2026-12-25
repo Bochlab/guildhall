@@ -48,7 +48,7 @@ export function ForgeProject() {
   useEffect(() => { shown.current = d })
   useEffect(() => {
     if (progress.isError || (progress.data && shown.current && !isNewest(shown.current, progress.data))) refetch({ cancelRefetch: false })
-  }, [progress.data, progress.isError, refetch])
+  }, [progress.data, progress.isError, progress.errorUpdatedAt, refetch])
   useTrail(d?.project.kind === "design" ? { name: "Ranges", to: "/forge/ranges" } : undefined, d?.project.title)
   if (!d || !me) {
     return (

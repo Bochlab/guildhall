@@ -231,8 +231,15 @@ export async function failUntilRetry(p: Page, url: string, answer: { status: num
   }
   await p.route(url, fail)
   return async (button: Locator, press = () => button.click()) => {
-    await button.evaluate(() => addEventListener("click", () => Object.assign(window, { retried: true }), { capture: true, once: true }))
-    // A page that reads again by itself takes the button away meanwhile, and a key pressed just then does nothing.
+    await button.evaluate(() => {
+      const count = (e: Event) => {
+        if ((e.target as Element).closest("[aria-disabled=true]")) return
+        removeEventListener("click", count, true)
+        Object.assign(window, { retried: true })
+      }
+      addEventListener("click", count, true)
+    })
+    // While a page reads again by itself, Retry does nothing.
     do await press()
     while (!(await p.evaluate(() => "retried" in window)))
     await p.unroute(url, fail)
