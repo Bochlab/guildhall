@@ -369,12 +369,19 @@ test("an agent is set up from the Forge with lines that work, and what it saves 
   await checkAll(page, "the window that makes an agent's key")
   await ask.getByLabel("Key name").fill("Writer")
   await ask.getByRole("button", { name: "Make a key" }).click()
-  const win = page.getByRole("dialog", { name: "Set up your agent" })
+  const win = page.getByRole("dialog", { name: "Connect your agent" })
   await expect(win.getByRole("status")).toContainText("Writer works now.")
   const key = (await win.getByRole("status").locator("code").textContent())!
-  await checkAll(page, "an agent's key and its lines")
-  await shots(page, "forge-agent")
   const at = new URL(page.url()).origin
+  await expect(win.getByRole("region", { name: "MCP address" }).locator("code")).toHaveText(`${at}/mcp`)
+  const skills = await page.request.get((await win.getByRole("link", { name: "Download the guides as skills" }).getAttribute("href"))!)
+  expect((await skills.body()).subarray(0, 2).toString()).toBe("PK") // a zip
+  await expect(win.getByRole("group", { name: "Your agent" })).toBeHidden()
+  await checkAll(page, "an agent's address and key")
+  await shots(page, "forge-agent")
+  await win.getByText("Show me the commands").click()
+  await checkAll(page, "an agent's lines for a terminal")
+  await shots(page, "forge-agent-commands")
   // The lines run in a home of their own, with programs in the agents' names that say what they were given. The shell reads
   // them as a terminal without bracketed paste sends them, and the programs swallow all that is typed ahead, as Claude Code does.
   const home = mkdtempSync(join(tmpdir(), "guildhall-agent-"))
@@ -388,7 +395,7 @@ test("an agent is set up from the Forge with lines that work, and what it saves 
       ["opencode", `opencode mcp add guildhall --global --url ${at}/mcp --header Authorization=Bearer {file:~/.config/guildhall/key}`, "opencode"],
     ]) {
       await win.getByRole("button", { name: agent }).click()
-      const lines = await Promise.all(["1. Run this once", "3. Start the agent"].map((name) => win.getByRole("group", { name }).textContent()))
+      const lines = await Promise.all(["1. Run this once", "2. Start the agent"].map((name) => win.getByRole("group", { name }).textContent()))
       expect(lines.join()).not.toContain(key)
       if (agent !== "Claude Code") writeFileSync(join(home, ".config/guildhall/key"), "an old key", { mode: 0o644 }) // its rights go with it
       expect(run(`${lines[0]}\n${key}`)).toContain(added + "\n")

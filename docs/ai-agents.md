@@ -6,7 +6,9 @@ A key can read and change drafts, make a release and start its Test run. It can 
 
 ## Connect an agent
 
-On the Forge's Home, press **Set it up** at "Let an AI agent help". It makes a key, shows it once, and gives the line for your agent. By hand, in bash or zsh, first keep the key in your home. This asks for it, so that it lands in no shell history:
+On the Forge's Home, press **Set it up** at "Let an AI agent help". It makes a key and shows the two things any agent needs to add Guildhall as a remote MCP server: the address and the key, which it shows once. **Show me the commands** gives the lines for a terminal. Use those there, as a key typed into a command stays in the shell's history.
+
+By hand, in bash or zsh, first keep the key in your home. This asks for it, so that it lands in no shell history:
 
 ```bash
 printf 'Paste the key: '; read -rs KEY && (umask 077; mkdir -p ~/.config/guildhall; rm -f ~/.config/guildhall/key; printf %s "$KEY" > ~/.config/guildhall/key); unset KEY
@@ -56,7 +58,7 @@ Any other agent that speaks MCP over HTTP needs the address and the header `Auth
 
 ## Skills for an agent that works in a folder
 
-Over MCP an agent reads how to make a good Course or Range design with the tool `read_guide`, so it needs nothing more. An agent that writes the files in a folder of its own, such as your content's Git repository, can have the same text as skills. Run this there:
+Over MCP an agent reads how to make a good Course or Range design with the tool `read_guide`, so it needs nothing more. An agent that writes the files in a folder of its own, such as your content's Git repository, can have the same text as skills. On the Forge's Home, press **Set it up**, make a key, and choose **Download the guides as skills**. Or run this there:
 
 ```bash
 printf 'Authorization: Bearer %s\n' "$(cat ~/.config/guildhall/key)" |

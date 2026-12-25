@@ -302,4 +302,4 @@ For anything else, the log has `publisher delivery refused` with the reason.
 ### An agent does not reach Guildhall
 
 - **Cause**: 401 is a key that ended, was revoked, or did not come: Claude Code and Codex read it from `GUILDHALL_API_KEY` in the shell that started them. 403 is a key whose person is no Author any more. A certificate error means that the agent does not trust Guildhall's.
-- **Fix**: start the agent with [its line](ai-agents.md#connect-an-agent). For a new key, run the line that asks for it again, and for Antigravity `agy mcp remove guildhall` first.
+- **Fix**: start the agent with [its line](ai-agents.md#connect-an-agent). For a new key, run the line that asks for it again, and for Antigravity `agy mcp remove guildhall` first. An agent you gave the address and the key yourself takes the new key in its own MCP settings.
