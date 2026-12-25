@@ -22,7 +22,7 @@ msg_ok "Installed Dependencies"
 function fetch_guildhall() {
   local url=https://github.com/Bochlab/guildhall/releases tag tmp archive
   archive="guildhall_linux_$(arch_resolve).tar.gz"
-  tag=${CHECK_UPDATE_RELEASE:-}
+  tag=${CHECK_UPDATE_RELEASE:-${APPLICATION_VERSION:-}} # what the update found, or var_appversion of an install
   if [[ -z $tag ]]; then
     tag=$(curl --proto '=https' -fsSIL --retry 3 -o /dev/null -w '%{url_effective}' "$url/latest")
     tag=${tag##*/}

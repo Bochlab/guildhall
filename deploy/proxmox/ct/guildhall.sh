@@ -27,7 +27,7 @@ catch_errors
 function fetch_guildhall() {
   local url=https://github.com/Bochlab/guildhall/releases tag tmp archive
   archive="guildhall_linux_$(arch_resolve).tar.gz"
-  tag=${CHECK_UPDATE_RELEASE:-}
+  tag=${CHECK_UPDATE_RELEASE:-${APPLICATION_VERSION:-}} # what the update found, or var_appversion of an install
   if [[ -z $tag ]]; then
     tag=$(curl --proto '=https' -fsSIL --retry 3 -o /dev/null -w '%{url_effective}' "$url/latest")
     tag=${tag##*/}
@@ -63,14 +63,34 @@ function update_script() {
     exit 1
   fi
 
+  exec 9>/run/guildhall-update.lock
+  if ! flock -n 9; then
+    msg_error "Another update is running."
+    exit 1
+  fi
+
   if check_for_gh_release "guildhall" "Bochlab/guildhall"; then
     fetch_guildhall
 
     msg_info "Backing up Guildhall"
-    local backup
-    backup=$(umask 077 && mktemp -d /root/guildhall-backup.XXXXXXXX)
-    (umask 077 && /usr/local/bin/guildhall backup >"$backup/data.tar.gz" && tar -czf "$backup/settings.tar.gz" -C /etc guildhall)
+    local work backup
+    # A failed or partial backup never lies beside the complete ones. The lock says that no other run needs what is left.
+    rm -rf -- /root/.guildhall.????????
+    work=$(umask 077 && mktemp -d /root/.guildhall.XXXXXXXX)
+    if ! (umask 077 && /usr/local/bin/guildhall backup >"$work/data.tar.gz" &&
+      tar -czf "$work/settings.tar.gz" -C /etc guildhall && tar -tzf "$work/data.tar.gz" >/dev/null); then
+      rm -rf -- "$work"
+      msg_error "The backup failed, so Guildhall was not updated. Is the disk full?"
+      exit 1
+    fi
+    backup=/root/guildhall-backup.${work##*.}
+    mv -T "$work" "$backup"
     msg_ok "Backed up Guildhall in $backup. Keep both files private"
+
+    if (($(df -B1 --output=avail /usr/local/libexec | tail -1) <= $(stat -c %s /opt/guildhall/guildhall))); then
+      msg_error "The disk has no room for the new program, so Guildhall was not updated."
+      exit 1
+    fi
 
     msg_info "Updating Guildhall"
     $STD bash /opt/guildhall/install.sh

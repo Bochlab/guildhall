@@ -144,7 +144,7 @@ const quick = part("Try the development version")
 const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
 const home = fill(read("site/home.html"), {
   quick: shell(quick),
-  proxmox: shell(read("docs/install-proxmox.md")),
+  proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
 for (const [, file] of home.matchAll(/src="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
   const art = file.endsWith(".png")

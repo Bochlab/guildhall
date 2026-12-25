@@ -12,12 +12,12 @@ In Proxmox, open **Node > Shell** and run this as root:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bochlab/guildhall/main/deploy/proxmox/launch.sh)"
 ```
 
-It runs [Guildhall's own scripts](../deploy/proxmox) in the wizard of [Community Scripts](https://community-scripts.org), so the wizard shows an **Unofficial Source** notice. Check that it names `Bochlab/guildhall`, then choose **Continue**. The first time, the wizard also asks to send Community Scripts data about the installation. **No** works just as well.
+It runs [Guildhall's own scripts](../deploy/proxmox) in the wizard of [Community Scripts](https://community-scripts.org), so the wizard shows an **Unofficial Source** notice. Check that it names `Bochlab/guildhall`, then choose **Continue**. The first time, the wizard also asks to send Community Scripts data about the installation. **No** works just as well. Whatever you answer, it asks their website for notices about the script, here and at each update.
 
 - **Default Install** takes one core, 1 GB of memory, a 4 GB disk and an address from DHCP on `vmbr0`. With several storage pools, it asks for one.
 - **Advanced Install** lets you choose these, such as a fixed address or a VLAN.
 
-The download is compared with the release's checksum list. Until there is a full release, the command installs the newest prerelease.
+The download is compared with the release's checksum list, which finds a damaged file. To check who made it, [check the signature](../SECURITY.md#check-what-you-downloaded) and [install from files](#install-from-files). Until there is a full release, the command installs the newest prerelease.
 
 ### Finish setup
 
@@ -35,7 +35,7 @@ As root in the container's console:
 update
 ```
 
-It takes the newest full release. Before it changes anything, it saves the data and the settings in `/root/guildhall-backup.*`. Both files hold secrets, so move them to protected storage. If the new version fails, follow [the recovery guide](database.md#go-back-to-an-older-release).
+It takes the newest full release. Until there is one, it says `No stable releases found` and changes nothing. Before it changes anything, it saves the data and the settings in `/root/guildhall-backup.*`. Both files hold secrets, so move them to protected storage. If the new version fails, follow [the recovery guide](database.md#go-back-to-an-older-release).
 
 ## Install from files
 

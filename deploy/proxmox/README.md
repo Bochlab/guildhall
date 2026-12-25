@@ -20,6 +20,8 @@ export COMMUNITY_SCRIPTS_URL=http://192.0.2.10:8099 var_hostname=guildhall-test
 bash -c "$(curl -fsSL $COMMUNITY_SCRIPTS_URL/launch.sh)"
 ```
 
+`var_appversion=v1.2.3` installs that release instead of the newest one; set it for unattended installs.
+
 Walk through Default Install and Advanced Install. In the container, sign in, then run `echo 0.0.1 >/root/.guildhall` and `GH_INCLUDE_PRERELEASE=1 update`: it must install the release again and keep the account. Restart the container, look again, and delete it with `pct destroy`.
 
 A container's `update` always reads these scripts from the address that made it. So keep `ct/guildhall.sh` working with containers made before.

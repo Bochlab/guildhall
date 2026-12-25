@@ -345,8 +345,8 @@ site)
   ;;
 lint)
   shellcheck -S warning deploy/*.sh deploy/proxmox/*.sh scripts/*.sh scripts/hooks/*
-  # What the wizard defines and reads is not in these files.
-  shellcheck -S warning -e SC1090,SC1091,SC2034,SC2154 deploy/proxmox/*/*.sh
+  # They load the wizard from the network.
+  shellcheck -S warning -e SC1090 deploy/proxmox/*/*.sh
   scripts/test-chart.sh
   COMPOSE_PROFILES=postgres POSTGRES_PASSWORD=x docker compose config -q
   generated
