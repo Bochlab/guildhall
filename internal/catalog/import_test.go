@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/source"
 )
 
 const cmi5NS = "https://w3id.org/xapi/profiles/cmi5/v1/CourseStructure.xsd"
@@ -29,7 +30,7 @@ const cmi5NS = "https://w3id.org/xapi/profiles/cmi5/v1/CourseStructure.xsd"
 type entry struct{ name, body string }
 
 // pubZip writes a publisher's ZIP holding entries, each deflated, in the order given.
-func pubZip(t *testing.T, entries ...entry) []byte {
+func pubZip(t testing.TB, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -378,7 +379,7 @@ func geologyFiles(t *testing.T, x string, more ...entry) []byte {
 }
 
 // rawZip writes a ZIP whose single entry's header says what h says, whatever data holds.
-func rawZip(t *testing.T, entries ...func(*zip.Writer)) []byte {
+func rawZip(t testing.TB, entries ...func(*zip.Writer)) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -1252,4 +1253,32 @@ func TestAPackageFileIsReadInParts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// A publisher's package is read to its end or refused with a reason. readArchive turns a crash into an error, so that no
+// page fails over it: here such an error is the fault to find. What it accepts, an unzipper reads the same way.
+func FuzzPackage(f *testing.F) {
+	course := entry{"cmi5.xml", "<courseStructure/>"}
+	f.Add(pubZip(f, course, entry{"a/index.html", "<p>hello</p>"}))
+	f.Add(rawZip(f, file("cmi5.xml", "<courseStructure/>", 0), file("l", "a", os.ModeSymlink|0o777)))
+	f.Add(rawZip(f, raw(zip.FileHeader{Name: "cmi5.xml", CompressedSize64: 1, UncompressedSize64: 1 << 40}, []byte("x"))))
+	f.Add(append(pubZip(f, course), pubZip(f, course)...))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		err := catalog.CheckArchive(data)
+		if err != nil {
+			if strings.Contains(err.Error(), "runtime error") {
+				t.Fatal(err)
+			}
+			return
+		}
+		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range zr.File {
+			if source.CheckPath(strings.TrimSuffix(e.Name, "/")) != nil || !e.Mode().IsRegular() && !e.Mode().IsDir() {
+				t.Errorf("%q, a %v, is accepted", e.Name, e.Mode())
+			}
+		}
+	})
 }
