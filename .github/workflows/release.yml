@@ -14,7 +14,12 @@ permissions:
   pull-requests: read # on which pull request
   id-token: write # to sign where the files come from
   attestations: write
-  actions: write # to start the one that publishes the site
+
+env:
+  TAG: ${{ github.ref_name }}
+  IMAGE: ghcr.io/bochlab/guildhall
+  # While the repository is private, releases are for its members: the anonymous-download checks only warn.
+  PRIVATE: ${{ github.event.repository.private }}
 
 jobs:
   # A list that grows by itself, so this is news even though CI passed. The tests are not: they passed on these files.
@@ -25,11 +30,8 @@ jobs:
     needs: holes
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      TAG: ${{ github.ref_name }}
-      IMAGE: ghcr.io/bochlab/guildhall
-      # While the repository is private, releases are for its members: the anonymous-download checks only warn.
-      PRIVATE: ${{ github.event.repository.private }}
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,7 +75,8 @@ jobs:
       - run: docker buildx create --use # the runner's own builds for one processor at a time
       - name: Make the files
         run: scripts/package.sh "$TAG" dist
-      # CI tested the code. This is about the build that people get: it says its version and serves.
+      # CI tested the code. This is about what this run makes of it: it says its version and serves. The image pushed below
+      # comes from the same build, for both processors.
       - name: What was built starts
         run: |
           tar xzf dist/guildhall_linux_amd64.tar.gz -C "$RUNNER_TEMP"
@@ -122,18 +125,28 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag "${how[@]}"
           gh release upload "$TAG" dist/* --clobber # into the draft: published, it is never touched again
           gh release edit "$TAG" --draft=false
+
+  # Once the release is out it is never made again, so what follows is a job of its own: "Re-run failed jobs" repeats it alone.
+  # Last, so that whoever takes latest, or reads the site, gets a release that is out. A tag with a hyphen is a prerelease
+  # and moves neither. latest is the last full release pushed, not the highest.
+  announce:
+    needs: release
+    permissions:
+      packages: write # to move latest
+      actions: write # to start the workflow that publishes the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - name: Anyone can download the files
         run: |
           curl -fsSL -o /dev/null "https://github.com/Bochlab/guildhall/releases/download/$TAG/checksums.txt" && exit
           [ "$PRIVATE" = true ] && { echo "::warning::the files need a login while the repository is private."; exit; }
           echo "::error::the files cannot be downloaded without a login. Make the repository public."; exit 1
-      # Last, so that whoever takes latest, or reads the site, gets a release that is out. A tag with a hyphen is a prerelease
-      # and moves neither. latest is the last full release pushed, not the highest.
       - name: latest is this release
         if: ${{ !contains(github.ref_name, '-') }}
         env:
           TOKEN: ${{ github.token }}
-          DIGEST: ${{ steps.image.outputs.digest }}
+          DIGEST: ${{ needs.release.outputs.digest }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
@@ -141,4 +154,4 @@ jobs:
         if: ${{ !contains(github.ref_name, '-') }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --ref main
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

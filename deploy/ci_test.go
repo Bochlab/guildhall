@@ -103,7 +103,7 @@ func TestTheLocalCommandRunsWhatCIRuns(t *testing.T) {
 	}
 }
 
-// Only text that no program reads leaves suites out.
+// Only text leaves suites out, and never the UI's tests, which read all of it.
 func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 	repo := t.TempDir()
 	git := func(args ...string) {
@@ -118,7 +118,8 @@ func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+		was, _ := os.ReadFile(full) // the script has to go on working
+		if err := os.WriteFile(full, append(was, "# x\n"...), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,6 +146,8 @@ func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 		{"a guide and code", []string{"docs/ludus.md", "internal/server/a.go"}, true, false},
 		{"a file nobody knows", []string{"new"}, true, false},
 		{"a workflow", []string{".github/workflows/ci.yml"}, true, false},
+		{"how holes are looked for", []string{"scripts/test.sh"}, true, true},
+		{"a new version", []string{"charts/guildhall/Chart.yaml"}, true, true},
 		{"a Go module", []string{"go.sum"}, true, true},
 		{"a package of the UI", []string{"web/package-lock.json"}, true, true},
 		{"nothing", nil, true, false},
@@ -160,7 +163,7 @@ func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 			t.Fatalf("%s: %v\n%s", c.name, err, out)
 		}
 		suites := strings.Fields(string(out))
-		if code, holes := slices.Contains(suites, "go"), slices.Contains(suites, "holes"); code != c.code || holes != c.holes || !slices.Contains(suites, "site") || slices.Contains(suites, "guides") == c.code {
+		if code, holes := slices.Contains(suites, "go"), slices.Contains(suites, "holes"); code != c.code || holes != c.holes || !slices.Contains(suites, "site") || !slices.Contains(suites, "web") || slices.Contains(suites, "guides") == c.code {
 			t.Errorf("%s runs %v", c.name, suites)
 		}
 	}

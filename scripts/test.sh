@@ -163,17 +163,14 @@ on_postgres() {
 # server tests on both engines. Only internal/server reads GUILDHALL_TEST_DATABASE_URL. Run the other packages
 # once in the first SQLite part, and still run the server tests if another package failed.
 go_tests() {
-  local part of names packages others="" vet="" rc=0
+  local part of names packages others="" rc=0
   set -o pipefail
   case ${1:--} in
   --shard=*)
     [[ $1 =~ ^--shard=([1-9][0-9]*)/([1-9][0-9]*)$ && $# = 1 ]] || { echo "--shard=<part>/<parts>, and nothing else" >&2; return 2; }
     part=${BASH_REMATCH[1]} of=${BASH_REMATCH[2]}
     [ "$part" -le "$of" ] || { echo "no part $part of $of" >&2; return 2; }
-    # The first SQLite part vets internal/server for every part.
-    [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ] || vet=-vet=off
-    # shellcheck disable=SC2086 # no argument when empty
-    names=$(go test $vet -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
+    names=$(go test -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
     [ -n "$names" ] || { echo "no tests in part $part of $of" >&2; return 1; }
     # Beside the server tests: internal/ranges alone waits half a minute for a grading that never ends.
     if [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ]; then
@@ -182,8 +179,7 @@ go_tests() {
       go test -count=1 -timeout 20m $packages &
       others=$!
     fi
-    # shellcheck disable=SC2086 # no argument when empty
-    go test -count=1 -timeout 20m $vet -parallel 8 -run "^($names)\$" ./internal/server || rc=$?
+    go test -count=1 -timeout 20m -parallel 8 -run "^($names)\$" ./internal/server || rc=$?
     [ -z "$others" ] || wait "$others" || rc=$?
     return "$rc"
     ;;
@@ -219,8 +215,9 @@ pinned() { # name, GitHub repository, commit
 }
 
 # needed prints the suites a pull request runs, for ci.yml and for ci: all of them without a commit, or for what changed since
-# that one. Text needs the site's checks and the Go tests that read the guides. The holes are for a change of what we depend on:
-# a new one is in the public list, not in the change, so the weekly run finds it.
+# that one. Text needs the site's checks and the tests that read it: the UI's, whose editor is tried on every page here, and
+# the Go tests of the guides. The holes are for a change of what we depend on or of how they are looked for, and for a new
+# version, before its tag. A new hole is in the public list, not in a change, so the weekly run finds it.
 needed() {
   local changed
   if [ "$#" = 0 ]; then
@@ -229,17 +226,17 @@ needed() {
     changed=$(git diff --name-only --no-renames "$1" HEAD) || return
   fi
   if grep -qvE '^(docs|site)/|^[^/]*\.md$|^\.github/([^/]*\.md|ISSUE_TEMPLATE/.*)$' <<<"$changed"; then
-    printf '%s\n' web lint go go-postgres e2e adl-all adl-postgres stack package
+    printf '%s\n' lint go go-postgres e2e adl-all adl-postgres stack package
   else
     echo guides
   fi
-  echo site
-  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
+  printf '%s\n' web site
+  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/test\.sh|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
 }
 
 # ci runs what GitHub will run, so that a pull request is green the first time.
 ci() {
-  local main tree log s start failed='' interrupted=''
+  local main suites tree log s start failed='' interrupted=''
   [ -z "$(git status --porcelain)" ] || { echo "Commit or remove this first: GitHub sees commits only." >&2; git status --short >&2; return 1; }
   git fetch -q https://github.com/Bochlab/guildhall.git main
   main=$(git rev-parse FETCH_HEAD)
@@ -250,7 +247,8 @@ ci() {
   mkdir -p "$log/$tree"
   find "$log" -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
   log=$log/$tree
-  for s in $(needed "$main"); do
+  suites=$(needed "$main") || return
+  for s in $suites; do
     if [ -e "$log/$s.passed" ]; then echo "$s: passed on these files before"; continue; fi
     start=$SECONDS
     set -- "$s"
@@ -261,6 +259,7 @@ ci() {
         return 1
       fi
       echo "$s: passed in $((SECONDS - start)) s"
+      grep "^The counts differ" "$log/$s.log" || true # which fails the run on GitHub
       [ "$s" = holes ] || mv "$log/$s.log" "$log/$s.passed" # the list of holes changes without us
     else
       [ "$?" -lt 128 ] || interrupted=1

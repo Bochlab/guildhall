@@ -61,7 +61,7 @@ jobs:
       - uses: ./.github/actions/go
       - run: scripts/test.sh go-postgres --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
-  # Alone when only text changed, with the Go tests that read the guides.
+  # Always, as its tests read every page of text here. When only text changed, with the Go tests that read the guides.
   web:
     needs: changes
     runs-on: ubuntu-latest
@@ -69,9 +69,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/web
+      - run: scripts/test.sh web
       - run: scripts/test.sh site
-      - if: needs.changes.outputs.code == 'true'
-        run: scripts/test.sh web
       - if: needs.changes.outputs.code != 'true'
         uses: ./.github/actions/go
       - if: needs.changes.outputs.code != 'true'
@@ -153,7 +152,7 @@ jobs:
       - run: scripts/test.sh package
 
   # The check the ruleset on main requires. It runs whatever became of the others, since a skipped check would count as
-  # a pass. Every job must have passed, or have been left out because `changes` said so.
+  # a pass. Every job must have passed, or be one that may be left out and was, because `changes` said so.
   test:
     needs: [changes, go, go-postgres, web, e2e, adl, holes, package, release]
     if: always()
@@ -165,5 +164,6 @@ jobs:
         run: |
           jq -er '.changes.outputs as $needed | [to_entries[]
             | select(.value.result != "success")
-            | select((.value.result == "skipped" and $needed[if .key == "holes" then "holes" else "code" end] == "false") | not)
+            | select((.value.result == "skipped" and .key != "changes" and .key != "web"
+                and $needed[if .key == "holes" then "holes" else "code" end] == "false") | not)
             | "\(.key): \(.value.result)"] | if . == [] then "all passed" else (join("\n") | halt_error(1)) end' <<<"$NEEDS"
