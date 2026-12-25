@@ -114,7 +114,7 @@
   input, select, textarea { background: var(--control); border-color: var(--border); }
   option, optgroup { color: var(--ink); background: var(--panel); }
   ::placeholder { color: var(--muted); opacity: 1; }
-  :disabled { cursor: not-allowed; }
+  :disabled, [aria-disabled="true"] { cursor: not-allowed; }
   summary { cursor: pointer; }
 }
 
@@ -204,7 +204,7 @@
   .btn.primary.sm { min-height: 2rem; padding-inline: 0.875rem; }
   .btn.icon { width: 2.25rem; padding: 0; }
   .btn.icon.sm { width: 1.875rem; }
-  :root .btn:disabled { border: 1px solid var(--line); border-radius: 5px; background: none; color: var(--muted); clip-path: none; filter: none; }
+  :root .btn:is(:disabled, [aria-disabled="true"]) { border: 1px solid var(--line); border-radius: 5px; background: none; color: var(--muted); clip-path: none; filter: none; }
   /* Without a frame, as it has none before: an arrow that cannot move anything must not look like the one that can. */
   :root .btn.plain:disabled { border-color: transparent; opacity: 0.4; }
 

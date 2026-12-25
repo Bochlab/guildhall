@@ -231,7 +231,14 @@ export async function failUntilRetry(p: Page, url: string, answer: { status: num
   }
   await p.route(url, fail)
   return async (button: Locator, press = () => button.click()) => {
-    await button.evaluate(() => addEventListener("click", (e) => { if (!(e.target as Element).closest("[aria-disabled=true]")) Object.assign(window, { retried: true }) }, { capture: true }))
+    await button.evaluate(() => {
+      const count = (e: Event) => {
+        if ((e.target as Element).closest("[aria-disabled=true]")) return
+        removeEventListener("click", count, true)
+        Object.assign(window, { retried: true })
+      }
+      addEventListener("click", count, true)
+    })
     // While a page reads again by itself, Retry does nothing.
     do await press()
     while (!(await p.evaluate(() => "retried" in window)))

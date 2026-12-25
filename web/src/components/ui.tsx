@@ -70,6 +70,13 @@ export function Note({ tone, children, role, className = "", id }: { tone: "warn
 export function ReadError({ what, error, onRetry, retrying, stale, className = "" }: {
   what: string; error: Error | null; onRetry: () => void; retrying?: boolean; stale?: boolean; className?: string
 }) {
+  // Whoever pressed Retry hears how that went. What the page reads again by itself is not said each time.
+  const [pressed, setPressed] = useState<"reading" | "failed">()
+  const [was, setWas] = useState(retrying)
+  if (was !== retrying) {
+    setWas(retrying)
+    if (!retrying && pressed === "reading") setPressed("failed")
+  }
   const says = stale ? `${what} could not be read again just now, so what shows is as it was last read.` : `${what} could not be loaded.`
   if (error instanceof ApiError && error.status === 401) return <Note tone="warn" className={className}>{says}</Note>
   return (
@@ -80,9 +87,10 @@ export function ReadError({ what, error, onRetry, retrying, stale, className = "
       </p>
       {/* type="button": a Retry inside a form only reads again, never submits it. A disabled button would lose the keyboard's
           focus, and in the alert its text would have the whole message read out again. */}
-      <Button type="button" variant="normal" size="sm" className="mt-1.5" aria-disabled={retrying} onClick={() => { if (!retrying) onRetry() }}>
+      <Button type="button" variant="normal" size="sm" className="mt-1.5" aria-disabled={retrying} onClick={() => { if (!retrying) { setPressed("reading"); onRetry() } }}>
         <RefreshCw aria-hidden /> {retrying ? "Retrying..." : "Retry"}<span className="sr-only"> {what}</span>
       </Button>
+      <span role="status" className="sr-only">{pressed === "reading" ? "Reading it again." : pressed === "failed" ? "It failed again." : ""}</span>
     </Note>
   )
 }

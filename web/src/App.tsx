@@ -49,7 +49,7 @@ export function App() {
     last.current = who
   }, [email, who])
 
-  // Only until the first answer: signed out, a later read is pending again, and a page taken away for it would lose what
+  // Only until the first answer: signed out, a later read has no data again, and a page taken away for it would lose what
   // was typed and what a refusal said.
   if (setup.isPending || (setup.data?.needed === false && !me.isFetched)) return null
   if (setup.isError) return <p className="p-8 text-danger">Cannot reach the Guildhall server: {setup.error.message}</p>

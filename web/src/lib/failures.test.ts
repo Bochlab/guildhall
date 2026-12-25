@@ -25,8 +25,14 @@ test("a failed read shows its failure until it has an answer, and is forgotten w
   await read.refetch()
   await expect.poll(() => seen).toEqual(["error fetching unavailable", "success idle "])
 
-  // The same after it was left: whoever comes back sees it loading.
+  // One that is reset starts over.
   answer = () => Promise.reject(new Error("unavailable"))
+  await read.refetch()
+  seen.length = 0
+  await qc.resetQueries({ queryKey: ["x"] })
+  await expect.poll(() => seen).toEqual(["pending fetching ", "error idle unavailable"])
+
+  // The same after it was left: whoever comes back sees it loading.
   const other = { ...options, queryKey: ["y"] }
   const first = new QueryObserver(qc, other)
   const leave = first.subscribe(() => {})

@@ -12,7 +12,7 @@ export function keepFailures(cache: QueryCache) {
     if (e.type !== "updated") return
     const { action, query } = e, error = failed.get(query)
     if (action.type === "error" && query.getObserversCount()) failed.set(query, action.error as Error)
-    else if (action.type === "success") failed.delete(query)
+    else if (action.type === "success" || (action.type === "setState" && query.state.status === "pending")) failed.delete(query) // answered, or reset
     else if (action.type === "fetch" && error && query.state.status === "pending") query.setState({ status: "error", error })
   })
 }
