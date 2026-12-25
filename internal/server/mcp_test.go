@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -387,33 +386,32 @@ func TestALargeRequestThatStallsIsLetGo(t *testing.T) {
 	a.callWait = 300 * time.Millisecond
 	a.start()
 	key := a.key(a.adminCookie())
-	post := func(body io.Reader) (int, error) {
+	post := func(body io.Reader) (int, string) {
 		req, _ := http.NewRequest("POST", a.url+"/mcp", body)
 		req.Header.Set("Authorization", "Bearer "+key)
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
-			return 0, err
+			return 0, err.Error()
 		}
-		return res.StatusCode, res.Body.Close()
+		defer res.Body.Close()
+		said, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(said)
 	}
 	body, end := io.Pipe()
 	defer end.Close()
 	go io.WriteString(end, "{")
-	if s, err := post(body); s != 408 {
-		t.Fatalf("a request that stalls: %d %v", s, err)
+	if s, said := post(body); s != 408 {
+		t.Fatalf("a request that stalls: %d %s", s, said)
 	}
-	a.pool.Hook = func(ctx context.Context, query string) error {
-		if strings.Contains(query, "FROM projects") {
-			select {
-			case <-ctx.Done():
-				t.Error("the call was cut short")
-			case <-time.After(2 * a.callWait):
-			}
-		}
-		return nil
-	}
-	if s, err := post(io.MultiReader(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_projects","arguments":{}}}`))); s != 200 {
-		t.Errorf("a slow answer: %d %v", s, err)
+	reached, release := a.holdQuery("ListProjects")
+	go func() {
+		<-reached
+		time.Sleep(2 * a.callWait)
+		release()
+	}()
+	s, said := post(io.MultiReader(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_projects","arguments":{}}}`)))
+	if s != 200 || !strings.Contains(said, `"isError":false`) {
+		t.Errorf("a slow answer: %d %s", s, said)
 	}
 }
 
