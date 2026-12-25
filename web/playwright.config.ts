@@ -77,6 +77,7 @@ export default defineConfig({
   timeout: 120_000, // each check runs at three widths and tabs through every control
   forbidOnly: !!process.env.CI,
   ...(process.env.CI && { reporter: "list" as const }), // show how long each test took
-  // CI uploads test-results when a test fails. Here, ask for a trace with --trace retain-on-failure.
-  use: { screenshot: "only-on-failure", trace: process.env.CI ? "retain-on-failure" : "off" },
+  // CI uploads test-results when a test fails: its steps, a picture and the server's log. A trace with a picture of the page at
+  // each step makes the tests take 40% longer, so ask for that one here, with --trace retain-on-failure.
+  use: { screenshot: "only-on-failure", trace: process.env.CI ? { mode: "retain-on-failure", screenshots: false, snapshots: false, sources: false } : "off" },
 })
