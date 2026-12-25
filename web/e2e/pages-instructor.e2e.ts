@@ -16,7 +16,7 @@ test("an Instructor's pages", () => everyPage("instructor", {
   "/teach/assignments/:assignment/ranges/:range": 8,
   "/teach/courses": 7,
   "/teach/courses/linux-first-steps": 10,
-  "/teach/courses/linux-first-steps/people": 9,
+  "/teach/courses/linux-first-steps/people": 10,
   "/teach/courses/linux-first-steps/people/:person": 10,
   "/teach/designs": 6,
   "/teach/designs/kali-desktop": 6,
