@@ -957,6 +957,15 @@ FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
     AND unit_passes.person_id = attempts.person_id AND unit_passes.course = attempts.course AND unit_passes.unit = attempts.unit -- its key
 WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
 
+-- name: HintsOpened :many
+SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course_id = $2 ORDER BY unit, check_key;
+
+-- name: OpenHint :exec
+-- Opens a Check's hints up to opened; one asked for twice opens once.
+INSERT INTO hints_opened (person_id, course_id, unit, check_key, opened) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (person_id, course_id, unit, check_key) DO UPDATE SET opened = excluded.opened, opened_at = now()
+WHERE hints_opened.opened < excluded.opened;
+
 -- name: ListUnitPasses :many
 SELECT unit_passes.course, unit_passes.unit, unit_passes.passed_at, attempts.xp
 FROM unit_passes JOIN attempts ON attempts.id = unit_passes.attempt_id WHERE unit_passes.person_id = $1;

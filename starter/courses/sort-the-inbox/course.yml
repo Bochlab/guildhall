@@ -16,6 +16,16 @@ units:
     minutes: 45
     # 70 of 100 points pass, so nobody is stuck on one step. The Scoreboard still counts every point.
     pass_mark: 0.7
+    debrief: |
+      Names were the hard part here. A dot hides a file from a plain `ls`, a space splits a name in two, and a dash looks like an option. Quotes and a whole path help each time.
+
+      One command finds all three files at once:
+
+      ```sh
+      find /srv/inbox -type f
+      ```
+
+      You also left the inbox as it was and worked on copies. Keep that habit: once a file is changed or gone, nobody can check what it said.
     checks:
       - key: find-ledger
         kind: seeded_flag
@@ -23,42 +33,54 @@ units:
         points: 10
         vm: "{{ range_id }}-desktop"
         path: /srv/inbox/incoming/2024/spring/ledger.txt
-        hint: find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.
+        hints:
+          - You know the name of the file, but not its folder. One command searches a folder and everything below it.
+          - find /srv/inbox -name ledger.txt says where it is, and cat shows what a file holds.
       - key: find-handover
         kind: seeded_flag
         description: The secret in the hidden file at the top of /srv/inbox.
         points: 10
         vm: "{{ range_id }}-desktop"
         path: /srv/inbox/.handover
-        hint: A name that begins with a dot is hidden. ls -a lists those too.
+        hints:
+          - A plain ls leaves some files out. What makes a file hidden on Linux?
+          - A name that begins with a dot is hidden. ls -a lists those too.
       - key: find-list
         kind: seeded_flag
         description: The secret in the file whose name begins with a dash.
         points: 20
         vm: "{{ range_id }}-desktop"
         path: /srv/inbox/to sort/-guest list.txt
-        hint: Quote a name with spaces, and give its whole path, so that the dash is not read as an option.
+        hints:
+          - The shell splits at spaces, and a command takes a word that begins with a dash for an option.
+          - Quote a name with spaces, and give its whole path, so that the dash is not read as an option.
       - key: sort-ledger
         kind: state
         description: A copy of ledger.txt lies in /home/kali/sorted/finance.
         points: 10
         vm: "{{ range_id }}-desktop"
         command: sudo cmp -s /srv/inbox/incoming/2024/spring/ledger.txt /home/kali/sorted/finance/ledger.txt
-        hint: mkdir -p makes a folder and those above it. cp copies a file into it.
+        hints:
+          - The folders have to be there before a file can go into them.
+          - mkdir -p makes a folder and those above it. cp copies a file into it.
       - key: sort-people
         kind: state
         description: Copies of the other two lie in /home/kali/sorted/people as handover.txt and guest-list.txt.
         points: 20
         vm: "{{ range_id }}-desktop"
         command: sudo cmp -s /srv/inbox/.handover /home/kali/sorted/people/handover.txt && sudo cmp -s "/srv/inbox/to sort/-guest list.txt" /home/kali/sorted/people/guest-list.txt
-        hint: cp takes the new name as its last word, as in cp old-name folder/new-name.
+        hints:
+          - A copy may have another name than the file it comes from. Compare your names with those in the task, letter by letter.
+          - cp takes the new name as its last word, as in cp old-name folder/new-name.
       - key: keep-private
         kind: state
         description: Only you can open /home/kali/sorted/finance.
         points: 10
         vm: "{{ range_id }}-desktop"
         command: sudo find /home/kali/sorted/finance -maxdepth 0 -type d -user kali ! -perm /077 | grep -q .
-        hint: chmod 700 gives a folder's owner every right and everybody else none.
+        hints:
+          - ls -ld shows the rights of a folder, for its owner, its group and everybody else. Only the first three may be there.
+          - chmod 700 gives a folder's owner every right and everybody else none.
       - key: pack
         kind: state
         description: The archive /home/kali/sorted.tar.gz holds the folder sorted with all three files.
@@ -68,4 +90,6 @@ units:
           sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/finance/ledger.txt' | cmp -s - /srv/inbox/incoming/2024/spring/ledger.txt &&
           sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/handover.txt' | cmp -s - /srv/inbox/.handover &&
           sudo tar -xzOf /home/kali/sorted.tar.gz --wildcards '*sorted/people/guest-list.txt' | cmp -s - "/srv/inbox/to sort/-guest list.txt"
-        hint: Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.
+        hints:
+          - List what is in your archive. Each path in it has to begin with the folder sorted.
+          - Go to /home/kali first. tar -czf archive.tar.gz folder packs a folder, and tar -tzf archive.tar.gz lists what is in it.

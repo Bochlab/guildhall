@@ -27,7 +27,7 @@ units:
     blueprint: kali-desktop
     instructions: one.md
     checks:
-      - {key: scanned, kind: events, description: You scanned the network, points: 10, required: true, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'a0=nmap ', hint: Try nmap}
+      - {key: scanned, kind: events, description: You scanned the network, points: 10, required: true, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'a0=nmap ', hints: [Try nmap]}
       - {key: logged-in, kind: events, description: You logged in over SSH, points: 5, vm: "{{ range_id }}-desktop", source: journal, pattern: 'sshd.*Accepted'}
       - {key: no-wipe, kind: events, description: You never ran shred, points: 5, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'a0=shred', expect: no_match}
 `,
@@ -214,7 +214,7 @@ func TestEventsChecksReadTheRangeVMsLogsSinceDeployOrReset(t *testing.T) {
 
 	at := a.graded(trainee, "events", nil)
 	res := results(at)
-	if at["passed"] != false || res["scanned"]["passed"] != false || res["scanned"]["hint"] != "Try nmap" || res["logged-in"]["passed"] != false ||
+	if at["passed"] != false || res["scanned"]["passed"] != false || res["logged-in"]["passed"] != false ||
 		res["no-wipe"]["passed"] != true || res["scanned"]["reason"] != nil {
 		t.Fatalf("nothing done since deploy: %v", at)
 	}
@@ -339,7 +339,7 @@ units:
     blueprint: ad-basic
     instructions: one.md
     checks:
-      - {key: whoami, kind: events, description: You ran whoami, points: 10, required: true, vm: "{{ range_id }}-dc", source: sysmon, event_id: 1, pattern: 'CommandLine: whoami', hint: Try whoami}
+      - {key: whoami, kind: events, description: You ran whoami, points: 10, required: true, vm: "{{ range_id }}-dc", source: sysmon, event_id: 1, pattern: 'CommandLine: whoami', hints: [Try whoami]}
       - {key: script, kind: events, description: You ran a script, points: 5, vm: "{{ range_id }}-dc", source: powershell, event_id: 4104, pattern: 'Get-Process'}
       - {key: no-user, kind: events, description: You made no user, points: 5, vm: "{{ range_id }}-dc", source: security, event_id: 4720, pattern: '.', expect: no_match}
 `,
@@ -516,7 +516,7 @@ func TestWindowsEventsChecksReadTheLogsAfterTheRecordsAtDeploy(t *testing.T) {
 
 	at := a.graded(trainee, "win", nil)
 	res := results(at)
-	if at["passed"] != false || res["whoami"]["passed"] != false || res["whoami"]["hint"] != "Try whoami" || res["whoami"]["reason"] != nil ||
+	if at["passed"] != false || res["whoami"]["passed"] != false || res["whoami"]["reason"] != nil ||
 		res["script"]["passed"] != false || res["no-user"]["passed"] != true {
 		t.Fatalf("nothing done since deploy: %v", at)
 	}

@@ -671,6 +671,18 @@ CREATE UNIQUE INDEX attempts_launch_action ON attempts (launch_id, action) WHERE
 CREATE UNIQUE INDEX attempts_launch_outcome ON attempts (launch_id) WHERE launch_id IS NOT NULL AND assignment_id IS NULL AND NOT given_back;
 CREATE INDEX attempts_person ON attempts (person_id, course, unit);
 
+-- How many of a Check's hints a person opened, in their order.
+CREATE TABLE hints_opened (
+    person_id bigint NOT NULL REFERENCES people ON DELETE CASCADE,
+    course_id bigint NOT NULL REFERENCES courses ON DELETE CASCADE,
+    unit text NOT NULL,
+    check_key text NOT NULL,
+    opened integer NOT NULL,
+    opened_at timestamptz NOT NULL DEFAULT (now()),
+    PRIMARY KEY (person_id, course_id, unit, check_key),
+    CHECK (opened > 0)
+);
+
 CREATE TABLE unit_passes (
     person_id bigint NOT NULL REFERENCES people ON DELETE CASCADE,
     course text NOT NULL,

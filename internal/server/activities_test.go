@@ -492,7 +492,7 @@ func TestAnUnsignedExamResultNeverShowsInTheOrdinaryCourseThatReplacesIt(t *test
 	// The next version is an ordinary Course: a page keyed as the Exam's first Range Unit, and its second Range Unit.
 	f := examCourse()
 	f["course.yml"] = strings.Replace(strings.Replace(f["course.yml"], "style: exam\n", "", 1),
-		"  - key: one\n    title: One\n    blueprint: kali-desktop\n    instructions: one.md\n    checks:\n      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hint: Think of abc}\n",
+		"  - key: one\n    title: One\n    blueprint: kali-desktop\n    instructions: one.md\n    checks:\n      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hints: [Think of abc]}\n",
 		"  - kind: page\n    key: one\n    title: One\n    page: one.md\n    move_on: NotApplicable\n", 1)
 	f["course.yml"] = strings.Replace(f["course.yml"], "    submits: 2\n", "", 1)
 	a.writeCourse("exam", f)

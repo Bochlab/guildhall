@@ -21,4 +21,4 @@ units:
         description: "The TCP port plain HTTP uses by default."
         points: 10
         answer: "80"
-        hint: "The firewall rules on the Launch panel name it."
+        hints: ["The firewall rules on the Launch panel name it."]

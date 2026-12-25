@@ -568,7 +568,6 @@ func gradeUnit(u api.CourseUnit, answers, flags map[string]string, runs map[stri
 		if res.Passed {
 			points += k.Points
 		} else {
-			res.Hint = k.Hint
 			passed = passed && !k.Required
 		}
 		results = append(results, res)

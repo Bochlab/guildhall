@@ -369,6 +369,15 @@ type ExamTake struct {
 	Insider      string
 }
 
+type HintsOpened struct {
+	PersonID int64
+	CourseID int64
+	Unit     string
+	CheckKey string
+	Opened   int32
+	OpenedAt Time
+}
+
 type Job struct {
 	Kind     string
 	Target   int64

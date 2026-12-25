@@ -251,6 +251,10 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           <h4 className="mb-1.5 text-small font-semibold text-muted">Checks</h4>
           <p className="mb-1.5 text-small text-muted">What is found must match, unless a Check says it must not.</p>
           <ul className="grid gap-2">{u.checks!.map((k) => <CheckItem key={k.key} k={k} />)}</ul>
+          {u.debrief && <>
+            <h4 className="mt-3 mb-1 text-small font-semibold text-muted">Debrief, once the unit is passed</h4>
+            <div className="rounded-md border bg-control p-2.5"><CourseMarkdown courseId={c.id} path="course.yml" text={u.debrief} /></div>
+          </>}
         </section>
       ),
     )}
@@ -383,7 +387,7 @@ function Reads({ reads }: { reads: [string, UseQueryResult<unknown>][] }) {
 /** One Check as staff see it: what the Trainee reads, and what grades it. */
 function CheckItem({ k }: { k: CourseCheck }) {
   const rows: [string, string | undefined][] = [["Answer", k.answer], ["VM", k.vm], ["Path", k.path], ["Command", k.command], ["Output", k.output],
-    ["Source", k.source], ["Event ID", k.event_id ? String(k.event_id) : undefined], ["Pattern", k.pattern], ["Hint", k.hint]]
+    ["Source", k.source], ["Event ID", k.event_id ? String(k.event_id) : undefined], ["Pattern", k.pattern], ...(k.hints ?? []).map((h, i): [string, string] => [`Hint ${i + 1}`, h])]
   return (
     <li className="rounded-md border border-line bg-control p-2.5 text-small">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -395,7 +399,7 @@ function CheckItem({ k }: { k: CourseCheck }) {
       <p className="mb-1">{k.description}</p>
       <dl className="grid gap-0.5">
         {rows.filter(([, v]) => v).map(([label, v]) => (
-          <div key={label}><dt className="inline text-muted">{label}: </dt><dd className={`inline whitespace-pre-wrap [overflow-wrap:anywhere] ${label === "Hint" ? "" : "font-mono text-small"}`}>{v}</dd></div>
+          <div key={label}><dt className="inline text-muted">{label}: </dt><dd className={`inline whitespace-pre-wrap [overflow-wrap:anywhere] ${label.startsWith("Hint") ? "" : "font-mono text-small"}`}>{v}</dd></div>
         ))}
       </dl>
     </li>

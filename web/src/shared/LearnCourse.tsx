@@ -79,7 +79,7 @@ export function LearnCoursePage() {
             {staff && <span className="text-small text-muted">v{c.version}</span>}
           </div>
           <h1>{c.title}</h1>
-          {c.campaigns?.map((x) => <p key={x.id} className="text-small text-muted">Course {x.position} of {x.courses} in the Campaign <Link className="text-accent" to={`/campaigns/${x.id}`}>{x.title}</Link></p>)}
+          {c.campaigns?.map((x) => <p key={x.id} className="text-small text-muted">Course {x.position} of {x.courses} in the Campaign <Link className="text-accent underline" to={`/campaigns/${x.id}`}>{x.title}</Link></p>)}
           <p className="text-body text-muted">{c.description || (exam ? `An Exam, open on ${days(exam)}. Its pages and Range Units show only on its days.` : units.length > 0 ? "Read its pages, do its units, and launch a Range for each Range Unit." : activities.length > 0 ? "Read its pages and do its activities. It has no Range to launch." : "Read its pages. It has no Range to launch.")}</p>
           {!exam && requirements(c.units, c.style) && <p className="text-small text-muted">{requirements(c.units, c.style)}</p>}
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">

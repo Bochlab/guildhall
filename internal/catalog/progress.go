@@ -136,7 +136,7 @@ func (c *Catalog) TraineeAttempts(ctx context.Context, id, personID int64, today
 			out.Units[i].PassedAt = &at
 		}
 	}
-	return out, nil
+	return out, hintUses(ctx, q, personID, m.version, out.Units)
 }
 
 // activitiesOf is the units of the measured version m played as activities, in package order, each with whether it

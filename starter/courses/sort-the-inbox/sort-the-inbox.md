@@ -35,7 +35,7 @@ Pack the whole `sorted` folder into `/home/kali/sorted.tar.gz`, so that it can b
 
 ## Points
 
-Press **Submit** as often as you like: your best result counts. 70 of the 100 points pass. A Check you missed shows its hint.
+Press **Submit** as often as you like: your best result counts. 70 of the 100 points pass. Stuck on a Check? After a Submit you can open its hints, one at a time. They cost no points.
 
 > [!TIP]
 > `man find`, `man cp` and `man tar` are on the desktop. Search in a manual page with `/`, and leave it with `q`.

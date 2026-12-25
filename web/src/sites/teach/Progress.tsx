@@ -300,6 +300,7 @@ function TraineeAttemptsView({ courseId, personId }: { courseId: number; personI
               {u.attempts.length === 0
                 ? <p className="text-small text-muted">No Range Attempts yet.</p>
                 : <Attempts list={u.attempts} />}
+              {!!u.hints?.length && <p className="mt-1.5 text-small text-muted">Hints opened: {u.hints.map((h) => `${h.check} ${h.opened} of ${h.of}`).join(", ")}.</p>}
             </section>
           ))}
           {/* The Timeline of the version the standing measures, the evidence behind it. */}

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router"
 import { expect, test } from "vitest"
-import type { Attempt } from "@/api/types"
+import type { Attempt, LearnUnit } from "@/api/types"
 import { RangeUnit, useLearnCourse } from "./RangeUnit"
 
 function Page() {
@@ -13,11 +13,11 @@ function Page() {
 const at = "2026-12-20T12:00:00Z"
 const pass: Attempt = { id: 2, createdAt: at, gradedAt: at, points: 10, total: 10, passed: true, results: [] }
 
-function rangeUnit(attempts: Attempt[], style = "course", earlierAttempts: Attempt[] = []) {
+function rangeUnit(attempts: Attempt[], style = "course", earlierAttempts: Attempt[] = [], more: Partial<LearnUnit> = {}) {
   const client = new QueryClient()
   client.setQueryData(["learn", "files"], {
     id: 1, slug: "files", title: "Files", style,
-    units: [{ kind: "range", key: "share", title: "Share", attempts, earlierAttempts }],
+    units: [{ kind: "range", key: "share", title: "Share", attempts, earlierAttempts, ...more }],
   })
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -64,4 +64,21 @@ test("a failed retry after a pass still shows one debrief after the grade, even 
   expect(html.indexOf("Last Attempt")).toBeLessThan(html.indexOf("Debrief"))
   expect(html.match(/What did you expect\?/g)).toHaveLength(1)
   expect(html).not.toMatch(/<input|<textarea/)
+})
+
+test("what an Author wrote takes the place of the three questions, in a CTF too", () => {
+  for (const style of ["course", "ctf"]) {
+    const html = rangeUnit([pass], style, [], { debrief: "It worked **because** of sudo." })
+    expect(html).toContain("<strong>because</strong>")
+    expect(html).not.toContain("What did you expect?")
+  }
+})
+
+test("the hints that were opened stand under their Check, with the way to the next", () => {
+  const checks = [{ key: "k", kind: "flag", description: "The flag", points: 5, required: false, hints: ["Look closer"], moreHints: 2 }]
+  const html = rangeUnit([{ ...pass, passed: false }], "course", [], { checks })
+  expect(html).toMatch(/Hint 1:<\/span> Look closer/)
+  expect(html).toContain("Next hint")
+  expect(html).toContain("2 left, no points lost")
+  expect(rangeUnit([], "course", [], { checks: [{ ...checks[0], hints: undefined, moreHints: undefined }] })).not.toContain("hint")
 })

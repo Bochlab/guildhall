@@ -37,7 +37,7 @@ A CTF can also be a step of a Campaign, in order with Courses. It has no Scorebo
 
 ## While they play
 
-- People launch the Range, open the desktop in the browser and press **Submit** as often as they like. Each Submit shows which Checks passed, and the hint of each that did not.
+- People launch the Range, open the desktop in the browser and press **Submit** as often as they like. Each Submit shows which Checks passed, and those that did not pass offer their hints, one at a time. Hints cost no points.
 - 70 of 100 points pass. The Scoreboard counts all of them, from each person's best Submit. Who got there first wins a tie.
 - Only the people of the Assignment and staff see its Scoreboard. It is on the CTF's page.
 - Open the Assignment to see who has started, passed or is stuck. **People and evidence** shows each Submit, Check by Check.

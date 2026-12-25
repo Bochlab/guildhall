@@ -907,6 +907,13 @@ var sysmonTemplates = regexp.MustCompile(`^win(11|2019|2022|2025)-`)
 // MaxAnswer is the longest answer, in bytes, Submit takes for one flag Check.
 const MaxAnswer = 1024
 
+// Limits on what a Range Unit says after a Submit: a Check's hints, the length of one, and of the unit's debrief.
+const (
+	maxHints   = 5
+	maxHint    = 500
+	maxDebrief = 8000
+)
+
 // maxPattern is the longest pattern an events Check takes.
 const maxPattern = 1000
 
@@ -946,6 +953,12 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 		return on("minutes", "Range Unit %q: minutes %d is not between 0 and %d", u.Key, u.Minutes, maxMinutes)
 	}
 	u.Summary = strings.TrimSpace(u.Summary)
+	if u.Debrief = strings.TrimSpace(u.Debrief); utf8.RuneCountInString(u.Debrief) > maxDebrief {
+		return on("debrief", "Range Unit %q: the debrief is longer than %d characters", u.Key, maxDebrief)
+	}
+	if text := mdCode.ReplaceAll([]byte(u.Debrief), nil); mdImage.Match(text) || mdRefImage.Match(text) {
+		return on("debrief", "Range Unit %q: the debrief shows an image, and it is text only; put the image on a page", u.Key)
+	}
 	keys[u.Key] = true
 	if u.PassMark == 0 {
 		u.PassMark = 1
@@ -998,6 +1011,21 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 			if err := checkEvents(*k, bvms[u.Blueprint]); err != nil {
 				return within(field, fmt.Errorf("%s: %w", where, err))
 			}
+		}
+		if len(k.Hints) > maxHints {
+			return on(field+"hints", "%s has %d hints, more than %d", where, len(k.Hints), maxHints)
+		}
+		for n, h := range k.Hints {
+			h = strings.TrimSpace(h)
+			switch at := fmt.Sprintf("%shints/%d", field, n); {
+			case h == "":
+				return on(at, "%s: hint %d is empty", where, n+1)
+			case utf8.RuneCountInString(h) > maxHint:
+				return on(at, "%s: hint %d is longer than %d characters", where, n+1, maxHint)
+			case slices.Contains(k.Hints[:n], h):
+				return on(at, "%s: hint %d says what an earlier one does", where, n+1)
+			}
+			k.Hints[n] = h
 		}
 		if k.Kind == "seeded_flag" {
 			// The grader writes each in Course order or by key, so two on one file leave a different flag.

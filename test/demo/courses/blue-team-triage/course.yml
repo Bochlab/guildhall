@@ -21,4 +21,4 @@ units:
         description: "The event ID of a successful logon."
         points: 10
         answer: "4624"
-        hint: "A failed one is 4625."
+        hints: ["A failed one is 4625."]

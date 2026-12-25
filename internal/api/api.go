@@ -749,6 +749,8 @@ type LearnUnit struct {
 	Checks          []LearnCheck `json:"checks,omitempty"`
 	Attempts        []Attempt    `json:"attempts,omitempty"`
 	EarlierAttempts []Attempt    `json:"earlierAttempts,omitempty"`
+	// Debrief is what its Author wrote for after the pass, in Markdown: only once the person passed it, and never in an Exam.
+	Debrief string `json:"debrief,omitempty"`
 }
 
 // LearnCheck is a Check as a person taking its Range Unit sees it: never its answer, VM, path, or command.
@@ -760,6 +762,9 @@ type LearnCheck struct {
 	Points      int    `json:"points"`
 	// Required: the Range Unit never passes without it.
 	Required bool `json:"required"`
+	// OpenedHints is what the person opened of its hints, in order; MoreHints how many are left to open, 0 until a Submit
+	// did not pass the Check. Never in an Exam.
+	OpenedHints `tstype:",extends"`
 	// VM, Command, and Output are a state Check's, for staff only; a Trainee never gets them.
 	VM      string `json:"vm,omitempty"`
 	Command string `json:"command,omitempty"`
@@ -768,6 +773,27 @@ type LearnCheck struct {
 	Source  string `json:"source,omitempty"`
 	EventID int    `json:"eventId,omitempty"`
 	Pattern string `json:"pattern,omitempty"`
+}
+
+// OpenedHints is how far a person is in a Check's hints.
+type OpenedHints struct {
+	Hints     []string `json:"hints,omitempty"`
+	MoreHints int      `json:"moreHints,omitempty"`
+}
+
+// HintRequest opens the next hint of a Check (POST /api/learn/courses/{slug}/units/{key}/hint). Version is the Course
+// version the page shows, and Shown how many hints it shows already: the same request again opens no other.
+type HintRequest struct {
+	Version int64  `json:"version"`
+	Check   string `json:"check"`
+	Shown   int    `json:"shown"`
+}
+
+// HintUse is how many of a Check's hints a person opened.
+type HintUse struct {
+	Check  string `json:"check"`
+	Opened int    `json:"opened"`
+	Of     int    `json:"of"`
 }
 
 // AUSubmit is a Submit on a launch of a Range Unit's AU: the browser's ID for this action, kept for its
@@ -814,8 +840,6 @@ type CheckResult struct {
 	Meant bool `json:"meant,omitempty"`
 	// Reason says why the Check failed without being compared: no answer, or it could not be run.
 	Reason string `json:"reason,omitempty"`
-	// Hint is the Check's hint, given once it failed.
-	Hint string `json:"hint,omitempty"`
 	// Found is what a state Check's command gave: its exit code, then what it printed. For staff only.
 	Found string `json:"found,omitempty"`
 	// Expected is a seeded flag Check's flag in the Range graded, kept as the Range may go. For staff only.
@@ -920,6 +944,8 @@ type TraineeUnit struct {
 	PassedAt *time.Time     `json:"passedAt,omitempty"`
 	EarnedAt *time.Time     `json:"earnedAt,omitempty"`
 	Attempts []StaffAttempt `json:"attempts"`
+	// Hints are the Checks whose hints the person opened, on the version measured.
+	Hints []HintUse `json:"hints,omitempty"`
 }
 
 // Review is one person's sitting of an Exam, ready for an Instructor to sign off.
@@ -1085,7 +1111,9 @@ type CourseUnit struct {
 	// PassMark is the share of points that passes, above 0 and at most 1.
 	PassMark float64 `json:"pass_mark,omitempty" yaml:"pass_mark,omitempty"`
 	// Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
-	Submits int     `json:"submits,omitempty" yaml:"submits,omitempty"`
+	Submits int `json:"submits,omitempty" yaml:"submits,omitempty"`
+	// Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
+	Debrief string  `json:"debrief,omitempty" yaml:"debrief,omitempty"`
 	Checks  []Check `json:"checks,omitempty" yaml:"checks,omitempty"`
 }
 
@@ -1126,11 +1154,12 @@ type Check struct {
 	// Expect is match or no_match.
 	Expect   string `json:"expect" yaml:"expect"`
 	Required bool   `json:"required" yaml:"required"`
-	Hint     string `json:"hint,omitempty" yaml:"hint,omitempty"`
-	Answer   string `json:"answer,omitempty" yaml:"answer,omitempty"`
-	VM       string `json:"vm,omitempty" yaml:"vm,omitempty"`
-	Path     string `json:"path,omitempty" yaml:"path,omitempty"`
-	Command  string `json:"command,omitempty" yaml:"command,omitempty"`
+	// Hints lead a learner on after a Submit the Check did not pass, opened one at a time in this order.
+	Hints   []string `json:"hints,omitempty" yaml:"hints,omitempty"`
+	Answer  string   `json:"answer,omitempty" yaml:"answer,omitempty"`
+	VM      string   `json:"vm,omitempty" yaml:"vm,omitempty"`
+	Path    string   `json:"path,omitempty" yaml:"path,omitempty"`
+	Command string   `json:"command,omitempty" yaml:"command,omitempty"`
 	// Output, when set, is what a state Check's command must print, spaces at the ends ignored.
 	Output string `json:"output,omitempty" yaml:"output,omitempty"`
 	// Source is the log an events Check reads on VM: sysmon, security, or powershell on Windows, auditd or journal

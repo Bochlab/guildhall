@@ -22,9 +22,9 @@ units:
     instructions: one.md
     pass_mark: 0.6
     checks:
-      - {key: fixed, kind: flag, description: The fixed answer, points: 10, answer: answer-abc, hint: Think of abc}
+      - {key: fixed, kind: flag, description: The fixed answer, points: 10, answer: answer-abc, hints: [Think of abc]}
       - {key: not-decoy, kind: flag, description: Not the decoy, points: 10, answer: answer-decoy, expect: no_match}
-      - {key: seeded, kind: seeded_flag, description: The flag in root, points: 10, required: true, vm: "{{ range_id }}-desktop", path: /root/flag.txt, hint: Use sudo}
+      - {key: seeded, kind: seeded_flag, description: The flag in root, points: 10, required: true, vm: "{{ range_id }}-desktop", path: /root/flag.txt, hints: [Use sudo]}
       - {key: not-seeded, kind: seeded_flag, description: Anything but the tmp flag, points: 5, vm: "{{ range_id }}-desktop", path: /tmp/other.txt, expect: no_match}
       - {key: state, kind: state, description: A state, points: 5, vm: "{{ range_id }}-desktop", command: "true"}
 `,
@@ -289,18 +289,18 @@ func TestSubmitGradesFlagChecksAndAUnitStaysPassed(t *testing.T) {
 		t.Fatalf("a long answer: %d %v", r.status, r.body)
 	}
 
-	// Every Check wrong, in both expectations: no points, a hint after each fail, and a state Check that cannot run yet.
+	// Every Check wrong, in both expectations: no points, and a state Check that cannot run yet.
 	at := a.graded(trainee, "flags", map[string]string{"fixed": "nope", "not-decoy": " answer-decoy ", "seeded": "guildhall-guess", "not-seeded": tmp})
 	res := results(at)
 	if at["passed"] != false || at["points"] != 0.0 || at["total"] != 40.0 || len(res) != 5 ||
-		res["fixed"]["passed"] != false || res["fixed"]["hint"] != "Think of abc" || res["not-decoy"]["passed"] != false ||
-		res["seeded"]["passed"] != false || res["seeded"]["hint"] != "Use sudo" || res["not-seeded"]["passed"] != false ||
+		res["fixed"]["passed"] != false || res["not-decoy"]["passed"] != false ||
+		res["seeded"]["passed"] != false || res["not-seeded"]["passed"] != false ||
 		res["state"]["passed"] != false {
 		t.Fatalf("all wrong: %v", at)
 	}
 	// Enough points, but the required Check failed.
 	at = a.graded(trainee, "flags", map[string]string{"fixed": "answer-abc", "not-decoy": "other", "seeded": "wrong", "not-seeded": "other"})
-	if at["passed"] != false || at["points"] != 25.0 || results(at)["fixed"]["hint"] != nil {
+	if at["passed"] != false || at["points"] != 25.0 {
 		t.Fatalf("required Check failed: %v", at)
 	}
 	// The required Check, but under the pass mark of 24; a blank answer never passes, also a must-not-match one.

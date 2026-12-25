@@ -1039,11 +1039,15 @@ export interface LearnUnit {
   checks?: LearnCheck[];
   attempts?: Attempt[];
   earlierAttempts?: Attempt[];
+  /**
+   * Debrief is what its Author wrote for after the pass, in Markdown: only once the person passed it, and never in an Exam.
+   */
+  debrief?: string;
 }
 /**
  * LearnCheck is a Check as a person taking its Range Unit sees it: never its answer, VM, path, or command.
  */
-export interface LearnCheck {
+export interface LearnCheck extends OpenedHints {
   key: string;
   /**
    * Kind is flag or seeded_flag, which take a typed answer, or state, which Guildhall checks on the Range.
@@ -1067,6 +1071,30 @@ export interface LearnCheck {
   source?: string;
   eventId?: number /* int */;
   pattern?: string;
+}
+/**
+ * OpenedHints is how far a person is in a Check's hints.
+ */
+export interface OpenedHints {
+  hints?: string[];
+  moreHints?: number /* int */;
+}
+/**
+ * HintRequest opens the next hint of a Check (POST /api/learn/courses/{slug}/units/{key}/hint). Version is the Course
+ * version the page shows, and Shown how many hints it shows already: the same request again opens no other.
+ */
+export interface HintRequest {
+  version: number /* int64 */;
+  check: string;
+  shown: number /* int */;
+}
+/**
+ * HintUse is how many of a Check's hints a person opened.
+ */
+export interface HintUse {
+  check: string;
+  opened: number /* int */;
+  of: number /* int */;
 }
 /**
  * AUSubmit is a Submit on a launch of a Range Unit's AU: the browser's ID for this action, kept for its
@@ -1131,10 +1159,6 @@ export interface CheckResult {
    * Reason says why the Check failed without being compared: no answer, or it could not be run.
    */
   reason?: string;
-  /**
-   * Hint is the Check's hint, given once it failed.
-   */
-  hint?: string;
   /**
    * Found is what a state Check's command gave: its exit code, then what it printed. For staff only.
    */
@@ -1290,6 +1314,10 @@ export interface TraineeUnit {
   passedAt?: string /* RFC 3339 */;
   earnedAt?: string /* RFC 3339 */;
   attempts: StaffAttempt[];
+  /**
+   * Hints are the Checks whose hints the person opened, on the version measured.
+   */
+  hints?: HintUse[];
 }
 /**
  * Review is one person's sitting of an Exam, ready for an Instructor to sign off.
@@ -1533,6 +1561,10 @@ export interface CourseUnit {
    * Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
    */
   submits?: number /* int */;
+  /**
+   * Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
+   */
+  debrief?: string;
   checks?: Check[];
 }
 /**
@@ -1581,7 +1613,10 @@ export interface Check {
    */
   expect: string;
   required: boolean;
-  hint?: string;
+  /**
+   * Hints lead a learner on after a Submit the Check did not pass, opened one at a time in this order.
+   */
+  hints?: string[];
   answer?: string;
   vm?: string;
   path?: string;

@@ -74,8 +74,17 @@ func TestAFormShowsWhatTheServerReads(t *testing.T) {
 		}
 		reads := map[string]any{}
 		fields(reflect.ValueOf(v).Elem(), "", reads)
+		gaps := map[string]bool{} // the lists of hints with an empty one, which yaml.v3 leaves out as well
+		for at, shown := range m.Fields {
+			if list, _, ok := strings.Cut(at, "/hints/"); ok && shown == nil {
+				gaps[list] = true
+			}
+		}
 		for at, shown := range m.Fields {
 			seen++
+			if list, _, ok := strings.Cut(at, "/hints/"); ok && gaps[list] {
+				continue
+			}
 			if got := reads[at]; shown != "?" && got != shown && !(empty(got) && empty(shown)) {
 				t.Errorf("%s: the server reads %v and the form %v in\n%s", at, got, shown, m.YAML)
 			}

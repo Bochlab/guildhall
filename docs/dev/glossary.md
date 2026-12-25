@@ -60,6 +60,14 @@ _Avoid_: Enrollment, allocation
 One graded test of a Trainee's work: a flag answer, the state of a Range VM, or telemetry from the Range, each expected to match or not to match.
 _Avoid_: Test, rule, objective, task
 
+**Hint**:
+One of up to five lines an Author gives a Check, in order. A learner opens them one at a time once their last Submit did not pass the Check. A hint costs no points, and an Instructor sees how many were opened.
+_Avoid_: Clue, tip, help
+
+**Debrief**:
+What an Author wrote for after the pass of a Range Unit, shown beside the result while the Range is still there. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
+_Avoid_: Solution, walkthrough, summary
+
 **Events Check**:
 A Check that reads a log on a Range VM at Submit (auditd or the journal on Linux; Sysmon, the Security log, or PowerShell on Windows) and matches a pattern against each event since the Range was deployed or last Reset. When the logging on that VM was interrupted (stopped, reconfigured, uninstalled, or cleared) in that time, one that must not match fails, and staff see what was interrupted.
 _Avoid_: Telemetry Check, sensor, detection

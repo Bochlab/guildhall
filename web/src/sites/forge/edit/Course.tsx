@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Plus, Trash2 } from "lucide-react"
-import { Fragment, startTransition, useContext, useState } from "react"
+import { Fragment, lazy, startTransition, Suspense, useContext, useDeferredValue, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Forge, ProjectDetail } from "@/api/types"
@@ -120,7 +120,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const beside = !w.linked && !written && !!file
   return (
     <div className="@container min-w-0">
-      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(5,auto)_1fr]" : "")}>
+      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(6,auto)_1fr]" : "")}>
         {problem && <Note tone="bad"><p className="[overflow-wrap:anywhere]">{problem.message}</p>{problem.field?.split("/")[2] && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: problem.field })}>Go to it</Button>}</Note>}
         {written ? <Note tone="info">This unit is written by hand, with YAML that no form shows. <button type="button" className="font-semibold underline" onClick={() => go({ file: y.file })}>Change it in the file</button>.</Note>
           : kind === "page" ? <>
@@ -131,6 +131,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
             {file ? <MarkdownEditor key={file} w={w} path={root + file} title={title} heading="Instructions, as the learner reads them" label="Instructions" />
               : <Panel id="text-title" title="Instructions"><Button variant="normal" size="sm" onClick={() => { const f = (str(u, "key") || "unit") + ".md"; if (y.set([...at, "instructions"], f) && !w.d.files.some((x) => x.path === root + f)) w.set(root + f, "") }}>Write instructions</Button></Panel>}
             <Checks y={y} at={at} />
+            <Debrief y={y} at={[...at, "debrief"]} />
           </> : <Questions y={y} at={[...at, "questions"]} quiz={kind === "quiz"} within={str(u, "key") + "/"} />}
         <section className="panel" aria-labelledby="item-title">
           <details open={open}>
@@ -254,6 +255,20 @@ function RangeSettings({ y, at }: { y: Yaml; at: Path }) {
   )
 }
 
+const CourseMarkdown = lazy(() => import("@/shared/CourseMarkdown").then((m) => ({ default: m.CourseMarkdown })))
+
+/** What a learner reads once they passed, while their Range is still there. */
+function Debrief({ y, at }: { y: Yaml; at: Path }) {
+  const text = useDeferredValue(String(y.get(at) ?? ""))
+  if (y.get(["style"]) === "exam") return null
+  return (
+    <Panel id="debrief-title" title="Debrief">
+      <TextField y={y} at={at} label="What the learner reads once they passed (optional)" rows={5} max={8000} optional hint="Why it worked, what a defender would have seen, what to try next on the Range. Markdown, without images." />
+      {text.trim() && <Suspense><div className="mt-3 rounded-md border border-line bg-control p-3" role="region" aria-label="The debrief, as the learner reads it"><CourseMarkdown courseId={0} path="course.yml" text={text} /></div></Suspense>}
+    </Panel>
+  )
+}
+
 const CHECKS: Record<string, [string, string]> = {
   flag: ["The learner types an answer", "It passes when what they type is the answer."],
   seeded_flag: ["The learner finds a secret on a VM", "Guildhall writes a new secret into the file on each Range, and the learner types it."],
@@ -322,7 +337,7 @@ function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: nu
         <NumberField y={y} at={[...at, "points"]} label="Points" min={1} />
         {((kind !== "flag" && kind !== "seeded_flag") || y.get([...at, "expect"]) !== undefined) && <SelectField y={y} at={[...at, "expect"]} label="It passes when" none="It matches" options={[["no_match", "It does not match: this must not happen"]]} />}
       </div>
-      <TextField y={y} at={[...at, "hint"]} label="Hint (optional)" rows={2} optional hint="Shown after the Check failed." />
+      <Lines y={y} at={[...at, "hints"]} label="Hint" add="Add a hint" max={5} chars={500} hint="Optional: a learner opens them one at a time once a Submit did not pass the Check. From the general to the exact." />
       <CheckField y={y} at={[...at, "required"]} label="Required to pass, whatever the score is" />
       <More><KeyField y={y} at={[...at, "key"]} within={within} /></More>
     </fieldset>

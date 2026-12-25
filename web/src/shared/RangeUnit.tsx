@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, Clock, ListChecks, Send, X } from "lucide-react"
+import { ArrowRight, Check, Clock, Lightbulb, ListChecks, Send, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Attempt, Continue, Launch, LearnCourse, LearnUnit, LMSSession, Range, Status, Usage } from "@/api/types"
+import type { Attempt, Continue, Launch, LearnCheck, LearnCourse, LearnUnit, LMSSession, OpenedHints, Range, Status, Usage } from "@/api/types"
 import { Badge, Button, Input, Label, Note, RankGem, ReadError } from "@/components/ui"
 import { courseHref, duration, passAt, plural, submitsLeft, summaryOf, unitHref } from "@/lib/course"
 import { day, until } from "@/lib/format"
@@ -12,6 +12,7 @@ import { within } from "@/lib/sites"
 import { shortHost } from "@/lib/theme"
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
 import { Attempts } from "./Attempts"
+import { CourseMarkdown } from "./CourseMarkdown"
 import { BlueprintArt } from "./Design"
 import { Detail } from "./Range"
 import { Passed } from "./Outline"
@@ -202,6 +203,34 @@ function DeployProgress({ r }: { r: Range }) {
   )
 }
 
+/** The hints of a Check that the person opened, and the way to the next one once a Submit did not pass it. */
+function Hints({ slug, version, unit, k, off }: { slug: string; version: number; unit: string; k: LearnCheck; off: boolean }) {
+  const qc = useQueryClient()
+  const list = useRef<HTMLOListElement>(null)
+  const open = useMutation({
+    mutationFn: () => api<OpenedHints>(`/api/learn/courses/${encodeURIComponent(slug)}/units/${encodeURIComponent(unit)}/hint`, { version, check: k.key, shown: k.hints?.length ?? 0 }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["learn", slug] }),
+  })
+  const left = k.moreHints ?? 0, shown = k.hints ?? []
+  // The last hint takes the button away: the focus goes to what it opened.
+  useEffect(() => { if (open.isSuccess && !left && document.activeElement === document.body) list.current?.focus() }, [open.isSuccess, left])
+  return (
+    <div aria-live="polite">
+      {shown.length > 0 && (
+        <ol ref={list} tabIndex={-1} aria-label="Hints" className="mt-1 grid gap-1 text-small">
+          {shown.map((h, i) => <li key={i} className="border-l-2 border-gold pl-2 whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="text-gold">{shown.length + left > 1 ? `Hint ${i + 1}` : "Hint"}:</span> {h}</li>)}
+        </ol>
+      )}
+      {left > 0 && (
+        <Button type="button" variant="normal" size="sm" className="mt-1.5" disabled={off || open.isPending} onClick={() => open.mutate()}>
+          <Lightbulb aria-hidden /> {shown.length ? "Next hint" : "Open a hint"} <span className="font-normal text-muted">{left} left, no points lost</span>
+        </Button>
+      )}
+      {open.isError && <p role="alert" className="mt-1 text-small text-danger">{open.error.message}</p>}
+    </div>
+  )
+}
+
 /** A Range Unit's Checks with an answer box for each flag, Submit, and the person's Attempts. In an Exam each Submit
  * counts and shows only as received, so Submit asks first. */
 function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
@@ -280,7 +309,7 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
                 <div className="min-w-48 flex-1">
                   <Label htmlFor={onVM(k.kind) ? undefined : id}>{k.description}{k.required && <Badge tone="warn">Required</Badge>}</Label>
                   {r?.reason && <p className="text-small text-muted">{r.reason}</p>}
-                  {r?.hint && <p className="text-small text-gold">Hint: {r.hint}</p>}
+                  {!exam && <Hints slug={slug} version={version} unit={u.key!} k={k} off={gone} />}
                   {k.command && (
                     <p className="text-small text-muted">
                       Staff: runs on {shortHost(k.vm ?? "")}: <span className="text-ink">{k.command}</span>
@@ -331,7 +360,12 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
         )}
         {next && <Button asChild className="mt-3 flex w-fit"><Link ref={go} to={next.to}>{next.text} <ArrowRight aria-hidden /></Link></Button>}
       </form>
-      {debrief && (
+      {u.debrief ? (
+        <>
+          <h3 className="section-title mt-4 mb-1.5">Debrief</h3>
+          <CourseMarkdown courseId={version} path="course.yml" text={u.debrief} />
+        </>
+      ) : debrief && (
         <>
           <h3 className="section-title mt-4 mb-1.5">Debrief</h3>
           <ol className="list-decimal space-y-1 pl-5 marker:text-accent">

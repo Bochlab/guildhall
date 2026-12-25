@@ -143,13 +143,17 @@ const courseRules = "## A Course\n\n" +
 	"    summary: Explore the desktop and leave a file for the grader.  # optional: one line on what the learner does\n" +
 	"    minutes: 20                    # optional: about how long the work takes once the Range is up\n" +
 	"    pass_mark: 1                   # the share of points that passes; 1, all of them, when left out\n" +
+	"    debrief: |                     # optional: Markdown without images, read once the unit is passed\n" +
+	"      The server listened on a port above 1023, where no root is needed.\n" +
 	"    checks:\n" +
 	"      - key: port\n" +
 	"        kind: flag                 # the learner types an answer\n" +
 	"        description: The TCP port the hidden web server listens on.  # the learner sees this\n" +
 	"        points: 10\n" +
 	"        answer: \"8437\"             # as this Range design set it up\n" +
-	"        hint: Run ss -tln.         # shown after the Check fails\n" +
+	"        hints:                     # optional, at most 5: opened one at a time once a Submit did not pass the Check\n" +
+	"          - Which ports does the VM listen on?\n" +
+	"          - Run ss -tln.\n" +
 	"      - key: secret\n" +
 	"        kind: seeded_flag          # Guildhall writes a new secret per Range into path on vm\n" +
 	"        description: The secret in /root/flag.txt.\n" +
@@ -173,6 +177,7 @@ const courseRules = "## A Course\n\n" +
 	"        pattern: 'proctitle=.*cat /root/flag\\.txt'  # a regular expression\n" +
 	"```\n\n" +
 	"**A Check needs the Range.** An answer that people can know without it proves nothing. To teach `find`, do not ask for the path of a file every Debian has, which its package list gives away: hide a `seeded_flag` at a path such as `/srv/old/2019/notes.txt`, tell the learner only the file's name, and ask for the secret in it. On Linux every account of the VM can read that file, unless its folder keeps them out as `/root` does: where getting the right account is the point, have a role of the Range design make such a folder first. Or check with `state` what they did.\n\n" +
+	"**Hints and the debrief.** Write hints from the general to the exact: the first says what to look at, the last may name the command. They cost no points, and an Instructor sees how many a learner opened. The debrief is for after the pass, while the Range is still there: why it worked, what a defender would have seen, what to try next. Without one, a Course asks three questions to think about after each graded Submit. An Exam shows neither hints nor a debrief.\n\n" +
 	"**Say how to get in.** Beside the Range a learner sees its number, a map with each VM's address, the WireGuard config, and the login of the Workstation, which also opens in the browser. No other VM's login is ever shown, so the unit's page must give each one the learner needs, and how to use it, such as `ssh debian@<address of the server on the map>` with the password `debian`. A Range design without a Workstation shows no login at all. Tell them too when `sudo` asks for a password.\n\n" +
 	"Rules: every Range Unit and every Check has a key, unique in its Course and its unit, of letters, digits, '.', '_', and '-'. " +
 	"Every Check has a kind, a description, and points of at least 1. `expect: no_match` turns a Check around, so it passes when the answer or the command does not match (`expect: match` when left out). " +
@@ -193,7 +198,7 @@ const courseRules = "## A Course\n\n" +
 	activityRules +
 	"An Exam (`style: exam`) is a Course whose result an Instructor signs off. Each Range Unit may set `submits`, how many Submits it allows (1 when left out, at most 100); other styles refuse `submits`. " +
 	"An Exam is always Private and is taken through an Assignment with an open and close day: before the open day and after the close day a learner sees only its title and days. " +
-	"During it a learner sees only that each Submit was received and how many remain, never Check results or hints (write hints anyway: staff see them). Reset is allowed and uses no Submit. " +
+	"During it a learner sees only that each Submit was received and how many remain, never Check results, hints or the debrief. Reset is allowed and uses no Submit. " +
 	"Each Attempt is graded as usual, but nothing passes, earns XP, or is recorded as a statement on its own: the Exam is ready for review once every Range Unit has used its Submits, an Instructor ends it, or the close day passes, and an Instructor then signs it off.\n\n"
 
 // activityRules is the part of the instructions on a Course's units besides pages and Range Units.

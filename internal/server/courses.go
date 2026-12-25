@@ -234,17 +234,11 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 		s.internal(w, err)
 		return
 	}
-	// A Trainee in an Exam sees only the Attempts of the sitting they are on; staff see every one.
-	var sitting int64
-	if c.Exam != nil {
-		sitting = c.Exam.AssignmentID
-	}
-	attempts, err := s.ranges.Attempts(r.Context(), p.ID, slug, staff(p), sitting)
-	if err != nil {
-		s.internal(w, err)
+	if !s.progress(w, r, p, []*api.LearnCourse{&c}) {
 		return
 	}
-	if !s.progress(w, r, p, []*api.LearnCourse{&c}) {
+	if err := s.addAttempts(r, p, &c); err != nil {
+		s.internal(w, err)
 		return
 	}
 	for i, u := range c.Units {
@@ -254,18 +248,6 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 		for _, rg := range list {
 			if rg.Course == slug && rg.Unit == u.Key {
 				c.Units[i].Range = &rg
-			}
-		}
-		// The version shown has its own Attempts: another version's, at the same unit and Check keys, are history and
-		// never mark its Checks or hold its Submit.
-		for _, at := range attempts[u.Key] {
-			if c.Exam != nil {
-				at = received(at)
-			}
-			if at.CourseID == c.ID {
-				c.Units[i].Attempts = append(c.Units[i].Attempts, at)
-			} else {
-				c.Units[i].EarlierAttempts = append(c.Units[i].EarlierAttempts, at)
 			}
 		}
 	}
@@ -282,6 +264,60 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 		c.Next = nil
 	}
 	reply(w, http.StatusOK, c)
+}
+
+// addAttempts adds p's Attempts to the Range Units of c, and what opens after one: hints and the debrief.
+func (s *Server) addAttempts(r *http.Request, p identity.Person, c *api.LearnCourse) error {
+	// A Trainee in an Exam sees only the Attempts of the sitting they are on; staff see every one.
+	var sitting int64
+	if c.Exam != nil {
+		sitting = c.Exam.AssignmentID
+	}
+	attempts, err := s.ranges.Attempts(r.Context(), p.ID, c.Slug, staff(p), sitting)
+	if err != nil {
+		return err
+	}
+	for i, u := range c.Units {
+		if u.Kind != catalog.KindRange {
+			continue // only a Range Unit has a Range and Attempts
+		}
+		// The version shown has its own Attempts: another version's, at the same unit and Check keys, are history and
+		// never mark its Checks or hold its Submit.
+		for _, at := range attempts[u.Key] {
+			if c.Exam != nil {
+				at = received(at)
+			}
+			if at.CourseID == c.ID {
+				c.Units[i].Attempts = append(c.Units[i].Attempts, at)
+			} else {
+				c.Units[i].EarlierAttempts = append(c.Units[i].EarlierAttempts, at)
+			}
+		}
+	}
+	return s.cat.AddHints(r.Context(), p.ID, c)
+}
+
+// openHint opens the next hint of a Check the person's last Submit did not pass.
+func (s *Server) openHint(w http.ResponseWriter, r *http.Request, p identity.Person, req api.HintRequest) {
+	c, err := s.cat.LearnCourse(r.Context(), s.viewer(p), r.PathValue("slug"))
+	if err == nil && req.Version != c.ID {
+		err = catalog.ChangedError{}
+	}
+	if err == nil {
+		err = s.addAttempts(r, p, &c)
+	}
+	var now api.OpenedHints
+	if err == nil {
+		now, err = s.cat.OpenHint(r.Context(), p.ID, &c, r.PathValue("key"), req.Check, req.Shown)
+	}
+	switch {
+	case errors.Is(err, catalog.ErrNoUnit):
+		fail(w, http.StatusNotFound, "no such Check in this Course")
+	case errors.Is(err, catalog.ErrNoHint), errors.Is(err, catalog.ErrExamHint):
+		fail(w, http.StatusConflict, err.Error())
+	case s.catalogErr(w, err):
+		reply(w, http.StatusOK, now)
+	}
 }
 
 // received is an Attempt at an Exam as the Trainee sees it until sign-off: that it was received, not how it did.

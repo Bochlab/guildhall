@@ -16,20 +16,34 @@ units:
     instructions: find-your-way.md
     summary: "Explore the Kali desktop, read two flags, and leave a file for the grader."
     minutes: 20
+    debrief: |
+      You worked with two accounts. `kali` is an ordinary one, and `sudo` lent it the rights of `root` for one command. That is how `/root/flag.txt` opened.
+
+      Your Range noted it, too: its audit log keeps every program that runs. Look up your own command:
+
+      ```sh
+      sudo ausearch -i -x /usr/bin/cat | tail
+      ```
+
+      On a real server, a log like this one shows who read a file, and when.
     checks:
       - key: codename
         kind: flag
         description: The release codename lsb_release prints on the Kali VM.
         points: 10
         answer: kali-rolling
-        hint: Open a terminal on the desktop and run lsb_release -cs.
+        hints:
+          - The codename is one word that names the release, not its number.
+          - Open a terminal on the desktop and run lsb_release -cs.
       - key: root-flag
         kind: seeded_flag
         description: The flag in /root/flag.txt on the Kali VM.
         points: 10
         vm: "{{ range_id }}-desktop"
         path: /root/flag.txt
-        hint: The kali user may use sudo.
+        hints:
+          - Only root can look into /root. Which command lets you act as root?
+          - The kali user may use sudo.
       - key: hello-file
         kind: state
         description: /tmp/guildhall.txt on the Kali VM holds the word hello.
@@ -38,7 +52,9 @@ units:
         vm: "{{ range_id }}-desktop"
         command: cat /tmp/guildhall.txt
         output: hello
-        hint: echo hello > /tmp/guildhall.txt
+        hints:
+          - The word goes into the file and nothing else does. Look at what is in it with cat.
+          - echo hello > /tmp/guildhall.txt
       - key: read-the-flag
         kind: events
         description: You read /root/flag.txt on the Kali VM, as the audit log shows.
@@ -46,4 +62,5 @@ units:
         vm: "{{ range_id }}-desktop"
         source: auditd
         pattern: 'proctitle=.*cat /root/flag\.txt'
-        hint: Read it with sudo cat /root/flag.txt, then Submit again.
+        hints:
+          - Read it with sudo cat /root/flag.txt, then Submit again.

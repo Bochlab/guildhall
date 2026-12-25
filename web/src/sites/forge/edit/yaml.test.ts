@@ -133,10 +133,10 @@ network:
 /** Every field the forms of Course.tsx and Design.tsx show, by its path, and how each reads it. A new one belongs here. */
 const FIELDS: [RegExp, "text" | "whole" | "number" | "yes" | "any"][] = [
   [/^(title|description|style|objectives\/\d+)$/, "text"],
-  [/^units\/\d+\/(kind|key|title|page|instructions|blueprint|summary|move_on)$/, "text"],
+  [/^units\/\d+\/(kind|key|title|page|instructions|blueprint|summary|debrief|move_on)$/, "text"],
   [/^units\/\d+\/(minutes|submits)$/, "whole"], [/^units\/\d+\/pass_mark$/, "number"],
   [/^units\/\d+\/questions\/\d+\/(key|prompt|answer|choices\/\d+\/(key|text|feedback))$/, "text"], [/^units\/\d+\/questions\/\d+\/weight$/, "whole"],
-  [/^units\/\d+\/checks\/\d+\/(key|kind|description|expect|hint|answer|vm|path|command|output|source|pattern)$/, "text"],
+  [/^units\/\d+\/checks\/\d+\/(key|kind|description|expect|hints\/\d+|answer|vm|path|command|output|source|pattern)$/, "text"],
   [/^units\/\d+\/checks\/\d+\/(points|event_id)$/, "whole"], [/^units\/\d+\/checks\/\d+\/required$/, "yes"],
   [/^ludus\/\d+\/(vm_name|hostname|template)$/, "text"], [/^ludus\/\d+\/(vlan|ip_last_octet|cpus)$/, "whole"], [/^ludus\/\d+\/ram_gb$/, "number"],
   [/^network\/(inter_vlan_default|rules\/\d+\/(name|protocol|action))$/, "text"], [/^network\/rules\/\d+\/(vlan_src|vlan_dst|ports)$/, "any"],

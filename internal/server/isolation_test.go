@@ -149,8 +149,8 @@ units:
     blueprint: kali-desktop
     instructions: one.md
     checks:
-      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hint: Think of abc}
-      - {key: scanned, kind: events, description: You scanned the network, points: 10, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'a0=nmap a1=-sn', hint: Try nmap}
+      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hints: [Think of abc]}
+      - {key: scanned, kind: events, description: You scanned the network, points: 10, vm: "{{ range_id }}-desktop", source: auditd, pattern: 'a0=nmap a1=-sn', hints: [Try nmap]}
 `,
 		"one.md": "Find it.\n",
 	})

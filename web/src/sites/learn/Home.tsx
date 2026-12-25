@@ -108,7 +108,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
               <div className="min-w-[min(100%,12rem)] flex-1">
                 <div className="slot-label">{next.started ? "Continue" : "Up next"} · {next.courseTitle}</div>
                 <b className="text-body">{next.title}</b>
-                {of && <div className="text-small"><Link className="text-accent" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</div>}
+                {of && <div className="text-small"><Link className="text-accent underline" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</div>}
                 <div className="text-small text-muted">
                   {next.kind === "range" ? (next.started ? "The Range Unit you last worked on" : "The next Range Unit") : next.started ? "The activity you last worked on" : next.kind === "publisher" ? "The next activity, in a window of its own" : "The next activity"} {next.xp > 0 && <span className="xpt ml-1">+{next.xp} XP</span>}
                 </div>

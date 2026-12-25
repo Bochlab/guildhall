@@ -5421,6 +5421,44 @@ func (q *Queries) GrowProject(ctx context.Context, arg GrowProjectParams) error 
 	return err
 }
 
+const hintsOpened = `-- name: HintsOpened :many
+SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course_id = $2 ORDER BY unit, check_key
+`
+
+type HintsOpenedParams struct {
+	PersonID int64
+	CourseID int64
+}
+
+type HintsOpenedRow struct {
+	Unit     string
+	CheckKey string
+	Opened   int32
+}
+
+func (q *Queries) HintsOpened(ctx context.Context, arg HintsOpenedParams) ([]HintsOpenedRow, error) {
+	rows, err := q.db.QueryContext(ctx, hintsOpened, arg.PersonID, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HintsOpenedRow
+	for rows.Next() {
+		var i HintsOpenedRow
+		if err := rows.Scan(&i.Unit, &i.CheckKey, &i.Opened); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const holdAttempt = `-- name: HoldAttempt :exec
 UPDATE attempts SET note = $2, range_confirmed = false WHERE id = $1 AND graded_at IS NULL
 `
@@ -10200,6 +10238,32 @@ DELETE FROM board_archives WHERE board_archives.course_id = $1 AND assignment_id
 // The boards that a Retire froze go on with the release that is back; those of Assignments that moved on stay as they were.
 func (q *Queries) OpenArchivedBoards(ctx context.Context, courseID int64) error {
 	_, err := q.db.ExecContext(ctx, openArchivedBoards, courseID)
+	return err
+}
+
+const openHint = `-- name: OpenHint :exec
+INSERT INTO hints_opened (person_id, course_id, unit, check_key, opened) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (person_id, course_id, unit, check_key) DO UPDATE SET opened = excluded.opened, opened_at = now()
+WHERE hints_opened.opened < excluded.opened
+`
+
+type OpenHintParams struct {
+	PersonID int64
+	CourseID int64
+	Unit     string
+	CheckKey string
+	Opened   int32
+}
+
+// Opens a Check's hints up to opened; one asked for twice opens once.
+func (q *Queries) OpenHint(ctx context.Context, arg OpenHintParams) error {
+	_, err := q.db.ExecContext(ctx, openHint,
+		arg.PersonID,
+		arg.CourseID,
+		arg.Unit,
+		arg.CheckKey,
+		arg.Opened,
+	)
 	return err
 }
 

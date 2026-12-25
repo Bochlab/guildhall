@@ -95,7 +95,17 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await learner.keyboard.press("Enter")
   await expect(checks.getByRole("status").first()).toHaveText("Last Attempt: 30 of 40 points, not passed.", { timeout: 15_000 })
   await expect(debrief).toBeVisible()
-  await expect(checks.getByText("Hint: echo hello > /tmp/guildhall.txt")).toBeVisible()
+  // Its hints open one at a time, by keyboard too, and the last one takes the focus of the button it takes away.
+  await expect(checks.getByText(/echo hello/)).toHaveCount(0)
+  const file = checks.getByRole("listitem").filter({ hasText: "holds the word hello" })
+  await file.getByRole("button", { name: "Open a hint 2 left, no points lost" }).press("Enter")
+  await expect(file.getByText("The word goes into the file and nothing else does.")).toBeVisible()
+  await expect(checks.getByText(/echo hello/)).toHaveCount(0)
+  await checkAll(learner, "Range Unit with a hint open")
+  await shots(learner, "range-unit-hint")
+  await file.getByRole("button", { name: "Next hint 1 left, no points lost" }).press("Enter")
+  await expect(file.getByText("echo hello > /tmp/guildhall.txt")).toBeVisible()
+  await expect(file.getByRole("list", { name: "Hints" })).toBeFocused()
   await expect(checks.getByText("cat /tmp/guildhall.txt")).toBeHidden() // a Trainee never sees a state Check's command
   await expect(checks.getByText(/proctitle/)).toBeHidden() // nor an events Check's pattern
   expect((await fetch(`${vmFilesURL}?path=/tmp/guildhall.txt`, { method: "PUT", body: "hello\n" })).status).toBe(204)
@@ -107,6 +117,8 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await expect(checks.getByRole("link", { name: /^(Next: |View your Course result)/ })).toBeFocused()
   await expect(learner.locator("main .btn.primary")).toHaveCount(1)
   await expect(checks.getByRole("heading", { level: 3 })).toHaveText(["Debrief", "Attempts"])
+  await expect(checks.getByText("You worked with two accounts.")).toBeVisible() // the Author's own, now that it is passed
+  await expect(checks.getByText("What did you expect?")).toHaveCount(0)
   await expect(checks.getByRole("textbox")).toHaveCount(2)
   await learner.reload()
   await expect(checks.getByText(/needs staff/)).toBeHidden()
@@ -178,7 +190,7 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await expect(history.getByRole("listitem").first()).toContainText("Not counted")
   await expect(history.getByRole("listitem").first()).toContainText("The Range was gone")
   await expect(checks.getByRole("status").first()).toHaveText(/^Your last Submit does not count/)
-  await expect(debrief).toHaveCount(0)
+  await expect(checks.getByText("What did you expect?")).toHaveCount(0) // the unit stays passed, so its debrief does too
   await checkAll(learner, "a Submit given back")
   await shots(learner, "range-unit-not-counted")
   await learner.unroute("**/api/learn/courses/linux-first-steps")

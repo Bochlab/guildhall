@@ -48,11 +48,11 @@ const (
 // form: a page with nothing but its file and title, or a Range Unit.
 var unitFields = map[string][]string{
 	"short page":       {"page", "title"},
-	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "checks"},
+	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
 	KindPage:           {"kind", "key", "title", "page", "move_on", "media"},
 	KindKnowledgeCheck: {"kind", "key", "title", "move_on", "questions"},
 	KindQuiz:           {"kind", "key", "title", "move_on", "pass_mark", "questions"},
-	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "checks"},
+	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
 }
 
 // The moveOn rules each kind may set, the first its default. A short page is there to read and counts toward

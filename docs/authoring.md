@@ -46,6 +46,27 @@ Use the `ludus` CLI on your own Ludus account, one scratch Range per experiment,
 
 Keep keys, WireGuard configs, Range passwords and raw logs out of the content, Git and the agent's context.
 
+## Hints and the debrief
+
+A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.
+
+A Range Unit takes a `debrief` in Markdown, without images. A learner reads it once they passed, while their Range is still there: say why it worked, what a defender would have seen and what to try next. An Exam shows neither.
+
+```yaml
+    debrief: |
+      `sudo` lent your account the rights of root for one command.
+    checks:
+      - key: root-flag
+        kind: seeded_flag
+        description: The flag in /root/flag.txt.
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        path: /root/flag.txt
+        hints:
+          - Only root can look into /root. Which command lets you act as root?
+          - The kali user may use sudo.
+```
+
 ## Writing lessons and reference pages
 
 Use a short heading for each decision. The player supplies the activity title. Put file names, flags and short commands in backticks. Put a diagram on its own line, for example `![Owner and group fields in a listing](images/fields.png)`. Use a local PNG, JPEG, GIF or WebP, then explain the takeaway beside it.

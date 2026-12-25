@@ -20,7 +20,7 @@ units:
     blueprint: kali-desktop
     instructions: one.md
     checks:
-      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hint: Think of abc}
+      - {key: fixed, kind: flag, description: The answer, points: 10, answer: abc, hints: [Think of abc]}
   - key: two
     title: Two
     blueprint: kali-desktop
@@ -180,7 +180,7 @@ func TestTheCourseFileTakesTheExamStyleAndSubmitsOnlyForAnExam(t *testing.T) {
 
 	// The instructions explain Exams to whoever writes one.
 	rules := a.instructions(admin)
-	for _, want := range []string{"exam for an Exam", "`style: exam`", "`submits`", "open and close day", "never Check results or hints", "Reset is allowed", "ready for review", "nothing passes, earns XP, or is recorded as a statement on its own", "a started Exam never moves"} {
+	for _, want := range []string{"exam for an Exam", "`style: exam`", "`submits`", "open and close day", "never Check results, hints or the debrief", "Reset is allowed", "ready for review", "nothing passes, earns XP, or is recorded as a statement on its own", "a started Exam never moves"} {
 		if !strings.Contains(rules, want) {
 			t.Fatalf("the instructions lack %q", want)
 		}

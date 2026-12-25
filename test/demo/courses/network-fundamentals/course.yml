@@ -21,4 +21,4 @@ units:
         description: "What the router does by default with traffic between VLANs."
         points: 10
         answer: "REJECT"
-        hint: "The Network section of your Range shows it."
+        hints: ["The Network section of your Range shows it."]
