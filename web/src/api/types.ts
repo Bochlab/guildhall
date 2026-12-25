@@ -22,6 +22,10 @@ export interface SetupRequest {
   token: string;
   email: string;
   password: string;
+  /**
+   * Alone: whoever makes a release may publish it. Otherwise someone else approves each one first. Settings changes it.
+   */
+  alone: boolean;
 }
 export interface LoginRequest {
   email: string;
@@ -225,8 +229,7 @@ export interface Settings {
    */
   trackOutsideRanges: boolean;
   /**
-   * SecondPerson: a release needs the approval of someone who did not make it, and an Exam the sign-off of someone who
-   * did not sit it. A change without it leaves it as it is.
+   * SecondPerson: a release needs the approval of someone who did not make it. A change without it leaves it as it is.
    */
   secondPerson?: boolean;
   /**
@@ -3382,6 +3385,10 @@ export interface Project {
    */
   live: number /* int32 */;
   /**
+   * Testing says that a test run of its newest release is going on.
+   */
+  testing: boolean;
+  /**
    * Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
    */
   waits: boolean;
@@ -3416,6 +3423,22 @@ export interface ProjectDetail {
    */
   comments: ReviewComment[];
   commentChanges: number /* int64 */; // grows with everything that happens to them
+  /**
+   * TestUnits counts what a release of the newest revision has to show on a real Range: the Range Units of a Course, or
+   * the one Range design. TestRAMGB is the most RAM one of those Ranges takes, 0 when that is not known.
+   */
+  testUnits: number /* int */;
+  testRamGB: number /* float64 */;
+  /**
+   * Exam says that its Course is an Exam, which is only ever assigned.
+   */
+  exam: boolean;
+  /**
+   * SecondPerson is the setting, and Approvers those who could then approve what the person asking makes of the newest
+   * revision, but for the code it may bring.
+   */
+  secondPerson: boolean;
+  approvers: string[];
 }
 export interface ReviewUnit {
   key: string;
@@ -3583,10 +3606,10 @@ export interface Release {
    */
   makers: string[];
   /**
-   * WhyNot says why the person asking may not approve it; empty when they may. NoApprover: nobody here may.
+   * WhyNot says why the person asking may not approve it; empty when they may. Approvers are those who may.
    */
   whyNot: string;
-  noApprover: boolean;
+  approvers: string[];
 }
 /**
  * ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the
@@ -3699,6 +3722,68 @@ export interface ReleaseApprove {
   digest: string;
   rank: string;
   reason: string;
+  /**
+   * Public says who may take a Course from now on: everyone who signs in, or only those it is assigned to. Left out, that
+   * stays as it is.
+   */
+  public?: boolean;
+}
+/**
+ * ReadyMade is the content that comes with this version of Guildhall.
+ */
+export interface ReadyMade {
+  items: ReadyItem[];
+  /**
+   * Digest is of what publishing would do now, which the Admin names.
+   */
+  digest: string;
+  /**
+   * Code is what that would newly run on the Ludus host, and Replaces what it takes the place of there.
+   */
+  code: string[];
+  replaces: string[];
+  /**
+   * Templates are those that Ludus has not built and a Range design waits for.
+   */
+  templates: ReadyTemplate[];
+  /**
+   * Ludus is empty while it answers, none while it is not connected, or down with the Problem.
+   */
+  ludus: string;
+  problem: string;
+}
+/**
+ * ReadyItem is one Course or Range design that comes with Guildhall.
+ */
+export interface ReadyItem {
+  kind: string; // course, ctf or design
+  slug: string;
+  title: string;
+  description: string;
+  /**
+   * State is ready, ludus (it waits for Ludus), template (it waits for one to be built), busy (approved, and not live
+   * yet), published, or other: people have something else under its name.
+   */
+  state: string;
+  why: string;
+  /**
+   * Uses names the Range designs a Course runs on.
+   */
+  uses: string[];
+  projectId: number /* int64 */; // 0 for none yet
+}
+/**
+ * ReadyTemplate is a template of Ludus that is missing there, unbuilt, or building.
+ */
+export interface ReadyTemplate {
+  name: string;
+  state: string;
+}
+/**
+ * ReadyPublish publishes what is ready of the ready-made content, as shown under this Digest.
+ */
+export interface ReadyPublish {
+  digest: string;
 }
 /**
  * Source is a linked Git repository. Its credential is never given.

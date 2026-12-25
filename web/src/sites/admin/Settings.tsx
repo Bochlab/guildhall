@@ -72,7 +72,7 @@ function SecondPerson({ s, locked }: { s: Limits; locked: boolean }) {
   return (
     <section className="panel max-w-3xl" aria-labelledby="publishing-title">
       <h2 id="publishing-title" className="section-title mb-2">Publishing</h2>
-      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make, or signs off an Exam they sat. New code for the Ludus host always needs an Admin." on={!!s.secondPerson} disabled={locked || set.isPending} set={set.mutate} /></ul>
+      <ul><Setting id="secondPerson" label="A second person approves every release" hint="Nobody approves what they helped to make. Turn it off when you work alone. New code for the Ludus server needs an Admin either way." on={!!s.secondPerson} disabled={locked || set.isPending} set={set.mutate} /></ul>
       {set.isError && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
     </section>
   )
