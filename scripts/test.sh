@@ -163,21 +163,28 @@ on_postgres() {
 # server tests on both engines. Only internal/server reads GUILDHALL_TEST_DATABASE_URL. Run the other packages
 # once in the first SQLite part, and still run the server tests if another package failed.
 go_tests() {
-  local part of names packages rc=0
+  local part of names packages others="" vet="" rc=0
   set -o pipefail
   case ${1:--} in
   --shard=*)
     [[ $1 =~ ^--shard=([1-9][0-9]*)/([1-9][0-9]*)$ && $# = 1 ]] || { echo "--shard=<part>/<parts>, and nothing else" >&2; return 2; }
     part=${BASH_REMATCH[1]} of=${BASH_REMATCH[2]}
     [ "$part" -le "$of" ] || { echo "no part $part of $of" >&2; return 2; }
-    names=$(go test -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
+    # The first SQLite part vets internal/server for every part.
+    [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ] || vet=-vet=off
+    # shellcheck disable=SC2086 # no argument when empty
+    names=$(go test $vet -list . ./internal/server | awk -v i="$part" -v n="$of" '/^(Test|Fuzz|Example)/ && ++k % n == i % n' | paste -sd '|' -) || return
     [ -n "$names" ] || { echo "no tests in part $part of $of" >&2; return 1; }
+    # Beside the server tests: internal/ranges alone waits half a minute for a grading that never ends.
     if [ "$part" = 1 ] && [ -z "${GUILDHALL_TEST_DATABASE_URL:-}" ]; then
       packages=$(go list ./... | grep -v '/internal/server$') || return
       # shellcheck disable=SC2086 # one argument per package
-      go test -count=1 -timeout 20m $packages || rc=$?
+      go test -count=1 -timeout 20m $packages &
+      others=$!
     fi
-    go test -count=1 -timeout 20m -parallel 4 -run "^($names)\$" ./internal/server || return
+    # shellcheck disable=SC2086 # no argument when empty
+    go test -count=1 -timeout 20m $vet -parallel 8 -run "^($names)\$" ./internal/server || rc=$?
+    [ -z "$others" ] || wait "$others" || rc=$?
     return "$rc"
     ;;
   -*) set -- ./... "$@" ;; # flags alone mean every package

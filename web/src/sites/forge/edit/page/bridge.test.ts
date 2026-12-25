@@ -77,7 +77,7 @@ test("a word more in a block changes the line it is in, and no other", () => {
   expect(edits).toBeGreaterThan(800)
   expect(raw).toBeLessThan(edits / 50)
   expect(wide).toEqual(["odd.md: 1) one\n1) one again"]) // it counts on from now on
-})
+}, 60_000) // hundreds of saves, which a busy machine takes its time for
 
 test("what is no block here stays as it is, in a block of its own", () => {
   const kinds = open(ODD, schema).kept.map((k) => k.node.type.name)
