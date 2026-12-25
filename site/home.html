@@ -81,11 +81,15 @@
   <p>You need Docker with Compose, and a <a href="https://docs.ludus.cloud">Ludus</a> server for Ranges. You can look around without one.</p>
   {{quick}}
   <p>Open <a href="http://localhost:8080">localhost:8080</a> on the same machine and enter the token. <a href="docs/">The docs</a> have the next steps.</p>
+  <h3 id="install-proxmox">Or on Proxmox VE</h3>
+  <p>Run this as root in the shell of the Proxmox node. You can <a href="docs/install-proxmox/#quick-install">read about the script</a> first.</p>
+  {{proxmox}}
+  <p>Choose <b>Default Install</b>, then follow the <a href="docs/install-proxmox/#finish-setup">last steps</a>.</p>
   <h3>Where it runs</h3>
   <ul class="ways">
     <li><a href="docs/install-docker/"><b>Docker</b><span>One container with Compose</span></a></li>
     <li><a href="docs/install-kubernetes/"><b>Kubernetes</b><span>A Helm chart</span></a></li>
     <li><a href="docs/install-linux/"><b>Linux</b><span>One program and a systemd service</span></a></li>
-    <li><a href="docs/install-proxmox/"><b>Proxmox VE</b><span>A script that makes a container</span></a></li>
+    <li><a href="docs/install-proxmox/"><b>Proxmox VE</b><span>One command that makes a container</span></a></li>
   </ul>
 </section>

@@ -1,0 +1,43 @@
+{
+  "name": "Guildhall",
+  "slug": "guildhall",
+  "categories": [0],
+  "date_created": "2026-12-25",
+  "type": "ct",
+  "updateable": true,
+  "privileged": false,
+  "interface_port": 8080,
+  "documentation": "https://guildhall.bochlab.dev/docs/install-proxmox/",
+  "website": "https://guildhall.bochlab.dev/",
+  "oidc_url": "https://guildhall.bochlab.dev/docs/single-sign-on/",
+  "repository": "https://github.com/Bochlab/guildhall",
+  "architectures": ["amd64", "arm64"],
+  "platforms": ["pve"],
+  "logo": "https://raw.githubusercontent.com/Bochlab/guildhall/main/web/public/favicon.svg",
+  "description": "Guildhall is a self-hosted cyber university: Courses, CTFs and Exams on real virtual machines that a Ludus server builds, graded automatically.",
+  "install_methods": [
+    {
+      "type": "default",
+      "script": "ct/guildhall.sh",
+      "config_path": "/etc/guildhall/guildhall.env",
+      "resources": {
+        "cpu": 1,
+        "ram": 1024,
+        "hdd": 4,
+        "os": "Debian",
+        "version": "13"
+      }
+    }
+  ],
+  "default_credentials": {"username": null, "password": null},
+  "notes": [
+    {
+      "type": "info",
+      "text": "Run /usr/local/bin/guildhall setup-token inside the container to make the first Admin."
+    },
+    {
+      "type": "info",
+      "text": "Ranges need a Ludus server on another machine."
+    }
+  ]
+}
