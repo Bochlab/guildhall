@@ -152,7 +152,7 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
       </div>
       {link && editor && (
         <FormWindow title="Link" line={link.href ? "Without an address the link goes away and its text stays." : "It opens in a new tab."} action="Done" onCancel={() => setLink(null)} onSubmit={(v) => {
-          const typed = v.href.trim(), port = /^([^:/]+\.[^:/]+|localhost):\d/i, href = !typed || !port.test(typed) && /^([a-z][a-z0-9+.-]*:|#)/i.test(typed) ? typed : "https://" + typed
+          const typed = v.href.trim(), port = /^(?!(tel|sms):)[^:/?#]+:\d{1,5}($|[/?#])/i, href = !typed || !port.test(typed) && /^([a-z][a-z0-9+.-]*:|#)/i.test(typed) ? typed : "https://" + typed
           setLink(null)
           if (!href) c(editor).unsetLink().run()
           else if (link.text === undefined) c(editor).setLink({ href }).run()

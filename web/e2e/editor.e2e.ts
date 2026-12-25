@@ -437,14 +437,16 @@ test("what is cut or copied in a page comes back whole", async () => {
     `{"content":[{"type":"blockquote","content":[{"type":"listItem","content":[${x}]}]}]}`,
     `{"content":[{"type":"bulletList","content":[${x}]}],"openStart":1,"openEnd":1}`,
     `{"content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","attrs":{"colspan":20000000},"content":[${x}]}]}]}]}`,
+    `{"content":[{"type":"alert","attrs":{"kind":"sr-only"},"content":[${x}]}]}`,
+    `{"content":[${'{"type":"blockquote","content":['.repeat(1800)}${x}${"]}".repeat(1800)}]}`,
   ]
   for (const [i, data] of hostile.entries()) {
     await paste(`<div data-blocks='${data}'><p>, safe ${i}</p></div>`, `, safe ${i}`)
-    await expect(text, data).toContainText(`, safe ${i}`)
+    await expect(text, data.slice(0, 200)).toContainText(`, safe ${i}`)
   }
   // Nor are blocks that hide beside other text.
   await paste(`<div data-blocks='{"content":[${x}]}'></div><p>, the last</p>`, ", the last")
-  await expect(text).toContainText(", safe 7, the last")
+  await expect(text).toContainText(`, safe ${hostile.length - 1}, the last`)
   await button(dana, "Save").click()
   await saved(dana, 3)
   expect(await read(c.id, 3, c.start)).toContain("The end.From the office, and more, safe 0")
@@ -454,6 +456,11 @@ test("what is cut or copied in a page comes back whole", async () => {
     await dana.keyboard.press("ControlOrMeta+c")
     expect((await dana.evaluate(() => navigator.clipboard.readText())).trim()).toMatch(new RegExp("^`?" + word + "`?$"))
   }
+  // An odd number in a list of another site costs nothing of the paste.
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  await paste(`<p>, before</p><ol start="-2"><li>minus</li></ol><h2 data-level="9">odd</h2><p>after</p>`, "")
+  await expect(text).toContainText(/, before\s*minus\s*odd\s*after/)
 })
 
 test("pictures go in together, with words for who cannot see them", async () => {
