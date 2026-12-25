@@ -24,6 +24,9 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
+// unknownField is how the YAML reader names a field that a Go type does not have.
+var unknownField = regexp.MustCompile(`field (\S+) not found in type (struct \{.*\}|\S+)`)
+
 // What a release reads of a Course, and the most one file it stores may hold.
 const (
 	maxCourse     = 16 << 20
@@ -754,7 +757,7 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 	dec := yaml.NewDecoder(bytes.NewReader(co.files["course.yml"]))
 	dec.KnownFields(true) // a misspelled field is an error, not a silent default
 	if err := dec.Decode(&file); err != nil {
-		return fail("course.yml: %v", err)
+		return fail("course.yml: %s", unknownField.ReplaceAllString(err.Error(), `there is no setting "$1" here`))
 	}
 	// One document: a second one (after ---) would never reach the checks, so a style or units in it would be lost.
 	var more yaml.Node
