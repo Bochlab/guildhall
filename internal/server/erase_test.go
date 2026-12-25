@@ -99,6 +99,7 @@ func TestErasingLeavesNoName(t *testing.T) {
 	a.sql(`INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, 'capture', 'x', 'X', 'wrong', 'I am sam@example.com')`, id, capture)
 	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) VALUES ('forge.save', $1, 'project:1', 'ok', 'c')`, email+" (API key)")
 	a.sql(`INSERT INTO sources (url, ref, private, commit_author, linked_by, created_by) VALUES ('https://git.example/y.git', 'main', false, 'Bo <bosam@example.com>', $1, 'ann@example.com')`, annID)
+	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) SELECT 'person.show_ludus_key', 'ann@example.com', 'ludus_user:' || ludus_user_id, 'ok', 'd' FROM people WHERE id = $1`, id)
 	if st, _, b := a.startExport(admin, "statements", map[string]any{"person": id, "version": version}); st != 201 {
 		t.Fatalf("an export of theirs: %d %s", st, b)
 	}
@@ -131,6 +132,9 @@ func TestErasingLeavesNoName(t *testing.T) {
 	}
 	if n := a.count("SELECT count(*) FROM sources WHERE commit_author = 'Bo <bosam@example.com>'"); n != 1 {
 		t.Error("another person's commit lost its author")
+	}
+	if n := a.count("SELECT count(*) FROM audit_events WHERE target = 'ludus_user:' || CAST($1 AS text)", user); n != 0 {
+		t.Error("the audit names their Ludus user")
 	}
 	if n := a.count("SELECT count(*) FROM record_exports"); n != 0 {
 		t.Errorf("%d exports are kept", n)

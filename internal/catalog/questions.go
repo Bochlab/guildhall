@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Bochlab/guildhall/internal/api"
@@ -167,7 +168,7 @@ func order(q api.Question, given string) []string {
 func takes(q api.Question, given string) bool {
 	switch q.Kind {
 	case questionFillIn:
-		return utf8.RuneCountInString(given) <= maxLine
+		return utf8.RuneCountInString(given) <= maxLine && utf8.ValidString(given) && !strings.ContainsFunc(given, unicode.IsControl)
 	case questionOrdering:
 		return order(q, given) != nil
 	}

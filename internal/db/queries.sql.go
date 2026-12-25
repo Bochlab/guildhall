@@ -3832,6 +3832,21 @@ func (q *Queries) EraseFromTestRuns(ctx context.Context, arg EraseFromTestRunsPa
 	return err
 }
 
+const eraseLudusUserFromAudit = `-- name: EraseLudusUserFromAudit :exec
+UPDATE audit_events SET target = CAST($1 AS text) WHERE target = 'ludus_user:' || CAST($2 AS text)
+`
+
+type EraseLudusUserFromAuditParams struct {
+	Gone      string
+	LudusUser string
+}
+
+// The Ludus user an Admin linked to them may be called by their name.
+func (q *Queries) EraseLudusUserFromAudit(ctx context.Context, arg EraseLudusUserFromAuditParams) error {
+	_, err := q.db.ExecContext(ctx, eraseLudusUserFromAudit, arg.Gone, arg.LudusUser)
+	return err
+}
+
 const examDesign = `-- name: ExamDesign :one
 SELECT CAST(EXISTS (SELECT 1 FROM course_designs d JOIN courses c ON c.id = d.course_id
     WHERE d.slug = $1 AND c.style = 'exam' AND (c.status = 'approved'

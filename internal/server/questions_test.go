@@ -98,6 +98,9 @@ func TestFillInAndOrderingQuestionsAreScoredOnTheServer(t *testing.T) {
 	// A quiz: every question answered, then its score and nothing on which were right.
 	id, r = a.playAU(trainee, "typed", 1, "")
 	quiet("the quiz", r.body)
+	if r := a.auDo(trainee, id, "responses", map[string]any{"responses": map[string]string{"q1": "who\x00ami", "q2": "3,2,1", "q3": "y"}}); r.status != 400 { // no database keeps it
+		t.Fatalf("a typed answer with a control character: %d %v", r.status, r.body)
+	}
 	if r := a.auDo(trainee, id, "responses", map[string]any{"responses": map[string]string{"q1": " ", "q2": "3,2,1", "q3": "y"}}); r.status != 400 {
 		t.Fatalf("a blank answer in a quiz: %d %v", r.status, r.body)
 	}
