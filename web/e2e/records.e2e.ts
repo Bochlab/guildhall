@@ -1,3 +1,4 @@
+import type { AuditEvent, AuditPage, PersonImpact } from "../src/api/types"
 import { expect } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import { checkAll } from "./check"
@@ -37,10 +38,10 @@ test("the audit is read a page at a time, and filtered", async () => {
   await expect(events.getByRole("row").nth(1)).toBeVisible()
 
   // Older pages, from answers made for it: the server's own are tested in Go.
-  const event = (id: number) => ({ id, at: "2026-12-01T10:00:00Z", action: "settings.change", principal: "admin@example.com", target: "settings", outcome: "ok", correlation: "c" })
+  const event = (id: number) => ({ id, at: "2026-12-01T10:00:00Z", action: "settings.change", principal: "admin@example.com", target: "settings", outcome: "ok", correlation: "c" }) satisfies AuditEvent
   await page.route("**/api/audit?*", (r) => {
     const older = new URL(r.request().url()).searchParams.get("before")
-    return r.fulfill({ json: older ? { events: [{ ...event(1), action: "person.erase", target: "person:7" }], next: 0, oldest: "2026-12-01T10:00:00Z" } : { events: [event(3), event(2)], next: 2, oldest: "2026-12-01T10:00:00Z" } })
+    return r.fulfill({ json: older ? { events: [{ ...event(1), action: "person.erase", target: "person:7" }], next: 0, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage : { events: [event(3), event(2)], next: 2, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage })
   })
   await page.reload()
   await page.getByRole("button", { name: "Older" }).click()
@@ -100,7 +101,7 @@ test("erasing a person says what goes and what stays, and asks for their email",
 })
 
 test("a person with something under way is not erased yet, and the window says why", async () => {
-  await page.route("**/api/people/*/impact", (r) => r.fulfill({ json: { held: [], attempts: 0, examRecords: 0, reviews: 0, registrations: 0, launches: 0, actor: false, retained: false, revisions: 0, releases: 0, assignments: 0, signOffs: 0, eraseWaits: "this person still has a Range: destroy it first, and erase them once it is gone" } }))
+  await page.route("**/api/people/*/impact", (r) => r.fulfill({ json: { held: [], attempts: 0, examRecords: 0, reviews: 0, registrations: 0, launches: 0, actor: false, retained: false, revisions: 0, releases: 0, assignments: 0, signOffs: 0, eraseWaits: "this person still has a Range: destroy it first, and erase them once it is gone" } satisfies PersonImpact }))
   const win = await openPerson(page, "author@example.com")
   await win.getByRole("button", { name: "Disable author@example.com" }).click()
   await win.getByRole("button", { name: "Erase author@example.com" }).click()

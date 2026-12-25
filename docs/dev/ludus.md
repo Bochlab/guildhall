@@ -23,6 +23,7 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - Range N is `10.N.0.0/16`. N is the lowest free number, used again after a delete. A number that is taken answers 409.
 - `POST /range/deploy` answers 400 for a template that is not built. A router with one Linux VM takes about 4 minutes, one with a Windows Server 6 to 9, and a domain controller about 18.
 - `DELETE /range` goes on after the client left: read `GET /range` until it answers 404. A forced one sometimes answers 500 "pool is not empty" and works some seconds later.
+- **A delete does not stop a running deploy.** Sent as a deploy began, it answered 200, and the deploy then made a router VM that belonged to no Range or pool. `POST /range/abort` first sets the state `ABORTED`, then ends the deploy's processes, within 15 seconds, and leaves the VMs made so far for the delete. With no process to end it answers 500 "no ansible process found".
 - `GET /range/logs?cursor=N` gives the lines after N. **The log prints every VM's `role_vars`**, seeded flags and the grader's credentials among them.
 - `ram_gb` has to be a whole number, though the schema allows a fraction.
 - `ludus range rm` destroys the VMs. `ludus range rm-range` deletes the Range and its Proxmox pool.

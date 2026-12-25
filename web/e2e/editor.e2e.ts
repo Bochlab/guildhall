@@ -1,3 +1,4 @@
+import type { Source } from "../src/api/types"
 import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import { checkAll } from "./check"
@@ -395,6 +396,28 @@ test("a page is written as the learner sees it, and only the lines that change a
   await dana.keyboard.type("x")
   await bar.getByRole("button", { name: "Undo" }).click()
   await expect(dana.getByText("No unsaved changes.")).toBeVisible()
+})
+
+test("a number that is too long to start a list stays as typed", async () => {
+  const c = await course("long-number")
+  await put(c.id, 1, c.start, "The end.\n")
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" }), thrown: string[] = []
+  const heard = (e: Error) => thrown.push(e.message)
+  dana.on("pageerror", heard)
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  for (const line of ["999999999. in a list", "", "1234567890. a phone number"]) {
+    await dana.keyboard.press("Enter")
+    await dana.keyboard.type(line)
+  }
+  await expect(text.locator("ol")).toHaveText("in a list")
+  await expect(text.getByText("1234567890. a phone number")).toBeVisible()
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, c.start)).toBe("The end.\n\n999999999. in a list\n\n1234567890\\. a phone number\n")
+  dana.off("pageerror", heard)
+  expect(thrown).toEqual([])
 })
 
 test("what is cut or copied in a page comes back whole", async () => {
@@ -837,7 +860,7 @@ test("a linked project can be read and not changed", async () => {
   const c = await course("linked")
   await dana.route(`**/api/forge/projects/${c.id}`, async (r) => {
     const res = await r.fetch()
-    await r.fulfill({ json: { ...(await res.json()), source: { id: 1, url: "https://git.example.com/courses.git", ref: "main", hasCredential: false, commit: "0123456789ab", commitAuthor: "Ann", commitMessage: "More", linkedBy: "admin@example.com" } } })
+    await r.fulfill({ json: { ...(await res.json()), source: { id: 1, url: "https://git.example.com/courses.git", ref: "main", hasCredential: false, commit: "0123456789ab", commitAuthor: "Ann", commitMessage: "More", linkedBy: "admin@example.com" } satisfies Partial<Source> } })
   })
   await dana.goto(c.at)
   await expect(dana.getByText("so it is read-only here")).toBeVisible()

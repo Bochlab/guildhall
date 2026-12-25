@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approvedCourse, onAdminPage, openPerson, page, post, publish } from "./staff"
+import { approvedCourse, onAdminPage, openPerson, page, publish } from "./staff"
 
 // Another cmi5 LMS opens a Range Unit here. The LMS is this file's own small server: what it checks of cmi5 is
 // proven in Go (lms_test.go) and against CATAPULT; this is what people see.

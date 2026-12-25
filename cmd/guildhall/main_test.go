@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSessionKeyIsKeptInDataDir(t *testing.T) {
@@ -73,8 +74,12 @@ func TestTheHealthcheckAsksGuildhallItself(t *testing.T) {
 		{"no answer", map[string]string{"GUILDHALL_LISTEN": strings.TrimPrefix(slow.URL, "http://")}, 1, ""},
 	} {
 		var out, errOut bytes.Buffer
+		start := time.Now()
 		if code := healthcheck(func(k string) string { return tc.env[k] }, &out, &errOut); code != tc.code || out.String() != tc.reply {
 			t.Errorf("%s: code %d, out %q, err %q", tc.name, code, out.String(), errOut.String())
+		}
+		if took := time.Since(start); took > 10*time.Second { // 3, and room for a busy machine
+			t.Errorf("%s: it took %v", tc.name, took)
 		}
 	}
 }

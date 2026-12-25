@@ -481,6 +481,20 @@ func (c *Client) Deploy(ctx context.Context, userID, rangeID string) error {
 	return c.Do(ctx, http.MethodPost, "/range/deploy"+rangeQuery(userID, rangeID), "application/json", strings.NewReader("{}"), nil)
 }
 
+// ErrNoDeploy is Ludus answering that no deploy of the Range runs.
+var ErrNoDeploy = errors.New("Ludus runs no deploy of this Range")
+
+// AbortDeploy stops the deploy of the Range. Ludus answers once its processes have ended, which it gives 15 seconds, and
+// leaves the VMs made so far. With no process it answers 500 (AbortAnsible in api_range_management.go at 2.3.11).
+func (c *Client) AbortDeploy(ctx context.Context, userID, rangeID string) error {
+	err := c.Do(ctx, http.MethodPost, "/range/abort"+rangeQuery(userID, rangeID), "", nil, nil)
+	var se *StatusError
+	if errors.As(err, &se) && se.Status == http.StatusInternalServerError && strings.Contains(se.Error(), "no ansible process found") {
+		return ErrNoDeploy
+	}
+	return err
+}
+
 // Power powers every VM of the Range on or off; Ludus carries on in the background.
 func (c *Client) Power(ctx context.Context, userID, rangeID string, on bool) error {
 	path := "/range/poweroff"

@@ -27,6 +27,8 @@ Before the first push, commit and run `scripts/test.sh ci`: everything a pull re
 
 Confirm that the intended tests ran. Report what passed, what failed and what you could not verify. Run `go generate ./...` after changing `internal/api`, the database schema or `internal/db/queries.sql`. Never edit generated files by hand.
 
+See a new test fail before you trust it: run it without the change it is for, or break that on purpose. Say in the pull request that you saw it fail. When an existing test looks wrong, stop and ask before you change it, and never loosen one to make it pass. A review lists the tests and checks that a change removed or loosened.
+
 ## Rules
 
 - Never print or commit API keys, WireGuard configs, Range credentials or Ludus user secrets. Use fictional data in examples, logs and screenshots.

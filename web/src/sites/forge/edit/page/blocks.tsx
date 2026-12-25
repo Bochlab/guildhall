@@ -130,6 +130,11 @@ const Tables = Table.extend({
 const one = { default: 1, rendered: false, parseHTML: () => 1, validate: only("one", (n) => n === 1) }
 const cell = { content: "paragraph", addAttributes(this: { parent: (() => object) | undefined }) { return { ...this.parent?.(), colspan: one, rowspan: one, colwidth: { default: null, rendered: false, parseHTML: () => null, validate: "null" } } } }
 const loose = { loose: kept(false, "boolean") }, item = { spread: kept(false, "boolean"), gap: kept(null, "boolean|null") }
+const Numbered = OrderedList.extend({
+  addAttributes() { return { ...this.parent?.(), start, ...loose } },
+  // Typing "1. " starts a list, and a number above what a list can start with stays as typed.
+  addInputRules() { return (this.parent?.() ?? []).map((rule) => Object.assign(rule, { find: /^(\d{1,9})\.\s$/ })) },
+})
 /** Every block and mark that a page can hold. */
 export const blocks = [
   StarterKit.configure({
@@ -137,7 +142,7 @@ export const blocks = [
     // Only a whole address becomes a link by itself: run.sh is a file, and not a site in Saint Helena.
     link: { openOnClick: false, defaultProtocol: "https", shouldAutoLink: (url) => /^https?:\/\//.test(url) },
   }),
-  BulletList.extend({ addAttributes: () => loose }), OrderedList.extend({ addAttributes() { return { ...this.parent?.(), start, ...loose } } }), TaskList.extend({ addAttributes: () => loose }),
+  BulletList.extend({ addAttributes: () => loose }), Numbered, TaskList.extend({ addAttributes: () => loose }),
   ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), checked: { ...(this.parent?.() as { checked: object }).checked, validate: "boolean" }, ...item } } }).configure({ nested: true }),
   Tables, TableRow, TableCell.extend(cell), TableHeader.extend(cell),
   Headings, CodeMark.extend({ excludes: "" }), SoftBreak, Alert, Picture, Code,

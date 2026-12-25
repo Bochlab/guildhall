@@ -32,6 +32,8 @@ A browser test that fails on GitHub leaves its trace, its picture and the server
 
 Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs eight server tests at a time, as many as the test harness allows: they mostly wait. `scripts/test.sh ci` does the same in one go each.
 
+The browser tests are type-checked by `scripts/test.sh web`, as Playwright runs them without a look at the types. An answer that a test makes up whole says what it is, as in `satisfies Range`, so a change of the API breaks it.
+
 Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. When a job keeps finishing last, add up the times Playwright prints for each file and round to ten seconds in `web/playwright.config.ts`. New files get a minute until measured. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
 
 The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
@@ -102,7 +104,15 @@ GUILDHALL_LIVE_CHECK=1 scripts/test.sh go ./internal/live -v -run '^TestLiveEnvi
 
 Do not set `GUILDHALL_LIVE` for it: that lets the live tests change the server.
 
-**Read the result.** It worked when the output has `--- PASS: TestLiveEnvironment` and a line that starts with `ready:`. `SKIP` means that `GUILDHALL_LIVE_CHECK=1` did not arrive, and `no tests to run` that the filter is wrong: neither checked anything, though Go ends with `ok`. A failure names the variable or the template to look at, and never shows the address, the key or what the server answered.
+**Read the result.** It worked when the output has `--- PASS: TestLiveEnvironment` and a line that starts with `ready:`. `SKIP` means that `GUILDHALL_LIVE_CHECK=1` did not arrive, and `no test has this name` that the filter is wrong: neither checked anything. A failure names the variable or the template to look at, and never shows the address, the key or what the server answered.
+
+**Compare the fake with it.** `internal/live/contract_test.go` holds what Guildhall relies on where a Ludus surprised it before, such as an email that only one user may have. The fake must give those answers in every run. Ask the real one before a release, and after an update of Ludus. This changes the server: it makes two users, a Range that it deploys for some seconds and a template, and removes them again. A run that is interrupted or times out leaves them: delete the Ranges, users and template whose names start with `CA`, `CB`, `contracta`, `contractb` and `contract-` through Ludus. With the same variables:
+
+```sh
+GUILDHALL_LIVE_CONTRACT=1 scripts/test.sh go ./internal/live -v -run '^TestLudusAnswersAsWrittenDown$'
+```
+
+When an answer differs, write the new one down, make the fake give it, and see what else fails. Two Ranges made at once are not in it: on a real server that can leave a bridge down, so Guildhall never does it, which `TestRangesAreCreatedInLudusOneAtATime` holds.
 
 **Get the connection back.**
 

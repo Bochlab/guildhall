@@ -102,6 +102,8 @@ type Server struct {
 	requestHolds map[string]statusHold // "METHOD path" of a next request that waits for a release
 	stallRange   chan struct{}         // while set, every GET /range waits until it closes or the caller gives up
 	failDelete   map[string]bool       // Ranges whose next delete answers "pool is not empty"
+	noProcess    map[string]int        // how many aborts find no process of the Range's deploy
+	outlived     []string              // Ranges deleted while their deploy ran, which goes on making VMs nobody owns
 	stallDelete  map[string]bool       // Ranges whose next delete never answers and changes nothing
 	failRollback map[string]bool       // Ranges whose next rollback fails on every VM
 	globalRoles  []string              // global roles installed outside Guildhall
@@ -191,7 +193,7 @@ type lifeKey struct{}
 func New(t *testing.T) *Server {
 	t.Helper()
 	s := &Server{keys: map[string]string{Key: "guildhall", RootKey: "ROOT"}, version: "2.3.11+0eae8f02", admin: true, entitlements: []string{}, cert: newCert(t), ranges: map[string]*Range{}, emails: map[string]string{},
-		tickets: map[string]string{}, usedTickets: map[string]bool{}, userRoles: map[string][]string{}, userColls: map[string][]string{}, ownVers: map[string]string{}, globalVers: map[string]string{}, making: map[string]string{}, statusHolds: map[string]statusHold{}, requestHolds: map[string]statusHold{}, lost: map[string]statusHold{}, defaults: map[string]string{}, holds: map[string]chan struct{}{}, failOnce: map[string]int{}, failTimes: map[string]int{}, hidden: map[string]bool{}, held: make(chan string, 8), failDelete: map[string]bool{}, stallDelete: map[string]bool{}, failRollback: map[string]bool{}, sources: map[string][]byte{}, packerDirs: map[string]bool{}, packerFiles: map[string]string{},
+		tickets: map[string]string{}, usedTickets: map[string]bool{}, userRoles: map[string][]string{}, userColls: map[string][]string{}, ownVers: map[string]string{}, globalVers: map[string]string{}, making: map[string]string{}, statusHolds: map[string]statusHold{}, requestHolds: map[string]statusHold{}, lost: map[string]statusHold{}, defaults: map[string]string{}, holds: map[string]chan struct{}{}, failOnce: map[string]int{}, failTimes: map[string]int{}, hidden: map[string]bool{}, held: make(chan string, 8), failDelete: map[string]bool{}, stallDelete: map[string]bool{}, noProcess: map[string]int{}, failRollback: map[string]bool{}, sources: map[string][]byte{}, packerDirs: map[string]bool{}, packerFiles: map[string]string{},
 		builtins: []string{"debian-13-x64-server-template", "kali-x64-desktop-template", "win11-22h2-x64-enterprise-template", "win2022-server-x64-template"},
 		// A fresh Community server lists these, none built.
 		templates: map[string]string{"debian-13-x64-server-template": "", "kali-x64-desktop-template": "", "win11-22h2-x64-enterprise-template": "", "win2022-server-x64-template": ""}}
@@ -478,6 +480,20 @@ func (s *Server) FailDeleteOnce(rangeID string) {
 	s.mu.Lock()
 	s.failDelete[rangeID] = true
 	s.mu.Unlock()
+}
+
+// NoProcess makes the next n aborts of the Range's deploy find no process, as just after Ludus took it or once it died.
+func (s *Server) NoProcess(rangeID string, n int) {
+	s.mu.Lock()
+	s.noProcess[rangeID] = n
+	s.mu.Unlock()
+}
+
+// Outlived names the Ranges deleted while their deploy still ran.
+func (s *Server) Outlived() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.outlived)
 }
 
 // StallDeleteOnce makes the next delete of the Range never answer and leave it as it is, until the caller gives up.
@@ -909,6 +925,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b, _ := io.ReadAll(f)
+		if lacks := lacking(b); lacks != "" {
+			reply(w, http.StatusBadRequest, map[string]string{"error": "Configuration error: " + lacks})
+			return
+		}
 		rng.Config = string(b)
 		reply(w, 200, map[string]string{"result": "Your range config has been successfully updated."})
 	case "POST /api/v2/range/deploy":
@@ -919,6 +939,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		rng.RangeState = "DEPLOYING"
 		rng.Log = "PLAY [Set up a router VM]\nTASK [Gathering Facts]\n"
 		reply(w, 200, map[string]string{"result": "Range deploy started"})
+	case "POST /api/v2/range/abort":
+		// As AbortAnsible at 2.3.11, which looks for the processes of the deploy, not at the state.
+		if rng.RangeState != "DEPLOYING" || s.noProcess[rng.RangeID] > 0 {
+			s.noProcess[rng.RangeID]--
+			reply(w, http.StatusInternalServerError, map[string]string{"error": "no ansible process found for range " + rng.RangeID})
+			return
+		}
+		rng.RangeState = "ABORTED"
+		reply(w, 200, map[string]string{"result": "Ansible process aborted"})
 	case "GET /api/v2/vm/console/ticket":
 		// Ludus asks Proxmox as the impersonated user, so only a VM of that user's Ranges is found.
 		vmid, _ := strconv.Atoi(q.Get("VMID"))
@@ -993,6 +1022,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			<-r.Context().Done()
 			s.mu.Lock()
 			return
+		}
+		// Ludus takes the delete of a Range under its deploy, which goes on: seen on 2.3.11, a router VM made afterwards.
+		if rng.RangeState == "DEPLOYING" && s.noProcess[rng.RangeID] <= 0 {
+			s.outlived = append(s.outlived, rng.RangeID)
 		}
 		if s.failDelete[rng.RangeID] {
 			delete(s.failDelete, rng.RangeID)
@@ -1363,6 +1396,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	}
+}
+
+// lacking names a setting that Ludus needs of each VM and config does not have. Its schema refuses much more.
+func lacking(config []byte) string {
+	var c struct{ Ludus []map[string]any }
+	if err := yaml.Unmarshal(config, &c); err != nil {
+		return err.Error()
+	}
+	for _, vm := range c.Ludus {
+		for _, k := range []string{"vm_name", "hostname", "template", "vlan", "ip_last_octet", "ram_gb", "cpus"} {
+			if vm[k] == nil {
+				return fmt.Sprintf("%v: %s is required", vm["vm_name"], k)
+			}
+		}
+	}
+	return ""
 }
 
 // untarTemplates reads a gzipped source's templates/<name>/ files, by template and path inside it.

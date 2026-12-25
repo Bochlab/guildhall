@@ -402,8 +402,11 @@ func TestATraineeSeesNoDependencyDetail(t *testing.T) {
 			t.Fatal(err)
 		}
 		var body any
-		json.NewDecoder(res.Body).Decode(&body)
+		err = json.NewDecoder(res.Body).Decode(&body)
 		res.Body.Close()
+		if res.StatusCode != 200 || err != nil {
+			t.Fatalf("%s: %d %v", path, res.StatusCode, err)
+		}
 		blueprints := 0
 		var walk func(v any)
 		walk = func(v any) {
@@ -413,8 +416,8 @@ func TestATraineeSeesNoDependencyDetail(t *testing.T) {
 					blueprints++
 				}
 				for k, x := range v {
-					if l, ok := x.([]any); ok && (k == "installed" || k == "dependencies") && len(l) > 0 {
-						t.Errorf("%s: a Trainee sees %s: %v", path, k, l)
+					if l, _ := x.([]any); k == "dependencies" && len(l) > 0 || k == "installed" || k == "installedAt" || x == "guildhall_xrdp" {
+						t.Errorf("%s: a Trainee sees %s: %v", path, k, x)
 					}
 					walk(x)
 				}

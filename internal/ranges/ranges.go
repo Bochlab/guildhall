@@ -1625,6 +1625,8 @@ const (
 	createLimit = 5 * time.Minute
 	// deleteLimit is long past Ludus's own 5 minutes for a delete (deleteRangeResources at 2.3.11).
 	deleteLimit = 10 * time.Minute
+	// deployStarts is ample for Ludus to start the process of a deploy it took, a matter of seconds.
+	deployStarts = time.Minute
 )
 
 // renumber gives the Range the lowest free number from start on.
@@ -1924,8 +1926,10 @@ func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (ou
 	userID := owner.LudusUserID.String
 	// Another Range made since under the same ID, after ours was removed in Ludus, is someone's own work: Guildhall
 	// forgets its Range and touches nothing in Ludus. Checked again right before the delete.
+	var deploy string // the state of its last deploy
 	settled := func() (o outcome, handled bool, err error) {
 		id, lr, err := r.identify(ctx, row)
+		deploy = lr.RangeState
 		switch {
 		case err != nil:
 			return wait, true, err
@@ -1956,6 +1960,24 @@ func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (ou
 	// that may have gone out, recorded or not, is long over.
 	if r.mayRun(row.DestroySentAt, deleteLimit) || r.mayRun(row.DestroyAttemptedAt, deleteLimit) {
 		return wait, nil
+	}
+	// A delete does not stop a deploy, which could go on making VMs in a Range that is no longer there. An abort whose
+	// answer was lost may still be ending the processes, so ABORTED asks again and waits for them. That state lasts, so
+	// there a refusal does not hold up the delete.
+	if deploy == "DEPLOYING" || deploy == "ABORTED" {
+		var refused *ludus.StatusError
+		switch err := r.ludus.AbortDeploy(ctx, userID, row.LudusRangeID); {
+		case errors.Is(err, ludus.ErrNoDeploy):
+			if deploy == "DEPLOYING" && r.mayRun(row.DeployAttemptedAt, deployStarts) {
+				return wait, nil // Ludus took the deploy and has not started its process yet
+			}
+		case errors.As(err, &refused) && deploy == "ABORTED":
+			r.log.Warn("Ludus did not say that the aborted deploy has ended", "range_id", row.LudusRangeID, "err", err)
+		case err != nil:
+			return wait, err
+		default:
+			r.audit("ludus.abort_deploy", "range_id", row.LudusRangeID, "user_id", userID)
+		}
 	}
 	if ok, err := r.mark(ctx, func(q *db.Queries, at db.Time) (int64, error) {
 		return q.MarkDestroyAttempt(ctx, db.MarkDestroyAttemptParams{ID: row.ID, At: at})

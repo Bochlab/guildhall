@@ -1,3 +1,4 @@
+import type { TimelineEvent } from "../src/api/types"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
@@ -259,7 +260,7 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   // stops until Older asks again.
   const at = new Date().toISOString()
   let secondPage = 0
-  const attempt = (id: number, passed: boolean) => ({ key: `attempt/${id}`, at, kind: "attempt", unit: "find-your-way", attemptId: id, points: passed ? 40 : 10, total: 40, passed, state: "graded" })
+  const attempt = (id: number, passed: boolean) => ({ key: `attempt/${id}`, at, kind: "attempt", unit: "find-your-way", attemptId: id, points: passed ? 40 : 10, total: 40, passed, state: "graded" }) satisfies TimelineEvent
   await page.route(/\/api\/courses\/\d+\/trainees\/\d+\/timeline/, async (route) => {
     const u = new URL(route.request().url())
     if (u.searchParams.get("before") === "fixture") {

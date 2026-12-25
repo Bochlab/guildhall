@@ -1,3 +1,4 @@
+import type { Blueprint, OutsideRange, Range, RangesPage, Topology } from "../src/api/types"
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chromium, expect, request, type APIRequestContext, type Browser, type Page, type Route } from "@playwright/test"
 import { checkAll } from "./check"
@@ -352,8 +353,8 @@ test("a failed refresh keeps the person open and locks changes until Retry", asy
 
 test("a failed refresh keeps Range details and the confirmation open without allowing changes", async () => {
   const p = await boss.context().newPage()
-  const range = { id: 71, number: 71, blueprint: "Practice", owner: admin.email, blueprintVersion: "1", state: "deployed", course: slug, unit: "intro" }
-  const outside = { rangeId: "Example", number: 72, owner: admin.email, state: "deployed" }
+  const range = { id: 71, number: 71, blueprint: "Practice", owner: admin.email, blueprintVersion: "1", state: "deployed", error: "", createdAt: new Date().toISOString(), since: new Date().toISOString(), extended: false, warning: false, course: slug, unit: "intro" } satisfies Range
+  const outside = { rangeId: "Example", number: 72, owner: admin.email, state: "deployed" } satisfies OutsideRange
   let fail = false
   const unavailable = { status: 500, json: { error: "unavailable" } }
   await p.route("**/api/status", async (r) => {
@@ -362,9 +363,9 @@ test("a failed refresh keeps Range details and the confirmation open without all
     await r.fulfill({ json: s })
   })
   await p.route("**/api/ranges", (r) => r.fulfill(fail ? unavailable : { json: [range] }))
-  await p.route("**/api/ranges/page?*", (r) => r.fulfill(fail ? unavailable : { json: { ranges: { items: [range], total: 1, found: 1, counts: {} } } }))
+  await p.route("**/api/ranges/page?*", (r) => r.fulfill(fail ? unavailable : { json: { ranges: { items: [range], total: 1, found: 1, counts: {} } } satisfies RangesPage }))
   await p.route("**/api/outside-ranges", (r) => r.fulfill(fail ? unavailable : { json: [outside] }))
-  await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" } } }))
+  await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" } } satisfies Topology }))
   await p.route("**/api/ranges/71/log", (r) => r.fulfill({ contentType: "text/event-stream", body: 'data: {"text":"Ready"}\n\nevent: end\ndata: {}\n\n' }))
   for (const [path, action] of [["/ranges", "Reset"], ["/admin/ludus/ranges", "Destroy"]]) {
     await p.goto(path)
@@ -408,7 +409,7 @@ test("a failed refresh keeps Range details and the confirmation open without all
 test("a failed refresh keeps the selected Workstation and locks Launch until Retry", async () => {
   const p = await boss.context().newPage()
   const b = { id: 71, slug: "sample", name: "Sample", tags: [], version: "1", vms: [], cpus: 2, ramGB: 4,
-    network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" }, workstation: { default: "one", allowed: ["one", "two"] } }
+    network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" }, workstation: { vm: "one", default: "one", allowed: ["one", "two"] } } satisfies Partial<Blueprint>
   let fail = false
   await p.route("**/api/designs", (r) => r.fulfill(fail ? { status: 500, json: { error: "unavailable" } } : { json: [b] }))
   await p.goto("/ranges?launch=sample")

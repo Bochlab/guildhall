@@ -1,3 +1,4 @@
+import type { Imported, Source } from "../src/api/types"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -276,7 +277,7 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   const sent: { hostKey: string; url: string; ref: string }[] = []
   await page.route("**/api/forge/sources", async (r) => {
     sent.push(r.request().postDataJSON())
-    await r.fulfill(sent.at(-1)!.hostKey ? { status: 200, json: [{ projectId: 1, kind: "course", slug: "linux-triage", revision: 9, new: true }] }
+    await r.fulfill(sent.at(-1)!.hostKey ? { status: 200, json: [{ projectId: 1, kind: "course", slug: "linux-triage", revision: 9, new: true }] satisfies Imported[] }
       : { status: 409, json: { error: "git.example.com shows a key nobody confirmed", code: "host_key", hostKey } })
   })
   await page.getByRole("button", { name: "Bring in files" }).click()
@@ -297,7 +298,7 @@ test("a repository on an unknown SSH host is linked once its key is confirmed", 
   expect(sent.map((s) => s.hostKey)).toEqual(["", hostKey])
   expect(sent.map((s) => s.ref)).toEqual([commit, commit])
   await page.unrouteAll({ behavior: "wait" })
-  const source = { id: 1, url: "ssh://git@git.example.com/team/courses.git", ref: "main", private: true, hasCredential: true, hostKey, commit: "0123456789abcdef0123456789abcdef01234567", commitAuthor: "Ann <ann@example.com>", commitMessage: "Add the AD lab", pulledAt: "2026-12-20T10:00:00Z", problem: "the host did not answer", linkedBy: "admin@example.com" }
+  const source = { id: 1, url: "ssh://git@git.example.com/team/courses.git", ref: "main", private: true, hasCredential: true, hostKey, commit: "0123456789abcdef0123456789abcdef01234567", commitAuthor: "Ann <ann@example.com>", commitMessage: "Add the AD lab", pulledAt: "2026-12-20T10:00:00Z", problem: "the host did not answer", linkedBy: "admin@example.com" } satisfies Source
   await page.route("**/api/forge", async (r) => { const res = await r.fetch(); await r.fulfill({ json: { ...(await res.json()), sources: [source] } }) })
   await page.reload()
   await expect(page.getByRole("list", { name: "Linked repositories" })).toContainText("the host did not answer")
