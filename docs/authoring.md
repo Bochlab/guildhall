@@ -54,6 +54,16 @@ The editor adds pictures to a page. Audio, video and captions come in through **
 
 A video needs captions or a transcript, and audio a transcript.
 
+## Writing a page
+
+A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
+
+The page is a Markdown file, and only the lines you change are written anew. **Markdown** shows the file itself, and **As a learner** the finished page. Escape leaves the text, so that Tab goes on to the next button.
+
+## The map and the YAML of a Range design
+
+The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or draw an arrow from one VLAN to another for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
+
 ## The path
 
 A project shows where it stands: **Draft**, **Being tested**, **Waiting for review** or **Published**. One that is published and has newer changes shows both. Under it are what learners see now and one button, the next step. If that step is someone else's, the page says whose.
@@ -110,7 +120,7 @@ Workstation -- Printer
 ```
 ````
 
-The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. The page beside the editor shows the drawing while you write.
+The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. In the editor you press **Edit** on the diagram, and it is drawn again while you write.
 
 ## Flashcards and sheets
 

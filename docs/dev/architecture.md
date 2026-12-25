@@ -59,7 +59,7 @@ Those Guildhall names itself. What they bring along is in `go.sum` and `web/pack
 | `golang.org/x/crypto` | SSH for Checks on Linux VMs and for private Git repositories, Argon2id for passwords |
 | `golang.org/x/text` | Unicode normalization and case folding: which two names are one file elsewhere, and which language tags are valid |
 | `golang.zx2c4.com/wireguard` | the tunnel into Ranges, inside the program, with no right on the host |
-| `gopkg.in/yaml.v3` | the files of Courses, Range designs and roles, with the line of each mistake |
+| `go.yaml.in/yaml/v3` | the files of Courses, Range designs and roles, with the line of each mistake. It is the YAML project's own continuation of `gopkg.in/yaml.v3`, which is no longer kept up |
 
 | Browser package | Why it is here |
 | --- | --- |
@@ -68,7 +68,11 @@ Those Guildhall names itself. What they bring along is in `go.sum` and `web/pack
 | `react-markdown`, `remark-gfm` | Course pages, as React elements and never as HTML text, so that a page an Author wrote can run nothing |
 | `highlight.js` | colors in the code of a Course page |
 | `@novnc/novnc` | the console of a Range VM |
-| `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. Only the editor loads it, and the build fails if another page would |
-| `lucide-react` | the icons, each one alone in the build |
+| `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. The build fails if a page other than the editor would load this, Tiptap or CodeMirror |
+| `@tiptap/*` (on ProseMirror) | the surface a page is written on: what is typed, pasted, dragged and undone in a document is years of work of theirs |
+| `mdast-util-*`, `micromark-extension-gfm`, `node-diff3` | between a page's Markdown and that surface: the parser `react-markdown` uses, its writer, and the merge that keeps the lines nobody touched |
+| `@codemirror/*`, `@lezer/highlight` | the text of a file: line numbers, search, folding, and marks and offers at the place that is typed at |
+| `@xyflow/react` | the map of a Range: arrows between boxes, and dragging them. The places are our own |
+| `lucide-react` | the icons, the common ones in one file |
 
 `tygo` and `sqlc` make code (`go generate ./...`) and are not in the binary. The packages under `devDependencies` build and test the page.

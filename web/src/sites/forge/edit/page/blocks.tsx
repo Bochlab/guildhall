@@ -1,0 +1,136 @@
+import { Extension, mergeAttributes, Node } from "@tiptap/core"
+import CodeMark from "@tiptap/extension-code"
+import CodeBlock from "@tiptap/extension-code-block"
+import Heading from "@tiptap/extension-heading"
+import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list"
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table"
+import { Plugin } from "@tiptap/pm/state"
+import { Decoration, DecorationSet } from "@tiptap/pm/view"
+import { NodeViewContent, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
+import StarterKit from "@tiptap/starter-kit"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui"
+import { CourseMarkdown, imageUrl } from "@/shared/CourseMarkdown"
+import { KINDS } from "./bridge"
+
+// What a page can hold, block by block, drawn with the classes of the learner's page (.md in index.css). A new kind of block
+// needs its Markdown in bridge.ts too: until then it shows as raw.
+
+/** Where the pictures of the page come from. */
+export const From = createContext({ files: "", path: "" })
+
+// Kept for the file alone: the page does not show it.
+const kept = (value: unknown = null) => ({ default: value, rendered: false })
+const picked = (on: boolean) => (on ? "ProseMirror-selectednode" : "")
+
+/** The end of a line inside a paragraph, which the page shows as a space. */
+const SoftBreak = Node.create({
+  name: "softBreak", group: "inline", inline: true, selectable: false, marks: "_",
+  parseHTML: () => [{ tag: "span[data-soft]" }], renderHTML: () => ["span", { "data-soft": "" }, " "], renderText: () => " ",
+})
+
+const Alert = Node.create({
+  name: "alert", group: "block", content: "block+", defining: true, addAttributes: () => ({ kind: kept("TIP") }),
+  parseHTML: () => [{ tag: "div[data-alert]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-alert": "" }), 0],
+  addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes }: NodeViewProps) => {
+    const kind = (node.attrs.kind as string).toUpperCase()
+    return (
+      <NodeViewWrapper className={"callout " + kind.toLowerCase()}>
+        <select contentEditable={false} aria-label="Kind of box" className="page-kind" value={kind} onChange={(e) => updateAttributes({ kind: e.target.value })}>{KINDS.map((k) => <option key={k} value={k}>{k[0] + k.slice(1).toLowerCase()}</option>)}</select>
+        <NodeViewContent className="in" />
+      </NodeViewWrapper>
+    )
+  }),
+})
+
+/** A block that is written as text and shown as the learner sees it. */
+const asText = (name: string, label: string, markdown: (source: string) => string) => Node.create({
+  name, group: "block", atom: true, addAttributes: () => ({ source: kept("") }), parseHTML: () => [], renderHTML: () => ["div", { "data-source": name }],
+  addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes, selected }: NodeViewProps) => {
+    const [open, setOpen] = useState(false), field = useRef<HTMLTextAreaElement>(null), from = useContext(From), source = node.attrs.source as string
+    useEffect(() => { if (open) field.current?.focus() }, [open])
+    return (
+      <NodeViewWrapper className={picked(selected)}>
+        <div contentEditable={false}>
+          <div className="mb-1 flex items-center justify-between gap-2 text-small text-muted">{label}<Button type="button" variant="normal" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}<span className="sr-only"> {label.toLowerCase()}</span></Button></div>
+          {open && <textarea ref={field} aria-label={label + " as text"} rows={Math.min(14, source.split("\n").length + 1)} className="input mb-2 h-auto font-mono text-small" value={source} onChange={(e) => updateAttributes({ source: e.target.value })} />}
+          <CourseMarkdown courseId={0} {...from} text={markdown(source)} />
+        </div>
+      </NodeViewWrapper>
+    )
+  }),
+})
+
+const Picture = Node.create({
+  name: "image", group: "inline", inline: true, atom: true, draggable: true, addAttributes: () => ({ src: kept(""), alt: kept(""), title: kept() }),
+  parseHTML: () => [], renderHTML: ({ node }) => ["img", { alt: node.attrs.alt as string }],
+  addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes, selected }: NodeViewProps) => {
+    const { files, path } = useContext(From), alt = node.attrs.alt as string
+    return (
+      <NodeViewWrapper as="span" className="block">
+        <img src={imageUrl(files, path, node.attrs.src as string) || undefined} alt={alt} className={picked(selected)} />
+        <label className="mt-1.5 flex items-center gap-2 text-small text-muted" contentEditable={false}><span className="flex-none">It shows</span><input className="input" aria-label="What the picture shows" value={alt} maxLength={200} onChange={(e) => updateAttributes({ alt: e.target.value })} /></label>
+      </NodeViewWrapper>
+    )
+  }, { as: "span" }),
+})
+
+const LANGUAGES = ["", "console", "bash", "powershell", "python", "json", "yaml"]
+const PROMPT = /^\$ /m
+const Code = CodeBlock.extend({
+  addAttributes: () => ({ language: kept(), meta: kept() }),
+  addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes }: NodeViewProps) => {
+    const language = (node.attrs.language as string | null) ?? ""
+    return (
+      <NodeViewWrapper className="example">
+        <div className="border-b bg-control px-3 py-1.5" contentEditable={false}>
+          <select aria-label="Kind of code" className="bg-control font-mono text-small text-muted uppercase" value={language} onChange={(e) => updateAttributes({ language: e.target.value || null })}>{[...new Set([...LANGUAGES, language])].map((l) => <option key={l} value={l}>{l || "text"}</option>)}</select>
+        </div>
+        <pre><NodeViewContent<"code"> as="code" /></pre>
+      </NodeViewWrapper>
+    )
+  }),
+  // The commands of a session stand out, as they do for the learner.
+  addProseMirrorPlugins: () => [new Plugin({ props: { decorations: ({ doc }) => {
+    const all: Decoration[] = []
+    doc.descendants((n, pos) => {
+      if (n.type.name !== "codeBlock") return
+      if (!/^(console|shell-session)$/.test((n.attrs.language as string | null) ?? "")) return false
+      const prompt = PROMPT.test(n.textContent) ? "$ " : "# "
+      let at = pos + 1
+      for (const line of n.textContent.split("\n")) {
+        if (line.startsWith(prompt)) all.push(Decoration.inline(at, at + 2, { class: "prompt" }), Decoration.inline(at + 2, at + line.length, { class: "command" }))
+        at += line.length + 1
+      }
+      return false
+    })
+    return DecorationSet.create(doc, all)
+  } } })],
+})
+
+// The headings of a page are under those of the app, as on the learner's page: # is an h4 there.
+const UNDER = ["h4", "h5", "h6", "h6", "h6", "h6"]
+const Headings = Heading.extend({
+  parseHTML: () => [{ tag: "[data-level]", getAttrs: (e: HTMLElement) => ({ level: Number(e.dataset.level) }) }, ...[1, 2, 3, 4, 5, 6].map((level) => ({ tag: "h" + level, attrs: { level } }))],
+  renderHTML: ({ node }) => [UNDER[(node.attrs.level as number) - 1], { "data-level": node.attrs.level as number }, 0],
+})
+
+const Tables = Table.extend({
+  renderHTML: () => ["div", { class: "table-scroll", role: "region", "aria-label": "Scrollable table", tabindex: "0" }, ["table", ["tbody", 0]]],
+}).configure({ resizable: false, View: null })
+
+const loose = { loose: kept(false) }, item = { spread: kept(false), gap: kept() }
+/** Every block and mark that a page can hold. */
+export const blocks = [
+  StarterKit.configure({
+    code: false, codeBlock: false, heading: false, bulletList: false, orderedList: false, listItem: false, underline: false, trailingNode: false, dropcursor: { color: "var(--accent)", width: 2 },
+    // Only a whole address becomes a link by itself: run.sh is a file, and not a site in Saint Helena.
+    link: { openOnClick: false, defaultProtocol: "https", shouldAutoLink: (url) => /^https?:\/\//.test(url) },
+  }),
+  BulletList.extend({ addAttributes: () => loose }), OrderedList.extend({ addAttributes() { return { ...this.parent?.(), ...loose } } }), TaskList.extend({ addAttributes: () => loose }),
+  ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), ...item } } }).configure({ nested: true }),
+  Tables, TableRow, TableCell.extend({ content: "paragraph" }), TableHeader.extend({ content: "paragraph" }),
+  Headings, CodeMark.extend({ excludes: "" }), SoftBreak, Alert, Picture, Code,
+  asText("diagram", "Diagram", (s) => "```diagram\n" + s + "\n```"), asText("raw", "Markdown", (s) => s),
+  Extension.create({ name: "leave", addKeyboardShortcuts() { return { Escape: () => this.editor.commands.blur() } } }), // Tab moves on in a list and a table
+]

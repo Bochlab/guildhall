@@ -109,6 +109,27 @@ Copyright (C) 2014-2016 by Vitaly Puzrin
 sysmon-modular, by Olaf Hartong (its license file names no year), https://github.com/olafhartong/sysmon-modular: not of
 the web app, but the Sysmon configuration Guildhall's grader role installs on Windows VMs
 
+@tiptap/core, @tiptap/extension-blockquote, @tiptap/extension-bold, @tiptap/extension-code, @tiptap/extension-code-block,
+@tiptap/extension-document, @tiptap/extension-hard-break, @tiptap/extension-heading, @tiptap/extension-horizontal-rule,
+@tiptap/extension-italic, @tiptap/extension-link, @tiptap/extension-list, @tiptap/extension-paragraph,
+@tiptap/extension-strike, @tiptap/extension-table, @tiptap/extension-text, @tiptap/extension-underline,
+@tiptap/extensions, @tiptap/pm, @tiptap/react, @tiptap/starter-kit, @tiptap/suggestion
+Copyright (c) 2025, Tiptap GmbH
+
+@floating-ui/core, @floating-ui/dom, @floating-ui/utils
+Copyright (c) 2021-present Floating UI contributors
+
+fast-equals
+Copyright (c) 2025 Tony Quetano
+
+linkifyjs
+Copyright (c) 2024 Nick Frasser
+
+node-diff3
+Copyright (c) 2006, 2008 Tony Garnock-Jones <tonyg@lshift.net>
+Copyright (c) 2006, 2008 LShift Ltd. <query@lshift.net>
+Copyright (c) 2019-2026 Bryan Housel <bhousel@gmail.com>
+
 @xyflow/react, @xyflow/system
 Copyright (c) 2019-2025 webkid GmbH
 
@@ -120,13 +141,16 @@ Copyright (c) Jorge Bucaran <https://jorgebucaran.com>
 
 @codemirror/autocomplete, @codemirror/commands, @codemirror/lang-yaml, @codemirror/language, @codemirror/lint,
 @codemirror/search, @codemirror/state, @codemirror/view, @lezer/common, @lezer/highlight, @lezer/lr, @lezer/yaml,
-@marijn/find-cluster-break, crelt, style-mod, w3c-keyname
-Copyright (C) 2016-2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+@marijn/find-cluster-break, crelt, orderedmap, prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor,
+prosemirror-history, prosemirror-keymap, prosemirror-model, prosemirror-schema-list, prosemirror-state,
+prosemirror-tables, prosemirror-transform, prosemirror-view, rope-sequence, style-mod, w3c-keyname
+Copyright (C) 2015-2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
 bail, ccount, mdast-util-to-string, unified, unist-util-is, unist-util-position, vfile
 Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>
 
-comma-separated-tokens, hast-util-whitespace, space-separated-tokens, trough, unist-util-stringify-position
+comma-separated-tokens, hast-util-whitespace, space-separated-tokens, trough, unist-util-stringify-position,
+zwitch
 Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
 
 decode-named-character-reference, hast-util-to-jsx-runtime, markdown-table, mdast-util-find-and-replace,
@@ -174,7 +198,7 @@ Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>
 property-information
 Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>
 
-react, react-dom, scheduler, react-compiler-runtime
+react, react-dom, scheduler, react-compiler-runtime, use-sync-external-store
 Copyright (c) Meta Platforms, Inc. and affiliates.
 
 react-markdown

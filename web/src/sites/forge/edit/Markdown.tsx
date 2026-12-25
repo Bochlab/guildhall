@@ -1,41 +1,23 @@
-import { Bold, Code, Heading2, Lightbulb, List, type LucideIcon, Terminal } from "lucide-react"
-import { lazy, Suspense, useDeferredValue, useRef } from "react"
+import { lazy, Suspense, useState } from "react"
 import { Button, Loading, Note, ReadError } from "@/components/ui"
 import { fileUrl } from "@/lib/forge"
 import { Panel } from "../Panel"
-import { AddImages } from "./upload"
+import { CodeArea } from "./code"
 import { rootOf, useText, type Work } from "./work"
 
+const Page = lazy(() => import("./page/Page"))
 // The same code that draws the page for a learner.
 const Reading = lazy(() => import("@/shared/Activity").then((m) => ({ default: m.Reading })))
+const ReadingText = lazy(() => import("@/shared/Activity").then((m) => ({ default: m.ReadingText })))
 
-const TOOLS: [string, LucideIcon, (picked: string) => string][] = [
-  ["Heading", Heading2, (s) => "\n## " + (s || "Heading") + "\n"],
-  ["Bold", Bold, (s) => "**" + (s || "bold") + "**"],
-  ["List", List, (s) => "\n" + (s || "First\nSecond").split("\n").map((l) => "- " + l).join("\n") + "\n"],
-  ["Code", Code, (s) => (s.includes("\n") ? "\n```\n" + s + "\n```\n" : "`" + (s || "code") + "`")],
-  ["Commands", Terminal, (s) => "\n```console\n" + (s || "whoami").split("\n").map((l) => "$ " + l).join("\n") + "\n```\n"],
-  ["Tip", Lightbulb, (s) => "\n> [!TIP]\n" + (s || "A tip.").split("\n").map((l) => "> " + l).join("\n") + "\n"],
-]
+const VIEWS = ["Write", "Markdown", "As a learner"] as const
+let last: (typeof VIEWS)[number] = "Write" // who prefers Markdown gets the next page in it too
 
-/** One Markdown file of a Course, and what a learner sees of it: two parts of the unit's grid, the second beside everything else where there is room. */
+/** One Markdown file of a Course: written as the page it becomes, or as text. */
 export function MarkdownEditor({ w, path, title, heading, label }: { w: Work; path: string; title: string; heading: string; label: string }) {
   const t = useText(w, path)
-  const area = useRef<HTMLTextAreaElement>(null)
-  const root = rootOf(w.d)
-  const inner = path.slice(root.length)
-  const shown = useDeferredValue(t.text ?? "")
-  /** Puts text in place of what is picked, as typing would, so that the browser's own Undo takes it back. */
-  const insert = (f: (picked: string) => string) => {
-    const a = area.current
-    if (!a) return
-    const { selectionStart: from, selectionEnd: to } = a
-    let s = f(a.value.slice(from, to))
-    if (s.startsWith("\n") && (from === 0 || a.value.slice(0, from).endsWith("\n\n"))) s = s.slice(1)
-    a.focus()
-    a.setSelectionRange(from, to)
-    if (!document.execCommand("insertText", false, s)) { a.setRangeText(s, from, to, "end"); w.set(path, a.value) }
-  }
+  const [view, setView] = useState(last)
+  const root = rootOf(w.d), inner = path.slice(root.length)
   if (t.q.isError) return <ReadError what="The page" error={t.q.error} onRetry={() => t.q.refetch()} retrying={t.q.isFetching} />
   if (t.gone) return (
     <Panel id="text-title" title={label}>
@@ -44,24 +26,23 @@ export function MarkdownEditor({ w, path, title, heading, label }: { w: Work; pa
   )
   if (t.text === undefined) return <Loading what="the page" />
   if (t.text === null) return <Note tone="warn"><span className="font-mono">{inner}</span> is not text, or too large to show here.</Note>
-  const text = t.text ?? ""
+  const text = t.text, set = (s: string) => w.set(path, s)
+  const files = fileUrl(w.d.project.id, w.d.project.revision, root).replace(/\/$/, "")
+  const reading = { title, text, courseId: 0, files, path: inner }
+  if (w.linked) return <Suspense fallback={<Loading what="the page" />}><Reading heading={heading} {...reading} /></Suspense>
   return (
-    <>
-      {!w.linked && (
-        <Panel id="text-title" title={label}>
-          <div role="group" aria-label="Formatting" className="mb-2 flex flex-wrap items-center gap-1">
-            {TOOLS.map(([name, Icon, f]) => <Button key={name} type="button" variant="plain" size="icon-sm" aria-label={name} title={name} onClick={() => insert(f)}><Icon aria-hidden /></Button>)}
-            <AddImages w={w} folder={root + "images/"} from={"../".repeat(inner.split("/").length - 1) + "images/"} onDone={(md) => insert(() => "\n" + md + "\n")} />
-          </div>
-          <textarea ref={area} id="page-text" aria-label={label} aria-describedby="page-hint" value={text} onChange={(e) => w.set(path, e.target.value)} className="input h-[34dvh] min-h-56 resize-y font-mono @min-[840px]:h-[52dvh] text-small leading-[1.6]" />
-          <p id="page-hint" className="mt-1 text-small text-muted">Markdown: an empty line begins a new paragraph. It is the file <span className="font-mono">{inner}</span>.</p>
-        </Panel>
-      )}
-      <div className={w.linked ? "min-w-0" : "min-w-0 @min-[840px]:col-start-2 @min-[840px]:row-span-full @min-[840px]:self-stretch"}>
-        <Suspense fallback={<Loading what="what learners see" />}>
-          <Reading beside={!w.linked} heading={heading} title={title} text={shown} courseId={0} files={fileUrl(w.d.project.id, w.d.project.revision, root).replace(/\/$/, "")} path={inner} />
-        </Suspense>
+    <section className="panel" aria-labelledby="text-title">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id="text-title" className="section-title">{label}</h2>
+        <div role="group" aria-label="View" className="flex rounded-md border">
+          {VIEWS.map((v) => <Button key={v} type="button" variant="plain" size="sm" aria-pressed={view === v} className={view === v ? "bg-active" : ""} onClick={() => { setView(v); if (v !== "As a learner") last = v }}>{v}</Button>)}
+        </div>
       </div>
-    </>
+      <Suspense fallback={<Loading what="the page" />}>
+        {view === "Write" ? <Page {...{ w, label, text, set, files }} folder={root + "images/"} from={"../".repeat(inner.split("/").length - 1) + "images/"} path={inner} />
+          : view === "Markdown" ? <CodeArea label={label} value={text} set={set} wrap />
+          : <section aria-label={heading}><ReadingText {...reading} /></section>}
+      </Suspense>
+    </section>
   )
 }

@@ -95,7 +95,7 @@ const remarkLines = StateField.define<RangeSet<GutterMarker>>({
   create: () => RangeSet.empty,
   update(d, tr) {
     d = d.map(tr.changes)
-    for (const e of tr.effects) if (e.is(remarks)) d = RangeSet.of(e.value.filter((n) => n <= tr.state.doc.lines).map((n) => remark.range(tr.state.doc.line(n).from)), true)
+    for (const e of tr.effects) if (e.is(remarks)) d = RangeSet.of(e.value.filter((n) => n > 0 && n <= tr.state.doc.lines) /* a line that changed since has no place */.map((n) => remark.range(tr.state.doc.line(n).from)), true)
     return d
   },
   provide: (f) => gutterLineClass.from(f),
@@ -105,7 +105,7 @@ const outside = Annotation.define<boolean>()
 
 /** The text of a file. value stays the only state: a change from a form or the map comes in as the smallest edit, so that
  * the place in the text stays, and Ctrl+Z takes it back as well. */
-export default function CodeMirror({ label, value, set, line, show, marks, range }: CodeProps) {
+export default function CodeMirror({ label, value, set, line, show, marks, range, wrap }: CodeProps) {
   const box = useRef<HTMLDivElement>(null), view = useRef<EditorView>(null)
   const now = useRef({ set, range })
   now.current = { set, range }
@@ -113,7 +113,7 @@ export default function CodeMirror({ label, value, set, line, show, marks, range
     const isYaml = /\.ya?ml$/i.test(label)
     const more: Extension = isYaml ? [yaml(), foldGutter(), lintGutter(), linter((w) => check(w.state.doc.toString(), now.current.range), { delay: 250 }), autocompletion({ override: [(c) => complete(c, now.current.range)], icons: false })] : []
     const w = new EditorView({ parent: box.current!, state: EditorState.create({ doc: value, extensions: [
-      lineNumbers(), history(), highlightActiveLine(), more, look, syntaxHighlighting(colors), openLines, remarkLines, search({ top: true }),
+      lineNumbers(), history(), highlightActiveLine(), wrap ? EditorView.lineWrapping : [], more, look, syntaxHighlighting(colors), openLines, remarkLines, search({ top: true }),
       keymap.of([...(isYaml ? [...completionKeymap, ...lintKeymap, ...foldKeymap] : []), ...searchKeymap, ...historyKeymap, ...defaultKeymap]), // Tab leaves it
       EditorState.readOnly.of(!now.current.set), EditorView.contentAttributes.of({ "aria-label": label, tabindex: "0", ...(now.current.set ? {} : { "aria-readonly": "true" }) }),
       EditorView.updateListener.of((u) => { if (u.docChanged && !u.transactions.some((x) => x.annotation(outside))) now.current.set?.(u.state.doc.toString()) }),

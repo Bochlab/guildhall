@@ -27,7 +27,7 @@ const packed = (): Plugin => ({
 const SITES = ["learn", "arena", "teach", "forge", "admin"]
 const START_KB = 122
 /** The packages only the Forge's editor loads. */
-const EDITOR = /\/node_modules\/(yaml|@codemirror|@lezer)\//
+const EDITOR = /\/node_modules\/(yaml|@codemirror|@lezer|@tiptap|prosemirror-[a-z-]+|node-diff3)\//
 
 /** Fails the build when what a site loads to start is over START_KB packed, or holds a file of another site, and when a
  * package of the Forge's editor is in a file that others load. */

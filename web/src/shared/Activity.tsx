@@ -72,15 +72,14 @@ export function ActivityHead({ title, line, children }: { title: string; line: R
   )
 }
 
-/** What an activity gives to read: its Markdown, without the title it often opens with, which the page shows already. */
-export function Reading({ heading, title, text, beside, ...from }: { heading: string; title: string; text: string; /** beside the text it is made of: it stays in view and scrolls by itself */ beside?: boolean; courseId: number; files?: string; path: string }) {
-  const body = text.replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "")
-  return (
-    <section className={beside ? "panel p-0 @min-[840px]:sticky @min-[840px]:top-19" : "panel"} aria-labelledby="reading-title">
-      <div className={beside ? "p-4.5 @min-[840px]:max-h-[calc(100dvh-6rem)] @min-[840px]:overflow-y-auto" : undefined}>
-        <h2 id="reading-title" className="section-title mb-2">{heading}</h2>
-        <CourseMarkdown {...from} text={body} />
-      </div>
-    </section>
-  )
-}
+type ReadingFrom = { title: string; text: string; courseId: number; files?: string; path: string }
+/** The Markdown of an activity, without the title it often opens with, which the page shows already. */
+export const ReadingText = ({ title, text, ...from }: ReadingFrom) => <CourseMarkdown {...from} text={text.replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "")} />
+
+/** What an activity gives to read. */
+export const Reading = ({ heading, ...from }: ReadingFrom & { heading: string }) => (
+  <section className="panel" aria-labelledby="reading-title">
+    <h2 id="reading-title" className="section-title mb-2">{heading}</h2>
+    <ReadingText {...from} />
+  </section>
+)

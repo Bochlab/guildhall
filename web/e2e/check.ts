@@ -81,8 +81,8 @@ async function checkKeyboard(page: Page, where: string) {
       // Focus is visible when focusing changes the outline or the shadow; a resting shadow alone is not focus.
       // An outline whose style is none draws nothing, whatever its width and color.
       const look = (s: CSSStyleDeclaration) => `${s.outlineStyle === "none" ? "none" : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`} ${s.boxShadow}`
-      // The text field of a file has its ring around the line numbers too.
-      const ring = e.closest(".cm-editor") ?? e
+      // The text field of a file has its ring around the line numbers too, and a page around its margin.
+      const ring = e.closest(".cm-editor") ?? (e.matches(".ProseMirror") ? e.closest(".page-text")! : e)
       const focused = look(getComputedStyle(ring))
       let resting: string
       if (e instanceof HTMLInputElement && /^(date|time|datetime-local|month|week)$/.test(e.type)) {

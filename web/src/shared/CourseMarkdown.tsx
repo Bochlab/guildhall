@@ -75,6 +75,16 @@ const CodeBlock: Components["pre"] = ({ node, children }) => {
   )
 }
 
+/** Where the browser gets an image of the page at path: from files, the folder of its Course. "" is an image that is not shown. */
+export function imageUrl(files: string, path: string, url: string) {
+  try {
+    const u = new URL(url, `http://course/${path}`)
+    return u.host === "course" ? files + u.pathname : ""
+  } catch {
+    return "" // the browser cannot parse it
+  }
+}
+
 /**
  * One Markdown file of a Course version, rendered with raw HTML shown as text. An image is
  * served from the copy stored at Submit (or, in a staff Preview, files: the Preview's snapshot), by its path in the
@@ -85,15 +95,7 @@ export function CourseMarkdown({ courseId, files, path, text }: { courseId: numb
     <div className="md">
       <Markdown
         remarkPlugins={[remarkGfm, callouts]}
-        urlTransform={(url, key) => {
-          if (key !== "src") return defaultUrlTransform(url)
-          try {
-            const u = new URL(url, `http://course/${path}`)
-            return u.host === "course" ? `${files ?? `/api/courses/${courseId}/files`}${u.pathname}` : ""
-          } catch {
-            return "" // a URL the browser cannot parse shows no image
-          }
-        }}
+        urlTransform={(url, key) => key === "src" ? imageUrl(files ?? `/api/courses/${courseId}/files`, path, url) : defaultUrlTransform(url)}
         // A page's headings sit under the drawer's own, so they start at h4.
         components={{
           h1: "h4", h2: "h5", h3: "h6", h4: "h6", h5: "h6",

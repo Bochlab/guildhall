@@ -1,5 +1,5 @@
-import { ImagePlus, Upload } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { Upload } from "lucide-react"
+import { type RefObject, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Button, Input, Label, Note } from "@/components/ui"
 import { plural } from "@/lib/course"
@@ -37,19 +37,22 @@ async function uploadTo(w: Work, folder: string, files: File[], note: string, ke
 }
 
 /** A button that asks for files. */
-function PickFiles({ label, icon, accept, multiple, busy, onPick }: { label: string; /** shown alone, with the label as its name */ icon?: ReactNode; accept?: string; multiple?: boolean; busy?: boolean; onPick: (files: File[]) => void }) {
+function PickFiles({ label, accept, multiple, busy, onPick }: { label: string; accept?: string; multiple?: boolean; busy?: boolean; onPick: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      {icon ? <Button type="button" variant="plain" size="icon-sm" title={label} onClick={() => input.current?.click()}>{icon}<span className="sr-only">{label}</span></Button>
-        : <Button type="button" variant="normal" size="sm" disabled={busy} onClick={() => input.current?.click()}><Upload aria-hidden /> {busy ? "Uploading..." : label}</Button>}
-      <input ref={input} type="file" hidden aria-label={label} accept={accept} multiple={multiple} onChange={(e) => {
-        const files = [...(e.currentTarget.files ?? [])]
-        e.currentTarget.value = ""
-        if (files.length) onPick(files)
-      }} />
+      <Button type="button" variant="normal" size="sm" disabled={busy} onClick={() => input.current?.click()}><Upload aria-hidden /> {busy ? "Uploading..." : label}</Button>
+      <FileInput {...{ input, label, accept, multiple, onPick }} />
     </>
   )
+}
+
+function FileInput({ input, onPick, label, ...rest }: { input: RefObject<HTMLInputElement | null>; label: string; accept?: string; multiple?: boolean; onPick: (files: File[]) => void }) {
+  return <input ref={input} type="file" hidden aria-label={label} {...rest} onChange={(e) => {
+    const files = [...(e.currentTarget.files ?? [])]
+    e.currentTarget.value = ""
+    if (files.length) onPick(files)
+  }} />
 }
 
 const IMAGES = "image/png,image/jpeg,image/gif,image/webp"
@@ -79,32 +82,34 @@ export function UploadFiles({ w, root, onDone }: { w: Work; root: string; onDone
   )
 }
 
-/** Pictures for a page: picked together, described one by one, and saved at once. onDone gets the Markdown that shows them. */
-export function AddImages({ w, folder, from, onDone }: { w: Work; folder: string; /** the way from the page's folder to folder */ from: string; onDone: (markdown: string) => void }) {
+/** Pictures for a page: picked together, described one by one, and saved at once. onDone gets where the page finds each, and what it shows. */
+export function useImages({ w, folder, from, onDone }: { w: Work; folder: string; /** the way from the page's folder to folder */ from: string; onDone: (all: { src: string; alt: string }[]) => void }) {
   const [files, setFiles] = useState<File[]>([])
   const [problem, setProblem] = useState("")
-  const pick = (all: File[]) => {
+  const input = useRef<HTMLInputElement>(null)
+  const take = (all: File[]) => {
     const bad = all.map((f) => (IMAGES.split(",").includes(f.type) ? refuse(f) : f.name + " is not a PNG, JPEG, GIF or WebP picture.")).filter(Boolean)
     setProblem(bad.join(" "))
     if (!bad.length) { w.add.reset(); setFiles(all) }
   }
-  return (
+  const view = (
     <>
-      <PickFiles label="Add pictures" icon={<ImagePlus aria-hidden />} accept={IMAGES} multiple onPick={pick} />
-      {problem && <Note tone="bad" role="alert" className="w-full">{problem}</Note>}
+      <FileInput input={input} label="Add pictures" accept={IMAGES} multiple onPick={take} />
+      {problem && <Note tone="bad" role="alert" className="my-2">{problem}</Note>}
       {files.length > 0 && (
         <FormWindow title={files.length > 1 ? "Add " + files.length + " pictures" : "Add a picture"} line="They are saved with the project at once, as one revision, and placed where the cursor was." action={w.add.isPending ? "Saving..." : "Add to the page"}
           busy={w.add.isPending} error={w.add.error} onCancel={() => setFiles([])} onSubmit={async (v) => {
             const paths = await uploadTo(w, folder, files, "Added " + plural(files.length, "picture")).catch(() => undefined)
             if (!paths) return // the window says why, and keeps what was typed
             flushSync(() => setFiles([])) // nothing behind an open window takes the focus
-            onDone(paths.map((p, i) => "![" + v["alt-" + i].trim().replace(/[[\]\\]/g, "") + "](" + from + p.slice(folder.length) + ")").join("\n\n"))
+            onDone(paths.map((p, i) => ({ src: from + p.slice(folder.length), alt: v["alt-" + i].trim() })))
           }}>
           <ul className="mt-3 grid gap-3">{files.map((f, i) => <OneImage key={i} f={f} i={i} />)}</ul>
         </FormWindow>
       )}
     </>
   )
+  return { ask: () => input.current?.click(), take, view }
 }
 
 function OneImage({ f, i }: { f: File; i: number }) {

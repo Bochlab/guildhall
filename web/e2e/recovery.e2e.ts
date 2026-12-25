@@ -385,7 +385,7 @@ test("a failed refresh keeps Range details and the confirmation open without all
   await p.route("**/api/ranges", (r) => r.fulfill(fail ? unavailable : { json: [range] }))
   await p.route("**/api/ranges/page?*", (r) => r.fulfill(fail ? unavailable : { json: { ranges: { items: [range], total: 1, found: 1, counts: {} } } }))
   await p.route("**/api/outside-ranges", (r) => r.fulfill(fail ? unavailable : { json: [outside] }))
-  await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], interVlanDefault: "deny" } } }))
+  await p.route("**/api/ranges/71/topology", (r) => r.fulfill({ json: { vms: [], network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" } } }))
   await p.route("**/api/ranges/71/log", (r) => r.fulfill({ contentType: "text/event-stream", body: 'data: {"text":"Ready"}\n\nevent: end\ndata: {}\n\n' }))
   for (const [path, action] of [["/ranges", "Reset"], ["/admin/ludus/ranges", "Destroy"]]) {
     await p.goto(path)
@@ -429,7 +429,7 @@ test("a failed refresh keeps Range details and the confirmation open without all
 test("a failed refresh keeps the selected Workstation and locks Launch until Retry", async () => {
   const p = await boss.context().newPage()
   const b = { id: 71, slug: "sample", name: "Sample", tags: [], version: "1", vms: [], cpus: 2, ramGB: 4,
-    network: { rules: [], interVlanDefault: "deny" }, workstation: { default: "one", allowed: ["one", "two"] } }
+    network: { rules: [], blocked: [], interVlanDefault: "REJECT", externalDefault: "ACCEPT", wireguardDefault: "REJECT" }, workstation: { default: "one", allowed: ["one", "two"] } }
   let fail = false
   await p.route("**/api/designs", (r) => r.fulfill(fail ? { status: 500, json: { error: "unavailable" } } : { json: [b] }))
   await p.goto("/ranges?launch=sample")

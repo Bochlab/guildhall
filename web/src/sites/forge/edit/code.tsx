@@ -12,7 +12,7 @@ export type CodeProps = {
   /** goes there, and picks the line */ line?: number
   /** the lines of what is open beside it. They come into sight whenever spot is another one. */ show?: { spot: string; lines?: [number, number] }
   /** lines with a comment */ marks?: number[]
-  range?: RangeText; className?: string
+  range?: RangeText; /** long lines go on below */ wrap?: boolean; className?: string
 }
 
 /** A text file as it is, with line numbers. Tab leaves it, as it leaves any other field. */
