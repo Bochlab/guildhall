@@ -94,6 +94,8 @@ func TestErasingLeavesNoName(t *testing.T) {
 	spare := a.count("SELECT max(id) FROM courses")
 	a.sql(`INSERT INTO releases (project_id, revision, course_id, number, digest, state, person, email, code_by, approver, approver_email) VALUES ($1, 1, $4, 1, 'd', 'replaced', $2, $3, $3, $2, $3)`, pr, id, email, spare)
 	a.sql(`INSERT INTO test_runs (release_id, unit, range_id, person, email) SELECT max(id), 'u', 0, $1, $2 FROM releases`, id, email)
+	a.sql(`INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note, closed_at, closed_by, reason) VALUES ($1, $2, 'capture', 'x', 'X', 'wrong', 'n', now(), $3, 'fixed')`, annID, capture, email)
+	a.sql(`INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, 'capture', 'x', 'X', 'wrong', 'I am sam@example.com')`, id, capture)
 	a.sql(`INSERT INTO audit_events (action, principal, target, outcome, correlation) VALUES ('forge.save', $1, 'project:1', 'ok', 'c')`, email+" (API key)")
 	a.sql(`INSERT INTO sources (url, ref, private, commit_author, linked_by, created_by) VALUES ('https://git.example/y.git', 'main', false, 'Bo <bosam@example.com>', $1, 'ann@example.com')`, annID)
 	if st, _, b := a.startExport(admin, "statements", map[string]any{"person": id, "version": version}); st != 201 {
@@ -131,6 +133,10 @@ func TestErasingLeavesNoName(t *testing.T) {
 	}
 	if n := a.count("SELECT count(*) FROM record_exports"); n != 0 {
 		t.Errorf("%d exports are kept", n)
+	}
+
+	if got := a.dbRows("SELECT person_id, closed_by FROM unit_reports"); len(got) != 1 || !strings.Contains(got[0], "erased person") {
+		t.Errorf("the reports left: %v", got)
 	}
 
 	// Who is left reads right.

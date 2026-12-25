@@ -151,3 +151,6 @@ export const STANDING: Record<string, [string, "ok" | "warn" | "dim"]> = {
 export function submitsLeft(u: Pick<LearnUnit, "submits" | "submitsUsed">) {
   return Math.max(0, (u.submits ?? 1) - (u.submitsUsed ?? 0))
 }
+
+/** What a learner may report a unit as. */
+export const REPORT: Record<string, string> = { unclear: "It is unclear", wrong: "It is wrong", outdated: "It is out of date" }

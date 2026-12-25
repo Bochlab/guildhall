@@ -7,6 +7,7 @@ import { Button, Loading, Note, PageHeader } from "@/components/ui"
 import { courseHref, LEARN_LINE, outlineUnits, practiceLine, unitHref } from "@/lib/course"
 import type { Around } from "@/shared/Activity"
 import { Player } from "@/shared/Player"
+import { ReportProblem, takesReports } from "@/shared/Report"
 import { NoCourse, RangeUnit, resultWord, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
 import { useTrail } from "@/shared/trail"
 
@@ -54,6 +55,7 @@ export function Activity() {
   return <Player key={`${c.id}/${unit}/${review}`} review={review} target={{
     key: slug, around, after, course: c.title, edition: `version ${c.version}`,
     practice: u.satisfied === undefined ? practiceLine(c.style, c.units) : undefined,
+    report: takesReports(c) && <ReportProblem slug={slug} version={c.id} unit={unit} title={u.title} />,
     refresh: () => qc.invalidateQueries({ queryKey: ["learn", slug] }),
     // The version and unit this page shows: a launch of anything else is refused, and launches nothing.
     launch: async (r) => `/api/learn/launches/${(await api<Launch>(`/api/learn/courses/${encodeURIComponent(slug)}/aus/${u.au}/launch`, { mode: r ? "Review" : "Normal", version: c.id, unit })).id}`,

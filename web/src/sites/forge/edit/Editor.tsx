@@ -120,12 +120,15 @@ function NoForm({ y, go }: { y: Yaml; go: Go }) {
 const listOf = (v: unknown) => (Array.isArray(v) ? v as unknown[] : [])
 const field = (v: unknown, k: string) => (v && typeof v === "object" && k in v ? String((v as Record<string, unknown>)[k] ?? "") : "")
 
-function Course({ w, place, revisions, remove }: Side) {
+function Course({ w, place: asked, revisions, remove }: Side) {
   const { go } = useContext(Editing)
   const y = useYaml(rootOf(w.d) + "course.yml")
   const [adding, setAdding] = useState(false)
   const units = listOf(y.get(["units"]))
   const clean = !w.drafts[y.file]
+  // A link may name a unit by its key, as what learners reported does: its place in the list is another day by day.
+  const named = asked.at?.startsWith("unit:") ? units.findIndex((u) => "unit:" + field(u, "key") === asked.at) : -1
+  const place = asked.at?.startsWith("unit:") ? { ...asked, at: named < 0 ? null : "units/" + named } : asked
   const here = view(place, units.length ? "units/0" : "settings", !!y.data)
   const i = Number(here.split("/")[1])
   const ids = useIds(units.map((u) => field(u, "key")))

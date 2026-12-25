@@ -789,6 +789,14 @@ type HintRequest struct {
 	Shown   int    `json:"shown"`
 }
 
+// UnitReport says what is wrong with a unit (POST /api/learn/courses/{slug}/units/{key}/report). Version is the Course
+// version the page shows.
+type UnitReport struct {
+	Version int64  `json:"version"`
+	Kind    string `json:"kind"` // unclear, wrong or outdated
+	Note    string `json:"note"` // up to 500 characters, or empty
+}
+
 // HintUse is how many of a Check's hints a person opened.
 type HintUse struct {
 	Check  string `json:"check"`
@@ -2056,6 +2064,32 @@ type WrongAnswer struct {
 	Times    int    `json:"times"`
 }
 
+// LearnerReport is what a learner reported on a unit of a Course, without who. Note is their text: untrusted, and shown
+// as text only.
+type LearnerReport struct {
+	ID       int64      `json:"id"`
+	Unit     string     `json:"unit"`
+	Title    string     `json:"title"`   // the unit's, in Version
+	Version  int32      `json:"version"` // the Course's
+	Kind     string     `json:"kind"`
+	Note     string     `json:"note"`
+	At       time.Time  `json:"at"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	ClosedBy string     `json:"closedBy,omitempty"`
+	Reason   string     `json:"reason,omitempty"`
+}
+
+// LearnerReports are a Course's: every open one, oldest first, and the 50 closed last.
+type LearnerReports struct {
+	Open   []LearnerReport `json:"open"`
+	Closed []LearnerReport `json:"closed"`
+}
+
+// ReportClose closes one with a reason, up to 500 characters.
+type ReportClose struct {
+	Reason string `json:"reason"`
+}
+
 // AuditEvent is one event of the local administrative audit.
 type AuditEvent struct {
 	ID int64     `json:"id"`
@@ -2417,6 +2451,8 @@ type Project struct {
 	Live int32 `json:"live"`
 	// Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
 	Waits bool `json:"waits"`
+	// Reports counts what learners reported on the Course that is still open.
+	Reports int32 `json:"reports"`
 }
 
 // ProjectDetail is a project's page.

@@ -645,6 +645,9 @@ UPDATE releases SET email = CASE WHEN email = @email THEN @gone ELSE email END, 
     approver_email = CASE WHEN approver_email = @email THEN @gone ELSE approver_email END
 WHERE email = @email OR code_by = @email OR approver_email = @email;
 
+-- name: EraseFromReports :exec
+UPDATE unit_reports SET closed_by = @gone WHERE closed_by = @email;
+
 -- name: EraseFromTestRuns :exec
 UPDATE test_runs SET email = @gone WHERE email = @email;
 
@@ -965,6 +968,26 @@ SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course
 INSERT INTO hints_opened (person_id, course_id, unit, check_key, opened) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (person_id, course_id, unit, check_key) DO UPDATE SET opened = excluded.opened, opened_at = now()
 WHERE hints_opened.opened < excluded.opened;
+
+-- name: OpenReports :one
+-- How many reports on a Course are open: a person's on one unit, all of theirs, and everyone's.
+SELECT count(CASE WHEN person_id = @person_id AND unit = @unit THEN 1 END) AS here, count(CASE WHEN person_id = @person_id THEN 1 END) AS theirs, count(*) AS every
+FROM unit_reports WHERE course = @course AND closed_at IS NULL;
+
+-- name: SameReport :one
+SELECT EXISTS (SELECT 1 FROM unit_reports WHERE person_id = $1 AND course_id = $2 AND unit = $3 AND kind = $4 AND note = $5 AND closed_at IS NULL);
+
+-- name: AddReport :exec
+INSERT INTO unit_reports (person_id, course_id, course, unit, title, kind, note) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: ListReports :many
+-- The open reports on a Course, oldest first, or the 50 closed last. Who sent one is not among it.
+SELECT u.id, u.unit, u.title, u.kind, u.note, u.created_at, u.closed_at, u.closed_by, u.reason, c.version
+FROM unit_reports u JOIN courses c ON c.id = u.course_id WHERE u.course = @course AND (u.closed_at IS NOT NULL) = CAST(@closed AS boolean)
+ORDER BY u.closed_at DESC, u.id LIMIT CASE WHEN CAST(@closed AS boolean) THEN 50 ELSE 1000 END;
+
+-- name: CloseReport :execrows
+UPDATE unit_reports SET closed_at = now(), closed_by = $3, reason = $4 WHERE id = $1 AND course = $2 AND closed_at IS NULL;
 
 -- name: ListUnitPasses :many
 SELECT unit_passes.course, unit_passes.unit, unit_passes.passed_at, attempts.xp
@@ -1848,6 +1871,7 @@ SELECT p.*, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
+    CAST((SELECT count(*) FROM unit_reports u WHERE p.kind = 'course' AND u.course = p.slug AND u.closed_at IS NULL) AS integer) AS reports,
     CAST(coalesce((SELECT c.title FROM courses c WHERE c.id = l.course_id), (SELECT b.name FROM blueprints b WHERE b.id = l.blueprint_id), nullif(r.title, ''), p.slug) AS text) AS title
 FROM projects p
 LEFT JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)

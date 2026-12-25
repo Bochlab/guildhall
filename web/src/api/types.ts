@@ -1089,6 +1089,15 @@ export interface HintRequest {
   shown: number /* int */;
 }
 /**
+ * UnitReport says what is wrong with a unit (POST /api/learn/courses/{slug}/units/{key}/report). Version is the Course
+ * version the page shows.
+ */
+export interface UnitReport {
+  version: number /* int64 */;
+  kind: string; // unclear, wrong or outdated
+  note: string; // up to 500 characters, or empty
+}
+/**
  * HintUse is how many of a Check's hints a person opened.
  */
 export interface HintUse {
@@ -2905,6 +2914,35 @@ export interface WrongAnswer {
   times: number /* int */;
 }
 /**
+ * LearnerReport is what a learner reported on a unit of a Course, without who. Note is their text: untrusted, and shown
+ * as text only.
+ */
+export interface LearnerReport {
+  id: number /* int64 */;
+  unit: string;
+  title: string; // the unit's, in Version
+  version: number /* int32 */; // the Course's
+  kind: string;
+  note: string;
+  at: string /* RFC 3339 */;
+  closedAt?: string /* RFC 3339 */;
+  closedBy?: string;
+  reason?: string;
+}
+/**
+ * LearnerReports are a Course's: every open one, oldest first, and the 50 closed last.
+ */
+export interface LearnerReports {
+  open: LearnerReport[];
+  closed: LearnerReport[];
+}
+/**
+ * ReportClose closes one with a reason, up to 500 characters.
+ */
+export interface ReportClose {
+  reason: string;
+}
+/**
  * AuditEvent is one event of the local administrative audit.
  */
 export interface AuditEvent {
@@ -3347,6 +3385,10 @@ export interface Project {
    * Waits says that its newest release waits for whoever asks: to review, or their own, sent back or not live yet.
    */
   waits: boolean;
+  /**
+   * Reports counts what learners reported on the Course that is still open.
+   */
+  reports: number /* int32 */;
 }
 /**
  * ProjectDetail is a project's page.

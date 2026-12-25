@@ -58,6 +58,8 @@ export type PlayTarget = {
   after?: { title: string; to: string; result?: boolean }
   /** set when the unit counts toward nothing in its Course: why, in words */
   practice?: string
+  /** the way to report a problem with the unit; none in a Preview */
+  report?: ReactNode
   /** read the Course again after an action, so its next step and standing follow */
   refresh?: () => void
 }
@@ -404,6 +406,7 @@ function Activity({ v, base, target, onView, onAgain, onState, onClose }: {
           </div>
         </aside>
         <ActivityOutline around={target.around} lock={waiting} />
+        {target.report}
         </div>
       </div>
       {leaving !== null && (

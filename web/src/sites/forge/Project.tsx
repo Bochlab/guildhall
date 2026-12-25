@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
-import { Check, ChevronRight, Eraser, FlaskConical, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2 } from "lucide-react"
+import { Check, ChevronRight, Eraser, Flag, FlaskConical, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2 } from "lucide-react"
 import { Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
@@ -24,6 +24,7 @@ import { SwitchTo } from "@/shared/ViewAs"
 import { ROLE } from "@/lib/sites"
 import { useMe } from "@/shared/me"
 
+const Reports = lazy(() => import("./Reports"))
 const Changes = lazy(() => import("@/shared/Changes"))
 // The YAML reader and the forms load with the Draft step alone.
 const Editor = lazy(() => import("./edit/Editor"))
@@ -65,6 +66,7 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   const [params, setParams] = useSearchParams()
   const w = useWork(d, me, async () => (await detail.refetch()).data)
   const preview = usePreviewStart()
+  const [reading, setReading] = useState(false)
   const p = d.project
   const here = stepOf(p)
   const asked = STEPS.findIndex((s) => slug(s) === params.get("step"))
@@ -77,6 +79,7 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   return (
     <>
       <PageHeader title={p.title} line={<>{KIND[p.kind]}, revision {p.revision}, saved by <span className="[overflow-wrap:anywhere]">{p.savedBy}</span>{p.savedByKey && " with an API key"} <span className="whitespace-nowrap">at {minute(p.savedAt)}</span></>}>
+        {p.reports > 0 && <Button variant="normal" onClick={() => setReading(true)}><Flag aria-hidden /> {plural(p.reports, "report")}</Button>}
         {p.kind === "course" && <Button variant="normal" disabled={preview.isPending || w.save.isPending || (!w.dirty && d.problems.length > 0)} onClick={() => (w.dirty ? w.save.mutate("", { onSuccess: (r) => { if (r) preview.mutate(p.id) } }) : preview.mutate(p.id))}><FlaskConical aria-hidden /> {preview.isPending ? "Opening..." : w.dirty ? "Save and preview" : "Preview"}</Button>}
         {/* The step to take now. With unsaved work that is Save, below, or saving and checking at once. */}
         {view === 0 && (w.dirty ? <SaveAndCheck w={w} go={go} /> : <Button onClick={() => go(1)}><Check aria-hidden /> Check it</Button>)}
@@ -110,6 +113,7 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
       {view === 4 && <Published d={d} go={go} />}
       <SaveBar w={w} always={view === 0} />
       <ClashWindow w={w} />
+      {reading && <Suspense><Reports at={at} onUnit={(key) => { setReading(false); edit({ at: "unit:" + key }) }} onClose={() => setReading(false)} /></Suspense>}
     </>
   )
 }

@@ -772,3 +772,18 @@ type UnitPass struct {
 	AttemptID int64
 	PassedAt  Time
 }
+
+type UnitReport struct {
+	ID        int64
+	PersonID  int64
+	CourseID  int64
+	Course    string
+	Unit      string
+	Title     string
+	Kind      string
+	Note      string
+	CreatedAt Time
+	ClosedAt  Time
+	ClosedBy  string
+	Reason    string
+}

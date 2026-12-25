@@ -326,6 +326,24 @@ func (s *Server) openHint(w http.ResponseWriter, r *http.Request, p identity.Per
 	}
 }
 
+// reportUnit takes a person's report on a unit of a Course they may take.
+func (s *Server) reportUnit(w http.ResponseWriter, r *http.Request, p identity.Person, req api.UnitReport) {
+	c, err := s.cat.LearnCourse(r.Context(), s.viewer(p), r.PathValue("slug"))
+	if err == nil {
+		err = s.cat.Report(r.Context(), p.ID, c, r.PathValue("key"), req)
+	}
+	switch {
+	case errors.Is(err, catalog.ErrNoUnit):
+		fail(w, http.StatusNotFound, "no such unit in this Course")
+	case errors.Is(err, catalog.ErrReport):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, catalog.ErrReportsFull), errors.Is(err, catalog.ErrExamReport):
+		fail(w, http.StatusConflict, err.Error())
+	case s.catalogErr(w, err):
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // received is an Attempt at an Exam as the Trainee sees it until sign-off: that it was received, not how it did.
 func received(at api.Attempt) api.Attempt {
 	return api.Attempt{ID: at.ID, CreatedAt: at.CreatedAt, CourseID: at.CourseID, Results: []api.CheckResult{}, Note: at.Note, GivenBack: at.GivenBack}

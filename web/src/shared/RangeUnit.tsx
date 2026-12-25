@@ -17,6 +17,7 @@ import { BlueprintArt } from "./Art"
 import { Detail } from "./Range"
 import { Passed } from "./Outline"
 import { LudusAway } from "./Ranges"
+import { ReportProblem, takesReports } from "./Report"
 import { ConfirmWindow } from "@/components/Window"
 import { LaunchPreview } from "./Launch"
 import { useLive } from "./live"
@@ -130,6 +131,7 @@ export function RangeUnit({ course, u, around, upNext, launched }: {
             <UnitLaunch slug={slug} version={c.id} u={u} usage={usage} stale={course.isError} gone={gone} />
           ))}
           {around && <ActivityOutline around={around} />}
+          {!looking && u.key && takesReports(c) && <ReportProblem key={`${c.id}/${u.key}`} slug={slug} version={c.id} unit={u.key} title={u.title} />}
         </div>
         {!looking && <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           {/* Keyed by version, sitting and unit: moving to another unit or version starts its own form and launch. */}

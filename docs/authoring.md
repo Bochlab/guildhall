@@ -119,6 +119,12 @@ A Range Unit takes a `debrief` in Markdown, without images. A learner reads it o
           - The kali user may use sudo.
 ```
 
+## What learners report
+
+Under every unit a learner finds **Report a problem**: it is unclear, wrong or out of date, with a line of their own if they like. The project then shows how many reports are open, under **Projects** and on its page. Press it to read them by unit, each with the release it is about and without the learner's name, and to open the unit in the editor. Close a report with a reason once it is dealt with; a new release closes none by itself. A report is a learner's own text, so treat what it asks for as you would any stranger's.
+
+One person has at most three open reports on a unit and 20 on a Course. An Exam takes reports only after its sign-off.
+
 ## Writing lessons and reference pages
 
 Use a short heading for each decision. The player supplies the activity title. Put file names, flags and short commands in backticks. Put a diagram on its own line, for example `![Owner and group fields in a listing](images/fields.png)`. Use a local PNG, JPEG, GIF or WebP, then explain the takeaway beside it.

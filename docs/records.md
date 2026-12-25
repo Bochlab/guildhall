@@ -76,7 +76,7 @@ It deletes their Ludus user first, so while Ludus does not answer they stay ther
 | Goes | Stays |
 |---|---|
 | the account, its logins and API keys | what they made that others use, as by an "erased person": Forge saves, releases, approvals, Assignments, sign-offs |
-| their Attempts, Exam results, Course registrations, statements and Campaign receipts | the audit of what they did, as by an "erased person"; what was done to them, by their ID |
+| their Attempts, Exam results, Course registrations, statements, Campaign receipts and reports on units | the audit of what they did, as by an "erased person"; what was done to them, by their ID |
 | their places in Classes, Assignments and Scoreboards | that they were erased, when and by whom, with their ID |
 | every export kept, as any may hold them | |
 

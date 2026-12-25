@@ -1,4 +1,4 @@
-import { ArrowRight, GitBranch } from "lucide-react"
+import { ArrowRight, Flag, GitBranch } from "lucide-react"
 import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
 import type { Imported, Project } from "@/api/types"
@@ -27,6 +27,7 @@ export function ProjectRows({ label, of, step, repo }: { label: string; of: Proj
             </span>
             <span className="acts">
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
+            {p.reports > 0 && <Badge tone="warn"><Flag aria-hidden /> {plural(p.reports, "report")}</Badge>}
             {p.sourceId > 0 && <Badge tone="dim"><GitBranch aria-hidden /> Linked</Badge>}
             <Badge tone={p.state === "returned" || stepOf(p) > 0 ? STATE[p.state][1] : "dim"}>{p.state === "returned" ? STATE.returned[0] : stateOf(p)}</Badge>
             <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />

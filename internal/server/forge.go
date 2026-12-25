@@ -169,6 +169,24 @@ func (s *Server) wrongAnswers(r *http.Request, _ identity.Person) (any, error) {
 	return s.cat.WrongAnswers(r.Context(), pathID(r))
 }
 
+// learnerReports is what learners reported on a Course, without who, for its Author.
+func (s *Server) learnerReports(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.Reports(r.Context(), pathID(r))
+}
+
+func (s *Server) closeReport(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReportClose) {
+	report, _ := strconv.ParseInt(r.PathValue("report"), 10, 64)
+	err := s.cat.CloseReport(r.Context(), p.Email, pathID(r), report, req.Reason)
+	switch {
+	case errors.Is(err, catalog.ErrReportReason):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, catalog.ErrNoReport):
+		fail(w, http.StatusConflict, err.Error())
+	case s.forgeErr(w, r, p, err):
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // forgeInstructions is what an AI agent reads before it writes content for this Guildhall.
 func (s *Server) forgeInstructions(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	text, err := s.cat.Instructions(r.Context(), s.ranges.Reserved())

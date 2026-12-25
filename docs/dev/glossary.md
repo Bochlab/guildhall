@@ -86,6 +86,10 @@ _Avoid_: Clue, tip, help
 What an Author wrote for after the pass of a Range Unit, shown beside the result while the Range is still there. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
 _Avoid_: Solution, walkthrough, summary
 
+**Report**:
+What a learner says is unclear, wrong or out of date in a unit, in up to 500 characters if they like. The Course's Authors read it beside the project, with the release it is about and without who sent it, until one of them closes it with a reason. An Exam takes one only once it is signed off.
+_Avoid_: Feedback, ticket, flag, comment
+
 **Events Check**:
 A Check that reads a log on a Range VM at Submit (auditd or the journal on Linux; Sysmon, the Security log, or PowerShell on Windows) and matches a pattern against each event since the Range was deployed or last Reset. When the logging on that VM was interrupted (stopped, reconfigured, uninstalled, or cleared) in that time, one that must not match fails, and staff see what was interrupted.
 _Avoid_: Telemetry Check, sensor, detection
