@@ -14,7 +14,7 @@ test("an Author's pages", () => everyPage("author", {
   "/forge/projects/:project?tab=edit&at=files": 7,
   "/forge/projects/:project?tab=edit&at=revisions": 8,
   "/forge/projects/:design?tab=edit": 9,
-  "/forge/projects/:design?tab=edit&at=network": 7,
+  "/forge/projects/:design?tab=edit&at=network": 8, // with the templates, whose systems the map shows
   "/forge/projects/:design?tab=edit&at=settings": 8,
   "/forge/preview/:preview": 6,
   "/forge/ranges": 6,

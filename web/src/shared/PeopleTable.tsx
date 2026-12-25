@@ -27,20 +27,23 @@ export function PeopleTable({ people, me, className, role, status, to }: {
 }) {
   return (
     <Table label="People" head={["Person", "Role", "Class", "Level", "Status"]}>
-      {people.map((p) => (
+      {people.map((p) => {
+        const state = status ? status(p) : stateOf(p)
+        return (
         <tr key={p.id}>
           <td><Who email={p.email} avatar={p.avatar} name={p.actor} to={to?.(p)}>{p.email === me && <span className="ml-1.5 font-normal text-muted">(you)</span>}</Who></td>
           <Cell label="Role">{role?.(p) ?? (p.lms ? "From another LMS" : roleOf(p))}</Cell>
           {className(p) ? <Cell label="Class">{className(p)}</Cell> : <NoCell />}
           <Cell label="Level" className="whitespace-nowrap">{levelOf(p.xp)} <span className="text-muted">· {p.xp} XP</span></Cell>
-          <Cell label="Status">{status?.(p) ?? <StateOf p={p} />}</Cell>
+          {state ? <Cell label="Status">{state}</Cell> : <NoCell />}
         </tr>
-      ))}
+        )
+      })}
     </Table>
   )
 }
 
-/** Whether the person can sign in. */
-export const StateOf = ({ p }: { p: Person }) => (
-  <Badge tone={p.disabled ? "bad" : p.invited ? "warn" : "ok"}>{p.erasing ? "Erasing" : p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : "Active"}</Badge>
-)
+/** What stands between the person and signing in. Nothing does for most, and then it says nothing. */
+export const stateOf = (p: Person) => (p.disabled || p.invited || p.erasing || p.deleting ? (
+  <Badge tone={p.disabled ? "bad" : "warn"}>{p.erasing ? "Erasing" : p.deleting ? "Deleting" : p.disabled ? "Disabled" : "Invited"}</Badge>
+) : null)

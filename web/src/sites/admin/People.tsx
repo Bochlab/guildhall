@@ -13,7 +13,7 @@ import { ClassOf } from "@/shared/ClassOf"
 import { Listing, paged } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
-import { PeopleTable, StateOf } from "@/shared/PeopleTable"
+import { PeopleTable, stateOf } from "@/shared/PeopleTable"
 import { useMe } from "@/shared/me"
 
 const ROLES = ["Learner", "Author", "Instructor", "Instructor and Author", "Admin"]
@@ -57,7 +57,7 @@ export function People() {
   const one = missing || id === null ? undefined : person.data ?? l.data?.items.find((p) => String(p.id) === id)
   return (
     <>
-      <PageHeader title="People" line="Everyone on this install. New people join by invite link and start as learners.">
+      <PageHeader title="People">
         {!inviting && <Button onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
       </PageHeader>
       {inviting && <InviteForm onClose={() => setInviting(false)} />}
@@ -67,7 +67,7 @@ export function People() {
       <Listing what="people" {...paged(l)} empty={null}>
         <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => className.get(p.classId) ?? (p.classId && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
         role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
-        status={(p) => <span className="flex flex-wrap items-center gap-1.5"><StateOf p={p} />{p.windowsGrader && p.windowsGrader.state !== "stock" && <Badge tone="warn">Windows grading held</Badge>}</span>} />
+        status={(p) => p.windowsGrader && p.windowsGrader.state !== "stock" ? <span className="flex flex-wrap items-center gap-1.5">{stateOf(p)}<Badge tone="warn">Windows grading held</Badge></span> : stateOf(p)} />
       </Listing>
       {l.data?.total === 1 && <p className="mt-3 text-small text-muted">Just you so far. Make an invite link and hand it to someone: they choose a password and start as a learner.</p>}
       <Button variant="danger" size="sm" className="mt-8" onClick={() => { revoke.reset(); setRevoking(true) }}><LogOut aria-hidden /> Sign everyone out</Button>
@@ -141,7 +141,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
         {!p.lms && classes && <Line label="Class"><fieldset disabled={classLocked}><ClassOf p={p} classes={classes} /></fieldset></Line>}
         <Line label="Sign-in">
           <span className="flex flex-wrap items-center gap-1.5">
-            <StateOf p={p} />
+            {stateOf(p) ?? "Active"}
             {p.invitedBy && <span className="text-small text-muted [overflow-wrap:anywhere]">Invited by {p.invitedBy}</span>}
             {sso && p.ssoLinkOpen
               ? <Badge tone="warn">SSO link open</Badge>

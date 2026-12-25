@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // flagCourse is a Course whose one Range Unit has fixed and seeded flag Checks in both expectations, and a state Check.

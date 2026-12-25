@@ -166,8 +166,7 @@ function UnitLaunch({ slug, version, u, usage, stale, gone }: { slug: string; ve
         {/* A Course read that failed again launches nothing from what was last read, until a read succeeds. */}
         <LaunchPreview key={version} b={b} usage={usage} stale={stale} busy={launch.isPending || launch.isSuccess /* until the refetch brings the Range */} error={launch.error}
           blocked={gone ? "This Course is no longer open to you." : stale ? "This Range Unit is as it was last read: Launch waits until the Course is read again (Retry above)." : u.blocked}
-          launch={(_, done) => launch.mutate(undefined, { onSettled: done })}
-          foot="Read the instructions first if you like: the Range is yours alone, and Reset puts it back as it was." />
+          launch={(_, done) => launch.mutate(undefined, { onSettled: done })} />
       </>}
     </section>
   )

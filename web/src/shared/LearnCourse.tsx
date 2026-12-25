@@ -1,15 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowDown, ArrowRight, CalendarDays, Check, Clock, ExternalLink, FileText, ListChecks, Network, Send, Server } from "lucide-react"
+import { ArrowDown, ArrowRight, CalendarDays, Check, ExternalLink } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Scoreboard, Status } from "@/api/types"
+import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Scoreboard } from "@/api/types"
 import { Avatar, Badge, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { cookiesApart } from "@/lib/cookies"
-import { auRow, duration, examState, KIND_WORD, LEARN_LINE, outlineUnits, passAt, plural, rangeUnits, requirements, segments, styleBadge, submitsLeft, summaryOf, unitHref } from "@/lib/course"
+import { auRow, duration, examState, KIND_WORD, outlineUnits, plural, rangeUnits, segments, styleBadge, submitsLeft, summaryOf, topRank, unitHref } from "@/lib/course"
 import { day, days, minute, until } from "@/lib/format"
-import { mayEnter } from "@/lib/sites"
-import { freeGB } from "@/lib/theme"
 import { CourseMarkdown } from "@/shared/CourseMarkdown"
 import { CourseArt } from "@/shared/Art"
 import { Cell } from "@/shared/Listing"
@@ -17,22 +15,18 @@ import { OutlineRow, Passed, UnitState } from "@/shared/Outline"
 import { StateBadge } from "@/shared/RangeState"
 import { NoCourse, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
 import { useTrail } from "@/shared/trail"
-import { useMe } from "./me"
 
 /** One Course as a full preview: what it teaches, every unit with its Checks and cost, and where to start. Nothing here deploys. */
 export function LearnCoursePage() {
   const slug = useParams().slug ?? ""
   const course = useLearnCourse(slug)
-  const me = useMe()
-  const usage = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage
   const c = course.data
   const elsewhere = useOwnSite(c)
   const ranked = !!useScoreboards(slug, !!c?.scoreboard).data?.length
   useTrail(c?.title)
-  if (!c && course.isError) return <><PageHeader title="Course" line={LEARN_LINE} /><NoCourse course={course} /></>
-  if (!c) return <><PageHeader title="Course" line={LEARN_LINE} /><Loading what="the Course" /></>
+  if (!c && course.isError) return <><PageHeader title="Course" /><NoCourse course={course} /></>
+  if (!c) return <><PageHeader title="Course" /><Loading what="the Course" /></>
   if (elsewhere) return elsewhere
-  const staff = mayEnter(me, "teach")
   const units = rangeUnits(c.units)
   // One ordered outline: every unit that launches (a Range Unit, an activity the Course player records, a
   // publisher's AU) is a row of it, and a page to read stays where it was written, between them.
@@ -43,14 +37,10 @@ export function LearnCoursePage() {
   // How far the person is, the same as every other read shows it: units whose moveOn counts, on this version.
   const passed = c.progress?.unitsPassed ?? 0
   const total = c.progress?.units ?? 0
-  const earned = units.filter((u) => u.passedAt).reduce((n, u) => n + (u.xp ?? 0), 0)
-  const checks = units.flatMap((u) => u.checks ?? [])
-  const points = checks.reduce((n, k) => n + k.points, 0)
   const started = units.some((u) => u.passedAt || u.range || u.attempts?.length)
   const exam = c.exam
   // Continue: the unit the server picks, as Home does; none when nothing outstanding can be launched today.
   const next = c.next ? outline.find((u) => u.key === c.next!.unit) : undefined
-  const heaviest = units.map((u) => u.blueprint).filter((b) => !!b).sort((a, b) => b!.ramGB - a!.ramGB)[0]
   // What was signed off: of a sitting, or of staff's own, whom the Exam itself shows whole.
   const signed = exam?.state === "passed" || exam?.state === "failed" ? { result: exam.state, note: exam.note } : c.signed
   const begun = started || (c.progress?.status ?? "not_started") !== "not_started"
@@ -71,29 +61,19 @@ export function LearnCoursePage() {
     <>
       <section className="panel mb-5 grid p-0 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-label="About this Course">
         <div className="order-2 flex min-w-0 flex-col gap-3 p-5 md:order-1 md:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="slot-label">{styleBadge(c.style)[0]}</span>
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {c.style !== "course" && <span className="slot-label">{styleBadge(c.style)[0]}</span>}
             {c.passedAt && !exam && <Passed at={c.passedAt} />}
             {exam && <Badge tone={examState(exam.state)[1]}>{examState(exam.state)[0]}</Badge>}
-            {staff && <span className={`bdg ${c.public ? "info" : "dim"}`}>{c.public ? "Public" : "Private"}</span>}
-            {staff && <span className="text-small text-muted">v{c.version}</span>}
           </div>
           <h1>{c.title}</h1>
           {c.campaigns?.map((x) => <p key={x.id} className="text-small text-muted">Course {x.position} of {x.courses} in the Campaign <Link className="text-accent underline" to={`/campaigns/${x.id}`}>{x.title}</Link></p>)}
           <p className="text-body text-muted">{c.description || (exam ? `An Exam, open on ${days(exam)}. Its pages and Range Units show only on its days.` : units.length > 0 ? "Read its pages, do its units, and launch a Range for each Range Unit." : activities.length > 0 ? "Read its pages and do its activities. It has no Range to launch." : "Read its pages. It has no Range to launch.")}</p>
-          {!exam && requirements(c.units, c.style) && <p className="text-small text-muted">{requirements(c.units, c.style)}</p>}
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">
             {exam && <li className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{days(exam)}</li>}
-            {units.length === 0 && pages.length > 0 && <li className="inline-flex items-center gap-1"><FileText className="size-3.5" aria-hidden />{pages.length} {pages.length === 1 ? "page" : "pages"}</li>}
-            {units.length > 0 && <>
-            {units.some((u) => u.blueprint) && <li className="inline-flex items-center gap-1">{units.map((u) => u.blueprint && <RankGem key={u.key} rank={u.blueprint.rank} small />)}</li>}
-            <li className="inline-flex items-center gap-1"><Network className="size-3.5" aria-hidden />{units.length} Range {units.length === 1 ? "Unit" : "Units"}</li>
-            {pages.length > 0 && <li className="inline-flex items-center gap-1"><FileText className="size-3.5" aria-hidden />{pages.length} {pages.length === 1 ? "page" : "pages"}</li>}
-            <li className="inline-flex items-center gap-1"><ListChecks className="size-3.5" aria-hidden />{plural(checks.length, "Check")}, {points} pts</li>
-            {submits > 0 && <li className="inline-flex items-center gap-1"><Send className="size-3.5" aria-hidden />{plural(submits, "Submit")}</li>}
-            {c.minutes > 0 && <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />about {duration(c.minutes)}</li>}
-            <li className="xpt">{c.xp} XP</li>
-            </>}
+            <li className="inline-flex items-center gap-2">{units.length > 0 && <RankGem rank={topRank(units.map((u) => u.blueprint?.rank))} small />}{outline.length > 0 ? plural(outline.length, "unit") : plural(pages.length, "page")}</li>
+            {c.minutes > 0 && <li>about {duration(c.minutes)}</li>}
+            {units.length > 0 && <li className="xpt">{c.xp} XP</li>}
           </ul>
           {exam ? units.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -107,7 +87,7 @@ export function LearnCoursePage() {
               <div className="prog min-w-24 flex-1" role="progressbar" aria-label="Units done" aria-valuenow={passed} aria-valuemin={0} aria-valuemax={total}>
                 <i style={{ width: `${(100 * passed) / Math.max(total, 1)}%` }} />
               </div>
-              <span className="text-small text-muted">{passed} of {total} required done{units.length > 0 && <> · {earned} of {c.xp} XP</>}</span>
+              <span className="text-small text-muted">{passed} of {total} required done</span>
             </div>
           )}
           {c.retired && <Note tone="warn" id="course-retired">This Course is retired, so it cannot be started.{units.some((u) => u.range) ? " Its Ranges you hold stay until you destroy them." : ""}</Note>}
@@ -128,17 +108,13 @@ export function LearnCoursePage() {
               <Button asChild className="h-auto py-2.5">
                 <Link to={unitHref(c, ctaUnit, !!review && ctaUnit.kind !== "range", c.id)}>{cta} <ArrowRight aria-hidden /></Link>
               </Button>
-              <span className="text-small text-muted">
-                {ctaUnit.kind === "range" ? "Opens the unit to read first. Nothing deploys until you press Launch there." : ctaUnit.kind === "publisher" ? `Its ${review ? "Review" : "Open"} launches it in a window of its own. No Range, nothing deploys.` : "Opens it in the Course player. No Range, nothing deploys."}
-              </span>
             </div>
           )}
         </div>
         <CourseArt c={c} className="order-1 h-full min-h-40 rounded-t-[5px] md:order-2 md:rounded-l-none md:rounded-r-[5px]" />
       </section>
 
-      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${units.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.42fr)]" : ""}`}>
-        <div className="grid min-w-0 gap-5">
+      <div className="grid min-w-0 gap-5">
           {c.objectives.length > 0 && (
             <section className="panel" aria-labelledby="learn-title">
               <h2 id="learn-title" className="section-title mb-3">What you'll learn</h2>
@@ -151,18 +127,6 @@ export function LearnCoursePage() {
             <Outline c={c} outline={outline} stale={stale} next={next && !c.passedAt && exam?.state !== "review" && !(exam && signed) ? next : undefined} />
           )}
           {c.scoreboard && <Scoreboards slug={c.slug} />}
-        </div>
-
-        {units.length > 0 && <aside className="panel grid gap-4 lg:sticky lg:top-19" aria-labelledby="before-title">
-          <h2 id="before-title" className="section-title">Before you launch</h2>
-          <p className="text-small text-muted">Each Range Unit deploys a Range of its own when you press Launch on its page. That takes a few minutes, or about half an hour for a Windows domain; read on while it runs, and destroy it when you are done.</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-small [&>dd]:text-right [&>dt]:text-muted">
-            {heaviest && <><dt>Largest Range</dt><dd>{plural(heaviest.vms.length, "VM")}, {heaviest.ramGB} GB</dd></>}
-            <dt>Your Range slots</dt><dd>{usage ? (usage.rangeLimit ? `${usage.rangesUsed} of ${usage.rangeLimit} used` : `${usage.rangesUsed} held, no limit`) : "-"}</dd>
-            {!!usage?.serverBudgetGB && <><dt>Server RAM free</dt><dd>{freeGB(usage)} GB</dd></>}
-            <dt>A Range lives</dt><dd>{usage?.rangeLifetimeHours ? `${usage.rangeLifetimeHours} h${usage.rangeExtension ? ", extend once" : ""}` : "until you destroy it"}</dd>
-          </dl>
-        </aside>}
       </div>
     </>
   )
@@ -446,14 +410,9 @@ function Blocked({ why, hold }: { why?: string; hold?: Hold }) {
 
 /** One activity the Course player plays and records: a page to mark read or watch, a knowledge check or a quiz. */
 function ActivityRow({ c, u, n, of, next, hold }: { c: LearnCourse; u: LearnUnit; n: number; of: number; next: boolean; hold?: Hold }) {
-  const what = u.kind === "quiz" ? `Quiz, pass at ${Math.round((u.passMark ?? 1) * 100)}%` : u.kind === "page" ? (u.moveOn === "NotApplicable" ? "Page with media to watch" : "Page to read") : KIND_WORD[u.kind] ?? "Activity"
+  const what = u.kind === "quiz" ? `Quiz, pass at ${Math.round((u.passMark ?? 1) * 100)}%` : KIND_WORD[u.kind] ?? "Activity"
   return (
-    <OutlineRow n={n} of={of} next={next} title={u.title} what={<>{what} · no Range</>} state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}
-      actions={!u.blocked && !hold && <>
-        {/* Review once there is work to read back, as on a publisher's row; Open is the row's one way in. */}
-        {u.satisfied && <Button asChild variant="plain" size="sm"><Link to={unitHref(c, u, true, c.id)}>Review<span className="sr-only"> {u.title}</span></Link></Button>}
-        <Button asChild variant="normal" size="sm"><Link to={unitHref(c, u, false, c.id)}>Open<span className="sr-only"> {u.title}</span> <ArrowRight aria-hidden /></Link></Button>
-      </>}>
+    <OutlineRow n={n} of={of} next={next} title={u.title} to={u.blocked || hold ? undefined : unitHref(c, u, false, c.id)} what={what} state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}>
       <Blocked why={u.blocked} hold={u.blocked || hold?.note === "outline-stale" ? hold : undefined} />
     </OutlineRow>
   )
@@ -469,7 +428,7 @@ function PublisherRow({ u, n, of, next, retired, pl, outcome, hold }: {
   const blocked = u.blocked || (retired ? "This Course is retired." : "")
   const how = o?.mode === "Review" ? "Review of " : ""
   return (
-    <OutlineRow id={id} n={n} of={of} next={next} title={u.title} what="Publisher activity · opens in a window of its own, no Range" state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}
+    <OutlineRow id={id} n={n} of={of} next={next} title={u.title} what="Publisher activity, in a window of its own" state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}
       // A window closed before the activity loaded leaves its launch to open by the link: the one way to open it.
       actions={!blocked && !hold && !(o?.state === "blocked" && o.closed) && (o?.state === "failed"
         // One recovery for a failed launch: Try again, in the mode it was opened in.
@@ -500,23 +459,14 @@ function PublisherRow({ u, n, of, next, retired, pl, outcome, hold }: {
 function OutlineUnit({ c, u, n, of, next, exam, hold }: { c: LearnCourse; u: LearnUnit; n: number; of: number; next: boolean; exam?: string; hold?: Hold }) {
   const path = unitHref(c, u)
   const checks = u.checks ?? []
-  const points = checks.reduce((s, k) => s + k.points, 0)
-  const required = checks.filter((k) => k.required).length
   const last = u.attempts?.find((a) => a.gradedAt)
   return (
     <OutlineRow n={n} of={of} next={next} gem={u.blueprint && <RankGem rank={u.blueprint.rank} />} title={u.title} to={path} what={summaryOf(u)}
       state={<>
         {!!u.xp && <span className="xpt">{u.passedAt ? `${u.xp} XP earned` : `+${u.xp} XP`}</span>}
         {u.passedAt ? <Passed at={u.passedAt} /> : u.range ? <StateBadge state={u.range.state} /> : exam === "review" || exam === "passed" || exam === "failed" ? null : exam ? <Badge tone="dim">{plural(submitsLeft(u), "Submit")} left</Badge> : last ? <Badge tone="dim">Last {last.points}/{last.total}</Badge> : null}
-      </>}
-      actions={<Button asChild variant="normal" size="sm"><Link to={path}>{u.range ? "Open Range" : u.passedAt ? "Review" : u.blocked || hold || exam ? "Open" : u.attempts?.length ? "Continue" : "Start"}<span className="sr-only"> {u.title}</span> <ArrowRight aria-hidden /></Link></Button>}>
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-small text-muted" aria-label={`About ${u.title}`}>
-          <li className="inline-flex items-center gap-1"><ListChecks className="size-3.5" aria-hidden />{plural(checks.length, "Check")}, {points} pts{required > 0 && `, ${required} required`}</li>
-          {u.passMark !== undefined && u.passMark < 1 && <li>pass at {passAt(u.passMark, points)} pts</li>}
-          {!!u.submits && <li className="inline-flex items-center gap-1"><Send className="size-3.5" aria-hidden />{plural(u.submits, "Submit")}</li>}
-          {!!u.minutes && <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />about {duration(u.minutes)}</li>}
-          {u.blueprint && <li className="inline-flex items-center gap-1"><Server className="size-3.5" aria-hidden />{u.blueprint.name}: {plural(u.blueprint.vms.length, "VM")}, {u.blueprint.ramGB} GB</li>}
-        </ul>
+      </>}>
+        <p className="text-small text-muted">{[plural(checks.length, "Check"), !!u.submits && plural(u.submits, "Submit"), !!u.minutes && `about ${duration(u.minutes)}`, u.blueprint && `${plural(u.blueprint.vms.length, "VM")}, ${u.blueprint.ramGB} GB`].filter(Boolean).join(" · ")}</p>
         {/* Stale, the Range Unit's page still reads; its Launch waits there for a fresh read too. */}
         {(u.blocked || hold?.note === "outline-stale") && exam !== "review" && exam !== "passed" && exam !== "failed" && <Blocked why={u.blocked} hold={hold} />}
     </OutlineRow>

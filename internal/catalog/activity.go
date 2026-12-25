@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Bochlab/guildhall/internal/api"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The kinds of unit a Course holds.

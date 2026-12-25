@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
-import { Trash2 } from "lucide-react"
-import { Fragment, type ReactNode, startTransition, useContext, useRef, useState } from "react"
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
+import { Fragment, type ReactNode, startTransition, useContext, useMemo, useRef, useState } from "react"
 import { api, bytes } from "@/api/client"
-import type { Blueprint, Dependency, FileChange, Forge, ProjectDetail, VM } from "@/api/types"
+import type { Blueprint, Dependency, FileChange, Forge, LudusTemplate, ProjectDetail, VM } from "@/api/types"
 import { Button, Input, Label, Note } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { fileUrl, textOf } from "@/lib/forge"
@@ -11,11 +11,12 @@ import { NetworkMap } from "@/shared/NetworkMap"
 import { FormField } from "@/shared/Form"
 import { FormWindow } from "@/components/Window"
 import { Panel } from "../Panel"
-import { CodeArea } from "./code"
+import { CodeArea, type RangeText } from "./code"
 import { Editing, ItemActions, keyFrom, Lines, NumberField, SelectField, Small, TextField, Undo, useIds, useRemove, useYaml, type With, type Yaml } from "./fields"
 import { base64, Banner } from "./upload"
+import type { Schema } from "./schema"
 import { rootOf, type Work } from "./work"
-import { addItem, BY_HAND, lineAt, number, type Path, removeItem, setAt, values } from "./yaml"
+import { addItem, BY_HAND, linesAt, number, type Path, removeItem, setAt, values } from "./yaml"
 
 // The forms of a Range design: its VMs, its network, and its settings, with the map and the range config beside them.
 
@@ -41,7 +42,14 @@ export function describe(config: unknown, workstation = ""): { vms: VM[]; networ
   const router = { ...vm(r), name: text(r.vm_name) || "router", hostname: text(r.hostname) || "router", template: text(r.template) || "debian-13-x64-server-template", ramGB: num(r.ram_gb) || 2, cpus: num(r.cpus) || 2, vlan: 0, ipLastOctet: 0, workstation: false, windows: false, router: true } as VM
   return {
     vms: [router, ...rows(c.ludus).map((v) => vm(row(v)))],
-    network: { interVlanDefault: text(net.inter_vlan_default) || "ACCEPT", rules: rows(net.rules).map(row).map((x) => ({ name: text(x.name), vlanSrc: word(x.vlan_src), vlanDst: word(x.vlan_dst), protocol: text(x.protocol), ports: word(x.ports), action: text(x.action) })) },
+    network: {
+      interVlanDefault: text(net.inter_vlan_default) || "ACCEPT", externalDefault: text(net.external_default) || "ACCEPT", wireguardDefault: text(net.wireguard_vlan_default) || "REJECT",
+      rules: rows(net.rules).map(row).map((x) => ({
+        name: text(x.name), vlanSrc: word(x.vlan_src), vlanDst: word(x.vlan_dst), ...(text(x.ip_last_octet_src) && { hostSrc: word(x.ip_last_octet_src) }), ...(text(x.ip_last_octet_dst) && { hostDst: word(x.ip_last_octet_dst) }),
+        protocol: text(x.protocol), ports: word(x.ports), action: text(x.action),
+      })),
+      blocked: rows(net.always_blocked_networks).map(text),
+    },
   }
 }
 
@@ -67,30 +75,65 @@ export function useDesign(w: Work) {
   return { w, root, main, config, own, needs, station, vms: rows(row(last.current).ludus), map: describe(last.current, station) }
 }
 
-/** A part of a Range design with the map and the range config, which follow every change of the form and the other way round. */
-export function DesignFrame({ x, at, children }: { x: Design; at: Path; children: ReactNode }) {
-  const y = x.config, wide = typeof y.text === "string"
+/** A part of a Range design with its map. The range config opens beside both over half of the page, and over all of it
+ * where there is no room for two. Form, map and text follow each other's changes. */
+export function DesignFrame({ x, at, open, setOpen, outline, children }: { x: Design; at: Path; open: boolean; setOpen: (open: boolean) => void; outline: ReactNode; children: ReactNode }) {
+  const { go, focus } = useContext(Editing)
+  const y = x.config, fixed = x.w.linked || !y.data
+  const templates = useTemplates(x.w)
+  const schema = useQuery({ queryKey: ["forge", "config-schema"], queryFn: () => api<Schema | null>("/api/forge/config-schema"), enabled: open, staleTime: Infinity, retry: false })
+  const range = useMemo((): RangeText => ({ schema: schema.data ?? undefined, templates: templates.map((t) => ({ word: t.name, says: t.says })) }), [schema.data, templates])
+  const move = (i: number, vlan: number) => y.run((s) => {
+    const others = x.vms.map(row).filter((v, k) => k !== i && num(v.vlan) === vlan).map((v) => num(v.ip_last_octet)), had = num(row(x.vms[i]).ip_last_octet)
+    s = setAt(s, ["ludus", i, "vlan"], vlan)
+    return others.includes(had) ? setAt(s, ["ludus", i, "ip_last_octet"], freeOctet(others)) : s
+  }, ["ludus", i])
+  const net = (id: string) => (/^\d+$/.test(id) ? Number(id) : id)
+  const join = (from: string, to: string) => {
+    if (from === "0" || to === "0") return // these VMs have no VLAN yet
+    const rules = rows(y.get(["network", "rules"])).length, { externalDefault, wireguardDefault, interVlanDefault } = x.map.network
+    // The rule turns around what holds without it. People on the VPN always reach the VMs.
+    const open = (to === "public" ? externalDefault : to === "wireguard" ? wireguardDefault : from === "wireguard" ? "ACCEPT" : interVlanDefault) === "ACCEPT"
+    if (!addRule(y, { name: (open ? "Stop " : "Let through ") + from + " to " + to, vlan_src: net(from), vlan_dst: net(to), protocol: "all", ports: "all", action: open ? "REJECT" : "ACCEPT" })) return
+    go({ at: "network" })
+    focus("network/rules/" + rules)
+  }
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 xl:grid-cols-2 min-[119rem]:grid-cols-3">
-      <div className="min-w-0">
-        {y.error ? <Panel id="item-title" title="Range config"><Note tone="warn" role="status">The range config cannot be read as it is now, so its form waits. {y.error}{y.line ? " (line " + y.line + ")" : ""}</Note></Panel> : children}
+    <div className="design" data-open={open || undefined}>
+      <div className="design-parts">
+        {outline}
+        <section className="panel min-w-0 [&_h3]:mt-0" aria-label="Map" data-map>
+          <NetworkMap vms={x.map.vms} network={x.map.network} edit={{ here: at[0] === "ludus" ? Number(at[1]) : -1, pick: (i) => go({ at: "ludus/" + i }), rule: (i) => { go({ at: "network" }); focus("network/rules/" + i) }, ...(fixed ? {} : { move, join }) }} />
+        </section>
+        <div className="design-form min-w-0">
+          {y.error ? <Panel id="item-title" title="Form"><Note tone="info">The form waits until the YAML can be read.{!open && <Button variant="normal" size="sm" className="mt-1.5 block" onClick={() => setOpen(true)}>Open the YAML</Button>}</Note></Panel> : children}
+        </div>
       </div>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4.5 min-[119rem]:col-span-2 min-[119rem]:grid-cols-2">
-        <section className="panel min-w-0 [&_h3]:mt-0" aria-label="Map"><NetworkMap vms={x.map.vms} network={x.map.network} wide /></section>
-        {wide && (
+      <aside className="design-yaml">
+        <button type="button" className="design-arrow" aria-expanded={open} aria-controls={open ? "design-yaml" : undefined} onClick={() => setOpen(!open)}>
+          {open ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}<span>{open ? "Close YAML" : "YAML"}</span>
+        </button>
+        {open && (
           <Panel id="yaml-title" title="Range config">
-            <CodeArea yaml id="config-text" label={y.file} value={y.text!} set={x.w.linked ? undefined : (v) => x.w.set(y.file, v)} show={{ spot: at.join("/"), line: at.length && y.data ? lineAt(y.text!, at) : 1 }} className="h-[44dvh]" />
+            <div id="design-yaml">
+              {y.error && <Note tone="warn" role="status" className="mb-2.5"><b>{y.line ? "Line " + y.line + " cannot be read yet." : "This cannot be read yet."}</b> The map shows how it was before, and what you typed stays here.</Note>}
+              <CodeArea label={y.file} value={y.text!} set={x.w.linked ? undefined : (v) => x.w.set(y.file, v)} show={{ spot: at.join("/"), lines: at.length && y.data ? linesAt(y.text!, at) : undefined }} range={range} className="design-code" />
+            </div>
           </Panel>
         )}
-      </div>
+      </aside>
     </div>
   )
 }
 
+/** Adds a rule, with the list or the network it goes into where there is none yet. */
+const addRule = (y: Yaml, rule: Record<string, string | number>) => (y.get(["network"]) ? y.run((s) => addItem(s, ["network", "rules"], rule), ["network", "rules"]) : y.set(["network"], { rules: [rule] }))
+const freeOctet = (used: number[]) => Array.from({ length: 243 }, (_, i) => i + 11).find((o) => !used.includes(o)) ?? 11
+
 /** The templates a VM may use: what Ludus has or a release brought, and the project's own. */
 function useTemplates(w: Work) {
   const own = w.d.files.filter((f) => /^templates\/.*\.pkr\.hcl$/.test(f.path))
-  const all = useQuery({ queryKey: ["forge", "templates"], queryFn: () => api<{ templates: string[] }>("/api/forge/templates") })
+  const all = useQuery({ queryKey: ["forge", "templates"], queryFn: () => api<{ templates: LudusTemplate[] }>("/api/forge/templates") })
   const mine = useQuery({
     queryKey: ["forge-file", "templates", w.d.project.id, own.map((f) => f.sha256).join()], enabled: own.length > 0, staleTime: Infinity,
     queryFn: () => Promise.all(own.map(async (f) => {
@@ -98,8 +141,18 @@ function useTemplates(w: Work) {
       return (/variable\s+"vm_name"\s*\{[^}]*?default\s*=\s*"([^"]+)"/.exec(s) ?? /^\s*vm_name\s*=\s*"([^"$]+)"/m.exec(s))?.[1] ?? ""
     })),
   })
-  return [...new Set([...(mine.data ?? []), ...(all.data?.templates ?? [])])].filter(Boolean).sort().map((t): [string, string] => [t, t + (mine.data?.includes(t) && !all.data?.templates.includes(t) ? " (this project's own: an Admin approves it)" : "")])
+  return useMemo(() => {
+    const there = all.data?.templates ?? [], names = there.map((t) => t.name)
+    return [
+      ...there.map((t) => ({ ...t, says: t.built ? "" : "not built yet" })),
+      ...(mine.data ?? []).filter((n) => n && !names.includes(n)).map((name) => ({ name, windows: windowsLike(name), says: "this project's own: an Admin approves it" })),
+    ].sort((a, b) => a.name.localeCompare(b.name))
+  }, [all.data, mine.data])
 }
+type Templates = ReturnType<typeof useTemplates>
+const labelled = (all: Templates) => all.map((t): [string, string] => [t.name, t.name + (t.says && " (" + t.says + ")")])
+/** Whether a template is of Windows: as Ludus says, or else by its name. */
+const isWindows = (all: Templates, name: string) => all.find((t) => t.name === name)?.windows ?? windowsLike(name)
 
 export function NewVM({ x, onClose }: { x: Design; onClose: () => void }) {
   const { go } = useContext(Editing)
@@ -109,8 +162,7 @@ export function NewVM({ x, onClose }: { x: Design; onClose: () => void }) {
     const taken = x.vms.map((v) => shortName(text(row(v).vm_name)))
     const vm = "{{ range_id }}-" + keyFrom(name, taken, "vm")
     const used = x.vms.map(row).filter((v) => num(v.vlan) === Number(vlan)).map((v) => num(v.ip_last_octet))
-    const octet = Array.from({ length: 243 }, (_, i) => i + 11).find((o) => !used.includes(o)) ?? 11
-    const done = x.config.run((s) => addItem(s, ["ludus"], { vm_name: vm, hostname: vm, template, vlan: Number(vlan), ip_last_octet: octet, ram_gb: 4, cpus: 2, ...(windowsLike(template) ? { windows: { sysprep: false } } : { linux: true }) }), ["ludus"])
+    const done = x.config.run((s) => addItem(s, ["ludus"], { vm_name: vm, hostname: vm, template, vlan: Number(vlan), ip_last_octet: freeOctet(used), ram_gb: 4, cpus: 2, ...(isWindows(templates, template) ? { windows: { sysprep: false } } : { linux: true }) }), ["ludus"])
     onClose()
     if (done) go({ at: "ludus/" + n })
   })
@@ -118,7 +170,7 @@ export function NewVM({ x, onClose }: { x: Design; onClose: () => void }) {
     <FormWindow title="Add a VM" line="You can change all of it afterwards." action="Add it" error={null} onCancel={onClose} onSubmit={add}>
       <FormField name="name" label="Name" autoComplete="off" hint="Such as web-server." />
       <Label htmlFor="template" className="mt-3.5 mb-1.5 text-small font-semibold">Template</Label>
-      <select id="template" name="template" required className="input"><option value="">Choose</option>{templates.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <select id="template" name="template" required className="input"><option value="">Choose</option>{labelled(templates).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <Label htmlFor="vlan" className="mt-3.5 mb-1.5 text-small font-semibold">Network (VLAN)</Label>
       <Input id="vlan" name="vlan" type="number" min={2} max={255} required defaultValue={num(row(x.vms.at(-1)).vlan) || 10} aria-describedby="vlan-hint" />
       <p id="vlan-hint" className="mt-1 text-small text-muted">VMs with the same number share a network.</p>
@@ -149,7 +201,7 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
   }
   const system = (s: string, win: boolean) => (win === windows ? s : win ? setAt(setAt(s, [...at, "windows"], { sysprep: false }), [...at, "linux"], undefined) : setAt(setAt(s, [...at, "linux"], true), [...at, "windows"], undefined))
   const use = (to: string) => {
-    const done = y.run((s) => system(setAt(s, [...at, "template"], to), windowsLike(to)), [...at, "template"])
+    const done = y.run((s) => system(setAt(s, [...at, "template"], to), isWindows(templates, to)), [...at, "template"])
     if (!done || !x.station || x.station !== name) return
     const k = rows(x.own.get(["workstation", "allowed"])).indexOf(template)
     x.own.run((s) => { if (x.own.get(["workstation", "default"]) === template) s = setAt(s, ["workstation", "default"], to); return k < 0 ? s : setAt(s, ["workstation", "allowed", k], to) }, ["workstation"])
@@ -170,8 +222,8 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
       <div className="mt-3.5">
         <Label htmlFor={id + "/template"} className="mb-1.5 text-small font-semibold">Template</Label>
         <select id={id + "/template"} className="input" value={template} onChange={(e) => use(e.target.value)}>
-          {!templates.some(([v]) => v === template) && <option value={template}>{template || "Choose"}</option>}
-          {templates.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {!templates.some((t) => t.name === template) && <option value={template}>{template || "Choose"}</option>}
+          {labelled(templates).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
       <div className="grid gap-x-4 sm:grid-cols-2">
@@ -337,14 +389,14 @@ export function NetworkView({ x }: { x: Design }) {
         ))}
         <Undo y={y} list={at} i={rules.length} as="li" />
       </ol>
-      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.get(["network"]) ? y.run((s) => addItem(s, at, fresh), at) : y.set(["network"], { rules: [fresh] })) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
+      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
     </Panel>
   )
 }
 
 export function DesignSettings({ x }: { x: Design }) {
   const { w } = useContext(Editing)
-  const templates = useTemplates(w)
+  const templates = labelled(useTemplates(w))
   const banner = x.root + "banner.png"
   const vm = x.vms.map(row).find((v) => text(v.vm_name) === x.station)
   const choose = (name: string) => {

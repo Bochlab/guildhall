@@ -14,7 +14,7 @@ export function Home() {
   const more = (n: number, shown: number, to: string, what: string) => n > shown && <Link to={to} className="mt-2 inline-block text-small font-semibold text-accent hover:underline">All {n} {what}</Link>
   return (
     <>
-      <PageHeader title="Teach" line="What waits for you, and what your classes are doing now.">
+      <PageHeader title="Teach">
         <Button asChild><Link to="/teach/assignments/new">New Assignment</Link></Button>
       </PageHeader>
       {home.isError && <ReadError what="What waits for you" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!h} className="mb-4" />}

@@ -106,7 +106,7 @@ func (r *Ranges) recordDrift(ctx context.Context, q *db.Queries, row db.Range, b
 var ludusRoles = []string{"lae.proxmox", "geerlingguy.packer", "ansible-thoteam.nexus3-oss"}
 
 // checkOwnRoles refuses Blueprint blueprintID for p while p's own Ludus user holds a role or collection of the same
-// name as one it uses, or as Guildhall's grader role when grader says the launch adds it: Ludus runs a user's own roles
+// name as one it uses, a role named like one of a collection it uses, or Guildhall's grader role when grader says the launch adds it: Ludus runs a user's own roles
 // and collections before the global ones, so the approved copy would not run, and a test deploy would prove another
 // version.
 func (r *Ranges) checkOwnRoles(ctx context.Context, p db.Person, blueprintID int64, grader bool) error {
@@ -129,7 +129,10 @@ func (r *Ranges) checkOwnRoles(ctx context.Context, p db.Person, blueprintID int
 	if err != nil {
 		return &readError{"cannot read the person's own roles and collections from Ludus", err}
 	}
-	ownRoles = slices.DeleteFunc(ownRoles, func(n string) bool { return !slices.Contains(roles, n) || slices.Contains(ludusRoles, n) })
+	uses := func(n string) bool { // a role of a collection goes by its full name, namespace.collection.role
+		return slices.Contains(roles, n) || slices.ContainsFunc(colls, func(c string) bool { return strings.HasPrefix(n, c+".") })
+	}
+	ownRoles = slices.DeleteFunc(ownRoles, func(n string) bool { return !uses(n) || slices.Contains(ludusRoles, n) })
 	if len(ownRoles) > 0 {
 		return RoleError(fmt.Sprintf("Your own Ludus user holds the role %s, which this launch uses, and Ludus would run your copy instead of the approved one. "+
 			"Remove it from your Ludus user, then launch again.", strings.Join(ownRoles, ", ")))

@@ -17,7 +17,7 @@ export function Home() {
   const ranges = useLive<RangesPage>(["ranges", "count"], "/api/ranges/page?limit=0").data?.ranges
   return (
     <>
-      <PageHeader title="Admin" line="Whether Guildhall works, and the room it has left." />
+      <PageHeader title="Admin" />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
         <section className="panel" aria-labelledby="wrong-title">
           <h2 id="wrong-title" className="section-title mb-2">Needs attention</h2>

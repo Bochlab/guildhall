@@ -15,6 +15,8 @@ On the Ludus server, as a Ludus admin:
 ludus users add --name guildhall --userid guildhall --email guildhall@example.com --admin
 ```
 
+**You are no Ludus admin?** Ask one to run this and to give you the key and the certificate's fingerprint from the next section. Say what it is for: a machine account of Guildhall, with admin rights, that no person signs in with. Your own Ludus account stays as it is.
+
 Press Enter when it asks for a password: Ludus makes a random one, and Guildhall needs none. It prints the user's API key. The ROOT key does not work, as Ludus takes it for user actions only.
 
 **This user is Guildhall's alone.** The tunnel uses its WireGuard config. Never load that config anywhere else, and never give the key to a second Guildhall: two clients with one identity cut each other off.

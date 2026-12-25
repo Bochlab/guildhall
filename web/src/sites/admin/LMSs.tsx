@@ -21,7 +21,7 @@ export function LMSs() {
   const edit = (l: LMS) => { save.reset(); setEditing(l) }
   return (
     <>
-      <PageHeader title="Settings" line="How Guildhall works for everyone on this install.">
+      <PageHeader title="Settings">
         <Button onClick={() => edit(NEW)}><Plus aria-hidden /> Add an LMS</Button>
       </PageHeader>
       <h2 className="section-title mb-1">Other LMSs</h2>

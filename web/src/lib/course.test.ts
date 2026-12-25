@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LearnUnit } from "@/api/types"
-import { duration, examState, passAt, plural, practiceLine, rangeUnits, styleBadge, submitsLeft, summaryOf, listOf, outlineUnits, requirements, segments, topRank, unitHref } from "./course"
+import { duration, examState, passAt, plural, practiceLine, rangeUnits, styleBadge, submitsLeft, summaryOf, outlineUnits, segments, topRank, unitHref } from "./course"
 
 describe("passAt", () => {
   it("takes the points that reach the mark as the grader does, without float error", () => {
@@ -101,18 +101,6 @@ describe("outlineUnits and segments", () => {
   it("keeps a page to read where it was written", () => {
     const us = [u("range", "one"), u("page", "read"), u("quiz", "q", 1), u("range", "two")]
     expect(segments(us).map((g) => ("page" in g ? `page ${g.page.key}` : g.units.map((x) => x.key).join(",")))).toEqual(["one", "page read", "q,two"])
-  })
-})
-
-describe("requirements", () => {
-  const u = (kind: string, title: string, moveOn?: string, counted = true, au?: number) => ({ kind, title, moveOn, au, satisfied: counted ? false : undefined })
-  it("says what each counted unit takes, from its rule", () => {
-    expect(requirements([u("range", "First"), u("page", "Read", "NotApplicable", false), u("quiz", "Quiz", "Passed", true, 2), u("range", "Second")], "ctf"))
-      .toBe("To pass this CTF, pass First, Quiz and Second.")
-    expect(requirements([u("knowledge_check", "Practice", "Completed", true, 0), u("quiz", "Quiz", "Passed", true, 1)], "course"))
-      .toBe("To pass this Course: complete Practice and pass Quiz.")
-    expect(requirements([u("publisher", "Wrap", "NotApplicable", false, 0)], "exam")).toBe("")
-    expect(listOf(["a"])).toBe("a")
   })
 })
 

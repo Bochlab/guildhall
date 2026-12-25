@@ -4,7 +4,7 @@ import { type FormEvent, useRef } from "react"
 import { useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { AuditEvent, AuditPage, Class } from "@/api/types"
-import { Badge, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { Badge, Button, EmptyState, Input, Loading, PageHeader, ReadError } from "@/components/ui"
 import { doneTo, GROUPS, reasonOf, whatHappened } from "@/lib/audit"
 import { minute, until } from "@/lib/format"
 import { Cell, NoCell, Table } from "@/shared/Listing"
@@ -42,7 +42,7 @@ export function Audit() {
   const d = page.data
   return (
     <>
-      <PageHeader title="Audit" line="What people did to this install, the newest first. It holds no passwords, keys or answers." />
+      <PageHeader title="Audit" />
       <form key={[by, action, from, to].join()} className="mb-4 flex flex-wrap items-end gap-3" aria-label="Filter the audit" onSubmit={filter}>
         <div className="min-w-[min(100%,14rem)] flex-1"><label htmlFor="audit-by" className="slot-label">Done by</label>
           <Input id="audit-by" name="by" type="text" inputMode="email" autoComplete="off" defaultValue={by} placeholder="An email, in full" /></div>
@@ -62,7 +62,7 @@ export function Audit() {
         {d && (d.events.length === 0
           ? <EmptyState small title={filtered ? "No event matches this filter" : "No event yet"} />
           : (
-            <Table label="Events" head={["When", "Who", "What", "To what", "Result"]}>
+            <Table label="Events" head={["When", "Who", "What", "To what"]}>
               {d.events.map((e) => <Row key={e.id} e={e} classes={classes} />)}
             </Table>
           ))}
@@ -74,7 +74,6 @@ export function Audit() {
           {d.oldest && <p className="text-small text-muted">It goes back to {until(d.oldest)}. {d.next === 0 && !filtered && "This is the last page."}</p>}
         </div>
       )}
-      <Note tone="info" className="mt-6">Guildhall keeps the last million events of what was done. Refusals are kept apart, and sign-ins and launches of one person are counted by the hour, so neither pushes the rest out.</Note>
     </>
   )
 }
@@ -90,13 +89,12 @@ function Row({ e, classes }: { e: AuditEvent; classes?: Class[] }) {
       <td className="whitespace-nowrap"><time dateTime={e.at}>{when(e.at)}</time></td>
       <Cell label="Who"><span className="[overflow-wrap:anywhere]">{e.principal || "Nobody signed in"}</span></Cell>
       <Cell label="What">
-        {whatHappened(e)}
+        {whatHappened(e)}{e.outcome !== "ok" && <> <Badge tone={e.outcome === "denied" ? "warn" : "bad"}>{e.outcome === "denied" ? "Refused" : "Failed"}</Badge></>}
         {(e.times ?? 0) > 1 && <span className="block text-small text-muted">{e.times} times, last {when(e.last!)}</span>}
       </Cell>
       {to || why
         ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{to}</span>{why && <span className="block text-small text-muted [overflow-wrap:anywhere]">{why}</span>}</Cell>
         : <NoCell />}
-      <Cell label="Result">{e.outcome === "ok" ? "Done" : <Badge tone={e.outcome === "denied" ? "warn" : "bad"}>{e.outcome === "denied" ? "Refused" : "Failed"}</Badge>}</Cell>
     </tr>
   )
 }

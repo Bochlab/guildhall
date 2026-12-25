@@ -394,17 +394,32 @@ type VM struct {
 }
 
 type Network struct {
-	InterVLANDefault string        `json:"interVlanDefault"`
+	InterVLANDefault string `json:"interVlanDefault"`
+	// ExternalDefault and WireGuardDefault say whether the VMs reach the internet, and those who are on the Range's VPN.
+	ExternalDefault  string        `json:"externalDefault"`
+	WireGuardDefault string        `json:"wireguardDefault"`
 	Rules            []NetworkRule `json:"rules"`
+	// Blocked are the networks outside that no VM reaches, whatever the rules say.
+	Blocked []string `json:"blocked"`
 }
 
 type NetworkRule struct {
-	Name     string `json:"name"`
-	VLANSrc  string `json:"vlanSrc"`
-	VLANDst  string `json:"vlanDst"`
+	Name    string `json:"name"`
+	VLANSrc string `json:"vlanSrc"`
+	VLANDst string `json:"vlanDst"`
+	// HostSrc and HostDst are the last number of the one address it is about, or a few as 10-20; empty for all of the VLAN.
+	HostSrc  string `json:"hostSrc,omitempty"`
+	HostDst  string `json:"hostDst,omitempty"`
 	Protocol string `json:"protocol"`
 	Ports    string `json:"ports"`
 	Action   string `json:"action"`
+}
+
+// LudusTemplate is a template of the Ludus server that a Range design may name.
+type LudusTemplate struct {
+	Name    string `json:"name"`
+	Built   bool   `json:"built"`
+	Windows bool   `json:"windows"`
 }
 
 // Workstation is the Blueprint's Workstation definition: the VM, and the

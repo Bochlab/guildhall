@@ -11,9 +11,13 @@ const OWN = `ludus:
 router: {vm_name: "{{ range_id }}-gw", hostname: gw, ram_gb: 4}
 network:
   inter_vlan_default: REJECT
+  external_default: REJECT
+  wireguard_vlan_default: ACCEPT
+  always_blocked_networks: [192.168.0.0/16, 172.16.0.0/12]
   rules:
     - {name: web, vlan_src: 10, vlan_dst: public, protocol: tcp, ports: "80:443", action: ACCEPT}
     - {name: one, vlan_src: 10, vlan_dst: 20, protocol: tcp, ports: 22, action: DROP}
+    - {name: single, vlan_src: 10, ip_last_octet_src: 5, vlan_dst: 20, ip_last_octet_dst: 10-20, protocol: udp, ports: 53, action: ACCEPT}
 `
 
 test("the map beside the form shows what the server reads in a range config", () => {

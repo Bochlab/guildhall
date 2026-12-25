@@ -1594,7 +1594,12 @@ SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer)
 WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
 
 -- name: CountAnswer :exec
-INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+-- At most @most different wrong answers of one registration to one question are kept, so that nobody fills the database
+-- by typing; one kept already still counts up, and a right one is always kept.
+INSERT INTO question_answers (registration_id, unit, question, response, correct)
+SELECT CAST(@registration_id AS bigint), CAST(@unit AS text), CAST(@question AS text), CAST(@response AS text), CAST(@correct AS boolean)
+WHERE CAST(@correct AS boolean) OR (SELECT count(*) FROM question_answers a WHERE a.registration_id = CAST(@registration_id AS bigint)
+    AND a.unit = CAST(@unit AS text) AND a.question = CAST(@question AS text) AND NOT a.correct AND a.response <> CAST(@response AS text)) < CAST(@most AS bigint)
 ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now();
 
 -- name: WrongAnswers :many

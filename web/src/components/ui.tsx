@@ -38,7 +38,7 @@ export function RankGem({ rank, small, decorative }: { rank: string; small?: boo
   if (!rank) return null
   const label = decorative ? { "aria-hidden": true } : { role: "img", "aria-label": `Rank ${rank}` }
   return (
-    <span className={`rank rk-${rank === "S+" ? "SP" : rank}${small ? " sm" : ""}`} {...label} title={`Rank ${rank}`}>
+    <span className={`rank rk-${rank === "S+" ? "SP" : rank}${small ? " sm" : ""}`} {...label} title={`Rank ${rank}. Ranks run from E, the easiest, to S+, the hardest`}>
       <b aria-hidden>{rank}</b>
     </span>
   )

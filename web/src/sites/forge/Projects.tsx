@@ -18,21 +18,19 @@ import { Brought, ProjectSection } from "./Rows"
 import { useKept } from "@/shared/place"
 import { READY } from "./Offer"
 
-export const FORGE_LINE = "Where Courses and Range designs are made."
-
 const PAGE = 50
 
 /** What people learn from: Courses, CTFs and Exams, and the repositories that bring projects of both kinds. */
-export const Projects = () => <ProjectList kind="course" title="Projects" line="Courses, CTFs and Exams in the making." />
+export const Projects = () => <ProjectList kind="course" title="Projects" />
 
 /** What Range Units run on. */
 export const Ranges = () => <ProjectList kind="design" title="Ranges" line="The VMs and networks that Range Units launch." />
 
-const GROUPS = [{ title: "Published", line: "Learners can take these." }, { title: "Not published yet", line: "Learners cannot see these." }, { title: "Retired", line: "Nobody new gets these." }]
+const GROUPS = [{ title: "Published" }, { title: "Not published yet", line: "Learners cannot see these." }, { title: "Retired", line: "Nobody new gets these." }]
 const DESIGN_GROUPS = [{ ...GROUPS[0], line: "Range Units can launch these." }, { ...GROUPS[1], line: "Nothing launches these but a test run." }, GROUPS[2]]
 const groupOf = (p: Project) => (p.live ? "Published" : p.state === "retired" ? "Retired" : "Not published yet")
 
-function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: string; line: string }) {
+function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: string; line?: string }) {
   const navigate = useNavigate()
   const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<ForgeData>("/api/forge") })
   const [search, setSearch] = useKept("search", "")
@@ -100,7 +98,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
       {d && d.sources.length > 0 && (
         <section aria-labelledby="sources-title">
           <h2 id="sources-title" className="section-title mb-1.5">Linked repositories</h2>
-          <p className="mb-3 text-small text-muted">Their Courses and Range designs are read-only here: change them in Git, then pull. Nobody checked who made a commit: its author is what the commit says.</p>
+          <p className="mb-3 text-small text-muted">Read-only here: change them in Git, then pull. A commit's author is only what the commit says.</p>
           <ul aria-label="Linked repositories" className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {d.sources.map((s) => <SourceRow key={s.id} s={s} projects={d.projects.filter((p) => p.sourceId === s.id).length} onPulled={(list) => setBrought({ from: s.url, list })} />)}
           </ul>

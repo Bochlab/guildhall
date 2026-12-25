@@ -33,11 +33,11 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Teach.** Put people into Classes, assign Courses and Campaigns with dates, and see where everyone stands. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
-![A Class of four people in Teach, with each person's progress on six Courses](docs/assets/class.webp)
+![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
 
-**Make content.** Write Courses and Range designs in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Write pages as the learner sees them and draw Ranges on a map in the Forge, a web editor over plain files, or link a Git repository. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
 
-![The Forge: a Check of a Range Unit in the editor, and beside it the instructions as the learner reads them](docs/assets/editor.webp)
+![The Forge: a page of a Course in the editor, with a console block and a table written as the learner sees them](docs/assets/editor.webp)
 
 **Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish.
 

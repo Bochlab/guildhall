@@ -839,11 +839,15 @@ func (c *Client) ready(ctx context.Context) (*link, error) {
 // decodes a 2xx JSON reply into out (nil discards it). It is for calls this
 // client has no method for yet, such as the live suite's Range calls.
 func (c *Client) Do(ctx context.Context, method, path, contentType string, body io.Reader, out any) error {
+	return c.do(ctx, method, "/api/v2"+path, contentType, body, out)
+}
+
+func (c *Client) do(ctx context.Context, method, path, contentType string, body io.Reader, out any) error {
 	l, err := c.ready(ctx)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, l.url+"/api/v2"+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, l.url+path, body)
 	if err != nil {
 		return err
 	}

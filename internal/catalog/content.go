@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/ludus"
 )
 
 // FolderError says why files cannot become a release.
@@ -112,15 +114,25 @@ func (c *Catalog) checkTemplates(ctx context.Context, need []dep, s tree) error 
 	return &FolderError{Reason: msg, cause: &fieldError{s.blueprints[0].config, field, errors.New(msg)}, unit: unit, field: field}
 }
 
-// Templates names the templates of the Ludus server, built or not: what a Range design may use.
-func (c *Catalog) Templates(ctx context.Context) ([]string, error) {
+// Templates are those of the Ludus server, built or not: what a Range design may use.
+func (c *Catalog) Templates(ctx context.Context) ([]api.LudusTemplate, error) {
 	ts, err := c.ludus.Templates(ctx)
-	out := []string{}
+	out := []api.LudusTemplate{}
 	for _, t := range ts {
-		out = append(out, t.Name)
+		out = append(out, api.LudusTemplate{Name: t.Name, Built: t.Built, Windows: t.OS == "windows"})
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, func(a, b api.LudusTemplate) int { return strings.Compare(a.Name, b.Name) })
 	return out, err
+}
+
+// ConfigSchema is the Ludus server's own description of a range config, which the Forge marks mistakes by while someone
+// types; null where Ludus serves none. It is a hint alone: Check and Ludus decide.
+func (c *Catalog) ConfigSchema(ctx context.Context) (json.RawMessage, error) {
+	s, err := c.ludus.ConfigSchema(ctx)
+	if e := new(ludus.StatusError); errors.As(err, &e) {
+		return json.RawMessage("null"), nil
+	}
+	return s, err
 }
 
 // roleTar packs the role in dir as the ludus CLI does: a plain tar with every file under name/.

@@ -26,16 +26,23 @@ const packed = (): Plugin => ({
 
 const SITES = ["learn", "arena", "teach", "forge", "admin"]
 const START_KB = 122
+/** The packages only the Forge's editor loads. */
+const EDITOR = /\/node_modules\/(yaml|@codemirror|@lezer|@tiptap|prosemirror-[a-z-]+|node-diff3)\//
 
-/** Fails the build when what a site loads to start is over START_KB packed, or holds a file of another site, and when the
- * YAML reader is in a file that others than the Forge's editor load. */
+/** Fails the build when what a site loads to start is over START_KB packed, or holds a file of another site, and when a
+ * package of the Forge's editor is in a file that others load. */
 const sites = (): Plugin => ({
   name: "sites",
   apply: "build",
   generateBundle(_, bundle) {
     const chunks = Object.values(bundle).filter((c) => c.type === "chunk")
-    const yaml = chunks.filter((c) => c.moduleIds.some((m) => m.includes("/node_modules/yaml/")))
-    if (yaml.length !== 1 || !yaml[0].moduleIds.some((m) => m.endsWith("/src/sites/forge/edit/Editor.tsx"))) this.error("the YAML reader belongs in the file of the Forge's editor alone")
+    // What anyone can get to without the editor holds none of its packages.
+    const editor = chunks.find((c) => c.moduleIds.some((m) => m.endsWith("/src/sites/forge/edit/Editor.tsx")))
+    const others = new Set<string>()
+    const reach = (f: string) => { if (others.has(f) || f === editor?.fileName) return; others.add(f); const c = chunks.find((c) => c.fileName === f); [...c?.imports ?? [], ...c?.dynamicImports ?? []].forEach(reach) }
+    chunks.filter((c) => c.isEntry).forEach((c) => reach(c.fileName))
+    const heavy = chunks.filter((c) => others.has(c.fileName)).flatMap((c) => c.moduleIds).find((m) => EDITOR.test(m))
+    if (!editor || heavy) this.error(`${heavy ?? "the Forge's editor"} belongs to the Forge's editor alone`)
     for (const site of SITES) {
       const own = chunks.find((c) => c.facadeModuleId?.endsWith(`/src/sites/${site}/index.tsx`))
       if (!own) this.error(`the site ${site} has no file of its own to load`)
@@ -73,10 +80,14 @@ const notices = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), tailwindcss(), sites(), notices(), packed()],
   // A site's own files carry its name, so that anyone can see which site a browser loads.
-  build: { rolldownOptions: { output: { chunkFileNames: (c) => {
-    const site = c.moduleIds.map((m) => /\/src\/sites\/(\w+)\//.exec(m)?.[1]).find(Boolean)
-    return `assets/${site && site !== c.name ? `${site}.` : ""}[name]-[hash].js`
-  } } } },
+  build: { rolldownOptions: { output: {
+    chunkFileNames: (c) => {
+      const site = c.moduleIds.map((m) => /\/src\/sites\/(\w+)\//.exec(m)?.[1]).find(Boolean)
+      return `assets/${site && site !== c.name ? `${site}.` : ""}[name]-[hash].js`
+    },
+    // The icons that nearly everything uses are one file. Each in its own costs more than it saves.
+    codeSplitting: { groups: [{ name: "icons", test: /\/node_modules\/lucide-react\//, minShareCount: 10 }] },
+  } } },
   test: { css: true }, // src/look.test.ts reads the stylesheet
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   // `npm run dev` proxies the API to a local Guildhall on :8080.

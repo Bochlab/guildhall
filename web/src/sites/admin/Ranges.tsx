@@ -18,7 +18,7 @@ export function Ranges() {
   const gone = far.error instanceof ApiError && far.error.status === 404
   return (
     <>
-      <PageHeader title="Everyone's Ranges" line="Every Range on the Ludus server and whose it is." />
+      <PageHeader title="Everyone's Ranges" />
       {gone && <Note tone="info" role="status" className="mb-4">The Range this page was opened for is gone.</Note>}
       <Listing what="Ranges" {...paged(l)} onMore={undefined} empty={<EmptyState small title="Nobody has a Range" />}>
         <RangeList stale={l.list.isError && <ReadState query={l.list} what="Ranges" />} list={items} label="Everyone's Ranges" everyone at={at} far={gone ? undefined : far.data}

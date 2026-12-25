@@ -10,6 +10,7 @@ import { plural } from "@/lib/course"
 import { isOpen, statesOf } from "@/lib/forge"
 import { anyOf, leftOf, needsNobody, nextOf, type Step } from "@/lib/next"
 import { minute } from "@/lib/format"
+import { mayEnter } from "@/lib/sites"
 import { useMe } from "@/shared/me"
 import { SwitchTo } from "@/shared/ViewAs"
 import { type Remarks, toSend } from "./Comments"
@@ -166,7 +167,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
       <>{me.isAdmin && <Button asChild variant="normal"><Link to="/admin/people"><UserPlus aria-hidden /> Invite someone</Link></Button>}{takeBack}</>],
     approved: [open?.problem ? <>It could not go live: {open.problem}{open.triesAt && <> Guildhall tries again at {minute(open.triesAt)}.</>}</> : "It goes live once Ludus holds what it needs.",
       <Button disabled={live.isPending} onClick={() => live.mutate(open!)}><RotateCcw aria-hidden /> {live.isPending ? "Trying..." : "Try again now"}</Button>, takeBack],
-    done: ["", undefined, <InLibrary p={p}>Open it in the Library</InLibrary>],
+    done: ["", p.kind === "course" && mayEnter(me, "teach") && <Button asChild variant="normal"><Link to={`/teach/assignments/new?course=${encodeURIComponent(p.slug)}`}>Assign it</Link></Button>, <InLibrary p={p}>Open it in the Library</InLibrary>],
     retired: ["", undefined, <InLibrary p={p}>Bring it back in the Library</InLibrary>],
   }
   const [line, main, more] = says[now]

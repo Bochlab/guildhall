@@ -141,7 +141,7 @@ function Misses({ k, c }: { k: OpenCourse; c: Course }) {
   return (
     <section className="mb-4" aria-label="What people get wrong">
       <h3 className="section-title mb-1">What people get wrong</h3>
-      <p className="mb-2 text-small text-muted">Who tried it and never got it right on this version, the most missed first.{c.style === "exam" && " An Exam counts once it is signed off."}</p>
+      <p className="mb-2 text-small text-muted">Learners who tried it and never got it right on this version, the most missed first.{c.style === "exam" && " An Exam counts once it is signed off."}</p>
       {classes.length > 0 && (
         <label className="mb-2 flex w-fit items-center gap-2 text-small">Class
           <select className="input w-auto" value={group} onChange={(e) => setGroup(e.target.value)}>

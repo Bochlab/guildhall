@@ -33,10 +33,10 @@ onAdminPage(async () => {
 })
 test.afterAll(async () => { await dana?.context().close() })
 
-type Hands = { press: (l: Locator) => Promise<void>; fill: (l: Locator, text: string) => Promise<void>; pick: (l: Locator, label: string) => Promise<void>; right: (question: Locator, n: number) => Promise<void> }
+type Hands = { press: (l: Locator) => Promise<void>; fill: (l: Locator, text: string) => Promise<void>; /** a page, key by key */ write: (l: Locator, text: string) => Promise<void>; pick: (l: Locator, label: string) => Promise<void>; right: (question: Locator, n: number) => Promise<void> }
 
 const touch: Hands = {
-  press: (l) => l.click(), fill: (l, text) => l.fill(text), pick: async (l, label) => { await l.selectOption({ label }) },
+  press: (l) => l.click(), fill: (l, text) => l.fill(text), write: async (l, text) => { await l.click(); await l.press("ControlOrMeta+a"); await l.pressSequentially(text) }, pick: async (l, label) => { await l.selectOption({ label }) },
   right: (q, n) => q.getByRole("radio", { name: `Answer ${n} is right` }).check(),
 }
 
@@ -50,6 +50,7 @@ async function reach(p: Page, l: Locator) {
 const keyboard = (p: Page): Hands => ({
   press: async (l) => { await reach(p, l); await p.keyboard.press("Enter") },
   fill: async (l, text) => { await reach(p, l); await p.keyboard.press("ControlOrMeta+a"); await p.keyboard.type(text) },
+  write: async (l, text) => { await reach(p, l); await p.keyboard.press("ControlOrMeta+a"); await p.keyboard.type(text) },
   pick: async (l, label) => { await reach(p, l); await p.keyboard.type(label); await expect(l.locator("option:checked")).toHaveText(label) },
   right: async (q, n) => { // while none is marked, Tab stops at any one of them
     const radios = q.getByRole("radio"), on = () => radios.evaluateAll((all) => all.indexOf(document.activeElement as HTMLElement))
@@ -61,6 +62,11 @@ const keyboard = (p: Page): Hands => ({
   },
 })
 
+/** What a text field for a file holds, line by line. Of a long file it draws only what is near the view. */
+const written = async (field: Locator) => (await field.locator(".cm-line").allTextContents()).join("\n")
+const holds = (field: Locator, text: string | RegExp) => (typeof text === "string" ? expect.poll(() => written(field)).toBe(text) : expect.poll(() => written(field)).toMatch(text))
+/** Puts a page in as its Markdown. */
+const asText = async (p: Page, text: string) => { await button(p, "Markdown").click(); await p.getByRole("textbox", { name: "Page" }).fill(text) }
 const outline = (p: Page, what = "Units") => p.getByRole("navigation", { name: what })
 const button = (p: Page, name: string | RegExp) => p.getByRole("button", { name, exact: typeof name === "string" })
 const saved = (p: Page, n: number) => expect(p.getByRole("region", { name: "Unsaved work" })).toContainText(`saved as revision ${n}`, { ignoreCase: true })
@@ -82,8 +88,8 @@ async function makeCourse(p: Page, h: Hands, title: string, look?: (where: strin
   await h.press(button(p, "New project"))
   await h.fill(p.getByLabel("Title"), title)
   await h.press(button(p, "Create project"))
-  await h.fill(p.getByRole("textbox", { name: "Page" }), "# Start here\n\nA file has an owner. Read it with **ls -l**.\n")
-  await expect(p.getByRole("region", { name: "What the learner reads" }).locator("strong")).toHaveText("ls -l")
+  await h.write(p.getByRole("textbox", { name: "Page" }), "# Start here\nA file has an owner. Read it with **ls -l**.")
+  await expect(p.getByRole("region", { name: "Page" }).locator("strong")).toHaveText("ls -l")
 
   await addUnit(p, h, "Quiz: questions with a score to pass", "Check yourself")
   const q = p.getByRole("list", { name: "Questions" }).getByRole("listitem").first()
@@ -95,7 +101,7 @@ async function makeCourse(p: Page, h: Hands, title: string, look?: (where: strin
 
   await addUnit(p, h, "Range Unit: work on a Range that Guildhall grades", "Read the flag")
   await h.pick(p.getByLabel("Range design"), "Kali desktop")
-  await h.fill(p.getByRole("textbox", { name: "Instructions" }), "Open a terminal and read the flag.\n")
+  await h.write(p.getByRole("textbox", { name: "Instructions" }), "Open a terminal and read the flag.")
   await h.press(button(p, "Add a Check"))
   await h.fill(p.getByLabel("What the learner has to do"), "The word in the flag")
   await h.fill(p.getByLabel("Right answer"), "guildhall")
@@ -143,8 +149,7 @@ test("an Author makes a Course on a phone, someone else approves it, and a learn
   learner = ((await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]).find((p) => p.email === "kim@example.com")!.id
   await post("/api/assignments", { kind: "course", slug: "file-owners", personIds: [learner] })
   await kim.goto("/courses/file-owners/start")
-  await kim.getByRole("button", { name: "Mark as read" }).click()
-  await kim.locator("#play-next").click()
+  await kim.getByRole("button", { name: "Mark as read and go on" }).click()
   await kim.getByRole("radio", { name: "ls -l" }).check()
   await kim.getByRole("button", { name: "Submit answers" }).click()
   await expect(kim.getByText("Passed", { exact: true }).first()).toBeVisible()
@@ -177,22 +182,22 @@ test("two people work on one project, and nobody's work is lost", async () => {
   const c = await course("two-people")
   const text = dana.getByRole("textbox", { name: "Page" })
   await dana.goto(c.at)
-  await text.fill("Dana was here.\n")
+  await asText(dana, "Dana was here.\n")
   // The Admin changes another file. It shows here by itself, and what Dana types stays; both are in the next revision.
   const yml = await read(c.id, 1, c.yml)
   await put(c.id, 1, c.yml, yml.replace("Start here", "Begin here"))
   await expect(dana.getByText(/saved by admin/)).toBeVisible({ timeout: 10_000 })
   await expect(outline(dana).getByRole("button", { name: "Begin here" })).toBeVisible()
-  await expect(text).toHaveValue("Dana was here.\n")
+  await expect(text).toHaveText("Dana was here.")
   await expect(text).toBeFocused()
   await button(dana, "Save").click()
   await expect(dana.getByText("Saved as revision 3, on top of admin's revision 2.")).toBeVisible()
   expect(await read(c.id, 3, c.yml)).toContain("Begin here")
   // The same file: both versions show, and Dana decides. Hers over it says so in the history.
-  await text.fill("Dana was here twice.\n")
+  await asText(dana, "Dana was here twice.\n")
   await put(c.id, 3, c.start, "The Admin was here.\n")
   await expect(dana.getByText("Someone saved another version of start.md while you work on it.", { exact: false })).toBeVisible({ timeout: 10_000 })
-  await expect(text).toHaveValue("Dana was here twice.\n")
+  await expect(text).toHaveText("Dana was here twice.")
   await button(dana, "Save").click()
   const both = dana.getByRole("dialog", { name: "admin changed start.md too" })
   await expect(both.getByRole("region", { name: "Changes to " + c.start })).toContainText("- The Admin was here.")
@@ -208,11 +213,11 @@ test("two people work on one project, and nobody's work is lost", async () => {
   await shots(dana, "editor-revisions")
   // Or theirs.
   await outline(dana).getByRole("button", { name: "Begin here" }).click()
-  await text.fill("No, this.\n")
+  await asText(dana, "No, this.\n")
   await put(c.id, 5, c.start, "The Admin again.\n")
   await button(dana, "Save").click()
   await both.getByRole("button", { name: "Take admin's" }).click()
-  await expect(text).toHaveValue("The Admin again.\n")
+  await expect(text).toHaveText("The Admin again.")
 })
 
 test("unsaved work outlives a reload, every way off the page and a lost connection", async () => {
@@ -220,17 +225,17 @@ test("unsaved work outlives a reload, every way off the page and a lost connecti
   const c = await course("kept-work")
   const text = dana.getByRole("textbox", { name: "Page" })
   await dana.goto(c.at)
-  await text.fill("Not saved yet.\n")
+  await asText(dana, "Not saved yet.\n")
   await expect(dana.getByText("Unsaved work is kept in this browser tab until you save it, close the tab or sign out.")).toBeVisible()
   let asked = 0
   const accept = (d: { type(): string; accept(): Promise<void> }) => { if (d.type() === "beforeunload") asked++; void d.accept() }
   dana.on("dialog", accept)
   await dana.reload()
   expect(asked, "the browser asks before a reload").toBe(1)
-  await expect(text).toHaveValue("Not saved yet.\n")
+  await expect(text).toHaveText("Not saved yet.")
   // Every way off the page keeps it: the menu, the site switcher, a link, and Back. The lists say where it is.
   const main = dana.getByRole("navigation", { name: "Main" }), sites = dana.getByRole("navigation", { name: "Sites" })
-  const back = async () => { await dana.goBack(); await expect(text).toHaveValue("Not saved yet.\n") }
+  const back = async () => { await dana.goBack(); await expect(text).toHaveText("Not saved yet.") }
   await main.getByRole("link", { name: /^Releases/ }).click()
   await expect(dana.getByRole("heading", { level: 1, name: "Releases" })).toBeVisible()
   await back()
@@ -244,7 +249,7 @@ test("unsaved work outlives a reload, every way off the page and a lost connecti
   await dana.goto("/forge")
   await expect(dana.getByRole("list", { name: "You worked on" }).getByRole("listitem").first()).toContainText("Unsaved changes")
   await dana.getByRole("link", { name: /kept-work/ }).click()
-  await expect(text).toHaveValue("Not saved yet.\n")
+  await expect(text).toHaveText("Not saved yet.")
   dana.off("dialog", accept)
   // The server saves it, and its answer is lost: the next try finds that it is there.
   await dana.route("**/save", async (r) => { await r.fetch(); await r.abort() }, { times: 1 })
@@ -255,10 +260,10 @@ test("unsaved work outlives a reload, every way off the page and a lost connecti
   await expect(dana.getByText("Everything is saved.")).toBeVisible()
   expect(await read(c.id, 2, c.start)).toBe("Not saved yet.\n")
   // Drop it all.
-  await text.fill("Never mind.\n")
+  await asText(dana, "Never mind.\n")
   await button(dana, "Discard").click()
   await dana.getByRole("dialog").getByRole("button", { name: "Discard them" }).click()
-  await expect(text).toHaveValue("Not saved yet.\n")
+  await expect(text).toHaveText("Not saved yet.")
 })
 
 test("signing out asks for unsaved work and drops it, a login that ran out keeps it, and nobody else gets it", async () => {
@@ -275,7 +280,7 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   dana.on("dialog", accept)
   await (await person("lee@example.com")).context().close()
   await dana.goto(c.at)
-  await text.fill("The answer is 42.\n")
+  await asText(dana, "The answer is 42.\n")
 
   // It ran out: Save says so and leads to the sign-in, and the same person finds it again.
   await dana.context().clearCookies()
@@ -284,7 +289,7 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   await checkAll(dana, "a save after the login ran out")
   await dana.getByRole("link", { name: "Sign in again" }).click()
   await signIn("dana@example.com")
-  await expect(text).toHaveValue("The answer is 42.\n")
+  await expect(text).toHaveText("The answer is 42.")
 
   // Signing out asks, and says where it is. Staying keeps it, also when the server does not answer.
   await button(dana, "Log out").click()
@@ -296,7 +301,7 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   await ask.getByRole("button", { name: "Sign out and drop them" }).click()
   await expect(ask.getByRole("alert")).toBeVisible()
   await ask.getByRole("button", { name: "Stay signed in" }).click()
-  await expect(text).toHaveValue("The answer is 42.\n")
+  await expect(text).toHaveText("The answer is 42.")
   expect(await kept()).toBe(1)
   await dana.goto("/profile")
   await button(dana, "Sign out").click()
@@ -306,10 +311,10 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
   await signIn("dana@example.com")
   await expect(dana).toHaveURL(/:\d+\/$/)
   await dana.goto(c.at)
-  await expect(text).toHaveValue(/Write the first page/)
+  await expect(text).toHaveText(/Write the first page/)
 
   // It ran out, and someone else signs in on the tab.
-  await text.fill("The answer is 42.\n")
+  await asText(dana, "The answer is 42.\n")
   await dana.context().clearCookies()
   await dana.reload()
   await signIn("lee@example.com")
@@ -325,6 +330,132 @@ test("signing out asks for unsaved work and drops it, a login that ran out keeps
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
 
+test("a page is written as the learner sees it, and only the lines that change are written anew", async () => {
+  test.setTimeout(240_000)
+  const c = await course("a-page")
+  // A page of someone who writes Markdown in ways of their own, with what no block shows.
+  const before = "# A page\n\nIt *has*   its own\nlines.\n\n* one\n* two\n\n| a | b |\n|:--|--:|\n| `x` | 1 |\n\n<img src=x onerror=\"document.title='ran'\">\n\n~~~console\n$ id\n~~~\n\nThe end.\n"
+  await put(c.id, 1, c.start, before)
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" }), bar = dana.getByRole("group", { name: "Formatting" }), menu = dana.getByRole("listbox", { name: "Insert" })
+  await expect(text.locator("table")).toBeVisible()
+  await expect(dana.getByText("No unsaved changes.")).toBeVisible() // it was only opened
+  await expect(text).toContainText("onerror")
+  // The menu of /, by keyboard: a box, its kind, and back out of it.
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  await dana.keyboard.press("Enter")
+  await dana.keyboard.type("/ti")
+  await expect(menu.getByRole("option")).toHaveText([/^Tip or warning/])
+  await shots(dana, "editor-page-menu")
+  await dana.keyboard.press("Enter")
+  await dana.keyboard.type("Look at run.sh with *care*, or at https://example.com now.")
+  await text.getByLabel("Kind of box").selectOption({ label: "Warning" })
+  // A word in a cell, a row, and a block that moves up past the box.
+  await text.getByRole("cell", { name: "1" }).click()
+  await dana.keyboard.press("End")
+  await dana.keyboard.type("2")
+  await dana.getByRole("group", { name: "Table" }).getByRole("button", { name: "Add a row" }).click()
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("Alt+ArrowDown")
+  // A link asks for its address, and takes one without https://.
+  await dana.keyboard.press("End")
+  await bar.getByRole("button", { name: "Link" }).click()
+  const win = dana.getByRole("dialog", { name: "Link" })
+  await win.getByLabel("Text").fill("More")
+  await win.getByLabel("Address").fill("example.org/x")
+  await checkAll(dana, "the window of a link")
+  await win.getByRole("button", { name: "Done" }).click()
+  await expect(text.getByRole("link", { name: "More" })).toHaveAttribute("href", "https://example.org/x")
+  await checkAll(dana, "a page being written")
+  await shots(dana, "editor-page")
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, c.start)).toBe(before.replace("| `x` | 1 |", "| `x` | 12 |\n| | |").replace("The end.\n", "> [!WARNING]\n> Look at run.sh with *care*, or at <https://example.com> now.\n\nThe end.[More](https://example.org/x)\n"))
+  // What is pasted is read as a page and runs nothing.
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  await text.evaluate((e) => {
+    const d = new DataTransfer()
+    d.setData("text/html", `<p>Pasted <b>text</b><script>document.title = "ran"</script><img src=x onerror="document.title='ran'"><a href="javascript:document.title='ran'">here</a></p><iframe srcdoc="<script>parent.document.title='ran'</script>"></iframe>`)
+    e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }))
+  })
+  await expect(text).toContainText("Pasted text")
+  await expect(text.locator("iframe, script, a[href^='javascript']")).toHaveCount(0)
+  await button(dana, "As a learner").click()
+  await expect(dana.getByRole("region", { name: "What the learner reads" })).toContainText("Pasted text")
+  await button(dana, "Markdown").click()
+  await holds(text, /Pasted \*\*text\*\*(?!.*(script|javascript|onerror))/)
+  await expect(dana).not.toHaveTitle(/ran/)
+  // Undo takes a change of the page back, and the file is as it was saved.
+  await button(dana, "Discard").click()
+  await dana.getByRole("dialog").getByRole("button", { name: "Discard them" }).click()
+  await button(dana, "Write").click()
+  await text.getByText("The end.").click()
+  await dana.keyboard.type("x")
+  await bar.getByRole("button", { name: "Undo" }).click()
+  await expect(dana.getByText("No unsaved changes.")).toBeVisible()
+})
+
+test("what is cut or copied in a page comes back whole", async () => {
+  test.setTimeout(120_000)
+  const c = await course("a-paste")
+  const before = "# A page\n\n> [!WARNING]\n> Mind *this*.\n\n~~~console\n$ id\n~~~\n\n```diagram\nalt: Two boxes\nA -> B: goes\n```\n\n* one\n\n* two\n\n| a | b |\n|:--|--:|\n| `x` | 1 |\n\n![A picture](images/a.png) of\ntwo lines\n\n<!-- a remark -->\n\nThe end.\n"
+  await put(c.id, 1, c.start, before)
+  await dana.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" })
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("ControlOrMeta+a")
+  await dana.keyboard.press("ControlOrMeta+x")
+  await expect(text).not.toContainText("The end.")
+  // Elsewhere it is Markdown.
+  expect(await dana.evaluate(() => navigator.clipboard.readText())).toContain("```diagram\nalt: Two boxes")
+  await dana.keyboard.press("ControlOrMeta+v")
+  await expect(text).toContainText("The end.")
+  await expect(dana.getByText("No unsaved changes.")).toBeVisible() // the file is as it was, to the letter
+  // A few words are only words, and what an office program copies is its text and not the picture of it.
+  const paste = (html: string, plain: string, picture = false) => text.evaluate((e, [html, plain, picture]) => {
+    const d = new DataTransfer()
+    d.setData("text/html", html as string)
+    d.setData("text/plain", plain as string)
+    if (picture) d.items.add(new File(["x"], "image.png", { type: "image/png" }))
+    e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }))
+  }, [html, plain, picture] as const)
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  await paste("<p>From the office</p>", "From the office", true)
+  await expect(text).toContainText("The end.From the office")
+  await expect(dana.getByRole("dialog")).toHaveCount(0)
+  // Blocks that a page cannot hold are not taken from what another site put there: its text is.
+  await paste(`<p data-blocks='{"content":[{"type":"raw","attrs":{"source":{"evil":1}}}]}'>, and more</p>`, ", and more")
+  await expect(text).toContainText("From the office, and more")
+  const x = '{"type":"paragraph","content":[{"type":"text","text":"x"}]}'
+  const hostile = [
+    "null", "{}", "[", '{"content":[{"type":"paragraph"}],"openStart":9,"openEnd":9}',
+    `{"content":[{"type":"bulletList","content":[${x}]}]}`,
+    `{"content":[{"type":"blockquote","content":[{"type":"listItem","content":[${x}]}]}]}`,
+    `{"content":[{"type":"bulletList","content":[${x}]}],"openStart":1,"openEnd":1}`,
+    `{"content":[{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","attrs":{"colspan":20000000},"content":[${x}]}]}]}]}`,
+  ]
+  for (const [i, data] of hostile.entries()) {
+    await paste(`<div data-blocks='${data}'><p>, safe ${i}</p></div>`, `, safe ${i}`)
+    await expect(text, data).toContainText(`, safe ${i}`)
+  }
+  // Nor are blocks that hide beside other text.
+  await paste(`<div data-blocks='{"content":[${x}]}'></div><p>, the last</p>`, ", the last")
+  await expect(text).toContainText(", safe 7, the last")
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, c.start)).toContain("The end.From the office, and more, safe 0")
+  // A word from a list, a box or a cell is that word elsewhere, without the marks of what it stood in.
+  for (const word of ["two", "Mind", "x"]) {
+    await (word === "x" ? text.getByRole("cell", { name: "x", exact: true }).locator("code") : text.getByText(word === "Mind" ? /^Mind/ : /^two$/)).dblclick(word === "Mind" ? { position: { x: 8, y: 8 } } : {})
+    await dana.keyboard.press("ControlOrMeta+c")
+    expect((await dana.evaluate(() => navigator.clipboard.readText())).trim()).toMatch(new RegExp("^`?" + word + "`?$"))
+  }
+})
+
 test("pictures go in together, with words for who cannot see them", async () => {
   test.setTimeout(240_000)
   const c = await course("with-pictures")
@@ -338,8 +469,9 @@ test("pictures go in together, with words for who cannot see them", async () => 
   await checkAll(dana, "the window of new pictures")
   await win.getByRole("button", { name: "Add to the page" }).click()
   await expect(win).toBeHidden()
-  await expect(dana.getByRole("textbox", { name: "Page" })).toHaveValue(/!\[The network\]\(images\/the-map\.png\)\n\n!\[The same network\]\(images\/the-map-2\.png\)/)
   await expect.poll(() => dana.getByRole("img", { name: "The same network" }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1)
+  await button(dana, "Markdown").click()
+  await holds(dana.getByRole("textbox", { name: "Page" }), /!\[The network\]\(images\/the-map\.png\)\n\n!\[The same network\]\(images\/the-map-2\.png\)/)
   await button(dana, "Save").click()
   await saved(dana, 3) // both pictures were one revision
 })
@@ -411,12 +543,12 @@ test("what was removed comes back with its text, and a new one gets the focus", 
   await expect(undo).toHaveCount(0)
   // A unit, with its page.
   await outline(dana).getByRole("button", { name: "Start" }).click()
-  await dana.getByRole("textbox", { name: "Page" }).fill("Mine.\n")
+  await asText(dana, "Mine.\n")
   await dana.getByRole("heading", { name: "Page settings" }).click()
   await button(dana, "Remove unit").click()
   await expect(undo).toBeFocused()
   await undo.click()
-  await expect(dana.getByRole("textbox", { name: "Page" })).toHaveValue("Mine.\n")
+  await expect(dana.getByRole("textbox", { name: "Page" })).toHaveText("Mine.")
   await expect(outline(dana).getByRole("list", { name: "Units" }).getByRole("listitem")).toHaveText([/^Start/, /^Quiz/])
   // Also once it is saved.
   await dana.getByRole("heading", { name: "Page settings" }).click()
@@ -424,7 +556,7 @@ test("what was removed comes back with its text, and a new one gets the focus", 
   await button(dana, "Save").click()
   await saved(dana, 3)
   await undo.click()
-  await expect(dana.getByRole("textbox", { name: "Page" })).toHaveValue("Mine.\n")
+  await expect(dana.getByRole("textbox", { name: "Page" })).toHaveText("Mine.")
   await button(dana, "Save").click()
   await saved(dana, 4)
   expect(await read(c.id, 4, c.yml)).toContain("      - key: q1 # the first\n        prompt: \"One!\"\n")
@@ -499,7 +631,7 @@ test("another tab signs in someone else, and this one shows and saves nothing of
   await (await person("mia@example.com", "Author")).context().close()
   await dana.goto(c.at)
   const text = dana.getByRole("textbox", { name: "Page" }), secret = "The answer is 42."
-  await text.fill(secret + "\n")
+  await asText(dana, secret + "\n")
   const other = await dana.context().newPage()
   await other.goto("/")
   await button(other, "Log out").click()
@@ -510,14 +642,15 @@ test("another tab signs in someone else, and this one shows and saves nothing of
   // Dana's work is not Mia's to save, whatever this tab knows by then.
   let sent = 0
   dana.on("request", (r) => { if (r.url().endsWith("/save")) sent++ })
-  if (await text.inputValue().catch(() => "") === secret + "\n") await button(dana, "Save").click({ timeout: 3000 }).catch(() => {})
+  if ((await text.textContent().catch(() => "")) === secret) await button(dana, "Save").click({ timeout: 3000 }).catch(() => {})
   await dana.evaluate(() => window.dispatchEvent(new Event("visibilitychange"))).catch(() => {}) // the Save had it begin anew already
-  await expect(text).toHaveValue(/Write the first page/)
+  await expect(text).toHaveText(/Write the first page/)
   await expect(dana.getByText("mia", { exact: true })).toBeVisible()
   expect(await dana.content()).not.toContain(secret)
   expect(await dana.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("guildhall-forge:")).length)).toBe(0)
   expect(sent).toBe(0)
-  await expect(button(dana, /^Undo/)).toHaveCount(0)
+  await expect(button(dana, /^Undo/)).toHaveCount(1) // the one of the page's text, with nothing to take back
+  await expect(button(dana, /^Undo/)).toBeDisabled()
   await button(other, "Log out").click()
   await other.getByLabel("Email").fill("dana@example.com")
   await other.getByLabel("Password", { exact: true }).fill(password)
@@ -525,7 +658,7 @@ test("another tab signs in someone else, and this one shows and saves nothing of
   await expect(other).toHaveURL(/:\d+\/$/)
   await other.close()
   await dana.goto(c.at)
-  await expect(text).toHaveValue(/Write the first page/)
+  await expect(text).toHaveText(/Write the first page/)
 })
 
 test("the next step never speaks for unsaved work: that is saved first, and then it says what was found", async () => {
@@ -534,7 +667,7 @@ test("the next step never speaks for unsaved work: that is saved first, and then
   await expect(stands(dana).getByRole("button", { name: /^(Publish|Send to review)$/ })).toBeVisible()
   await addUnit(dana, touch, "Range Unit: work on a Range that Guildhall grades", "Read the flag")
   await dana.getByLabel("Range design").selectOption({ label: "Kali desktop" })
-  await dana.getByRole("textbox", { name: "Instructions" }).fill("Open a terminal and read the flag.\n")
+  await dana.getByRole("textbox", { name: "Instructions" }).fill("Open a terminal and read the flag.")
   await button(dana, "Add a Check").click()
   await dana.getByLabel("What the learner has to do").fill("The word in the flag") // and no right answer
   // Nothing goes on with what was saved before.
@@ -557,7 +690,7 @@ test("deleting a project drops its unsaved work", async () => {
   await button(dana, "New project").click()
   await dana.getByLabel("Title").fill("Short lived")
   await button(dana, "Create project").click()
-  await dana.getByRole("textbox", { name: "Page" }).fill("The answer is 42.\n")
+  await dana.getByRole("textbox", { name: "Page" }).fill("The answer is 42.")
   const kept = () => dana.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("guildhall-forge:")).length)
   const before = await kept()
   await outline(dana).getByRole("button", { name: "Course settings" }).click()
@@ -620,44 +753,28 @@ test("a file that no form can show is opened as text at its line, and what is wr
   expect(await read(c.id, 3, c.yml)).toBe(hand.replace("'By hand'", '"By a form"'))
 })
 
-test("YAML highlighting follows the field and saves the original spelling and line endings", async () => {
+test("the text of a file keeps its spelling and line endings, and marks what no YAML reader takes", async () => {
   const c = await course("highlight")
   const path = "courses/highlight/notes.yaml"
-  const text = "# Montréal <b> & notes\nname: '001'  # keep\n" + "items:\n" + "  - false\n".repeat(80) + "long: " + "x".repeat(200) + "\n"
+  const text = "# Montréal <b> & notes\nname: '001'  # keep\n" + "items:\n" + "  - false\n".repeat(20) + "long: " + "x".repeat(200) + "\n"
   await put(c.id, 1, path, text.replaceAll("\n", "\r\n"))
   await dana.goto(c.at)
   await outline(dana).getByRole("button", { name: "Files" }).click()
   await dana.getByRole("button", { name: path }).click()
   const field = dana.getByRole("textbox", { name: path })
-  const layer = dana.locator(".yaml-layer")
-  await expect(field).toHaveValue(text)
-  await expect(layer.locator(".hljs-attr").first()).toContainText("name")
-  await expect(layer.locator(".hljs-comment").first()).toHaveText("# Montréal <b> & notes")
-  await expect(layer.locator("b")).toHaveCount(0)
-  await field.press("ControlOrMeta+a")
-  expect(await field.evaluate((e: HTMLTextAreaElement) => e.value.slice(e.selectionStart, e.selectionEnd))).toBe(text)
+  await holds(field, text)
   await field.press("ControlOrMeta+End")
-  await field.pressSequentially("ok: true")
-  await expect(layer.locator(".hljs-literal").last()).toContainText("true")
-  await field.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight))
-  await expect.poll(() => field.evaluate((e) => {
-    const copy = e.previousElementSibling!
-    return e.scrollLeft > 0 && e.scrollTop > 0 && copy.scrollTop === e.scrollTop && copy.scrollLeft === e.scrollLeft
-  })).toBe(true)
+  await field.pressSequentially("ok: [true")
+  await expect(dana.locator(".cm-lint-marker-error")).toHaveCount(1)
+  await field.pressSequentially("]")
+  await expect(dana.locator(".cm-lint-marker-error")).toHaveCount(0)
   await field.press("Tab")
   await expect(field).not.toBeFocused()
-  await dana.emulateMedia({ forcedColors: "active" })
-  await expect(layer).toBeHidden()
-  await expect(field).toBeVisible()
-  await dana.emulateMedia({ forcedColors: "none" })
   await button(dana, "Save").click()
   await saved(dana, 3)
-  expect(await read(c.id, 3, path)).toBe((text + "ok: true").replaceAll("\n", "\r\n"))
+  expect(await read(c.id, 3, path)).toBe((text + "ok: [true]").replaceAll("\n", "\r\n"))
   await dana.reload()
-  await expect(field).toHaveValue(text + "ok: true")
-  await dana.getByRole("button", { name: c.start }).click()
-  await expect(dana.getByRole("textbox", { name: c.start })).toBeVisible()
-  await expect(layer).toHaveCount(0)
+  await holds(field, text + "ok: [true]")
 })
 
 test("a YAML edit keeps mixed line endings through a draft reload and a second save", async () => {
@@ -670,7 +787,7 @@ test("a YAML edit keeps mixed line endings through a draft reload and a second s
   await dana.getByRole("button", { name: path }).click()
   const field = dana.getByRole("textbox", { name: path })
   const changed = original.replace("001", "002")
-  await expect(field).toHaveValue(original.replaceAll("\r\n", "\n"))
+  await holds(field, original.replaceAll("\r\n", "\n"))
   await field.clear()
   await field.fill(changed.replaceAll("\r\n", "\n"))
   // A moved line takes its line end along.
@@ -681,8 +798,7 @@ test("a YAML edit keeps mixed line endings through a draft reload and a second s
   expect(await read(c.id, 3, path)).toBe(moved)
   await field.fill(changed.replaceAll("\r\n", "\n"))
   await dana.reload()
-  await expect(field).toHaveValue(changed.replaceAll("\r\n", "\n"))
-  await expect(dana.locator(".yaml-layer .hljs-comment").first()).toHaveText("# Résumé")
+  await holds(field, changed.replaceAll("\r\n", "\n"))
   await shots(dana, "forge-mixed-draft")
   await button(dana, "Save").click()
   await saved(dana, 4)
@@ -692,7 +808,7 @@ test("a YAML edit keeps mixed line endings through a draft reload and a second s
   await button(dana, "Save").click()
   await saved(dana, 5)
   await dana.reload()
-  await expect(field).toHaveValue(again.replaceAll("\r\n", "\n"))
+  await holds(field, again.replaceAll("\r\n", "\n"))
   expect(await read(c.id, 5, path)).toBe(again)
   // Someone else saves it with LF alone: the window shows the one line that differs, not all of them, and Dana's keep their ends.
   const mine = again.replace("002", "003")
@@ -723,8 +839,9 @@ test("a linked project can be read and not changed", async () => {
   await expect(button(dana, "Add a unit")).toHaveCount(0)
   await checkAll(dana, "a linked project")
   await outline(dana).getByRole("button", { name: "Files" }).click()
-  await expect(dana.getByRole("textbox", { name: c.yml })).not.toBeEditable()
-  await expect(dana.locator(".yaml-layer .hljs-attr").first()).toBeVisible()
+  await expect(dana.getByRole("textbox", { name: c.yml })).toHaveAttribute("aria-readonly", "true")
+  await dana.getByRole("textbox", { name: c.yml }).press("x")
+  await expect(dana.getByRole("region", { name: "Unsaved work" })).toHaveCount(0)
   await checkAll(dana, "read-only YAML")
   await shots(dana, "linked-yaml")
   await expect(button(dana, "New file")).toHaveCount(0)
@@ -743,16 +860,25 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await dana.getByLabel("Memory, in GB").fill("6")
   await expect(map).toContainText("files")
   await expect(map).toContainText("6 GB")
-  await expect(yaml).toHaveValue(/vm_name: "?'?\{\{ range_id \}\}-files/)
+  await button(dana, "YAML").click()
+  await holds(yaml, /vm_name: "?'?\{\{ range_id \}\}-files/)
   // The YAML changes the form, a comment in it stays, and half a line drops nothing.
-  await yaml.fill("# by hand\n" + (await yaml.inputValue()).replace("ram_gb: 6", "ram_gb: 8 # more"))
+  await yaml.fill("# by hand\n" + (await written(yaml)).replace("ram_gb: 6", "ram_gb: 8 # more"))
   await expect(dana.getByLabel("Memory, in GB")).toHaveValue("8")
-  await expect(dana.locator(".yaml-layer .hljs-comment").first()).toHaveText("# by hand")
-  const good = await yaml.inputValue()
+  const good = await written(yaml)
   await yaml.fill(good + "x: [\n")
-  await expect(dana.locator(".yaml-layer")).toContainText("x: [")
-  await expect(dana.getByText("The range config cannot be read as it is now")).toBeVisible()
+  await expect(dana.getByText(/^Line \d+ cannot be read yet\.$/)).toBeVisible()
+  await expect(dana.getByText("The form waits until the YAML can be read.")).toBeVisible()
+  await expect(map).toContainText("files")
+  await shots(dana, "yaml-broken")
   await yaml.fill(good)
+  // What this Ludus does not take is marked as it is typed, with the word that was meant.
+  await yaml.fill(good.replace("cpus:", "cpu:"))
+  await dana.locator(".cm-lint-marker-error").first().hover()
+  await expect(dana.getByText('A VM has no "cpu".')).toBeVisible()
+  await yaml.press("F8")
+  await dana.getByRole("button", { name: "Change it to cpus" }).first().click()
+  await holds(yaml, good)
   await button(dana, "Add a VM").click()
   const win = dana.getByRole("dialog", { name: "Add a VM" })
   await win.getByLabel("Name").fill("Desk")
@@ -760,7 +886,13 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await win.getByLabel("Network (VLAN)").fill("20")
   await checkAll(dana, "Add a VM window")
   await win.getByRole("button", { name: "Add it" }).click()
-  await expect(map.getByRole("region", { name: "VLAN 20" })).toContainText("desk")
+  await expect(map).toContainText("VLAN 20")
+  await expect(map.getByRole("button", { name: /^desk/ })).toHaveAttribute("aria-current", "true")
+  await expect(dana.locator(".cm-open").first()).toContainText("-desk")
+  await shots(dana, "yaml-open")
+  await checkAll(dana, "the YAML beside the map")
+  await button(dana, "Close YAML").click()
+  await expect(yaml).toHaveCount(0)
   await dana.getByLabel("Add a role").selectOption("guildhall_xrdp")
   await expect(dana.getByRole("list", { name: "Roles of this VM" })).toContainText("guildhall_xrdp")
   await expect(dana.getByText("New: an Admin has to approve it.")).toHaveCount(0)
@@ -775,12 +907,12 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await button(dana, "Remove VM").click()
   await expect(map).not.toContainText("desk")
   await button(dana, /^Undo/).click()
-  await expect(map.getByRole("region", { name: "VLAN 20" })).toContainText("desk")
+  await expect(map).toContainText("desk")
   await outline(dana, "VMs").getByRole("button", { name: "Network" }).click()
   await dana.getByLabel("Between VLANs, unless a rule says otherwise").selectOption("REJECT")
   await button(dana, "Add a rule").click()
   await dana.getByLabel("Ports").fill("443")
-  await expect(map.getByRole("list", { name: "Firewall rules" })).toContainText("443")
+  await expect(map.getByRole("button", { name: /^Rule 1/ })).toContainText("443")
   await checkAll(dana, "the network of a Range design")
   await outline(dana, "VMs").getByRole("button", { name: "Range design settings" }).click()
   await dana.getByLabel("Workstation: the VM learners work from in the browser").selectOption({ label: "desk" })
@@ -818,33 +950,35 @@ test("what names a VM or a role goes with it, and one Undo brings all of it back
   await put(id, 2, own, 'workstation:\n  vm: "{{ range_id }}-two"\n  default: debian-13-x64-server-template\n  allowed: [debian-13-x64-server-template]\n')
   await dana.goto(`/forge/projects/${id}?tab=edit&at=ludus/1`)
   const code = dana.getByRole("textbox", { name: config }), undo = button(dana, /^Undo/)
-  await expect(code).toHaveValue(yml)
+  await button(dana, "YAML").click()
+  await holds(code, yml)
   await button(dana, "Remove VM").click()
   await expect(dana.getByText("is removed, with the rules of its VLAN 20 and its place as the Workstation.")).toBeVisible()
-  await expect(code).not.toHaveValue(/vlan_src: 20/)
-  await expect(code).toHaveValue(/vlan_src: 10/)
+  await expect.poll(() => written(code)).not.toMatch(/vlan_src: 20/)
+  await holds(code, /vlan_src: 10/)
   await shots(dana, "editor-vm-removed")
   await undo.click()
-  await expect(code).toHaveValue(yml)
+  await holds(code, yml)
   await expect(dana.getByRole("region", { name: "Map" })).toContainText("Workstation")
   // A role, with the variables that are named after it.
-  await outline(dana, "VMs").getByRole("button", { name: "one" }).click()
+  const map = dana.getByRole("region", { name: "Map" })
+  await map.getByRole("button", { name: /^one/ }).click()
   const roles = dana.getByRole("list", { name: "Roles of this VM" })
   await button(dana, "Remove the role acme.web").click()
   await expect(dana.getByText("The role acme.web is removed, with 1 variable of it.")).toBeVisible()
-  await expect(code).not.toHaveValue(/web_port/)
-  await expect(code).toHaveValue(/db_name/)
+  await expect.poll(() => written(code)).not.toMatch(/web_port/)
+  await holds(code, /db_name/)
   await checkAll(dana, "a removed role")
   await undo.click()
-  await expect(code).toHaveValue(yml)
+  await holds(code, yml)
   await expect(roles.getByRole("listitem").first()).toBeFocused()
   await button(dana, "Remove the role acme.web").click()
   await button(dana, "Remove the role acme.db").click()
-  await expect(code).not.toHaveValue(/role/)
+  await expect.poll(() => written(code)).not.toMatch(/role/)
   await undo.click()
-  await expect(code).toHaveValue(/roles: # both\n +- acme.db\n +role_vars:\n +db_name: x\n/)
+  await holds(code, /roles: # both\n +- acme.db\n +role_vars:\n +db_name: x\n/)
   // Saved without the VM, nothing names it.
-  await outline(dana, "VMs").getByRole("button", { name: /^two/ }).click()
+  await map.getByRole("button", { name: /^two/ }).click()
   await button(dana, "Remove VM").click()
   await button(dana, "Save").click()
   await saved(dana, 4)

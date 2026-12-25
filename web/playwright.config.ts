@@ -27,6 +27,7 @@ const seconds: Record<string, number> = {
   password: 30,
   place: 30,
   player: 90,
+  presses: 30,
   publisher: 20,
   records: 30,
   recovery: 40,

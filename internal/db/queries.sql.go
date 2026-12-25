@@ -2142,7 +2142,10 @@ func (q *Queries) CopyWorks(ctx context.Context) error {
 }
 
 const countAnswer = `-- name: CountAnswer :exec
-INSERT INTO question_answers (registration_id, unit, question, response, correct) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO question_answers (registration_id, unit, question, response, correct)
+SELECT CAST($1 AS bigint), CAST($2 AS text), CAST($3 AS text), CAST($4 AS text), CAST($5 AS boolean)
+WHERE CAST($5 AS boolean) OR (SELECT count(*) FROM question_answers a WHERE a.registration_id = CAST($1 AS bigint)
+    AND a.unit = CAST($2 AS text) AND a.question = CAST($3 AS text) AND NOT a.correct AND a.response <> CAST($4 AS text)) < CAST($6 AS bigint)
 ON CONFLICT (registration_id, unit, question, response) DO UPDATE SET times = question_answers.times + 1, last_at = now()
 `
 
@@ -2152,8 +2155,11 @@ type CountAnswerParams struct {
 	Question       string
 	Response       string
 	Correct        bool
+	Most           int64
 }
 
+// At most @most different wrong answers of one registration to one question are kept, so that nobody fills the database
+// by typing; one kept already still counts up, and a right one is always kept.
 func (q *Queries) CountAnswer(ctx context.Context, arg CountAnswerParams) error {
 	_, err := q.db.ExecContext(ctx, countAnswer,
 		arg.RegistrationID,
@@ -2161,6 +2167,7 @@ func (q *Queries) CountAnswer(ctx context.Context, arg CountAnswerParams) error 
 		arg.Question,
 		arg.Response,
 		arg.Correct,
+		arg.Most,
 	)
 	return err
 }

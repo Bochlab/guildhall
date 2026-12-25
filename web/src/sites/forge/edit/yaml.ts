@@ -127,6 +127,12 @@ export function lineAt(text: string, path: Path): number {
   return 1
 }
 
+/** The first and the last line of what is at path. */
+export function linesAt(text: string, path: Path): [number, number] {
+  const from = lineAt(text, path), d = read(text), n = nodeAt(d, path)
+  return [from, n?.range ? Math.max(from, text.slice(0, deepEnd(text, n)).split("\n").length) : from]
+}
+
 const nodeAt = (d: Doc, path: Path) => (path.length ? d.getIn(path, true) : d.contents) as Node | null | undefined
 const pairOf = (m: AnyMap, key: string | number) => m.items.find((p) => p.key.value === key)
 const lineStart = (s: string, i: number) => s.lastIndexOf("\n", i - 1) + 1

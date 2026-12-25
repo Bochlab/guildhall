@@ -269,12 +269,20 @@ func (c *Client) DeleteTemplate(ctx context.Context, name string) error {
 type Template struct {
 	Name  string `json:"name"`
 	Built bool   `json:"built"`
+	OS    string `json:"os"` // linux, windows, or what else the template says
 }
 
 // Templates lists every template Ludus has.
 func (c *Client) Templates(ctx context.Context) ([]Template, error) {
 	var out []Template
 	err := c.get(ctx, "/templates", &out)
+	return out, err
+}
+
+// ConfigSchema is the JSON Schema the server gives editors for a range config. Guildhall ships no copy: it is Ludus's, and
+// another version's says something else.
+func (c *Client) ConfigSchema(ctx context.Context) (out json.RawMessage, err error) {
+	err = c.do(ctx, http.MethodGet, "/ludus/schemas/range-config.json", "", nil, &out)
 	return out, err
 }
 

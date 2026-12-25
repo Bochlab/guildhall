@@ -8,8 +8,9 @@ const LOOK: Record<State, [LucideIcon, Tone]> = {
   published: [CircleCheck, "ok"], changes: [PencilLine, "warn"], retired: [Archive, "dim"],
 }
 
-/** Where a project stands, in words and with a sign of its own: never by color alone. */
-export const Standing = ({ p }: { p: Project }) => statesOf(p).map((s) => {
+/** Where a project stands, in words and with a sign of its own: never by color alone. under: the title it stands under,
+ * which is not said again. */
+export const Standing = ({ p, under }: { p: Project; under?: string }) => statesOf(p).filter((s) => STATES[s] !== under).map((s) => {
   const [Icon, tone] = LOOK[s]
   return <Badge key={s} tone={tone}><Icon aria-hidden /> {STATES[s]}</Badge>
 })

@@ -13,7 +13,7 @@ export function Releases() {
   const others = all.filter((p) => !p.waits)
   return (
     <>
-      <PageHeader title="Releases" line="What is on its way to people." />
+      <PageHeader title="Releases" />
       {forge.isError && <ReadError what="The releases" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}
       {forge.isPending && <Loading what="the releases" />}
       {forge.data && all.length === 0 && (

@@ -20,9 +20,9 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 
 ## A page
 
-- One job, one `h1`, one plain line on what it is for (`PageHeader`), and **one primary button: the next step**. It follows the state: Launch, then Open in browser, then Submit. What destroys is quiet, in the danger color, at the end of the page, and asks first (`ConfirmWindow`), naming what is lost.
+- One job, one `h1` (`PageHeader`), and **one primary button: the next step**. A line under the title is for what the page does not show by itself, such as who teaches a Class; a page whose title says it has none. It follows the state: Launch, then Open in browser, then Submit. What destroys is quiet, in the danger color, at the end of the page, and asks first (`ConfirmWindow`), naming what is lost.
 - **One way back**: the breadcrumb, which `useTrail` fills. No back buttons. Back, or the breadcrumb to the page they came from, brings a person to a list as they left it: its filter, how much of it showed, and the focus on the row they opened (`useKept` in `web/src/shared/place.ts`). From the menu it begins whole. Chips above the title switch only between related pages.
-- **A list** reads the soonest or newest first and shows a thing once, with its versions inside. One that can grow long comes in pages from the server (`usePage`), and what is over has a filter of its own. Use `Listing` with a `Table`, or `.rows` with `.way` for things to act on. The row opens the thing; its actions are on the page or in the window it opens. Only a state that differs gets a `Badge`; the usual one is not said.
+- **A list** reads the soonest or newest first and shows a thing once, with its versions inside. One that can grow long comes in pages from the server (`usePage`), and what is over has a filter of its own. Use `Listing` with a `Table`, or `.rows` with `.way` for things to act on. The row opens the thing; its actions are on the page or in the window it opens. Only a state that differs gets a `Badge`; the usual one is not said, and nothing is said twice.
 - **On a phone** a table is a card for each row: the thing first, then a label and a value on each line (`Cell`), without what is empty (`NoCell`). A row's badge and button (`.acts`) go under its text. Nothing scrolls sideways at 320 px but a code block or a table in a lesson.
 - **Loading, failed and empty** are three states: `Loading`, `ReadError` with its one Retry, `EmptyState`. A failed read never looks empty, and locks what would rest on it. An empty part of a page is `small`; art is for a page with nothing at all.
 - **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its units (`details`), which open in place. It is read when it is opened.
@@ -45,5 +45,6 @@ WCAG AA. A color always comes with a word or an icon. A short button carries the
 
 1. Add it to `PAGES` in its site's `index.tsx`, and to `MENU` if people go there first.
 2. Add it to `web/e2e/pages-<role>.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
-3. Look at it at 390, 1440 and 2560 px. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
-4. When one of the eight pictures above is no longer true, take it again.
+3. If it is part of one of the usual tasks (join and start a Course, launch and finish a Range Unit, assign, see who is stuck, change and publish), `web/e2e/presses.e2e.ts` counts the presses. A change that needs one more has a reason.
+4. Look at it at 390, 1440 and 2560 px. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
+5. When one of the eight pictures above is no longer true, take it again.

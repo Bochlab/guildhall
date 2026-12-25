@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing/fstest"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/Bochlab/guildhall/internal/api"
 )
@@ -101,11 +101,16 @@ type rangeConfig struct {
 		Roles    []any   `yaml:"roles"`
 	} `yaml:"router"`
 	Network struct {
-		InterVLANDefault string `yaml:"inter_vlan_default"`
+		InterVLANDefault string   `yaml:"inter_vlan_default"`
+		ExternalDefault  string   `yaml:"external_default"`
+		WireGuardDefault string   `yaml:"wireguard_vlan_default"`
+		Blocked          []string `yaml:"always_blocked_networks"`
 		Rules            []struct {
 			Name     string `yaml:"name"`
 			VLANSrc  any    `yaml:"vlan_src"`
+			HostSrc  any    `yaml:"ip_last_octet_src"`
 			VLANDst  any    `yaml:"vlan_dst"`
+			HostDst  any    `yaml:"ip_last_octet_dst"`
 			Protocol string `yaml:"protocol"`
 			Ports    any    `yaml:"ports"`
 			Action   string `yaml:"action"`
@@ -507,10 +512,20 @@ func describe(b *api.Blueprint) error {
 		b.RAMGB += v.RAMGB
 		b.CPUs += v.CPUs
 	}
-	b.Network = api.Network{InterVLANDefault: cmp.Or(rc.Network.InterVLANDefault, "ACCEPT"), Rules: []api.NetworkRule{}}
-	for _, r := range rc.Network.Rules {
+	n := rc.Network // what Ludus does where nothing is said: its schema at 2.3.11
+	b.Network = api.Network{
+		InterVLANDefault: cmp.Or(n.InterVLANDefault, "ACCEPT"), ExternalDefault: cmp.Or(n.ExternalDefault, "ACCEPT"),
+		WireGuardDefault: cmp.Or(n.WireGuardDefault, "REJECT"), Blocked: append([]string{}, n.Blocked...), Rules: []api.NetworkRule{},
+	}
+	host := func(v any) string {
+		if v == nil {
+			return ""
+		}
+		return fmt.Sprint(v)
+	}
+	for _, r := range n.Rules {
 		b.Network.Rules = append(b.Network.Rules, api.NetworkRule{
-			Name: r.Name, VLANSrc: fmt.Sprint(r.VLANSrc), VLANDst: fmt.Sprint(r.VLANDst),
+			Name: r.Name, VLANSrc: fmt.Sprint(r.VLANSrc), VLANDst: fmt.Sprint(r.VLANDst), HostSrc: host(r.HostSrc), HostDst: host(r.HostDst),
 			Protocol: r.Protocol, Ports: fmt.Sprint(r.Ports), Action: r.Action,
 		})
 	}

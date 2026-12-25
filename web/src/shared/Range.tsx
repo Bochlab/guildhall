@@ -124,7 +124,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
             <Monitor aria-hidden /> Open in browser
           </Button>
           {asleep && <p id="asleep" className="text-small text-gold">The Workstation is powered off. Power the Range on below to open it.</p>}
-          <p className="text-small text-muted">The Workstation's screen in a new tab, with nothing to install. It has no clipboard: to copy and paste, use remote desktop.</p>
+          <p className="text-small text-muted">It has no clipboard. To copy and paste, use remote desktop.</p>
         </div>
       )}
       {r.login && compact ? <Fold title="Other ways in">{others}</Fold> : <div className={r.login ? "mt-4" : ""}><h3 className="section-title mb-1.5">{r.login ? "WireGuard and remote desktop" : "WireGuard"}</h3>{others}</div>}
@@ -136,7 +136,6 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
             <dt className="text-muted">Username</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.username}</dd><dd><CopyButton text={r.login.username} label="Copy" /></dd>
             <dt className="text-muted">Password</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.password}</dd><dd><CopyButton text={r.login.password} label="Copy" /></dd>
           </dl>
-          <p className="mt-2.5 text-small text-muted">Other VMs' logins are never shown.</p>
         </aside>
       )}
       </div>}
@@ -144,7 +143,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         <Fold title="Network map">
           <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />
         </Fold>
-      ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} wide />)}
+      ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />)}
       {topology.isError && <Note tone="bad" role="alert" className="mb-3">{topology.error.message}</Note>}
       {logged && <>
         {compact ? <FoldedLog id={r.id} /> : <>

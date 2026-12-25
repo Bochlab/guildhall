@@ -6,7 +6,7 @@ How an Author makes a Range design or a Course in the Forge. This page is the su
 
 One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own. To start from one of its Courses, pack its folder in a checkout, as in `tar czf file-permissions.tar.gz -C starter courses/file-permissions`, and upload that.
 
-- **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page shows beside it what the learner reads, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
+- **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page is written as the learner sees it, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
 - **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
 - **Link** a Git repository over HTTPS or SSH, by branch, tag or full commit ID, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.
 
@@ -24,6 +24,25 @@ The Forge saves drafts in that installation's database. A container restart or i
 
 **Forge > Library** shows releases and their history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. An Exam and the Range designs it launches stay Private, so nobody can try them outside it: an Admin makes a Public design Private before the Exam is published. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
 
+## Roles of an Ansible collection
+
+A Range design uses a role of a collection in two steps. Pin the collection in `blueprints/<id>/requirements.yml`:
+
+```yaml
+collections:
+  - name: community.example
+    version: 1.4.0
+```
+
+Then name the role in full, as `namespace.collection.role`, in the VM's `roles` in the range config:
+
+```yaml
+    roles:
+      - community.example.web_server
+```
+
+Only the collection is pinned, installed and approved; its roles come with it. Check refuses a collection without a version, and a role whose collection is not in the file. As it runs on the Ludus host, an Admin approves it, before a Test run too. Collections that it needs are installed along with it, in whatever version fits that day: list them too, to fix theirs. In your own Ludus user, a copy of the collection, or a role with such a full name, blocks your launches, as Ludus could run yours instead.
+
 ## Recordings
 
 The editor adds pictures to a page. Audio, video and captions come in through **Files**, **Upload files**, and the page names them in `course.yml`:
@@ -34,6 +53,16 @@ The editor adds pictures to a page. Audio, video and captions come in through **
 ```
 
 A video needs captions or a transcript, and audio a transcript.
+
+## Writing a page
+
+A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
+
+The page is a Markdown file, and only the lines you change are written anew. **Markdown** shows the file itself, and **As a learner** the finished page. Escape leaves the text, so that Tab goes on to the next button.
+
+## The map and the YAML of a Range design
+
+The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or draw an arrow from one VLAN to another for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
 
 ## The path
 
@@ -91,7 +120,7 @@ Workstation -- Printer
 ```
 ````
 
-The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. The page beside the editor shows the drawing while you write.
+The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. In the editor you press **Edit** on the diagram, and it is drawn again while you write.
 
 ## Flashcards and sheets
 

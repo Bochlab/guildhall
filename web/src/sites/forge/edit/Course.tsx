@@ -119,10 +119,9 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const own = typeof page.text === "string" && !rows(y.get(["units"])).some((o, k) => k !== i && (str(o, "page") === file || str(o, "instructions") === file))
   const media = rows(y.get([...at, "media"])).length
   const [open] = useState(!written && (!title.trim() || SETTINGS.includes(problem?.field?.split("/")[2] ?? "")))
-  const beside = !w.linked && !written && !!file
   return (
     <div className="@container min-w-0">
-      <div className={"grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0" + (beside ? " @min-[840px]:grid-cols-2 @min-[840px]:grid-rows-[repeat(6,auto)_1fr]" : "")}>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 [&>*]:min-w-0">
         {problem && <Note tone="bad"><p className="[overflow-wrap:anywhere]">{problem.message}</p>{problem.field?.split("/")[2] && <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ at: problem.field })}>Go to it</Button>}</Note>}
         {written ? <Note tone="info">This unit is written by hand, with YAML that no form shows. <button type="button" className="font-semibold underline" onClick={() => go({ file: y.file })}>Change it in the file</button>.</Note>
           : kind === "page" ? <>
@@ -138,7 +137,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
         <section className="panel" aria-labelledby="item-title">
           <details open={open}>
             <summary><h2 id="item-title" className="section-title inline">{(KIND_WORD[kind] ?? "Unit") + " settings"}</h2>{!written && <span className="ml-2 text-small text-muted">{settingsLine(kind, u)}</span>}</summary>
-            {!written && <div className={beside ? "" : "grid gap-x-4 sm:grid-cols-2"}>
+            {!written && <div className="grid gap-x-4 sm:grid-cols-2">
               <TextField y={y} at={[...at, "title"]} label="Title" max={200} />
               {kind === "range" && <RangeSettings y={y} at={at} />}
               {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}

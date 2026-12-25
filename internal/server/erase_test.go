@@ -198,6 +198,30 @@ func TestErasingWaitsForLudus(t *testing.T) {
 	}
 }
 
+// A key that ends while its person is being erased leaves no name of their Ludus user in the audit.
+func TestAKeyThatEndsWhileItsPersonIsErasedLeavesNoName(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.instructorKeys(true)
+	admin := a.adminCookie()
+	staff := a.addPerson("staff@example.com", false, true)
+	id := a.personID(admin, "staff@example.com")
+	user := a.ludusUser(staff)
+	reached, release := a.ludus.HoldRequest("GET", "/api/v2/user/apikey")
+	defer release()
+	a.disable(admin, id) // the key ends, and Ludus takes its time
+	a.awaitHold(reached, nil)
+	a.must(202, a.erase(admin, id, "staff@example.com"))
+	release()
+	eventually(t, "the person erased", a.gone("staff@example.com"))
+	if ev := a.auditEvents(admin, url.Values{"action": {"person.end_ludus_key"}}); len(ev) != 1 || ev[0]["target"] != "ludus_user:"+db.Erased {
+		t.Fatalf("the end of the key in the audit: %v", ev)
+	}
+	if n := a.count("SELECT count(*) FROM audit_events WHERE target = $1", "ludus_user:"+user); n != 0 {
+		t.Fatalf("%d events still name the Ludus user", n)
+	}
+}
+
 // Whom the second-person rule no longer knows, as they were erased, does not get past it with a new account: what they
 // helped to make takes an Admin.
 func TestAnErasedMakersReleaseTakesAnAdmin(t *testing.T) {

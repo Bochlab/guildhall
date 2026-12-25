@@ -1,6 +1,5 @@
 import type { Continue, LearnUnit } from "@/api/types"
 
-export const LEARN_LINE = "Courses you may take. Each Range Unit launches a Range of your own."
 export const ARENA_LINE = "CTFs: solve them on Ranges of your own, and climb their Scoreboards."
 
 export const RANKS = ["E", "D", "C", "B", "A", "S", "S+"]
@@ -61,27 +60,7 @@ export function segments<T extends Pick<LearnUnit, "kind" | "au" | "block" | "bl
   return out
 }
 
-const VERB: Record<string, string> = { Passed: "pass", Completed: "complete", CompletedAndPassed: "complete and pass", CompletedOrPassed: "complete or pass" }
-
 const thisOne = (style: string) => (style === "exam" ? "this Exam" : style === "ctf" ? "this CTF" : "this Course")
-
-/** "a", "a and b", "a, b and c". */
-export function listOf(xs: string[]) {
-  return xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`
-}
-
-/**
- * What passes a Course, in words, from its units' own rules (moveOn): each counted unit with what it takes, in order;
- * "" when nothing counts. A Range Unit passes on its Checks.
- */
-export function requirements(us: Pick<LearnUnit, "kind" | "au" | "title" | "moveOn" | "satisfied">[], style: string) {
-  const what = thisOne(style)
-  const counted = us.filter((u) => u.satisfied !== undefined && (u.kind === "range" || u.au !== undefined))
-  if (counted.length === 0) return ""
-  const verbs = counted.map((u) => (u.kind === "range" ? "pass" : VERB[u.moveOn ?? ""] ?? "pass"))
-  if (verbs.every((v) => v === verbs[0])) return `To pass ${what}, ${verbs[0]} ${listOf(counted.map((u) => u.title))}.`
-  return `To pass ${what}: ${listOf(counted.map((u, i) => `${verbs[i]} ${u.title}`))}.`
-}
 
 /**
  * Why a unit that counts toward nothing is there, in words, for its player: practice in an Exam, a CTF or a Course,

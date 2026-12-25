@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
-import { useParams } from "react-router"
+import { Plus } from "lucide-react"
+import { Link, useParams } from "react-router"
 import { api } from "@/api/client"
 import type { CourseTrainee } from "@/api/types"
-import { Loading, nameOf, ReadError } from "@/components/ui"
+import { Button, Loading, nameOf, ReadError } from "@/components/ui"
 import { CourseContent, CourseHead, CourseList, type OpenCourse, useCourse } from "@/shared/Course"
 import { useTrail } from "@/shared/trail"
 import { CourseTrainees } from "./Progress"
@@ -11,8 +12,10 @@ const BASE = "/teach/courses"
 
 /** The Courses that can be given to people. */
 export function Courses() {
-  return <CourseList base={BASE} published title="Courses" line="Every published Course: read it, follow who takes it, and give people its newest release." />
+  return <CourseList base={BASE} published title="Courses" />
 }
+
+const Assign = ({ slug }: { slug: string }) => <Button asChild><Link to={`/teach/assignments/new?course=${encodeURIComponent(slug)}`}><Plus aria-hidden /> New Assignment</Link></Button>
 
 /** Everyone taking the Course open here, across its versions. */
 const useTrainees = (k: OpenCourse) => useQuery({ queryKey: ["course-trainees", k.c?.id], queryFn: () => api<CourseTrainee[]>(`/api/courses/${k.c!.id}/trainees`), enabled: !!k.c })
@@ -20,7 +23,7 @@ const useTrainees = (k: OpenCourse) => useQuery({ queryKey: ["course-trainees", 
 export function CoursePage() {
   const k = useCourse(BASE)
   const n = useTrainees(k).data?.length
-  return <CourseHead k={k} tabs={[{ part: "", label: "Content", here: true }, { part: "/people", label: "People", n, here: false }]}>{k.c && <CourseContent key={k.c.id} k={k} c={k.c} />}</CourseHead>
+  return <CourseHead k={k} action={<Assign slug={k.slug} />} tabs={[{ part: "", label: "Content", here: true }, { part: "/people", label: "People", n, here: false }]}>{k.c && <CourseContent key={k.c.id} k={k} c={k.c} />}</CourseHead>
 }
 
 /** Who takes the Course, or one of them with their evidence. */
@@ -32,7 +35,7 @@ export function CoursePeople() {
   // From a person the breadcrumb leads back to the list, and to their name in it.
   useTrail(k.c && (person ? { name: k.c.title, to: k.at("/people"), state: { from: person } } : k.c.title), who && nameOf(who.email))
   return (
-    <CourseHead k={k} tabs={[{ part: "", label: "Content", here: false }, { part: "/people", label: "People", n: list.data?.length, here: true }]}>
+    <CourseHead k={k} action={<Assign slug={k.slug} />} tabs={[{ part: "", label: "Content", here: false }, { part: "/people", label: "People", n: list.data?.length, here: true }]}>
       {list.isError && <ReadError what="Who is taking it" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-3" />}
       {list.isPending && <Loading what="who is taking it" />}
       {list.data && k.c && <CourseTrainees k={k} c={k.c} list={list.data} person={person} />}

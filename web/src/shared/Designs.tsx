@@ -23,7 +23,7 @@ import { useKept } from "@/shared/place"
 import { useMe } from "./me"
 
 /** Every Range design that has a release, once, with its versions inside it. base: the address its pages are under. */
-export function DesignList({ base, title, line }: { base: string; title: string; line: string }) {
+export function DesignList({ base, title }: { base: string; title: string }) {
   const me = useMe()
   const [status, setStatus] = useKept<StatusFilter>("status", "all")
   const [view, setView] = useKept<"cards" | "table">("view", "cards")
@@ -34,7 +34,7 @@ export function DesignList({ base, title, line }: { base: string; title: string;
 
   return (
     <>
-      <PageHeader title={title} line={line} />
+      <PageHeader title={title} />
       <Listing what="Range designs" {...paged(l)} onClear={() => pick("all")}
         filters={<StatusChips statuses={STATUSES} counts={{ all: l.data?.total ?? 0, ...l.data?.counts } as Record<StatusFilter, number>} value={status} onChange={pick} />}
         after={
@@ -108,7 +108,7 @@ export function DesignPage({ base }: { base: string }) {
   })
   return (
     <>
-      <PageHeader title={b?.name ?? "Range design"} line={b ? b.description || "No description." : "Its network, releases and settings."} />
+      <PageHeader title={b?.name ?? "Range design"} line={b?.description} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {b && <>
           <RankGem rank={b.rank} small />
@@ -131,7 +131,7 @@ export function DesignPage({ base }: { base: string }) {
               </ul>
             )}
             <Resources b={b} />
-            <NetworkMap vms={b.vms} network={b.network} wide />
+            <NetworkMap vms={b.vms} network={b.network} />
 
             <h2 className="section-title mt-5 mb-2">Workstation</h2>
             {b.workstation ? (

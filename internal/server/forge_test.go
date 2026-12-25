@@ -1551,8 +1551,18 @@ units:
 	if got = problems(lab); !slices.Equal(got, []string{"blueprints/lab/range-config.yml {{ range_id }}-box ludus/0/roles -"}) {
 		t.Errorf("a Linux Workstation without remote desktop: %q", got)
 	}
-	if r := a.do("GET", "/api/forge/templates", nil, "Cookie", ann); r.status != 200 || !slices.Contains(sliceOf(r.body["templates"]), any("debian-13-x64-server-template")) {
+	if r := a.do("GET", "/api/forge/templates", nil, "Cookie", ann); r.status != 200 || !slices.ContainsFunc(sliceOf(r.body["templates"]), func(v any) bool {
+		return fmt.Sprint(v) == "map[built:false name:win2022-server-x64-template windows:true]"
+	}) {
 		t.Errorf("the templates: %d %v", r.status, r.body)
+	}
+	// The editor marks mistakes by the schema that this very Ludus serves, and does without where it serves none.
+	if r := a.do("GET", "/api/forge/config-schema", nil, "Cookie", ann); r.status != 200 || r.body["type"] != "object" {
+		t.Errorf("the schema: %d %v", r.status, r.body)
+	}
+	a.ludus.FailNext("GET", "/ludus/schemas/range-config.json", "", 404)
+	if r := a.do("GET", "/api/forge/config-schema", nil, "Cookie", ann); r.status != 200 || r.body != nil {
+		t.Errorf("no schema: %d %v", r.status, r.body)
 	}
 }
 

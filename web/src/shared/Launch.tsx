@@ -11,7 +11,7 @@ import { ConfirmWindow } from "@/components/Window"
 
 /** What a launch deploys, how to get in, what it costs, and the one Launch button. choose: the person picks the
  * Workstation. drawer: it fills a drawer, whose foot holds the button. */
-export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, drawer, foot }: {
+export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, drawer }: {
   b: Blueprint
   usage?: Usage
   /** Why it may not launch, apart from the person's own limits. */
@@ -24,7 +24,6 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
   error: Error | null
   choose?: boolean
   drawer?: boolean
-  foot?: string
 }) {
   const [asking, setAsking] = useState(false)
   const [workstation, setWorkstation] = useState(b.workstation?.default ?? "")
@@ -47,10 +46,9 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
     <>
       <p className="mb-2.5 text-small text-muted">{b.description}</p>
       <Resources b={b} />
-      <p className="mt-1 text-small text-muted">Its router is included.</p>
       <h3 className="mt-4 mb-1 text-small font-semibold">How you get in</h3>
       <p className="text-small text-muted">
-        {b.workstation ? "The Workstation's screen in your browser, with nothing to install, or WireGuard and your own remote desktop client." : "WireGuard only: bring the tunnel up and use your own tools."}
+        {b.workstation ? "In your browser, or over WireGuard with your own remote desktop client." : "Over WireGuard, with your own tools."}
       </p>
       {allowed.length > 1 && <h3 className="mt-4 mb-1.5 text-small font-semibold">Workstation</h3>}
       {allowed.length === 1 ? (
@@ -94,7 +92,6 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
           <Play aria-hidden /> {busy ? "Launching..." : "Launch Range"}
         </Button>
         {error && <Note tone="bad" role="alert" className="mt-2">{error.message}</Note>}
-        {foot && <p className="mt-2 text-center text-small text-muted">{foot}</p>}
       </div>
       {asking && (
         <ConfirmWindow title="Use your last Range slot?" action={busy ? "Launching..." : "Launch"} tone="primary" busy={busy} onConfirm={() => !blocked && go()} onCancel={() => setAsking(false)}>
