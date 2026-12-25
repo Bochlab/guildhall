@@ -2116,6 +2116,33 @@ type CourseReport struct {
 	Quizzes []QuizScore `json:"quizzes"`
 }
 
+// CourseMisses is what the people on a Course version get wrong, for staff: each Check and question someone tried, the
+// one most of them have not got yet first. It names nobody and holds no answer. Classes are those with someone who
+// tried one, to look at one alone. An Exam's work counts once it is signed off.
+type CourseMisses struct {
+	Classes []MissClass `json:"classes"`
+	Rows    []Miss      `json:"rows"`
+}
+
+type MissClass struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// Miss is one Check or question: Tried people were graded on it, and Missing of them never got it right.
+type Miss struct {
+	Unit      string `json:"unit"`
+	UnitTitle string `json:"unitTitle"`
+	Key       string `json:"key"`
+	Check     bool   `json:"check"`
+	// Text is what the Check asks to be done, or the question's prompt.
+	Text string `json:"text"`
+	// Practice is set on a question that counts toward nothing: a knowledge check's.
+	Practice bool `json:"practice,omitempty"`
+	Tried    int  `json:"tried"`
+	Missing  int  `json:"missing"`
+}
+
 // ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
 type ClassReport struct {
 	Class     string `json:"class"`

@@ -58,6 +58,10 @@ _Avoid_: Deck, quiz (for these)
 A page marked as made to be printed, such as a list of commands. The Player prints it alone, with the Course's name and version.
 _Avoid_: Handout, cheat sheet
 
+**What people get wrong**:
+The part of a version's report that lists its Checks and questions by how many of those who tried never got them right, for everyone or one Class. An Exam's work counts there once it is signed off.
+_Avoid_: Item analysis, heat map
+
 **Diagram**:
 A small picture of boxes and lines that an Author writes as text in a page. It always comes with one line on what it shows, and the same as text.
 

@@ -2988,6 +2988,38 @@ export interface CourseReport {
   quizzes: QuizScore[];
 }
 /**
+ * CourseMisses is what the people on a Course version get wrong, for staff: each Check and question someone tried, the
+ * one most of them have not got yet first. It names nobody and holds no answer. Classes are those with someone who
+ * tried one, to look at one alone. An Exam's work counts once it is signed off.
+ */
+export interface CourseMisses {
+  classes: MissClass[];
+  rows: Miss[];
+}
+export interface MissClass {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * Miss is one Check or question: Tried people were graded on it, and Missing of them never got it right.
+ */
+export interface Miss {
+  unit: string;
+  unitTitle: string;
+  key: string;
+  check: boolean;
+  /**
+   * Text is what the Check asks to be done, or the question's prompt.
+   */
+  text: string;
+  /**
+   * Practice is set on a question that counts toward nothing: a knowledge check's.
+   */
+  practice?: boolean;
+  tried: number /* int */;
+  missing: number /* int */;
+}
+/**
  * ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
  */
 export interface ClassReport {

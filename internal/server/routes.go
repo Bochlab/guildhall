@@ -184,6 +184,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/courses/{id}/trainees/{person}", instructor, s.traineeAttempts},
 		{"GET /api/courses/{id}/trainees/{person}/timeline", instructor, s.timeline},
 		{"GET /api/courses/{id}/report", instructor, shows(s.catalogErr, s.courseReport)},
+		{"GET /api/courses/{id}/misses", instructor, shows(s.catalogErr, s.courseMisses)},
 		{"GET /api/learn/courses", everyone, s.learnCourses},
 		{"GET /api/learn/courses/{slug}", everyone, s.learnCourse},
 		{"GET /api/learn/courses/{slug}/scoreboards", everyone, shows(s.catalogErr, s.scoreboards)},

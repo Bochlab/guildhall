@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Activity, Check, Clock, ListChecks, Target, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api } from "@/api/client"
-import type { Course, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
+import type { Course, CourseMisses, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ShowToo } from "@/components/more"
 import { STANDING } from "@/lib/course"
@@ -72,6 +72,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
       {/* Two scopes, each titled: this version's report, then the people across every version. */}
       <h3 className="section-title mb-1.5">This version, v{c.version}</h3>
       <VersionReport courseId={c.id} titleOf={(k) => titles.get(k) ?? k} />
+      <Misses k={k} c={c} />
       {approved && (
         <p className="mb-3 text-small text-muted">
           People take v{approved.version}, the published version. <Link to={k.at("/people", String(approved.id))} className="text-accent hover:underline">Open v{approved.version}</Link>
@@ -122,6 +123,51 @@ function VersionReport({ courseId, titleOf }: { courseId: number; titleOf: (key:
     </section>
   )
 }
+
+const FEW = 8
+
+/** The Checks and questions of a version that people have not got yet, the most missed first: what to explain again. */
+function Misses({ k, c }: { k: OpenCourse; c: Course }) {
+  const [group, setGroup] = useKept("class", "")
+  const [all, setAll] = useState(false)
+  const q = useQuery({ queryKey: ["course-misses", c.id, group], queryFn: () => api<CourseMisses>(`/api/courses/${c.id}/misses${group && "?class=" + group}`), placeholderData: (was) => was })
+  if (q.isError && !q.data) return <ReadError what="What people get wrong" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} className="mb-3" />
+  if (!q.data) return <Loading what="what people get wrong" className="mb-3" />
+  const { classes, rows } = q.data
+  if (!classes.length && !rows.length) {
+    return c.style === "exam" ? <p className="mb-3 text-small text-muted">What people get wrong shows here once an Exam is signed off.</p> : null
+  }
+  const missed = rows.filter((r) => r.missing), shown = all ? rows : missed.slice(0, FEW)
+  return (
+    <section className="mb-4" aria-label="What people get wrong">
+      <h3 className="section-title mb-1">What people get wrong</h3>
+      <p className="mb-2 text-small text-muted">Who tried it and never got it right on this version, the most missed first.{c.style === "exam" && " An Exam counts once it is signed off."}</p>
+      {classes.length > 0 && (
+        <label className="mb-2 flex w-fit items-center gap-2 text-small">Class
+          <select className="input w-auto" value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">Everyone</option>
+            {classes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            {!!group && !classes.some((x) => String(x.id) === group) && <option value={group}>Another Class</option>}
+          </select>
+        </label>
+      )}
+      {shown.length === 0 ? <p className="text-small text-muted">{rows.length ? "Everyone who tried got everything right in the end." : "Nobody in this Class has tried anything yet."}</p> : (
+        <Table label="What people get wrong" head={["Check or question", "Not yet right", "Unit"]}>
+          {shown.map((r) => (
+            <tr key={r.unit + "/" + r.key}>
+              <td className="[overflow-wrap:anywhere]"><span className="line-clamp-3">{r.text}</span><span className="mt-0.5 flex flex-wrap gap-1.5 text-small text-muted">{r.check ? "Check" : "Question"}{r.practice && <Badge tone="dim">Practice</Badge>}</span></td>
+              <Cell label="Not yet right" className="sm:w-44"><b>{r.missing}</b> of {r.tried} {r.tried === 1 ? "person" : "people"}{r.tried >= RATE && <span className="text-muted"> · {Math.round((100 * r.missing) / r.tried)}%</span>}</Cell>
+              <Cell label="Unit" className="sm:w-56"><Link to={k.at("", String(c.id)) + `#unit-${encodeURIComponent(r.unit)}`} className="text-accent hover:underline">{r.unitTitle}</Link></Cell>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {rows.length > (all ? 0 : shown.length) && <Button variant="normal" size="sm" className="mt-2" onClick={() => setAll(!all)}>{all ? "Show only the most missed" : `Show all ${rows.length} that people tried`}</Button>}
+    </section>
+  )
+}
+/** From how many people on a share says something. */
+const RATE = 10
 
 const EVENT: Record<string, string> = {
   launch: "Launch", attempt: "Attempt", review: "Review", statement: "Statement",

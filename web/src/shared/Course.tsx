@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { Archive, RefreshCw, Users } from "lucide-react"
-import { type ReactNode, useState } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router"
+import { type ReactNode, useEffect, useState } from "react"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
@@ -177,6 +177,12 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
   const [moved, setMoved] = useState<CourseMoved>()
   const [refusal, setRefusal] = useState<string>()
   let unitNo = 0
+  // A link to one unit, as from what people get wrong, leads to it once its text is there.
+  const { hash } = useLocation(), readable = files.isSuccess
+  useEffect(() => {
+    const unit = readable && hash.startsWith("#unit-") && document.getElementById(decodeURIComponent(hash.slice(1)))
+    if (unit) { unit.scrollIntoView(); unit.focus({ preventScroll: true }) }
+  }, [hash, readable])
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
@@ -193,7 +199,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
     {pkg.data && (c.source === "import" || pkg.data.outline.some((i) => i.kind === "publisher")) && <PackageOutline p={pkg.data} />}
     {c.units.map((u) =>
       u.kind === "page" ? (
-        <section key={u.key} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
           <h2 className="section-title mb-0.5">{u.title || "Page"}</h2>
           <p className="mb-2 text-small text-muted">{u.page}{u.sheet && " · a sheet to print"}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
           {md(u.page!)}
@@ -211,7 +217,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           )}
         </section>
       ) : u.kind === "flashcards" ? (
-        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`Flashcards: ${u.title}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Flashcards: ${u.title}`}>
           <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold"><span className="bdg info">Flashcards</span>{u.title}</h3>
           <p className="mb-3 text-small text-muted">{u.key} · {rule(u.key, u.move_on)}</p>
           <ul className="grid gap-2">{u.cards!.map((k) => (
@@ -219,7 +225,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           ))}</ul>
         </section>
       ) : u.kind === "knowledge_check" || u.kind === "quiz" ? (
-        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
           <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
             <span className="bdg info">{u.kind === "quiz" ? "Quiz" : "Knowledge check"}</span>
             {u.title}
@@ -248,7 +254,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           </ol>
         </section>
       ) : (
-        <section key={u.key} className="panel mb-5 p-3.5" aria-label={`Range Unit: ${u.title}`}>
+        <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Range Unit: ${u.title}`}>
           <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
             <span className="text-small text-muted">{++unitNo}</span>
             {rank(u.blueprint!) ? <RankGem rank={rank(u.blueprint!)!} small /> : <span className="bdg warn">Range design not approved</span>}

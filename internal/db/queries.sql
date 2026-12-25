@@ -1551,6 +1551,20 @@ FROM question_answers a JOIN registrations g ON g.id = a.registration_id JOIN co
 WHERE c.slug = $1 AND NOT a.correct
 GROUP BY a.unit, a.question, a.response ORDER BY a.unit, a.question, people DESC, times DESC, a.response;
 
+-- name: VersionAnswers :many
+-- Who answered each question of Course version $1, and whether ever rightly. An Exam's count once it is signed off.
+SELECT g.person_id, a.unit, a.question, CAST(max(CASE WHEN a.correct THEN 1 ELSE 0 END) AS integer) AS got
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id
+WHERE g.course_id = $1 AND (g.sitting = 0 OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = g.sitting AND t.person_id = g.person_id AND t.result <> ''))
+GROUP BY g.person_id, a.unit, a.question;
+
+-- name: VersionResults :many
+-- The Check results of each graded Attempt on Course version $1. An Exam's count once it is signed off; exam is whether
+-- the version is one, whose Attempts are all in a sitting.
+SELECT a.person_id, a.unit, a.results FROM attempts a
+WHERE a.course_id = sqlc.arg(course_id) AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST(sqlc.arg(exam) AS boolean)
+    OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''));
+
 -- name: VersionQuizScores :many
 -- Each generated quiz AU of Course version $1: the submissions, and the best scaled score of one.
 SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best

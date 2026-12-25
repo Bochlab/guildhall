@@ -112,6 +112,12 @@ func (s *Server) traineeAttempts(w http.ResponseWriter, r *http.Request, p ident
 	}
 }
 
+// courseMisses is what the people on a Course version get wrong, or those of the Class asked for.
+func (s *Server) courseMisses(r *http.Request, _ identity.Person) (any, error) {
+	class, _ := strconv.ParseInt(r.URL.Query().Get("class"), 10, 64)
+	return s.cat.CourseMisses(r.Context(), pathID(r), class)
+}
+
 // courseReport is the evidence behind a Course version's standing, for staff.
 func (s *Server) courseReport(r *http.Request, p identity.Person) (any, error) {
 	return s.cat.CourseReport(r.Context(), pathID(r), s.viewer(p).Today)

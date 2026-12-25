@@ -13251,6 +13251,49 @@ func (q *Queries) UsedRangeNumbers(ctx context.Context) ([]sql.NullInt32, error)
 	return items, nil
 }
 
+const versionAnswers = `-- name: VersionAnswers :many
+SELECT g.person_id, a.unit, a.question, CAST(max(CASE WHEN a.correct THEN 1 ELSE 0 END) AS integer) AS got
+FROM question_answers a JOIN registrations g ON g.id = a.registration_id
+WHERE g.course_id = $1 AND (g.sitting = 0 OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = g.sitting AND t.person_id = g.person_id AND t.result <> ''))
+GROUP BY g.person_id, a.unit, a.question
+`
+
+type VersionAnswersRow struct {
+	PersonID int64
+	Unit     string
+	Question string
+	Got      int32
+}
+
+// Who answered each question of Course version $1, and whether ever rightly. An Exam's count once it is signed off.
+func (q *Queries) VersionAnswers(ctx context.Context, courseID int64) ([]VersionAnswersRow, error) {
+	rows, err := q.db.QueryContext(ctx, versionAnswers, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VersionAnswersRow
+	for rows.Next() {
+		var i VersionAnswersRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Unit,
+			&i.Question,
+			&i.Got,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const versionQuizScores = `-- name: VersionQuizScores :many
 SELECT l.au_index, CAST(count(*) AS integer) AS submissions, CAST(max(s.score) AS double precision) AS best
 FROM au_sessions s JOIN launches l ON l.id = s.launch_id JOIN registrations g ON g.id = l.registration_id
@@ -13274,6 +13317,48 @@ func (q *Queries) VersionQuizScores(ctx context.Context, courseID int64) ([]Vers
 	for rows.Next() {
 		var i VersionQuizScoresRow
 		if err := rows.Scan(&i.AuIndex, &i.Submissions, &i.Best); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const versionResults = `-- name: VersionResults :many
+SELECT a.person_id, a.unit, a.results FROM attempts a
+WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST($2 AS boolean)
+    OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''))
+`
+
+type VersionResultsParams struct {
+	CourseID int64
+	Exam     bool
+}
+
+type VersionResultsRow struct {
+	PersonID int64
+	Unit     string
+	Results  JSON
+}
+
+// The Check results of each graded Attempt on Course version $1. An Exam's count once it is signed off; exam is whether
+// the version is one, whose Attempts are all in a sitting.
+func (q *Queries) VersionResults(ctx context.Context, arg VersionResultsParams) ([]VersionResultsRow, error) {
+	rows, err := q.db.QueryContext(ctx, versionResults, arg.CourseID, arg.Exam)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VersionResultsRow
+	for rows.Next() {
+		var i VersionResultsRow
+		if err := rows.Scan(&i.PersonID, &i.Unit, &i.Results); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
