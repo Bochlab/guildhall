@@ -397,6 +397,28 @@ test("a page is written as the learner sees it, and only the lines that change a
   await expect(dana.getByText("No unsaved changes.")).toBeVisible()
 })
 
+test("a number that is too long to start a list stays as typed", async () => {
+  const c = await course("long-number")
+  await put(c.id, 1, c.start, "The end.\n")
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" }), thrown: string[] = []
+  const heard = (e: Error) => thrown.push(e.message)
+  dana.on("pageerror", heard)
+  await text.getByText("The end.").click()
+  await dana.keyboard.press("End")
+  for (const line of ["999999999. in a list", "", "1234567890. a phone number"]) {
+    await dana.keyboard.press("Enter")
+    await dana.keyboard.type(line)
+  }
+  await expect(text.locator("ol")).toHaveText("in a list")
+  await expect(text.getByText("1234567890. a phone number")).toBeVisible()
+  await button(dana, "Save").click()
+  await saved(dana, 3)
+  expect(await read(c.id, 3, c.start)).toBe("The end.\n\n999999999. in a list\n\n1234567890\\. a phone number\n")
+  dana.off("pageerror", heard)
+  expect(thrown).toEqual([])
+})
+
 test("what is cut or copied in a page comes back whole", async () => {
   test.setTimeout(120_000)
   const c = await course("a-paste")
