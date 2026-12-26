@@ -24,7 +24,7 @@ ludus --user <userID> ansible collection add ansible.windows --version 2.7.0 --f
 
 ## Check a domain member
 
-In an ordinary Course, set `require_domain` to the exact VM name of a Windows member with a state Check in that Range Unit. Verify it with a learner account. If the member cannot confirm its domain connection, Submit pauses before taking an Attempt. After Reset, wait for the connection and retry. A running desktop alone cannot confirm readiness. Leave this setting off domain controllers.
+In an ordinary Course’s Range Unit, open **Checks > Domain connection before Submit** and choose a Windows domain member with a state Check in that Unit. In YAML, set `require_domain` to that Check’s exact VM name. Verify with a learner Submit, including after Reset. Guildhall requires a working connection to the expected domain before recording an Attempt. For a persistent refusal, see [Troubleshooting](troubleshooting.md#submit-cannot-confirm-the-workstations-domain-connection).
 
 ## Who sits an Exam
 

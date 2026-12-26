@@ -1,6 +1,6 @@
 # Guildhall on Proxmox VE
 
-One command makes an unprivileged Debian 13 container with [Guildhall for Linux](install-linux.md) in it. Before it, [make a Ludus admin user](ludus.md).
+One command makes an unprivileged Debian 13 container with [Guildhall for Linux](install-linux.md) in it. To launch Ranges, [make a Ludus admin user](ludus.md).
 
 Use another Proxmox host than the Ludus server's: Ludus manages its own.
 
@@ -21,9 +21,9 @@ The download is compared with the release's checksum list, which finds a damaged
 
 ### Finish setup
 
-1. The wizard ends with a command that shows the setup token, and with Guildhall's address. Run the command on the Proxmox host.
-2. Open the address. The browser warns once, as Guildhall made its own certificate. Enter the token, and choose the first Admin's email and password.
-3. Enter [the Ludus URL and key](ludus.md), or skip that for now.
+1. The wizard ends with Guildhall’s address and a command to show the setup token. Run the command on the Proxmox host.
+2. Open the address. The browser warns once, as Guildhall made its own certificate. Enter the token, choose the first Admin’s email and password, and say whether you work alone or as a team.
+3. Enter [the Ludus URL and key](ludus.md) or choose **Skip for now**. On **Your first Courses**, publish what is ready, or return later to [Forge > Library > Ready-made](authoring.md#ready-made-courses). **File permissions** needs no Ludus.
 
 The address is in Guildhall's settings, so give the container a fixed one in your router. To use a name, change `GUILDHALL_URL` in `/etc/guildhall/guildhall.env`, [put in a certificate for it](install-linux.md#install), and run `systemctl restart guildhall`.
 

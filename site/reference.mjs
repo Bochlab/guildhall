@@ -13,7 +13,7 @@ export function reference(markdown) {
   const tools = read("internal/mcp/tools.go")
   const types = read("internal/api/api.go")
   const xapi = read("internal/cmi5/lrs.go")
-  const queries = ["forge", "audit", "records_export"].map((f) => read("internal/server/" + f + ".go")).join() + xapi + read("web/src/start/Launch.tsx")
+  const queries = ["forge", "audit", "records_export", "ludus"].map((f) => read("internal/server/" + f + ".go")).join() + xapi + read("web/src/start/Launch.tsx")
   const problems = []
 
   // The addresses.

@@ -51,14 +51,14 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 ### When it is connected
 
 - To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and guide, and make something with you.
-- The agent can save text and small illustrations together. The entire MCP request must fit in 1 MB. Add larger pictures, recordings and packages in the Forge.
+- To add an illustration, ask the agent to open the art guide with `read_guide` and save the image with the page in one draft revision. The limit includes the encoded image and the rest of the request. Add larger pictures, recordings and packages in the Forge. See the [MCP tool reference](api.md#tools) for formats and the size limit.
 - It asks you before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
 
 ## Skills for an agent that works in a folder
 
-Over MCP an agent reads how to make a good Course or Range design with the tool `read_guide`, so it needs nothing more. An agent that writes the files in a folder of its own, such as your content's Git repository, can have the same text as skills. On the Forge's Home, press **Set it up**, make a key, and choose **Download the guides as skills**. Or run this there:
+Over MCP the `read_guide` tool has guides for Courses, Range designs and illustrations. An agent that writes files in a folder of its own, such as your content's Git repository, can have the same text as skills. On the Forge's Home, press **Set it up**, make a key, and choose **Download the guides as skills**. Or run this there:
 
 ```bash
 printf 'Authorization: Bearer %s\n' "$(cat ~/.config/guildhall/key)" |

@@ -24,9 +24,9 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
 
-Five Courses teach the basics of running systems: Linux, Windows, networks, SSH with tunnels, and Active Directory.
+Start with Linux, Windows, networks, SSH or Active Directory. The [GOAD projects](courses/README.md) add 20 Courses you can import separately. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
 
-![A Course on Linux basics drawn as a path of ten stops: four are done, and the fifth says You are here](docs/assets/path.webp)
+![Six Courses in sequence with the current Course expanded and its first lesson ready to open](docs/assets/path.webp)
 
 **Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
 
@@ -34,7 +34,7 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 
 **Teach.** Offer one Course on its own or assign a sequence to a Class. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
-![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
+![Class roster focused on one Campaign with a Review portfolio link beside a learner](docs/assets/class.webp)
 
 **Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
 
@@ -47,13 +47,13 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
 <details>
-<summary>More pictures: a lesson with its Range, the Course catalog and what comes with Guildhall</summary>
+<summary>More pictures of a Range Unit, the Course catalog and the Forge Library</summary>
 
-![A lesson: seven numbered jobs on a server, and beside them the learner's running Range with its login](docs/assets/range-unit.webp)
+![MINILAB instructions with a network map control and Launch Range button](docs/assets/range-unit.webp)
 
-![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
+![Course cards for GOAD, DRACARYS and other directory labs with Range labels](docs/assets/courses.webp)
 
-![The Forge's Library: the Courses, the CTF and the Range designs that come with Guildhall, ready to publish](docs/assets/ready.webp)
+![The Forge Library with 20 published GOAD Courses and their Range Unit counts](docs/assets/ready.webp)
 
 </details>
 
@@ -94,6 +94,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 
 | Guide | What it covers |
 | --- | --- |
+| [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios and Ludus Sources |
 | [Connect Ludus](docs/ludus.md) | the admin user, the certificate, the tunnel, a new key or server |
 | [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |

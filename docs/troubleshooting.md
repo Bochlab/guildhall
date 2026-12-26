@@ -307,8 +307,14 @@ For anything else, the log has `publisher delivery refused` with the reason.
 
 ### A Campaign does not open its next Course, or has nobody in it
 
-- **Cause**: a Course of the Campaign was retired or became an Exam, or its Class was deleted.
-- **Fix**: publish a release of that Course that is no Exam, or open the Campaign, choose **Use again** to make one without it, and remove the old one. Work already done and receipts stay.
+- **Check:** In **Teach > Classes > Progress**, confirm the learner is on the roster, the Campaign is open and the learner has finished every required Unit in the preceding Course. Portfolio grades and optional practice do not open steps.
+- **Fix:** If a Course is retired or became an Exam, publish an eligible release or choose **Use again** to build a Campaign from available Courses. Before removing the old Campaign, check its [portfolio record consequences](records.md#learning-records).
+
+### A learner cannot resubmit a Campaign portfolio
+
+- **Cause:** A released grade locks the portfolio, including a grade with pending scores. The Campaign’s Opens and Closes dates also control submission.
+- **Fix:** If the learner should revise, open their review in Teach and choose **Return to draft**. Check the Campaign window before asking them to resubmit.
+- **Check:** The learner can choose **Submit portfolio** again while the window is open. Their latest separately shared note is still visible under **Campaign assessment**.
 
 ### Another LMS's launch is refused, or its result does not arrive
 

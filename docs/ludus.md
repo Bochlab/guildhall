@@ -7,12 +7,6 @@ From the machine Guildhall runs on, these must reach the Ludus server:
 - **TCP 8080**, its API
 - **UDP 51820**, the WireGuard tunnel into Ranges, which Guildhall opens itself
 
-## Browse Sources
-
-Once connected, open **Admin > Ludus > Sources**. Choose a Source to see its blueprints, required templates, roles and installation status. Only Admins can browse this catalog. If it is empty, register a Source in Ludus first. Browsing leaves the server unchanged.
-
-To edit a design in Guildhall, bring the files into the [Forge](authoring.md#the-files). A dependency installed in Ludus still needs Guildhall approval.
-
 ## Make an admin user for Guildhall
 
 On the Ludus server, as a Ludus admin:
@@ -47,6 +41,12 @@ From then on Guildhall talks to that certificate only. When it changes, Guildhal
 You may skip this step. Guildhall then runs without Ludus, says what is missing, and launches no Range.
 
 **From the environment instead.** `LUDUS_URL`, `LUDUS_API_KEY` and `LUDUS_WIREGUARD_ENDPOINT` win over the page, which then says so. An Admin still confirms the fingerprint, unless `LUDUS_TLS_FINGERPRINT` or `LUDUS_CA_FILE` names the certificate.
+
+## Browse Sources
+
+Once connected, an Admin can open **Admin > Ludus > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.
+
+Register and install Source assets in Ludus. Guildhall’s catalog is read-only. To publish a Guildhall-managed Range design, use **Forge > Ranges > Bring in files** with the [design project, roles and templates](authoring.md#the-files) it needs. Review the exact dependencies and approve the design in Forge before assigning it or publishing a Course that uses it.
 
 ## If the tunnel does not come up
 
