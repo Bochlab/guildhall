@@ -103,9 +103,9 @@ func TestTheLongListsComeInPages(t *testing.T) {
 		return fmt.Sprintf("%v/%v/%t", x["shown"].(map[string]any)["slug"], x["shown"].(map[string]any)["status"], x["newer"] != nil)
 	}
 	for path, want := range map[string]string{
-		"/api/blueprints/page?only=approved":             "1 of 2: kali-desktop/approved/false",
-		"/api/blueprints/page?only=candidate&search=AD-": "1 of 2: ad-basic/candidate/false",
-		"/api/blueprints/page?only=retired":              "0 of 2: ",
+		"/api/blueprints/page?only=approved":             "1 of 7: kali-desktop/approved/false",
+		"/api/blueprints/page?only=candidate&search=AD-": "1 of 7: ad-basic/candidate/false",
+		"/api/blueprints/page?only=retired":              "0 of 7: ",
 		"/api/courses/page?search=release+coming":        "1 of 1: good/approved/true",
 		"/api/courses/page?published=1&search=approved":  "1 of 1: good/approved/true",
 	} {

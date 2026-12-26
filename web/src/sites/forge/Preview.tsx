@@ -84,7 +84,7 @@ export function PreviewPage() {
             <h2 id="acts-title" className="section-title mb-3">Outline</h2>
             <ol className="rows" aria-label="Outline">
               {p.activities.map((a, i) => (
-                <OutlineRow key={a.key} n={i + 1} of={p.activities.length} title={a.title}
+                <OutlineRow key={a.key} n={i + 1} of={p.activities.length} kind={a.kind} title={a.title}
                   what={<>{KIND_WORD[a.kind] ?? "Activity"} · {MOVE_ON[a.moveOn] ?? a.moveOn}</>}
                   to={activityPath(p.id, a.key)} />
               ))}

@@ -1,0 +1,6 @@
+# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;
+# a learner picks its template from allowed at launch, default preselected.
+workstation:
+  vm: "{{ range_id }}-office"
+  default: win2022-server-x64-template
+  allowed: [win2022-server-x64-template]

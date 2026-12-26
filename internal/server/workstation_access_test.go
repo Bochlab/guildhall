@@ -35,10 +35,11 @@ func (a *app) adminLogin() string {
 	return "__Host-Http-guildhall_session=" + sessionCookie(a.t, r).Value
 }
 
-// waysIn are the requests that hand out a way into the Range: the .rdp file, a console ticket, and the WireGuard config.
+// waysIn are the requests that hand out a way into the Range: the .rdp file, a console ticket, the WireGuard config and a
+// remote desktop in the browser.
 func waysIn(id float64) [][2]string {
 	path := fmt.Sprintf("/api/ranges/%d", int(id))
-	return [][2]string{{"GET", path + "/rdp"}, {"POST", path + "/console"}, {"GET", path + "/wireguard"}}
+	return [][2]string{{"GET", path + "/rdp"}, {"POST", path + "/console"}, {"GET", path + "/wireguard"}, {"POST", path + "/desktop"}}
 }
 
 // secrets are what a refused way in must never carry.

@@ -1,0 +1,8 @@
+manifest_version: 1
+id: office-domain
+name: Office domain
+description: An Active Directory domain with one domain controller and a member server with the administration tools.
+version: 1.0.0
+tags: [windows, active-directory]
+config: range-config.yml
+min_ludus_version: 2.3.11

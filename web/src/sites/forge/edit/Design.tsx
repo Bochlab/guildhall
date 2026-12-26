@@ -27,7 +27,7 @@ const text = (v: unknown) => (typeof v === "string" ? v : "")
 const num = (v: unknown) => number(text(v)) ?? 0
 /** A number or a word, as the server writes it. */
 const word = (v: unknown) => String(number(text(v)) ?? text(v))
-export const shortName = shortHost
+export const shortName = (hostname: string) => shortHost(hostname)
 const PREFIX = /^\{\{\s*range_id\s*\}\}-/
 const windowsLike = (template: string) => template.startsWith("win")
 
@@ -38,6 +38,7 @@ export function describe(config: unknown, workstation = ""): { vms: VM[]; networ
   const vm = (v: Row): VM => ({
     name: text(v.vm_name), hostname: text(v.hostname), template: text(v.template), vlan: num(v.vlan), ipLastOctet: num(v.ip_last_octet), ramGB: num(v.ram_gb), cpus: num(v.cpus),
     workstation: !!workstation && text(v.vm_name) === workstation, windows: (v.windows !== undefined && v.windows !== null) || windowsLike(text(v.template)),
+    ...(text(row(v.domain).fqdn) && { domain: text(row(v.domain).fqdn) }), ...(text(row(v.domain).role) && { domainRole: text(row(v.domain).role) }),
   } as VM)
   const router = { ...vm(r), name: text(r.vm_name) || "router", hostname: text(r.hostname) || "router", template: text(r.template) || "debian-13-x64-server-template", ramGB: num(r.ram_gb) || 2, cpus: num(r.cpus) || 2, vlan: 0, ipLastOctet: 0, workstation: false, windows: false, router: true } as VM
   return {
@@ -103,7 +104,7 @@ export function DesignFrame({ x, at, open, setOpen, outline, children }: { x: De
       <div className="design-parts">
         {outline}
         <section className="panel min-w-0 [&_h3]:mt-0" aria-label="Map" data-map>
-          <NetworkMap vms={x.map.vms} network={x.map.network} edit={{ here: at[0] === "ludus" ? Number(at[1]) : -1, pick: (i) => go({ at: "ludus/" + i }), rule: (i) => { go({ at: "network" }); focus("network/rules/" + i) }, ...(fixed ? {} : { move, join }) }} />
+          <NetworkMap vms={x.map.vms} network={x.map.network} roles={x.vms.map((v) => rows(row(v).roles).map((r) => text(r) || text(row(r).name)))} edit={{ here: at[0] === "ludus" ? Number(at[1]) : -1, pick: (i) => go({ at: "ludus/" + i }), rule: (i) => { go({ at: "network" }); focus("network/rules/" + i) }, ...(fixed ? {} : { move, join }) }} />
         </section>
         <div className="design-form min-w-0">
           {y.error ? <Panel id="item-title" title="Form"><Note tone="info">The form waits until the YAML can be read.{!open && <Button variant="normal" size="sm" className="mt-1.5 block" onClick={() => setOpen(true)}>Open the YAML</Button>}</Note></Panel> : children}

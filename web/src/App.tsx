@@ -29,8 +29,8 @@ const Reset = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Rese
 // Only who another LMS sends is launched.
 const LaunchPage = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchPage })))
 const LaunchOver = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchOver })))
-// Only a console tab loads noVNC.
-const Console = lazy(() => import("@/shared/Console").then((m) => ({ default: m.Console })))
+// Only a console tab loads what draws a machine's screen.
+const Console = lazy(() => import("@/shared/console/Console").then((m) => ({ default: m.Console })))
 
 export function App() {
   const setup = useQuery({ queryKey: ["setup"], queryFn: () => api<SetupStatus>("/api/setup") })

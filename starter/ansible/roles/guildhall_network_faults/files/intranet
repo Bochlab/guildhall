@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+"""The intranet site: listens where /etc/intranet.conf says and serves /srv/intranet."""
+import functools
+import http.server
+
+with open("/etc/intranet.conf") as f:
+    conf = dict(line.strip().split("=", 1) for line in f if "=" in line and not line.startswith("#"))
+serve = functools.partial(http.server.SimpleHTTPRequestHandler, directory="/srv/intranet")
+http.server.ThreadingHTTPServer((conf["LISTEN"], int(conf["PORT"])), serve).serve_forever()

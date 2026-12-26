@@ -71,17 +71,17 @@ type Server struct {
 	looks chan struct{}
 	// streamIdle is how often a stream with no news speaks (WithStreamIdle).
 	streamIdle time.Duration
-	streams    struct {
-		sync.Mutex
-		of map[int64]int
-	}
+	streams    openOf
+	// desktops counts the remote desktops each person has open.
+	desktops openOf
+	// desktopCheck is how often an open one is looked at again (WithDesktopCheck).
+	desktopCheck time.Duration
 }
 
 // New returns the HTTP handler. publicURL is GUILDHALL_URL; ui is the built UI and may be nil.
 func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *ranges.Ranges, log *slog.Logger,
 	publicURL string, ui fs.FS, opts ...Option) (http.Handler, error) {
-	s := &Server{id: id, ludus: lc, cat: cat, ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, callWait: 30 * time.Second}
-	s.streams.of = map[int64]int{}
+	s := &Server{id: id, ludus: lc, cat: cat, ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, callWait: 30 * time.Second}
 	for _, o := range opts {
 		o(s)
 	}

@@ -8,7 +8,7 @@ import { defineConfig } from "vitest/config"
 
 const dist = path.resolve(import.meta.dirname, "dist")
 
-/** Leaves only the packed form of every text file: Guildhall embeds it and sends it as it is. */
+/** Leaves only the packed form of every file that packs well: Guildhall embeds it and sends it as it is. */
 const packed = (): Plugin => ({
   name: "packed",
   apply: "build",
@@ -16,11 +16,25 @@ const packed = (): Plugin => ({
     // Vite empties dist. Keep the tracked placeholder that lets Go embed a fresh checkout.
     writeFileSync(path.join(dist, ".keep"), "")
     for (const f of readdirSync(dist, { recursive: true, encoding: "utf8" })) {
-      if (!/\.(js|css|svg|html)$/.test(f)) continue
+      if (!/\.(js|css|svg|html|wasm)$/.test(f)) continue
       const file = path.join(dist, f)
       writeFileSync(file + ".gz", gzipSync(readFileSync(file), { level: 9 }))
       unlinkSync(file)
     }
+  },
+})
+
+/** Takes the remote desktop client's WebAssembly out of its script, where it is text that no policy of ours lets a page
+ * fetch, and into a file of its own, a third smaller. */
+const wasm = (): Plugin => ({
+  name: "wasm",
+  apply: "build",
+  transform(code, id) {
+    if (!id.includes("/@devolutions/iron-remote-desktop-rdp/")) return
+    const data = /"data:application\/wasm;base64,([^"]+)"/.exec(code)
+    if (!data) this.error("iron-remote-desktop-rdp holds no WebAssembly where it was")
+    const file = this.emitFile({ type: "asset", name: "desktop.wasm", source: Buffer.from(data[1], "base64") })
+    return { code: code.replace(data[0], () => `import.meta.ROLLUP_FILE_URL_${file}`), map: null }
   },
 })
 
@@ -78,7 +92,7 @@ const notices = (): Plugin => ({
 })
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), sites(), notices(), packed()],
+  plugins: [react(), tailwindcss(), wasm(), sites(), notices(), packed()],
   // A site's own files carry its name, so that anyone can see which site a browser loads.
   build: { rolldownOptions: { output: {
     chunkFileNames: (c) => {

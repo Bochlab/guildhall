@@ -1,0 +1,6 @@
+# Guildhall only; Ludus ignores this file. The Workstation is the VM named by vm;
+# a learner picks its template from allowed at launch, default preselected.
+workstation:
+  vm: "{{ range_id }}-desktop"
+  default: kali-x64-desktop-template
+  allowed: [kali-x64-desktop-template]

@@ -123,6 +123,8 @@ type Client struct {
 	endpoint string
 	keyErr   error // why the stored key is not used
 	link     *link // nil while the URL or the key is missing
+
+	reading sync.Map // Range ID to a chan struct{} that who reads the Range holds (GetRange)
 }
 
 // link is the connection to one URL with one key.

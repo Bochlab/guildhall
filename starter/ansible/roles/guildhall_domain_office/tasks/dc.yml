@@ -1,0 +1,33 @@
+- name: Install the Group Policy tools
+  ansible.windows.win_feature:
+    name: GPMC
+    state: present
+
+# No password in here is one a learner needs: they reset the only account they sign in with.
+- name: Make the office's people and groups
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      $until = (Get-Date).AddMinutes(10) # the directory answers some minutes after a start
+      while ($true) { try { $root = (Get-ADDomain).DistinguishedName; break } catch { if ((Get-Date) -gt $until) { throw }; Start-Sleep 10 } }
+      foreach ($ou in @(@('Office', $root), @('People', "OU=Office,$root"), @('Groups', "OU=Office,$root"))) {
+        if (-not (Get-ADOrganizationalUnit -Filter "Name -eq '$($ou[0])'" -SearchBase $ou[1] -SearchScope OneLevel)) {
+          New-ADOrganizationalUnit -Name $ou[0] -Path $ou[1] -ProtectedFromAccidentalDeletion $false
+          $Ansible.Changed = $true
+        }
+      }
+      if (-not (Get-ADGroup -Filter "Name -eq 'Office Staff'")) {
+        New-ADGroup -Name 'Office Staff' -GroupScope Global -Path "OU=Groups,OU=Office,$root" -Description 'Everybody in the office'
+      }
+      $first = -join ((48..57 + 65..90 + 97..122) * 3 | Get-Random -Count 20 | ForEach-Object { [char]$_ })
+      $password = ConvertTo-SecureString "$first-aA1" -AsPlainText -Force
+      foreach ($p in @(@('Mia', 'Ito', 'Accounting', $false), @('Sam', 'Okoro', 'Accounting', $true), @('Lee', 'Novak', 'Warehouse', $true), @('Temp', 'Contractor', 'Outside help, May to June', $true))) {
+        $name = "$($p[0]).$($p[1])".ToLower()
+        if (-not (Get-ADUser -Filter "SamAccountName -eq '$name'")) {
+          New-ADUser -Name "$($p[0]) $($p[1])" -GivenName $p[0] -Surname $p[1] -DisplayName "$($p[0]) $($p[1])" -SamAccountName $name -UserPrincipalName "$name@$((Get-ADDomain).DNSRoot)" -Description $p[2] -Path "OU=People,OU=Office,$root" -AccountPassword $password -Enabled $p[3]
+          $Ansible.Changed = $true
+        }
+        Add-ADGroupMember 'Office Staff' $name # no error for somebody who is in it already
+        if ($name -eq 'temp.contractor') { Add-ADGroupMember 'Domain Admins' $name }
+      }

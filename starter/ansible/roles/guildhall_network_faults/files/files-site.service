@@ -1,0 +1,9 @@
+[Unit]
+Description=File site
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -m http.server --directory /srv/files 8000
+
+[Install]
+WantedBy=multi-user.target

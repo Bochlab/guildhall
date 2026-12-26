@@ -14,7 +14,7 @@ One Go server with the React UI built in, in one container:
 | cmi5 engine | `internal/cmi5` | the LMS and record store in the program: registrations, sessions, documents, statements, moveOn and satisfied |
 | Database | `internal/db` | one SQLite file, or Postgres by URL: all of Guildhall's records, the statements among them |
 
-Inside `internal/`: `api` (the JSON types, from which the page's are made), `db` (the schema and the queries), `jobs` (the background work), `clock` (a time that never goes back), `identity` (people, logins), `ludus` (API client), `tunnel` (the WireGuard client the grader goes through), `ranges` (launches, limits, access, grading), `catalog` (the Forge's projects, revisions and releases; Range designs, Courses, Dependencies, packages), `source` (reads an archive or a Git repository), `cmi5` (the engine), `lrs` (the readers from outside, and the copy to another record store), `lms` (launches by other LMSs, and what they are told), `check` (`guildhall check`, which sends a folder to the server to check), `mcp` (what people's own AI agents speak with Guildhall), `hosting` (the publisher site's address), `certs` (the HTTPS certificate of both ports), `backup` (one file out, and back into an empty installation), `audit`, `server` (HTTP). `internal/grader/guildhall_grader` holds the grader role Guildhall installs on Ludus, and `starter/` the starter content, laid out as a repository of its own. `starter.go` embeds its Range designs, roles and Courses, and lies at the root because Go embeds only what is below the file that asks. `ludus/fakeludus` and `fakevm` stand in for Ludus and Range VMs in tests, and `live` tests against a real Ludus by hand. `site/` makes the public site from the README, the guides and the API reference in `docs/`.
+Inside `internal/`: `api` (the JSON types, from which the page's are made), `db` (the schema and the queries), `jobs` (the background work), `clock` (a time that never goes back), `identity` (people, logins), `ludus` (API client), `tunnel` (the WireGuard client the grader and the remote desktop go through), `ranges` (launches, limits, access, grading), `catalog` (the Forge's projects, revisions and releases; Range designs, Courses, Dependencies, packages), `source` (reads an archive or a Git repository), `cmi5` (the engine), `lrs` (the readers from outside, and the copy to another record store), `lms` (launches by other LMSs, and what they are told), `check` (`guildhall check`, which sends a folder to the server to check), `mcp` (what people's own AI agents speak with Guildhall), `hosting` (the publisher site's address), `rdp` (carries a Workstation's remote desktop to the browser), `certs` (the HTTPS certificate of both ports), `backup` (one file out, and back into an empty installation), `audit`, `server` (HTTP). `internal/grader/guildhall_grader` holds the grader role Guildhall installs on Ludus, and `starter/` the starter content, laid out as a repository of its own. `starter.go` embeds its Range designs, roles and Courses, and lies at the root because Go embeds only what is below the file that asks. `ludus/fakeludus` and `fakevm` stand in for Ludus and Range VMs in tests, and `live` tests against a real Ludus by hand. `site/` makes the public site from the README, the guides and the API reference in `docs/`.
 
 ## What it is held to
 
@@ -56,6 +56,7 @@ Those Guildhall names itself. What they bring along is in `go.sum` and `web/pack
 | `github.com/jackc/pgx` | Postgres |
 | `modernc.org/sqlite` | SQLite without C, so that the binary builds for each platform and needs nothing on it |
 | `github.com/masterzen/winrm` | Checks on Windows VMs: WinRM with a login sealed by NTLM, which Windows has on without an agent |
+| `github.com/coder/websocket` | the socket on which the remote desktop of a Workstation reaches the browser. The standard library has none, and this one brings no other module |
 | `golang.org/x/crypto` | SSH for Checks on Linux VMs and for private Git repositories, Argon2id for passwords |
 | `golang.org/x/text` | Unicode normalization and case folding: which two names are one file elsewhere, and which language tags are valid |
 | `golang.zx2c4.com/wireguard` | the tunnel into Ranges, inside the program, with no right on the host |
@@ -67,12 +68,13 @@ Those Guildhall names itself. What they bring along is in `go.sum` and `web/pack
 | `@tanstack/react-query` | what was read from the server: once for all who show it, again when it changed, with its error |
 | `react-markdown`, `remark-gfm` | Course pages, as React elements and never as HTML text, so that a page an Author wrote can run nothing |
 | `highlight.js` | colors in the code of a Course page |
-| `@novnc/novnc` | the console of a Range VM |
+| `@devolutions/iron-remote-desktop`, `@devolutions/iron-remote-desktop-rdp` | the remote desktop of a Workstation in the browser (IronRDP, Rust as WebAssembly): any window size and a clipboard. Only the console loads it |
+| `@novnc/novnc` | the console while remote desktop does not answer: the VM's own screen |
 | `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. The build fails if a page other than the editor would load this, Tiptap or CodeMirror |
 | `@tiptap/*` (on ProseMirror) | the surface a page is written on: what is typed, pasted, dragged and undone in a document is years of work of theirs |
 | `mdast-util-*`, `micromark-extension-gfm`, `node-diff3` | between a page's Markdown and that surface: the parser `react-markdown` uses, its writer, and the merge that keeps the lines nobody touched |
 | `@codemirror/*`, `@lezer/highlight` | the text of a file: line numbers, search, folding, and marks and offers at the place that is typed at |
-| `@xyflow/react` | the map of a Range: arrows between boxes, and dragging them. The places are our own |
+| `@xyflow/react` | the map of a Range, the way through a Course and the diagram editor: arrows between boxes, pressing and dragging them. The places are our own ([rich-ui.md](rich-ui.md)) |
 | `lucide-react` | the icons, the common ones in one file |
 
 `tygo` and `sqlc` make code (`go generate ./...`) and are not in the binary. The packages under `devDependencies` build and test the page.

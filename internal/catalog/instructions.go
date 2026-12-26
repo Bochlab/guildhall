@@ -126,8 +126,8 @@ const courseRules = "## A Course\n\n" +
 	"A Course is a folder `courses/<id>/`; its id is the folder's name and stays the same across releases, since progress is kept by it. It holds:\n\n" +
 	"- `courses/<id>/course.yml`: the Course file.\n" +
 	"- `courses/<id>/banner.png`, optional: the 384x128 pixel-art picture on its card, made as a Range design's is with the guildhall-art skill. Without one, the card shows its first Range Unit's Range design art.\n" +
-	"- Markdown pages, and the images they show with `![alt](path)`. Every page and image is a file in the Course folder, named by a path relative to the file that names it; no links, no `..` out of the folder, and no images from the web. Raw HTML in a page shows as text. Each file the Course uses is at most 4 MB, the whole folder at most 16 MB.\n\n" +
-	"- Diagrams written as text in a page, instructions, or a debrief: a fenced block of the language `diagram`, drawn as a still picture. Its first line is `alt:` and what the diagram shows. Then each line joins boxes, `Kali (10.2.99.1) -> Router -> Server: SSH`: `->` draws an arrow and `--` a plain line, each with spaces around it, what stands in parentheses goes under the name, and what follows `: ` stands on the line. A line with one name is a box alone. At most 30 boxes, 60 lines, and 40 characters a name. Boxes stand in rows from the first to what it leads to. Use it for networks, attack paths, and steps instead of an image of them.\n" +
+	"- Markdown pages, and the images they show with `![alt](path)`. Every page and image is a file in the Course folder, named by a path relative to the file that names it; no symbolic links, no `..` out of the folder, and no images from the web. Raw HTML in a page shows as text. `[Take over the server](#take-over)` links to another unit of the Course by its key: use it where a lesson sends people to a Range Unit, which then shows them the way back to the lesson. Each file the Course uses is at most 4 MB, the whole folder at most 16 MB.\n\n" +
+	"- Diagrams written as text in a page, instructions, or a debrief: a fenced block of the language `diagram`, drawn as a still picture. Its first line is `alt:` and what the diagram shows, in words that help someone who cannot see it. Then each line joins boxes, `Kali (10.2.99.1) -> Router -> Server: SSH`: `->` draws an arrow and `--` a plain line, each with spaces around it, what stands in parentheses goes under the name, and what follows `: ` stands on the line. A line with one name is a box alone. At most 30 boxes, 60 lines, and 40 characters a name. Boxes stand in rows from the first to what it leads to. Use it for networks, attack paths, and steps instead of an image of them.\n" +
 	"```yaml\n" +
 	"title: Linux first steps\n" +
 	"description: What the Course teaches.\n" +
@@ -217,7 +217,7 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"        alt: A terminal running ls -l   # one line on what it shows\n" +
 	"        captions: media/demo.vtt   # a WebVTT file; a video needs captions or a transcript\n" +
 	"        transcript: media/demo.md  # a Markdown file; audio needs one\n" +
-	"    sheet: true                    # optional: a page made to be printed; the player prints it with the Course's name and version\n" +
+	"    sheet: true                    # optional: a cheat sheet; the player lets people copy, download and print it; one command per table cell, with no words around it, so it can be pasted\n" +
 	"  - kind: flashcards               # practice apart from questions: never scored\n" +
 	"    key: cards\n" +
 	"    title: Commands to know by heart\n" +

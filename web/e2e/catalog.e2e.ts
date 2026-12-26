@@ -273,7 +273,7 @@ test("launch a Range by itself, then destroy it", async () => {
   await expect(page.getByRole("region", { name: /AD basic/ }).getByText("Deployed", { exact: true })).toBeVisible({ timeout: 15_000 })
   await checkAll(page, "deployed Range")
   const id = new URL(page.url()).searchParams.get("range")
-  // noVNC loads with the console's own page only, which the one browser button opens.
+  // What draws a screen loads with the console's own page only, which the one browser button opens.
   const vnc = (p: Page) => p.evaluate(() => performance.getEntriesByType("resource").filter((r) => /\/Console-[^/]*\.js/.test(r.name)).length)
   expect(await vnc(page)).toBe(0)
   const opened = page.waitForEvent("popup")
@@ -281,10 +281,23 @@ test("launch a Range by itself, then destroy it", async () => {
   const console = await opened
   console.on("console", (m) => { if (m.text().includes("Content Security Policy")) cspViolations.push(`console: ${m.text()}`) })
   await expect(console).toHaveURL(`/console/${id}`)
-  await expect(console.getByRole("heading", { level: 1, name: "Workstation console" })).toBeVisible()
-  await expect(console.getByText("There is no clipboard")).toBeVisible()
+  await expect(console.getByRole("heading", { level: 1, name: "AD basic, Workstation" })).toBeAttached()
+  await expect(console.getByRole("region", { name: "Workstation screen" })).toBeVisible()
   expect(await vnc(console)).toBe(1)
+  // Without a lesson the panel is folded away, and the machine has the whole window. The arrow at the edge brings it.
+  const panel = console.getByRole("complementary", { name: "Panel" }), arrow = console.getByRole("button", { name: "Panel" })
+  await expect(panel).toBeHidden()
+  await arrow.click()
+  await expect(panel.getByRole("button", { name: "Ctrl+Alt+Del" })).toBeVisible()
+  await expect(panel.getByRole("link", { name: "Ranges" })).toHaveAttribute("href", `/ranges?range=${id}`)
+  await expect(panel.getByText("localuser", { exact: true })).toBeVisible()
+  // This VM has no remote desktop, so it is its plain screen, which says that it has no clipboard and types instead.
+  await expect(panel.getByRole("heading", { name: "Type for me" })).toBeVisible({ timeout: 30_000 })
   await checkAll(console, "console")
+  await console.reload()
+  await expect(panel, "the panel is as the person left it").toBeVisible()
+  await arrow.click()
+  await expect(panel).toBeHidden()
   await console.close()
   await destroy(page)
   await expect(page.getByText("No Ranges running")).toBeVisible({ timeout: 15_000 })

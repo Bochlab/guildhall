@@ -420,6 +420,64 @@ test("a number that is too long to start a list stays as typed", async () => {
   expect(thrown).toEqual([])
 })
 
+/** Pulls one thing onto another with the mouse, as a line of a drawing is drawn. */
+async function drag(p: Page, from: Locator, to: Locator) {
+  const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const }
+  await p.mouse.move(...await mid(from))
+  await p.mouse.down()
+  await p.mouse.move(...await mid(to), { steps: 8 })
+  await p.mouse.up()
+}
+
+test("a diagram is drawn by hand, and its text says the same", async () => {
+  const c = await course("a-diagram")
+  await put(c.id, 1, c.start, "Before.\n\n```diagram\nalt: Two boxes\nA (first) -> B: goes\n```\n\nAfter.\n")
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" }), box = (name: string) => text.locator(".react-flow__node-box").filter({ hasText: name }).getByRole("button")
+  await text.getByRole("button", { name: "Edit diagram" }).click()
+  await box("B").click()
+  await expect(text.getByLabel("Name", { exact: true })).toHaveValue("B")
+  await text.getByRole("button", { name: "Add a box after it" }).click()
+  // Only what the text of a diagram can say is taken: no parentheses, no colon.
+  await text.getByLabel("Name", { exact: true }).fill("Print: (er)")
+  await expect(text.getByLabel("Name", { exact: true })).toHaveValue("Print er")
+  await text.getByLabel("Under it").fill("10.0.0.9")
+  // What cannot be a diagram yet is said, for as long as it is so and whatever is chosen.
+  await text.getByLabel("Name", { exact: true }).fill("B")
+  await box("first").click()
+  await expect(text.getByRole("alert")).toHaveText("Not in the page yet: two boxes are called B.")
+  await box("10.0.0.9").click()
+  await text.getByLabel("Name", { exact: true }).fill("Print er")
+  await expect(text.getByRole("alert")).toHaveCount(0)
+  await checkAll(dana, "a diagram drawn by hand")
+  await text.locator(".map").evaluate((e) => e.scrollIntoView({ block: "center" })) // from under the bar that stays
+  await box("first").hover()
+  await drag(dana, text.locator(".react-flow__node-box").filter({ hasText: "first" }).locator(".map-grip"), box("Print er"))
+  await text.getByLabel("What the line from A to Print er says").fill("prints")
+  await text.getByRole("button", { name: "Arrow" }).click()
+  await text.getByRole("button", { name: "As text" }).click()
+  await expect(text.getByLabel("Diagram as text")).toHaveValue("alt: Two boxes\nA (first) -> B: goes\nB -> Print er (10.0.0.9)\nA -- Print er: prints")
+  await text.getByRole("button", { name: "Draw it" }).click()
+  await box("B").click()
+  await text.getByRole("button", { name: "Delete box" }).click()
+  await dana.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(dana.getByRole("region", { name: "Unsaved work" })).toContainText("Saved as revision 3")
+  expect(await read(c.id, 3, c.start)).toBe("Before.\n\n```diagram\nalt: Two boxes\nA (first) -- Print er (10.0.0.9): prints\n```\n\nAfter.\n")
+})
+
+test("words that are chosen get a small bar of their own", async () => {
+  const c = await course("a-bar")
+  await put(c.id, 1, c.start, "Some words here.\n")
+  await dana.goto(c.at)
+  const text = dana.getByRole("textbox", { name: "Page" }), bar = dana.locator(".page-over")
+  await expect(bar).toHaveCount(0)
+  await text.getByText("Some words here.").click({ clickCount: 3 })
+  await expect(bar).toBeVisible()
+  await bar.getByRole("button", { name: "Bold" }).click()
+  await expect(text.locator("strong")).toHaveText("Some words here.")
+  await checkAll(dana, "the bar over chosen words")
+})
+
 test("what is cut or copied in a page comes back whole", async () => {
   test.setTimeout(120_000)
   const c = await course("a-paste")
@@ -944,6 +1002,15 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await dana.getByLabel("Ports").fill("443")
   await expect(map.getByRole("button", { name: /^Rule 1/ })).toContainText("443")
   await checkAll(dana, "the network of a Range design")
+  // An arrow is drawn from the corner of a VLAN to anywhere on another one, a VM of it too.
+  const rules = map.getByRole("button", { name: /^Rule \d/ }), nets = map.locator(".react-flow__node-net")
+  await expect(rules).toHaveCount(1)
+  const from = nets.filter({ hasText: "VLAN 20" }), onto = map.locator(".react-flow__node-vm").filter({ hasText: "files" })
+  await from.scrollIntoViewIfNeeded()
+  await drag(dana, from.locator(".map-grip"), onto)
+  await expect(rules).toHaveCount(2)
+  await expect(rules.nth(1)).toHaveAccessibleName(/^Rule 2: Let through 20 to \d+/)
+  await button(dana, "Remove rule 2").click()
   await outline(dana, "VMs").getByRole("button", { name: "Range design settings" }).click()
   await dana.getByLabel("Workstation: the VM learners work from in the browser").selectOption({ label: "desk" })
   await expect(map).toContainText("Workstation")

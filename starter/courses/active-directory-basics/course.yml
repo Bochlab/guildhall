@@ -1,0 +1,231 @@
+# The last of the basics for administrators. The people and faults are in the role guildhall_domain_office.
+title: Active Directory basics for administrators
+description: Run a small Windows domain for a week. Make a team with its accounts, groups and folder, answer the telephone, clean up Domain Admins and write a policy for every screen.
+objectives:
+  - "Explain what a domain controller, an organizational unit and a group are for"
+  - "Make an account and give a team the right to a folder through a group"
+  - "Find out why somebody cannot sign in, and help safely"
+  - "Find who has too much power in the domain, and take it away"
+  - "Write a Group Policy and a DNS name, and see whether they work"
+style: course
+units:
+  - {kind: page, key: start, title: What a domain is, page: start.md}
+  - {kind: page, key: people, title: Units and accounts, page: people.md}
+  - {kind: page, key: groups, title: Groups and rights, page: groups.md}
+  - {kind: page, key: helpdesk, title: Help with signing in, page: helpdesk.md}
+  - {kind: page, key: policy, title: Group Policy and DNS, page: policy.md}
+  - kind: knowledge_check
+    key: practice
+    title: What would you do?
+    questions:
+      - key: unit
+        prompt: "You want the accounting team to open a shared folder. Their accounts lie in the OU Accounting. What do you do?"
+        choices:
+          - {key: ou, text: "Give the OU Accounting the right to the folder", feedback: "An OU says where accounts lie. It cannot get a right to a folder."}
+          - {key: group, text: "Make a group, put the team into it, and give the group the right", feedback: "Yes. Then the folder never has to change when people come and go."}
+          - {key: each, text: "Give the right to each person", feedback: "That works today. What happens when somebody joins or leaves?"}
+        answer: group
+      - key: why
+        prompt: "Lee cannot sign in. Get-ADUser shows Enabled True and LockedOut True. What do you do, once you know that it is Lee?"
+        choices:
+          - {key: enable, text: "Enable-ADAccount", feedback: "The account is enabled already. Which of the two values is the bad one?"}
+          - {key: unlock, text: "Unlock-ADAccount", feedback: "Yes. Too many wrong passwords locked it. If Lee forgot the password, set a new one too."}
+          - {key: create, text: "Delete the account and make it again", feedback: "Then Lee loses every group and right. What do you do for a locked account?"}
+        answer: unlock
+      - key: half
+        prompt: "You link a policy to the OU Laptops, which holds only computers. The setting is under User Configuration. Nothing happens. Why?"
+        choices:
+          - {key: people, text: "User settings count for people in the unit, and there are none", feedback: "Yes. Link it to the unit where the people are."}
+          - {key: time, text: "Policies count from the next day on", feedback: "They arrive at a sign-in or within about 90 minutes. Whom does a user setting count for?"}
+          - {key: domain, text: "A policy must be linked to the whole domain", feedback: "A link to a unit is enough, and safer. What lies in this unit?"}
+        answer: people
+      - key: name
+        kind: ordering
+        prompt: "Put the parts of the distinguished name in the order in which it is written, for an account Jo in the unit Sales of the unit Office."
+        choices:
+          - {key: cn, text: "CN=Jo"}
+          - {key: sales, text: "OU=Sales"}
+          - {key: office, text: "OU=Office"}
+          - {key: guild, text: "DC=guild"}
+          - {key: test, text: "DC=test"}
+        feedback: "It goes from the object up to the domain: CN=Jo,OU=Sales,OU=Office,DC=guild,DC=test."
+      - key: leaves
+        prompt: "Today is the last day of a colleague. What do you do with the account?"
+        choices:
+          - {key: delete, text: "Delete it at once", feedback: "If somebody needs a file or a right of this account next week, it is gone. What stops a sign-in and can be undone?"}
+          - {key: disable, text: "Disable it, and delete it some weeks later", feedback: "Yes. Nobody can sign in, and nothing is lost."}
+          - {key: password, text: "Keep it, and tell the team its password", feedback: "Then nobody knows who did what with it."}
+        answer: disable
+  - kind: range
+    key: a-week
+    title: A week in the domain
+    blueprint: office-domain
+    instructions: a-week.md
+    summary: "Build a team with its unit, account, group and folder, help a colleague back in, clean up Domain Admins, and write a policy and a DNS name."
+    minutes: 90
+    debrief: |
+      You did a week of real work in a domain: nearly every ticket of a help desk is one of these.
+
+      **What to remember.**
+
+      - An OU is a place, and a group is a right. Policies go to OUs, folders name groups.
+      - The account in Domain Admins was `temp.contractor`, outside help for two months. Its description said so, and nobody had looked. Such an account is worth more to an intruder than any other.
+      - The account still exists. Its work ended long ago, so disable it too: `Disable-ADAccount temp.contractor`.
+
+      **How to prevent it.** `Add-ADGroupMember` has the option `-MemberTimeToLive`, which takes somebody out again by itself, in domains where an administrator switched that feature on. Everywhere else, put a date in your calendar on the day you add somebody.
+
+      **What a defender sees.** The Security log of the domain controller notes each of your steps: 4720 a new account, 4724 a password that somebody else set, 4722 an account enabled, 4728 and 4729 somebody added to or taken out of a global group. An alarm on 4728 for Domain Admins is one of the best a company can have, as it should almost never happen. Read the last five:
+
+      ```powershell
+      Invoke-Command -ComputerName (Get-ADDomainController).HostName { Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4728 } -MaxEvents 5 } | Format-List TimeCreated, Id, Message
+      ```
+
+      **Try next.** Which accounts did nobody use for a long time? `Search-ADAccount -AccountInactive -TimeSpan 90.00:00:00 -UsersOnly` lists them. And run `gpresult /r` as Robin: does your policy show, and which half of the policy is it in?
+    checks:
+      - key: robin
+        kind: state
+        description: "The account robin.hale is enabled and lies in the unit Sales inside Office."
+        points: 15
+        vm: "{{ range_id }}-dc"
+        command: |
+          $u = Get-ADUser robin.hale -ErrorAction Stop
+          if (-not $u.Enabled -or $u.DistinguishedName -notlike '*,OU=Sales,OU=Office,DC=guild,DC=test') { exit 1 }
+        hints:
+          - "First the unit, then the account in it. In Active Directory Users and Computers, right-click the place where the new object should go."
+          - "Is the account enabled? A new one is disabled unless you say otherwise."
+          - "New-ADOrganizationalUnit Sales -Path \"OU=Office,DC=guild,DC=test\", then New-ADUser with -Path \"OU=Sales,OU=Office,DC=guild,DC=test\" and -Enabled $true"
+      - key: group
+        kind: state
+        description: "The global group Sales exists, and robin.hale belongs to it."
+        points: 10
+        vm: "{{ range_id }}-dc"
+        command: |
+          $g = Get-ADGroup Sales -ErrorAction Stop
+          if ("$($g.GroupScope)" -ne 'Global' -or (Get-ADGroupMember $g).SamAccountName -notcontains 'robin.hale') { exit 1 }
+        hints:
+          - "The unit Sales and the group Sales are two different things. You need both."
+          - "New-ADGroup makes a group, and Add-ADGroupMember puts somebody into it."
+          - "New-ADGroup Sales -GroupScope Global -Path \"OU=Sales,OU=Office,DC=guild,DC=test\", then Add-ADGroupMember Sales robin.hale"
+      - key: folder
+        kind: state
+        description: "The domain's group Sales may modify C:\\Shares\\Sales and what is in it."
+        points: 15
+        vm: "{{ range_id }}-admin"
+        command: |
+          $modify = [Security.AccessControl.FileSystemRights]::Modify
+          $rule = (Get-Acl C:\Shares\Sales).Access | Where-Object {
+            $_.IdentityReference -eq 'GUILD\Sales' -and $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band $modify) -eq $modify -and
+            $_.InheritanceFlags -match 'ObjectInherit' -and $_.InheritanceFlags -match 'ContainerInherit' }
+          if (-not $rule) { exit 1 }
+        hints:
+          - "This right is on the folder itself, on the server you work on: Properties, then Security."
+          - "Name the group with the domain in front, GUILD\\Sales. The right is Modify, also for what is inside."
+          - "icacls C:\\Shares\\Sales /grant \"GUILD\\Sales:(OI)(CI)M\""
+      - key: mia
+        kind: state
+        description: "mia.ito has a new password, can sign in again and must choose her own when she does."
+        points: 15
+        vm: "{{ range_id }}-dc"
+        command: |
+          $u = Get-ADUser mia.ito -Properties pwdLastSet, PasswordNeverExpires, LockedOut, whenCreated
+          $set = (Get-ADReplicationAttributeMetadata $u -Server localhost -Properties unicodePwd).LastOriginatingChangeTime
+          if ($set -lt $u.whenCreated.AddMinutes(1)) { exit 1 } # still the password that nobody knows
+          if (-not $u.Enabled -or $u.LockedOut -or $u.pwdLastSet -ne 0 -or $u.PasswordNeverExpires) { exit 1 }
+        hints:
+          - "Look at the account first. Which value keeps her from signing in?"
+          - "These are three steps: a new password, the account enabled, and a change of password at the next sign-in."
+          - "Set-ADAccountPassword mia.ito -Reset, Enable-ADAccount mia.ito, and Set-ADUser mia.ito -ChangePasswordAtLogon $true"
+      - key: admins
+        kind: state
+        description: "Domain Admins holds domainadmin and Administrator, and nobody else."
+        points: 15
+        required: true
+        vm: "{{ range_id }}-dc"
+        command: |
+          $m = @((Get-ADGroupMember 'Domain Admins' -Recursive).SamAccountName)
+          if ($m -notcontains 'domainadmin' -or ($m | Where-Object { $_ -notin 'domainadmin', 'Administrator' })) { exit 1 }
+        hints:
+          - "List the members of the group and compare them with the two names in the task."
+          - "Get-ADGroupMember \"Domain Admins\" shows them. Only take the account out of the group: the task does not ask you to delete it."
+          - "Remove-ADGroupMember \"Domain Admins\" temp.contractor"
+      - key: policy
+        kind: state
+        description: "A Group Policy linked to the unit Office starts the screen saver after 600 seconds or less."
+        points: 20
+        vm: "{{ range_id }}-dc"
+        command: |
+          $links = (Get-GPInheritance -Target 'OU=Office,DC=guild,DC=test').GpoLinks | Where-Object { $_.Enabled }
+          $times = foreach ($l in $links) { (Get-GPRegistryValue -Guid $l.GpoId -Key 'HKCU\Software\Policies\Microsoft\Windows\Control Panel\Desktop' -ValueName ScreenSaveTimeOut -ErrorAction SilentlyContinue).Value }
+          $good = $times | Where-Object { $_ } | ForEach-Object { [int]("$_".Trim([char]0, ' ')) } | Where-Object { $_ -ge 1 -and $_ -le 600 }
+          if (-not $good) { exit 1 }
+        hints:
+          - "It takes two things: a policy with the setting in it, and a link from the unit Office to the policy."
+          - "The setting is under User Configuration, Policies, Administrative Templates, Control Panel, Personalization: Screen saver timeout. Choose Enabled and 600."
+          - "In PowerShell: New-GPO, then Set-GPRegistryValue with -Key \"HKCU\\Software\\Policies\\Microsoft\\Windows\\Control Panel\\Desktop\" -ValueName ScreenSaveTimeOut -Type String -Value 600, then New-GPLink"
+      - key: dns
+        kind: state
+        description: "DNS leads files.guild.test to the member server."
+        points: 10
+        vm: "{{ range_id }}-dc"
+        command: |
+          $want = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Ethernet*).IPAddress -replace '\.5$', '.20'
+          $got = @(Resolve-DnsName files.guild.test -Type A -Server 127.0.0.1 -DnsOnly -ErrorAction Stop | Where-Object { $_.Type -eq 'A' }).IPAddress
+          if (-not $want -or $got -notcontains $want) { exit 1 }
+        hints:
+          - "The DNS server is the domain controller. In the program DNS, connect to it and open the zone guild.test."
+          - "An alias, a CNAME, leads to the full name of this server. An A record leads to its address."
+          - "Add-DnsServerResourceRecordCName -ComputerName (Get-ADDomainController).HostName -ZoneName guild.test -Name files -HostNameAlias \"$env:COMPUTERNAME.guild.test\""
+  - kind: flashcards
+    key: cards
+    title: The domain by heart
+    move_on: NotApplicable
+    cards:
+      - {key: dc, front: "What does a domain controller do?", back: "It keeps the directory and checks every sign-in."}
+      - {key: ou, front: "What is an organizational unit for?", back: "It is a place for accounts and computers, to which policies are linked."}
+      - {key: group, front: "What is a group for?", back: "It gives rights to all its members."}
+      - {key: gpo, front: "What is a GPO?", back: "A Group Policy Object: settings that count for the unit it is linked to."}
+      - {key: admins, front: "Who is in Domain Admins?", back: "Administrators of every machine in the domain. As few as possible."}
+      - {key: unlock, front: "Unlock an account after too many wrong passwords", back: "Unlock-ADAccount NAME"}
+      - {key: next, front: "Make somebody choose a new password at the next sign-in", back: "Set-ADUser NAME -ChangePasswordAtLogon $true"}
+      - {key: update, front: "Fetch policies now", back: "gpupdate /force"}
+      - {key: result, front: "See which policies count for you", back: "gpresult /r"}
+      - {key: created, front: "Security event 4720", back: "A new account was made."}
+      - {key: added, front: "Security event 4728", back: "Somebody was added to a global group."}
+  - {kind: page, key: sheet, title: The domain on one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: quiz
+    key: quiz
+    title: Next week
+    pass_mark: 0.8
+    questions:
+      - key: where
+        prompt: "You want one rule for the screens of the warehouse team and another for the office. What makes that possible?"
+        choices:
+          - {key: groups, text: "Two groups, each with rights to a folder"}
+          - {key: units, text: "Two OUs, each with its own linked policy"}
+          - {key: domains, text: "Two administrators in Domain Admins"}
+        answer: units
+      - key: call
+        prompt: "A caller says he is the director, is in a hurry and needs a new password now. You do not know the voice. What do you do?"
+        choices:
+          - {key: help, text: "Set a new one and tell it to him, as he is the director"}
+          - {key: check, text: "Call back at the number in the company's own list"}
+          - {key: unlock, text: "Unlock the account, as that changes no password"}
+        answer: check
+      - key: signed
+        prompt: "You put Sam into a group ten minutes ago, but Sam still cannot open its folder. What is the first thing to try?"
+        choices:
+          - {key: again, text: "Sam signs out and in again"}
+          - {key: full, text: "The group gets full control of the folder"}
+          - {key: admin, text: "Sam becomes a member of Domain Admins"}
+        answer: again
+      - key: record
+        prompt: "A server will move to another address next month. Which record for its second name needs no change then?"
+        choices:
+          - {key: a, text: "An A record with the address of the server"}
+          - {key: cname, text: "A CNAME record with the first name of the server"}
+          - {key: both, text: "Both kinds must be changed"}
+        answer: cname
+      - key: tool
+        kind: fill_in
+        prompt: "Which command with one option shows the policies that count for you? Type the command."
+        answers: [gpresult /r, gpresult, gpresult -r]

@@ -1,0 +1,18 @@
+- name: Install the administration tools
+  ansible.windows.win_feature:
+    name: [RSAT-AD-Tools, RSAT-DNS-Server, GPMC]
+    state: present
+
+- name: Make the folder of the sales team
+  ansible.windows.win_file:
+    path: C:\Shares\Sales
+    state: directory
+
+- name: Share it
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if (-not (Get-SmbShare -Name Sales -ErrorAction SilentlyContinue)) {
+        New-SmbShare -Name Sales -Path C:\Shares\Sales -ChangeAccess 'Authenticated Users' | Out-Null
+        $Ansible.Changed = $true
+      }

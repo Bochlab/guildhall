@@ -8,7 +8,7 @@ import { Button, EmptyState, Note, PageHeader, RankGem, ReadState } from "@/comp
 import { Window } from "@/components/Window"
 import { filterByRank, RANKS } from "@/lib/blueprintFilter"
 import { mayEnter } from "@/lib/sites"
-import { BlueprintArt, CARDS } from "@/shared/Art"
+import { CARDS } from "@/shared/Art"
 import { BlueprintCard } from "@/shared/Design"
 import { LaunchPreview } from "@/shared/Launch"
 import { FilterLine } from "@/shared/Listing"
@@ -88,19 +88,16 @@ function LaunchList({ staff, usage }: { staff: boolean; usage?: Status["usage"] 
         </>
       )}
       {open && (
-        <Window side title={<span className="flex items-center gap-2"><RankGem rank={open.rank} decorative />{open.name}</span>} line="Its network, what it uses, and your Workstation."
-          before={<BlueprintArt b={open} className="-mx-4.5 -mt-4.5 mb-3.5" />} onClose={() => show()}>
-          <div className="mt-3">
-            <ReadState query={list} what="Range designs" />
-            <LaunchDrawer key={open.id} b={open} usage={usage} stale={list.isError} />
-          </div>
+        <Window big title={<span className="flex items-center gap-2"><RankGem rank={open.rank} decorative />{open.name}</span>} onClose={() => show()}>
+          <ReadState query={list} what="Range designs" />
+          <LaunchForm key={open.id} b={open} usage={usage} stale={list.isError} />
         </Window>
       )}
     </section>
   )
 }
 
-function LaunchDrawer({ b, usage, stale }: { b: Blueprint; usage?: Status["usage"]; stale: boolean }) {
+function LaunchForm({ b, usage, stale }: { b: Blueprint; usage?: Status["usage"]; stale: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const launch = useMutation({
@@ -112,5 +109,5 @@ function LaunchDrawer({ b, usage, stale }: { b: Blueprint; usage?: Status["usage
       window.scrollTo(0, 0)
     },
   })
-  return <LaunchPreview b={b} usage={usage} stale={stale} blocked={stale ? "Read the Range designs again before launching." : b.blocked} choose drawer launch={(w, done) => launch.mutate(w, { onSettled: done })} busy={launch.isPending} error={launch.error} />
+  return <LaunchPreview b={b} usage={usage} stale={stale} blocked={stale ? "Read the Range designs again before launching." : b.blocked} choose big launch={(w, done) => launch.mutate(w, { onSettled: done })} busy={launch.isPending} error={launch.error} />
 }

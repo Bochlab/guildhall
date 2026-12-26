@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""The Reports site: serves the folder that /etc/reports/reports.conf names."""
+import functools
+import http.server
+import pathlib
+import sys
+
+with open("/etc/reports/reports.conf") as f:
+    conf = dict(line.strip().split("=", 1) for line in f if "=" in line and not line.startswith("#"))
+
+code = pathlib.Path("/var/lib/reports/code")
+if code.exists():
+    print("starting, support code", code.read_text().strip(), flush=True)
+if not pathlib.Path(conf["FOLDER"]).is_dir():
+    sys.exit(f"cannot start: there is no folder {conf['FOLDER']}, the FOLDER in /etc/reports/reports.conf")
+
+serve = functools.partial(http.server.SimpleHTTPRequestHandler, directory=conf["FOLDER"])
+print("serving", conf["FOLDER"], "on port", conf["PORT"], flush=True)
+http.server.ThreadingHTTPServer(("", int(conf["PORT"])), serve).serve_forever()

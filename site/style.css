@@ -101,7 +101,7 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
 .door > a { position: relative; border: 1px solid var(--site); border-radius: 6px; overflow: hidden; }
 .door > a:hover { box-shadow: 0 0 0 1px var(--site); }
 .door > a > span { display: none; }
-.tools .door { --site: var(--orange); }
+.tools .door { --site: var(--orange); } .learns .door { --site: var(--blue); }
 .tools .door > div { max-width: 44rem; margin: 0 auto; text-align: center; }
 .tools .door h3 { justify-content: center; }
 .more ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.125rem; margin: 0; padding: 0; list-style: none; }

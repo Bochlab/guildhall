@@ -31,7 +31,7 @@ const (
 )
 
 // shippedRanks are the Ranks of the ready-made Range designs; one that is not here is the easiest.
-var shippedRanks = map[string]string{"ad-basic": "D"}
+var shippedRanks = map[string]string{"ad-basic": "D", "office-domain": "D"}
 
 // ErrOtherPlan refuses to publish something other than what the Admin was shown.
 var ErrOtherPlan = &RefusedError{Reason: "what this would publish changed since you looked: read it again, then publish"}

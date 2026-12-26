@@ -50,5 +50,6 @@ See a new test fail before you trust it: run it without the change it is for, or
 | Calls to Ludus, the tunnel, the grader | `docs/dev/ludus.md` |
 | A test that fails for no clear reason | `docs/dev/testing.md` |
 | A React page | `docs/dev/design/README.md` |
+| A drawing or map, or the page editor | `docs/dev/rich-ui.md` |
 | A word on a page or in the API | `docs/dev/glossary.md` |
 | `starter/` | its own `AGENTS.md` |

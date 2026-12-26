@@ -479,7 +479,7 @@ func TestAPersonCannotReachAnotherPersonsRange(t *testing.T) {
 	path := fmt.Sprintf("/api/ranges/%d", int(aliceRange))
 	for _, req := range [][2]string{{"GET", path}, {"GET", path + "/log"}, {"POST", path + "/destroy"}, {"GET", path + "/topology"},
 		{"POST", path + "/power"}, {"GET", path + "/wireguard"}, {"GET", path + "/rdp"}, {"POST", path + "/console"},
-		{"GET", path + "/console/view?ticket=x"}} {
+		{"GET", path + "/console/view?ticket=x"}, {"POST", path + "/desktop"}, {"GET", path + "/desktop/view?ticket=x"}} {
 		if r := a.do(req[0], req[1], map[string]any{"on": false}, "Cookie", bob); r.status != 404 {
 			t.Fatalf("Bob %s %s: %d %v", req[0], req[1], r.status, r.body)
 		}

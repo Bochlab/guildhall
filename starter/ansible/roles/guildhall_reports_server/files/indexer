@@ -1,0 +1,3 @@
+#!/bin/sh
+# Keeps a processor busy and does nothing useful. The unit limits it to half of one.
+while :; do :; done

@@ -84,6 +84,8 @@ var rights = map[string]string{
 	"GET /api/ranges/{id}/wireguard":                    "- o o o o x o",
 	"POST /api/ranges/{id}/console":                     "- o o o o x o",
 	"GET /api/ranges/{id}/console/view":                 "- o o o o x o",
+	"POST /api/ranges/{id}/desktop":                     "- o o o o x o",
+	"GET /api/ranges/{id}/desktop/view":                 "- o o o o x o",
 	"GET /api/outside-ranges":                           "- o o o o x x",
 	// Teach: Instructors and Admins.
 	"POST /api/me/ludus-key":                           "- x o x o x x",

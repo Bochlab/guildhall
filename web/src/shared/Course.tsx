@@ -201,7 +201,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
       u.kind === "page" ? (
         <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="mb-5" aria-label={`Page: ${u.title || u.page}`}>
           <h2 className="section-title mb-0.5">{u.title || "Page"}</h2>
-          <p className="mb-2 text-small text-muted">{u.page}{u.sheet && " · a sheet to print"}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
+          <p className="mb-2 text-small text-muted">{u.page}{u.sheet && " · a cheat sheet"}{!u.key?.startsWith("page:") && ` · ${u.key} · ${rule(u.key, u.move_on)}`}</p>
           {md(u.page!)}
           {(u.media ?? []).length > 0 && (
             <ul className="mt-2 grid gap-2" aria-label={`Media of ${u.title || u.page}`}>

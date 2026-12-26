@@ -1,6 +1,9 @@
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server"
 import { expect, test } from "vitest"
+import { MemoryRouter } from "react-router"
+import type { Continue, LearnUnit } from "@/api/types"
 import { CourseMarkdown } from "./CourseMarkdown"
+import { leftOut, Units } from "./ToUnit"
 
 test("raw HTML and scripts in a Course page show as text, and only the Course's own images load", () => {
   const html = renderToStaticMarkup(
@@ -28,6 +31,37 @@ test("a reference page has a keyboard-scrollable table, static tasks and labelle
   expect(html).toContain("<strong>both</strong>")
   expect(html).not.toContain("[!")
   expect(render("> Ordinary quote")).toContain("<blockquote>")
+})
+
+test("a table of three columns names each cell's heading, for a phone that shows it as cards", () => {
+  const html = render("| You see | It means | Look at |\n| --- | --- | --- |\n| Nothing | A *wall* | The firewall |")
+  expect(html).toContain('<table class="wide">')
+  expect(html).toContain('<td data-label="Look at">The firewall</td>')
+  expect(render("| A | B |\n| --- | --- |\n| 1 | 2 |")).not.toContain("data-label")
+})
+
+test("a link to a unit leads there in a Course, and is plain text while that is shut", () => {
+  const units = [{ key: "one", kind: "page", title: "One", to: "/courses/c/one" }, { key: "lab", kind: "range", title: "Lab", to: "/courses/c/lab" }, { key: "shut", kind: "page", title: "Shut" }]
+  const text = "[the lab](#lab) [shut](#shut)"
+  const within = renderToStaticMarkup(<MemoryRouter><Units.Provider value={{ here: "one", units }}><CourseMarkdown courseId={7} path="lesson.md" text={text} /></Units.Provider></MemoryRouter>)
+  expect(within).toContain('href="/courses/c/lab"')
+  expect(within.match(/<a /g)).toHaveLength(1)
+  // Beside a machine a link opens a tab of its own, as the machine's page would end.
+  const beside = renderToStaticMarkup(<MemoryRouter><Units.Provider value={{ here: "one", units, apart: true }}><CourseMarkdown courseId={7} path="lesson.md" text={text} /></Units.Provider></MemoryRouter>)
+  expect(beside).toContain('<a href="/courses/c/lab" target="_blank"')
+  expect(render("[half off](#%ff)")).toContain("half off") // not an address, and the page still shows
+  expect(within).toContain(" shut</p>")
+})
+
+test("the way on names what it leaves out: only what counts for nothing, up to the next step", () => {
+  const u = (key: string, kind: string, satisfied?: boolean, blocked?: string) => ({ key, kind, title: key, au: 0, satisfied, blocked }) as LearnUnit
+  const units = [u("read", "page", true), u("lab", "range", true), u("cards", "flashcards"), u("shut", "page", undefined, "no"), u("sheet", "page"), u("quiz", "quiz", false), u("more", "page")]
+  const c = { id: 1, slug: "c", style: "course", units }
+  const names = (at: number, next?: string) => leftOut({ ...c, next: next ? { unit: next } as Continue : undefined }, units[at]).map((x) => x.title)
+  expect(names(1, "quiz")).toEqual(["cards", "sheet"])
+  expect(names(2, "quiz")).toEqual(["sheet"])
+  expect(names(4, "read")).toEqual([])
+  expect(names(5)).toEqual(["more"])
 })
 
 async function renderCode(text: string) {

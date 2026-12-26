@@ -1,0 +1,66 @@
+# Guildhall's own role (no upstream): a small server that somebody left in a poor state.
+- name: Make the folders
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: directory
+  loop: ['C:\Office\Logs', 'C:\Office\Programs', 'C:\Office\Private', 'C:\Shares\Reports']
+
+- name: Make the group of those who write reports
+  ansible.windows.win_group:
+    name: Editors
+    description: People who write reports
+
+- name: Put a report into the shared folder
+  ansible.windows.win_copy:
+    content: "July: 214 orders, 9 returned.\r\n"
+    dest: C:\Shares\Reports\july.txt
+
+- name: Install the office's programs
+  ansible.windows.win_copy:
+    src: "{{ item }}"
+    dest: C:\Office\Programs\{{ item }}
+  loop: [indexer.ps1, reports-site.ps1, nightly-copy.ps1]
+
+# INFO lines speak of errors too, so that a search without regard to capitals finds too much.
+- name: Write the log of the order program
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $log = 'C:\Office\Logs\orders.log'
+      if (Test-Path $log) { return }
+      $lines = foreach ($i in 0..599) {
+        $time = '2026-11-{0:d2} {1:d2}:{2:d2}' -f [int](1 + [Math]::Floor($i / 24)), ($i % 24), ($i * 7 % 60)
+        if ($i % 53 -eq 17) { "$time ERROR order $(4000 + $i) could not be saved" }
+        elseif ($i % 19 -eq 4) { "$time WARN order $(4000 + $i) took $(3 + $i % 5) seconds" }
+        elseif ($i % 31 -eq 9) { "$time INFO daily check done, 0 errors" }
+        else { "$time INFO order $(4000 + $i) saved" }
+      }
+      Set-Content $log $lines
+      $Ansible.Changed = $true
+
+# The indexer and the site start with the server; the copy reports its failure every minute.
+- name: Start the office's programs, now and at each start of Windows
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      if (-not [Diagnostics.EventLog]::SourceExists('Office Copy')) { New-EventLog -LogName Application -Source 'Office Copy'; $Ansible.Changed = $true }
+      $boot = New-ScheduledTaskTrigger -AtStartup
+      $often = New-ScheduledTaskTrigger -Once -At '2020-01-01' -RepetitionInterval (New-TimeSpan -Minutes 1)
+      $as = New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+      $set = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+      foreach ($t in @(
+          @{ Name = 'Search Indexer (old)'; File = 'indexer.ps1'; When = $boot },
+          @{ Name = 'Reports Site'; File = 'reports-site.ps1'; When = $boot },
+          @{ Name = 'Nightly Copy'; File = 'nightly-copy.ps1'; When = $boot, $often })) {
+        if (Get-ScheduledTask -TaskPath '\Office\' -TaskName $t.Name -ErrorAction SilentlyContinue) { continue }
+        $do = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File C:\Office\Programs\$($t.File)"
+        Register-ScheduledTask -TaskPath '\Office\' -TaskName $t.Name -Action $do -Trigger $t.When -Principal $as -Settings $set | Out-Null
+        Start-ScheduledTask -TaskPath '\Office\' -TaskName $t.Name
+        $Ansible.Changed = $true
+      }
+
+- name: Turn the print service off
+  ansible.windows.win_service:
+    name: Spooler
+    start_mode: disabled
+    state: stopped

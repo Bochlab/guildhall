@@ -142,21 +142,52 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   // Before launch the unit shows the lab it deploys and what that uses.
   await expect(page.getByRole("region", { name: "Your Range" }).getByRole("heading", { name: "Kali desktop" })).toBeVisible()
   await checkAll(page, "Range Unit before launch")
-  // The folded deploy log asks for nothing until opened; a finished deploy's log then comes once, with no reconnects.
+  // The unit shows no deploy log, not even to an Admin: it can print the answers. Under Ranges it is folded and asks for
+  // nothing until opened; a finished deploy's log then comes once, with no reconnects.
   const logReads: string[] = []
   const onRequest = (r: { url(): string }) => { if (/\/api\/ranges\/\d+\/log$/.test(r.url())) logReads.push(r.url()) }
   page.on("request", onRequest)
   await page.getByRole("button", { name: "Launch Range" }).click()
   await expect(page.getByRole("region", { name: /Kali desktop/ }).getByText("Deployed", { exact: true })).toBeVisible({ timeout: 15_000 })
   await checkAll(page, "Range Unit page")
+  await expect(page.getByText("Deploy log")).toHaveCount(0)
+  const unitUrl = page.url()
+  await page.goto("/ranges")
+  await expect(page.getByText("Deploy log", { exact: true })).toBeVisible()
   expect(logReads).toHaveLength(0)
   await page.getByText("Deploy log", { exact: true }).click()
   await expect(page.getByRole("region", { name: "Deploy log" })).toContainText("PLAY RECAP SUCCESS")
   await page.waitForTimeout(4_000) // longer than EventSource's reconnect delay
   expect(logReads).toHaveLength(1)
   await expect(page.getByRole("region", { name: "Deploy log" })).toContainText("PLAY RECAP SUCCESS")
-  await page.getByText("Deploy log", { exact: true }).click()
   page.off("request", onRequest)
+  await page.goto(unitUrl)
+  // The machine opens in a tab of its own, with the lesson and the same answers beside it.
+  const opened = page.waitForEvent("popup")
+  await page.getByRole("button", { name: "Open in browser" }).click()
+  const machine = await opened, panel = machine.getByRole("complementary", { name: "Panel" }), codename = /release codename/
+  await expect(panel.getByRole("heading", { level: 2, name: "Find your way around" })).toBeVisible()
+  await expect(panel.getByRole("tab", { name: "Instructions" })).toHaveAttribute("aria-selected", "true")
+  await checkAll(machine, "Console with its instructions")
+  // A tab opens again where it was left.
+  const reading = panel.getByRole("tabpanel"), at = () => reading.evaluate((e) => e.scrollTop), window = machine.viewportSize()!
+  await machine.setViewportSize({ width: window.width, height: 360 })
+  await reading.evaluate((e) => { e.scrollTop = 90 })
+  await expect.poll(at).toBe(90)
+  await panel.getByRole("tab", { name: "Machine" }).click()
+  await panel.getByRole("tab", { name: "Instructions" }).click()
+  await expect.poll(at).toBe(90)
+  await machine.setViewportSize(window)
+  await panel.getByRole("tab", { name: "Checks (4)" }).click()
+  await panel.getByLabel(codename).fill("kali")
+  await expect(page.getByRole("region", { name: "Checks" }).getByLabel(codename)).toHaveValue("kali")
+  await page.getByRole("region", { name: "Checks" }).getByLabel(codename).fill("kali-r")
+  await expect(panel.getByLabel(codename)).toHaveValue("kali-r")
+  await machine.reload()
+  await expect(panel.getByRole("tab", { name: "Checks (4)" })).toHaveAttribute("aria-selected", "true") // where they were
+  await expect(panel.getByLabel(codename)).toHaveValue("kali-r")
+  await checkAll(machine, "Console with its Checks")
+  await machine.close()
   // Submit grades every Check; the hints open after a fail, and the state Check fails on what the VM holds.
   const checks = page.getByRole("region", { name: "Checks" })
   await checks.getByLabel(/release codename/).fill("kali-rolling")
@@ -168,6 +199,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   const grade = checks.getByRole("status").filter({ hasText: /^Last Attempt:/ })
   await expect(grade).toHaveText("Last Attempt: 10 of 40 points, not passed.", { timeout: 15_000 })
   await expect(checks.getByRole("button", { name: /^Open a hint/ })).toHaveCount(3)
+  for (const how of await checks.getByText("How it is graded").all()) await how.click()
   await expect(checks.getByText("cat /tmp/guildhall.txt")).toBeVisible() // staff see a state Check's command
   await expect(checks.getByText("proctitle=.*cat /root/flag\\.txt")).toBeVisible() // and an events Check's pattern
   await expect(checks.getByRole("list", { name: "Attempts" }).getByText("Not passed")).toBeVisible()
@@ -450,4 +482,64 @@ test("a phone opens the Arena outline and moves to another challenge", async () 
   await next.click()
   await expect(page.getByRole("heading", { level: 1, name: "Second challenge" })).toBeVisible()
   await expect(nav.getByRole("list", { name: "Outline" })).toHaveCount(0)
+})
+
+test("a lesson leads to the Range Unit and back, and what comes next names what it leaves out", async () => {
+  test.setTimeout(120_000)
+  const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/there-and-back`
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(`${dir}/course.yml`, `title: There and back
+units:
+  - {kind: page, key: start, title: Start here, page: start.md}
+  - kind: range
+    key: lab
+    title: The lab
+    blueprint: kali-desktop
+    instructions: lab.md
+    checks: [{key: word, kind: flag, description: The word, points: 10, answer: sesame}]
+  - {kind: page, key: sheet, title: On one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: end, title: The end, page: end.md}
+`)
+  const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}.`).join("\n\n")
+  writeFileSync(`${dir}/start.md`, `${long}\n\nOpen [the lab](#lab) and launch it.\n\n${long}\n`)
+  for (const f of ["lab", "sheet", "end"]) writeFileSync(`${dir}/${f}.md`, "Text.\n")
+  await post(`/api/courses/${await approvedCourse("there-and-back")}/visibility`, { public: true })
+  await page.goto("/courses/there-and-back/start")
+  const there = page.getByRole("region", { name: "Page", exact: true }).getByRole("link", { name: "the lab" })
+  await there.click()
+  await expect(page.getByRole("heading", { level: 1, name: "The lab" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Back to: Start here" })).toBeVisible()
+  await checkAll(page, "a Range Unit opened from a lesson")
+  await page.getByRole("button", { name: "Launch Range" }).click()
+  // While it comes up, the way back ends at the words they left.
+  await page.getByRole("link", { name: "Read on: Start here" }).click()
+  await expect(there).toBeFocused()
+  await expect(there).toBeInViewport()
+  await there.click()
+  await expect(page.getByRole("region", { name: /Kali desktop/ }).getByText("Deployed", { exact: true })).toBeVisible({ timeout: 30_000 })
+  const opened = page.waitForEvent("popup")
+  await page.getByRole("button", { name: "Open in browser" }).click()
+  const machine = await opened, panel = machine.getByRole("complementary", { name: "Panel" })
+  await panel.getByRole("tab", { name: "Checks (1)" }).click()
+  await expect(panel.getByRole("button", { name: "Submit" })).toHaveClass(/primary/)
+  await panel.getByLabel("The word").fill("sesame")
+  await panel.getByRole("button", { name: "Submit" }).click()
+  // Passed: the console leads on too, and Submit is not the thing to press any more.
+  const on = panel.getByRole("link", { name: "Next: Start here" })
+  await expect(on).toBeVisible({ timeout: 15_000 })
+  await expect(panel.getByRole("button", { name: "Submit" })).not.toHaveClass(/primary/)
+  await checkAll(machine, "Console after a pass")
+  await on.click()
+  await expect(machine).toHaveURL(/\/courses\/there-and-back\/start/)
+  await machine.getByRole("button", { name: "Mark as read and go on" }).click()
+  await machine.close()
+  await page.goto("/courses/there-and-back/lab")
+  await expect(page.getByRole("link", { name: "Next: The end" })).toBeVisible()
+  await expect(page.getByText("Optional: On one page")).toBeVisible()
+  await expect(page.getByRole("link", { name: /^(Read on|Back to): / })).toHaveCount(0)
+  await checkAll(page, "a passed Range Unit with an optional unit after it")
+  await page.getByRole("link", { name: "On one page" }).first().click()
+  await expect(page.getByRole("heading", { level: 1, name: "On one page" })).toBeVisible()
+  await page.goto("/courses/there-and-back/lab")
+  await destroy(page, /Kali desktop/)
 })

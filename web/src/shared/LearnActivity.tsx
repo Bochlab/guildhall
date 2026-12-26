@@ -9,6 +9,7 @@ import type { Around } from "@/shared/Activity"
 import { Player } from "@/shared/Player"
 import { ReportProblem, takesReports } from "@/shared/Report"
 import { NoCourse, RangeUnit, resultWord, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
+import { leftOut } from "@/shared/ToUnit"
 import { useTrail } from "@/shared/trail"
 
 /** One unit of a Course: a lesson, a quiz or a Range Unit, each at the address its key gives it. */
@@ -42,7 +43,7 @@ export function Activity() {
   // A Course read that failed again opens no other unit from what was last read (an activity would launch).
   const around: Around = { back: home, label: c.title, here: unit, units: outline.map((x) => ({ key: x.key!, kind: x.kind, title: x.title, to: course.isError ? undefined : to(x), done: x.satisfied || !!x.passedAt })) }
   const next = c.next && c.next.unit !== unit ? c.next : undefined
-  if (u.kind === "range") return <RangeUnit course={{ ...course, data: c }} u={u} around={around} upNext={next} />
+  if (u.kind === "range") return <RangeUnit course={{ ...course, data: c }} u={u} around={around} />
   // Continue's unit when the Course offers one; else the next unit in the outline not yet done (a Course taken without
   // Continue, such as a Public one); else, passed, the Course's result.
   const later = outline.slice(outline.indexOf(u) + 1).find((x) => x.satisfied !== true && !x.passedAt && !x.blocked)
@@ -53,10 +54,12 @@ export function Activity() {
   // One player per version, activity and mode: a reply that lands after the learner moved on stays with the one it was
   // for, and never replaces the activity now shown.
   return <Player key={`${c.id}/${unit}/${review}`} review={review} target={{
-    key: slug, around, after, onward: later && { title: later.title, to: to(later) }, course: c.title, edition: `version ${c.version}`,
+    key: slug, around, after, also: next || c.passedAt ? leftOut(c, u) : undefined, onward: later && { title: later.title, to: to(later) }, course: c.title, edition: `version ${c.version}`,
     practice: u.satisfied === undefined ? practiceLine(c.style, c.units) : undefined,
     report: takesReports(c) && <ReportProblem slug={slug} version={c.id} unit={unit} title={u.title} />,
-    refresh: () => qc.invalidateQueries({ queryKey: ["learn", slug] }),
+    // What to go through again before the next try of a quiz: the practice that comes before it.
+    drill: u.kind === "quiz" && !c.exam ? outline.slice(0, outline.indexOf(u)).filter((x) => ["knowledge_check", "flashcards"].includes(x.kind) && !x.blocked).map((x) => ({ title: x.title, to: to(x) })) : undefined,
+    refresh: () => { void qc.invalidateQueries({ queryKey: ["home"], refetchType: "none" }); void qc.invalidateQueries({ queryKey: ["learn", slug] }) },
     // The version and unit this page shows: a launch of anything else is refused, and launches nothing.
     launch: async (r) => `/api/learn/launches/${(await api<Launch>(`/api/learn/courses/${encodeURIComponent(slug)}/aus/${u.au}/launch`, { mode: r ? "Review" : "Normal", version: c.id, unit })).id}`,
     path: (r) => unitHref(c, u, r, c.id),

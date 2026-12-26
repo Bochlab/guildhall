@@ -293,6 +293,7 @@ $ cat notes.txt
   await checkAll(page, "failed quiz")
   await shots(page, "play-quiz-failed")
   await page.getByRole("button", { name: "Edit and submit again" }).click()
+  await expect(question("lists files").getByRole("radio").first()).toBeFocused() // where the work goes on
   // A fresh attempt is in progress, with the last submission apart: not a failure still showing.
   await expect(page.getByRole("status").filter({ hasText: "Your last score was 33%" })).toBeVisible()
   await expect(page.getByRole("list", { name: "At a glance" }).getByText("Failed")).toHaveCount(0)
@@ -414,9 +415,40 @@ test("a lesson with a diagram, flashcards that come back, and a sheet to print",
   await page.reload()
   await expect(cards.getByRole("button", { name: "Go through all of them again" })).toBeVisible()
 
+  // On the day a card comes again, Home says so.
+  await page.route("**/api/home", async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), cards: [{ course: "file-permissions", version: id, style: "course", courseTitle: "File permissions", unit: "cards", title: "Modes to know by heart", count: 1 }] } }) })
+  await page.goto("/")
+  const again = page.getByRole("region", { name: "Flashcards for today" })
+  await expect(again).toContainText("File permissions · 1 card")
+  await checkAll(page, "Home with flashcards for today")
+  await shots(page, "home-flashcards")
+  await again.getByRole("link", { name: "Practice Modes to know by heart" }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Modes to know by heart" })).toBeVisible()
+  await page.unroute("**/api/home")
+
   await page.goto("/courses/file-permissions/sheet")
+  // On a phone its table of three columns is a card for each row, and nothing of it scrolls sideways.
+  const size = page.viewportSize()!
+  await expect(page.locator("main .table-scroll")).toHaveCount(2)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.locator("main .table-scroll").evaluateAll((all) => all.map((t) => t.scrollWidth - t.clientWidth))).toEqual([0, 0])
+  }
+  await checkAll(page, "a table of a lesson on a phone")
+  await page.setViewportSize(size)
   await page.evaluate(() => { window.print = () => { document.documentElement.dataset.printed = "yes" } })
-  await page.getByRole("button", { name: "Print this sheet" }).click()
+  // Its text can be pasted from: commands as they are typed, and no marks around them.
+  const keep = page.getByRole("group", { name: "Keep this sheet" }), said = /^# Permissions on one page\nFile permissions, version \d+\n[^]*Letter {2}Worth {2}On a file\n[^]*\nr {7}4 {6}Read its contents\n[^]*\$ chmod 644 notes\.txt\n$/
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await keep.getByRole("button", { name: "Copy as text" }).click()
+  await expect(keep.getByText("Copied")).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(said)
+  const saving = page.waitForEvent("download")
+  await keep.getByRole("button", { name: "Download" }).click()
+  const file = await saving
+  expect(file.suggestedFilename()).toBe("permissions-on-one-page.txt")
+  expect(readFileSync(await file.path(), "utf8")).toMatch(said)
+  await keep.getByRole("button", { name: "Print" }).click()
   await expect(page.locator("html[data-printed=yes]")).toHaveCount(1)
   await checkAll(page, "a sheet")
   await shots(page, "play-sheet")
@@ -425,7 +457,14 @@ test("a lesson with a diagram, flashcards that come back, and a sheet to print",
   await page.emulateMedia({ media: "print" })
   await expect(paper.getByText(/^File permissions, version \d+$/)).toBeVisible()
   await expect(paper.getByRole("cell", { name: "Read its contents" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Print this sheet" })).toBeHidden()
+  await expect(page.getByRole("button", { name: "Print" })).toBeHidden()
+  // Its words are black, so nothing behind them may keep the colors of the screen.
+  expect(await paper.locator("th, tr, code").evaluateAll((all) => all.map((e) => {
+    const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
+    c.fillStyle = "#fff"; c.fillRect(0, 0, 1, 1)
+    c.fillStyle = getComputedStyle(e).backgroundColor; c.fillRect(0, 0, 1, 1)
+    return Math.min(...c.getImageData(0, 0, 1, 1).data)
+  }).filter((light) => light < 200))).toEqual([])
   await shots(page, "print-sheet")
   await page.emulateMedia({ media: null })
 })
@@ -512,7 +551,7 @@ test("an Author reads which wrong answers people gave and accepts one", async ()
   await shots(page, "editor-flashcards")
   await page.getByRole("navigation", { name: "Units" }).getByRole("button", { name: /^Watch the listing/ }).click()
   await page.getByRole("heading", { name: "Page settings" }).click()
-  await page.getByLabel("A sheet to print").check()
+  await page.getByLabel("A cheat sheet").check()
   await page.getByRole("navigation", { name: "Units" }).getByRole("button", { name: /^Practice/ }).click()
   // The last question becomes a typed answer: what the other kind took is gone from the file.
   await items.nth(2).getByLabel("How it is answered").selectOption({ label: "The learner types a short answer" })

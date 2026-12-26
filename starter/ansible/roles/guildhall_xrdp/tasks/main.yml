@@ -20,6 +20,20 @@
     regexp: 'exec (/bin/sh )?/etc/X11/Xsession$'
     replace: 'exec dbus-run-session -- \1/etc/X11/Xsession'
 
+# The browser shows the desktop to one person, with its password beside it. A lock after a few minutes is only a black screen.
+- name: Look for the desktop's screen lock
+  ansible.builtin.stat:
+    path: /etc/xdg/autostart/xfce4-screensaver.desktop
+  register: guildhall_xrdp_lock
+
+- name: Never lock the desktop
+  ansible.builtin.lineinfile:
+    path: /etc/xdg/autostart/xfce4-screensaver.desktop
+    regexp: '^Hidden='
+    insertafter: '^\[Desktop Entry\]'
+    line: Hidden=true
+  when: guildhall_xrdp_lock.stat.exists
+
 - name: Start xrdp at boot
   ansible.builtin.service:
     name: xrdp

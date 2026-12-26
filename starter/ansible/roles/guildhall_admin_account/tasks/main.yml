@@ -1,0 +1,13 @@
+# Guildhall's own role (no upstream). The Courses give learners this login: ops, with the password guildhall.
+- name: Install what administrators reach for
+  ansible.builtin.apt:
+    name: [bind9-dnsutils, curl, less, netcat-openbsd, sudo, traceroute]
+    update_cache: true
+
+- name: Make the account
+  ansible.builtin.user:
+    name: ops
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    password: "$6$guildhall$UZPtitDiavscXnwKikZ7oBigd1Clsy75.NFh7Tgr6FZ2g4GxmWtL2UvjZbmtaCKVpJN6BSAkz7KgNi00vSkaX0"

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { expect, test } from "vitest"
 import Diagram from "./Diagram"
-import { drawDiagram, readDiagram } from "./diagramLayout"
+import { drawDiagram, readDiagram, writeDiagram, wrongWith } from "./diagramLayout"
 import text from "../../../internal/catalog/testdata/diagrams.json?raw"
 
 const cases = JSON.parse(text) as { text: string; error?: string; boxes?: number; links?: number }[]
@@ -11,6 +11,28 @@ test("a diagram is read as the server checks it", () => {
     const d = readDiagram(c.text)
     expect(d && [d.boxes.length, d.links.length], c.text).toEqual(c.error ? undefined : [c.boxes, c.links])
   }
+})
+
+test("a diagram that is drawn is written so that it reads as the same one", () => {
+  for (const c of cases.filter((x) => !x.error)) {
+    const d = readDiagram(c.text)!, again = readDiagram(writeDiagram(d))!
+    const named = ({ alt, boxes, links }: typeof d) => ({ alt, boxes: boxes.toSorted((a, b) => (a.name < b.name ? -1 : 1)), links: links.map((l) => ({ ...l, from: boxes[l.from].name, to: boxes[l.to].name })) })
+    expect(named(again), c.text).toEqual(named(d))
+  }
+  // A box that no line reaches is there too, and what is under a name is said once.
+  expect(writeDiagram({ alt: "a", boxes: [{ name: "A", detail: "x" }, { name: "B", detail: "" }, { name: "C", detail: "y" }], links: [{ from: 0, to: 1, arrow: true, label: "SSH" }, { from: 1, to: 0, arrow: false, label: "" }] }))
+    .toBe("alt: a\nA (x) -> B: SSH\nB -- A\nC (y)")
+})
+
+test("what is typed into a drawing is taken as far as a text can say it, and the rest is named", () => {
+  const box = (name: string, detail = "") => ({ name, detail })
+  const two = { alt: "a", boxes: [box("A "), box("B", " ")], links: [{ from: 0, to: 1, arrow: true, label: "port: " }] }
+  expect([writeDiagram(two), wrongWith(two)]).toEqual(["alt: a\nA -> B: port", undefined])
+  expect(wrongWith({ ...two, links: [{ ...two.links[0], label: " : " }] })).toBeUndefined()
+  expect(wrongWith({ ...two, alt: " " })).toMatch(/what it shows/)
+  expect(wrongWith({ ...two, boxes: [box("A"), box(" ")] })).toMatch(/no name/)
+  expect(wrongWith({ ...two, boxes: [box("A"), box("A ")] })).toMatch(/two boxes are called A/)
+  expect(wrongWith({ ...two, links: Array(61).fill(two.links[0]) })).toBeTruthy()
 })
 
 test("no two things in a row overlap, and a line past a row goes beside its boxes", () => {

@@ -87,7 +87,7 @@ test("every file of starter/ comes back as it was, and a picture is never text",
 test("random changes to every YAML file of starter/ do what they say and no more", () => {
   const made: { yaml: string; says: unknown }[] = []
   const sources = [...files.filter((f) => /\.ya?ml$/.test(f)).map((f) => text(f)!), HAND, NO_END]
-  expect(sources.length).toBe(14)
+  expect(sources.length).toBe(50)
   let refused = 0
   sources.forEach((s, i) => {
     if (!values(s).data) return // a role's task file is a list, which no form shows
@@ -100,7 +100,7 @@ test("random changes to every YAML file of starter/ do what they say and no more
   expect(refused).toBeLessThan(10)
   // yaml_edit_test.go reads these with the reader the server uses: both must read the same.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./yaml.made.json")
-})
+}, 30_000) // every YAML file of starter/, changed 64 times each
 
 // How a value may be spelled that YAML 1.1, which the server reads, and 1.2 take for different things.
 const SPELLED = ["0042", "1.50", "010", "1_0", "yes", "No", "on", "off", "y", "True", "0x1F", "0b11", "0o17", "08", "+5", "-3", "1e1", ".5", "1.9", "~", "null", "", "'7'", '"yes"', "'true'", "x", "1:30", "1.", "_1", "-010", "=", ".inf", "-.INF", ".nan", ".5_0", "2026-12-22"]
@@ -194,7 +194,7 @@ test("a form shows what the server reads, or says that it does not", () => {
   })
   // yaml_edit_test.go reads these into the types the server grades by.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./fields.made.json")
-})
+}, 30_000) // every design and Course of starter/, 13 times each
 
 test("an alias always has its anchor before it, and still stands for the same", () => {
   const all = "ludus:\n  - &a {vm_name: a}\n  - vm_name: b\n    ram_gb: &r 2\n  - *a\n  - {vm_name: c, ram_gb: *r}\n  - vm_name: d\n"

@@ -1,0 +1,212 @@
+# The third of the basics for administrators. Its faults are in the role guildhall_network_faults.
+title: Network basics
+description: Find out why one machine cannot reach another, with five questions in a fixed order, and repair a small network with three faults.
+objectives:
+  - "Read a machine's address, its network and its gateway"
+  - "Tell a fault of the name from a fault of the network"
+  - "See which program listens on which address and port"
+  - "Tell a refused connection from one that a firewall throws away"
+  - "Find a network fault step by step, and prove that it is repaired"
+style: course
+units:
+  - {kind: page, key: start, title: The site is down, page: start.md}
+  - {kind: page, key: addresses, title: Addresses and the way out, page: addresses.md}
+  - {kind: page, key: names, title: Names, page: names.md}
+  - {kind: page, key: ports, title: Ports and firewalls, page: ports.md}
+  - {kind: page, key: method, title: One method for every fault, page: method.md}
+  - kind: knowledge_check
+    key: practice
+    title: Where is the fault?
+    questions:
+      - key: neighbour
+        prompt: "A machine has the address 192.0.2.40/24. Which of these does it reach without its gateway?"
+        choices:
+          - {key: near, text: "192.0.2.200", feedback: "Yes. The first three numbers are the same, so it is a neighbour."}
+          - {key: far, text: "192.0.3.40", feedback: "The third number differs, and /24 counts the first three. That is another network."}
+          - {key: other, text: "198.51.100.40", feedback: "Only the last number is the same. Which ones does /24 compare?"}
+        answer: near
+      - key: refused
+        prompt: "curl http://shop.guild.test:8080/ says Could not connect to server, at once. Where do you look first?"
+        choices:
+          - {key: dns, text: "DNS, because the name seems wrong", feedback: "curl got as far as a machine, which refused. What would it say if the name had no address?"}
+          - {key: listen, text: "On the server, whether a program listens on 8080 and at which address", feedback: "Yes. A refusal comes from the machine itself: nobody listens there."}
+          - {key: cable, text: "The cable of the server", feedback: "With no link there would be no answer at all. This one came at once."}
+        answer: listen
+      - key: hosts
+        prompt: "On one machine, dig +short mail.guild.test gives the right address, but programs go to an old one. What do you look at?"
+        choices:
+          - {key: server, text: "The DNS server", feedback: "dig asked it and got the right answer. What do programs read before DNS?"}
+          - {key: file, text: "The file /etc/hosts on that machine", feedback: "Yes. It is read before DNS, and dig leaves it out."}
+          - {key: route, text: "The gateway of that machine", feedback: "The gateway carries packets and does not know names. Which source does dig not read?"}
+        answer: file
+      - key: local
+        prompt: "ss -tlnp shows LISTEN 127.0.0.1:3000 for a web program. Who can open it?"
+        choices:
+          - {key: all, text: "Everybody, once the firewall allows port 3000", feedback: "The firewall can let packets in, but nobody listens on the address they arrive at."}
+          - {key: self, text: "Only programs on the same machine", feedback: "Yes. 127.0.0.1 never leaves the machine."}
+          - {key: near, text: "Everybody in the same network", feedback: "That takes the machine's own address or 0.0.0.0."}
+        answer: self
+      - key: order
+        kind: ordering
+        prompt: "A colleague cannot open a site. Put your questions in order, from the bottom up."
+        choices:
+          - {key: own, text: "Does the colleague's machine have an address?"}
+          - {key: ping, text: "Does the server's address answer?"}
+          - {key: name, text: "Does the name lead to that address?"}
+          - {key: listen, text: "Does a program listen on the server?"}
+          - {key: wall, text: "Does the server's firewall let it through?"}
+        feedback: "Address, way, name, program, firewall. The first bad answer shows the place."
+  - kind: range
+    key: three-faults
+    title: Three faults
+    blueprint: small-network
+    instructions: three-faults.md
+    summary: "Two sites do not open and one machine goes to a wrong address. Find each fault with your five questions and repair it."
+    minutes: 45
+    debrief: |
+      Three reports, and each time another layer was at fault:
+
+      | What failed | What you saw | The fault |
+      | --- | --- | --- |
+      | The intranet site | Refused, at once | It listened on `127.0.0.1`, for itself only |
+      | The file site | Nothing, until the time was up | The server's firewall threw the packets away |
+      | The nightly copy | An address nobody uses | An old line in `/etc/hosts` |
+
+      **Refused or silent** is the difference to remember. A refusal comes from the machine and means that nobody listens. Silence usually means a firewall.
+
+      **How to prevent it.** Leave names to DNS, so that a move is one change in one place. Write down for each server which ports are open, and why. Then a port like the last one, 47113, stands out. It was a leftover of an old program. Take it away with:
+
+      ```sh
+      sudo systemctl disable --now old-status.socket
+      ```
+
+      **What a defender does with this.** The list from `ss -tlnp` is the list of ways into a machine. Compare it once a month with what you wrote down. The firewall helps with the ones you forget: from your desktop, nobody could reach 47113.
+
+      **Try next.** Watch the difference once more from your desktop. `curl -m 5 http://web.guild.test:9999` meets no program, and `curl -m 5 http://files.guild.test:9999` meets a firewall.
+    checks:
+      - key: gateway
+        kind: state
+        description: "gateway.txt on the Kali desktop holds the address of its gateway."
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        command: want=$(ip route show default | awk '{print $3; exit}') && [ -n "$want" ] && test "$(sudo cat /home/kali/gateway.txt | tr -d '[:space:]')" = "$want"
+        hints:
+          - "The gateway is where a machine sends everything that has no better way."
+          - "ip route lists the ways. One line begins with default."
+          - "Write the address behind the words default via into the file, and nothing else: echo ADDRESS > /home/kali/gateway.txt"
+      - key: name
+        kind: state
+        description: "files.txt on the Kali desktop holds the address of files.guild.test."
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        command: want=$(dig +short files.guild.test | tail -n 1) && [ -n "$want" ] && test "$(sudo cat /home/kali/files.txt | tr -d '[:space:]')" = "$want"
+        hints:
+          - "Which service turns a name into an address, and which command asks it?"
+          - "dig with +short prints the address alone."
+          - "dig +short files.guild.test > /home/kali/files.txt"
+      - key: intranet
+        kind: state
+        description: "The intranet site opens from the Kali desktop."
+        points: 20
+        required: true
+        vm: "{{ range_id }}-desktop"
+        command: curl -fsS -m 5 http://web.guild.test:8080/ | grep -q Intranet
+        hints:
+          - "Is the connection refused, or does nothing come back? Then look at who listens on the server, and at which address."
+          - "The site listens on 127.0.0.1, so only the server itself can open it. Its settings file says so."
+          - "Set LISTEN=0.0.0.0 in /etc/intranet.conf with sudo nano, then run sudo systemctl restart intranet"
+      - key: file-site
+        kind: state
+        description: "The file site opens from the Kali desktop."
+        points: 15
+        required: true
+        vm: "{{ range_id }}-desktop"
+        command: curl -fsS -m 5 http://files.guild.test:8000/prices.txt | grep -q '^Price'
+        hints:
+          - "Does ss on the server show the port? If the program listens and nothing comes back, what stands between?"
+          - "sudo ufw status lists what the firewall lets in."
+          - "sudo ufw allow 8000/tcp"
+      - key: firewall
+        kind: state
+        description: "The firewall of files.guild.test is on and lets the file site in."
+        points: 10
+        vm: "{{ range_id }}-files"
+        command: sudo ufw status | grep -q '^Status. active' && sudo ufw status | grep -qE '^8000(/tcp)? +ALLOW'
+        hints:
+          - "The firewall should let one more port in, and go on refusing the others."
+          - "sudo ufw enable switches it on again, and sudo ufw status shows its rules."
+          - "sudo ufw allow 8000/tcp"
+      - key: hosts
+        kind: state
+        description: "On web.guild.test, the name files.guild.test leads to the same address as in DNS."
+        points: 15
+        vm: "{{ range_id }}-web"
+        command: want=$(dig +short files.guild.test | tail -n 1) && [ -n "$want" ] && test "$(getent ahostsv4 files.guild.test | awk '{print $1; exit}')" = "$want"
+        hints:
+          - "Compare dig +short with getent hosts, both on the web server."
+          - "They differ, so something is read before DNS on this machine: a file under /etc."
+          - "Delete the line of files.guild.test with sudo nano /etc/hosts"
+      - key: old-port
+        kind: seeded_flag
+        description: "The code that the forgotten program on files.guild.test answers with."
+        points: 20
+        vm: "{{ range_id }}-files"
+        path: /var/lib/old-status/code
+        hints:
+          - "Which command lists every port that something listens on? Run it on files.guild.test."
+          - "You know 22 and 8000. One high number is left."
+          - "nc -w 3 localhost 47113"
+  - kind: flashcards
+    key: cards
+    title: Ports and commands to know by heart
+    move_on: NotApplicable
+    cards:
+      - {key: ssh, front: "Port of SSH", back: "22"}
+      - {key: dns, front: "Port of DNS", back: "53"}
+      - {key: http, front: "Port of websites without encryption", back: "80"}
+      - {key: https, front: "Port of encrypted websites", back: "443"}
+      - {key: rdp, front: "Port of Windows remote desktop", back: "3389"}
+      - {key: listen, front: "List the programs that listen on this machine", back: "sudo ss -tlnp"}
+      - {key: route, front: "Show the gateway", back: "ip route"}
+      - {key: dig, front: "Ask DNS for the address of a name", back: "dig +short NAME"}
+      - {key: getent, front: "Look a name up as programs do", back: "getent hosts NAME"}
+      - {key: refused, front: "A connection is refused at once. What does it mean?", back: "The machine is there, but nobody listens at that address and port."}
+      - {key: silent, front: "No answer until the time is up: what do you suspect?", back: "A firewall that throws packets away, or a wrong address."}
+  - {kind: page, key: sheet, title: Network faults on one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: quiz
+    key: quiz
+    title: New reports
+    pass_mark: 0.8
+    questions:
+      - key: ping
+        prompt: "ping 192.0.2.80 gets no answer, but curl http://192.0.2.80/ shows the site. What is the best explanation?"
+        choices:
+          - {key: block, text: "The server or a firewall ignores pings, and the site works"}
+          - {key: dns, text: "DNS gives a wrong address for the server"}
+          - {key: down, text: "The server is down and curl shows an old copy"}
+        answer: block
+      - key: silent
+        prompt: "On a server, curl http://localhost:9090/ works. From your desk, curl waits until its time is up. ss shows 0.0.0.0:9090. What do you check next?"
+        choices:
+          - {key: program, text: "Whether the program runs"}
+          - {key: wall, text: "Whether a firewall lets port 9090 in"}
+          - {key: address, text: "Whether the program listens on 127.0.0.1 only"}
+        answer: wall
+      - key: gateway
+        prompt: "A machine reaches its neighbours, but nothing in any other network. ip route shows no line that begins with default. What is missing?"
+        choices:
+          - {key: name, text: "A DNS server"}
+          - {key: way, text: "A gateway"}
+          - {key: own, text: "An address of its own"}
+        answer: way
+      - key: tool
+        kind: fill_in
+        prompt: "Which command looks a name up in /etc/hosts and in DNS, as programs do? Type its name."
+        answers: [getent, getent hosts, getent ahosts, getent ahostsv4]
+      - key: who
+        prompt: "Only one of twenty people cannot open a site. What does that tell you?"
+        choices:
+          - {key: site, text: "The site listens on the wrong address"}
+          - {key: one, text: "The fault is likely on that person's side"}
+          - {key: server, text: "The server's firewall is closed for the port"}
+        answer: one

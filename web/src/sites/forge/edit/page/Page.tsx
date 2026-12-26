@@ -2,11 +2,13 @@ import { Editor, Extension } from "@tiptap/core"
 import { Slice } from "@tiptap/pm/model"
 import { NodeSelection, TextSelection } from "@tiptap/pm/state"
 import { EditorContent, ReactRenderer, useEditorState } from "@tiptap/react"
+import { BubbleMenu } from "@tiptap/react/menus"
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion"
-import { ArrowDown, ArrowUp, Bold, Code, GripVertical, Heading2, Heading3, ImagePlus, Italic, Lightbulb, Link, List, ListChecks, ListOrdered, type LucideIcon, Network, Pilcrow, Plus, Quote, Redo2, Table, Terminal, Undo2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Bold, Code, CodeXml, GripVertical, Heading2, Heading3, ImagePlus, Italic, Lightbulb, Link, List, ListChecks, ListOrdered, type LucideIcon, Minus, Network, Pilcrow, Plus, Quote, Redo2, Strikethrough, Table, Terminal, Undo2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui"
 import { FormWindow } from "@/components/Window"
+import { SAMPLE } from "@/shared/diagramLayout"
 import { FormField } from "@/shared/Form"
 import { useImages } from "../upload"
 import type { Work } from "../work"
@@ -24,6 +26,8 @@ const type = (text: string) => ({ type: "text", text })
 
 const mark = (name: string, Icon: LucideIcon, m: string): Command => ({ name, Icon, on: (e) => e.isActive(m), run: (e) => c(e).toggleMark(m).run() })
 const MARKS = [mark("Bold", Bold, "bold"), mark("Italic", Italic, "italic"), mark("Code in a line", Code, "code")]
+/** What a press does to the words that are selected, right above them. */
+const OVER = [...MARKS, mark("Strike through", Strikethrough, "strike")]
 /** What the menu puts on the page. The picture and the link ask something first, so the page adds how. */
 const BLOCKS: Command[] = [
   { name: "Text", Icon: Pilcrow, says: "An ordinary paragraph", run: (e) => c(e).setParagraph().run() },
@@ -34,11 +38,13 @@ const BLOCKS: Command[] = [
   { name: "To-do list", Icon: ListChecks, says: "Boxes as a reminder", on: (e) => e.isActive("taskList"), run: (e) => c(e).toggleTaskList().run() },
   { name: "Tip or warning", Icon: Lightbulb, says: "A box that stands out", on: (e) => e.isActive("alert"), run: (e) => (e.isActive("alert") ? c(e).lift("alert") : c(e).wrapIn("alert")).run() },
   { name: "Commands", Icon: Terminal, says: "What to type and what it prints", on: (e) => e.isActive("codeBlock"), run: (e) => (e.isActive("codeBlock") ? c(e).setParagraph() : c(e).insertContent({ type: "codeBlock", attrs: { language: "console" }, content: [type("$ whoami")] })).run() },
-  { name: "Diagram", Icon: Network, says: "Boxes and arrows, from text", run: (e) => c(e).insertContent({ type: "diagram", attrs: { source: "alt: What the diagram shows.\nOne -> Two: how" } }).run() },
+  { name: "Code", Icon: CodeXml, says: "A script or a file, in color", run: (e) => c(e).insertContent({ type: "codeBlock", attrs: { language: "bash" } }).run() },
+  { name: "Diagram", Icon: Network, says: "Boxes and arrows, from text", run: (e) => c(e).insertContent({ type: "diagram", attrs: { source: `alt: ${SAMPLE}\nOne -> Two: how` } }).run() },
   { name: "Table", Icon: Table, says: "Rows and columns", run: (e) => c(e).insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run() },
   { name: "Quote", Icon: Quote, says: "Someone else's words", run: (e) => c(e).toggleBlockquote().run() },
+  { name: "Line", Icon: Minus, says: "Across the page", run: (e) => c(e).setHorizontalRule().run() },
 ]
-const IN_TABLE: [string, Do][] = [["Add a row", (e) => c(e).addRowAfter().run()], ["Add a column", (e) => c(e).addColumnAfter().run()], ["Remove the row", (e) => c(e).deleteRow().run()], ["Remove the column", (e) => c(e).deleteColumn().run()]]
+const IN_TABLE: [string, Do][] = [["Add a row", (e) => c(e).addRowAfter().run()], ["Add a column", (e) => c(e).addColumnAfter().run()], ["Remove the row", (e) => c(e).deleteRow().run()], ["Remove the column", (e) => c(e).deleteColumn().run()], ["Remove the table", (e) => c(e).deleteTable().run()]]
 
 /** Moves the block with the cursor past the one above or below it. */
 function move(e: Editor, by: -1 | 1) {
@@ -104,7 +110,7 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
   const images = useImages({ w, folder, from, onDone: (all) => { if (editor) c(editor).insertContent(all.map((attrs) => ({ type: "paragraph", content: [{ type: "image", attrs }] }))).run() } })
   const now = useRef({ set, images })
   now.current = { set, images }
-  const all = useMemo((): Command[] => [...BLOCKS.slice(0, -1), { name: "Picture", Icon: ImagePlus, says: "From your computer", run: () => now.current.images.ask() }, ...BLOCKS.slice(-1)], [])
+  const all = useMemo((): Command[] => [...BLOCKS.slice(0, -2), { name: "Picture", Icon: ImagePlus, says: "From your computer", run: () => now.current.images.ask() }, ...BLOCKS.slice(-2)], [])
   const askLink = (e: Editor) => { if (e.isActive("link")) c(e).extendMarkRange("link").run(); setLink({ href: (e.getAttributes("link").href as string | undefined) ?? "", text: e.state.selection.empty ? "" : undefined }) }
 
   useEffect(() => {
@@ -148,10 +154,11 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
       <p id="page-help" className="sr-only">Type / at the start of a line to insert a block. Alt with an arrow up or down moves a block. Escape leaves the text.</p>
       <div className="page-text">
         {editor && <Grip editor={editor} />}
+        {editor && <Over editor={editor} link={askLink} />}
         <EditorContent editor={editor} />
       </div>
       {link && editor && (
-        <FormWindow title="Link" line={link.href ? "Without an address the link goes away and its text stays." : "It opens in a new tab."} action="Done" onCancel={() => setLink(null)} onSubmit={(v) => {
+        <FormWindow title="Link" line={link.href ? "Without an address the link goes away and its text stays." : "A web address opens in a new tab. # and the key of a unit, such as #first-lab, leads to that unit of the Course."} action="Done" onCancel={() => setLink(null)} onSubmit={(v) => {
           const typed = v.href.trim(), port = /^(?!(tel|sms):)[^:/?#]+:\d{1,5}($|[/?#])/i, href = !typed || !port.test(typed) && /^([a-z][a-z0-9+.-]*:|#)/i.test(typed) ? typed : "https://" + typed
           setLink(null)
           if (!href) c(editor).unsetLink().run()
@@ -159,7 +166,7 @@ export default function Page({ w, label, text, set, files, folder, from, path }:
           else c(editor).insertContent({ ...type(v.text.trim() || href), marks: [{ type: "link", attrs: { href } }] }).run()
         }}>
           {link.text !== undefined && <FormField name="text" label="Text" autoComplete="off" />}
-          <FormField name="href" label="Address" defaultValue={link.href} autoComplete="off" placeholder="https://" required={!link.href} />
+          <FormField name="href" label="Address" defaultValue={link.href} autoComplete="off" placeholder="https:// or #unit" required={!link.href} />
         </FormWindow>
       )}
     </From.Provider>
@@ -185,7 +192,7 @@ function Bar({ editor, all, link }: { editor: Editor; all: Command[]; link: Do }
       {MARKS.map((b) => one(b))}
       {one({ name: "Link", Icon: Link, on: () => true, run: link })}
       <span className={"sep " + wide} />
-      {all.slice(3, -1).map((b) => one(b, wide))}
+      {all.slice(3, -2).filter((b) => b.name !== "Code").map((b) => one(b, wide))}
       <span className="flex-1" />
       {one({ name: "Move this block up", Icon: ArrowUp, run: (e) => { move(e, -1); e.view.focus() } })}
       {one({ name: "Move this block down", Icon: ArrowDown, run: (e) => { move(e, 1); e.view.focus() } })}
@@ -193,6 +200,17 @@ function Bar({ editor, all, link }: { editor: Editor; all: Command[]; link: Do }
       {one({ name: "Redo", Icon: Redo2, run: (e) => c(e).redo().run() }, "", !is.redo)}
       {is.table && <div role="group" aria-label="Table" className="flex basis-full flex-wrap gap-1 pb-0.5">{IN_TABLE.map(([name, run]) => <Button key={name} type="button" variant="normal" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => run(editor)}>{name}</Button>)}</div>}
     </div>
+  )
+}
+
+/** The small bar over selected words. The bar above the page and the keys do the same, so it is there for the mouse alone. */
+function Over({ editor, link }: { editor: Editor; link: Do }) {
+  const is = useEditorState({ editor, selector: ({ editor: e }) => ({ ...Object.fromEntries([...OVER, BLOCKS[1], BLOCKS[2]].map((b) => [b.name, !!b.on?.(e)])), Link: e.isActive("link") }) as Record<string, boolean> })
+  const all: Omit<Command, "says">[] = [...OVER, { name: "Link", Icon: Link, run: link }, BLOCKS[1], BLOCKS[2]]
+  return (
+    <BubbleMenu editor={editor} className="page-over" aria-hidden options={{ placement: "top", offset: 8 }} shouldShow={({ editor: e, state: { selection: s } }) => e.isFocused && s instanceof TextSelection && !s.empty && !e.isActive("codeBlock")}>
+      {all.map(({ name, Icon, run }) => <button key={name} type="button" tabIndex={-1} title={name} data-on={is[name] || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => run(editor)}><Icon /></button>)}
+    </BubbleMenu>
   )
 }
 

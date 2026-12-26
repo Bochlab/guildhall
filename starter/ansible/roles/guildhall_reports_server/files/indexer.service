@@ -1,0 +1,12 @@
+[Unit]
+Description=Old search indexer
+
+[Service]
+ExecStart=/usr/local/bin/indexer
+DynamicUser=yes
+CPUQuota=50%
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

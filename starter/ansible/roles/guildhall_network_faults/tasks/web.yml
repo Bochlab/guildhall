@@ -1,0 +1,40 @@
+# The intranet site listens on the loopback address only, and this machine knows a wrong address for the file server.
+- name: Make the site's folder
+  ansible.builtin.file:
+    path: /srv/intranet
+    state: directory
+    mode: "0755"
+
+- name: Write the site's page and settings
+  ansible.builtin.copy:
+    content: "{{ item.text }}"
+    dest: "{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - {dest: /srv/intranet/index.html, text: "<h1>Intranet</h1>\n<p>Lunch today: lentil soup.</p>\n"}
+    - {dest: /etc/intranet.conf, text: "# The intranet site reads this file when it starts.\nLISTEN=127.0.0.1\nPORT=8080\n"}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Keep an old address for the file server
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "192.0.2.50 files.guild.test # the old file server"
+
+- name: Install the site
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: intranet, dest: /usr/local/bin/intranet, mode: "0755"}
+    - {src: intranet.service, dest: /etc/systemd/system/intranet.service, mode: "0644"}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Start it, now and at each boot
+  ansible.builtin.systemd_service:
+    name: intranet
+    state: started
+    enabled: true
+    daemon_reload: true

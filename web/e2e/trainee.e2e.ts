@@ -240,7 +240,14 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await expect(checks.getByRole("button", { name: "Submit" })).toHaveClass(/primary/)
   await learner.reload() // which forgets none of that
   await expect(checks.getByRole("button", { name: "Submit" })).toHaveClass(/primary/)
+  // An Exam's answers are for the tabs that are open, and are not left behind in the browser.
+  const beside = await learner.context().newPage(), flag = beside.getByRole("region", { name: "Checks" }).getByLabel("The flag")
+  await beside.goto(learner.url())
+  await expect(flag).toHaveValue("")
   await checks.getByLabel("The flag").fill("zq-wrong-flag")
+  await expect(flag).toHaveValue("zq-wrong-flag")
+  expect(await learner.evaluate(() => JSON.stringify(localStorage))).not.toContain("zq")
+  await beside.close()
   await checks.getByRole("button", { name: "Submit" }).click()
   const ask = learner.getByRole("dialog", { name: "Use a Submit?" })
   await checkAll(learner, "Exam Submit confirmation")

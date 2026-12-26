@@ -261,6 +261,8 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/ranges/{id}/wireguard", everyone, onRange(s.wireGuard)},
 		{"POST /api/ranges/{id}/console", everyone, onRange(s.console)},
 		{"GET /api/ranges/{id}/console/view", everyone, onRange(s.consoleView)},
+		{"POST /api/ranges/{id}/desktop", everyone, onRange(s.desktop)},
+		{"GET /api/ranges/{id}/desktop/view", everyone, onRange(s.desktopView)},
 		{"GET /api/outside-ranges", everyone, shows(s.rangeErr, s.listOutside)},
 		{"/api/", open, func(w http.ResponseWriter, r *http.Request, _ identity.Person) {
 			fail(w, http.StatusNotFound, "not found")

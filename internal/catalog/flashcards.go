@@ -1,7 +1,9 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/cmi5"
+	"github.com/Bochlab/guildhall/internal/db"
 )
 
 // Flashcards are practice apart from questions: the learner turns a card and says whether they knew it. Nothing is
@@ -122,4 +125,51 @@ func (r *auRun) now() time.Time {
 		return time.Now()
 	}
 	return r.c.Now()
+}
+
+// DueCards are the flashcards that come again by now, of the Courses in cs that the person may take today. A card never
+// seen is not one of them: the Course's own outline leads to those.
+func (c *Catalog) DueCards(ctx context.Context, personID int64, cs []api.LearnCourse) ([]api.DueCards, error) {
+	q := db.Or(ctx, c.pool)
+	rows, err := q.ListPersonStates(ctx, db.ListPersonStatesParams{PersonID: personID, DocID: auStateID})
+	if err != nil {
+		return nil, err
+	}
+	now := c.Now()
+	var out []api.DueCards
+	for _, r := range rows {
+		i := slices.IndexFunc(cs, func(co api.LearnCourse) bool { return co.ID == r.CourseID && co.Exam == nil && co.State == "open" })
+		if i < 0 {
+			continue
+		}
+		var doc auDoc
+		if err := json.Unmarshal(r.Content, &doc); err != nil {
+			return nil, err
+		}
+		n := 0
+		for _, card := range doc.Cards {
+			if !now.Before(card.Next) {
+				n++
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		p, err := c.playable(ctx, q, r.CourseID)
+		if err != nil {
+			return nil, err
+		}
+		au := slices.IndexFunc(p.course.AUs, func(x cmi5.AU) bool { return x.ID == r.Activity })
+		if au < 0 {
+			continue
+		}
+		co, key := &cs[i], p.m.AUs[au].Key
+		if u := slices.IndexFunc(co.Units, func(u api.LearnUnit) bool { return u.Key == key }); u >= 0 {
+			out = append(out, api.DueCards{Course: co.Slug, Version: co.ID, Style: co.Style, CourseTitle: co.Title, Unit: key, Title: co.Units[u].Title, Count: n})
+		}
+	}
+	slices.SortFunc(out, func(a, b api.DueCards) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.CourseTitle, b.CourseTitle), cmp.Compare(a.Unit, b.Unit))
+	})
+	return out, nil
 }

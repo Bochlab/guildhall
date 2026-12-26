@@ -3,6 +3,7 @@ import type { Root } from "mdast"
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { CopyButton } from "@/components/more"
+import { ToUnit } from "./ToUnit"
 
 const Highlight = lazy(() => import("./Highlight"))
 const Diagram = lazy(() => import("./Diagram"))
@@ -24,6 +25,22 @@ function callouts() {
       first.children.unshift({
         type: "strong", children: [{ type: "text", value: marker[1][0].toUpperCase() + kind.slice(1) }],
       })
+    }
+  }
+}
+
+type El = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: El[] }
+const wordsOf = (n: El): string => n.value ?? n.children?.map(wordsOf).join("") ?? ""
+const inside = (n: El, tag: string): El[] => (n.children ?? []).flatMap((c) => (c.tagName === tag ? [c] : inside(c, tag)))
+
+/** Each cell of a table with three columns or more knows its heading: on a phone such a table is a card for each row. */
+function headings() {
+  return (tree: El) => {
+    for (const table of inside(tree, "table")) {
+      const heads = inside(table, "th").map(wordsOf)
+      if (heads.length < 3) continue
+      table.properties = { ...table.properties, className: ["wide"] }
+      for (const row of inside(table, "tr")) inside(row, "td").forEach((td, i) => { td.properties = { ...td.properties, "data-label": heads[i] } })
     }
   }
 }
@@ -66,13 +83,18 @@ const CodeBlock: Components["pre"] = ({ node, children }) => {
   const { body, commands } = session ? consoleSession(source) : { body: highlight(source, language), commands: [] }
   return (
     <div className="example">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-control px-3 py-1.5">
-        <span className="min-w-0 font-mono text-small text-muted uppercase">{language || "Text"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-1.5">
+        <span className="min-w-0 font-mono text-small text-accent uppercase">{language || "Text"}</span>
         {commands.length ? <CopyButton text={commands.join("\n")} label="Copy commands" /> : <CopyButton text={source} />}
       </div>
       <pre tabIndex={0}><code>{body}</code></pre>
     </div>
   )
+}
+
+/** The key in a link to a unit. One that is not encoded as an address is taken as written. */
+function unitKey(href: string) {
+  try { return decodeURIComponent(href.slice(1)) } catch { return href.slice(1) }
 }
 
 /** Where the browser gets an image of the page at path: from files, the folder of its Course. "" is an image that is not shown. */
@@ -94,12 +116,13 @@ export function CourseMarkdown({ courseId, files, path, text }: { courseId: numb
   return (
     <div className="md">
       <Markdown
-        remarkPlugins={[remarkGfm, callouts]}
+        remarkPlugins={[remarkGfm, callouts]} rehypePlugins={[headings]}
         urlTransform={(url, key) => key === "src" ? imageUrl(files ?? `/api/courses/${courseId}/files`, path, url) : defaultUrlTransform(url)}
         // A page's headings sit under the drawer's own, so they start at h4.
         components={{
           h1: "h4", h2: "h5", h3: "h6", h4: "h6", h5: "h6",
-          a: ({ node: _, ...rest }) => rest.href?.startsWith("#") ? <a {...rest} /> : <a {...rest} target="_blank" rel="noreferrer" />,
+          // The notes at the foot of a page have links of their own; any other # is a unit of the Course.
+          a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? <ToUnit unit={unitKey(rest.href)}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
           p: ({ children }) => {
             const diagram = isValidElement<{ src?: string }>(children) && children.type === "img" && children.props.src
             return <p>{diagram
@@ -107,7 +130,7 @@ export function CourseMarkdown({ courseId, files, path, text }: { courseId: numb
               : children}</p>
           },
           pre: CodeBlock,
-          table: ({ children }) => <div className="table-scroll" role="region" aria-label="Scrollable table" tabIndex={0}><table>{children}</table></div>,
+          table: ({ children, className }) => <div className="table-scroll" role="region" aria-label="Scrollable table" tabIndex={0}><table className={className}>{children}</table></div>,
           input: ({ checked }) => <input type="checkbox" disabled checked={checked} aria-label={checked ? "Done" : "To do"} />,
         }}
       >

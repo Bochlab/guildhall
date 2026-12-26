@@ -30,7 +30,7 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - A Range number above 154 gives the router an address that does not exist, and the deploy hangs for 15 minutes.
 - Windows hostnames are compared by their first 15 characters, after `{{ range_id }}` was filled in.
 - Several deploys started at the same moment can fail at the router clone. Start them one after another.
-- After a snapshot rollback every VM is stopped, but Ludus says it is on: `PUT /range/poweron` with `{"machines": ["all"]}`. Its `poweredOn` is late after every power change.
+- After a snapshot rollback every VM is stopped, but Ludus says it is on: `PUT /range/poweron` with `{"machines": ["all"]}`. Its `poweredOn` is late after every power change. Two reads of one Range at the same moment can find a VM off that is on, so Guildhall reads a Range one at a time.
 - A snapshot of a whole Range without RAM takes 4 to 9 seconds and some megabytes. After a rollback and a start, SSH answers in about 30 seconds and WinRM in a minute, on Windows 11 sometimes after 5.
 - Port 8081 serves only users and the creation and deletion of Ranges. Everything else is on 8080.
 
@@ -47,7 +47,7 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 ## The console
 
 - `GET /vm/console/ticket?VMID=<proxmoxID>` works as the user named, and answers 404 for a VM outside their Ranges. The ticket is good for one WebSocket (`/vm/console/view?ticket=`, raw VNC), the one path that needs no API key.
-- There is no clipboard: Proxmox can offer one, but Ludus does not turn it on.
+- There is no clipboard: Proxmox can offer one, but Ludus does not turn it on. So Guildhall opens the Workstation by [remote desktop](ranges.md#access-to-a-range), and this screen only while that does not answer.
 
 ## Sources, roles and collections
 

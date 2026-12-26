@@ -1,0 +1,6 @@
+[Unit]
+Description=Answer of the old status port
+
+[Service]
+ExecStart=-/bin/cat /var/lib/old-status/code
+StandardOutput=socket

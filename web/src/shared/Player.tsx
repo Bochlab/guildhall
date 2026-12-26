@@ -10,6 +10,7 @@ import { draftKey, dropDraft, keepDraft, readDraft, sameAnswers } from "@/lib/dr
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { useMe } from "./me"
+import { Also, Units } from "./ToUnit"
 
 const Flashcards = lazy(() => import("./Flashcards"))
 const Sheet = lazy(() => import("./Sheet"))
@@ -41,6 +42,10 @@ export type PlayTarget = {
   preview?: boolean
   /** what to do once this unit is done: the Course's next step, or its result once nothing is left */
   after?: { title: string; to: string; result?: boolean }
+  /** the units that after leaves out, as they count for nothing */
+  also?: { title: string; to: string }[]
+  /** what to practice before another try of a quiz that was not passed */
+  drill?: { title: string; to: string }[]
   /** the unit to go on to with Mark as read, when there is one */
   onward?: { title: string; to: string }
   /** set when the unit counts toward nothing in its Course: why, in words */
@@ -124,7 +129,7 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
           ) : <p role="status" className="mt-1 text-muted">One moment...</p>}
         </>
       ) : (
-        <Activity v={view} base={base} target={target} onView={setView} onAgain={() => setRound((n) => n + 1)}
+        <Activity v={view} base={base} target={target} again={round > 0} onView={setView} onAgain={() => setRound((n) => n + 1)}
           onWait={setLock}
           onNext={async (to) => {
             // A close Guildhall did not take throws, and the page stays, for another try.
@@ -141,8 +146,8 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
 /** How a failed action left the activity: its reply lost (it may be recorded), signed out, or its launch closed here. */
 type Trouble = "" | "unknown" | "signedOut" | "closed"
 
-function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
-  v: AUView; base: string; target: PlayTarget; onView: (v: AUView) => void; onAgain: () => void
+function Activity({ v, base, target, again, onView, onAgain, onWait, onNext }: {
+  v: AUView; base: string; target: PlayTarget; /** opened once more, by a button that is gone now */ again: boolean; onView: (v: AUView) => void; onAgain: () => void
   /** an action is on its way, or a Submit is in doubt */
   onWait: (waiting: boolean) => void; onNext: (to: string) => Promise<void>
 }) {
@@ -233,6 +238,17 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
     else if (at !== next && at !== end) handoff.current = null
   })
 
+  // Opened again, the focus goes to the first question to answer, else to the title.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!again || document.activeElement !== document.body) return
+    const h1 = document.querySelector<HTMLElement>("main h1")
+    if (h1) h1.tabIndex = -1
+    ;(box.current?.querySelector<HTMLElement>('[aria-label="Questions"] :is(input, button):not(:disabled)') ?? h1)?.focus()
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const next = async (to: string) => {
     setBusy("next")
     setError("")
@@ -298,7 +314,8 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
         </Note>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.3fr)]">
+      <Units.Provider value={waiting ? undefined : target.around}>
+      <div ref={box} className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.3fr)]">
         <div className="grid min-w-0 gap-5">
           {v.sheet && <Suspense><Sheet course={target.course} edition={target.edition} title={v.title} courseId={v.courseId} files={target.files} path={v.page ?? ""} text={v.text ?? ""} /></Suspense>}
           {v.cards && <Suspense><Flashcards cards={v.cards} review={review} calm={!!after} disabled={!!busy || !v.open} onSay={(k, knew) => act("responses", { responses: { [k]: knew ? "knew" : "missed" } })} /></Suspense>}
@@ -306,7 +323,7 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
           {v.media?.map((m, i) => <Media key={m.file} m={m} n={i + 1} courseId={v.courseId} files={target.files} lang={v.preferences.language} muted={v.preferences.audio === "off"} />)}
           {!!v.questions?.length && (
             <Questions v={v} picked={picked} busy={busy} locked={!!busy || review || !v.open || trouble === "unknown"} dirty={dirty} restored={restored}
-              practice={!!practice} retryPri={!finished} notices={notices}
+              practice={!!practice} drill={waiting ? undefined : target.drill} retryPri={!finished} notices={notices}
               onPick={(q, c) => { setPicked((p) => ({ ...p, [q]: c })); setSaved(false); setRestored(false) }}
               onCheck={(q, c) => act("responses", { responses: { [q]: c } })}
               onSave={() => act("state", { responses: picked })} onSubmit={() => act("responses", { responses: picked })} onAgain={onAgain} />
@@ -346,6 +363,7 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
               {v.kind === "page" && !readOnly && open && (!s.completed ? target.onward && <>Next: {target.onward.title}</> : !after && "You read this page.")}
               {v.kind === "knowledge_check" && !s.completed && `${Object.keys(s.responses).length} of ${v.questions?.length ?? 0} answered`}
             </span>
+            {after && !waiting && <Also what="Optional:" units={target.also} />}
           </div>
           {!v.questions?.length && notices}
         </div>
@@ -355,6 +373,7 @@ function Activity({ v, base, target, onView, onAgain, onWait, onNext }: {
         {target.report}
         </div>
       </div>
+      </Units.Provider>
     </>
   )
 }
@@ -383,8 +402,8 @@ function Media({ m, n, courseId, files, lang, muted }: { m: AUMedia; n: number; 
 }
 
 /** A knowledge check's or a quiz's questions: one group of choices each, with the quiz's actions and their status. */
-function Questions({ v, picked, busy, locked, dirty, restored, practice, retryPri, notices, onPick, onCheck, onSave, onSubmit, onAgain }: {
-  v: AUView; picked: Record<string, string>; busy: string; locked: boolean; dirty: boolean; restored: boolean; practice: boolean; retryPri: boolean
+function Questions({ v, picked, busy, locked, dirty, restored, practice, drill, retryPri, notices, onPick, onCheck, onSave, onSubmit, onAgain }: {
+  v: AUView; picked: Record<string, string>; busy: string; locked: boolean; dirty: boolean; restored: boolean; practice: boolean; drill: PlayTarget["drill"]; retryPri: boolean
   notices: ReactNode; onPick: (q: string, c: string) => void; onCheck: (q: string, c: string) => void; onSave: () => void; onSubmit: () => void; onAgain: () => void
 }) {
   const quiz = v.kind === "quiz"
@@ -408,6 +427,7 @@ function Questions({ v, picked, busy, locked, dirty, restored, practice, retryPr
                           {practice ? (result.thisSession ? "Practice score:" : "Your last practice score was") : result.thisSession ? "You scored" : "Your last score was"} <b>{pct(result.score)}</b>
               {practice ? `; the quiz's pass mark is ${mark}.` : result.passed ? ": passed." : `: not passed; the quiz passes at ${mark}.`}
               {!result.passed && v.mode === "Normal" && v.open && (result.thisSession ? " Edit your answers and submit again." : " Change any answer and submit again.")}
+              {!result.passed && <Also what="Practice first:" units={drill} />}
           </Note>
         )}
         {quiz && v.mode === "Normal" && v.open && (

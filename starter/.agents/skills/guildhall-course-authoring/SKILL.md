@@ -15,6 +15,39 @@ A Course is a folder `courses/<id>/`: a `course.yml` and the Markdown and media 
 
 A small Course is often: a page, a knowledge check, a Range Unit, a quiz. Say how long each takes (`minutes`). Use a Range design that the instructions list as published. If none fits, make that first, with the guide on Range designs. To start from a finished example, read `courses/file-permissions` or `courses/linux-first-steps`, which come with Guildhall.
 
+### Choose what to build with
+
+Take the part that fits the thing to learn, not one of each.
+
+| To | Use | It looks like |
+| --- | --- | --- |
+| explain one idea | a `page`, five minutes at most | text at reading size, with a mark at each heading |
+| show commands and what they print | a `console` block | a terminal with **Copy commands** |
+| show a script, a config or a log | a `bash`, `powershell`, `python`, `json`, `yaml` or `text` block | code in color |
+| show what is joined to what, or steps that branch | a `diagram` block | boxes and arrows that fit any screen, with the same as text below |
+| show what a window or tool looks like | a picture, cut to what matters | it opens at full size |
+| compare things, or look something up | a table | rows and columns. On a phone one of three columns or more is a card for each row, so put what the row is about first |
+| send people to another unit | a link by its key, `[Take over the server](#take-over)` | one press there, and from a Range Unit one press back to the same place in the lesson |
+| warn, or name a prerequisite | one `> [!WARNING]` or `> [!TIP]` | a colored box: two on a page are already many |
+| show something that moves, or a person at work | `media`, with captions or a transcript | a player below the text |
+| practise a decision | a `knowledge_check` | an answer to every choice, at once |
+| keep commands, ports and terms in mind | `flashcards` | cards that come back days later |
+| have something beside the keyboard | a page with `sheet: true` | a cheat sheet to copy, download or print. Put the commands in tables, one to a cell with no words around it, so it can be pasted |
+| do it for real | a Range Unit, with Checks, hints and a debrief | the machine in the whole browser window, with instructions and answers in a panel beside it |
+| prove what was learned | a `quiz`, or an Exam | a score |
+| compete | a CTF (`style: ctf`) | a Scoreboard in the Arena |
+| put Courses in an order | a Campaign, which staff make in Guildhall | a path with the next step lit |
+
+**The rhythm of a good Course**: read a little, decide, do, look back. After two pages at most, the learner answers or does something. Let people launch a slow Range from the first lesson, by a link to its unit, and read on while it builds. A unit has one job, and its title says it as a task: "Find what fills the disk", not "Disks".
+
+**On a page**, start with the situation, then show the one example, then say what to remember. Break a long text with the block that says it better, not with decoration: a diagram, table or tip that could be left out should be.
+
+**A diagram carries one point**, in 3 to 8 boxes with short names, and its lines say what passes ("SSH, port 22"). Two points are two diagrams. The layout is made from the lines, so name first what comes first.
+
+**On a Range**, the panel beside the machine is narrow. Keep the instructions to what is needed while working, in short steps and short commands, and teach the rest on the pages before. A learner copies from the panel to the machine and back, if the Workstation has a remote desktop: Windows has one, and a Linux Workstation needs the role `guildhall_xrdp` in its Range design. Without it they get the plain screen, with no clipboard.
+
+**cmi5.** You never write any: Guildhall makes a cmi5 Course of these files, records each step as cmi5 asks, and can offer its Range Units to another LMS. A `cmi5.zip` of your own or of another publisher is for what no part above can do, such as a simulation with its own scripts. It then has its own look and needs its own work for phones, keyboards and screen readers, it cannot be written in the editor, and it plays from an address of its own that an Admin opens to people. Try the parts above first.
+
 ## 2. Write so people learn
 
 These come from the research on teaching technical skills.
@@ -91,7 +124,7 @@ A Check is good when it fails for everybody who has not done the work, and passe
 | Worked out a value | `flag`, a typed answer | the port a service listens on, as your design set it |
 | Did not do what is forbidden | any of these with `expect: no_match` | nobody signed in as root |
 
-- One Check for each thing learned, two to four in a unit. Points say what matters more, and `required: true` marks what nobody may miss.
+- One Check for each thing learned: two to four in a unit that teaches one thing, up to eight in the lab at the end of a Course. Points say what matters more, and `required: true` marks what nobody may miss.
 - The `description` tells the learner what is looked at, not how it is done.
 - Someone with admin rights on a VM can change its logs and state. There, let a `seeded_flag` be the proof and an `events` Check support it.
 

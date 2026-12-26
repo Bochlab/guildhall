@@ -30,7 +30,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 	for i := range cs {
 		ptrs[i] = &cs[i]
 	}
+	cards, err := s.cat.DueCards(r.Context(), p.ID, cs)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
 	if s.progress(w, r, p, ptrs) {
-		reply(w, http.StatusOK, api.Home{Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Today: v.Today})
+		reply(w, http.StatusOK, api.Home{Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Today: v.Today, Cards: cards})
 	}
 }

@@ -5,13 +5,14 @@ import { api } from "@/api/client"
 import type { Blueprint, Status, Usage } from "@/api/types"
 import { Button, Note } from "@/components/ui"
 import { freeGB, launchBlock, launchWait } from "@/lib/theme"
+import { BlueprintArt } from "./Art"
 import { Resources } from "./Design"
 import { NetworkMap } from "./NetworkMap"
 import { ConfirmWindow } from "@/components/Window"
 
 /** What a launch deploys, how to get in, what it costs, and the one Launch button. choose: the person picks the
- * Workstation. drawer: it fills a drawer, whose foot holds the button. */
-export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, drawer }: {
+ * Workstation. big: it fills a big window, with the map beside it. */
+export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, big }: {
   b: Blueprint
   usage?: Usage
   /** Why it may not launch, apart from the person's own limits. */
@@ -23,7 +24,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
   busy: boolean
   error: Error | null
   choose?: boolean
-  drawer?: boolean
+  big?: boolean
 }) {
   const [asking, setAsking] = useState(false)
   const [workstation, setWorkstation] = useState(b.workstation?.default ?? "")
@@ -42,7 +43,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
   useEffect(() => setAsking(false), [stale, b.id])
   const allowed = choose ? b.workstation?.allowed ?? [] : []
   const labels = templateLabels(allowed)
-  return (
+  const about = (
     <>
       <p className="mb-2.5 text-small text-muted">{b.description}</p>
       <Resources b={b} />
@@ -69,29 +70,42 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
         </select>
       ))}
       {allowed.length > 1 && allowed.length <= 3 && workstation && <p className="mt-1.5 text-small text-muted [overflow-wrap:anywhere]">Template · {workstation}</p>}
-      {drawer ? <NetworkMap vms={b.vms} network={b.network} /> : (
-        <details className="mt-3 rounded-md border bg-control px-3 py-2">
-          <summary className="cursor-pointer text-small font-semibold">Network map</summary>
-          <NetworkMap vms={b.vms} network={b.network} />
-        </details>
-      )}
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-small [&>dd]:text-right [&>dt]:text-muted">
+    </>
+  )
+  const costs = (
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-small [&>dd]:text-right [&>dt]:text-muted">
         <dt>Uses</dt><dd>{usage?.rangeLimit ? (usage.rangesUsed < usage.rangeLimit ? `slot ${usage.rangesUsed + 1} of ${usage.rangeLimit}` : `all ${usage.rangeLimit} slots in use`) : "one Range slot"}</dd>
         <dt>RAM</dt><dd>{b.ramGB} GB{usage?.serverBudgetGB ? ` of ${freeGB(usage)} GB free` : ""}</dd>
         <dt>Lives</dt><dd>{usage?.rangeLifetimeHours ? `${usage.rangeLifetimeHours} h${usage.rangeExtension ? ", extend once" : ""}` : "until you destroy it"}</dd>
         <dt>Deploy</dt><dd>a few minutes, longer for Windows</dd>
       </dl>
-      {drawer && <div className="min-h-4 flex-1" aria-hidden />}
-      {/* -bottom-4.5: sticky stops at the drawer's padding, which would leave a strip of scrolled content below Launch. */}
-      <div className={drawer ? "sticky -bottom-4.5 -mx-4.5 -mb-4.5 border-t bg-panel px-4.5 pt-3 pb-4.5" : "mt-3"}>
-        {(blocked || waits) && <Note tone="warn" className="mb-3">
+  )
+  return (
+    <>
+      {big ? (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+          <div className="min-w-0"><BlueprintArt b={b} className="mb-3.5 rounded-md" />{about}<div className="my-4 border-t" />{costs}</div>
+          <div className="min-w-0 *:first:mt-0"><NetworkMap vms={b.vms} network={b.network} /></div>
+        </div>
+      ) : <>
+        {about}
+        <details className="mt-3 rounded-md border bg-control px-3 py-2">
+          <summary className="cursor-pointer text-small font-semibold">Network map</summary>
+          <NetworkMap vms={b.vms} network={b.network} />
+        </details>
+        <div className="mt-4">{costs}</div>
+      </>}
+      {/* -bottom-px: a sticky foot would else leave a line of what scrolls behind it. */}
+      <div className={big ? "sticky -bottom-px -mx-4.5 mt-4.5 -mb-4.5 flex flex-wrap items-center justify-end gap-3 border-t bg-panel px-4.5 py-3 *:min-w-0" : "mt-3"}>
+        {(blocked || waits) && <Note tone="warn" className={big ? "flex-1 basis-80" : "mb-3"}>
           {blocked || waits}
           {away && <Button variant="normal" size="sm" className="mt-2 flex" disabled={status.isFetching} onClick={() => status.refetch()}>{status.isFetching ? "Checking..." : "Check again"}</Button>}
         </Note>}
-        <Button className="h-auto w-full py-2.5" onClick={() => (lastSlot ? setAsking(true) : go())} disabled={busy || !!blocked}>
+        {big && error && <Note tone="bad" role="alert" className="flex-1 basis-80">{error.message}</Note>}
+        <Button className={"h-auto w-full py-2.5" + (big ? " sm:w-64" : "")} onClick={() => (lastSlot ? setAsking(true) : go())} disabled={busy || !!blocked}>
           <Play aria-hidden /> {busy ? "Launching..." : "Launch Range"}
         </Button>
-        {error && <Note tone="bad" role="alert" className="mt-2">{error.message}</Note>}
+        {!big && error && <Note tone="bad" role="alert" className="mt-2">{error.message}</Note>}
       </div>
       {asking && (
         <ConfirmWindow title="Use your last Range slot?" action={busy ? "Launching..." : "Launch"} tone="primary" busy={busy} onConfirm={() => !blocked && go()} onCancel={() => setAsking(false)}>

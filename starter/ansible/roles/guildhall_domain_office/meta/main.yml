@@ -1,0 +1,8 @@
+galaxy_info:
+  role_name: guildhall_domain_office
+  description: People, groups and a shared folder of a small office domain, for the ready-made Course on Active Directory basics.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Windows
+      versions: ["2022"]
+dependencies: []

@@ -117,7 +117,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### "Tunnel into Ranges" is down, or a Submit waits
 
-- **Cause**: launches and the console still work, but Guildhall cannot reach the VMs to grade. The row says which:
+- **Cause**: launches still work, but Guildhall cannot reach the VMs to grade. The console shows the plain screen of the VM, without a shared clipboard. The row says which:
 
   | Row | Meaning |
   |---|---|

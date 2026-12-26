@@ -509,7 +509,7 @@ func describe(b *api.Blueprint) error {
 		b.VMs = append(b.VMs, api.VM{
 			Name: v.VMName, Hostname: v.Hostname, Template: v.Template, VLAN: v.VLAN, IPLastOctet: v.IPLastOctet,
 			RAMGB: v.RAMGB, CPUs: v.CPUs, Workstation: b.Workstation != nil && b.Workstation.VM == v.VMName,
-			Windows: v.isWindows(), Controls: v.controls(),
+			Windows: v.isWindows(), Domain: v.Domain.FQDN, DomainRole: v.Domain.Role, Controls: v.controls(),
 		})
 	}
 	for _, v := range b.VMs {

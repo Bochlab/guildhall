@@ -1,0 +1,12 @@
+[Unit]
+Description=Reports site
+StartLimitIntervalSec=0
+
+[Service]
+User=reports
+ExecStart=/usr/local/bin/reports-site
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

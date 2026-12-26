@@ -28,9 +28,9 @@ import (
 // VM is a Range VM at the network edge: an SSH server that lets in the grader's key and answers its commands.
 // It is also the tunnel in front of it (ranges.Tunnel), which sends every address to it.
 type VM struct {
-	l, winRM net.Listener
-	made     time.Time
-	over     <-chan struct{} // the test ended
+	l, winRM, desktop net.Listener
+	made              time.Time
+	over              <-chan struct{} // the test ended
 
 	mu      sync.Mutex
 	Key     string // the authorized key line; empty lets no one in
@@ -67,6 +67,9 @@ type VM struct {
 	// Hold, when set, keeps every SSH command waiting until it is closed: grading that has not finished.
 	Hold   chan struct{}
 	shells int // WinRM shells open (Shells)
+	// NoTLS makes the remote desktop offer none; DesktopCert is the certificate it shows else.
+	NoTLS       bool
+	DesktopCert []byte
 }
 
 // maxFlood ends a flood, so a grader that reads on fails its test and not the machine.
@@ -138,6 +141,11 @@ func New(t testing.TB) *VM {
 	vm.serveWinRM(wl)
 
 	vm.winRM = wl
+	if vm.desktop, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { vm.desktop.Close() })
+	vm.serveRDP(t, vm.desktop)
 	return vm
 }
 
@@ -166,6 +174,9 @@ func (vm *VM) Dial(ctx context.Context, network, addr string) (net.Conn, error) 
 			vm.mu.Unlock()
 		}
 		return c, err
+	}
+	if strings.HasSuffix(addr, ":3389") {
+		return d.DialContext(ctx, "tcp", vm.desktop.Addr().String())
 	}
 	return d.DialContext(ctx, "tcp", vm.l.Addr().String())
 }

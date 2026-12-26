@@ -8745,6 +8745,46 @@ func (q *Queries) ListPersonReleases(ctx context.Context, arg ListPersonReleases
 	return items, nil
 }
 
+const listPersonStates = `-- name: ListPersonStates :many
+SELECT r.course_id, d.activity, d.content FROM registrations r JOIN cmi5_documents d ON d.registration_id = r.id
+WHERE r.person_id = $1 AND r.sitting = 0 AND d.resource = 'activities/state' AND d.doc_id = $2
+`
+
+type ListPersonStatesParams struct {
+	PersonID int64
+	DocID    string
+}
+
+type ListPersonStatesRow struct {
+	CourseID int64
+	Activity string
+	Content  []byte
+}
+
+// The state document @doc_id of each activity that person @person_id worked on outside an Exam.
+func (q *Queries) ListPersonStates(ctx context.Context, arg ListPersonStatesParams) ([]ListPersonStatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPersonStates, arg.PersonID, arg.DocID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPersonStatesRow
+	for rows.Next() {
+		var i ListPersonStatesRow
+		if err := rows.Scan(&i.CourseID, &i.Activity, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPrivateBlueprints = `-- name: ListPrivateBlueprints :many
 SELECT slug FROM blueprint_settings WHERE NOT public ORDER BY slug
 `

@@ -645,6 +645,7 @@ func TestALaunchedLoginReachesOnlyItsRangeUnit(t *testing.T) {
 		"GET /api/learn/launches/{id}":                      "", "POST /api/learn/launches/{id}/start": "", "POST /api/learn/launches/{id}/submit": "", "POST /api/learn/launches/{id}/close": "",
 		"GET /api/events": "", "GET /api/ranges/{id}": "", "POST /api/ranges/{id}/destroy": "", "POST /api/ranges/{id}/extend": "", "GET /api/ranges/{id}/topology": "", "POST /api/ranges/{id}/power": "",
 		"POST /api/ranges/{id}/reset": "", "GET /api/ranges/{id}/rdp": "", "GET /api/ranges/{id}/wireguard": "", "POST /api/ranges/{id}/console": "", "GET /api/ranges/{id}/console/view": "",
+		"POST /api/ranges/{id}/desktop": "", "GET /api/ranges/{id}/desktop/view": "",
 	}
 	seen := 0
 	for _, route := range server.Routes() {

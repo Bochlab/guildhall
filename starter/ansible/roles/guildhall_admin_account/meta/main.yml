@@ -1,0 +1,8 @@
+galaxy_info:
+  role_name: guildhall_admin_account
+  description: An account named ops with sudo rights on a Debian server, for a learner who looks after it.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

@@ -1,0 +1,3 @@
+# Guildhall's own role (no upstream). The domain itself is made by Ludus, from the range config. guildhall_domain_office_machine is dc, or admin for the member server with the tools.
+- name: Set up this machine
+  ansible.builtin.include_tasks: "{{ guildhall_domain_office_machine }}.yml"

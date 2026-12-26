@@ -55,8 +55,8 @@ An assignable unit of a Course for practice apart from questions: cards the lear
 _Avoid_: Deck, quiz (for these)
 
 **Sheet**:
-A page marked as made to be printed, such as a list of commands. The Player prints it alone, with the Course's name and version.
-_Avoid_: Handout, cheat sheet
+A cheat sheet: a page to keep beside the keyboard, such as a list of commands. The Player lets people copy it as text, download it and print it, with the Course's name and version.
+_Avoid_: Handout
 
 **What people get wrong**:
 The part of a version's report that lists its Checks and questions by how many of the learners who tried never got them right, for everyone or one Class. Who is an Admin, Instructor or Author now is not counted. An Exam's work counts there once it is signed off.
@@ -103,7 +103,7 @@ The account Guildhall's grader role makes on a Range VM that a state or events C
 _Avoid_: Service account, checker user
 
 **Tunnel**:
-Guildhall's own WireGuard connection to the Ludus server, inside the program, through which the grader reaches Range VMs. It uses the Ludus user the admin key belongs to.
+Guildhall's own WireGuard connection to the Ludus server, inside the program, through which the grader reaches Range VMs and the browser a Workstation's remote desktop. It uses the Ludus user the admin key belongs to.
 _Avoid_: Gateway, forwarder, sidecar
 
 **Attempt**:

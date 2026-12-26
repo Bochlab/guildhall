@@ -1,0 +1,8 @@
+manifest_version: 1
+id: ssh-gateway
+name: SSH gateway
+description: A Kali desktop, a gateway and an inner server that only the gateway reaches.
+version: 1.0.0
+tags: [network, ssh, linux]
+config: range-config.yml
+min_ludus_version: 2.3.11
