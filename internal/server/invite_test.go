@@ -44,14 +44,14 @@ func TestAWholeClassIsInvitedFromAList(t *testing.T) {
 	}
 	soc, other := a.must(201, a.newClass(ina, "SOC"))["id"], a.must(201, a.newClass(ivo, "Other"))["id"]
 	a.joinClass(admin, a.personID(admin, "taken@example.com"), other)
-	list := "name,email\nFree,free@example.com\nTaken,taken@example.com\nNobody,\n"
+	list := "name,email\nFree,free@example.com\nTaken,taken@example.com\nNobody,\nIna,ina@example.com\n"
 	for i := range 30 {
 		list += fmt.Sprintf("Person %d,new%d@example.com\n", i, i)
 	}
 	before := len(a.people(admin))
 
 	r, ps := a.inviteList(ina, map[string]any{"list": list, "classId": soc, "check": true})
-	if r.status != 200 || len(ps) != 32 || r.body["expiresAt"] != nil || fmt.Sprint(r.body["wrong"]) != "[map[line:4 text:Nobody, why:no email address]]" {
+	if r.status != 200 || len(ps) != 33 || r.body["expiresAt"] != nil || fmt.Sprint(r.body["wrong"]) != "[map[line:4 text:Nobody, why:no email address]]" {
 		t.Fatalf("the check: %d %v", r.status, r.body)
 	}
 	if n := len(a.people(admin)); n != before || members(a.classes(admin)["SOC"]) != "" {
@@ -59,7 +59,7 @@ func TestAWholeClassIsInvitedFromAList(t *testing.T) {
 	}
 	same := func(p map[string]any, state string, link, joins bool) {
 		t.Helper()
-		if p["state"] != state || p["link"] != link || p["joins"] != joins || (p["why"] != nil) != (state == "account" && !joins) {
+		if p["state"] != state || p["link"] != link || p["joins"] != joins || p["why"] != nil {
 			t.Errorf("%v: want %s, link %v, joins %v", p, state, link, joins)
 		}
 	}
@@ -69,16 +69,19 @@ func TestAWholeClassIsInvitedFromAList(t *testing.T) {
 		}
 		same(ps["new7@example.com"], "new", true, true)
 		same(ps["free@example.com"], "account", false, true)
-		same(ps["taken@example.com"], "account", false, false)
-		if ps["taken@example.com"]["was"] != "Other" {
+		same(ps["taken@example.com"], "account", false, true) // in another's Class, which they keep
+		if fmt.Sprint(ps["taken@example.com"]["in"]) != "[Other]" {
 			t.Errorf("where they are: %v", ps["taken@example.com"])
+		}
+		if p := ps["ina@example.com"]; p["joins"] != false || p["why"] != "They teach this Class." {
+			t.Errorf("who teaches the Class: %v", p)
 		}
 	}
 	if r.status != 201 || r.body["expiresAt"] == nil || len(a.people(admin)) != before+30 {
 		t.Fatalf("the invite: %d, %d people", r.status, len(a.people(admin)))
 	}
-	if in := strings.Split(members(a.classes(admin)["SOC"]), ","); len(in) != 31 || slices.Contains(in, "taken@example.com") {
-		t.Fatalf("in the Class: %v", in)
+	if in := strings.Split(members(a.classes(admin)["SOC"]), ","); len(in) != 32 || members(a.classes(admin)["Other"]) != "taken@example.com" {
+		t.Fatalf("in the Class: %v, in the other: %v", in, a.classes(admin)["Other"])
 	}
 	links := map[any]bool{}
 	for _, p := range ps {
@@ -222,7 +225,7 @@ func TestAnInviteUsedMeanwhileStays(t *testing.T) {
 		}
 		return "", db.Person{}, fmt.Errorf("nobody else is on the list: %s", email)
 	}
-	got, _, err := catalog.New(a.pool, nil, nil).Invite(t.Context(), boss, []string{"ana@example.com"}, class, true, late)
+	got, err := catalog.New(a.pool, nil, nil).Invite(t.Context(), boss, []string{"ana@example.com"}, class, true, late)
 	if err != nil || len(got) != 1 || got[0].State != "account" || got[0].Link || !got[0].Joins || members(a.classes(admin)["SOC"]) != "ana@example.com" {
 		t.Fatalf("renewed: %v %+v", err, got)
 	}

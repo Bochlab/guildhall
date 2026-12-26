@@ -32,10 +32,14 @@ func (c *Catalog) CourseMisses(ctx context.Context, id, class int64) (api.Course
 	if err != nil {
 		return out, err
 	}
-	classOf := map[int64]int64{}
+	in, err := readMembers(ctx, q)
+	if err != nil {
+		return out, err
+	}
+	learner := map[int64]bool{}
 	for _, p := range people {
 		if !p.Deleting && !p.IsAdmin && !p.IsInstructor && !p.IsAuthor { // staff try things out, and know the answers
-			classOf[p.ID] = p.ClassID.Int64
+			learner[p.ID] = true
 		}
 	}
 	type thing struct {
@@ -45,11 +49,13 @@ func (c *Catalog) CourseMisses(ctx context.Context, id, class int64) (api.Course
 	got := map[thing]map[int64]bool{} // who tried it, and whether they ever got it
 	classes := map[int64]bool{}
 	count := func(t thing, person int64, right bool) {
-		in, there := classOf[person]
-		if !there {
+		if !learner[person] {
 			return
 		}
-		if classes[in] = true; class != 0 && in != class {
+		for _, id := range in[person] {
+			classes[id] = true
+		}
+		if class != 0 && !slices.Contains(in[person], class) {
 			return
 		}
 		if got[t] == nil {
@@ -77,10 +83,8 @@ func (c *Catalog) CourseMisses(ctx context.Context, id, class int64) (api.Course
 			count(thing{a.Unit, r.Key, true}, a.PersonID, r.Passed)
 		}
 	}
-	for in := range classes {
-		if in != 0 {
-			out.Classes = append(out.Classes, api.MissClass{ID: in, Name: names[in]})
-		}
+	for id := range classes {
+		out.Classes = append(out.Classes, api.MissClass{ID: id, Name: names[id]})
 	}
 	slices.SortFunc(out.Classes, func(a, b api.MissClass) int { return cmp.Compare(a.Name, b.Name) })
 	add := func(u api.CourseUnit, key, text string, check bool) {

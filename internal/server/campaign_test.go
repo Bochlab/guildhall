@@ -326,7 +326,7 @@ func TestACampaignLeaseSurvivesAnotherMemberJoiningButNotLeavingAndRejoining(t *
 	move := func(email string, class any) {
 		t.Helper()
 		if r := a.joinClass(admin, a.personID(admin, email), class); r.status != 204 {
-			t.Fatalf("move %s: %d %v", email, r.status, r.body)
+			t.Fatalf("add %s: %d %v", email, r.status, r.body)
 		}
 	}
 	move("sam@example.com", soc)
@@ -339,7 +339,9 @@ func TestACampaignLeaseSurvivesAnotherMemberJoiningButNotLeavingAndRejoining(t *
 	if r := a.deliver("GET", entry, lease); r.status != 200 {
 		t.Fatalf("Sam's lease after Alex joined: %d", r.status)
 	}
-	move("sam@example.com", 0)
+	if r := a.leaveClass(admin, a.personID(admin, "sam@example.com"), soc); r.status != 204 {
+		t.Fatalf("Sam leaves: %d %v", r.status, r.body)
+	}
 	move("sam@example.com", soc)
 	if r := a.deliver("GET", entry, lease); r.status != 403 {
 		t.Fatalf("old lease after Sam rejoined: %d", r.status)

@@ -288,7 +288,7 @@ A person who launches assigned or self-selected training and works in its Range.
 _Avoid_: Student, user
 
 **Class**:
-A named group of Trainees that can receive Assignments together. A person is in one Class at a time, and joining it gives them what the Class was assigned. A Class has one or more Instructors, who choose its people; an Admin does so in every Class. Staff may learn in a Class too.
+A named group of Trainees that can receive Assignments together. A person learns in as many Classes as they are put in. Joining one gives them what it was assigned, and leaving it takes only that. A Class has one or more Instructors, who choose its people; an Admin does so in every Class. Staff may learn in a Class too.
 _Avoid_: Cohort, team, group
 
 **Erase**:

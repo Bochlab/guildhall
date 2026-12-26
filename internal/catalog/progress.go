@@ -40,6 +40,10 @@ func (c *Catalog) CourseTrainees(ctx context.Context, id int64, today string) ([
 	if err != nil {
 		return nil, err
 	}
+	in, err := readMembers(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := []api.CourseTrainee{}
 	for _, x := range people {
 		k := taker{x.ID, co.Slug}
@@ -47,7 +51,7 @@ func (c *Catalog) CourseTrainees(ctx context.Context, id int64, today string) ([
 			continue
 		}
 		m := p.staff(x.ID, v)
-		t := api.CourseTrainee{ID: x.ID, Email: x.Email, Avatar: x.Avatar, Class: class[x.ClassID.Int64], Assigned: len(p.reach[k]) > 0, CourseStanding: m.CourseStanding,
+		t := api.CourseTrainee{ID: x.ID, Email: x.Email, Avatar: x.Avatar, Classes: in.names(x.ID, class), Assigned: len(p.reach[k]) > 0, CourseStanding: m.CourseStanding,
 			Version: m.version.Version}
 		if a, ok := p.work(x.ID, m.version, m.sitting); ok { // the measured version's (and sitting's) work alone
 			t.Attempts = int(a.Attempts)
@@ -306,7 +310,8 @@ func staffAttempt(x db.ListAttemptsRow, version int32, def api.CourseUnit) (api.
 	return out, nil
 }
 
-// ClassProgress returns the Class id's members against every Course one of them is taking, on today.
+// ClassProgress returns the Class id's members against what the Class was assigned, on today: how far each is in a Course,
+// whoever else asks for it too, and past due by this Class's days alone. Nothing of their other Classes is on it.
 func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64, today string) (api.ClassProgress, error) {
 	q := db.Or(ctx, c.pool)
 	co, err := getClass(ctx, q, id)
@@ -338,18 +343,30 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	if err != nil {
 		return out, err
 	}
-	assigned := map[string]bool{} // the Courses an Assignment naming this Class grants
-	var campaigns []db.Assignment // the Campaigns naming it
+	var asks []db.Assignment                 // the Assignments naming the Class
+	assigned := map[string][]db.Assignment{} // by Course, those of this Class
+	var campaigns []db.Assignment            // the Campaigns naming it
 	for _, n := range named {
-		if n.ID != id {
-			continue
+		a, ok := p.asg[n.AssignmentID]
+		if !ok || n.ID != id {
+			continue // another Class's, or made since
 		}
-		a := p.asg[n.AssignmentID]
+		asks = append(asks, a)
 		switch a.Kind {
 		case "course":
-			assigned[a.Slug] = true
+			assigned[a.Slug] = append(assigned[a.Slug], a)
 		case "campaign":
 			campaigns = append(campaigns, a)
+		}
+	}
+	reached, err := q.ListAssignmentPeople(ctx)
+	if err != nil {
+		return out, err
+	}
+	all := map[int64][]db.Assignment{} // by person, every Assignment that reaches them
+	for _, x := range reached {
+		if a, ok := p.asg[x.AssignmentID]; ok {
+			all[x.ID] = append(all[x.ID], a)
 		}
 	}
 	slices.SortFunc(campaigns, func(a, b db.Assignment) int { return cmp.Compare(a.ID, b.ID) })
@@ -358,14 +375,14 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	var opens campaignOpenings
 	var receipts campaignReceipts
 	f := faces{course: p.face}
+	steps, err := q.ListCampaignCourses(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, s := range steps {
+		slugs[s.AssignmentID] = append(slugs[s.AssignmentID], s.Slug)
+	}
 	if len(campaigns) > 0 {
-		steps, err := q.ListCampaignCourses(ctx)
-		if err != nil {
-			return out, err
-		}
-		for _, s := range steps {
-			slugs[s.AssignmentID] = append(slugs[s.AssignmentID], s.Slug)
-		}
 		if opens, err = readCampaignOpenings(ctx, q); err != nil {
 			return out, err
 		}
@@ -395,23 +412,35 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	if err != nil {
 		return out, err
 	}
-	cols := map[string]bool{}
+	asked := func(by []db.Assignment, h db.ListHeldRangesRow) bool {
+		return slices.ContainsFunc(by, func(a db.Assignment) bool { return launchedFor(h, a, slugs[a.ID]) })
+	}
+	cols := map[string]bool{} // the Courses assigned to the Class, and those of its Campaigns someone began
+	for slug := range assigned {
+		cols[slug] = false
+	}
+	for _, r := range campaigns {
+		for _, slug := range slugs[r.ID] {
+			cols[slug] = false
+		}
+	}
 	for _, m := range ms {
 		if m.ClassID != id || m.Deleting {
 			continue
 		}
 		row := api.ClassMemberProgress{ID: m.ID, Email: m.Email, Avatar: m.Avatar, XP: xpOf[m.ID], Courses: map[string]api.CourseStanding{}, Campaigns: []api.CampaignProgress{}, Ranges: []api.AssignedRange{}}
 		for _, h := range held {
-			if h.PersonID == m.ID && yours(h.ID) {
+			// One that only another Assignment asks for, by name or through another Class, is not this Class's.
+			if h.PersonID == m.ID && yours(h.ID) && (asked(asks, h) || !asked(all[m.ID], h)) {
 				row.Ranges = append(row.Ranges, f.heldRange(h, true, settings.RangeLifetimeOn))
 			}
 		}
 		for _, r := range campaigns {
 			row.Campaigns = append(row.Campaigns, p.staffCampaign(m.ID, r, slugs[r.ID], opens, receipts, f.titleOf, today))
 		}
-		for slug := range p.face {
+		for slug := range cols {
 			if k := (taker{m.ID, slug}); p.taking(k) {
-				st, err := p.inReview(k)
+				st, err := p.inReview(k, assigned[slug])
 				if err != nil {
 					return out, err
 				}
@@ -421,9 +450,10 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 		}
 		out.Members = append(out.Members, row)
 	}
-	for slug := range cols {
-		f := p.face[slug]
-		out.Courses = append(out.Courses, api.ClassCourse{Slug: slug, Title: cmp.Or(f.Title, slug), Units: len(p.units(f)), Assigned: assigned[slug]})
+	for slug, taken := range cols {
+		if f := p.face[slug]; taken {
+			out.Courses = append(out.Courses, api.ClassCourse{Slug: slug, Title: cmp.Or(f.Title, slug), Units: len(p.units(f)), Assigned: len(assigned[slug]) > 0})
+		}
 	}
 	slices.SortFunc(out.Courses, func(a, b api.ClassCourse) int {
 		return cmp.Or(cmp.Compare(a.Title, b.Title), cmp.Compare(a.Slug, b.Slug))

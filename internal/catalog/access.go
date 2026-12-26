@@ -39,11 +39,11 @@ func (ChangedError) Error() string {
 type access struct {
 	v             Viewer
 	publicCourses []string
-	private       []string                   // Blueprints made Private
-	assignments   []db.Assignment            // the same membership read for Home and the grants below
-	grants        map[[2]string]grant        // by kind and slug, what the person's Assignments give
-	exams         map[string][]db.Assignment // by slug, the person's Assignments of each Course, for an Exam's sitting
-	classRevision int64
+	private       []string                       // Blueprints made Private
+	assignments   []db.Assignment                // the same membership read for Home and the grants below
+	grants        map[[2]string]grant            // by kind and slug, what the person's Assignments give
+	exams         map[string][]db.Assignment     // by slug, the person's Assignments of each Course, for an Exam's sitting
+	stays         map[int64]int64                // by Campaign, the person's stay in its Class
 	campaigns     map[string][]db.Assignment     // by slug, the person's Campaigns that open each Course
 	steps         map[int64][]campaignStep       // by Campaign, its Courses in order, and which it opens
 	progress      map[int64]campaignProgress     // by Campaign, how far the person is in it
@@ -71,7 +71,7 @@ func (g grant) reason() string {
 
 func (c *Catalog) access(ctx context.Context, v Viewer) (access, error) {
 	q := db.Or(ctx, c.pool)
-	a := access{v: v, grants: map[[2]string]grant{}, exams: map[string][]db.Assignment{}, campaigns: map[string][]db.Assignment{}, steps: map[int64][]campaignStep{},
+	a := access{v: v, grants: map[[2]string]grant{}, exams: map[string][]db.Assignment{}, campaigns: map[string][]db.Assignment{}, stays: map[int64]int64{}, steps: map[int64][]campaignStep{},
 		progress: map[int64]campaignProgress{}, receipts: map[int64]*api.CampaignReceipt{}}
 	var err error
 	if v.LMS {
@@ -131,7 +131,7 @@ func dayOf(d db.Date) string {
 }
 
 // grantsOf names the original grants a launch may continue through. A Campaign's grant also names
-// this membership and the versions that unlocked the Course, so a lost grant cannot revive.
+// this stay in its Class and the versions that unlocked the Course, so a lost grant cannot revive.
 func (a access) grantsOf(slug string) []string {
 	var out []string
 	if a.v.Staff {
@@ -149,7 +149,7 @@ func (a access) grantsOf(slug string) []string {
 		}
 		if r.Kind == "campaign" {
 			var grant strings.Builder
-			fmt.Fprintf(&grant, "campaign:%d:%d", r.ID, a.classRevision)
+			fmt.Fprintf(&grant, "campaign:%d:%d", r.ID, a.stays[r.ID])
 			for _, step := range a.steps[r.ID] {
 				if step.slug == slug {
 					break

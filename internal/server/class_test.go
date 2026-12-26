@@ -25,10 +25,26 @@ func (a *app) newClass(cookie, name string) resp {
 	return a.do("POST", "/api/classes", map[string]any{"name": name}, "Cookie", cookie)
 }
 
-// joinClass puts the person in the Class classID, or in none when it is 0.
+// joinClass has the person learn in the Class classID too, and leaveClass no more in that one.
 func (a *app) joinClass(cookie string, person, classID any) resp {
 	a.t.Helper()
-	return a.do("POST", fmt.Sprintf("/api/people/%v/class", person), map[string]any{"classId": classID}, "Cookie", cookie)
+	return a.learnIn(cookie, person, classID, true)
+}
+
+func (a *app) leaveClass(cookie string, person, classID any) resp {
+	a.t.Helper()
+	return a.learnIn(cookie, person, classID, false)
+}
+
+func (a *app) learnIn(cookie string, person, classID any, learns bool) resp {
+	a.t.Helper()
+	return a.do("POST", fmt.Sprintf("/api/classes/%v/learners", classID), map[string]any{"personId": person, "learns": learns}, "Cookie", cookie)
+}
+
+// learnsIn is the IDs of the Classes a person learns in, as People has them.
+func (a *app) learnsIn(admin string, person any) string {
+	a.t.Helper()
+	return fmt.Sprint(a.person(admin, person)["classIds"])
 }
 
 // members is the emails of a Class's members, in order.
@@ -46,7 +62,7 @@ func (a *app) lastAudit() map[string]any {
 	return lines[len(lines)-1]
 }
 
-func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T) {
+func TestAdminsCreateRenameAndDeleteClassesAndChooseWhoLearnsInThem(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
@@ -96,45 +112,46 @@ func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T
 		t.Fatalf("rename no Class: %d %v", r.status, r.body)
 	}
 
-	// Move a person in, across, and out; they are in one Class at most.
+	// Put a person in one, in another beside it, and out of one.
 	if r := a.joinClass(instructor, tid, soc); r.status != 403 {
-		t.Fatalf("an Instructor moves a person: %d %v", r.status, r.body)
+		t.Fatalf("an Instructor of none adds a person: %d %v", r.status, r.body)
 	}
 	if r := a.joinClass(admin, tid, soc); r.status != 204 {
 		t.Fatalf("join: %d %v", r.status, r.body)
 	}
-	if l := a.lastAudit(); l["action"] != "person.class" || l["person"] != "trainee@example.com" || l["class"] != soc || l["name"] != "SOC 2026-Q4" {
+	if l := a.lastAudit(); l["action"] != "class.add_learner" || l["person"] != "trainee@example.com" || l["reason"] != fmt.Sprintf("class:%v", soc) {
 		t.Fatalf("audit line: %v", l)
 	}
 	a.joinClass(admin, a.personID(admin, "instructor@example.com"), soc)
 	if cs := a.classes(admin); members(cs["SOC 2026-Q4"]) != "instructor@example.com,trainee@example.com" || members(cs["Red Team"]) != "" {
 		t.Fatalf("the Classes after joining: %v", cs)
 	}
-	if p := a.person(admin, tid); p["classId"] != soc {
-		t.Fatalf("the person's Class: %v", p)
-	}
 	a.joinClass(admin, tid, red)
-	if l := a.lastAudit(); l["class"] != red || l["was"] != soc {
-		t.Fatalf("audit line of a move: %v", l)
+	if cs := a.classes(admin); members(cs["SOC 2026-Q4"]) != "instructor@example.com,trainee@example.com" || members(cs["Red Team"]) != "trainee@example.com" {
+		t.Fatalf("the Classes once they are in both: %v", cs)
 	}
-	if cs := a.classes(admin); members(cs["SOC 2026-Q4"]) != "instructor@example.com" || members(cs["Red Team"]) != "trainee@example.com" {
-		t.Fatalf("the Classes after a move: %v", cs)
+	if in := a.learnsIn(admin, tid); in != fmt.Sprintf("[%v %v]", soc, red) {
+		t.Fatalf("the person's Classes: %s", in)
+	}
+	// What is so already changes nothing and is no event.
+	said := len(a.logLines("audit"))
+	if r := a.joinClass(admin, tid, red); r.status != 204 || a.leaveClass(admin, a.personID(admin, "instructor@example.com"), red).status != 204 || len(a.logLines("audit")) != said {
+		t.Fatalf("joining again, and leaving one they are not in: %d, %v", r.status, a.lastAudit())
 	}
 	if r := a.joinClass(admin, tid, 999999); r.status != 404 {
 		t.Fatalf("join no Class: %d %v", r.status, r.body)
 	}
 	if r := a.joinClass(admin, 999999, soc); r.status != 404 {
-		t.Fatalf("move no person: %d %v", r.status, r.body)
+		t.Fatalf("add nobody: %d %v", r.status, r.body)
 	}
-	if r := a.joinClass(admin, tid, 0); r.status != 204 || a.person(admin, tid)["classId"] != 0.0 {
-		t.Fatalf("leave: %d %v", r.status, r.body)
+	if r := a.leaveClass(admin, tid, soc); r.status != 204 || a.learnsIn(admin, tid) != fmt.Sprintf("[%v]", red) {
+		t.Fatalf("leave one of two: %d %v, in %s", r.status, r.body, a.learnsIn(admin, tid))
 	}
-	if l := a.lastAudit(); l["action"] != "person.class" || l["class"] != 0.0 {
+	if l := a.lastAudit(); l["action"] != "class.remove_learner" || l["reason"] != fmt.Sprintf("class:%v", soc) {
 		t.Fatalf("audit line: %v", l)
 	}
 
-	// Delete: its members are in no Class.
-	a.joinClass(admin, tid, red)
+	// Delete: its members are in it no more.
 	if r := a.do("POST", fmt.Sprintf("/api/classes/%v/delete", red), nil, "Cookie", instructor); r.status != 403 {
 		t.Fatalf("an Instructor deletes: %d %v", r.status, r.body)
 	}
@@ -147,12 +164,13 @@ func TestAdminsCreateRenameAndDeleteClassesAndMovePeopleBetweenThem(t *testing.T
 	if r := a.do("POST", fmt.Sprintf("/api/classes/%v/delete", red), nil, "Cookie", admin); r.status != 404 {
 		t.Fatalf("delete again: %d %v", r.status, r.body)
 	}
-	if cs := a.classes(admin); len(cs) != 1 || a.person(admin, tid)["classId"] != 0.0 {
+	if cs := a.classes(admin); len(cs) != 1 || a.learnsIn(admin, tid) != "[]" {
 		t.Fatalf("after the delete: %v, %v", cs, a.person(admin, tid))
 	}
 }
 
 // An Instructor chooses who is in the Classes they made, and in no other: they neither add to another's nor take from it.
+// Whom they add may be in another's, which stays as it is and stays the other's to choose.
 func TestAnInstructorChoosesWhoIsInTheClassesTheyTeach(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -161,10 +179,11 @@ func TestAnInstructorChoosesWhoIsInTheClassesTheyTeach(t *testing.T) {
 	a.addPerson("tom@example.com", false, false)
 	tom := a.personID(admin, "tom@example.com")
 	mine, theirs := a.must(201, a.newClass(ina, "Mine"))["id"], a.must(201, a.newClass(ivo, "Theirs"))["id"]
-	move := func(what, cookie string, to any, want int) {
+	did := func(what string, r resp, want int, in ...any) {
 		t.Helper()
-		if r := a.joinClass(cookie, tom, to); r.status != want {
-			t.Fatalf("%s: %d %v, want %d", what, r.status, r.body, want)
+		ids := append([]any{}, in...)
+		if got := a.learnsIn(admin, tom); r.status != want || got != fmt.Sprint(ids) {
+			t.Fatalf("%s: %d %v, want %d; in %s, want %v", what, r.status, r.body, want, got, ids)
 		}
 	}
 	for cookie, want := range map[string][2]bool{ina: {true, false}, ivo: {false, true}, admin: {true, true}} {
@@ -176,17 +195,13 @@ func TestAnInstructorChoosesWhoIsInTheClassesTheyTeach(t *testing.T) {
 			t.Errorf("whose the Class page is: %v, want %v", g["yours"], want[0])
 		}
 	}
-	move("into another's", ina, theirs, 403)
-	move("into one's own", ina, mine, 204)
-	move("out of another's into one's own", ivo, theirs, 403)
-	move("out of another's", ivo, 0, 403)
-	if p := a.person(admin, tom); p["classId"] != mine {
-		t.Fatalf("a refused move moved: %v", p)
-	}
-	move("out of one's own", ina, 0, 204)
-	move("an Admin into any", admin, theirs, 204)
-	move("from another's", ina, mine, 403)
-	move("an Admin across", admin, mine, 204)
+	did("into another's", a.joinClass(ina, tom, theirs), 403)
+	did("into one's own", a.joinClass(ina, tom, mine), 204, mine)
+	did("out of another's", a.leaveClass(ivo, tom, mine), 403, mine)
+	did("who is in another's into one's own", a.joinClass(ivo, tom, theirs), 204, mine, theirs)
+	did("out of one's own", a.leaveClass(ina, tom, mine), 204, theirs)
+	did("an Admin into any", a.joinClass(admin, tom, mine), 204, mine, theirs)
+	did("an Admin out of any", a.leaveClass(admin, tom, theirs), 204, mine)
 	for _, path := range []string{"/api/classes/%v", "/api/classes/%v/delete"} {
 		if r := a.do("POST", fmt.Sprintf(path, mine), map[string]any{"name": "X"}, "Cookie", ina); r.status != 403 {
 			t.Errorf("%s by who made it: %d", path, r.status)
@@ -246,7 +261,7 @@ func TestAClassHasSeveralInstructors(t *testing.T) {
 	if e := a.auditEvents(admin, nil)[0]; e["action"] != "class.remove_instructor" || e["principal"] != "ivo@example.com" || e["target"] != "person:"+one {
 		t.Fatalf("the audit: %v", e)
 	}
-	did("who no longer teaches it", a.joinClass(ina, id("tom"), 0), 403, "ivo@example.com", "tom@example.com")
+	did("who no longer teaches it", a.leaveClass(ina, id("tom"), class), 403, "ivo@example.com", "tom@example.com")
 
 	// Without the role nobody teaches: the Class shows that it has no Instructor, and an Admin adds one.
 	role := func(is bool) resp {
@@ -316,7 +331,7 @@ func TestAnAssignmentToAClassReachesWhoeverIsInItAtEachCheck(t *testing.T) {
 	}
 
 	// Leaving takes it away, and keeps the pass and the Range.
-	a.joinClass(admin, tid, 0)
+	a.leaveClass(admin, tid, soc)
 	if r := a.learn(trainee, "one-flag"); r.status != 404 {
 		t.Fatalf("after leaving, the Trainee opens it: %d %v", r.status, r.body)
 	}
@@ -343,7 +358,7 @@ func TestAnAssignmentToAClassReachesWhoeverIsInItAtEachCheck(t *testing.T) {
 	if len(asg["people"].([]any)) != 2 || onIt(asg)["trainee@example.com"]["direct"] != true {
 		t.Fatalf("named directly and through the Class: %v", asg["people"])
 	}
-	a.joinClass(admin, tid, 0)
+	a.leaveClass(admin, tid, soc)
 	if u := a.unit(trainee, "one-flag"); u["passedAt"] == nil {
 		t.Fatalf("the directly named Trainee's unit: %v", u)
 	}
@@ -371,7 +386,7 @@ func TestAnAssignmentToAClassReachesWhoeverIsInItAtEachCheck(t *testing.T) {
 	if _, pg := a.bySlug(other, "/api/designs"); pg["kali-desktop"] == nil {
 		t.Fatalf("a member's Ranges page: %v", pg)
 	}
-	a.joinClass(admin, oid, 0)
+	a.leaveClass(admin, oid, red)
 	if r := a.do("POST", "/api/ranges", map[string]any{"blueprintId": kali["id"]}, "Cookie", other); r.status != 404 {
 		t.Fatalf("after leaving, a launch of the Range design: %d %v", r.status, r.body)
 	}

@@ -9,7 +9,7 @@ import { ConfirmWindow, Window } from "@/components/Window"
 import { minute } from "@/lib/format"
 import { goesText, retainedText, staysText } from "@/lib/retained"
 import { InviteForm, LinkToCopy } from "@/shared/InviteForm"
-import { ClassOf } from "@/shared/ClassOf"
+import { ClassesOf } from "@/shared/ClassesOf"
 import { Listing, paged } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
@@ -65,7 +65,7 @@ export function People() {
       {id !== null && !missing && !one && <ReadState query={person} what="person" />}
       {missing && <Note tone="warn" role="alert" className="mb-4">There is no such person here. Below is everyone there is now.</Note>}
       <Listing what="people" {...paged(l)} empty={null}>
-        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => className.get(p.classId) ?? (p.classId && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
+        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => p.classIds.map((c) => className.get(c)).filter(Boolean).join(", ") || (p.classIds.length && !classes.data ? "Unavailable" : undefined)} to={(p) => `?person=${p.id}`}
         role={(p) => (p.lms ? <LMSBadge id={p.lms} /> : undefined)}
         status={(p) => p.windowsGrader && p.windowsGrader.state !== "stock" ? <span className="flex flex-wrap items-center gap-1.5">{stateOf(p)}<Badge tone="warn">Windows grading held</Badge></span> : stateOf(p)} />
       </Listing>
@@ -138,7 +138,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
             </select>
           )}
         </Line>
-        {!p.lms && classes && <Line label="Class"><fieldset disabled={classLocked}><ClassOf p={p} classes={classes} /></fieldset></Line>}
+        {!p.lms && classes && <Line label="Classes"><fieldset disabled={classLocked}><ClassesOf p={p} classes={classes} /></fieldset></Line>}
         <Line label="Sign-in">
           <span className="flex flex-wrap items-center gap-1.5">
             {stateOf(p) ?? "Active"}

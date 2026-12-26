@@ -62,7 +62,7 @@ func TestCoursesLive(t *testing.T) {
 	trainee := invite(t, admin, "trainee@guildhall.test")
 	var class struct{ ID int64 }
 	do(t, admin, "POST", "/api/classes", map[string]string{"name": "Live"}, &class, 201)
-	do(t, admin, "POST", fmt.Sprintf("/api/people/%d/class", personID(t, admin, "trainee@guildhall.test")), map[string]int64{"classId": class.ID}, nil, 204)
+	do(t, admin, "POST", fmt.Sprintf("/api/classes/%d/learners", class.ID), map[string]any{"personId": personID(t, admin, "trainee@guildhall.test"), "learns": true}, nil, 204)
 	do(t, admin, "POST", "/api/assignments", map[string]any{"kind": "course", "slug": "linux-first-steps", "classIds": []int64{class.ID}}, nil, 201)
 
 	// Over the Server Budget, the Trainee's launch waits and Ludus deploys nothing for it.

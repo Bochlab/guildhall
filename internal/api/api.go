@@ -882,8 +882,8 @@ type CourseTrainee struct {
 	ID     int64  `json:"id"`
 	Email  string `json:"email"`
 	Avatar string `json:"avatar"`
-	// Class is the name of the Class the person is in, empty for none.
-	Class string `json:"class"`
+	// Classes are the names of the Classes the person learns in, in order.
+	Classes []string `json:"classes"`
 	// Assigned is true when an Assignment of the Course reaches the person now.
 	Assigned       bool `json:"assigned"`
 	CourseStanding `tstype:",extends"`
@@ -905,7 +905,8 @@ type CourseStanding struct {
 	Units int `json:"units"`
 	// PassedAt is when the person passed the Course: when its last counted unit was satisfied.
 	PassedAt *time.Time `json:"passedAt,omitempty"`
-	// PastDue is true when an Assignment of the Course that reaches them is past its due date and they have not passed.
+	// PastDue is true when they have not passed, an Assignment of the Course that reaches them is past its due date, and no
+	// other has one still ahead. On the page of a Class only what that Class was assigned counts.
 	PastDue bool `json:"pastDue"`
 	// Submits of SubmitsAllowed are used in an Exam that waits for review; only a Class's grid has them, and only then.
 	Submits        int `json:"submits,omitempty"`
@@ -1349,8 +1350,8 @@ type Person struct {
 	Erasing bool `json:"erasing"`
 	// XP is what the person earned; only staff see another person's.
 	XP int `json:"xp"`
-	// ClassID is the Class the person is in; 0 when they are in none.
-	ClassID int64 `json:"classId"`
+	// ClassIDs are the Classes the person learns in.
+	ClassIDs []int64 `json:"classIds"`
 	// WindowsGrader is what Ludus last reported of the person's own ansible.windows, which the grader's Windows
 	// tasks run; absent until Guildhall has looked.
 	WindowsGrader *Receipt `json:"windowsGrader,omitempty"`
@@ -1413,9 +1414,10 @@ type ClassRequest struct {
 	Name string `json:"name"`
 }
 
-// ClassMove puts a person in a Class, or in none when ClassID is 0.
-type ClassMove struct {
-	ClassID int64 `json:"classId"`
+// ClassLearner has a person learn in a Class, or learn in it no more. Their other Classes stay as they are.
+type ClassLearner struct {
+	PersonID int64 `json:"personId"`
+	Learns   bool  `json:"learns"`
 }
 
 // ClassInstructor has a person teach a Class, or teach it no more.
@@ -1464,9 +1466,9 @@ type Invited struct {
 	Renews bool `json:"renews"`
 	// URL is that link, once it is made. It is shown this once.
 	URL string `json:"url,omitempty"`
-	// Was is the Class they were in; empty for none.
-	Was string `json:"was"`
-	// Joins is true when they are put in the Class asked for. Why says why someone is not.
+	// In are the names of the Classes they learn in already, which stay as they are.
+	In []string `json:"in"`
+	// Joins is true when they are put in the Class asked for too. Why says why someone is not.
 	Joins bool   `json:"joins"`
 	Why   string `json:"why,omitempty"`
 }
@@ -1706,7 +1708,7 @@ type AssignedPerson struct {
 	ID     int64  `json:"id"`
 	Email  string `json:"email"`
 	Avatar string `json:"avatar"`
-	// Direct is true when the Assignment names the person; false when it reaches them only through their Class.
+	// Direct is true when the Assignment names the person; false when it reaches them only through a Class.
 	Direct bool `json:"direct"`
 	// Status is passed, in_progress, or not_started for a Course; launched or not_started for a Blueprint.
 	Status string `json:"status"`
@@ -2219,7 +2221,7 @@ type Miss struct {
 	Missing  int  `json:"missing"`
 }
 
-// ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
+// ClassReport is one Class's share of a CourseReport; Class is "" for people in none. Who is in two counts in both.
 type ClassReport struct {
 	Class     string `json:"class"`
 	People    int    `json:"people"`

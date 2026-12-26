@@ -41,7 +41,7 @@ func TestARetiredLatestVersionReadsItsKeptBoards(t *testing.T) {
 	if r := a.do("POST", fmt.Sprintf("/api/courses/%v/retire", v1), nil, "Cookie", admin); r.status != 204 {
 		t.Fatalf("retire v1: %d %v", r.status, r.body)
 	}
-	if r := a.joinClass(admin, aid, 0); r.status/100 != 2 {
+	if r := a.leaveClass(admin, aid, red); r.status/100 != 2 {
 		t.Fatalf("alice leaves: %d %v", r.status, r.body)
 	}
 	for name, id := range map[string]any{"named": v1, "unnamed": nil} {

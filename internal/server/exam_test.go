@@ -422,9 +422,12 @@ func TestAnExamIsReadyForReviewWhenAnInstructorEndsItOrItsCloseDayPasses(t *test
 	other := a.addPerson("other@example.com", false, false)
 	instructor := a.addPerson("instructor@example.com", false, true)
 	tid, oid := a.personID(admin, "trainee@example.com"), a.personID(admin, "other@example.com")
-	_, asg := a.examAssigned(admin, tid, dayFrom(0), dayFrom(0))
-	r := a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{oid}, "opensOn": dayFrom(0), "closesOn": dayFrom(0)})
-	asg2 := r.body["id"]
+	a.approvedKali(admin)
+	a.privateCourse(admin, "exam", examCourse())
+	class := a.newClass(admin, "SOC").body["id"]
+	a.joinClass(admin, tid, class)
+	asg := a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "classIds": []any{class}, "opensOn": dayFrom(0), "closesOn": dayFrom(0)}))["id"]
+	asg2 := a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{oid}, "opensOn": dayFrom(0), "closesOn": dayFrom(0)}))["id"]
 	if p := onIt(a.assignments(admin)[asg.(float64)])["trainee@example.com"]; p["examState"] != "open" {
 		t.Fatalf("on the Assignments page before: %v", p)
 	}
@@ -443,8 +446,6 @@ func TestAnExamIsReadyForReviewWhenAnInstructorEndsItOrItsCloseDayPasses(t *test
 	}
 
 	// The Class's grid: in progress while open, then waiting for review with the Submits used.
-	class := a.newClass(admin, "SOC").body["id"]
-	a.joinClass(admin, tid, class)
 	cell := func() map[string]any {
 		r := a.do("GET", fmt.Sprintf("/api/classes/%v/progress", class), nil, "Cookie", instructor)
 		return r.body["members"].([]any)[0].(map[string]any)["courses"].(map[string]any)["exam"].(map[string]any)

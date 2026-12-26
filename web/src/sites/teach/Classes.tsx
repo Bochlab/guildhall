@@ -16,7 +16,7 @@ import { PeopleTable, stateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
 import { UnitsBar, StandingBadges } from "./Progress"
-import { useMoveTo } from "@/shared/ClassOf"
+import { useLearn } from "@/shared/ClassesOf"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
 import { useMe } from "@/shared/me"
@@ -61,7 +61,7 @@ export function Everyone() {
       <PageHeader title="Everyone" />
       <div role="status">{gone && <Note tone="ok" className="mb-4">The invite of {gone} is taken back. Their link no longer works.</Note>}</div>
       <Listing what="people" {...paged(l)} empty={null}>
-        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => name.get(p.classId)} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
+        <PeopleTable people={l.data?.items ?? []} me={me?.email} className={(p) => p.classIds.map((c) => name.get(c)).filter(Boolean).join(", ")} to={me?.isAdmin ? (p) => `/admin/people?person=${p.id}` : undefined}
         status={me?.isAdmin ? undefined : (p) => !p.yourInvite ? stateOf(p) : <span className="flex flex-wrap items-center gap-1.5">{stateOf(p)}<Button variant="plain" size="sm" onClick={() => { setGone(""); setTaking(p) }}>Take back<span className="sr-only"> the invite of {p.email}</span></Button></span>} />
       </Listing>
       {taking && <TakeBack p={taking} onDone={() => { setGone(taking.email); setTaking(undefined) }} onCancel={() => setTaking(undefined)} />}
@@ -78,7 +78,7 @@ function TakeBack({ p, onDone, onCancel }: { p: Person; onDone: () => void; onCa
   })
   return (
     <ConfirmWindow title={`Take back the invite of ${p.email}?`} action="Take back" busy={take.isPending} onConfirm={() => take.mutate()} onCancel={onCancel}>
-      Their link stops working, and they leave their Class and Assignments. You can invite the email again.
+      Their link stops working, and they leave their Classes and Assignments. You can invite the email again.
       {take.isError && <p role="alert" className="mt-2 text-danger">{take.error.message}</p>}
     </ConfirmWindow>
   )
@@ -179,8 +179,8 @@ function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: n
   return (
     <ConfirmWindow title={`Delete the Class ${name}?`} action="Delete" disabled={!assigned} busy={del.isPending} onConfirm={() => del.mutate()} onCancel={onCancel}
       extra={read.isError && !assigned && <ReadError what="What is assigned to it" error={read.error} onRetry={() => read.refetch()} retrying={read.isFetching} className="mt-3" />}>
-      {n === 0 ? "Nobody is in it." : `Its ${n === 1 ? "member is" : `${n} members are`} left in no Class.`}{" "}
-      {!assigned ? !read.isError && "Reading what is assigned to it..." : assigned.length ? "What was assigned to it no longer reaches them; their Attempts, passes, and Ranges stay." : "Nothing is assigned to it."}
+      {n === 0 ? "Nobody is in it." : `Its ${n === 1 ? "member leaves" : `${n} members leave`} it, and no other Class.`}{" "}
+      {!assigned ? !read.isError && "Reading what is assigned to it..." : assigned.length ? "What only this Class was assigned no longer reaches them; their Attempts, passes, and Ranges stay." : "Nothing is assigned to it."}
       {emptied > 0 && ` ${emptied === 1 ? "1 Assignment names" : `${emptied} Assignments name`} only this Class and will reach nobody.`}
       {assigned?.some((a) => a.kind === "campaign") && " For another Class, open the Campaign and choose Use again."}
       {del.isError && <p role="alert" className="mt-2 text-danger">{del.error.message}</p>}
@@ -188,7 +188,7 @@ function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: n
   )
 }
 
-/** One class: a Class's members against every Course they are taking. */
+/** One class: a Class's members against what the Class was assigned. */
 export function ClassPage() {
   const id = Number(useParams().id)
   const q = useLive<ClassProgress>(["class-progress", id], `/api/classes/${id}/progress`)
@@ -282,7 +282,7 @@ export function ClassPage() {
               ))}
             </Table>
           )}
-          {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">Nobody here is taking a Course yet.</p>}
+          {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">No Course is assigned to this Class yet.</p>}
         </>
       )}
       {g?.yours && <People id={id} name={g.name} instructors={g.instructors} />}
@@ -292,36 +292,33 @@ export function ClassPage() {
   )
 }
 
-/** The people of the Class, for whoever chooses them: each learns in it or teaches it. A person learns in one Class at a
- * time, and only comes from a Class of theirs. */
+/** The people of the Class, for whoever chooses them: each learns in it or teaches it, whatever other Classes
+ * they are in. */
 function People({ id, name, instructors }: { id: number; name: string; instructors: ClassMember[] }) {
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
-  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [adding, setAdding] = useState("")
   const [as, setAs] = useState<Role>("learner")
-  const move = useMoveTo()
+  const learn = useLearn()
   const teach = useTeach(id)
   const all = (people.data ?? []).filter((p) => !p.deleting && !p.lms)
-  const yours = new Set([0, ...(classes.data ?? []).filter((c) => c.yours).map((c) => c.id)])
   const teaches = (p: Person) => instructors.some((x) => x.id === p.id)
-  const list = [...all.filter(teaches), ...all.filter((p) => p.classId === id && !teaches(p))]
-  const className = (p: Person) => classes.data?.find((c) => c.id === p.classId)?.name
-  const others = all.filter((p) => p.classId !== id && !teaches(p) && (yours.has(p.classId) || mayTeach(p)))
+  const list = [...all.filter(teaches), ...all.filter((p) => p.classIds.includes(id) && !teaches(p))]
+  const others = all.filter((p) => !p.classIds.includes(id) && !teaches(p))
   const chosen = others.find((p) => p.id === Number(adding))
   const put = (p: number, role: Role | "out", done?: () => void) => {
-    move.reset(); teach.reset()
+    learn.reset(); teach.reset()
     if (role === "instructor") teach.mutate({ personId: p, teaches: true }, { onSuccess: done })
-    else if (role === "learner") move.mutate({ person: p, classId: id }, { onSuccess: done })
+    else if (role === "learner") learn.mutate({ classId: id, personId: p, learns: true }, { onSuccess: done })
     else if (instructors.some((x) => x.id === p)) teach.mutate({ personId: p, teaches: false })
-    else move.mutate({ person: p, classId: 0 })
+    else learn.mutate({ classId: id, personId: p, learns: false })
   }
-  const busy = move.isPending || teach.isPending
-  const error = move.error ?? teach.error
+  const busy = learn.isPending || teach.isPending
+  const error = learn.error ?? teach.error
   return (
     <section className="panel mt-4.5 max-w-3xl" aria-labelledby="members-title">
       <h2 id="members-title" className="section-title mb-1.5">People</h2>
-      <p className="mb-3 text-small text-muted">A person learns in one Class at a time.</p>
-      {(people.isError || classes.isError) && <ReadError what="The people" error={(people.error ?? classes.error)!} onRetry={() => { people.refetch(); classes.refetch() }} retrying={people.isFetching || classes.isFetching} className="mb-3" />}
+      <p className="mb-3 text-small text-muted">Whoever you add stays in their other Classes too.</p>
+      {people.isError && <ReadError what="The people" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} className="mb-3" />}
       <ul className="grid gap-1.5" aria-label={`People in ${name}`}>
         {list.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-2.5 border-b border-line pb-1.5 text-small">
@@ -341,7 +338,7 @@ function People({ id, name, instructors }: { id: number; name: string; instructo
           <Label htmlFor="add-member" className="mb-1.5 text-small font-semibold">Add someone</Label>
           <select id="add-member" value={adding} onChange={(e) => setAdding(e.target.value)} className="input">
             <option value="">Choose a person</option>
-            {others.map((p) => <option key={p.id} value={p.id}>{p.email}{className(p) ? ` (now in ${className(p)})` : ""}</option>)}
+            {others.map((p) => <option key={p.id} value={p.id}>{p.email}</option>)}
           </select>
         </div>
         {chosen && mayTeach(chosen) && (

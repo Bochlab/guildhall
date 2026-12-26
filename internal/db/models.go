@@ -191,6 +191,12 @@ type ClassInstructor struct {
 	PersonID int64
 }
 
+type ClassPerson struct {
+	ID       int64
+	ClassID  int64
+	PersonID int64
+}
+
 type Cmi5Attachment struct {
 	StatementID string
 	Sha2        string
@@ -535,15 +541,12 @@ type Person struct {
 	LudusUserLinked      bool
 	AdminFromOidc        bool
 	Avatar               string
-	Theme                string
 	Deleting             bool
 	Erasing              bool
-	ClassID              sql.NullInt64
 	OidcIssuer           sql.NullString
 	OidcSubject          sql.NullString
 	SsoLinkIssuer        sql.NullString
 	SsoAt                Time
-	ClassRevision        int64
 	LudusUserMarker      string
 	IsAuthor             bool
 	LudusUserAttemptedAt Time
@@ -736,7 +739,6 @@ type Setting struct {
 	RangeLifetimeOn    bool
 	TrackOutsideRanges bool
 	SecondPerson       bool
-	Theme              string
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
 	InstructorKeys     bool

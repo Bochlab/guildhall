@@ -388,7 +388,7 @@ func (p *projection) measureOn(person int64, v db.Course, sitting int64) measure
 		st.Status = "in_progress"
 	}
 	if st.PassedAt == nil {
-		st.PastDue = slices.ContainsFunc(p.reach[k], func(a db.Assignment) bool { return a.DueOn.Valid && dayOf(a.DueOn) < p.today })
+		st.PastDue = pastDue(p.reach[k], p.today)
 	}
 	m.CourseStanding = st
 	return m
@@ -397,10 +397,25 @@ func (p *projection) measureOn(person int64, v db.Course, sitting int64) measure
 // standing is the person's standing in the Course k.slug, as every read shows it.
 func (p *projection) standing(k taker) api.CourseStanding { return p.measure(k, 0).CourseStanding }
 
-// inReview is k's standing, with the Submits used of an Exam that waits for review.
-func (p *projection) inReview(k taker) (api.CourseStanding, error) {
-	m := p.measure(k, 0)
+// pastDue reports whether a due date of asgs has gone by and none is still ahead.
+func pastDue(asgs []db.Assignment, today string) bool {
+	last := ""
+	for _, a := range asgs {
+		last = max(last, dayOf(a.DueOn))
+	}
+	return last != "" && last < today
+}
+
+// inReview is k's standing as those who made asgs, a Class's Assignments of the Course, see it: past due by their days
+// alone, and in the sitting of the last of them for an Exam. An Exam that waits for review has the Submits used.
+func (p *projection) inReview(k taker, asgs []db.Assignment) (api.CourseStanding, error) {
+	sitting := int64(0)
+	for _, a := range asgs {
+		sitting = max(sitting, a.ID)
+	}
+	m := p.measure(k, sitting)
 	st := m.CourseStanding
+	st.PastDue = st.PassedAt == nil && pastDue(asgs, p.today)
 	if a, ok := p.asg[m.sitting]; ok && m.version.Style == "exam" {
 		us, err := units(m.version)
 		if err != nil {

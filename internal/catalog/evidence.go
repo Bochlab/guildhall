@@ -38,6 +38,10 @@ func (c *Catalog) CourseReport(ctx context.Context, id int64, today string) (api
 	if err != nil {
 		return out, err
 	}
+	in, err := readMembers(ctx, q)
+	if err != nil {
+		return out, err
+	}
 	out.Units = len(p.units(co))
 	byClass := map[string]*api.ClassReport{}
 	workedOn := map[int64]bool{} // who has work on this version, in any sitting
@@ -55,22 +59,27 @@ func (c *Catalog) CourseReport(ctx context.Context, id int64, today string) (api
 		if x.Deleting || !worked && !(p.taking(k) && on.ID == co.ID) {
 			continue
 		}
-		name := class[x.ClassID.Int64]
-		r := byClass[name]
-		if r == nil {
-			r = &api.ClassReport{Class: name}
-			byClass[name] = r
+		count := func(people, started, satisfied *int) {
+			*people++
+			if m.Status != "not_started" {
+				*started++
+			}
+			if m.Status == "passed" {
+				*satisfied++
+			}
 		}
-		st := m.CourseStanding
-		r.People++
-		out.People++
-		if st.Status != "not_started" {
-			r.Started++
-			out.Started++
+		count(&out.People, &out.Started, &out.Satisfied)
+		names := in.names(x.ID, class)
+		if len(names) == 0 {
+			names = []string{""}
 		}
-		if st.Status == "passed" {
-			r.Satisfied++
-			out.Satisfied++
+		for _, name := range names { // in each of their Classes
+			r := byClass[name]
+			if r == nil {
+				r = &api.ClassReport{Class: name}
+				byClass[name] = r
+			}
+			count(&r.People, &r.Started, &r.Satisfied)
 		}
 	}
 	for _, r := range byClass {

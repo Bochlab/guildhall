@@ -649,7 +649,7 @@ units:
 `, { "plain.md": "# Plain\n", "intro.md": "# Intro\n" })
   await releaseToAll(reading)
   const readers = await json(await staff.post("/api/classes", { data: { name: "Readers" } }), 201)
-  expect((await staff.post(`/api/people/${cyID}/class`, { data: { classId: readers.id } })).ok()).toBe(true)
+  expect((await staff.post(`/api/classes/${readers.id}/learners`, { data: { personId: cyID, learns: true } })).ok()).toBe(true)
   const direct = await json(await staff.post("/api/assignments", { data: { kind: "course", slug: reading, personIds: [cyID], dueOn: day(5) } }), 201)
   await json(await staff.post("/api/assignments", { data: { kind: "course", slug: reading, classIds: [readers.id], closesOn: day(9) } }), 201)
 
@@ -661,6 +661,7 @@ units:
   await expect(row).toContainText("due in 5 days")
   await expect(row).toContainText("closes in 9 days")
   await expect(row.getByRole("link", { name: "Open Reading first" })).toHaveCount(1)
+  await shots(cy, "home-two-assignments")
 
   const admin = await (await browser.newContext({ baseURL: app, storageState: await staff.storageState() })).newPage()
   await admin.goto(`/teach/assignments/${direct.id}`)

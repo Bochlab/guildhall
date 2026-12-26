@@ -460,9 +460,7 @@ func (c *Catalog) assignments(ctx context.Context, viewer db.Person, today strin
 			}
 			ap := api.AssignedPerson{ID: p.ID, Email: p.Email, Avatar: p.Avatar, Direct: p.Direct, Status: "not_started", Ranges: []api.AssignedRange{}}
 			for _, h := range held {
-				// A Course's Range Units launch only through it; a Blueprint's Range counts once launched since it was assigned, as Launched does.
-				if h.PersonID == p.ID && ((r.Kind == "course" && h.Course == r.Slug) || slices.Contains(slugs, h.Course) ||
-					(r.Kind == "blueprint" && h.Course == "" && h.Slug == r.Slug && !h.CreatedAt.Time.Before(a.CreatedAt))) {
+				if h.PersonID == p.ID && launchedFor(h, r, slugs) {
 					ap.Ranges = append(ap.Ranges, f.heldRange(h, yours(h.ID), settings.RangeLifetimeOn))
 				}
 			}
@@ -510,6 +508,19 @@ type faces struct {
 	blueprint map[string]db.Blueprint
 	// publishers is the publisher AUs of each Course release withPublishers read.
 	publishers map[int64][]publisherAU
+}
+
+// launchedFor reports whether Range h is of what Assignment a, a Campaign of the Courses slugs or another kind, gives. A
+// Course's Range Units launch only through it; a Range design's Range counts once launched since it was assigned, as
+// Launched does.
+func launchedFor(h db.ListHeldRangesRow, a db.Assignment, slugs []string) bool {
+	switch a.Kind {
+	case "course":
+		return h.Course == a.Slug && (!h.Exam || h.Sitting == a.ID) // an Exam's is of its own sitting
+	case "campaign":
+		return slices.Contains(slugs, h.Course)
+	}
+	return h.Course == "" && h.Slug == a.Slug && !h.CreatedAt.Time.Before(a.CreatedAt.Time)
 }
 
 // heldRange is Range h beside its holder's name. It shows its end only while Range Lifetime is on.

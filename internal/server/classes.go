@@ -49,24 +49,14 @@ func (s *Server) deleteClass(w http.ResponseWriter, r *http.Request, p identity.
 	}
 }
 
-// moveToClass puts a person in a Class, out of the one they were in, or in none. Whose Classes those are, SetClass asks.
-func (s *Server) moveToClass(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
-	var req api.ClassMove
+// setLearner has a person learn in a Class, or no more. Whether the caller may, SetLearner asks.
+func (s *Server) setLearner(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	var req api.ClassLearner
 	if !decode(w, r, &req) {
 		return
 	}
-	m, err := s.cat.SetClass(r.Context(), p, id, req.ClassID)
-	if errors.Is(err, catalog.ErrNotYours) {
-		s.forbid(w, r, p, err.Error())
-		return
-	}
-	if s.classErr(w, err) {
-		if m.Taught {
-			s.audit(r, "class.remove_instructor", p.Email, "person", m.Email, "reason", fmt.Sprintf("class:%d", req.ClassID))
-		}
-		s.audit(r, "person.class", p.Email, "person", m.Email, "class", req.ClassID, "name", m.Name, "was", m.Was)
-		w.WriteHeader(http.StatusNoContent)
-	}
+	m, err := s.cat.SetLearner(r.Context(), p, id, req.PersonID, req.Learns)
+	s.placed(w, r, p, id, m, err)
 }
 
 // setInstructor has a person teach a Class, or teach it no more. Whether the caller may, SetInstructor asks.
@@ -76,23 +66,31 @@ func (s *Server) setInstructor(w http.ResponseWriter, r *http.Request, p identit
 		return
 	}
 	m, err := s.cat.SetInstructor(r.Context(), p, id, req.PersonID, req.Teaches)
+	s.placed(w, r, p, id, m, err)
+}
+
+// placed answers for the change of a person's place in the Class id, with an audit line for each thing that did change.
+func (s *Server) placed(w http.ResponseWriter, r *http.Request, p identity.Person, id int64, m catalog.Place, err error) {
 	if errors.Is(err, catalog.ErrNotYours) {
 		s.forbid(w, r, p, err.Error())
 		return
 	}
-	if s.classErr(w, err) {
-		if m.Was != 0 {
-			s.audit(r, "person.class", p.Email, "person", m.Email, "class", 0, "was", m.Was)
-		}
-		if m.Teaches != m.Taught {
-			action := "class.remove_instructor"
-			if m.Teaches {
-				action = "class.add_instructor"
-			}
-			s.audit(r, action, p.Email, "person", m.Email, "reason", fmt.Sprintf("class:%d", id), "name", m.Name)
-		}
-		w.WriteHeader(http.StatusNoContent)
+	if !s.classErr(w, err) {
+		return
 	}
+	for _, x := range []struct {
+		is, was bool
+		what    string
+	}{{m.Learns, m.Learned, "learner"}, {m.Teaches, m.Taught, "instructor"}} {
+		if x.is != x.was {
+			action := "class.remove_" + x.what
+			if x.is {
+				action = "class.add_" + x.what
+			}
+			s.audit(r, action, p.Email, "person", m.Email, "reason", fmt.Sprintf("class:%d", id))
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // classErr writes the reply for a failed Class action and reports whether err was nil.

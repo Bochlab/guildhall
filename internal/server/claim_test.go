@@ -135,7 +135,7 @@ func TestAServerThatLostItsDatabaseWritesNothingMore(t *testing.T) {
 		t.Fatalf("the write after it: %d %v", before.status, before.body)
 	}
 
-	held, release := a.holdQuery("commit after SetPersonClass")
+	held, release := a.holdQuery("commit after AddClassPerson")
 	underWay := make(chan int, 1)
 	go func() { underWay <- a.joinClass(admin, person, before.body["id"]).status }()
 	<-held

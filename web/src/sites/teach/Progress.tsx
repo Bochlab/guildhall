@@ -66,7 +66,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
       </EmptyState>
     )
   }
-  const shown = list.filter((p) => found(search, [p.email, p.class, STANDING[p.status]?.[0], p.pastDue ? "past due" : "", `v${p.version}`]))
+  const shown = list.filter((p) => found(search, [p.email, ...p.classes, STANDING[p.status]?.[0], p.pastDue ? "past due" : "", `v${p.version}`]))
   return (
     <>
       {/* Two scopes, each titled: this version's report, then the people across every version. */}
@@ -85,7 +85,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
         <Table label={`People taking ${c.title}`} head={["Person", "Status", "Units", "Activity"]}>
           {shown.map((p) => (
             <tr key={p.id}>
-              <td><Who id={`trainee-${p.id}`} email={p.email} avatar={p.avatar} to={k.at(`/people/${p.id}`)} opens=": open their evidence" under={[p.class || "No Class", p.assigned && "assigned"].filter(Boolean).join(" · ")} /></td>
+              <td><Who id={`trainee-${p.id}`} email={p.email} avatar={p.avatar} to={k.at(`/people/${p.id}`)} opens=": open their evidence" under={[p.classes.join(", ") || "No Class", p.assigned && "assigned"].filter(Boolean).join(" · ")} /></td>
               <Cell label="Status"><StandingBadges s={p} version={p.version} /></Cell>
               <Cell label="Units" className="sm:w-40"><UnitsBar s={p} who={nameOf(p.email)} /></Cell>
               <Cell label="Activity">{p.attempts} {p.attempts === 1 ? "Attempt" : "Attempts"} <span className="text-muted">· {p.lastActivity ? minute(p.lastActivity) : "not started"}</span></Cell>

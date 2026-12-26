@@ -13,7 +13,7 @@ onAdminPage(async () => {
   await person("busy@example.com", {})
   const { id } = (await (await post("/api/classes", { name: "Day shift" })).json()) as { id: number }
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
-  await post(`/api/people/${people.find((p) => p.email === "busy@example.com")!.id}/class`, { classId: id })
+  await post(`/api/classes/${id}/learners`, { personId: people.find((p) => p.email === "busy@example.com")!.id, learns: true })
 })
 
 const main = (p: Page) => p.getByRole("main")
@@ -50,12 +50,12 @@ test("an Instructor makes a Class and invites its people from a CSV file, by key
 
   // What it would do is said first, and nothing is made.
   await expect(ina.getByRole("heading", { name: "Before anyone is invited" })).toBeFocused()
-  await expect(main(ina).getByText("3 people will get an invite link, and 4 will join Night shift. Nothing is made yet.")).toBeVisible()
+  await expect(main(ina).getByText("3 people will get an invite link, and 5 will join Night shift. Nothing is made yet.")).toBeVisible()
   await expect(ina.getByRole("list", { name: "Left out" }).getByRole("listitem")).toHaveText([/^Line 4, cy@: not an email address$/, /^Line 5, Dee,,boss@example\.com: no email address$/])
   const plan = ina.getByRole("region", { name: "People on the list" })
   await expect(plan.getByRole("row", { name: /^ana@example\.com/ })).toContainText("New. Joins Night shift.")
   await expect(plan.getByRole("row", { name: /^free@example\.com/ })).toContainText("Has an account. Joins Night shift.")
-  await expect(plan.getByRole("row", { name: /^busy@example\.com/ })).toContainText("They stay in Day shift.")
+  await expect(plan.getByRole("row", { name: /^busy@example\.com/ })).toContainText("Has an account. Joins Night shift, and stays in Day shift.")
   await expect(plan.getByRole("row", { name: /boss@/ })).toHaveCount(0)
   expect((await (await page.request.get("/api/people")).json()) as unknown[]).toHaveLength(4)
   await checkAll(ina, "what the list would do")
@@ -73,7 +73,7 @@ test("an Instructor makes a Class and invites its people from a CSV file, by key
   expect(saved).toHaveLength(4)
   expect(saved[1]).toBe(`"ana@example.com","${await link.inputValue()}"`)
   const members = main(ina).getByRole("list", { name: "People in Night shift" })
-  await expect(members.getByRole("listitem")).toHaveCount(5) // with the Instructor who made it
+  await expect(members.getByRole("listitem")).toHaveCount(6) // with the Instructor who made it
 
   const ctx = await ina.context().browser()!.newContext({ baseURL: app })
   const ana = await ctx.newPage()

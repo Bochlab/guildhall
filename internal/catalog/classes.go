@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -110,12 +111,7 @@ func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error)
 
 // ClassNames is every Class's name by its ID.
 func (c *Catalog) ClassNames(ctx context.Context) (map[int64]string, error) {
-	rows, err := db.Or(ctx, c.pool).ListClasses(ctx)
-	out := make(map[int64]string, len(rows))
-	for _, r := range rows {
-		out[r.ID] = r.Name
-	}
-	return out, err
+	return classNames(ctx, db.Or(ctx, c.pool))
 }
 
 // CreateClass makes a Class that actor teaches, and returns its ID and the name it was given, trimmed.
@@ -153,8 +149,8 @@ func (c *Catalog) RenameClass(ctx context.Context, id int64, name string) (strin
 	return name, cur.Name, nameTaken(err)
 }
 
-// DeleteClass deletes the Class id and returns its name. Its members are left in none, and its Assignments no
-// longer reach them; what they did and the Ranges they hold stay.
+// DeleteClass deletes the Class id and returns its name. Its Assignments no longer reach its members
+// through it; their other Classes, what they did and the Ranges they hold stay.
 func (c *Catalog) DeleteClass(ctx context.Context, id int64) (string, error) {
 	var name string
 	err := c.pool.Write(ctx, func(q *db.Queries) (err error) {
@@ -175,75 +171,66 @@ func getClass(ctx context.Context, q *db.Queries, id int64) (db.Class, error) {
 	return co, err
 }
 
-// Move is one person put in a Class, for the audit line.
-type Move struct {
-	Email string // the person's
-	Name  string // the Class's, empty for none
-	Was   int64  // the Class they left, 0 for none
-	// Teaches is whether they teach the Class now, and Taught whether they did before.
-	Teaches, Taught bool
+// Place is what became of one person in a Class, for the audit line: whether they learn in it and teach it now, and
+// whether they did before.
+type Place struct {
+	Email                            string // the person's
+	Learns, Learned, Teaches, Taught bool
 }
 
-// SetClass has the person learn in the Class classID, out of any other, or in none when classID is 0. actor must choose who
-// is in the Class they come to and in the one they leave. Nobody learns in a Class they teach: they stop teaching it.
-func (c *Catalog) SetClass(ctx context.Context, actor db.Person, person, classID int64) (Move, error) {
-	var m Move
+// SetLearner has the person learn in the Class id, or no more. Their other Classes stay as they are, and only this one's
+// people are actor's to choose. Nobody learns in a Class they teach: they stop teaching it.
+func (c *Catalog) SetLearner(ctx context.Context, actor db.Person, id, person int64, learns bool) (Place, error) {
+	var m Place
 	// The join and the receipts its prior work earns commit together, or neither does.
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
-		p, err := q.GetPerson(ctx, person)
-		if err != nil {
-			return db.NoRow(err, ErrNoMember)
-		}
-		var to, from db.Class
-		if classID != 0 {
-			if to, err = getClass(ctx, q, classID); err != nil {
-				return err
-			}
-		}
-		if p.ClassID.Valid {
-			if from, err = getClass(ctx, q, p.ClassID.Int64); err != nil {
-				return err
-			}
-		}
-		t, err := readTeachers(ctx, q)
+		t, p, err := placing(ctx, q, actor, id, person)
 		if err != nil {
 			return err
 		}
-		if classID != 0 && !t.choose(actor, classID) || from.ID != 0 && !t.choose(actor, from.ID) {
-			return ErrNotYours
-		}
-		m = Move{Email: p.Email, Name: to.Name, Was: from.ID}
-		if m.Taught, err = stopTeaching(ctx, q, t, actor, p.ID, classID); err != nil {
+		m = Place{Email: p.Email, Learns: learns}
+		if !learns {
+			m.Learned, err = leave(ctx, q, p.ID, id)
 			return err
 		}
-		return join(ctx, q, p, classID)
+		if m.Taught, err = stopTeaching(ctx, q, t, actor, p.ID, id); err != nil {
+			return err
+		}
+		m.Learned, err = join(ctx, q, p, id)
+		return err
 	})
 	return m, err
 }
 
+// placing reads who teaches each Class, and the person whose place in the Class id actor, who must choose its people,
+// changes.
+func placing(ctx context.Context, q *db.Queries, actor db.Person, id, person int64) (teachers, db.Person, error) {
+	if _, err := getClass(ctx, q, id); err != nil {
+		return nil, db.Person{}, err
+	}
+	t, err := readTeachers(ctx, q)
+	if err != nil {
+		return nil, db.Person{}, err
+	}
+	if !t.choose(actor, id) {
+		return nil, db.Person{}, ErrNotYours
+	}
+	p, err := q.GetPerson(ctx, person)
+	return t, p, db.NoRow(err, ErrNoMember)
+}
+
 // SetInstructor has the person teach the Class id, or teach it no more. actor must choose who is in it. Whoever learned in
 // it teaches it instead. The last one who teaches it stays, unless an Admin says so.
-func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person int64, teaches bool) (Move, error) {
-	var m Move
+func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person int64, teaches bool) (Place, error) {
+	var m Place
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
-		co, err := getClass(ctx, q, id)
+		t, p, err := placing(ctx, q, actor, id, person)
 		if err != nil {
 			return err
 		}
-		t, err := readTeachers(ctx, q)
-		if err != nil {
-			return err
-		}
-		if !t.choose(actor, id) {
-			return ErrNotYours
-		}
-		p, err := q.GetPerson(ctx, person)
-		if err != nil {
-			return db.NoRow(err, ErrNoMember)
-		}
-		m = Move{Email: p.Email, Name: co.Name, Teaches: teaches, Taught: t.teaches(person, id)}
+		m = Place{Email: p.Email, Teaches: teaches, Taught: t.teaches(person, id)}
 		if !teaches {
 			m.Taught, err = stopTeaching(ctx, q, t, actor, person, id)
 			return err
@@ -251,11 +238,8 @@ func (c *Catalog) SetInstructor(ctx context.Context, actor db.Person, id, person
 		if p.Disabled || p.Deleting || !p.IsAdmin && !p.IsInstructor {
 			return ErrNotStaff
 		}
-		if p.ClassID.Int64 == id {
-			m.Was = id
-			if err := join(ctx, q, p, 0); err != nil {
-				return err
-			}
+		if m.Learned, err = leave(ctx, q, person, id); err != nil {
+			return err
 		}
 		_, err = q.AddClassInstructor(ctx, db.AddClassInstructorParams{ClassID: id, PersonID: person})
 		return err
@@ -273,21 +257,57 @@ func stopTeaching(ctx context.Context, q *db.Queries, t teachers, actor db.Perso
 	return n > 0, err
 }
 
-// join puts p in the Class, or in none when it is 0, and records what their prior work completes there. Nobody learns in a
-// Class they teach, so one who taught it before they lost the role does not teach it again when they get it back.
-func join(ctx context.Context, q *db.Queries, p db.Person, classID int64) error {
-	if _, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: classID, PersonID: p.ID}); err != nil {
-		return err
+// join has p learn in the Class, records what their prior work completes there, and says whether they were in it already.
+// Nobody learns in a Class they teach, so one who taught it before they lost the role does not teach it again when they get
+// it back.
+func join(ctx context.Context, q *db.Queries, p db.Person, class int64) (bool, error) {
+	if p.Deleting || p.LmsID.Valid {
+		return false, ErrNoMember
 	}
-	n, err := q.SetPersonClass(ctx, db.SetPersonClassParams{ID: p.ID, ClassID: sql.NullInt64{Int64: classID, Valid: classID != 0}})
-	if err != nil {
-		return err
+	if _, err := q.RemoveClassInstructor(ctx, db.RemoveClassInstructorParams{ClassID: class, PersonID: p.ID}); err != nil {
+		return false, err
 	}
-	if n == 0 {
-		return ErrNoMember
+	n, err := q.AddClassPerson(ctx, db.AddClassPersonParams{ClassID: class, PersonID: p.ID})
+	if err != nil || n == 0 || p.InviteHash != nil { // whoever has never signed in has no work yet
+		return n == 0, err
 	}
-	if classID == 0 || p.InviteHash != nil { // whoever has never signed in has no work yet
-		return nil
+	return false, recordReceipts(ctx, q, p.ID, localDay())
+}
+
+// leave has the person learn in the Class no more, and says whether they did.
+func leave(ctx context.Context, q *db.Queries, person, class int64) (bool, error) {
+	n, err := q.RemoveClassPerson(ctx, db.RemoveClassPersonParams{ClassID: class, PersonID: person})
+	return n > 0, err
+}
+
+// members are the IDs of the Classes each person learns in.
+type members map[int64][]int64
+
+func readMembers(ctx context.Context, q *db.Queries) (members, error) {
+	rows, err := q.ListClassMembers(ctx)
+	out := members{}
+	for _, r := range rows {
+		out[r.ID] = append(out[r.ID], r.ClassID)
 	}
-	return recordReceipts(ctx, q, p.ID, localDay())
+	return out, err
+}
+
+// ClassIDs are the Classes each person learns in.
+func (c *Catalog) ClassIDs(ctx context.Context) (map[int64][]int64, error) {
+	return readMembers(ctx, db.Or(ctx, c.pool))
+}
+
+// ClassesOf are the Classes one person learns in.
+func (c *Catalog) ClassesOf(ctx context.Context, person int64) ([]int64, error) {
+	return db.Or(ctx, c.pool).ClassesOf(ctx, person)
+}
+
+// names are the names of the person's Classes, in order, from the names of every Class.
+func (m members) names(person int64, class map[int64]string) []string {
+	out := []string{}
+	for _, id := range m[person] {
+		out = append(out, class[id])
+	}
+	slices.SortFunc(out, func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	return out
 }

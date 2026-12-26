@@ -38,7 +38,7 @@ func TestACoursesTraineesTabShowsEveryoneTakingItAndHowFarEachIs(t *testing.T) {
 	// Everyone an Assignment reaches, before they start; nobody else.
 	ts := a.trainees(instructor, id)
 	if w := ts["waiting@example.com"]; len(ts) != 2 || w["status"] != "not_started" || w["unitsPassed"] != 0.0 || w["units"] != 1.0 ||
-		w["attempts"] != 0.0 || w["lastActivity"] != nil || w["pastDue"] != true || w["class"] != "SOC 2026-Q4" || w["assigned"] != true {
+		w["attempts"] != 0.0 || w["lastActivity"] != nil || w["pastDue"] != true || fmt.Sprint(w["classes"]) != "[SOC 2026-Q4]" || w["assigned"] != true {
 		t.Fatalf("the Trainees tab before anyone starts: %v", ts)
 	}
 
@@ -59,8 +59,8 @@ func TestACoursesTraineesTabShowsEveryoneTakingItAndHowFarEachIs(t *testing.T) {
 		t.Fatalf("a launch whose Range is gone: %v", p)
 	}
 	// A Public Course lists who started it without an Assignment too.
-	a.joinClass(admin, a.personID(admin, "trainee@example.com"), 0)
-	if p := a.trainees(admin, id)["trainee@example.com"]; p["status"] != "passed" || p["assigned"] != false || p["class"] != "" {
+	a.leaveClass(admin, a.personID(admin, "trainee@example.com"), soc)
+	if p := a.trainees(admin, id)["trainee@example.com"]; p["status"] != "passed" || p["assigned"] != false || fmt.Sprint(p["classes"]) != "[]" {
 		t.Fatalf("after leaving the Class: %v", p)
 	}
 
@@ -173,7 +173,7 @@ func TestEachClassShowsAGridOfItsMembersAgainstTheirCourses(t *testing.T) {
 	}
 	a.assign(admin, map[string]any{"kind": "course", "slug": "one-flag", "classIds": []any{soc}, "dueOn": dayFrom(-1)})
 	a.passOne(trainee, "guildhallp2", "one-flag")
-	// The Trainee also started a Public Course on their own; the Class was not assigned it.
+	// The Trainee also started a Public Course on their own. The Class was not assigned it, so it is not on its page.
 	a.launchUnit(trainee, "flags", "one")
 
 	path := fmt.Sprintf("/api/classes/%v/progress", soc)
@@ -186,7 +186,7 @@ func TestEachClassShowsAGridOfItsMembersAgainstTheirCourses(t *testing.T) {
 		c := c.(map[string]any)
 		cols = append(cols, fmt.Sprint(c["slug"], " ", c["title"], " ", c["units"]))
 	}
-	if fmt.Sprint(cols) != "[flags Flags 1 one-flag One Flag 1]" {
+	if fmt.Sprint(cols) != "[one-flag One Flag 1]" {
 		t.Fatalf("the grid's Courses: %v", cols)
 	}
 	rows := map[string]map[string]any{}
@@ -201,7 +201,7 @@ func TestEachClassShowsAGridOfItsMembersAgainstTheirCourses(t *testing.T) {
 		return fmt.Sprint(c["status"], " ", c["unitsPassed"], " ", c["pastDue"])
 	}
 	if len(rows) != 2 || rows["trainee@example.com"]["xp"] != 10.0 ||
-		cell("trainee@example.com", "one-flag") != "passed 1 false" || cell("trainee@example.com", "flags") != "in_progress 0 false" ||
+		cell("trainee@example.com", "one-flag") != "passed 1 false" || cell("trainee@example.com", "flags") != "-" ||
 		cell("waiting@example.com", "one-flag") != "not_started 0 true" || cell("waiting@example.com", "flags") != "-" {
 		t.Fatalf("the grid's rows: %v", rows)
 	}

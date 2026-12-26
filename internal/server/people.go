@@ -36,7 +36,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 	if req.Check {
 		link = nil
 	}
-	people, class, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
+	people, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
 	if errors.Is(err, catalog.ErrNotYours) {
 		s.forbid(w, r, actor, err.Error())
 		return
@@ -54,7 +54,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 			s.audit(r, "person.invite", actor.Email, "person", p.Email)
 		}
 		if p.Joins {
-			s.audit(r, "person.class", actor.Email, "person", p.Email, "class", req.ClassID, "name", class, "was", p.Was)
+			s.audit(r, "class.add_learner", actor.Email, "person", p.Email, "reason", fmt.Sprintf("class:%d", req.ClassID))
 		}
 	}
 	reply(w, http.StatusCreated, out)
@@ -165,13 +165,17 @@ func (s *Server) everyone(ctx context.Context, viewer identity.Person) ([]api.Pe
 	if err != nil {
 		return nil, err
 	}
+	classes, err := s.cat.ClassIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
 	emails := make(map[int64]string, len(list))
 	for _, p := range list {
 		emails[p.ID] = p.Email
 	}
 	out := make([]api.Person, 0, len(list))
 	for _, p := range list {
-		ap := s.personOf(p)
+		ap := s.personOf(p, classes[p.ID])
 		ap.XP, ap.InvitedBy = xp[p.ID], emails[p.InvitedBy.Int64]
 		ap.YourInvite = ap.Invited && !p.Deleting && catalog.InviteOf(viewer, p)
 		if rc, ok := receipts[p.ID]; ok {
@@ -202,7 +206,7 @@ func (s *Server) updatePerson(w http.ResponseWriter, r *http.Request, actor iden
 			s.previews.Forget(p.ID) // their Previews end with the role, so a role given back opens none of them again
 		}
 		s.audit(r, "person.update", actor.Email, "person", p.Email, "admin", p.IsAdmin, "instructor", p.IsInstructor, "author", p.IsAuthor, "disabled", p.Disabled)
-		reply(w, http.StatusOK, s.personOf(p))
+		s.replyPerson(w, r, p)
 	}
 }
 
@@ -222,7 +226,7 @@ func (s *Server) ssoLink(w http.ResponseWriter, r *http.Request, actor identity.
 		s.internal(w, err)
 	default:
 		s.audit(r, "person.sso_link", actor.Email, "person", p.Email, "open", req.Open)
-		reply(w, http.StatusOK, s.personOf(p))
+		s.replyPerson(w, r, p)
 	}
 }
 
@@ -355,9 +359,18 @@ func (s *Server) ludusKey(w http.ResponseWriter, r *http.Request, p identity.Per
 	}
 }
 
-func (s *Server) personOf(p identity.Person) api.Person {
+// replyPerson answers with a person who was changed.
+func (s *Server) replyPerson(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	classes, err := s.cat.ClassesOf(r.Context(), p.ID)
+	if s.readErr(w, err) {
+		reply(w, http.StatusOK, s.personOf(p, classes))
+	}
+}
+
+// personOf is the person, who learns in classes, as staff see them.
+func (s *Server) personOf(p identity.Person, classes []int64) api.Person {
 	return api.Person{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Disabled: p.Disabled, Avatar: p.Avatar,
 		Invited: p.InviteHash != nil, SSOLinked: s.id.SSOLinked(p), SSOLinkOpen: s.id.SSOLinkOpen(p), LudusUserID: p.LudusUserID.String, LudusUserLinked: p.LudusUserLinked,
-		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, Erasing: p.Erasing, ClassID: p.ClassID.Int64,
+		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, Erasing: p.Erasing, ClassIDs: append([]int64{}, classes...),
 		LMS: p.LmsID.Int64, Actor: p.LmsName.String}
 }

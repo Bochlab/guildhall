@@ -80,7 +80,6 @@ var allowlist = map[string]rule{
 	"person.change_password":         {kind: "password"},
 	"person.change_password_refused": {kind: "password", outcome: audit.Denied},
 	"person.show_ludus_key":          {key: "user_id", kind: "ludus_user"},
-	"person.class":                   {key: "person", kind: "person"},
 	"lms.save":                       {key: "lms", kind: "lms"},
 	"lms.delete":                     {key: "lms", kind: "lms"},
 	"lms.launch":                     {key: "launch", kind: "lms_launch"},
@@ -90,7 +89,9 @@ var allowlist = map[string]rule{
 	"class.create":                   {key: "class", kind: "class"},
 	"class.rename":                   {key: "class", kind: "class"},
 	"class.delete":                   {key: "class", kind: "class"},
-	"class.add_instructor":           {key: "person", kind: "person", why: true}, // why is the Class
+	"class.add_learner":              {key: "person", kind: "person", why: true}, // why is the Class
+	"class.remove_learner":           {key: "person", kind: "person", why: true},
+	"class.add_instructor":           {key: "person", kind: "person", why: true},
 	"class.remove_instructor":        {key: "person", kind: "person", why: true},
 	// Shared content, settings and the Ludus link.
 	// The Forge.

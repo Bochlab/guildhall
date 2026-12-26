@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
@@ -14,37 +15,35 @@ import (
 // Inviter makes a person's invite in the transaction ctx carries, and returns the link to hand over.
 type Inviter func(ctx context.Context, email string) (url string, p db.Person, err error)
 
-// Invite invites the people of emails and puts them in the Class classID, or in none when it is 0, all of them or, on an
-// error, nobody. Without an Inviter it only says what it would do. Whose invite still works gets a new link with renew
-// alone, and only whoever invited them, or an Admin, makes one: whoever holds a link gets the account. Who has an account, or is in a Class actor does not choose for, is left as they are, and the answer says so.
-// It also returns the name of the Class.
-func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, classID int64, renew bool, invite Inviter) (out []api.Invited, class string, err error) {
+// Invite invites the people of emails and has them learn in the Class classID, unless it is 0, beside those they are in:
+// all of them or, on an error, nobody. Without an Inviter it only says what it would do. Whose invite still works gets a
+// new link with renew alone, and only whoever invited them, or an Admin, makes one: whoever holds a link gets the account.
+// Who has an account keeps it and joins the Class like anyone else, and the answer says so.
+func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, classID int64, renew bool, invite Inviter) (out []api.Invited, err error) {
 	do := func(ctx context.Context, q *db.Queries) error {
-		classes, err := q.ListClasses(ctx)
+		names, err := classNames(ctx, q)
 		if err != nil {
 			return err
-		}
-		byID := map[int64]db.Class{}
-		for _, co := range classes {
-			byID[co.ID] = co
 		}
 		t, err := readTeachers(ctx, q)
 		if err != nil {
 			return err
 		}
-		if _, ok := byID[classID]; classID != 0 && !ok {
+		if _, ok := names[classID]; classID != 0 && !ok {
 			return ErrNoClass
 		} else if classID != 0 && !t.choose(actor, classID) {
 			return ErrNotYours
 		}
-		class = byID[classID].Name
+		in, err := readMembers(ctx, q)
+		if err != nil {
+			return err
+		}
 		for _, email := range emails {
 			p, err := q.GetPersonByEmail(ctx, email)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			from := byID[p.ClassID.Int64]
-			i := api.Invited{Email: email, State: inviteState(p, time.Now()), Was: from.Name}
+			i := api.Invited{Email: email, State: inviteState(p, time.Now()), In: in.names(p.ID, names)}
 			ended := false // with the right to invite of whoever made it: then it is anyone's to make again
 			if i.State == "open" || i.State == "expired" {
 				by, err := q.GetPerson(ctx, p.InvitedBy.Int64)
@@ -57,14 +56,12 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 			}
 			i.Renews = (i.State == "open" || i.State == "expired") && (ended || InviteOf(actor, p))
 			i.Link = i.State == "new" || i.Renews && (i.State == "expired" || renew)
-			i.Joins = classID != 0 && classID != from.ID
+			i.Joins = classID != 0 && !slices.Contains(in[p.ID], classID)
 			switch {
 			case i.State == "deleting":
 				i.Joins, i.Why = false, "They are being deleted. Invite them again once they are gone."
 			case i.Joins && p.LmsID.Valid:
 				i.Joins, i.Why = false, "They come from another LMS and cannot be in a Class."
-			case i.Joins && from.ID != 0 && !t.choose(actor, from.ID):
-				i.Joins, i.Why = false, "They stay in "+from.Name+". An Admin, or an Instructor of that Class, can move them."
 			case i.Joins && t.teaches(p.ID, classID):
 				i.Joins, i.Why = false, "They teach this Class."
 			}
@@ -79,7 +76,7 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 				}
 			}
 			if invite != nil && i.Joins {
-				if err := join(ctx, q, p, classID); err != nil {
+				if _, err := join(ctx, q, p, classID); err != nil {
 					return err
 				}
 			}
@@ -89,10 +86,10 @@ func (c *Catalog) Invite(ctx context.Context, actor db.Person, emails []string, 
 	}
 	if invite == nil {
 		err = do(ctx, db.New(c.pool))
-		return out, class, err
+		return out, err
 	}
 	err = c.pool.Tx(ctx, func(tx *db.Tx) error { return do(db.InTx(ctx, tx), db.New(tx)) })
-	return out, class, err
+	return out, err
 }
 
 // InviteOf reports whether actor may take back p's invite, or make a new link for it: an Admin, and whoever invited them.

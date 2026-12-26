@@ -73,6 +73,17 @@ export function byCourse(assigned: MyAssignment[]): MyAssignment[][] {
   return [...out.values()].map((g) => [...g.filter((a) => a.open), ...g.filter((a) => !a.open)])
 }
 
+/**
+ * The grants of one entry as they count together, however many Classes ask for it: with the earliest due date still ahead
+ * alone, and past due only once none is ahead. One that has closed goes while another is open or opens later.
+ */
+export function asOne(g: MyAssignment[], today: string): MyAssignment[] {
+  const lives = (a: MyAssignment) => a.open || a.opensOn > today
+  const ahead = g.map((a) => a.dueOn).filter((d) => d >= today).sort()[0]
+  const due = ahead ?? g.filter((a) => a.pastDue).map((a) => a.dueOn).sort().at(-1)
+  return g.filter((a) => lives(a) || !g.some(lives)).map((a) => a.dueOn === due ? a : { ...a, dueOn: "", pastDue: false })
+}
+
 /** The days that count for an Assignment still to be done: when it opens, else when it is due and when it closes. */
 function datesOf(a: Pick<MyAssignment, "opensOn" | "dueOn" | "closesOn" | "pastDue">, today: string) {
   if (a.opensOn > today) return [{ day: a.opensOn, what: "opens" }]
@@ -85,7 +96,7 @@ function datesOf(a: Pick<MyAssignment, "opensOn" | "dueOn" | "closesOn" | "pastD
 /** Home's Coming up: each day of the groups, the first one first. What happens on one day to one title is one entry, "due and closes". */
 export function comingUp(groups: MyAssignment[][], today: string) {
   const out = new Map<string, { day: string; title: string; what: string }>()
-  for (const g of groups) for (const { day, what } of g.flatMap((a) => datesOf(a, today))) {
+  for (const g of groups) for (const { day, what } of asOne(g, today).flatMap((a) => datesOf(a, today))) {
     const title = g[0].title, at = JSON.stringify([day, title]), had = out.get(at)
     if (!had) out.set(at, { day, title, what })
     else if (!had.what.split(" and ").includes(what)) had.what += ` and ${what}`
@@ -95,7 +106,7 @@ export function comingUp(groups: MyAssignment[][], today: string) {
 
 /** Puts what has the nearest day first, and what has none last, in the order it came. */
 export function soonestFirst(groups: MyAssignment[][], today: string) {
-  const at = (g: MyAssignment[]) => g.flatMap((a) => datesOf(a, today)).map((d) => d.day).sort()[0] ?? "9999"
+  const at = (g: MyAssignment[]) => asOne(g, today).flatMap((a) => datesOf(a, today)).map((d) => d.day).sort()[0] ?? "9999"
   return [...groups].sort((x, y) => at(x).localeCompare(at(y)))
 }
 

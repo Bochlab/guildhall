@@ -27,7 +27,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
   pct exec 105 -- /usr/local/bin/guildhall reset-link admin@example.com                       # Proxmox VE
   ```
 
-- **What it does**: it works once, for an hour, and until a newer one is made. It sets a new password, signs them in and ends their other logins. Roles, Class, records, API keys and a single sign-on link stay. If someone else may have had the account, end its API keys too: Disable and Enable the person.
+- **What it does**: it works once, for an hour, and until a newer one is made. It sets a new password, signs them in and ends their other logins. Roles, Classes, records, API keys and a single sign-on link stay. If someone else may have had the account, end its API keys too: Disable and Enable the person.
 - **It is refused** for someone disabled or being deleted, for an account of another LMS, and on People for someone who signs in with single sign-on alone. Once Guildhall uses another provider or none, it works for them too: it is how they get back in. Who never used their invite gets a new invite.
 - **Check**: the audit has `person.reset_link` and, once it was used, `person.reset_password`.
 
