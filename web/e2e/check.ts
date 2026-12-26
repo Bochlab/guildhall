@@ -5,8 +5,11 @@ import { expect, type Page } from "@playwright/test"
 async function checkAxe(page: Page, where: string) {
   // axe cannot measure text over a gradient or a picture. Paint each with a flat color of its own: the lightest the look
   // has there. src/look.test.ts holds every color of the gradients.
+  // A bar that stays while the page scrolls covers a part of whatever is under it at the moment, which axe takes for a
+  // target too small to press. So the bars go with the page here.
   const style = await page.addStyleTag({ content: `
     *, *::before, *::after { transition: none !important }
+    .topbar, .menu, .page-bar { position: static !important }
     body { background: var(--bg) !important }
     .panel, .rows, .bp, .gate-art::after { background: var(--panel) !important }
     .way.main, .nav a[aria-current], .sites a[aria-current] { background: var(--active) !important }
