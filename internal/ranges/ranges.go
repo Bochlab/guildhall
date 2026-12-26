@@ -125,7 +125,7 @@ type Config struct {
 	Now      func() time.Time // Guildhall's clock for Range Lifetimes; tests move it on
 	Grader   catalog.Role     // Guildhall's grader role, from the binary
 	Secret   []byte           // Guildhall's key file, from which the grader's credentials come
-	Tunnel   Tunnel           // the grader's way into Ranges
+	Tunnel   Tunnel           // the way into Ranges
 	Results  Results          // files a graded Attempt with the Course; nil is off
 	// Audit keeps why each Range is destroyed and what became of it; nil keeps the default number
 	// of events in the pool's audit.
@@ -1064,6 +1064,28 @@ func (r *Ranges) ConsoleVM(ctx context.Context, p db.Person, id int64) (int, err
 	}
 	_, vm, err := r.liveWorkstation(ctx, t)
 	return vm.ProxmoxID, err
+}
+
+// Desktop is the remote desktop of a Workstation: where it is, the login it ships with, and the Proxmox ID of its VM.
+type Desktop struct {
+	Address, Username, Password string
+	Windows                     bool
+	VM                          int
+}
+
+// Desktop returns the remote desktop of the Workstation of a deployed Range p may act on, checked as Workstation checks it.
+func (r *Ranges) Desktop(ctx context.Context, p db.Person, id int64) (Desktop, error) {
+	t, err := r.target(ctx, p, id)
+	if err != nil {
+		return Desktop{}, err
+	}
+	ws, vm, err := r.liveWorkstation(ctx, t)
+	if err != nil {
+		return Desktop{}, err
+	}
+	d := Desktop{Address: net.JoinHostPort(ws.IP, "3389"), Windows: ws.Windows, VM: vm.ProxmoxID}
+	d.Username, d.Password = credentials(t.row.Workstation)
+	return d, nil
 }
 
 // WireGuard returns the WireGuard config of the owner of a Range p may act on, as Ludus makes it now.

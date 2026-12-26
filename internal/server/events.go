@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/identity"
@@ -176,24 +177,35 @@ type kept struct {
 
 func (k *kept) Write(b []byte) (int, error) { return k.body.Write(b) }
 
+// openOf counts what each person has open.
+type openOf struct {
+	sync.Mutex // for the count alone: what comes after may wait on the database, or on a browser that takes nothing
+	of         map[int64]int
+}
+
+// count adds n to what person has open, unless that would be more than most.
+func (o *openOf) count(person int64, n, most int) bool {
+	o.Lock()
+	defer o.Unlock()
+	if o.of[person]+n > most {
+		return false
+	}
+	if o.of == nil {
+		o.of = map[int64]int{}
+	}
+	if o.of[person] += n; o.of[person] == 0 {
+		delete(o.of, person)
+	}
+	return true
+}
+
 // openStream begins an event stream of p, or says why there is none. The caller ends it.
 func (s *Server) openStream(w http.ResponseWriter, r *http.Request, p identity.Person) (end func(), ok bool) {
-	count := func(n int) bool {
-		s.streams.Lock() // for the count alone: what comes after may wait on the database, or on a browser that takes nothing
-		defer s.streams.Unlock()
-		if s.streams.of[p.ID]+n > maxStreams {
-			return false
-		}
-		if s.streams.of[p.ID] += n; s.streams.of[p.ID] == 0 {
-			delete(s.streams.of, p.ID)
-		}
-		return true
-	}
-	if !count(1) {
+	if !s.streams.count(p.ID, 1, maxStreams) {
 		fail(w, http.StatusTooManyRequests, "too many pages of yours are open: close some")
 		return nil, false
 	}
-	end = func() { count(-1) }
+	end = func() { s.streams.count(p.ID, -1, maxStreams) }
 	// Asked once more: what the handler read on its way here took time, and once the headers are out no 401 can be.
 	if _, ok := s.person(w, r); !ok {
 		end()

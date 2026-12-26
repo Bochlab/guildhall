@@ -6,16 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/ranges"
+	"github.com/Bochlab/guildhall/internal/rdp"
 )
 
 // ssePoll is how often a deploy log's stream checks for news.
@@ -179,26 +183,33 @@ func (s *Server) power(w http.ResponseWriter, r *http.Request, p identity.Person
 func (s *Server) console(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
 	ticket, password, vmid, err := s.ranges.Console(r.Context(), p, id)
 	if s.rangeErr(w, err) {
-		now := s.ranges.Now()
-		s.consoles.Range(func(k, v any) bool { // unused tickets age out
-			if now.Sub(v.(issued).at) > consoleTTL {
-				s.consoles.CompareAndDelete(k, v)
-			}
-			return true
-		})
-		handle := rand.Text()
-		s.consoles.Store(handle, issued{rangeID: id, personID: p.ID, vmID: vmid, ticket: ticket, at: now})
-		w.Header().Set("Cache-Control", "no-store")
-		reply(w, http.StatusOK, api.Console{Path: fmt.Sprintf("/api/ranges/%d/console/view?", id) + url.Values{"ticket": {handle}}.Encode(), Password: password})
+		path := s.issue(w, "console", issued{rangeID: id, personID: p.ID, vmID: vmid, ticket: ticket})
+		reply(w, http.StatusOK, api.Console{Path: path, Password: password})
 	}
+}
+
+// desktop returns where the browser opens the remote desktop of the Range's Workstation, and the login it ships with,
+// which the Range shows its people anyway. It is refused while the tunnel does not work: the console needs none.
+func (s *Server) desktop(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	d, err := s.ranges.Desktop(r.Context(), p, id)
+	if !s.rangeErr(w, err) {
+		return
+	}
+	if t := s.ranges.Tunnel(); t == nil || !t.Status().Up() {
+		fail(w, http.StatusServiceUnavailable, "Guildhall has no tunnel into the Ranges now")
+		return
+	}
+	path := s.issue(w, "desktop", issued{rangeID: id, personID: p.ID, vmID: d.VM})
+	reply(w, http.StatusOK, api.Desktop{Path: path, Username: d.Username, Password: d.Password, Windows: d.Windows})
 }
 
 // consoleTTL is how long a console handle Guildhall handed out may be redeemed. The browser redeems it at once.
 const consoleTTL = time.Minute
 
-// issued is a console handle handed out: the Range and VM it opens, the person it was handed to, the Ludus ticket it
-// stands for, and when.
+// issued is a console handle handed out: the way in, the Range and VM it opens, the person it was handed to, the Ludus
+// ticket it stands for when the way is the VNC console, and when.
 type issued struct {
+	way               string // "console" or "desktop"
 	rangeID, personID int64
 	vmID              int
 	ticket            string
@@ -208,11 +219,25 @@ type issued struct {
 // errConsoleVM is the Workstation VM having changed under its name since the console was handed out.
 var errConsoleVM = errors.New("the Workstation VM changed since this console was opened; open it again from the Range page")
 
-// consoleView proxies the console's WebSocket to Ludus, checking the login and the Range on every request. A handle
-// opens only the Range and VM it was issued for, once, for the person it was issued to, within consoleTTL, and only
-// while Ludus confirms again that the owner reaches the Range and lists that same VM. A refused request for another
-// person's handle leaves it to them.
-func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+// issue keeps t under a new handle, and returns the path that redeems it.
+func (s *Server) issue(w http.ResponseWriter, way string, t issued) string {
+	t.way, t.at = way, s.ranges.Now()
+	s.consoles.Range(func(k, v any) bool { // unused handles age out
+		if t.at.Sub(v.(issued).at) > consoleTTL {
+			s.consoles.CompareAndDelete(k, v)
+		}
+		return true
+	})
+	handle := rand.Text()
+	s.consoles.Store(handle, t)
+	w.Header().Set("Cache-Control", "no-store")
+	return fmt.Sprintf("/api/ranges/%d/%s/view?", t.rangeID, way) + url.Values{"ticket": {handle}}.Encode()
+}
+
+// redeem uses up the handle r carries, or writes why it opens nothing. A handle opens only the Range and VM it was issued
+// for, the way it was issued for, once, for the person it was issued to, within consoleTTL. A refused request for another
+// person's handle leaves it to them. The caller still asks Ludus whether the VM is the same.
+func (s *Server) redeem(w http.ResponseWriter, r *http.Request, way string, p identity.Person, id int64) (issued, bool) {
 	handle := r.URL.Query().Get("ticket")
 	v, ok := s.consoles.Load(handle)
 	t, _ := v.(issued)
@@ -220,15 +245,25 @@ func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.
 		s.consoles.CompareAndDelete(handle, v)
 		ok = false
 	}
-	if !ok || t.rangeID != id || t.personID != p.ID {
+	if !ok || t.way != way || t.rangeID != id || t.personID != p.ID {
 		if _, err := s.ranges.Get(r.Context(), p, id); !s.rangeErr(w, err) {
-			return // another's Range stays unknown
+			return issued{}, false // another's Range stays unknown
 		}
 		fail(w, http.StatusNotFound, "no such console; open it again from the Range page")
-		return
+		return issued{}, false
 	}
 	if !s.consoles.CompareAndDelete(handle, v) { // used once: a second redemption racing this one loses
 		fail(w, http.StatusNotFound, "no such console; open it again from the Range page")
+		return issued{}, false
+	}
+	return t, true
+}
+
+// consoleView proxies the console's WebSocket to Ludus, checking the login and the Range on every request, and only while
+// Ludus confirms again that the owner reaches the Range and lists that same VM.
+func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	t, ok := s.redeem(w, r, "console", p, id)
+	if !ok {
 		return
 	}
 	vmid, err := s.ranges.ConsoleVM(r.Context(), p, id)
@@ -243,6 +278,65 @@ func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.
 	out.URL.RawQuery = url.Values{"ticket": {t.ticket}}.Encode()
 	s.ludus.ConsoleView(w, out)
 }
+
+// desktopView carries the remote desktop over the tunnel, with the checks of consoleView. Which VM it reaches is worked
+// out here: nothing the browser says names one.
+func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	t, ok := s.redeem(w, r, "desktop", p, id)
+	if !ok {
+		return
+	}
+	if !s.desktops.count(p.ID, 1, maxDesktops) {
+		fail(w, http.StatusTooManyRequests, "too many desktops of yours are open: close some")
+		return
+	}
+	defer s.desktops.count(p.ID, -1, maxDesktops)
+	d, err := s.ranges.Desktop(r.Context(), p, id)
+	if !s.rangeErr(w, err) {
+		return
+	}
+	if d.VM != t.vmID {
+		fail(w, http.StatusConflict, errConsoleVM.Error())
+		return
+	}
+	// withSocketOrigin compared the origin, on every route.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+	if err != nil {
+		return // Accept answered
+	}
+	defer c.CloseNow()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() { // a proxy in front ends a quiet socket, and a browser that is gone answers no ping
+		defer cancel()
+		for every := time.NewTicker(desktopPing); ; {
+			select {
+			case <-ctx.Done():
+				every.Stop()
+				return
+			case <-every.C:
+			}
+			alive, done := context.WithTimeout(ctx, desktopPing)
+			err := c.Ping(alive)
+			done()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	err = rdp.Serve(ctx, websocket.NetConn(ctx, c, websocket.MessageBinary), d.Address, func(ctx context.Context) (net.Conn, error) {
+		return s.ranges.Tunnel().Dial(ctx, "tcp", d.Address)
+	})
+	if err != nil {
+		s.log.Info("no remote desktop", "range", id, "err", err)
+	}
+}
+
+// maxDesktops is how many remote desktops a person may have open at once: each holds a connection through the tunnel.
+const maxDesktops = 5
+
+// desktopPing is how often a remote desktop's socket is asked whether the browser is there.
+const desktopPing = 20 * time.Second
 
 // rdp downloads a .rdp file for the Range's Workstation. It holds no password.
 func (s *Server) rdp(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {

@@ -14,6 +14,11 @@ const appPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsa
 	"media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+// consolePolicy is appPolicy for the page of a Workstation's screen, which may also compile WebAssembly: the remote desktop
+// client is made of it. It lets no text run as a script ('unsafe-eval' would), and holds for that page's own load only, so
+// every way to it opens a tab.
+var consolePolicy = strings.Replace(appPolicy, "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", 1)
+
 // strictTransport is a month, renewed by each visit. It holds for every port of the host name, so a longer one, or one for
 // the names below it, would reach into what else runs there; for an IP address a browser takes none.
 const strictTransport = "max-age=2592000"
@@ -28,6 +33,9 @@ func withAppPolicy(https bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", appPolicy)
+		if strings.HasPrefix(r.URL.Path, "/console/") {
+			h.Set("Content-Security-Policy", consolePolicy)
+		}
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Content-Type-Options", "nosniff")

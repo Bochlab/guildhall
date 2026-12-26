@@ -3,6 +3,7 @@ module github.com/Bochlab/guildhall
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/jackc/pgx/v5 v5.13.0

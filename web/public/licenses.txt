@@ -92,6 +92,38 @@ https://github.com/Neo23x0/auditd at commit 6111069, and changed: cut to what Gu
 web app. They are under the Apache License 2.0, which is at https://www.apache.org/licenses/LICENSE-2.0.
 
 
+IronRDP
+
+@devolutions/iron-remote-desktop 0.12.1 and @devolutions/iron-remote-desktop-rdp 0.9.0 are the remote desktop of the console
+page. Copyright Devolutions Inc. and the IronRDP contributors, https://github.com/Devolutions/IronRDP. They are offered under
+the Apache License 2.0 or the MIT License, and used unchanged under the latter:
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+
 MIT License
 
 These parts are under the MIT License, whose text follows them.
@@ -109,8 +141,9 @@ Copyright (C) 2014-2016 by Vitaly Puzrin
 sysmon-modular, by Olaf Hartong (its license file names no year), https://github.com/olafhartong/sysmon-modular: not of
 the web app, but the Sysmon configuration Guildhall's grader role installs on Windows VMs
 
-@tiptap/core, @tiptap/extension-blockquote, @tiptap/extension-bold, @tiptap/extension-code, @tiptap/extension-code-block,
-@tiptap/extension-document, @tiptap/extension-hard-break, @tiptap/extension-heading, @tiptap/extension-horizontal-rule,
+@tiptap/core, @tiptap/extension-blockquote, @tiptap/extension-bold, @tiptap/extension-bubble-menu,
+@tiptap/extension-code, @tiptap/extension-code-block, @tiptap/extension-document, @tiptap/extension-floating-menu,
+@tiptap/extension-hard-break, @tiptap/extension-heading, @tiptap/extension-horizontal-rule,
 @tiptap/extension-italic, @tiptap/extension-link, @tiptap/extension-list, @tiptap/extension-paragraph,
 @tiptap/extension-strike, @tiptap/extension-table, @tiptap/extension-text, @tiptap/extension-underline,
 @tiptap/extensions, @tiptap/pm, @tiptap/react, @tiptap/starter-kit, @tiptap/suggestion

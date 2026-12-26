@@ -125,7 +125,7 @@ func TestAnInstructorLooksAfterTheRangesOfTheirPeople(t *testing.T) {
 		t.Errorf("the Workstation's login: %v for its owner, %v for an Instructor", mine["login"], theirs["login"])
 	}
 	calls := len(a.ludus.Calls())
-	for _, route := range []string{"GET /topology", "GET /rdp", "GET /wireguard", "GET /console/view", "POST /console", "POST /extend", "POST /reset", "POST /power"} {
+	for _, route := range []string{"GET /topology", "GET /rdp", "GET /wireguard", "GET /console/view", "POST /console", "GET /desktop/view", "POST /desktop", "POST /extend", "POST /reset", "POST /power"} {
 		method, path, _ := strings.Cut(route, " ")
 		if r := a.do(method, at+path, map[string]any{"on": false}, "Cookie", classes); r.status != 404 {
 			t.Errorf("an Instructor and %s: %d %v", route, r.status, r.body)

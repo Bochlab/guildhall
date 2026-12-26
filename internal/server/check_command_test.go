@@ -17,7 +17,7 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
-	a.published(admin, "kali-desktop", "ad-basic")
+	a.published(admin, readyDesigns...)
 	key := a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 1}, "Cookie", a.author("author@example.com")))["key"].(string)
 	files := goodCourse()
 	files["course.yml"] = strings.NewReplacer("answer: abc", "answer: canary-answer", "/root/flag.txt", "/root/canary-path", `command: "true"`, "command: canary-command, output: canary-output").Replace(files["course.yml"])
@@ -47,7 +47,7 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 		t.Fatalf("a missing page: %s", out)
 	}
 	var found []check.Result
-	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 6 {
+	if err := json.Unmarshal([]byte(run(check.ExitProblems, "--json")), &found); err != nil || len(found) != 16 {
 		t.Fatalf("--json: %v %v", found, err)
 	}
 	for _, r := range found {
@@ -60,13 +60,13 @@ func TestTheCheckCommandSavesDraftsAndShowsNoSecret(t *testing.T) {
 	if n := len(a.ranges(admin)); n != 0 {
 		t.Fatalf("a check made %d Ranges", n)
 	}
-	if l := a.auditOf("forge.release"); len(l) != 2 {
+	if l := a.auditOf("forge.release"); len(l) != 7 {
 		t.Fatalf("a check made a release: %v", l)
 	}
 }
 
-// On a fresh install guildhall check on the starter content says which Range design comes first, with an exit code of its
-// own, and is clean once that is published. File permissions can go to review before any Range design is live.
+// On a fresh install guildhall check on the starter content says which Range designs come first, with an exit code of
+// its own, and is clean once those are published. File permissions can go to review before any Range design is live.
 func TestTheStarterContentChecksOnAFreshInstall(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -78,14 +78,14 @@ func TestTheStarterContentChecksOnAFreshInstall(t *testing.T) {
 		env := map[string]string{"GUILDHALL_URL": a.url, "GUILDHALL_API_KEY": key, "HOME": home}
 		return check.Main(t.Context(), []string{a.content}, func(k string) string { return env[k] }, &out, &errs), errs.String()
 	}
-	if code, errs := run(); code != check.ExitFirst || !strings.Contains(errs, "publish kali-desktop first") {
+	if code, errs := run(); code != check.ExitFirst || !strings.Contains(errs, "publish kali-desktop, linux-server, office-domain, small-network, ssh-gateway, windows-server first") {
 		t.Fatalf("on a fresh install: %d %s", code, errs)
 	}
 	if r := a.submitCourse(admin, "file-permissions"); r.status != 200 {
 		t.Fatalf("the standalone Course: %d %v", r.status, r.body)
 	}
-	a.published(admin, "kali-desktop")
+	a.published(admin, "kali-desktop", "linux-server", "office-domain", "small-network", "ssh-gateway", "windows-server") // not ad-basic, which no Course asks for
 	if code, errs := run(); code != check.ExitClean {
-		t.Fatalf("with kali-desktop published: %d %s", code, errs)
+		t.Fatalf("with its Range designs published: %d %s", code, errs)
 	}
 }

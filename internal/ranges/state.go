@@ -55,7 +55,7 @@ const (
 	reasonNotRun   = "Guildhall did not run this Check."
 )
 
-// Tunnel is the grader's way into Ranges (internal/tunnel).
+// Tunnel is Guildhall's way into Ranges, for the grader and the remote desktop (internal/tunnel).
 type Tunnel interface {
 	Dial(ctx context.Context, network, addr string) (net.Conn, error)
 	// Check is nil when the tunnel itself works at this moment, whatever a Range does.
@@ -165,7 +165,7 @@ func (t gradeTarget) connect(ctx context.Context, network, addr string) (net.Con
 	return c, nil
 }
 
-// Tunnel is the grader's way into Ranges.
+// Tunnel is the way into Ranges, for the remote desktop.
 func (r *Ranges) Tunnel() Tunnel { return r.cfg.Tunnel }
 
 // answers reports whether the tunnel works now.
