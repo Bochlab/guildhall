@@ -462,8 +462,29 @@ func (c *Client) CreateRange(ctx context.Context, userID, rangeID, name string, 
 // GetRange returns one Range as userID sees it.
 func (c *Client) GetRange(ctx context.Context, userID, rangeID string) (Range, error) {
 	var out Range
+	defer c.turn(ctx, rangeID)()
 	err := c.get(ctx, "/range"+rangeQuery(userID, rangeID), &out)
 	return out, err
+}
+
+// turnWait is how long a read of a Range waits for the one before it: several usual ones, and no longer, as a Ludus that
+// hangs would make each wait for all before it.
+const turnWait = 5 * time.Second
+
+// turn waits until nobody reads the Range, and returns what lets the next one. Ludus renews its record of the VMs while it
+// answers, and a second read at that moment finds VMs powered off that are on (seen at 2.3.11).
+func (c *Client) turn(ctx context.Context, rangeID string) (done func()) {
+	v, _ := c.reading.LoadOrStore(rangeID, make(chan struct{}, 1))
+	one := v.(chan struct{})
+	wait := time.NewTimer(turnWait)
+	defer wait.Stop()
+	select {
+	case one <- struct{}{}:
+		return func() { <-one }
+	case <-ctx.Done():
+	case <-wait.C:
+	}
+	return func() {}
 }
 
 // PutConfig replaces the Range's range-config.yml.
