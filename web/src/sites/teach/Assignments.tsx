@@ -167,7 +167,7 @@ function Progress({ a, n, of: t }: { a: Assignment; n: number; of: number }) {
 function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignment; locked: boolean; stale: ReactNode; onEdit: () => void; onRemove: () => void }) {
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
   const xp = new Map((people.data ?? []).map((p) => [p.id, p.xp]))
-  const classOf = new Map((people.data ?? []).map((p) => [p.id, a.classes.find((c) => c.id === p.classId)?.name]))
+  const classOf = new Map((people.data ?? []).map((p) => [p.id, a.classes.filter((c) => p.classIds.includes(c.id)).map((c) => c.name).join(", ")]))
   const [search, setSearch] = useState("")
   const status = (p: AssignedPerson) => STATUS[p.status] ?? [p.status, "dim"]
   const shown = a.people.filter((p) => found(search, [p.email, status(p)[0], p.pastDue ? "past due" : ""]))

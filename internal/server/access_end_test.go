@@ -63,8 +63,8 @@ func TestEveryWayToLoseAccessEndsWhatIsOpen(t *testing.T) {
 			_, err := q.DeleteClass(ctx, c)
 			return err
 		}},
-		"Class left": {"class", func(ctx context.Context, q *db.Queries, p, _, _, _, _ int64) error {
-			_, err := q.SetPersonClass(ctx, db.SetPersonClassParams{ID: p})
+		"Class left": {"class", func(ctx context.Context, q *db.Queries, p, _, c, _, _ int64) error {
+			_, err := q.RemoveClassPerson(ctx, db.RemoveClassPersonParams{ClassID: c, PersonID: p})
 			return err
 		}},
 		"Class off the Assignment": {"class", func(ctx context.Context, q *db.Queries, _, a, _, _, _ int64) error {

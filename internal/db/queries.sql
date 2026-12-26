@@ -234,24 +234,34 @@ WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bi
 ORDER BY r.created_at, r.id;
 
 -- name: ReachedRanges :many
--- The Ranges an Instructor looks after though they are another's: of whoever now learns in a Class the Instructor
--- teaches, and those launched for what an Assignment the Instructor made gives its holder. Of a colleague, who is staff,
--- only those launched since for an Assignment that the Instructor made, or that names that Class: whatever else a
--- colleague launches is their own work. Never a test's: that is the Forge's.
-SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id JOIN blueprints b ON b.id = r.blueprint_id
+-- The Ranges an Instructor looks after though they are another's: those launched for what an Assignment gives their holder
+-- that the Instructor made, or that names a Class the Instructor teaches, and, of whoever learns in such a Class, those that
+-- no Assignment asks for. One that only another's Assignment asks for is not theirs: anyone can be put in a Class, so
+-- being in it opens nothing of what others gave the person. Of a colleague, who is staff, only those launched since for
+-- such an Assignment: whatever else a colleague launches is their own work. An Exam's Range is of its own sitting alone.
+-- Never a test's: that is the Forge's.
+WITH reach AS (
+    SELECT ap.person_id, ap.assignment_id, CAST(0 AS bigint) AS class_id FROM assignment_people ap
+    UNION ALL SELECT cp.person_id, ac.assignment_id, ac.class_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id
+), asked AS (
+    -- What asks for each Range: whether the Instructor made the Assignment or teaches the Class through which it reaches the
+    -- person, and whether the Range came after it.
+    SELECT r.id AS range_id, r.created_at >= a.created_at AS since,
+        a.created_by = CAST(@instructor_email AS text)
+            OR EXISTS (SELECT 1 FROM class_instructors ci WHERE ci.class_id = x.class_id AND ci.person_id = CAST(@instructor_id AS bigint)) AS theirs
+    FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN reach x ON x.person_id = r.person_id JOIN assignments a ON a.id = x.assignment_id
+    WHERE (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
+        AND (a.kind = 'course' AND a.slug = r.course AND (NOT r.exam OR r.sitting = a.id)
+            OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
+            OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
+)
+SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
-    AND (NOT (p.is_admin OR p.is_instructor OR p.is_author)
-            AND EXISTS (SELECT 1 FROM class_instructors ci WHERE ci.class_id = p.class_id AND ci.person_id = CAST(@instructor_id AS bigint))
-        OR EXISTS (SELECT 1 FROM assignments a WHERE (a.created_by = CAST(@instructor_email AS text)
-                OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_instructors ci ON ci.class_id = ac.class_id
-                    WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id AND ci.person_id = @instructor_id))
-            AND (r.created_at >= a.created_at OR NOT (p.is_admin OR p.is_instructor OR p.is_author))
-            AND (a.kind = 'course' AND a.slug = r.course
-                OR a.kind = 'blueprint' AND r.course = '' AND a.slug = b.slug AND r.created_at >= a.created_at
-                OR a.kind = 'campaign' AND EXISTS (SELECT 1 FROM campaign_courses s WHERE s.assignment_id = a.id AND s.slug = r.course))
-            AND (EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = a.id AND ap.person_id = p.id)
-                OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = a.id AND ac.class_id = p.class_id))))
+    AND (EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
+        OR NOT (p.is_admin OR p.is_instructor OR p.is_author) AND NOT r.exam
+            AND EXISTS (SELECT 1 FROM class_people cp JOIN class_instructors ci ON ci.class_id = cp.class_id WHERE cp.person_id = p.id AND ci.person_id = @instructor_id)
+            AND NOT EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id))
 ORDER BY r.id;
 
 -- name: UsedRangeNumbers :many
@@ -844,7 +854,7 @@ INSERT INTO board_archives (course_id, assignment_id, created_at, opens_on, clos
 INSERT INTO board_archive_members (course_id, assignment_id, person_id)
 SELECT CAST(@course_id AS bigint), CAST(@assignment_id AS bigint), x.person_id FROM (
     SELECT ap.person_id FROM assignment_people ap WHERE ap.assignment_id = @assignment_id
-    UNION SELECT p.id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE ac.assignment_id = @assignment_id
+    UNION SELECT cp.person_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE ac.assignment_id = @assignment_id
 ) x;
 
 -- name: ListBoardArchives :many
@@ -885,13 +895,13 @@ SELECT * FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3;
 -- The release of each Course that each of some people (db.Who) is on, the one that decides last: of those an Assignment or
 -- Campaign that has not closed gives them the newest, then the one they started.
 SELECT CAST(x.person_id AS bigint) AS person_id, x.slug, CAST(x.course_id AS bigint) AS course_id, CAST(x.rule AS bigint) AS rule FROM (
-    SELECT p.id AS person_id, cc.slug, cc.course_id, 1 AS rule FROM campaign_courses cc JOIN assignments a ON a.id = cc.assignment_id
-    JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id WHERE a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text)
+    SELECT cp.person_id, cc.slug, cc.course_id, 1 AS rule FROM campaign_courses cc JOIN assignments a ON a.id = cc.assignment_id
+    JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN class_people cp ON cp.class_id = ac.class_id WHERE a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text)
     UNION ALL
     SELECT ap.person_id, a.slug, a.course_id, 1 FROM assignments a JOIN assignment_people ap ON ap.assignment_id = a.id
     WHERE a.kind = 'course' AND (a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text))
     UNION ALL
-    SELECT p.id, a.slug, a.course_id, 1 FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id
+    SELECT cp.person_id, a.slug, a.course_id, 1 FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN class_people cp ON cp.class_id = ac.class_id
     WHERE a.kind = 'course' AND (a.closes_on IS NULL OR a.closes_on >= CAST(@today AS text))
     UNION ALL
     SELECT person_id, slug, course_id, 2 FROM course_people
@@ -1085,7 +1095,7 @@ SELECT CAST(x.assignment_id AS bigint) AS assignment_id, p.id, p.email, p.avatar
 FROM (
     SELECT assignment_id, person_id, true AS direct FROM assignment_people
     UNION ALL
-    SELECT ac.assignment_id, m.id, false FROM assignment_classes ac JOIN people m ON m.class_id = ac.class_id
+    SELECT ac.assignment_id, cp.person_id, false FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id
 ) x JOIN people p ON p.id = x.person_id
 GROUP BY x.assignment_id, p.id, p.email, p.avatar ORDER BY p.email;
 
@@ -1103,7 +1113,7 @@ SELECT ac.assignment_id, c.id, c.name FROM assignment_classes ac JOIN classes c 
 -- The person, when the Assignment reaches them now or they started a sitting of an Exam through it.
 SELECT p.id, p.email, p.avatar FROM people p WHERE p.id = @person_id AND (
     EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = @assignment_id AND ap.person_id = p.id)
-    OR EXISTS (SELECT 1 FROM assignment_classes ac WHERE ac.assignment_id = @assignment_id AND ac.class_id = p.class_id)
+    OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE ac.assignment_id = @assignment_id AND cp.person_id = p.id)
     OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = @assignment_id AND t.person_id = p.id));
 
 -- name: PersonAssignments :many
@@ -1112,14 +1122,14 @@ SELECT p.id, p.email, p.avatar FROM people p WHERE p.id = @person_id AND (
 SELECT a.* FROM assignments a WHERE a.id IN (
     SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
     UNION
-    SELECT ac.assignment_id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE p.id = $1
+    SELECT ac.assignment_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE cp.person_id = $1
 );
 
 -- name: PersonEveryAssignment :many
 -- The Assignments that reach one person, and those they sat an Exam through that no longer do.
 SELECT a.* FROM assignments a WHERE a.id IN (
     SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
-    UNION SELECT ac.assignment_id FROM assignment_classes ac JOIN people p ON p.class_id = ac.class_id WHERE p.id = $1
+    UNION SELECT ac.assignment_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE cp.person_id = $1
     UNION SELECT assignment_id FROM exam_takes WHERE exam_takes.person_id = $1
     UNION SELECT assignment_id FROM attempts WHERE attempts.person_id = $1 AND assignment_id IS NOT NULL
 );
@@ -1148,7 +1158,7 @@ SELECT person_id, course, unit, passed_at FROM unit_passes WHERE person_id BETWE
 
 -- name: ListHeldRanges :many
 -- Every Range held now, with the Blueprint it was launched from, for the Assignments page.
-SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at
+SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at, r.exam, r.sitting
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id;
 
 -- name: CourseVersionWorkers :one
@@ -1165,7 +1175,11 @@ SELECT CAST(count(DISTINCT x.person_id) AS integer) FROM (
 SELECT * FROM classes ORDER BY key;
 
 -- name: ListClassMembers :many
-SELECT CAST(p.class_id AS bigint) AS class_id, p.id, p.email, p.avatar, p.deleting FROM people p WHERE p.class_id IS NOT NULL ORDER BY p.email;
+SELECT cp.class_id, p.id, p.email, p.avatar, p.deleting FROM class_people cp JOIN people p ON p.id = cp.person_id ORDER BY p.email, cp.class_id;
+
+-- name: ClassesOf :many
+-- The Classes one person learns in.
+SELECT class_id FROM class_people WHERE person_id = $1 ORDER BY class_id;
 
 -- name: GetClass :one
 SELECT * FROM classes WHERE id = $1;
@@ -1190,9 +1204,14 @@ UPDATE classes SET name = $2, key = $3 WHERE id = $1;
 -- name: DeleteClass :one
 DELETE FROM classes WHERE id = $1 RETURNING name;
 
--- name: SetPersonClass :execrows
-UPDATE people SET class_id = $2, class_revision = class_revision + CASE WHEN class_id IS DISTINCT FROM $2 THEN 1 ELSE 0 END
-WHERE id = $1 AND NOT deleting AND lms_id IS NULL;
+-- name: AddClassPerson :execrows
+-- Nobody being deleted joins a Class, nor an account of another LMS. Whoever is in it already stays as they are.
+INSERT INTO class_people (class_id, person_id) SELECT CAST(@class_id AS bigint), p.id FROM people p
+WHERE p.id = @person_id AND NOT p.deleting AND p.lms_id IS NULL
+ON CONFLICT (class_id, person_id) DO NOTHING;
+
+-- name: RemoveClassPerson :execrows
+DELETE FROM class_people WHERE class_id = $1 AND person_id = $2;
 
 -- name: ListWorkedOn :many
 -- What one person worked on in each Course version and sitting (0 outside an Exam), the last first: a Range
@@ -1256,7 +1275,7 @@ FROM (
         (SELECT count(*) FROM attempts n WHERE n.assignment_id = a.id AND n.person_id = p.person_id AND NOT n.given_back) AS submits
     FROM (
         SELECT assignment_id, person_id FROM assignment_people
-        UNION SELECT ac.assignment_id, m.id FROM assignment_classes ac JOIN people m ON m.class_id = ac.class_id
+        UNION SELECT ac.assignment_id, cp.person_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id
         UNION SELECT assignment_id, person_id FROM exam_takes
     ) p JOIN assignments a ON a.id = p.assignment_id LEFT JOIN exam_takes t ON t.assignment_id = p.assignment_id AND t.person_id = p.person_id
     WHERE a.kind = 'course' AND a.opens_on <= CAST(@today AS text) AND a.closes_on IS NOT NULL AND coalesce(t.result, '') = ''
@@ -1774,10 +1793,10 @@ INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES (
 SELECT * FROM campaign_courses ORDER BY assignment_id, position;
 
 -- name: CampaignCoursesOf :many
--- Recheck membership with its revision so the launch grant names this stay in the Class.
-SELECT cc.assignment_id, cc.position, cc.slug, p.class_revision
+-- Recheck membership with its stay in the Class, which the launch grant names. A Campaign has one Class.
+SELECT cc.assignment_id, cc.position, cc.slug, cp.id AS stay
 FROM campaign_courses cc JOIN assignment_classes ac ON ac.assignment_id = cc.assignment_id
-JOIN people p ON p.class_id = ac.class_id AND p.id = @person_id
+JOIN class_people cp ON cp.class_id = ac.class_id AND cp.person_id = @person_id
 WHERE strpos(@ids, '//' || CAST(cc.assignment_id AS text) || '//') > 0 ORDER BY cc.assignment_id, cc.position;
 
 -- name: MarkDestroyAttempt :execrows
@@ -1803,11 +1822,11 @@ ON CONFLICT DO NOTHING;
 SELECT person_id, assignment_id, position, prereqs FROM campaign_opens;
 
 -- name: AddCampaignReceipt :one
--- Person person_id completed Campaign assignment_id, while it reaches them through their Class. No row when it does not,
+-- Person person_id completed Campaign assignment_id, while it reaches them through its Class. No row when it does not,
 -- or the receipt is kept already. The Course versions go to AddCampaignReceiptCourse.
 INSERT INTO campaign_receipts (person_id, assignment_id, title)
-SELECT p.id, a.id, a.title FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN people p ON p.class_id = ac.class_id
-WHERE a.id = @assignment_id AND a.kind = 'campaign' AND p.id = @person_id
+SELECT cp.person_id, a.id, a.title FROM assignments a JOIN assignment_classes ac ON ac.assignment_id = a.id JOIN class_people cp ON cp.class_id = ac.class_id
+WHERE a.id = @assignment_id AND a.kind = 'campaign' AND cp.person_id = @person_id
 ON CONFLICT (person_id, assignment_id) DO NOTHING RETURNING id;
 
 -- name: AddCampaignReceiptCourse :exec
@@ -1834,28 +1853,29 @@ WHERE (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR r.person_id = sqlc.narg(p
 ORDER BY r.id, rc.position;
 
 -- name: ClassMemberIDs :many
-SELECT id FROM people WHERE class_id = $1 AND NOT deleting ORDER BY id;
+SELECT p.id FROM class_people cp JOIN people p ON p.id = cp.person_id WHERE cp.class_id = $1 AND NOT p.deleting ORDER BY p.id;
 
 
 -- Deliveries and generated AUs in progress with the grants their person had, for endLostDeliveries in grants.go.
 -- name: LiveGrants :many
-SELECT l.id, r.person_id, p.is_admin, p.is_instructor, p.disabled, p.class_revision, CAST(EXISTS (SELECT 1 FROM lms WHERE lms.id = p.lms_id AND lms.enabled) AS boolean) AS lms_on, c.slug, c.style, c.status, d.grants AS delivery_grants, CAST(d.launch_id IS NOT NULL AND d.ended_at IS NULL AS boolean) AS delivered, s.grants
+SELECT l.id, r.person_id, p.is_admin, p.is_instructor, p.disabled, CAST(EXISTS (SELECT 1 FROM lms WHERE lms.id = p.lms_id AND lms.enabled) AS boolean) AS lms_on, c.slug, c.style, c.status, d.grants AS delivery_grants, CAST(d.launch_id IS NOT NULL AND d.ended_at IS NULL AS boolean) AS delivered, s.grants
 FROM launches l JOIN registrations r ON r.id = l.registration_id JOIN courses c ON c.id = r.course_id JOIN people p ON p.id = r.person_id
 LEFT JOIN deliveries d ON d.launch_id = l.id LEFT JOIN au_sessions s ON s.launch_id = l.id
 WHERE l.state = 'active' AND (d.launch_id IS NOT NULL AND d.ended_at IS NULL OR s.grants <> '[]');
 
 -- name: LiveReach :many
--- The Assignments that reach the people of LiveGrants, and whether an Instructor ended their Exam through each.
+-- The Assignments that reach the people of LiveGrants, with the stay in a Class through which each does (0 by name), and
+-- whether an Instructor ended their Exam through it. One that reaches a person through two Classes is there twice.
 WITH live AS (
     SELECT r.person_id FROM launches l JOIN registrations r ON r.id = l.registration_id
     LEFT JOIN deliveries d ON d.launch_id = l.id LEFT JOIN au_sessions s ON s.launch_id = l.id
     WHERE l.state = 'active' AND (d.launch_id IS NOT NULL AND d.ended_at IS NULL OR s.grants <> '[]')
 ), reach AS (
-    SELECT ap.person_id, ap.assignment_id FROM assignment_people ap WHERE ap.person_id IN (SELECT person_id FROM live)
+    SELECT ap.person_id, ap.assignment_id, CAST(0 AS bigint) AS stay FROM assignment_people ap WHERE ap.person_id IN (SELECT person_id FROM live)
     UNION
-    SELECT p.id, ac.assignment_id FROM people p JOIN assignment_classes ac ON ac.class_id = p.class_id WHERE p.id IN (SELECT person_id FROM live)
+    SELECT cp.person_id, ac.assignment_id, cp.id FROM class_people cp JOIN assignment_classes ac ON ac.class_id = cp.class_id WHERE cp.person_id IN (SELECT person_id FROM live)
 )
-SELECT x.person_id, a.id, a.kind, a.slug, a.opens_on, a.closes_on, CAST(e.ended_at IS NOT NULL AS boolean) AS ended
+SELECT x.person_id, CAST(x.stay AS bigint) AS stay, a.id, a.kind, a.slug, a.opens_on, a.closes_on, CAST(e.ended_at IS NOT NULL AS boolean) AS ended
 FROM reach x JOIN assignments a ON a.id = x.assignment_id LEFT JOIN exam_takes e ON e.assignment_id = a.id AND e.person_id = x.person_id;
 
 -- name: DropGrants :exec

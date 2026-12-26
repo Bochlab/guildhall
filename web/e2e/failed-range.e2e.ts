@@ -20,7 +20,7 @@ onAdminPage(async () => {
     return r
   }
   const classId = ((await (await made("/api/classes", { name: "Night shift" })).json()) as { id: number }).id
-  await made(`/api/people/${people.find((p) => p.email === "ana@example.com")!.id}/class`, { classId })
+  await made(`/api/classes/${classId}/learners`, { personId: people.find((p) => p.email === "ana@example.com")!.id, learns: true })
   await post("/api/invites", { list: "ben@example.com, cy@example.com", classId })
   await made("/api/assignments", { kind: "course", slug: "linux-first-steps", classIds: [classId] })
   const course = (await (await ana.request.get("/api/learn/courses/linux-first-steps")).json()) as { id: number; units: { key: string; kind: string; blueprint?: { id: number } }[] }

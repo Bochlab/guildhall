@@ -8,7 +8,7 @@ import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, R
 import { timeLeft } from "@/lib/countdown"
 import { examState, KIND_WORD, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
-import { byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
+import { asOne, byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
@@ -242,7 +242,7 @@ function AssignedRow({ grants, today }: { grants: MyAssignment[]; today: string 
   const done = a.status === "passed" ? { tone: "ok" as const, text: `Passed${a.passedAt ? ` ${day(a.passedAt)}` : ""}` }
     : sitting && sitting !== "open" && sitting !== "scheduled" ? { tone: examState(sitting)[1], text: examState(sitting)[0] } : null
   const stateOf = (g: MyAssignment) => windowState(g, today)
-  const states = done ? [done] : grants.map(stateOf).filter((s, i, all) => s && all.findIndex((x) => x?.text === s.text) === i)
+  const states = done ? [done] : asOne(grants, today).map(stateOf).filter((s, i, all) => s && all.findIndex((x) => x?.text === s.text) === i)
   const from = [...new Set(grants.map((g) => nameOf(g.createdBy)))].join(", ")
   return (
     <li className="way">

@@ -29,7 +29,7 @@ func TestARetakeReadsFreshAndTheEarlierReviewStaysApart(t *testing.T) {
 		return atless(a.everywhere(admin, trainee, tid, courseID, red, "exam"))["learn"] == "passed 2/2 +at"
 	})
 	a.advance(24 * time.Hour)
-	second := a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "personIds": []any{tid}, "opensOn": dayFrom(1), "closesOn": dayFrom(2)}).body["id"]
+	second := a.assign(admin, map[string]any{"kind": "course", "slug": "exam", "classIds": []any{red}, "opensOn": dayFrom(1), "closesOn": dayFrom(2)}).body["id"]
 	got := atless(a.everywhere(admin, trainee, tid, courseID, red, "exam"))
 	want := map[string]string{"trainees": "not_started 0/2", "person": "not_started 0/2", "class": "not_started 0/2",
 		fmt.Sprintf("assignment %v", first): "passed 2/2 +at", fmt.Sprintf("assignment %v", second): "not_started 0/2",

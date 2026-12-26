@@ -210,8 +210,9 @@ func TestTheRosterAndClassGridShowEachMembersCampaignAsHomeShowsIt(t *testing.T)
 		t.Fatalf("per-person Campaign queries in staff reads: %v", after)
 	}
 
-	// A move to another Class leaves the roster and the grid; the work stays with the person.
+	// Leaving the Class leaves the roster and the grid; the work stays with the person, and the Campaign is not the other Class's.
 	a.joinClass(admin, a.personID(admin, "sam@other.example"), blue)
+	a.leaveClass(admin, a.personID(admin, "sam@other.example"), soc)
 	delete(cookies, "sam@other.example")
 	same("after a move", map[string]string{"sam@example.com": "1:", "alex@example.com": "1:", long: "0:", "jo@example.com": "0:", "kim@example.com": "0:"})
 	if g := a.gridOf(admin, blue, id); len(g) != 0 {

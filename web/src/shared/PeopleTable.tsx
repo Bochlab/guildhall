@@ -26,14 +26,14 @@ export function PeopleTable({ people, me, className, role, status, to }: {
   people: Person[]; me?: string; className: (p: Person) => string | undefined; role?: (p: Person) => ReactNode; status?: (p: Person) => ReactNode; to?: (p: Person) => string
 }) {
   return (
-    <Table label="People" head={["Person", "Role", "Class", "Level", "Status"]}>
+    <Table label="People" head={["Person", "Role", "Classes", "Level", "Status"]}>
       {people.map((p) => {
         const state = status ? status(p) : stateOf(p)
         return (
         <tr key={p.id}>
           <td><Who email={p.email} avatar={p.avatar} name={p.actor} to={to?.(p)}>{p.email === me && <span className="ml-1.5 font-normal text-muted">(you)</span>}</Who></td>
           <Cell label="Role">{role?.(p) ?? (p.lms ? "From another LMS" : roleOf(p))}</Cell>
-          {className(p) ? <Cell label="Class">{className(p)}</Cell> : <NoCell />}
+          {className(p) ? <Cell label="Classes">{className(p)}</Cell> : <NoCell />}
           <Cell label="Level" className="whitespace-nowrap">{levelOf(p.xp)} <span className="text-muted">· {p.xp} XP</span></Cell>
           {state ? <Cell label="Status">{state}</Cell> : <NoCell />}
         </tr>

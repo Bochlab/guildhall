@@ -52,7 +52,7 @@ func TestLoad(t *testing.T) {
 		a.sql("INSERT INTO people (email, password_hash) VALUES ($1, '')", fmt.Sprintf("p%03d@example.com", i))
 	}
 	for i, class := range in {
-		a.sql("UPDATE people SET class_id = $1 WHERE email LIKE 'p%' AND id % $2 = $3", class, classes, i)
+		a.sql("INSERT INTO class_people (class_id, person_id) SELECT CAST($1 AS bigint), id FROM people WHERE email LIKE 'p%' AND id % $2 = $3", class, classes, i)
 	}
 	for i := range courses { // to a Class each, and by name to ten people
 		a.assign(admin, map[string]any{"kind": "course", "slug": fmt.Sprintf("course-%d", i), "classIds": []any{in[i%classes]}})

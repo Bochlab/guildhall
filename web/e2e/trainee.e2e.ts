@@ -209,7 +209,9 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
   const learnerID = people.find((p) => p.email === "learner@example.com")!.id
   const today = new Date().toLocaleDateString("sv-SE")
-  const asg = await page.request.post("/api/assignments", { data: { kind: "course", slug: "final-exam", personIds: [learnerID], opensOn: today, closesOn: today } })
+  const { id: classID } = (await (await post("/api/classes", { name: "Night shift" })).json()) as { id: number }
+  await post(`/api/classes/${classID}/learners`, { personId: learnerID, learns: true })
+  const asg = await page.request.post("/api/assignments", { data: { kind: "course", slug: "final-exam", personIds: [learnerID], classIds: [classID], opensOn: today, closesOn: today } })
   expect(asg.status()).toBe(201)
 
   const learner = await (await page.context().browser()!.newContext()).newPage()
@@ -219,8 +221,6 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await learner.getByRole("button", { name: "Sign in" }).click()
   await expect(learner).toHaveURL(/:\d+\/$/)
   // An Instructor has the Class open all the while: it shows what happens without being read again.
-  const { id: classID } = (await (await post("/api/classes", { name: "Night shift" })).json()) as { id: number }
-  await post(`/api/people/${learnerID}/class`, { classId: classID })
   const grid = await page.context().newPage()
   await grid.goto(`/teach/classes/${classID}`)
   const standing = grid.getByRole("row").filter({ hasText: "learner" }).getByRole("link", { name: /evidence in Final exam/ })

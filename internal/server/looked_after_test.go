@@ -174,7 +174,7 @@ func TestAnInstructorLooksAfterTheRangesOfTheirPeople(t *testing.T) {
 		t.Errorf("the next launch: %d %v", r.status, r.body)
 	}
 
-	a.joinClass(classes, tid, 0)
+	a.leaveClass(classes, tid, class)
 	if got := a.do("GET", at, nil, "Cookie", classes).status; got != 404 {
 		t.Errorf("once the person left the Class: %d", got)
 	}
@@ -294,6 +294,9 @@ func TestADestroyByAnInstructorCostsNobodyASubmit(t *testing.T) {
 	instructor := w.addPerson("instructor@example.com", false, true)
 	class := w.must(201, w.newClass(instructor, "Night shift"))["id"]
 	w.joinClass(instructor, w.tid, class)
+	// The Class is on the Assignment too: one of an Exam that only names the person opens nothing to who teaches their Class.
+	w.must(204, w.do("POST", fmt.Sprintf("/api/assignments/%v", w.assignment), map[string]any{"kind": "course", "slug": "exam", "personIds": []any{w.tid},
+		"classIds": []any{class}, "opensOn": dayFrom(0), "closesOn": dayFrom(9)}, "Cookie", w.admin))
 	reached, goOn := w.holdQuery("GetAttempt") // between two gradings, or one could still read its VMs
 	<-reached
 	w.must(202, w.destroyRange(instructor, w.id))

@@ -367,10 +367,11 @@ func TestTheStandingFollowsClassMovesNewVersionsAndRetirement(t *testing.T) {
 	tid, fid := a.personID(admin, "trainee@example.com"), a.personID(admin, "fresh@example.com")
 	red, blue := a.newClass(admin, "Red").body["id"], a.newClass(admin, "Blue").body["id"]
 	a.joinClass(admin, tid, red)
-	a.assign(admin, map[string]any{"kind": "course", "slug": "one-flag", "personIds": []any{tid, fid}})
+	a.assign(admin, map[string]any{"kind": "course", "slug": "one-flag", "personIds": []any{tid, fid}, "classIds": []any{red, blue}})
 	a.passOne(trainee, "guildhallp2", "one-flag")
 	same(t, "passed", a.everywhere(admin, trainee, tid, v1, red, "one-flag"), "passed 1/1 +at", "1/1 passed")
 
+	a.leaveClass(admin, tid, red)
 	a.joinClass(admin, tid, blue)
 	got := a.everywhere(admin, trainee, tid, v1, blue, "one-flag")
 	same(t, "moved", got, "passed 1/1 +at", "1/1 passed")

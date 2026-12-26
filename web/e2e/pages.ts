@@ -23,7 +23,7 @@ const CAME = {
     const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
     id.person = people.find((x) => x.email === "learner@example.com")!.id
     id.class = ((await (await post("/api/classes", { name: "Night shift" })).json()) as { id: number }).id
-    await post(`/api/people/${id.person}/class`, { classId: id.class })
+    await post(`/api/classes/${id.class}/learners`, { personId: id.person, learns: true })
     const today = new Date().toLocaleDateString("sv-SE")
     const assign = async (slug: string, days = {}) => ((await (await post("/api/assignments", { kind: "course", slug, personIds: [id.person], ...days })).json()) as { id: number }).id
     id.assignment = await assign("linux-first-steps")

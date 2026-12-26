@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// accessEnds matches the statements that can take a person's access away: a role, a disable, a Class, an Assignment, a
+// accessEnds matches the statements that can take a person's access away: a role, a disable, a Class left, an Assignment, a
 // Course made Private, an Exam ended, an LMS turned off. A Course retired is none: who started it goes on.
-var accessEnds = regexp.MustCompile(`(?s)^(UPDATE people SET .*\b(is_admin|is_instructor|disabled|class_id) =|` +
-	`DELETE FROM (classes|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
+var accessEnds = regexp.MustCompile(`(?s)^(UPDATE people SET .*\b(is_admin|is_instructor|disabled) =|` +
+	`DELETE FROM (classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
 	`UPDATE (assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
 	`UPDATE lms SET name\b|INSERT INTO course_settings .*\bpublic\b|INSERT INTO exam_takes .*\bended_at =)`)
 
@@ -20,7 +20,7 @@ var accessEnds = regexp.MustCompile(`(?s)^(UPDATE people SET .*\b(is_admin|is_in
 // grants it was opened with. DB.Tx calls it before it commits any statement accessEnds matches. It reads the same few
 // times however many are open.
 //
-// A grant is "staff", "public", "assignment:ID", "lms", or "campaign:ID:N:..." with N the person's class revision.
+// A grant is "staff", "public", "assignment:ID", "lms", or "campaign:ID:N:..." with N the person's stay in the Campaign's Class.
 func (q *Queries) endLostDeliveries(ctx context.Context) error {
 	live, err := q.LiveGrants(ctx)
 	if err != nil || len(live) == 0 {
@@ -52,7 +52,7 @@ func (q *Queries) endLostDeliveries(ctx context.Context) error {
 		holds := func(grant string) bool {
 			kind, rest, _ := strings.Cut(grant, ":")
 			id, rest, _ := strings.Cut(rest, ":")
-			revision, _, _ := strings.Cut(rest, ":")
+			stay, _, _ := strings.Cut(rest, ":")
 			switch kind {
 			case "staff":
 				return l.IsAdmin || l.IsInstructor
@@ -69,7 +69,7 @@ func (q *Queries) endLostDeliveries(ctx context.Context) error {
 			case kind == "assignment" && a.Kind == "course":
 				return a.Slug == l.Slug
 			case kind == "campaign" && a.Kind == "campaign":
-				return revision == strconv.FormatInt(l.ClassRevision, 10) && l.Style == "course" &&
+				return stay == strconv.FormatInt(a.Stay, 10) && l.Style == "course" &&
 					slices.ContainsFunc(steps, func(s CampaignCourse) bool { return s.AssignmentID == a.ID && s.Slug == l.Slug })
 			}
 			return false

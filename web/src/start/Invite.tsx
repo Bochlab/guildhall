@@ -21,7 +21,7 @@ export function Reset() {
   return (
     <FormPage
       title="Set a new password"
-      intro="This signs you out everywhere else. Your roles, your Class and your results stay."
+      intro="This signs you out everywhere else. Your roles, your Classes and your results stay."
       submit="Set password"
       fields={PASSWORD}
       onSubmit={async (v) => {

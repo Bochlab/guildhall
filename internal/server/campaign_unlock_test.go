@@ -132,7 +132,7 @@ func TestACampaignOpensTheNextCourseOnceTheOneBeforeCounts(t *testing.T) {
 
 	// Leaving ends the grant and keeps the Range and the pass; rejoining gives them back.
 	beforeLeaving := a.rangeLaunch(alex, "shared-folders", "one", "")
-	a.joinClass(admin, alexID, 0)
+	a.leaveClass(admin, alexID, soc)
 	if r := a.learn(alex, "shared-folders"); r.status != 404 {
 		t.Fatalf("Alex opens the second Course after leaving: %d", r.status)
 	}
@@ -192,7 +192,7 @@ func TestACampaignLeaseOnALaterCourseFollowsMembership(t *testing.T) {
 	if r := a.deliver("GET", entry, lease); r.status != 200 {
 		t.Fatalf("Sam's lease after Alex joined: %d", r.status)
 	}
-	a.joinClass(admin, samID, 0)
+	a.leaveClass(admin, samID, soc)
 	if r := a.deliver("GET", entry, lease); r.status != 403 {
 		t.Fatalf("Sam's lease after leaving: %d", r.status)
 	}
@@ -276,7 +276,7 @@ func TestCampaignRejoinNeedsAFreshActivityLaunch(t *testing.T) {
 	if r := a.auDo(sam, old, "state", answer); r.status != 200 {
 		t.Fatalf("save: %d %v", r.status, r.body)
 	}
-	a.joinClass(admin, person, 0)
+	a.leaveClass(admin, person, class)
 	a.joinClass(admin, person, class)
 	if r := a.auDo(sam, old, "state", answer); r.status != 409 || r.body["code"] != "au_closed" {
 		t.Fatalf("old launch after rejoining: %d %v", r.status, r.body)
@@ -292,13 +292,13 @@ func TestCampaignRejoinNeedsAFreshActivityLaunch(t *testing.T) {
 	if r := a.assign(admin, map[string]any{"kind": "course", "slug": "last", "personIds": []any{person}}); r.status != 201 {
 		t.Fatalf("direct assignment: %d %v", r.status, r.body)
 	}
-	a.joinClass(admin, person, 0)
+	a.leaveClass(admin, person, class)
 	if r := a.auDo(sam, fresh, "state", answer); r.status != 409 {
 		t.Fatalf("substituted a later grant: %d %v", r.status, r.body)
 	}
 	a.joinClass(admin, person, class)
 	both, _ := a.playAU(sam, "last", index, "")
-	a.joinClass(admin, person, 0)
+	a.leaveClass(admin, person, class)
 	if r := a.auDo(sam, both, "state", answer); r.status != 200 {
 		t.Fatalf("lost original direct grant: %d %v", r.status, r.body)
 	}
@@ -325,7 +325,7 @@ func TestCampaignRangeLaunchRechecksMembershipAfterWaiting(t *testing.T) {
 	answer := make(chan resp, 1)
 	go func() { answer <- a.launchUnit(sam, "first", "one") }()
 	a.awaitHold(held, answer)
-	if r := a.joinClass(admin, person, 0); r.status != 204 {
+	if r := a.leaveClass(admin, person, soc); r.status != 204 {
 		t.Fatal(r.status, r.body)
 	}
 	release()

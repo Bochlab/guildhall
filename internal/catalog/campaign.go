@@ -181,7 +181,7 @@ func changeCampaign(ctx context.Context, q *db.Queries, cur db.Assignment, req a
 // Campaign is made without the receipts its members earned. One projection serves every member, so the reads do not
 // grow with the Class; a new Campaign has no openings yet.
 func receiptsAtCreation(ctx context.Context, q *db.Queries, id, class int64, slugs []string) error {
-	members, err := q.ClassMemberIDs(ctx, sql.NullInt64{Int64: class, Valid: true})
+	members, err := q.ClassMemberIDs(ctx, class)
 	if err != nil || len(members) == 0 {
 		return err
 	}
@@ -200,7 +200,7 @@ func receiptsAtCreation(ctx context.Context, q *db.Queries, id, class int64, slu
 // localDay is Guildhall's local day, as YYYY-MM-DD.
 func localDay() string { return time.Now().Local().Format(time.DateOnly) }
 
-// recordReceipts keeps a completion receipt for each Campaign reaching person through their Class that they
+// recordReceipts keeps a completion receipt for each Campaign reaching person through a Class of theirs that they
 // have completed and hold none of yet: every Course passed on the release they are on.
 // It runs as a Course is satisfied and at joins, so completion never waits for the person to read Home.
 func recordReceipts(ctx context.Context, q *db.Queries, person int64, today string) error {
@@ -317,7 +317,6 @@ func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	a.classRevision = rows[0].ClassRevision
 	if a.proj, err = project(ctx, q, a.v.ID, a.v.Today); err != nil {
 		return err
 	}
@@ -331,6 +330,7 @@ func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
 	}
 	slugs := map[int64][]string{}
 	for _, s := range rows {
+		a.stays[s.AssignmentID] = s.Stay
 		a.steps[s.AssignmentID] = append(a.steps[s.AssignmentID], campaignStep{position: int(s.Position), slug: s.Slug})
 		slugs[s.AssignmentID] = append(slugs[s.AssignmentID], s.Slug)
 	}

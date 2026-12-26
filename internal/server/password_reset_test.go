@@ -43,7 +43,7 @@ func TestAResetLinkSetsANewPasswordOnce(t *testing.T) {
 	key := a.key(lost)
 	id := a.personID(admin, "ann@example.com")
 	class := a.must(201, a.do("POST", "/api/classes", map[string]any{"name": "SOC"}, "Cookie", admin))["id"]
-	if r := a.do("POST", fmt.Sprintf("/api/people/%v/class", id), map[string]any{"classId": class}, "Cookie", admin); r.status >= 300 {
+	if r := a.joinClass(admin, id, class); r.status >= 300 {
 		t.Fatalf("join the Class: %d %v", r.status, r.body)
 	}
 	other := a.mustLogin("ann@example.com", adminPass)
@@ -79,7 +79,7 @@ func TestAResetLinkSetsANewPasswordOnce(t *testing.T) {
 		t.Fatalf("the old password: %d", r.status)
 	}
 	a.mustLogin("ann@example.com", newPass)
-	if after := a.person(admin, id); fmt.Sprint(after) != fmt.Sprint(before) || after["classId"] != class || after["isAuthor"] != true {
+	if after := a.person(admin, id); fmt.Sprint(after) != fmt.Sprint(before) || fmt.Sprint(after["classIds"]) != fmt.Sprintf("[%v]", class) || after["isAuthor"] != true {
 		t.Fatalf("the person was %v and is %v", before, after)
 	}
 	if r := a.do("GET", "/api/forge", nil, "Authorization", "Bearer "+key); r.status != 200 {

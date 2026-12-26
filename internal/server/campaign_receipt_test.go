@@ -144,7 +144,7 @@ func TestACompletedCampaignKeepsOneDatedReceiptAcrossCourseUpdates(t *testing.T)
 	}
 
 	// Leaving and rejoining keeps the one receipt, with its date.
-	a.joinClass(admin, samID, 0)
+	a.leaveClass(admin, samID, soc)
 	a.joinClass(admin, samID, soc)
 	a.home(sam)
 	if got := a.receiptsOf(samID); len(got) != 1 || got[id] != kept {

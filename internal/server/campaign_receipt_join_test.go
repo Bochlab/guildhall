@@ -36,7 +36,7 @@ func (a *app) count(query string, args ...any) int {
 }
 
 // The receipts that prior work earns commit with the Campaign or the join that earns them, or nothing does: a receipt
-// refused partway through a Class fails the whole creation, and a refused join leaves the person where they were.
+// refused partway through a Class fails the whole creation, and a refused join leaves the person in the Classes they were in.
 func TestPriorWorkReceiptsCommitWithTheCampaignOrTheJoin(t *testing.T) {
 	t.Parallel()
 	a := noSweepApp(t)
@@ -78,7 +78,7 @@ func TestPriorWorkReceiptsCommitWithTheCampaignOrTheJoin(t *testing.T) {
 		t.Fatalf("receipts at creation: Alex %v, Sam %v", a.receiptsOf(alexID), a.receiptsOf(samID))
 	}
 
-	// A join whose receipt is refused fails and leaves Sam in SOC; once it can be written, the join keeps it.
+	// A join whose receipt is refused fails and leaves Sam in SOC alone; once it can be written, the join keeps it.
 	blue := a.newClass(admin, "Blue").body["id"]
 	r = a.campaignFor(admin, blue, "Blue checks")
 	if r.status != 201 {
@@ -89,8 +89,8 @@ func TestPriorWorkReceiptsCommitWithTheCampaignOrTheJoin(t *testing.T) {
 	if r := a.joinClass(admin, samID, blue); r.status < 400 {
 		t.Fatalf("a join whose receipt failed: %d %v", r.status, r.body)
 	}
-	if n := a.count("SELECT count(*) FROM people WHERE id = $1 AND class_id = $2", samID, soc); n != 1 {
-		t.Fatal("a failed join moved Sam")
+	if in := a.learnsIn(admin, samID); in != fmt.Sprintf("[%v]", soc) {
+		t.Fatalf("after a failed join Sam is in %s", in)
 	}
 	stop()
 	if r := a.joinClass(admin, samID, blue); r.status >= 300 {

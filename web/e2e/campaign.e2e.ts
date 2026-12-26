@@ -23,7 +23,7 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   const night = (await (await page.request.post("/api/classes", { data: { name: "Night shift" } })).json()).id
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
   const learnerID = people.find((p) => p.email === "learner@example.com")!.id
-  expect((await page.request.post(`/api/people/${learnerID}/class`, { data: { classId: night } })).status()).toBeLessThan(300)
+  expect((await page.request.post(`/api/classes/${night}/learners`, { data: { personId: learnerID, learns: true } })).status()).toBeLessThan(300)
 
   // Staff make it from Assignments: title, goal, the Courses in order, one Class.
   await nav(page, "Teach", /^Assignments/)
@@ -61,7 +61,7 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await shots(page, "campaign-detail")
   await page.goto(`/teach/classes/${night}`)
   await expect(page.getByRole("region", { name: "Progress of Night shift" })).toContainText("0/2 done")
-  await expect(page.getByText(/Nobody here is taking a Course/)).toHaveCount(0)
+  await expect(page.getByText(/No Course is assigned to this Class/)).toHaveCount(0)
 
   // The member's Home has one row, with the goal and where they are, and Continue says which Campaign it is of.
   const learner = await (await page.context().browser()!.newContext()).newPage()
@@ -211,13 +211,13 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await expect(page.getByRole("alert").filter({ hasText: "share-rights v2" })).toBeVisible()
   await expect(page.getByRole("region", { name: "People taking Share rights" })).toHaveCount(0)
   await shots(page, "campaign-version-missing")
-  expect((await page.request.post(`/api/people/${learnerID}/class`, { data: { classId: 0 } })).status()).toBeLessThan(300)
+  expect((await page.request.post(`/api/classes/${night}/learners`, { data: { personId: learnerID, learns: false } })).status()).toBeLessThan(300)
   await page.goto(`/teach/assignments/${campaignID}`)
   await expect(page.getByText("Nobody is in Night shift yet.")).toBeVisible()
   // A failed refresh of an empty roster must not repeat the old empty state after a member joins.
   await page.getByRole("link", { name: /People and evidence of Share basics/ }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Share basics" })).toBeVisible()
-  expect((await page.request.post(`/api/people/${learnerID}/class`, { data: { classId: night } })).status()).toBeLessThan(300)
+  expect((await page.request.post(`/api/classes/${night}/learners`, { data: { personId: learnerID, learns: true } })).status()).toBeLessThan(300)
   press = await failUntilRetry(page, `**/api/assignments/${campaignID}`)
   await page.goBack()
   await expect(retryRoster).toBeVisible()

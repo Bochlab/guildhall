@@ -63,9 +63,10 @@ test("group people in a Class and assign a Course to it", async () => {
 
   // A person joins from their row, and the list counts them. The roster belongs on the Class page.
   await openPerson(page, "admin@example.com")
-  await page.getByLabel("Class of admin@example.com").selectOption({ label: "SOC 2026-Q4" })
-  await expect(page.getByLabel("Class of admin@example.com")).toHaveValue(/\d+/)
+  await page.getByLabel("Add admin@example.com to a Class").selectOption({ label: "SOC 2026-Q4 (teaches it now)" })
+  await expect(page.getByRole("list", { name: "Classes of admin@example.com" })).toContainText("SOC 2026-Q4")
   await checkAll(page, "a person with a Class")
+  await shots(page, "person-classes")
   await page.goto("/teach/classes")
   await expect(classes.getByText("1 member", { exact: true })).toBeVisible()
   await checkAll(page, "Classes with a member")
@@ -332,8 +333,11 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   await page.getByLabel("Name").fill("Red Cell")
   await page.getByRole("button", { name: "Create" }).click()
   await openPerson(page, "admin@example.com")
-  await page.getByLabel("Class of admin@example.com").selectOption({ label: "Red Cell" })
-  await expect(page.getByLabel("Class of admin@example.com")).toHaveValue(/\d+/)
+  await page.getByLabel("Add admin@example.com to a Class").selectOption({ label: "Red Cell (teaches it now)" })
+  await expect(page.getByRole("list", { name: "Classes of admin@example.com" })).toContainText("Red Cell")
+  // The grid is of what the Class was assigned, whatever else its people take.
+  const { id: red } = ((await (await page.request.get("/api/classes")).json()) as { id: number; name: string }[]).find((c) => c.name === "Red Cell")!
+  const { id: given } = (await (await post("/api/assignments", { kind: "course", slug: "linux-first-steps", classIds: [red] })).json()) as { id: number }
   await page.goto("/teach/classes")
   // Many Classes come a page at a time, and the search finds any of them.
   await page.route("**/api/classes", async (r) => {
@@ -355,10 +359,12 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
   const grid = page.getByRole("region", { name: "Progress of Red Cell" })
   await expect(grid.getByText("In progress")).toBeVisible()
   await checkAll(page, "a Class's grid")
+  await shots(page, "class-grid")
   await expect(grid.getByRole("link", { name: /open admin@example.com's evidence in Linux first steps$/ })).toHaveAttribute("href", /\/teach\/courses\/[^/]+\/people\/\d+$/)
   await grid.getByRole("link", { name: /^Linux first steps/ }).click()
   await expect(page.getByRole("main").getByRole("region", { name: "People taking Linux first steps" })).toBeVisible()
   await page.keyboard.press("Escape")
+  await post(`/api/assignments/${given}/delete`)
 })
 
 test("an Author previews a draft before any release, and nothing is recorded", async () => {
@@ -435,7 +441,7 @@ test("Remove says whose Assignment goes when a Course has two", async () => {
   const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
   const { id: klass } = (await (await post("/api/classes", { name: "Night shift" })).json()) as { id: number }
   const idOf = (email: string) => people.find((p) => p.email === email)!.id
-  await post(`/api/people/${idOf("noor@example.com")}/class`, { classId: klass })
+  await post(`/api/classes/${klass}/learners`, { personId: idOf("noor@example.com"), learns: true })
   const ids: number[] = []
   for (const to of [{ personIds: [idOf("maya@example.com")] }, { classIds: [klass], opensOn: "2020-01-01", closesOn: "2020-01-02" }])
     ids.push(((await (await post("/api/assignments", { kind: "course", slug, ...to })).json()) as { id: number }).id)

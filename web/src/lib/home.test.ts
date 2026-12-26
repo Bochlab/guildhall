@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { MyAssignment } from "@/api/types"
 import { day, kindOf } from "./format"
-import { campaignAt, campaignNext, campaignOf, comingUp, completedText, byCourse, hrefOf, soonestFirst, unlocks } from "./home"
+import { asOne, campaignAt, campaignNext, campaignOf, comingUp, completedText, byCourse, hrefOf, soonestFirst, unlocks } from "./home"
 
 const asg = (o: Partial<MyAssignment>): MyAssignment =>
   ({ id: 1, kind: "course", slug: "c", title: "C", style: "course", units: [], opensOn: "", closesOn: "", dueOn: "", open: true, createdBy: "", unitsPassed: 0, unitsTotal: 0, pastDue: false, ...o })
@@ -28,6 +28,28 @@ describe("comingUp", () => {
     expect(comingUp(groups, "2026-11-25")).toEqual([
       { day: "2026-11-27", title: "Logs", what: "due" }, { day: "2026-11-28", title: "Flags", what: "due and closes" }, { day: "2026-11-30", title: "Flags", what: "closes" },
     ])
+  })
+})
+
+describe("a Course that two Classes ask for", () => {
+  const red = asg({ id: 1, title: "Flags", closesOn: "2026-11-28", dueOn: "2026-11-24", pastDue: true })
+  const blue = asg({ id: 2, title: "Flags", closesOn: "2026-12-05", dueOn: "2026-12-01" })
+  const says = (g: MyAssignment[], today: string) => asOne(g, today).map((a) => [a.id, a.dueOn, a.pastDue])
+  it("has one due date, the first that is still ahead", () => {
+    expect(says([red, blue], "2026-11-25")).toEqual([[1, "", false], [2, "2026-12-01", false]])
+    expect(says([{ ...red, dueOn: "2026-11-30", pastDue: false }, blue], "2026-11-25")).toEqual([[1, "2026-11-30", false], [2, "", false]])
+    expect(comingUp([[red, blue]], "2026-11-25")).toEqual([
+      { day: "2026-11-28", title: "Flags", what: "closes" }, { day: "2026-12-01", title: "Flags", what: "due" }, { day: "2026-12-05", title: "Flags", what: "closes" },
+    ])
+  })
+  it("is past due once none is ahead, by the last of them", () => {
+    expect(says([red, { ...blue, pastDue: true }], "2026-12-02")).toEqual([[1, "", false], [2, "2026-12-01", true]])
+  })
+  it("says nothing of a window that closed while another holds or is to come", () => {
+    const closed = { ...red, open: false }
+    expect(says([closed, blue], "2026-11-30")).toEqual([[2, "2026-12-01", false]])
+    expect(says([closed, { ...blue, open: false, opensOn: "2026-12-01" }], "2026-11-30")).toEqual([[2, "2026-12-01", false]])
+    expect(says([closed], "2026-11-30")).toEqual([[1, "2026-11-24", true]])
   })
 })
 

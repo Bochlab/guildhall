@@ -59,7 +59,13 @@ func (s *Server) peoplePage(r *http.Request, viewer identity.Person) (any, error
 	if err != nil {
 		return nil, err
 	}
-	return pageOf(r, list, func(p api.Person) []string { return []string{p.Email, p.Actor, roleOf(p), class[p.ClassID]} }, nil, nil), nil
+	return pageOf(r, list, func(p api.Person) []string {
+		texts := []string{p.Email, p.Actor, roleOf(p)}
+		for _, id := range p.ClassIDs {
+			texts = append(texts, class[id])
+		}
+		return texts
+	}, nil, nil), nil
 }
 
 // roleOf names a person's role as the pages do.

@@ -63,6 +63,10 @@ func campaignReach(ctx context.Context, q *db.Queries, co db.Course, asgs []db.A
 	if err != nil {
 		return err
 	}
+	in, err := readMembers(ctx, q)
+	if err != nil {
+		return err
+	}
 	receipts, err := q.ListCampaignReceipts(ctx, sql.NullInt64{})
 	if err != nil {
 		return err
@@ -86,7 +90,7 @@ func campaignReach(ctx context.Context, q *db.Queries, co db.Course, asgs []db.A
 				continue
 			}
 			for _, p := range people {
-				if p.ClassID.Valid && p.ClassID.Int64 == c.ID && !p.Deleting && !done[[2]int64{p.ID, a.ID}] {
+				if slices.Contains(in[p.ID], c.ID) && !p.Deleting && !done[[2]int64{p.ID, a.ID}] {
 					rc.Unfinished++
 					unfinished[p.ID] = true
 				}

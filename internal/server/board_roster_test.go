@@ -40,7 +40,7 @@ func TestAnEarlierVersionsBoardKeepsItsRoster(t *testing.T) {
 	}
 	v2 := a.newVersion(admin, "capture", func() map[string]string { f := ctfCourse(); f["one.md"] = "Find them again.\n"; return f }())
 	a.moved(admin, v2, asg.body["id"], false)
-	if r := a.joinClass(admin, aid, 0); r.status/100 != 2 {
+	if r := a.leaveClass(admin, aid, red); r.status/100 != 2 {
 		t.Fatalf("alice leaves: %d %v", r.status, r.body)
 	}
 	if got := a.ranked(admin, "capture", v1, nil); fmt.Sprint(got) != fmt.Sprint(want) {

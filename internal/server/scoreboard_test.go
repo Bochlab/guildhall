@@ -167,7 +167,7 @@ func TestACTFAssignmentRanksItsPeopleByBestPointsThenWhoGotThereFirst(t *testing
 		t.Fatalf("a Public CTF's scoreboards to someone on no Assignment: %d %v", status, bs)
 	}
 	// Leaving the Class takes Erin off the board at once.
-	a.joinClass(admin, a.personID(admin, "erin@example.com"), 0)
+	a.leaveClass(admin, a.personID(admin, "erin@example.com"), red)
 	if _, bs := a.boards(erin, "capture"); len(bs) != 0 {
 		t.Fatalf("Erin's scoreboards after leaving the Class: %v", bs)
 	}

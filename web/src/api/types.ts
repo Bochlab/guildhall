@@ -1221,9 +1221,9 @@ export interface CourseTrainee extends CourseStanding {
   email: string;
   avatar: string;
   /**
-   * Class is the name of the Class the person is in, empty for none.
+   * Classes are the names of the Classes the person learns in, in order.
    */
-  class: string;
+  classes: string[];
   /**
    * Assigned is true when an Assignment of the Course reaches the person now.
    */
@@ -1260,7 +1260,8 @@ export interface CourseStanding {
    */
   passedAt?: string /* RFC 3339 */;
   /**
-   * PastDue is true when an Assignment of the Course that reaches them is past its due date and they have not passed.
+   * PastDue is true when they have not passed, an Assignment of the Course that reaches them is past its due date, and no
+   * other has one still ahead. On the page of a Class only what that Class was assigned counts.
    */
   pastDue: boolean;
   /**
@@ -1909,9 +1910,9 @@ export interface Person {
    */
   xp: number /* int */;
   /**
-   * ClassID is the Class the person is in; 0 when they are in none.
+   * ClassIDs are the Classes the person learns in.
    */
-  classId: number /* int64 */;
+  classIds: number /* int64 */[];
   /**
    * WindowsGrader is what Ludus last reported of the person's own ansible.windows, which the grader's Windows
    * tasks run; absent until Guildhall has looked.
@@ -1993,10 +1994,11 @@ export interface ClassRequest {
   name: string;
 }
 /**
- * ClassMove puts a person in a Class, or in none when ClassID is 0.
+ * ClassLearner has a person learn in a Class, or learn in it no more. Their other Classes stay as they are.
  */
-export interface ClassMove {
-  classId: number /* int64 */;
+export interface ClassLearner {
+  personId: number /* int64 */;
+  learns: boolean;
 }
 /**
  * ClassInstructor has a person teach a Class, or teach it no more.
@@ -2067,11 +2069,11 @@ export interface Invited {
    */
   url?: string;
   /**
-   * Was is the Class they were in; empty for none.
+   * In are the names of the Classes they learn in already, which stay as they are.
    */
-  was: string;
+  in: string[];
   /**
-   * Joins is true when they are put in the Class asked for. Why says why someone is not.
+   * Joins is true when they are put in the Class asked for too. Why says why someone is not.
    */
   joins: boolean;
   why?: string;
@@ -2419,7 +2421,7 @@ export interface AssignedPerson {
   email: string;
   avatar: string;
   /**
-   * Direct is true when the Assignment names the person; false when it reaches them only through their Class.
+   * Direct is true when the Assignment names the person; false when it reaches them only through a Class.
    */
   direct: boolean;
   /**
@@ -3117,7 +3119,7 @@ export interface Miss {
   missing: number /* int */;
 }
 /**
- * ClassReport is one Class's share of a CourseReport; Class is "" for people in none. They sum to its totals.
+ * ClassReport is one Class's share of a CourseReport; Class is "" for people in none. Who is in two counts in both.
  */
 export interface ClassReport {
   class: string;

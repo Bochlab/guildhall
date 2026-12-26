@@ -94,7 +94,8 @@ function fate(p: Invited, renew: boolean, name: string) {
     : p.state === "disabled" ? "Is disabled, so no link would work"
     : p.state === "deleting" ? "No link"
     : renew && p.renews ? "Gets a new link, and the one before stops working" : "Invited already, and their link still works"
-  const move = p.why ?? (p.joins ? (p.was ? `Moves from ${p.was} to ${name}.` : `Joins ${name}.`) : p.was && p.was === name ? `Is in ${name}.` : "")
+  const others = p.in.filter((c) => c !== name)
+  const move = p.why ?? (p.joins ? `Joins ${name}${others.length ? `, and stays in ${others.join(", ")}` : ""}.` : p.in.includes(name) ? `Is in ${name}.` : "")
   return `${link}. ${move}`.trim()
 }
 
