@@ -23,7 +23,7 @@
 
 ## Optional Campaign grade
 
-For self-study, use the table to check your decision. If assigned a portfolio, open Learn’s **Campaign assessment**, keep your earlier work and add the following headings. Use labeled text lines for diagrams and tables. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
+For self-study, use the table to check your decision. If assigned a portfolio, open Learn’s **Campaign assessment**, keep your earlier work and add the following headings. Use labeled text lines for diagrams and tables. The 32,000-character limit covers the entire portfolio. Refer to earlier evidence by label to save space. After you submit, wait for **Portfolio submitted.** before leaving. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
 
 | Heading | Points | What the reviewer needs |
 | --- | --- | --- |
@@ -42,3 +42,17 @@ The remaining five points come directly from **Handover Checks** in the Q-72 Ran
 Make two separate tables. The first records **observed rehearsal results** with the authorized time window, reviewer approval, actor, changes to the direct roster, account states and correlated events. The second is a **pending service acceptance plan**. Include the invoice owner, the dispatch owner, fresh and existing sessions, allowed and refused actions, expected evidence and a stop condition. The rehearsal has no invoice application. Credit requires an honest gap and a test that would close it.
 
 For sign-off, pass all required Checks on a fresh authorized copy, show the reviewer the redacted before and after record, and defend one disputed inference with evidence and an alternative explanation. A paper rehearsal earns feedback while you arrange a supervised make-up. It cannot complete the practical.
+
+## West Pier · second call
+
+**Practice only.** Make your first decision in [The West Pier call](#decision) before reading on. Use the remaining three minutes to revise it.
+
+At 20:09 UTC the gate supervisor recovers a signed scan for vehicle 62 at 20:06. The parcel on that scan is **WP-26**. One trip can carry several parcels. At 20:10 a clerk reports a sealed box in the cold room. Its label has not been checked.
+
+1. Say exactly which claim the new scan supports. What happened to your confidence about WP-17?
+2. Give the supervisor one immediate instruction and a deadline. Explain what to do if the box is WP-17 and the original release expires.
+3. Read your two decisions aloud or type a short exchange. Which part changed, and which evidence would settle the remaining dispute?
+
+**Self-check.** If you marked WP-17 collected, point to its own exit scan. If you ruled out collection because WP-26 left, account for the vehicle’s capacity. If you ordered a second dispatch, explain how you ruled out a duplicate. A defensible handoff names someone to check the label and reconcile the trip, protects the cold chain and requires fresh authorization for a later pickup.
+
+Return to F8 with one question. Which identifier connects the action you can prove to the action the board cares about?
