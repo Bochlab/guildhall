@@ -52,7 +52,9 @@ The editor adds pictures to a page. Audio, video and captions come in through **
       - {file: media/demo.mp4, alt: What it shows, captions: media/demo.vtt, transcript: media/demo.md}
 ```
 
-A video needs captions or a transcript, and audio a transcript.
+A video needs captions or a transcript, and audio a transcript. A file may be 30 MB and a Course 60 MB: at 1 Mbit/s that is about four minutes of video in one file and eight in all.
+
+Every published version keeps its files. Guildhall's data folder grows by about five times the size of a video with its first release, so leave room for that on the disk and in its backups.
 
 ## Writing a page
 

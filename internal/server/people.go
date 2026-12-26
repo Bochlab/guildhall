@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,12 +24,16 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 		fail(w, http.StatusBadRequest, fmt.Sprintf("a list has at most %d people: this one has %d", maxInvites, len(emails)))
 		return
 	}
+	if req.Days = cmp.Or(req.Days, identity.InviteDays); req.Days < 1 || req.Days > identity.MaxInviteDays {
+		fail(w, http.StatusBadRequest, fmt.Sprintf("an invite works for 1 to %d days", identity.MaxInviteDays))
+		return
+	}
 	out := api.InviteList{People: []api.Invited{}, Wrong: []api.WrongLine{}}
 	for _, l := range wrong {
 		out.Wrong = append(out.Wrong, api.WrongLine{Line: l.Line, Text: l.Text, Why: l.Why})
 	}
 	link := func(ctx context.Context, email string) (string, identity.Person, error) {
-		token, p, err := s.id.Invite(ctx, actor, email)
+		token, p, err := s.id.Invite(ctx, actor, email, req.Days)
 		out.ExpiresAt = &p.InviteExpiresAt.Time
 		// The token rides in the fragment, so it never reaches a proxy's access log.
 		return strings.TrimSuffix(s.url, "/") + "/invite#" + token, p, err

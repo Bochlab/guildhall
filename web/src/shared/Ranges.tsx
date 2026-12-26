@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type { OutsideRange, Range, Status } from "@/api/types"
+import { mayExtend } from "@/lib/countdown"
 import { Note, RankGem, ReadState } from "@/components/ui"
 import { Detail } from "./Range"
 import { useLive } from "./live"
@@ -51,7 +52,7 @@ export function RangeList({ list, label, at, far, more, onPick, everyone, stale 
         ))}
       </ul>}
       {more}
-      {picked && <Detail stale={stale} key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={!!status?.usage.rangeExtension && !picked.extended} />}
+      {picked && <Detail stale={stale} key={picked.id} r={picked} showOwner={me?.email !== picked.owner} canExtend={mayExtend(picked, status?.usage)} />}
     </>
   )
 }

@@ -115,7 +115,7 @@ func (c *Catalog) CourseReport(ctx context.Context, id int64, today string) (api
 	}
 	out.Quizzes = []api.QuizScore{}
 	if len(quizzes) > 0 {
-		labels := auLabels(ctx, q, id)
+		labels := c.auLabels(ctx, q, id)
 		for _, s := range quizzes { // a quiz's best scaled score, as a percentage
 			out.Quizzes = append(out.Quizzes, api.QuizScore{Key: labels[int(s.AuIndex)], Submissions: int(s.Submissions), Best: int(math.Round(s.Best * 100))})
 		}
@@ -154,7 +154,7 @@ func (c *Catalog) Timeline(ctx context.Context, id, person int64, today string, 
 		return api.Timeline{}, err
 	}
 	out := api.Timeline{Standing: p.on(person, co).CourseStanding, Events: []api.TimelineEvent{},
-		Version: co.Version, Titles: unitTitles(ctx, q, co.ID)}
+		Version: co.Version, Titles: c.unitTitles(ctx, q, co.ID)}
 	if out.Events, err = c.events(ctx, q, id, person, p); err != nil {
 		return out, err
 	}
@@ -182,7 +182,7 @@ func (c *Catalog) Timeline(ctx context.Context, id, person int64, today string, 
 // events is person's work in version id: their launches, Attempts, signed Exam results and statements.
 func (c *Catalog) events(ctx context.Context, q *db.Queries, id, person int64, p *projection) ([]api.TimelineEvent, error) {
 	out := []api.TimelineEvent{}
-	labels := auLabels(ctx, q, id)
+	labels := c.auLabels(ctx, q, id)
 	launches, err := q.PersonVersionLaunches(ctx, db.PersonVersionLaunchesParams{PersonID: person, CourseID: id})
 	if err != nil {
 		return nil, err
@@ -273,15 +273,15 @@ var ErrBadCursor = errors.New("that is not a page of the timeline")
 
 // auLabels names each AU of version id for staff: its unit's key, else the title the package gives it, else its
 // place. Never anything a learner wrote.
-func auLabels(ctx context.Context, q *db.Queries, id int64) map[int]string {
-	out, _ := auNames(ctx, q, id)
+func (c *Catalog) auLabels(ctx context.Context, q *db.Queries, id int64) map[int]string {
+	out, _ := c.auNames(ctx, q, id)
 	return out
 }
 
 // unitTitles maps each AU's label in version id (as auLabels gives it, the key a Timeline and an activity carry) to its
 // title in that version, so staff read the titles of the version the evidence is of, never another's.
-func unitTitles(ctx context.Context, q *db.Queries, id int64) map[string]string {
-	labels, titles := auNames(ctx, q, id)
+func (c *Catalog) unitTitles(ctx context.Context, q *db.Queries, id int64) map[string]string {
+	labels, titles := c.auNames(ctx, q, id)
 	out := map[string]string{}
 	for i, l := range labels {
 		out[l] = cmp.Or(titles[i], l)
@@ -290,7 +290,11 @@ func unitTitles(ctx context.Context, q *db.Queries, id int64) map[string]string 
 }
 
 // auNames is each AU's label and its composed outline's title in version id, by index.
-func auNames(ctx context.Context, q *db.Queries, id int64) (map[int]string, map[int]string) {
+func (c *Catalog) auNames(ctx context.Context, q *db.Queries, id int64) (map[int]string, map[int]string) {
+	if v, ok := c.names.Load(id); ok { // a version's package never changes, and is up to 60 MB to read
+		n := v.([2]map[int]string)
+		return n[0], n[1]
+	}
 	out, titles := map[int]string{}, map[int]string{}
 	pk, err := q.GetCoursePackage(ctx, id)
 	if err != nil {
@@ -300,7 +304,8 @@ func auNames(ctx context.Context, q *db.Queries, id int64) (map[int]string, map[
 	if json.Unmarshal(pk.Manifest, &man) != nil {
 		return out, titles
 	}
-	if z, err := q.GetCoursePackageZip(ctx, id); err == nil {
+	z, err := c.packageBytes(ctx, q, id)
+	if err == nil {
 		if items, err := composedOutline(z, man); err == nil {
 			for _, it := range items {
 				if it.AU != nil {
@@ -329,6 +334,9 @@ func auNames(ctx context.Context, q *db.Queries, id int64) (map[int]string, map[
 		if seen[l] > 1 {
 			out[i] = fmt.Sprintf("%s (AU %d)", l, i+1)
 		}
+	}
+	if err == nil {
+		c.names.Store(id, [2]map[int]string{out, titles})
 	}
 	return out, titles
 }

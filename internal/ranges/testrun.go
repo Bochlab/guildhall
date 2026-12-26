@@ -21,6 +21,7 @@ import (
 const (
 	maxTests    = 2                // test Ranges one person holds at once
 	lookFor     = 30 * time.Minute // that a test's Range stays once the test ended
+	findWhy     = 2 * time.Hour    // that it stays when the test failed: finding out why takes longer
 	solveWithin = 24 * time.Hour   // of its launch, a test whose solution nobody does is given up
 )
 
@@ -48,8 +49,8 @@ func (r *Ranges) OwnTest(ctx context.Context, p db.Person, id int64) (bool, erro
 }
 
 // endLook lets the Range of a test that ended go once its Author had time to look at it.
-func (r *Ranges) endLook(ctx context.Context, q *db.Queries, id int64) error {
-	return q.EndLook(ctx, db.EndLookParams{ID: id, Until: db.At(r.cfg.Now().Add(lookFor))})
+func (r *Ranges) endLook(ctx context.Context, q *db.Queries, id int64, stays time.Duration) error {
+	return q.EndLook(ctx, db.EndLookParams{ID: id, Until: db.At(r.cfg.Now().Add(stays))})
 }
 
 // endLooks does so for the tests given up: their release went on without them, or a newer test of the unit began.
@@ -119,7 +120,11 @@ func (r *Ranges) gradeTest(ctx context.Context, job jobs.Job) error {
 			return err
 		}
 		if state != "solve" {
-			if err := r.pool.Write(ctx, func(q *db.Queries) error { return r.endLook(ctx, q, t.RangeID) }); err != nil {
+			stays := lookFor
+			if state == "failed" {
+				stays = findWhy
+			}
+			if err := r.pool.Write(ctx, func(q *db.Queries) error { return r.endLook(ctx, q, t.RangeID, stays) }); err != nil {
 				return err
 			}
 		}

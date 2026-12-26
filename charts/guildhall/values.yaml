@@ -50,4 +50,4 @@ image:
 
 resources:
   requests: { cpu: 50m, memory: 64Mi }
-  limits: { memory: 1Gi } # two uploads of the largest size at once take about 570 MB
+  limits: { memory: 1Gi } # two releases of the largest Courses at once, while a class watches a video, take about 960 MB

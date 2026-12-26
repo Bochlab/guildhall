@@ -60,6 +60,7 @@ func main() {
 	}
 	if len(os.Args) == 1 {
 		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+		limitMemory(log)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := run(ctx, log, certs.Every); err != nil {

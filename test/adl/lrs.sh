@@ -11,9 +11,8 @@ suite=$(scripts/test.sh adl lrs)
 tmp=$(mktemp -d)
 mkdir -m 777 "$tmp/logs"
 . test/adl/server.sh
-# Run by its ID and tagged afterwards: a build with -t deletes the image another run has under the tag.
-image=$(docker build -q --label "guildhall.test=$GUILDHALL_TEST_RUN" -f test/adl/lrs.Dockerfile "$suite")
-docker tag "$image" guildhall-adl-lrs
+# Named after its run from the start: a clean-up of another project deletes images without a name, and another run of ours keeps its own.
+image=$(docker build -q -t "guildhall-adl-lrs:$GUILDHALL_TEST_RUN" --label "guildhall.test=$GUILDHALL_TEST_RUN" -f test/adl/lrs.Dockerfile "$suite")
 
 adl_compiled
 adl_server >"$tmp/server.log" 2>&1 &

@@ -9,6 +9,7 @@ import { loginPath } from "@/lib/signin"
 import { levelProgress } from "@/lib/level"
 import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
 import { useLive, useNews } from "./live"
+import { Ready } from "./Ready"
 import { useOpened, useReturn } from "./place"
 import { type Step, Trail } from "./trail"
 import { ViewAs } from "./ViewAs"
@@ -118,6 +119,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   return (
     <>
       <PlainHTTPBanner />
+      <Ready ranges={ranges.data} again={ranges.refetch} />
       <header className="topbar">
         <p className="brand"><b>Guildhall</b></p>
         <nav aria-label="Sites" className="sites">

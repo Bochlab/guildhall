@@ -148,11 +148,11 @@ func (c *Catalog) CoursePackageDetail(ctx context.Context, id int64) (api.Course
 	if err := json.Unmarshal(p.Manifest, &m); err != nil {
 		return out, err
 	}
-	z, err := q.GetCoursePackageZip(ctx, id)
+	z, err := c.packageZip(ctx, id)
 	if err != nil {
 		return out, err
 	}
-	if out.Outline, err = composedOutline(z, m); err != nil {
+	if out.Outline, err = composedOutline(z.b, m); err != nil {
 		return out, err
 	}
 	out.Exports, err = exports(ctx, q, id)
@@ -171,7 +171,9 @@ func (c *Catalog) CoursePackageFile(ctx context.Context, id int64, original bool
 	if original {
 		b, err = q.GetCoursePackageOriginal(ctx, id)
 	} else {
-		b, err = q.GetCoursePackageZip(ctx, id)
+		var z sharedZip
+		z, err = c.packageZip(ctx, id)
+		b = z.b
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, r, ErrNoPackage

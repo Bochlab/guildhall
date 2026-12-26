@@ -186,7 +186,7 @@ The memory the Admin sets aside for Ranges, which the Ranges in existence may no
 _Avoid_: Capacity, quota
 
 **Range Lifetime**:
-How long a Range lives before Guildhall destroys it, extendable once by its owner.
+How long a Range lives before Guildhall destroys it, which its owner may extend, and again whenever it is in its last hour.
 _Avoid_: Expiry, TTL, lease
 
 **Launch Queue**:

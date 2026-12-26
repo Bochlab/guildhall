@@ -8,6 +8,7 @@ import { Button, Loading, Note, PlainHTTPBanner, ReadError } from "@/components/
 import { SystemPage } from "@/shared/Form"
 import { RangeUnit, useLearnCourse } from "@/shared/RangeUnit"
 import { ConfirmWindow } from "@/components/Window"
+import { Ready } from "@/shared/Ready"
 import { useTrail } from "@/shared/trail"
 import { unitOf } from "@/start/Launch"
 import { useLive } from "@/shared/live"
@@ -74,7 +75,7 @@ function TheirUnit({ s }: { s: LMSSession }) {
   const u = c?.units.find((x) => x.kind === "range" && x.key === unit)
   useTrail(u?.title)
   if (!c) return course.isError ? <ReadError what="Your Range Unit" error={course.error} onRetry={() => course.refetch()} retrying={course.isFetching} /> : <Loading what="your Range Unit" />
-  return u ? <RangeUnit course={{ ...course, data: c }} u={u} launched={s} /> : <Note tone="bad" role="alert">This Course has no Range Unit {unit}.</Note>
+  return u ? <><Ready ranges={u.range && [u.range]} again={course.refetch} /><RangeUnit course={{ ...course, data: c }} u={u} launched={s} /></> : <Note tone="bad" role="alert">This Course has no Range Unit {unit}.</Note>
 }
 
 /** The launch is over: how its report went, and the way back. */

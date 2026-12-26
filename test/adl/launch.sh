@@ -9,9 +9,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 : "${GUILDHALL_TEST_RUN:?run it through scripts/test.sh run}"
 suite=$(scripts/test.sh adl cmi5)
 label="guildhall.test=$GUILDHALL_TEST_RUN"
-# Run by its ID and tagged afterwards: a build with -t deletes the image another run has under the tag.
-image=$(docker build -q --label "$label" -f test/adl/launch.Dockerfile "$suite/player")
-docker tag "$image" guildhall-adl-launch
+# Named after its run from the start: a clean-up of another project deletes images without a name, and another run of ours keeps its own.
+image=$(docker build -q -t "guildhall-adl-launch:$GUILDHALL_TEST_RUN" --label "$label" -f test/adl/launch.Dockerfile "$suite/player")
 
 net=$GUILDHALL_TEST_RUN-launch
 docker network create --label "$label" "$net" >/dev/null

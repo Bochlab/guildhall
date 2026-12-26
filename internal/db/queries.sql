@@ -432,9 +432,9 @@ SELECT count(*) FROM ranges WHERE state IN ('launching', 'deploying');
 UPDATE ranges SET state = 'launching', state_since = now(), ends_at = $2, error = '' WHERE id = $1 AND state = 'queued';
 
 -- name: ExtendRange :execrows
--- The one extension, to ends_at.
+-- To ends_at: the first time whenever its owner likes, and again once it ends by @again.
 UPDATE ranges SET ends_at = @ends_at, extended = true
-WHERE id = @id AND NOT extended AND state NOT IN ('destroying', 'queued');
+WHERE id = @id AND (NOT extended OR ends_at <= @again) AND state NOT IN ('destroying', 'queued');
 
 -- name: EndRanges :many
 -- Marks for destroy every Range whose Range Lifetime ended by now, while Range Lifetime is on, and every test's Range

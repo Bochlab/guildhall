@@ -5,9 +5,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -179,8 +177,8 @@ func (s storedSource) pkg(ctx context.Context) (Manifest, []byte, error) {
 	if err := json.Unmarshal(p.Manifest, &m); err != nil {
 		return m, nil, err
 	}
-	z, err := s.r.q.GetCoursePackageZip(ctx, s.r.row.CourseID)
-	return m, z, err
+	z, err := s.r.c.packageZip(ctx, s.r.row.CourseID)
+	return m, z.b, err
 }
 
 func (s storedSource) units(ctx context.Context) ([]api.CourseUnit, error) {
@@ -192,7 +190,7 @@ func (s storedSource) units(ctx context.Context) ([]api.CourseUnit, error) {
 }
 
 func (s storedSource) file(ctx context.Context, p string) ([]byte, error) {
-	return s.r.c.CourseFile(ctx, s.r.row.CourseID, p)
+	return courseFile(ctx, s.r.q, s.r.row.CourseID, p)
 }
 
 // onAU runs f on launch id with its registration held, so a later launch, a retry or a second tab waits its turn. The
@@ -619,7 +617,7 @@ func (c *Catalog) CloseAU(ctx context.Context, who func(context.Context) (Viewer
 }
 
 // AUFile is a media or captions file the started unit of launch id names, by its path in the Course, with the
-// frozen package's bytes (checked against its manifest).
+// frozen package's bytes (checked against its manifest). All who play it share them: do not change them.
 func (c *Catalog) AUFile(ctx context.Context, who func(context.Context) (Viewer, error), id int64, p string) ([]byte, error) {
 	var sum string
 	var version int64
@@ -642,19 +640,11 @@ func (c *Catalog) AUFile(ctx context.Context, who func(context.Context) (Viewer,
 	if sum == "" {
 		return nil, ErrNoCourseFile
 	}
-	return c.checkedFile(ctx, version, p, sum)
-}
-
-// checkedFile is file p of Course version id, when its bytes are the frozen package's.
-func (c *Catalog) checkedFile(ctx context.Context, version int64, p, sum string) ([]byte, error) {
-	b, err := c.CourseFile(ctx, version, p)
-	if err != nil {
-		return nil, err
+	f, err := c.shared(ctx, version, p)
+	if err == nil && f.sum != sum {
+		err = ErrNoCourseFile
 	}
-	if h := sha256.Sum256(b); hex.EncodeToString(h[:]) != sum {
-		return nil, ErrNoCourseFile
-	}
-	return b, nil
+	return f.b, err
 }
 
 // courseRel is a learner file's path in the Course folder, from its path in Guildhall's package or in one composed with

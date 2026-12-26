@@ -327,12 +327,14 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 		fail(w, http.StatusServiceUnavailable, sentence(notConnected(err, ok && a.admin)))
 		return
 	}
-	s.log.Error("request failed", "err", err)
+	request := w.Header().Get("X-Request-Id")
+	code := request[:min(8, len(request))]
+	s.log.Error("request failed", "code", code, "request", request, "err", err)
 	if db.IsBusy(err) { // nothing of the write was kept
 		tryAgain(w, "Guildhall is busy. Try again in a few seconds.")
 		return
 	}
-	fail(w, http.StatusInternalServerError, "internal error")
+	fail(w, http.StatusInternalServerError, "Something went wrong in Guildhall. Try again, and if it happens again, give an Admin the code "+code+": Guildhall's log says there what it was.")
 }
 
 // readErr reports whether a read worked, and answers when it did not: nothing can be wrong with it but Guildhall.

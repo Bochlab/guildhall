@@ -9,7 +9,7 @@ import { FormWindow } from "@/components/Window"
 import { Replaced, type Work } from "./work"
 
 // The most one file of a Course may be (maxCourseFile in internal/catalog).
-const MAX = 4 << 20
+const MAX = 30 << 20
 
 export async function base64(f: Blob) {
   const url = await new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.onerror = () => fail(new Error("The file cannot be read.")); r.readAsDataURL(f) })
@@ -17,7 +17,7 @@ export async function base64(f: Blob) {
 }
 
 /** Why a file is not taken; undefined when it is. */
-const refuse = (f: File) => (f.size > MAX ? f.name + " is " + (f.size / (1 << 20)).toFixed(1) + " MB; a Course file may be at most 4 MB." : undefined)
+const refuse = (f: File) => (f.size > MAX ? f.name + " is " + (f.size / (1 << 20)).toFixed(1) + " MB; a Course file may be at most 30 MB." : undefined)
 
 /** A free name in folder for an uploaded file, made of what every system takes. */
 export function nameFor(name: string, folder: string, taken: Set<string>, keep = false) {

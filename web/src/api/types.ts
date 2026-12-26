@@ -209,11 +209,11 @@ export interface Settings {
    */
   maxDeploys: number /* int */;
   /**
-   * RangeLifetimeHours is how long a new Range lives, and how much its one extension adds.
+   * RangeLifetimeHours is how long a new Range lives, and how much each extension adds.
    */
   rangeLifetimeHours: number /* int */;
   /**
-   * RangeExtension lets an owner extend a Range once; off, no Range is extended.
+   * RangeExtension lets an owner extend a Range, and again whenever it is in its last hour; off, no Range is extended.
    */
   rangeExtension: boolean;
   /**
@@ -1746,7 +1746,7 @@ export interface Range {
    */
   endsAt?: string /* RFC 3339 */;
   /**
-   * Extended is true once the owner used the one extension.
+   * Extended is true once the owner extended it: from then on they may again only while Warning is true.
    */
   extended: boolean;
   /**
@@ -2034,6 +2034,10 @@ export interface InviteRequest {
    */
   renew: boolean;
   check: boolean;
+  /**
+   * Days is how long the links work, 1 to 30; absent for 14.
+   */
+  days?: number /* int */;
 }
 /**
  * InviteList is what an InviteRequest did, or with Check would do.

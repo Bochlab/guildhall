@@ -22,15 +22,16 @@ export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; clas
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
   const [list, setList] = useState("")
   const [into, setInto] = useState(classId)
+  const [days, setDays] = useState(14)
   const [plan, setPlan] = useState<InviteList>()
   const [unread, setUnread] = useState("")
   const file = useRef<HTMLInputElement>(null)
   const check = useMutation({
-    mutationFn: () => api<InviteList>("/api/invites", { list, classId: into, renew: false, check: true } satisfies InviteRequest),
+    mutationFn: () => api<InviteList>("/api/invites", { list, classId: into, renew: false, check: true, days } satisfies InviteRequest),
     onSuccess: setPlan,
   })
   const invite = useMutation({
-    mutationFn: (renew: boolean) => api<InviteList>("/api/invites", { list, classId: into, renew, check: false } satisfies InviteRequest),
+    mutationFn: (renew: boolean) => api<InviteList>("/api/invites", { list, classId: into, renew, check: false, days } satisfies InviteRequest),
     onSuccess: () => ["people", "classes", "class-progress", "assignments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
   const mine = (classes.data ?? []).filter((c) => c.yours)
@@ -76,6 +77,12 @@ export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; clas
                 </select>
               </div>
             )}
+            <div>
+              <Label htmlFor="invite-days" className="mb-1.5 text-small font-semibold">The links work for</Label>
+              <select id="invite-days" value={days} onChange={(e) => setDays(Number(e.target.value))} className="input">
+                {[7, 14, 30].map((n) => <option key={n} value={n}>{n} days</option>)}
+              </select>
+            </div>
             {check.isError && <Note tone="bad" role="alert">{check.error.message}</Note>}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={check.isPending || !list.trim()}>{check.isPending ? "Checking..." : "Check the list"}</Button>

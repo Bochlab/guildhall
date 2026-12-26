@@ -48,8 +48,12 @@ var (
 	ErrInvited     = errors.New("this person has not set a password from their invite yet; grant roles once they have")
 )
 
-// InviteTTL is how long an invite link works.
-const InviteTTL = 7 * 24 * time.Hour
+// How many days an invite link works, unless whoever makes it asks for another number, and the most they may ask for. A
+// class is often invited a week or two before it begins.
+const (
+	InviteDays    = 14
+	MaxInviteDays = 30
+)
 
 type Person = db.Person
 
@@ -465,17 +469,17 @@ func (id *Identity) Person(ctx context.Context, token string) (Person, error) {
 	return l.Person, err
 }
 
-// Invite records a new person, a Trainee, and returns the token for their invite link.
+// Invite records a new person, a Trainee, and returns the token for their invite link, which works for days.
 // Inviting someone again who has not set a password yet replaces their link; they stay the invite of whoever made the first.
 // It takes part in the transaction ctx carries (db.InTx).
-func (id *Identity) Invite(ctx context.Context, actor Person, email string) (string, Person, error) {
+func (id *Identity) Invite(ctx context.Context, actor Person, email string, days int) (string, Person, error) {
 	email, err := cleanEmail(email)
 	if err != nil {
 		return "", Person{}, err
 	}
 	token := rand.Text()
 	p, err := db.Or(ctx, id.pool).InvitePerson(ctx, db.InvitePersonParams{Email: email, InviteHash: id.hash(token),
-		InviteExpiresAt: db.At(time.Now().Add(InviteTTL)), InvitedBy: sql.NullInt64{Int64: actor.ID, Valid: true}})
+		InviteExpiresAt: db.At(time.Now().AddDate(0, 0, days)), InvitedBy: sql.NullInt64{Int64: actor.ID, Valid: true}})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", Person{}, ErrHasAccount
 	}

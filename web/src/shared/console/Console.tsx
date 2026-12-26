@@ -121,7 +121,7 @@ function useScreen(id: number) {
       try {
         const [to, { openVnc }] = await Promise.all([api<VncTicket>(`/api/ranges/${id}/console`, {}), import("./vnc")])
         if (gone) return
-        setBasic("The machine's remote desktop does not answer, so this is its plain screen. It has a fixed size and no clipboard.")
+        setBasic("The machine's remote desktop does not answer, so this is its plain screen. It has a fixed size. Instead of a clipboard, Type for me in the panel types what you paste there.")
         opened(openVnc(at, to, heard))
       } catch (e) { heard.over((e as Error).message) }
     })()

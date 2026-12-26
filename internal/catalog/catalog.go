@@ -29,12 +29,16 @@ type Catalog struct {
 	Now    func() time.Time // Guildhall's clock, which tests move on
 	// playables holds each version's package as the engine plays it (playable), and packages the ZIPs last served.
 	playables sync.Map
-	packages  packages
+	packages  lru[int64, sharedZip]
+	skips     sync.Mutex              // held while an entryReader reads up to its place
+	files     lru[fileOf, sharedFile] // those last read, for whoever reads them at the same time
 	// delivery is the publisher site (UseDelivery): a publisher's AU launches only while it is ready.
 	delivery   *hosting.Hosting
 	handoffTTL time.Duration // how long a handoff may be redeemed (UseDelivery)
 	// outlines holds each version's publisher AUs as read from its frozen package (publisherAUs), by Course ID.
 	outlines sync.Map
+	// names holds what staff read each version's AUs by (auNames), by Course ID.
+	names sync.Map
 	// checks holds what Check found in the newest revision of each project (checked), by project ID.
 	checks sync.Map
 	// readyMade is the content that comes with this program (UseReadyMade).
@@ -44,6 +48,7 @@ type Catalog struct {
 // New returns the Catalog of pool. secret is Guildhall's key for what it keeps encrypted.
 func New(pool *db.DB, lc *ludus.Client, secret []byte) *Catalog {
 	c := &Catalog{pool: pool, ludus: lc, secret: secret, Git: source.Git, Now: time.Now}
+	c.packages.most, c.files.most = keptPackages, keptFiles
 	if err := c.UseReadyMade(starter()); err != nil {
 		panic(err) // it is part of the program
 	}

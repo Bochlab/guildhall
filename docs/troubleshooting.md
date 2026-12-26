@@ -7,6 +7,11 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 - `/api/live` answers while the program runs.
 - `/api/ready` answers when its database does too.
 
+### "Something went wrong in Guildhall", with a code
+
+- **Cause**: a fault of Guildhall's own, or of its database. The person cannot do anything about it, so they read a code only.
+- **Fix**: look for the code in the log, such as `journalctl -u guildhall | grep K7QX2M5P`. The line says in `err` what it was. When it is not clear from that, [open an issue](https://github.com/Bochlab/guildhall/issues) with the line, without names or addresses.
+
 ## Setup and sign-in
 
 ### The setup page says "no setup token is waiting"
@@ -39,7 +44,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### An invite link answers that it does not work
 
-- **Cause**: it was used, it is older than 7 days, or whoever made it was disabled, deleted or is no longer an Instructor or Admin: their open invites wait until someone else invites the person again.
+- **Cause**: it was used, it ran out (14 days, or up to 30 when whoever made it chose so), or whoever made it was disabled, deleted or is no longer an Instructor or Admin: their open invites wait until someone else invites the person again.
 - **Fix**: invite the address again.
 
 ### A browser opens another service on the same host name over HTTPS only
@@ -329,7 +334,7 @@ For anything else, the log has `publisher delivery refused` with the reason.
 
 ### A Preview has ended
 
-- **Cause**: the draft changed, or the Preview was unused for 30 minutes, is older than 4 hours, or Guildhall restarted.
+- **Cause**: the draft changed, or the Preview was unused for 30 minutes, is older than 4 hours, or Guildhall restarted. Previews share 128 MB, so several of large Courses end the oldest.
 - **Fix**: start a new one from the project.
 
 ### An agent does not reach Guildhall
