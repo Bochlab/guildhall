@@ -68,7 +68,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 
 ## Measure a busy day
 
-`TestLoad` fills a server with 300 people and 30 Courses, holds 100 pages open while a Range deploys, and prints queries per second, memory and the time to answer. It takes 40 seconds and runs only when asked for. Run it alone, before and after a change to what pages read:
+`TestLoad` creates 300 learners, five instructors and one Admin. It checks that all 30 Course assignments succeed, then holds 100 pages open during a simulated Range deployment. It reports database queries per second, heap use and response times. Allow about 40 seconds. Run it alone before and after a change to what pages read.
 
 ```sh
 GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v

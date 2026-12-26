@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// TestLoad measures a full install while one Range deploys: 300 people, 30 Courses and 100 open pages. It proves
+// TestLoad measures a full install while one Range deploys: 300 learners, 30 Courses and 100 open pages. It proves
 // nothing, so it runs only when asked for, alone, and prints what it measured (docs/dev/testing.md):
 //
 //	GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v
@@ -39,14 +39,14 @@ func TestLoad(t *testing.T) {
 	for i := range classes {
 		in = append(in, a.newClass(admin, fmt.Sprintf("Class %d", i)).body["id"])
 	}
-	// The pages of 100 people, who came by invite; the rest never sign in.
+	// Reuse the Admin's login. Signing in for each invite would end the login used for assignments and staff pages.
 	learners := make([]string, 90)
 	for i := range learners {
-		learners[i] = a.addPerson(fmt.Sprintf("p%03d@example.com", i), false, false)
+		learners[i] = a.addPersonAs(admin, fmt.Sprintf("p%03d@example.com", i), false, false)
 	}
 	teachers := make([]string, 5)
 	for i := range teachers {
-		teachers[i] = a.addPerson(fmt.Sprintf("t%d@example.com", i), false, true)
+		teachers[i] = a.addPersonAs(admin, fmt.Sprintf("t%d@example.com", i), false, true)
 	}
 	for i := len(learners); i < people; i++ {
 		a.sql("INSERT INTO people (email, password_hash) VALUES ($1, '')", fmt.Sprintf("p%03d@example.com", i))
@@ -54,8 +54,11 @@ func TestLoad(t *testing.T) {
 	for i, class := range in {
 		a.sql("INSERT INTO class_people (class_id, person_id) SELECT CAST($1 AS bigint), id FROM people WHERE email LIKE 'p%' AND id % $2 = $3", class, classes, i)
 	}
-	for i := range courses { // to a Class each, and by name to ten people
-		a.assign(admin, map[string]any{"kind": "course", "slug": fmt.Sprintf("course-%d", i), "classIds": []any{in[i%classes]}})
+	for i := range courses { // one Class per Course
+		r := a.assign(admin, map[string]any{"kind": "course", "slug": fmt.Sprintf("course-%d", i), "classIds": []any{in[i%classes]}})
+		if r.status != http.StatusCreated {
+			t.Fatalf("assign course-%d: %d", i, r.status)
+		}
 	}
 	for i, id := range ids { // everyone passed the unit of every Course but the last five
 		if i >= courses-5 {
@@ -147,7 +150,7 @@ func TestLoad(t *testing.T) {
 	for _, x := range n {
 		all += x
 	}
-	t.Logf("%d people, %d Courses, %d open pages, %.0f s", people, courses, len(pages), spent)
+	t.Logf("%d learners, %d staff, %d Courses, %d open pages, %.0f s", people, len(teachers)+1, courses, len(pages), spent)
 	t.Logf("queries per second: %.0f", float64(all)/spent)
 	t.Logf("memory: %.0f MB of heap at most, %.1f MB allocated per second", float64(top)/1e6, float64(now.TotalAlloc-was.TotalAlloc)/1e6/spent)
 	t.Logf("pages told of news: %d; answers sent: %.1f MB", told.Load()-toldAt, float64(sent.Load()-sentAt)/1e6)
