@@ -8,7 +8,7 @@ By submitting a contribution you agree to license it under [Apache-2.0](LICENSE)
 
 To try the application, follow the [Docker quick start](README.md#try-the-development-version). You can preview the **File permissions** Course without a Ludus server. For development, the tests supply a fake Ludus. You do not need an API key.
 
-To build from source, use the Go version in [go.mod](go.mod) and Node.js 24 with npm. Run these commands from the repository root. Go embeds the built UI, so build it first.
+To build from source, use the Go version in [go.mod](go.mod) and Node.js 26 with npm. Run these commands from the repository root. Go embeds the built UI, so build it first.
 
 ```sh
 npm --prefix web ci
@@ -71,10 +71,10 @@ The public site's search index is generated at `dist/site/search.json`. Edit the
 
 ## Project constraints
 
-- Keep Guildhall in one container. Explain any new dependency in the [architecture guide](docs/dev/architecture.md). The targets are under 64 MiB at rest on SQLite and an image under 50 MB.
+- Keep Guildhall in one container. Explain any new dependency in the [architecture guide](docs/dev/architecture.md). Each release reports its memory at rest and the size of its image.
 - Load heavy browser features only where needed. Paginate long lists. Avoid a database query per row or holding a transaction across a network call.
 - Preserve permissions, grading rules and the tests that prove them. Test changes through the public interface, including the case where someone lacks access.
-- Use the shared UI components and meet WCAG AA. Check changed pages at 390, 1440 and 2560 pixels wide.
+- Use the shared UI components and meet WCAG AA. Check changed pages at 390 and 1440 pixels wide, and at 2560 when the layout is new.
 - Guildhall manages Ranges through the [Ludus API](docs/dev/ludus.md). Review third-party roles, templates and sources before use and pin their versions. They can run with access to host credentials.
 - Docker tests must clean up their resources. Run new suites through `scripts/test.sh run`, label their objects `guildhall.test=$GUILDHALL_TEST_RUN` and avoid persistent volumes.
 

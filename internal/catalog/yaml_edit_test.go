@@ -16,7 +16,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 )
 
-// The Forge's forms write YAML with another reader than the server's. What they made of the starter files in
+// The Forge's forms write YAML with another reader than the server's. What they made of the samples in
 // web/src/sites/forge/edit/yaml.test.ts must say the same here.
 func TestTheServerReadsWhatTheFormsWrote(t *testing.T) {
 	b, err := os.ReadFile("../../web/src/sites/forge/edit/yaml.made.json")

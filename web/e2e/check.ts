@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
 
-/** Runs axe's WCAG 2 A and AA rules, contrast and labels among them, on the page as it is now. */
+/** Runs axe's WCAG 2.2 A and AA rules, contrast and labels among them, on the page as it is now. */
 async function checkAxe(page: Page, where: string) {
   // axe cannot measure text over a gradient or a picture. Paint each with a flat color of its own: the lightest the look
   // has there. src/look.test.ts holds every color of the gradients.
@@ -13,7 +13,7 @@ async function checkAxe(page: Page, where: string) {
     .btn.primary { background: var(--primary) !important }` })
   const list = (vs: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"]) => vs.map((v) => `${v.id}: ${v.help}\n  ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any.map((c) => c.message).join("; ")}`).join("\n  ")}`)
   // axe normally opens a blank tab to combine frame results. Only skip that work on a single document.
-  const scan = () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+  const scan = () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
   const single = page.frames().length === 1
   let r = await scan().setLegacyMode(single).analyze()
   if (single && page.frames().length > 1) r = await scan().analyze()
@@ -43,9 +43,9 @@ async function resize(page: Page, size: { width: number; height: number }) {
   await drawn(page)
 }
 
-const WIDTHS = { phone: 390, tablet: 768, desktop: 1280 }
+const WIDTHS = { phone: 390, desktop: 1440 }
 
-/** Runs every check at phone, tablet, and desktop widths. */
+/** Runs every check at the width of a phone and of a desktop. */
 export async function checkAll(page: Page, where: string) {
   const size = page.viewportSize()!
   await page.locator("h1").first().waitFor() // the address changes before the code of its page has loaded

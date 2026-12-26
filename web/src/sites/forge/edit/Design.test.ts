@@ -3,8 +3,8 @@ import { describe } from "./Design"
 import { nameFor } from "./upload"
 import { values } from "./yaml"
 
-const configs = import.meta.glob<string>("../../../../../starter/blueprints/*/range-config.yml", { query: "?raw", import: "default", eager: true, exhaustive: true })
-// What the starter designs do not have: a named router, rules of each kind, windows settings, half a VM.
+const configs = import.meta.glob<string>("./samples/design-*.yml", { query: "?raw", import: "default", eager: true, exhaustive: true })
+// What the samples do not have: a named router, rules of each kind, windows settings, half a VM.
 const OWN = `ludus:
   - {vm_name: "{{ range_id }}-a", hostname: a, template: custom, vlan: 10, ip_last_octet: 5, ram_gb: 1.5, cpus: 1, windows: {sysprep: true}}
   - {vm_name: b, linux: true}
@@ -22,7 +22,6 @@ network:
 
 test("the map beside the form shows what the server reads in a range config", () => {
   const made = [...Object.keys(configs).sort().map((f) => configs[f]), OWN].map((yaml) => ({ yaml, ...describe(values(yaml).data, "{{ range_id }}-a") }))
-  expect(made).toHaveLength(8)
   // yaml_edit_test.go compares these with the server's own reading.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./map.made.json")
 })

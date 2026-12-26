@@ -4,7 +4,7 @@
 
 ## How did you verify it?
 
-<!-- Include commands and results. Say what you could not test. For UI changes check 390, 1440 and 2560 px. Use fictional data in screenshots. -->
+<!-- Include commands and results. Say what you could not test. For UI changes check 390 and 1440 px, and 2560 px when the layout is new. Use fictional data in screenshots. -->
 
 ## What should reviewers look at?
 
