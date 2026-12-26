@@ -52,6 +52,7 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
   useLayoutEffect(() => {
     if (dialog.current?.open && focusCard.current) {
       focusCard.current = false
+      dialog.current.scrollTop = 0
       minimize.current?.focus({ preventScroll: true })
     }
   }, [open])
@@ -76,6 +77,12 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
 
       {used && (
         <dialog ref={dialog} open={open} id={id} role="dialog" aria-labelledby={id + "-title"} className="course-range-card"
+          onBlur={(e) => {
+            // A floating panel can cover the next lesson control in the tab order.
+            const next = e.relatedTarget
+            if (next instanceof Element && next !== trigger.current && !next.closest("dialog") &&
+              getComputedStyle(e.currentTarget).position === "fixed") setOpen(false)
+          }}
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close() } }}>
           <div className="course-range-card-content panel">
             <header className="mb-2 flex items-center justify-between gap-2">

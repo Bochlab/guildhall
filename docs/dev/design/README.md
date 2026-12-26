@@ -31,7 +31,7 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - What costs something says so before it runs: VMs, RAM, the network, how long it lives.
 - Home puts the next Unit first. Class names and calendar dates come from that learner’s record. Keep empty schedules secondary. A Campaign opens on the current Course in the timeline or the learner’s saved Path view.
 - Course cards distinguish required and optional Range Units. A lesson starts with the outline folded below 1280 px so the reading column has room on a small laptop. An explicit Outline choice takes precedence.
-- **Range** at the lower right opens a nonmodal panel. Keep the lesson scrollable and keyboard accessible. Fold the panel after the server accepts a launch and show its status on the button. Leave refusals open. The Range Unit itself owns instructions, Checks and Submit.
+- **Range** at the lower right opens a nonmodal panel with **Minimize** in view. Keep the lesson scrollable. When the panel floats over other controls, fold it as focus returns to the lesson. After the server accepts a launch, fold the panel and show status on the button. Leave refusals open. The Range Unit itself owns instructions, Checks and Submit.
 - In Teach, a Class opens on Progress with one Course or Campaign in focus. Compare all shows the full roster grid. Keep enrollment controls under People and scope missed items to the selected Class and Course version.
 
 ## Windows

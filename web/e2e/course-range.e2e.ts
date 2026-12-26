@@ -20,7 +20,7 @@ units:
   await post("/api/assignments", { kind: "course", slug: "reading", personIds: [learner] })
   const dir = `${courses}/range-practice`
   mkdirSync(dir, { recursive: true })
-  writeFileSync(`${dir}/intro.md`, "Read this lesson while your Range deploys.")
+  writeFileSync(`${dir}/intro.md`, "Read this lesson while your Range deploys.\n\n".repeat(24))
   writeFileSync(`${dir}/practice.md`, "Do your graded work here.")
   writeFileSync(`${dir}/course.yml`, `title: Range practice
 units:
@@ -173,6 +173,38 @@ test("launch the chosen Range from the first lesson and grade on its Unit", asyn
   await expect(range).toBeVisible()
   await checkAll(learner, "lesson with the Range shortcut")
   await shots(learner, "course-range-lesson")
+  // The sticky outline runs out of room at the end of a long lesson on a short laptop.
+  await learner.setViewportSize({ width: 1366, height: 620 })
+  await expect(learner.getByRole("navigation", { name: "Outline" })).toBeVisible()
+  await learner.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  const position = await learner.evaluate(() => window.scrollY)
+  expect(position).toBeGreaterThan(0)
+  await range.press("Enter")
+  const minimize = dialog.getByRole("button", { name: "Minimize Course Ranges" })
+  await expect(minimize).toBeFocused()
+  await expect(minimize).toBeInViewport({ ratio: 1 })
+  await expect(dialog.getByRole("button", { name: "Launch Range" })).toBeInViewport({ ratio: 1 })
+  await dialog.getByRole("link", { name: "Open Range Unit" }).press("Tab")
+  await expect(learner.getByRole("navigation", { name: "Outline" }).getByRole("link").first()).toBeFocused()
+  await expect(dialog).toBeHidden()
+  expect(await learner.evaluate(() => window.scrollY)).toBe(position)
+  // At high zoom the panel itself scrolls. Reopening must reveal the focused control.
+  await learner.setViewportSize({ width: 683, height: 310 })
+  await range.press("Enter")
+  await expect(minimize).toBeFocused()
+  const scrolled = await dialog.evaluate(el => {
+    el.scrollTop = el.scrollHeight
+    return el.scrollTop
+  })
+  expect(scrolled).toBeGreaterThan(0)
+  await learner.keyboard.press("Escape")
+  await range.press("Enter")
+  await expect(minimize).toBeFocused()
+  await expect(minimize).toBeInViewport({ ratio: 1 })
+  expect(await dialog.evaluate(el => el.scrollTop)).toBe(0)
+  await learner.keyboard.press("Escape")
+  await learner.evaluate(() => window.scrollTo(0, 0))
+  await learner.setViewportSize(viewport)
   await range.click()
   const unit = dialog.getByLabel("Range Unit")
   await unit.selectOption("second")
@@ -184,7 +216,13 @@ test("launch the chosen Range from the first lesson and grade on its Unit", asyn
   await expect(dialog.getByRole("link", { name: "Open Range Unit" })).toHaveAttribute("href", "/courses/range-practice/second")
   await expect(dialog.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0)
   await shots(learner, "course-range-launch")
-  await checkAll(learner, "Course Ranges window")
+  // Start each sweep before Minimize. Leaving the panel folds it until reopened.
+  await range.focus()
+  await checkAll(learner, "Course Ranges window", async () => {
+    if (!await dialog.isVisible()) await range.click()
+    await expect(unit).toHaveValue("second")
+    await range.focus()
+  })
   await learner.route("**/units/second/launch", (route) =>
     route.fulfill({ status: 409, json: { error: "A slot is unavailable." } }), { times: 1 })
   await dialog.getByRole("button", { name: "Launch Range" }).click()

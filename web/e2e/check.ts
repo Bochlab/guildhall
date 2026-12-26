@@ -49,7 +49,7 @@ async function resize(page: Page, size: { width: number; height: number }) {
 const WIDTHS = { phone: 390, desktop: 1440 }
 
 /** Runs every check at the width of a phone and of a desktop. */
-export async function checkAll(page: Page, where: string) {
+export async function checkAll(page: Page, where: string, afterKeyboard?: () => Promise<void>) {
   const size = page.viewportSize()!
   await page.locator("h1").first().waitFor() // the address changes before the code of its page has loaded
   for (const [name, width] of Object.entries(WIDTHS)) {
@@ -63,6 +63,7 @@ export async function checkAll(page: Page, where: string) {
     await checkLayout(page, `${where} on a ${name}`)
     await checkAxe(page, `${where} on a ${name}`)
     await checkKeyboard(page, `${where} on a ${name}`)
+    await afterKeyboard?.()
   }
   // WCAG reflow: at 400% zoom of a 1280 screen, 320 CSS pixels, nothing scrolls sideways.
   await resize(page, { width: 320, height: 800 })
@@ -74,6 +75,7 @@ export async function checkAll(page: Page, where: string) {
   await checkKeyboard(page, `${where} in forced colors`)
   await page.emulateMedia({ forcedColors: "none" })
   await resize(page, size)
+  await afterKeyboard?.()
 }
 
 /** Only a modal traps focus. With a nonmodal panel, check every control in both the panel and the page. */

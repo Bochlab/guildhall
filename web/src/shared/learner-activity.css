@@ -74,6 +74,13 @@
   border-radius: 5px;
 }
 
+/* At high zoom, use the space above the dock, including the header if needed. */
+@media (max-height: 28rem) {
+  .course-range-card {
+    max-height: calc(100dvh - var(--bottom) - 5rem);
+  }
+}
+
 .course-range-card-content {
   background: var(--panel);
   overflow-wrap: anywhere;
@@ -109,16 +116,27 @@ html:has(.course-range-dock) {
     grid-row: 1;
   }
 
-  .learner-activity-layout[data-outline-open] .course-range-card {
-    position: static;
-    width: auto;
-    max-height: min(34rem, 62dvh);
+  /* On short laptops the sticky column can push the panel above the screen
+     at the end of a lesson. Keep it over the outline, clear of the reading. */
+  @media (height < 55rem) {
+    .learner-activity-layout[data-outline-open] .course-range-card {
+      width: 16.25rem;
+      right: 1.625rem;
+    }
   }
 
-  .learner-activity-side:has(.course-range-card[open]) .learner-outline > div {
-    max-height: min(20dvh, 12rem);
-  }
+  @media (height >= 55rem) {
+    .learner-activity-layout[data-outline-open] .course-range-card {
+      position: static;
+      width: auto;
+      /* Leave room for the outline, its heading, Report and the dock. */
+      max-height: min(34rem, calc(100dvh - var(--top) - 26rem));
+    }
 
+    .learner-activity-side:has(.course-range-card[open]) .learner-outline > div {
+      max-height: min(20dvh, 12rem);
+    }
+  }
 }
 
 /* The notebook temporarily takes the outline's place. Keep the Range dock clear. */
