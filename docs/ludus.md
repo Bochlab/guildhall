@@ -46,7 +46,16 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 Once connected, an Admin can open **Admin > Ludus > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.
 
-Register and install Source assets in Ludus. Guildhall’s catalog is read-only. To publish a Guildhall-managed Range design, use **Forge > Ranges > Bring in files** with the [design project, roles and templates](authoring.md#the-files) it needs. Review the exact dependencies and approve the design in Forge before assigning it or publishing a Course that uses it.
+Guildhall’s catalog is read-only. Choose where you want to use the [optional GOAD library](../courses/README.md).
+
+- **Teach in Guildhall.** In **Forge → Projects → Bring in files → Link a Git repository**, enter `https://github.com/Bochlab/guildhall` and the full commit ID you reviewed. A revision with the library brings in 20 Courses and seven Range designs as drafts. Review dependencies and approve the designs before publishing Courses that use them. Use **Pull** to refresh a linked branch.
+- **Use the seven designs directly in Ludus.** Choose a reviewed release tag containing [source.yml](../source.yml). In an interactive terminal, replace `TAG` below with that tag. Review the designs and dependencies in the picker before installing. The [Ludus CLI](https://docs.ludus.cloud/docs/using-ludus/sources/) can select everything when run without a terminal.
+
+```sh
+ludus source add https://github.com/Bochlab/guildhall --ref TAG
+```
+
+Working offline or with an untagged checkout? [Build the two archives](../courses/README.md#prepare-the-designs) and use the one for your destination. Installing assets in Ludus leaves Course publication and Range approval in Guildhall unchanged.
 
 ## If the tunnel does not come up
 

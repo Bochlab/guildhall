@@ -24,7 +24,9 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
 
-Start with Linux, Windows, networks, SSH or Active Directory. The [GOAD projects](courses/README.md) add 20 Courses you can import separately. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
+Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
+
+**Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Projects → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
 
 ![Six Courses in sequence with the current Course expanded and its first lesson ready to open](docs/assets/path.webp)
 
@@ -95,7 +97,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 | Guide | What it covers |
 | --- | --- |
 | [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios and Ludus Sources |
-| [Connect Ludus](docs/ludus.md) | the admin user, the certificate, the tunnel, a new key or server |
+| [Connect Ludus](docs/ludus.md) | the admin user, certificate, tunnel and optional [GOAD Source](docs/ludus.md#browse-sources) |
 | [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
 | [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |

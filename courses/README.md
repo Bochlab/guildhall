@@ -24,14 +24,14 @@ Eleven Courses offer **Optional practice**. [Limit delegated authority](quay-aut
 
 The repository root is a [Ludus Source](https://docs.ludus.cloud/docs/using-ludus/sources/). It includes seven defensive adaptations of GOAD directory environments. The root [source.yml](../source.yml), [blueprints](../blueprints) and [Ansible roles](../ansible/roles) also work independently of the Courses.
 
-Create separate archives at the repository root. The first contains only native Ludus content, license and notices. The second goes to the instructor.
+For Git imports, [link this repository in Forge or add it in Ludus](../docs/ludus.md#browse-sources). For an offline import, create separate archives at the root of a clean checkout. The first contains only native Ludus content, license and notices. The second goes to the instructor.
 
 ```sh
 tar -czf directory-labs.tar.gz source.yml blueprints ansible LICENSE NOTICE
 tar -czf instructor-projects.tar.gz courses/quay-* courses/minilab-practical courses/forest-practical courses/ws01-practical courses/lx01-practical courses/wazuh-practical
 ```
 
-For standalone use, open the first archive in the Ludus Source picker. Review the designs and dependencies before choosing what to install. The same content can be registered from a clean checkout with `ludus source add -d .`. Registration and installation are distinct. On a connected Guildhall server, an Admin can inspect registered catalogs under **Admin → Ludus → Sources** or **Forge → Ranges → Browse Ludus Sources**. That view is read-only.
+For standalone use, run `ludus source add ./directory-labs.tar.gz` in an interactive terminal. Review the designs and dependencies before choosing what to install. On a connected Guildhall server, an Admin can inspect registered catalogs under **Admin → Ludus → Sources** or **Forge → Ranges → Browse Ludus Sources**. That view is read-only.
 
 For a Guildhall-managed class, bring the designs into **Forge → Ranges → Bring in files** and follow the regular dependency and release review. Use an isolated training server. Never attach a second provisioner to a Guildhall-managed Range.
 
