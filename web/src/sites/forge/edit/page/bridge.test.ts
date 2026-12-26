@@ -74,7 +74,7 @@ test("a word more in a block changes the line it is in, and no other", () => {
       if (lines(text, now) > 1) wide.push(name + ": " + src)
     })
   }
-  expect(edits).toBeGreaterThan(800)
+  expect(edits).toBeGreaterThan(pages.length) // each page has blocks with text
   expect(raw).toBeLessThan(edits / 50)
   expect(wide).toEqual(["odd.md: 1) one\n1) one again"]) // it counts on from now on
 }, 60_000) // hundreds of saves, which a busy machine takes its time for

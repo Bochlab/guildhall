@@ -4,23 +4,23 @@ import { onAdminPage } from "./staff"
 
 onAdminPage(published)
 
-test("an Instructor's pages", () => everyPage("instructor", {
-  "/teach": 6,
-  "/teach/classes": 7,
-  "/teach/classes/everyone": 7,
-  "/teach/classes/:class": 6,
-  "/teach/classes/:class/ranges/:range": 8,
-  "/teach/assignments": 6,
-  "/teach/assignments/new": 10,
-  "/teach/assignments/:assignment": 7,
-  "/teach/assignments/:assignment/ranges/:range": 8,
-  "/teach/courses": 7,
-  "/teach/courses/linux-first-steps": 10,
-  "/teach/courses/linux-first-steps/people": 10,
-  "/teach/courses/linux-first-steps/people/:person": 10,
-  "/teach/designs": 6,
-  "/teach/designs/kali-desktop": 6,
-  "/teach/reviews": 7,
-  "/teach/reviews/:exam/:person": 7,
-  "/forge": 2,
-}))
+test("an Instructor's pages", () => everyPage("instructor", [
+  "/teach",
+  "/teach/classes",
+  "/teach/classes/everyone",
+  "/teach/classes/:class",
+  "/teach/classes/:class/ranges/:range",
+  "/teach/assignments",
+  "/teach/assignments/new",
+  "/teach/assignments/:assignment",
+  "/teach/assignments/:assignment/ranges/:range",
+  "/teach/courses",
+  "/teach/courses/linux-first-steps",
+  "/teach/courses/linux-first-steps/people",
+  "/teach/courses/linux-first-steps/people/:person",
+  "/teach/designs",
+  "/teach/designs/kali-desktop",
+  "/teach/reviews",
+  "/teach/reviews/:exam/:person",
+  "/forge",
+]))

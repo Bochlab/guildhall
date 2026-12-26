@@ -28,7 +28,7 @@ function LineEdge({ data }: EdgeProps<Edge<LineData>>) {
       <BaseEdge path={path} style={{ stroke: color, strokeWidth: on ? 2.5 : 1.5 }} />
       {head && <path d={`M${head.x} ${head.y}l-5 ${head.up ? 9 : -9}h10z`} fill={color} />}
       <EdgeLabelRenderer>
-        <button type="button" aria-pressed={on} onClick={pick} style={{ transform: `translate(-50%,-50%) translate(${at.x}px,${at.y}px)` }} className="nodrag nopan pointer-events-auto absolute z-10 rounded border border-line bg-bg px-1.5 text-count text-muted hover:border-accent aria-pressed:border-accent aria-pressed:text-accent">{label || <span aria-hidden>...</span>}{!label && <span className="sr-only">A line without words</span>}</button>
+        <button type="button" aria-pressed={on} onClick={pick} style={{ transform: `translate(-50%,-50%) translate(${at.x}px,${at.y}px)` }} className="nodrag nopan pointer-events-auto absolute z-10 rounded border border-line bg-bg min-h-6 min-w-6 px-1.5 text-count text-muted hover:border-accent aria-pressed:border-accent aria-pressed:text-accent">{label || <span aria-hidden>...</span>}{!label && <span className="sr-only">A line without words</span>}</button>
       </EdgeLabelRenderer>
     </>
   )

@@ -109,7 +109,7 @@ const Code = CodeBlock.extend({
     return (
       <NodeViewWrapper className="example">
         <div className="border-b px-3 py-1.5" contentEditable={false}>
-          <select aria-label="Kind of code" className="bg-window-bar font-mono text-small text-accent uppercase" value={language} onChange={(e) => updateAttributes({ language: e.target.value || null })}>{[...new Set([...LANGUAGES, language])].map((l) => <option key={l} value={l}>{l || "text"}</option>)}</select>
+          <select aria-label="Kind of code" className="h-6 bg-window-bar font-mono text-small text-accent uppercase" value={language} onChange={(e) => updateAttributes({ language: e.target.value || null })}>{[...new Set([...LANGUAGES, language])].map((l) => <option key={l} value={l}>{l || "text"}</option>)}</select>
         </div>
         <pre><NodeViewContent<"code"> as="code" /></pre>
       </NodeViewWrapper>

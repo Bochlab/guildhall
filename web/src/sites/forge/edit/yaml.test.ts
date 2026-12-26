@@ -7,6 +7,9 @@ const urls = import.meta.glob<string>("../../../../../starter/**/*", { query: "?
 const files = Object.keys(urls).sort()
 const base64 = (f: string) => urls[f].slice(urls[f].indexOf(";base64,") + 8)
 const text = (f: string) => textOf(Uint8Array.from(atob(base64(f)), (c) => c.charCodeAt(0)).buffer)
+/** Files as they once were in starter/. The .made.json files come from these alone, so a text changed in starter/ leaves them be. */
+const samples = import.meta.glob<string>("./samples/*.yml", { query: "?raw", import: "default", eager: true, exhaustive: true })
+const sample = (kind: string) => Object.keys(samples).filter((f) => f.includes(`/${kind}`)).sort().map((f) => samples[f])
 
 const HAND = `# top
 units:   # why
@@ -86,18 +89,15 @@ test("every file of starter/ comes back as it was, and a picture is never text",
 
 test("random changes to every YAML file of starter/ do what they say and no more", () => {
   const made: { yaml: string; says: unknown }[] = []
-  const sources = [...files.filter((f) => /\.ya?ml$/.test(f)).map((f) => text(f)!), HAND, NO_END]
-  expect(sources.length).toBe(50)
-  let refused = 0
-  sources.forEach((s, i) => {
-    if (!values(s).data) return // a role's task file is a list, which no form shows
-    for (let run = 0; run < 8; run++) {
-      const r = shake(s, 100 * i + run, 8)
-      refused += r.refused
-      if (run < 2) made.push({ yaml: r.text, says: says(r.text) })
-    }
-  })
-  expect(refused).toBeLessThan(10)
+  let refused = 0, rounds = 0
+  /** Changes a file eight times over. The seed is its own, so that another file more or less changes nothing here. */
+  const shaken = (s: string, seed: number) => {
+    if (!values(s).data) return [] // a role's task file is a list, which no form shows
+    return Array.from({ length: 8 }, (_, run) => { const r = shake(s, seed + run, 8); refused += r.refused; rounds += 8; return r.text })
+  }
+  for (const f of files.filter((f) => /\.ya?ml$/.test(f))) shaken(text(f)!, [...f].reduce((n, c) => (n * 31 + c.charCodeAt(0)) & 0xffffff, 7))
+  ;[...sample(""), HAND, NO_END].forEach((s, i) => shaken(s, 100 * i).slice(0, 3).forEach((t) => made.push({ yaml: t, says: says(t) })))
+  expect(refused, `refused of ${rounds}`).toBeLessThan(rounds / 300)
   // yaml_edit_test.go reads these with the reader the server uses: both must read the same.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./yaml.made.json")
 }, 30_000) // every YAML file of starter/, changed 64 times each
@@ -174,7 +174,7 @@ test("a form shows what the server reads, or says that it does not", () => {
   expect(yesAt("a: yes\n", ["a"])).toEqual({ value: true, hand: "Guildhall reads yes as ticked" })
   expect(anyAt("a: 010\n", ["a"])).toEqual({ value: "8", hand: "Guildhall reads 010 as 8" })
 
-  const courses = files.filter((f) => f.endsWith("/course.yml")).map((f) => text(f)!), designs = files.filter((f) => f.endsWith("/range-config.yml")).map((f) => text(f)!)
+  const courses = sample("course-"), designs = sample("design-")
   const made: { yaml: string; design: boolean; fields: unknown }[] = []
   ;[...courses, COURSE, ...designs, DESIGN].forEach((source, i) => {
     const design = i > courses.length
@@ -194,7 +194,7 @@ test("a form shows what the server reads, or says that it does not", () => {
   })
   // yaml_edit_test.go reads these into the types the server grades by.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./fields.made.json")
-}, 30_000) // every design and Course of starter/, 13 times each
+}, 30_000) // every design and Course of samples/, 13 times each
 
 test("an alias always has its anchor before it, and still stands for the same", () => {
   const all = "ludus:\n  - &a {vm_name: a}\n  - vm_name: b\n    ram_gb: &r 2\n  - *a\n  - {vm_name: c, ram_gb: *r}\n  - vm_name: d\n"

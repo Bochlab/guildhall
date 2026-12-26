@@ -253,7 +253,7 @@
 
   /* The map of a Range, drawn by React Flow, whose own colors these are. */
   .map { --xy-edge-stroke: var(--muted); --xy-connectionline-stroke: var(--accent); --xy-attribution-background-color: transparent; --xy-background-color: transparent; }
-  .map .react-flow__attribution a { color: var(--muted); font-size: 0.6875rem; }
+  .map .react-flow__attribution a { display: inline-block; color: var(--muted); font-size: 0.6875rem; line-height: 1.5rem; }
   /* A line ends at the box, not at a dot on its edge (shared/MapHandles.tsx). */
   .map .map-end { width: 1px; height: 1px; min-width: 0 !important; min-height: 0 !important; border: 0; opacity: 0; } /* what the library says stands outside of any layer */
   .map .map-grip { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border: 1px solid var(--border); border-radius: 5px; --xy-handle-background-color: var(--panel); color: var(--accent); }

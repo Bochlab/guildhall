@@ -28,6 +28,8 @@ One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve
 ## Packaging
 
 - One Dockerfile makes the program for the image and for the archives, so every install runs the same build. Go cross-compiles for arm64, so nothing is emulated and no release tool is needed.
+- Each release reports its memory at rest and the size of its image on the page of its run in GitHub Actions. They are measurements, and nothing fails on them.
+- Renovate opens one pull request a week with the newer versions of what is pinned here, one more for each major version, and one at once for a known hole (`.github/renovate.json5`). A person merges it, after the whole CI.
 - The image is the program on distroless static (49 MB, 13 MB to download), by digest, with a read-only root, no capability and one volume. The program is its own health check.
 - Every install is **one replica that stops before the next one starts** (`Recreate` in the chart): the jobs and claims are in memory and there is one WireGuard identity.
 - The chart always has a volume, with Postgres too, as Guildhall's keys are there. An uninstall keeps it.

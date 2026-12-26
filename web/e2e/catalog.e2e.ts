@@ -266,7 +266,7 @@ test("launch a Range by itself, then destroy it", async () => {
   await page.getByRole("region", { name: "Launch a Range" }).getByRole("button", { name: /^AD basic/ }).click()
   await expect(page).toHaveURL(/\?launch=ad-basic$/)
   await expect(page.getByRole("dialog", { name: "AD basic" })).toBeVisible()
-  // A card opens its Launch panel as a drawer; checkAll checks it at phone, tablet and desktop widths.
+  // A card opens its Launch panel as a drawer; checkAll checks it at phone and desktop widths.
   await checkAll(page, "launch panel")
   await page.getByRole("dialog", { name: "AD basic" }).getByRole("button", { name: "Launch Range" }).click()
   await expect(page).toHaveURL(/\/ranges\?range=\d+$/)

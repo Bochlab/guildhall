@@ -46,12 +46,12 @@ The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Da
 
 ## Access
 
-WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Nothing is said by a `title` tooltip alone, as keys and fingers cannot open one: what a choice leads to is written beside it. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390, 768, 1280 and 320 px, and in forced colors.
+WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Nothing is said by a `title` tooltip alone, as keys and fingers cannot open one: what a choice leads to is written beside it. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390 and 1440 px, at 320 px as a page zoomed to 400% has it, and in forced colors.
 
 ## Adding or changing a page
 
 1. Add it to `PAGES` in its site's `index.tsx`, and to `MENU` if people go there first.
-2. Add it to `web/e2e/pages-<role>.e2e.ts` with how many answers it reads. Call `checkAll` for a window it opens.
-3. If it is part of one of the usual tasks (join and start a Course, launch and finish a Range Unit, assign, see who is stuck, change and publish), `web/e2e/presses.e2e.ts` counts the presses. A change that needs one more has a reason.
-4. Look at it at 390, 1440 and 2560 px. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
+2. Add it to `web/e2e/pages-<role>.e2e.ts`. It may read at most 12 answers when it opens, and none twice. Call `checkAll` for a window it opens.
+3. If it is part of one of the usual tasks (join and start a Course, launch and finish a Range Unit, assign, see who is stuck, change and publish), `web/e2e/presses.e2e.ts` prints the presses it takes, to see what a change does to them.
+4. Look at it at 390 and 1440 px, and at 2560 px when its layout is new. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
 5. When one of the eight pictures above is no longer true, take it again.

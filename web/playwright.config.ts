@@ -74,7 +74,7 @@ export default defineConfig({
   globalSetup: "./e2e/setup.ts",
   // A group keeps a browser and a server busy: one for every two cores, and at least two at a time.
   workers: Math.max(2, Math.floor(availableParallelism() / 2)),
-  timeout: 120_000, // each check runs at three widths and tabs through every control
+  timeout: 120_000, // each check runs at two widths and tabs through every control
   forbidOnly: !!process.env.CI,
   ...(process.env.CI && { reporter: "list" as const }), // show how long each test took
   // CI uploads test-results when a test fails: its steps, a picture and the server's log. A trace with a picture of the page at

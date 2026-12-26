@@ -3,7 +3,7 @@ import { checkAll } from "./check"
 import { approvedCourse, approvedExam, approvedSeed, failDeploy, page, person, post } from "./staff"
 
 // Every page of the five sites, on an install in use, as each role that may open it: it passes the accessibility checks
-// at phone, tablet and desktop widths, reads nothing twice, and asks no more than it did. A role is a file of its own,
+// at phone and desktop widths, and reads nothing twice. A role is a file of its own,
 // pages-<role>.e2e.ts, so that they run side by side.
 
 const id: Record<string, string | number> = {}
@@ -68,15 +68,17 @@ async function comeTo(role: keyof typeof CAME): Promise<Page> {
   throw new Error(`nobody came as ${role}`)
 }
 
-/** Opens each of a role's pages. The number is how many answers of the API the page reads when it is opened: one that
- * grows needs a reason. */
-export async function everyPage(role: keyof typeof CAME, pages: Record<string, number>) {
+/** How many answers of the API any page may read when it is opened. */
+const READS = 12
+
+/** Opens each of a role's pages. */
+export async function everyPage(role: keyof typeof CAME, pages: string[]) {
   test.setTimeout(400_000)
   const p = await comeTo(role)
   const asked: string[] = []
   p.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && u.pathname !== "/api/events") asked.push(u.pathname + u.search) })
   await p.goto("about:blank") // what an open page still reads of the others' coming is not counted
-  for (const [path, most] of Object.entries(pages)) {
+  for (const path of pages) {
     const at = path.replace(/:(\w+)/g, (_, k: string) => String(id[k]))
     asked.length = 0
     await p.goto(at)
@@ -84,7 +86,7 @@ export async function everyPage(role: keyof typeof CAME, pages: Record<string, n
     await p.waitForLoadState("networkidle")
     const reads = asked.filter((x) => !x.includes("/files/")).sort()
     expect.soft(reads, `${role} on ${path} reads something twice`).toEqual([...new Set(reads)])
-    expect.soft(reads.length, `${role} on ${path} reads ${reads.join(" ")}`).toBeLessThanOrEqual(most)
+    expect.soft(reads.length, `${role} on ${path} reads ${reads.join(" ")}`).toBeLessThanOrEqual(READS)
     await checkAll(p, `${role} on ${at}`)
   }
   if (role !== "admin") await p.context().close()

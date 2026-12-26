@@ -11,7 +11,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 - **A grip shows only where something can be changed**, once for each box and away from the lines. A drawing to read has none.
 - **The same is there in words**: the rules under the map, the list in place of the path, the text below a diagram. The list is what a page opens with, unless the drawing is why people come.
 - **It fits its page.** It is laid out for the width there is, scrolls with the page, and does not zoom or pan by accident.
-- A screenshot decides. Look at line ends and labels at full size, at 390, 1440 and 2560 pixels.
+- A screenshot decides. Look at line ends and labels at full size, at 390 and 1440 pixels, and at 2560 when the layout is new.
 
 ## React Flow
 
