@@ -85,7 +85,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 | [Docker](docs/install-docker.md) | one container with Compose, on SQLite or Postgres |
 | [Kubernetes](docs/install-kubernetes.md) | a Helm chart, with a volume or a CloudNativePG cluster |
 | [Linux](docs/install-linux.md) | one program and a systemd service, on amd64 or arm64 |
-| [Proxmox VE](docs/install-proxmox.md) | a script that makes an unprivileged container |
+| [Proxmox VE](docs/install-proxmox.md) | one command that makes a container |
 
 ## Guides
 

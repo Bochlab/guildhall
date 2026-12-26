@@ -141,8 +141,10 @@ const readme = read("README.md")
 const part = (title) => readme.match(new RegExp("^## " + title + "\\n[\\s\\S]*?(?=^## |$(?![\\s\\S]))", "m"))[0]
 const quick = part("Try the development version")
 
+const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
 const home = fill(read("site/home.html"), {
-  quick: renderToStaticMarkup(h(Code, { source: quick.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" })),
+  quick: shell(quick),
+  proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
 for (const [, file] of home.matchAll(/src="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
   const art = file.endsWith(".png")

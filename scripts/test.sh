@@ -344,7 +344,9 @@ site)
   npm --prefix web run site
   ;;
 lint)
-  shellcheck -S warning deploy/*.sh scripts/*.sh scripts/hooks/*
+  shellcheck -S warning deploy/*.sh deploy/proxmox/*.sh scripts/*.sh scripts/hooks/*
+  # They load the wizard from the network.
+  shellcheck -S warning -e SC1090 deploy/proxmox/*/*.sh
   scripts/test-chart.sh
   COMPOSE_PROFILES=postgres POSTGRES_PASSWORD=x docker compose config -q
   generated
