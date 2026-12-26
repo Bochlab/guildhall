@@ -178,6 +178,10 @@ func (r *Registration) StateKey(au int, id string) Key {
 	return Key{Resource: "activities/state", Activity: r.Course.AUs[au].ID, Agent: identifier(r.Actor), Registration: r.Code, ID: id}
 }
 
+// OwnStateID is the state document in which Guildhall keeps what a person did in an AU it made itself: answers, attempts and
+// cards. It is written with Records alone, never by a page.
+const OwnStateID = "https://guildhall.invalid/cmi5/state/au"
+
 // ownState refuses a state request that is not of the session's AU, in its registration.
 func (r *Registration) ownState(s *Session, method string, q url.Values) error {
 	id := q.Get("stateId")
@@ -196,6 +200,8 @@ func (r *Registration) ownState(s *Session, method string, q url.Values) error {
 		return refuse("8.1.3.0-3 state of another agent")
 	case id == "LMS.LaunchData" && method != "GET":
 		return refuse("10.2.1.0-5 LaunchData written")
+	case id == OwnStateID && method != "GET":
+		return refuse("Guildhall's own state written")
 	case s.Mode == Review && method != "GET":
 		// A Review reads the registration as its Normal launches left it.
 		return refuse("state written in Review")

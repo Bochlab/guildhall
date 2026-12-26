@@ -169,7 +169,7 @@ units:
         points: 15
         vm: "{{ range_id }}-office"
         command: |
-          $rules = Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -contains '8620' } | Get-NetFirewallRule
+          $rules = Get-NetFirewallPortFilter -Protocol TCP | Where-Object { @($_.LocalPort).Count -eq 1 -and $_.LocalPort -contains '8620' } | Get-NetFirewallRule
           if (-not ($rules | Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' -and "$($_.Action)" -eq 'Allow' })) { exit 1 }
         hints:
           - "Find the port first. Then the firewall needs one new rule, for visitors who come in."

@@ -2,14 +2,15 @@
 
 You are the administrator of `guild.test`. Launch the Range and open the desktop of the member server, whose name ends in `-admin`.
 
-## Sign in to the domain
+## Work as the domain admin
 
-The desktop may already show `localuser`. That account exists on this server only and cannot change the domain. So sign out, choose **Other user** and sign in with:
+The desktop is signed in as `localuser`. That account exists on this server only and cannot change the domain. Do not sign out: open PowerShell and start a second one as `domainadmin`, with the password `password`.
 
-- Name: `GUILD\domainadmin`
-- Password: `password`
+```powershell
+runas /user:GUILD\domainadmin powershell
+```
 
-Start PowerShell with **Run as administrator**. The name of the domain controller, which the DNS tools ask for, is in `$env:LOGONSERVER`, behind the two backslashes. `(Get-ADDomainController).Name` shows it too.
+Do all your work in the new window, whose title names `GUILD\domainadmin`. The programs you start from it, such as `dsa.msc` for the accounts and `gpmc.msc` for Group Policy, run as `domainadmin` too. The DNS tools ask for the name of the domain controller: `(Get-ADDomainController).Name` shows it.
 
 ## Monday: a new team
 

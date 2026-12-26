@@ -92,6 +92,11 @@ const CodeBlock: Components["pre"] = ({ node, children }) => {
   )
 }
 
+/** The key in a link to a unit. One that is not encoded as an address is taken as written. */
+function unitKey(href: string) {
+  try { return decodeURIComponent(href.slice(1)) } catch { return href.slice(1) }
+}
+
 /** Where the browser gets an image of the page at path: from files, the folder of its Course. "" is an image that is not shown. */
 export function imageUrl(files: string, path: string, url: string) {
   try {
@@ -117,7 +122,7 @@ export function CourseMarkdown({ courseId, files, path, text }: { courseId: numb
         components={{
           h1: "h4", h2: "h5", h3: "h6", h4: "h6", h5: "h6",
           // The notes at the foot of a page have links of their own; any other # is a unit of the Course.
-          a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? <ToUnit unit={decodeURIComponent(rest.href.slice(1))}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
+          a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? <ToUnit unit={unitKey(rest.href)}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
           p: ({ children }) => {
             const diagram = isValidElement<{ src?: string }>(children) && children.type === "img" && children.props.src
             return <p>{diagram

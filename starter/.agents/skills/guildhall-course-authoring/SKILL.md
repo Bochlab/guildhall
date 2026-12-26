@@ -124,7 +124,7 @@ A Check is good when it fails for everybody who has not done the work, and passe
 | Worked out a value | `flag`, a typed answer | the port a service listens on, as your design set it |
 | Did not do what is forbidden | any of these with `expect: no_match` | nobody signed in as root |
 
-- One Check for each thing learned, two to four in a unit. Points say what matters more, and `required: true` marks what nobody may miss.
+- One Check for each thing learned: two to four in a unit that teaches one thing, up to eight in the lab at the end of a Course. Points say what matters more, and `required: true` marks what nobody may miss.
 - The `description` tells the learner what is looked at, not how it is done.
 - Someone with admin rights on a VM can change its logs and state. There, let a `seeded_flag` be the proof and an `events` Check support it.
 

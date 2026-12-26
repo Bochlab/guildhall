@@ -179,6 +179,51 @@ func TestAPersonHasOnlySoManyDesktopsOpen(t *testing.T) {
 	}
 }
 
+// An open desktop ends with the right to it: when the Range is destroyed, and when the login ends.
+func TestAnOpenDesktopEndsWithTheRightToIt(t *testing.T) {
+	t.Parallel()
+	a, trainee, id, _ := workstationRange(t)
+	a.desktopCheck = 50 * time.Millisecond
+	a.start()
+	admin := a.adminLogin()
+	open := func(cookie string) net.Conn {
+		t.Helper()
+		c, status := a.openDesktop(a.desktop(cookie, id), cookie)
+		if status != 101 {
+			t.Fatalf("open: %d", status)
+		}
+		if got, err := fakevm.AskDesktop(c, fakevm.Desktop{Version: 3390, Destination: "x", X224: fakevm.X224Ask}); err != nil || got.Error.Code != 0 {
+			t.Fatalf("the desktop: %+v %v", got, err)
+		}
+		return c
+	}
+	echo := func(c net.Conn) error {
+		c.Write([]byte("hello"))
+		_, err := io.ReadFull(c, make([]byte, 5))
+		return err
+	}
+	ended := func(what string, c net.Conn) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); echo(c) == nil; time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s: the desktop is still open", what)
+			}
+		}
+	}
+	mine, theirs := open(trainee), open(admin)
+	time.Sleep(200 * time.Millisecond) // it was looked at a few times
+	if echo(mine) != nil || echo(theirs) != nil {
+		t.Fatal("a desktop ended while its person may have it")
+	}
+	a.must(204, a.do("POST", "/api/logout", nil, "Cookie", trainee))
+	ended("signed out", mine)
+	if err := echo(theirs); err != nil {
+		t.Fatalf("somebody else's ended with it: %v", err)
+	}
+	a.destroyRange(admin, id)
+	ended("the Range destroyed", theirs)
+}
+
 // Without the tunnel there is no remote desktop, and the page goes on with the console, which needs none.
 func TestWithoutTheTunnelTheConsoleIsWhatIsLeft(t *testing.T) {
 	t.Parallel()

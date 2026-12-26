@@ -97,7 +97,7 @@ func LoadEntry(z []byte, au PackageAU) (LearnerUnit, map[string]string, error) {
 
 // auStateID is the state document Guildhall keeps for each generated AU in a registration: the person's submitted and draft
 // responses and the last result, carried across launches.
-const auStateID = "https://guildhall.invalid/cmi5/state/au"
+const auStateID = cmi5.OwnStateID
 
 type auDoc struct {
 	Responses map[string]string `json:"responses,omitempty"`

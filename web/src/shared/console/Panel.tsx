@@ -6,9 +6,10 @@ import type { LearnUnit, LMSSession, Range, Status, Topology } from "@/api/types
 import { CopyButton } from "@/components/more"
 import { Button, Note, RankGem, ReadError } from "@/components/ui"
 import { keep, kept } from "@/lib/kept"
-import { plural } from "@/lib/course"
+import { outlineUnits, plural, unitHref } from "@/lib/course"
 import { ReadingText } from "@/shared/Activity"
 import { NetworkMap } from "@/shared/NetworkMap"
+import { Units } from "@/shared/ToUnit"
 import { Checks, nextStep, type OpenCourse, type useLearnCourse } from "@/shared/RangeUnit"
 import { Countdown, useRankOf } from "@/shared/RangeState"
 import type { State } from "./Console"
@@ -26,7 +27,9 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
   const at = tabs.some(([t]) => t === tab) ? tab : tabs[0][0]
   const pick = (t: Tab) => { setTab(t); keep("console-tab", t) }
   const rankOf = useRankOf()
-  const u = lesson?.u
+  const u = lesson?.u, c = lesson?.course.data
+  // Opened from another LMS, nothing leads into the Course around the unit.
+  const units = c && { apart: true, here: u!.key!, units: outlineUnits(c.units).map((x) => ({ key: x.key ?? "", title: x.title, to: launched || x.blocked ? undefined : unitHref(c, x, false, c.id) })) }
   // Each tab opens where it was left, as a task and its hint are read side by side.
   const box = useRef<HTMLDivElement>(null), left = useRef<Partial<Record<Tab, number>>>({})
   useLayoutEffect(() => { box.current!.scrollTop = left.current[at] ?? 0 }, [at])
@@ -58,7 +61,7 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
       <div key={at} ref={box} onScroll={(e) => { left.current[at] = e.currentTarget.scrollTop }} id="console-tab" role="tabpanel" aria-labelledby={`tab-${at}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-4">
         {lesson?.course.isError && at !== "machine" && <ReadError className="mb-4" what="This Course" error={lesson.course.error} onRetry={() => lesson.course.refetch()} retrying={lesson.course.isFetching} stale />}
         {unread && <ReadError className="mb-4" what="The instructions and Checks" error={unread.error} onRetry={() => unread.refetch()} retrying={unread.isFetching} />}
-        {at === "lesson" && u && <ReadingText title={u.title} courseId={lesson!.course.data.id} path={u.instructions ?? ""} text={u.text ?? ""} />}
+        {at === "lesson" && u && <Units.Provider value={units}><ReadingText title={u.title} courseId={lesson!.course.data.id} path={u.instructions ?? ""} text={u.text ?? ""} /></Units.Provider>}
         {at === "lesson" && u && <Button variant="normal" className="mt-5" onClick={() => pick("checks")}>{u.passedAt ? "See the Checks" : `Answer ${plural(u.checks?.length ?? 0, "Check")}`} <ArrowRight aria-hidden /></Button>}
         {at === "checks" && u && <Checks key={`${lesson!.course.data.id}/${u.key}`} slug={lesson!.course.data.slug} course={lesson!.course.data} u={u} lead={!next} next={next} apart gone={lesson!.course.isError} onAnswer={() => {}} onSubmitted={() => {}} />}
         {at === "machine" && <Machine {...{ id, r, screen, copied, basic, on: state === "open" }} />}

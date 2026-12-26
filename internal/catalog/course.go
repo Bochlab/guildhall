@@ -873,10 +873,13 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 		if imported {
 			break
 		}
-		for field, text := range map[string][]byte{"page": co.files[u.Page], "instructions": co.files[u.Instructions], "debrief": []byte(u.Debrief)} {
-			for _, m := range mdUnitLink.FindAllSubmatch(mdCode.ReplaceAll(text, nil), -1) {
+		for _, in := range []struct {
+			field string
+			text  []byte
+		}{{"page", co.files[u.Page]}, {"instructions", co.files[u.Instructions]}, {"debrief", []byte(u.Debrief)}} {
+			for _, m := range mdUnitLink.FindAllSubmatch(mdCode.ReplaceAll(in.text, nil), -1) {
 				if key := string(m[1]); !slices.ContainsFunc(co.Units, func(x api.CourseUnit) bool { return x.Key == key }) {
-					bad(i, on(field, "%q links to the unit #%s, and this Course has no unit with that key", cmp.Or(u.Title, u.Key), key))
+					bad(i, on(in.field, "%q links to the unit #%s, and this Course has no unit with that key", cmp.Or(u.Title, u.Key), key))
 					break
 				}
 			}

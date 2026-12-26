@@ -1066,6 +1066,15 @@ func (r *Ranges) ConsoleVM(ctx context.Context, p db.Person, id int64) (int, err
 	return vm.ProxmoxID, err
 }
 
+// MayUse is nil while p may act on the Range and it is deployed. It asks the database alone, so it may be asked often.
+func (r *Ranges) MayUse(ctx context.Context, p db.Person, id int64) error {
+	row, err := r.owned(ctx, p, id)
+	if err == nil && row.State != "deployed" {
+		err = ErrNotDeployed
+	}
+	return err
+}
+
 // Desktop is the remote desktop of a Workstation: where it is, the login it ships with, and the Proxmox ID of its VM.
 type Desktop struct {
 	Address, Username, Password string

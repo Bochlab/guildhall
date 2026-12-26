@@ -339,6 +339,7 @@ func TestOnlyTheLaunchsOwnAUTrafficIsTaken(t *testing.T) {
 		"no registration":       {"GET", "activities/state", stateOf(func(q url.Values) { q.Del("registration") }), "", nil, 403},
 		"LaunchData written":    {"PUT", "activities/state", l.stateQuery("LMS.LaunchData"), "{}", nil, 403},
 		"LaunchData deleted":    {"DELETE", "activities/state", l.stateQuery("LMS.LaunchData"), "", nil, 403},
+		"Guildhall's own state": {"PUT", "activities/state", l.stateQuery("https://guildhall.invalid/cmi5/state/au"), `{"cards":{"x":{}}}`, nil, 403},
 		"another's preferences": {"GET", "agents/profile", url.Values{"profileId": {"cmi5LearnerPreferences"}, "agent": {o.actor}}, "", nil, 403},
 		"preferences written":   {"PUT", "agents/profile", url.Values{"profileId": {"cmi5LearnerPreferences"}, "agent": {l.actor}}, `{"languagePreference":"en","audioPreference":"on"}`, nil, 403},
 		"another profile":       {"GET", "agents/profile", url.Values{"profileId": {"notes"}, "agent": {l.actor}}, "", nil, 403},

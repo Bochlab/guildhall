@@ -3,8 +3,9 @@ import { Link, useLocation } from "react-router"
 import type { LearnCourse, LearnUnit } from "@/api/types"
 import { outlineUnits, unitHref } from "@/lib/course"
 
-/** The Course around the text shown, whose units a link such as [Take over the server](#take-over) leads to. */
-export const Units = createContext<{ here: string; units: { key: string; title: string; to?: string }[] } | undefined>(undefined)
+/** The Course around the text shown, whose units a link such as [Take over the server](#take-over) leads to. Apart, each
+ * opens a tab of its own: the text is beside a machine, whose page would end. */
+export const Units = createContext<{ apart?: boolean; here: string; units: { key: string; title: string; to?: string }[] } | undefined>(undefined)
 
 /** Where a link in a text led from: the unit read, at the link itself, so the way back ends where the person was. */
 export type Read = { title: string; to: string }
@@ -14,6 +15,7 @@ export type Read = { title: string; to: string }
 export function ToUnit({ unit, children }: { unit: string; children: ReactNode }) {
   const around = useContext(Units), at = around?.units.find((u) => u.key === unit), to = at?.to
   if (!at) return <a href={`#${unit}`}>{children}</a>
+  if (to && around!.apart) return <a href={to} target="_blank" rel="noreferrer">{children}</a>
   return to ? <Way id={`to-${unit}`} to={to} from={around!.units.find((u) => u.key === around!.here)}>{children}</Way> : <>{children}</>
 }
 

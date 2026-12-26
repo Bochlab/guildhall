@@ -307,16 +307,21 @@ func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.
 	defer c.CloseNow()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	go func() { // a proxy in front ends a quiet socket, and a browser that is gone answers no ping
+	// It ends with the right to it: the login, the Range and who may use it are looked at again. The ping is for a proxy in
+	// front, which ends a quiet socket, and for a browser that is gone, which answers none.
+	go func() {
 		defer cancel()
-		for every := time.NewTicker(desktopPing); ; {
+		for every := time.NewTicker(s.desktopCheck); ; {
 			select {
 			case <-ctx.Done():
 				every.Stop()
 				return
 			case <-every.C:
 			}
-			alive, done := context.WithTimeout(ctx, desktopPing)
+			if now, err := s.sessionPerson(r); err != nil || s.ranges.MayUse(ctx, now, id) != nil {
+				return
+			}
+			alive, done := context.WithTimeout(ctx, desktopAnswer)
 			err := c.Ping(alive)
 			done()
 			if err != nil {
@@ -335,8 +340,11 @@ func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.
 // maxDesktops is how many remote desktops a person may have open at once: each holds a connection through the tunnel.
 const maxDesktops = 5
 
-// desktopPing is how often a remote desktop's socket is asked whether the browser is there.
-const desktopPing = 20 * time.Second
+// desktopAnswer is how long the browser may take to answer a ping.
+const desktopAnswer = 20 * time.Second
+
+// WithDesktopCheck sets how often an open remote desktop is looked at again.
+func WithDesktopCheck(d time.Duration) Option { return func(s *Server) { s.desktopCheck = d } }
 
 // rdp downloads a .rdp file for the Range's Workstation. It holds no password.
 func (s *Server) rdp(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {

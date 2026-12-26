@@ -46,6 +46,10 @@ test("a link to a unit leads there in a Course, and is plain text while that is 
   const within = renderToStaticMarkup(<MemoryRouter><Units.Provider value={{ here: "one", units }}><CourseMarkdown courseId={7} path="lesson.md" text={text} /></Units.Provider></MemoryRouter>)
   expect(within).toContain('href="/courses/c/lab"')
   expect(within.match(/<a /g)).toHaveLength(1)
+  // Beside a machine a link opens a tab of its own, as the machine's page would end.
+  const beside = renderToStaticMarkup(<MemoryRouter><Units.Provider value={{ here: "one", units, apart: true }}><CourseMarkdown courseId={7} path="lesson.md" text={text} /></Units.Provider></MemoryRouter>)
+  expect(beside).toContain('<a href="/courses/c/lab" target="_blank"')
+  expect(render("[half off](#%ff)")).toContain("half off") // not an address, and the page still shows
   expect(within).toContain(" shut</p>")
 })
 
