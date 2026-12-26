@@ -59,7 +59,7 @@ function ChooseReport({ steps, value, cancel, onChange }: Pick<Props, "steps" | 
             </Button>
           </div>
           {editing
-            ? <textarea autoFocus className="input block font-mono" rows={7} aria-label="Report copy" aria-describedby={hint}
+            ? <textarea autoFocus className="input block font-mono" rows={7} aria-label="Report copy" aria-describedby={hint} aria-invalid={excess > 0 || undefined}
                 autoComplete="off" value={excerpt} onChange={e => setCopy({ slug, text: e.target.value })} />
             : <div className="max-h-[35vh] overflow-auto" tabIndex={0} role="region" aria-label="Saved Course report"><ReportPreview text={report} /></div>}
           <div id={hint} role="status" className="text-small text-muted">

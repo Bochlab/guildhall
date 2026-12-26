@@ -63,6 +63,8 @@ test("Campaign portfolio keeps drafts private and returns a released grade for r
   await expect(learner.getByText("Portfolio submitted.")).toBeVisible()
   const receipt = learner.getByRole("status").filter({ hasText: "Portfolio submitted." })
   await expect(receipt).toBeFocused()
+  await expect(receipt).toHaveAccessibleName("Portfolio submitted.")
+  await expect(receipt).toHaveAttribute("aria-live", "off")
   await learner.keyboard.press("Shift+Tab")
   await expect(field).toBeFocused()
   await page.goto(`/teach/classes/${classId}`)

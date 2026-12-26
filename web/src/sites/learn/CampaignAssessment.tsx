@@ -104,7 +104,10 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
         {canEdit && <div><Button type="button" variant="normal" disabled={!canSubmit} onClick={() => { save.reset(); setConfirm("submit") }}>Submit portfolio</Button></div>}
       </div> : replacing ? <SubmittedReport text={portfolio.text} />
         : <p className="text-small text-muted">No portfolio submitted.</p>}
-      {notice && <p role="status" aria-live="off" tabIndex={-1} ref={focusReceipt} className="text-small">{notice}</p>}
+      {/* Focus announces the receipt. Orca repeats it if the same text is also exposed as a child. */}
+      {notice && <p role="status" aria-label={notice} aria-live="off" tabIndex={-1} ref={focusReceipt} className="text-small">
+        <span aria-hidden="true">{notice}</span>
+      </p>}
     </section>
     {confirm === "discard" && <ConfirmWindow title="Reload your portfolio?" action="Discard and reload" cancel="Keep edits" safeFirst
       onCancel={() => setConfirm(undefined)} onConfirm={() => { save.reset(); setDraft(undefined); setConfirm(undefined); void query.refetch() }}>
