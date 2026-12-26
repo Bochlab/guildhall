@@ -20,9 +20,9 @@ const unused = 10 * time.Minute
 type lru[K comparable, V any] struct {
 	most    int
 	mu      sync.Mutex
-	held    []kept[K, V] // the last used last
-	idle    *time.Timer  // lets go of all of it
-	loading sync.Mutex   // held while one is read: who asks for the same meanwhile finds it here
+	held    []kept[K, V]        // the last used last
+	idle    *time.Timer         // lets go of all of it
+	loading map[K]chan struct{} // those being read now, each closed once it is here
 }
 
 type kept[K comparable, V any] struct {
@@ -67,15 +67,38 @@ func (l *lru[K, V]) clear() {
 	l.held = nil
 }
 
-// load is get, or what read answers with its size: one at a time. Who calls it holds a connection already (a
-// transaction), which read uses. Otherwise all connections could be with those who wait for the one that needs one.
-func (l *lru[K, V]) load(k K, read func() (V, int, error)) (V, error) {
-	if v, ok := l.get(k); ok {
-		return v, nil
+// load is get, or what read answers with its size: whoever asks for the same meanwhile waits for it. Who calls it holds a
+// connection already (a transaction), which read uses. Otherwise all connections could be with those who wait for the one
+// that needs one.
+func (l *lru[K, V]) load(ctx context.Context, k K, read func() (V, int, error)) (v V, err error) {
+	for {
+		if v, ok := l.get(k); ok {
+			return v, nil
+		}
+		l.mu.Lock()
+		other, busy := l.loading[k]
+		if !busy {
+			if l.loading == nil {
+				l.loading = map[K]chan struct{}{}
+			}
+			l.loading[k] = make(chan struct{})
+			l.mu.Unlock()
+			break
+		}
+		l.mu.Unlock()
+		select {
+		case <-other: // when it failed, the next one tries
+		case <-ctx.Done():
+			return v, ctx.Err()
+		}
 	}
-	l.loading.Lock()
-	defer l.loading.Unlock()
-	if v, ok := l.get(k); ok {
+	defer func() {
+		l.mu.Lock()
+		close(l.loading[k])
+		delete(l.loading, k)
+		l.mu.Unlock()
+	}()
+	if v, ok := l.get(k); ok { // it came between the look and the claim
 		return v, nil
 	}
 	v, size, err := read()
@@ -108,7 +131,7 @@ func (c *Catalog) shared(ctx context.Context, version int64, path string) (share
 	}
 	var f sharedFile
 	err := c.reading(ctx, func(q *db.Queries) (err error) {
-		f, err = c.files.load(k, func() (sharedFile, int, error) {
+		f, err = c.files.load(ctx, k, func() (sharedFile, int, error) {
 			b, err := courseFile(ctx, q, version, path)
 			return sharedFile{digestOf(b), b}, len(b), err
 		})
@@ -141,7 +164,7 @@ func (c *Catalog) packageZip(ctx context.Context, version int64) (sharedZip, err
 	}
 	var z sharedZip
 	err := c.reading(ctx, func(q *db.Queries) (err error) {
-		z, err = c.packages.load(version, func() (sharedZip, int, error) {
+		z, err = c.packages.load(ctx, version, func() (sharedZip, int, error) {
 			b, err := q.GetCoursePackageZip(ctx, version)
 			if err != nil {
 				return sharedZip{}, 0, err
@@ -152,6 +175,18 @@ func (c *Catalog) packageZip(ctx context.Context, version int64) (sharedZip, err
 		return err
 	})
 	return z, err
+}
+
+// packageBytes is packageZip's ZIP for who reads with q: a transaction that ctx does not carry reads it itself.
+func (c *Catalog) packageBytes(ctx context.Context, q *db.Queries, version int64) ([]byte, error) {
+	if z, ok := c.packages.get(version); ok {
+		return z.b, nil
+	}
+	if db.TxOf(ctx) == nil {
+		return q.GetCoursePackageZip(ctx, version)
+	}
+	z, err := c.packageZip(ctx, version)
+	return z.b, err
 }
 
 // CourseFile returns one file of a Course version as stored at Submit, for many readers at once: do not change its bytes.

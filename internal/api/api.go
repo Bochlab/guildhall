@@ -162,7 +162,7 @@ type Settings struct {
 	ServerBudgetGB int `json:"serverBudgetGB"`
 	// MaxDeploys is how many Ranges start at once; later launches wait in the Launch Queue.
 	MaxDeploys int `json:"maxDeploys"`
-	// RangeLifetimeHours is how long a new Range lives, and how much its one extension adds.
+	// RangeLifetimeHours is how long a new Range lives, and how much each extension adds.
 	RangeLifetimeHours int `json:"rangeLifetimeHours"`
 	// RangeExtension lets an owner extend a Range, and again whenever it is in its last hour; off, no Range is extended.
 	RangeExtension bool `json:"rangeExtension"`

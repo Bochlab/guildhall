@@ -291,7 +291,7 @@ func (c *Catalog) unitTitles(ctx context.Context, q *db.Queries, id int64) map[s
 
 // auNames is each AU's label and its composed outline's title in version id, by index.
 func (c *Catalog) auNames(ctx context.Context, q *db.Queries, id int64) (map[int]string, map[int]string) {
-	if v, ok := c.names.Load(id); ok { // a version's package never changes, and is up to 64 MB to read
+	if v, ok := c.names.Load(id); ok { // a version's package never changes, and is up to 60 MB to read
 		n := v.([2]map[int]string)
 		return n[0], n[1]
 	}
@@ -304,7 +304,7 @@ func (c *Catalog) auNames(ctx context.Context, q *db.Queries, id int64) (map[int
 	if json.Unmarshal(pk.Manifest, &man) != nil {
 		return out, titles
 	}
-	z, err := q.GetCoursePackageZip(ctx, id)
+	z, err := c.packageBytes(ctx, q, id)
 	if err == nil {
 		if items, err := composedOutline(z, man); err == nil {
 			for _, it := range items {

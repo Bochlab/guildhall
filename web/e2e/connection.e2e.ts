@@ -16,6 +16,7 @@ test("a page stays while Guildhall does not answer, with what was typed, and goe
   const name = page.getByLabel("Name")
   await name.fill("Evening shift")
   await page.route("**/api/setup", (r) => r.abort())
+  await page.route("**/api/classes", (r) => r.abort())
   await page.waitForTimeout(5_100) // an answer serves five seconds
   await again(page)
   const says = page.getByRole("status").filter({ hasText: "Guildhall does not answer" })
@@ -23,8 +24,12 @@ test("a page stays while Guildhall does not answer, with what was typed, and goe
   await expect(name).toHaveValue("Evening shift")
   await checkAll(page, "a page without its server")
   await shots(page, "no-connection")
+  const failed = page.getByRole("button", { name: "Retry", includeHidden: true })
+  await expect(failed).toHaveCount(1)
+  await page.unroute("**/api/classes")
   await page.unroute("**/api/setup")
   await expect(says).toHaveCount(0, { timeout: 15_000 })
+  await expect(failed).toHaveCount(0) // what could not be read is read again
   await expect(name).toHaveValue("Evening shift")
 })
 

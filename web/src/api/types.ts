@@ -209,7 +209,7 @@ export interface Settings {
    */
   maxDeploys: number /* int */;
   /**
-   * RangeLifetimeHours is how long a new Range lives, and how much its one extension adds.
+   * RangeLifetimeHours is how long a new Range lives, and how much each extension adds.
    */
   rangeLifetimeHours: number /* int */;
   /**

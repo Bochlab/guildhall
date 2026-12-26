@@ -21,7 +21,9 @@ export function Ready({ ranges, again }: { ranges?: Range[]; again: () => unknow
       was.current.set(r.id, r.state)
       if (!before || !busy(before) || (r.state !== "deployed" && r.state !== "failed")) continue
       const ok = r.state === "deployed"
-      setNews({ says: `Your Range ${r.blueprint} ${ok ? "is ready" : "failed"}.`, title: `${ok ? "Ready" : "Failed"}: ${r.blueprint}` })
+      const says = `Your Range ${r.blueprint} ${ok ? "is ready" : "failed"}.`
+      // The same words again are no change to a screen reader: a space at the end makes them one.
+      setNews((n) => ({ says: n.says === says ? `${says}\u00a0` : says, title: `${ok ? "Ready" : "Failed"}: ${r.blueprint}` }))
       if (!shown) notice(ok ? "Your Range is ready" : "Your Range failed", r)
     }
   }, [ranges, shown])

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { type ComponentType, lazy, Suspense, useEffect, useRef } from "react"
 import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { api } from "@/api/client"
@@ -35,6 +35,10 @@ const Console = lazy(() => import("@/shared/console/Console").then((m) => ({ def
 export function App() {
   // While Guildhall does not answer it is asked again, so that an open page goes on by itself.
   const setup = useQuery({ queryKey: ["setup"], queryFn: () => api<SetupStatus>("/api/setup"), refetchInterval: (q) => q.state.status === "error" && 5_000 })
+  // What could not be read meanwhile is read again.
+  const qc = useQueryClient()
+  const away = setup.isError
+  useEffect(() => { if (away) return () => { void qc.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" && q.queryKey[0] !== "setup" }) } }, [away, qc])
   // A 401 means nobody is logged in; react-query keeps it as an error and data stays undefined.
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/me"), enabled: setup.data?.needed === false })
   // Someone else signed in: the work the last person left in this tab is not for them.
@@ -58,11 +62,9 @@ export function App() {
   return (
     <>
       {/* The page stays as it is: it may hold what someone typed. */}
-      {setup.isError && (
-        <div role="status" className="fixed inset-x-3 top-3 z-50 mx-auto w-fit max-w-xl">
-          <Note tone="warn"><b>Guildhall does not answer.</b> This page is connecting again and keeps what you typed.</Note>
-        </div>
-      )}
+      <div role="status" className="fixed inset-x-3 top-3 z-50 mx-auto w-fit max-w-xl">
+        {setup.isError && <Note tone="warn"><b>Guildhall does not answer.</b> This page is connecting again and keeps what you typed.</Note>}
+      </div>
       {/* Signed in, the frame and the console show it themselves. */}
       {!me.data && <PlainHTTPBanner />}
       <Suspense>{setup.data.needed ? <SetupRoutes /> : me.data ? <SignedIn me={me.data} /> : <LoginRoutes />}</Suspense>

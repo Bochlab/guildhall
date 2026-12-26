@@ -489,7 +489,7 @@ func (c *Catalog) Create(ctx context.Context, p db.Person, req api.ProjectCreate
 // DeleteProject removes a project with all its revisions and releases, while none is live and nothing uses any of them.
 // One that never had a live release is deleted by who made it or an Admin, any other by an Admin.
 func (c *Catalog) DeleteProject(ctx context.Context, p db.Person, id int64) error {
-	return c.pool.Write(ctx, func(q *db.Queries) error {
+	err := c.pool.Write(ctx, func(q *db.Queries) error {
 		if _, _, err := projectOf(ctx, q, id); err != nil {
 			return err
 		}
@@ -526,6 +526,11 @@ func (c *Catalog) DeleteProject(ctx context.Context, p db.Person, id int64) erro
 		c.checks.Delete(id)
 		return errors.Join(q.ForgetCourseSettings(ctx, id), q.ForgetBlueprintSettings(ctx, id), q.ForgetBlueprintLaunches(ctx, id), q.DeleteProjectCourses(ctx, id), q.DeleteProjectBlueprints(ctx, id), q.DeleteProject(ctx, id))
 	})
+	if err == nil { // nor does a copy in memory outlast it
+		c.files.clear()
+		c.packages.clear()
+	}
+	return err
 }
 
 // Projects lists every project, one entry each, with where it stands and whether it waits for by. A release in review

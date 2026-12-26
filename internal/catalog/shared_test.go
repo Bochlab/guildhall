@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -15,7 +17,7 @@ func TestWhatIsReadLastIsSharedAndBounded(t *testing.T) {
 	l := lru[string, *int]{most: 10}
 	var reads atomic.Int32
 	load := func(k string, size int) *int {
-		v, err := l.load(k, func() (*int, int, error) {
+		v, err := l.load(t.Context(), k, func() (*int, int, error) {
 			reads.Add(1)
 			time.Sleep(10 * time.Millisecond)
 			return new(int), size, nil
@@ -51,7 +53,7 @@ func TestWhatIsReadLastIsSharedAndBounded(t *testing.T) {
 	if _, ok := l.get("big"); !ok || len(l.held) != 1 {
 		t.Errorf("after one larger than the bound: %d held, it is there: %v", len(l.held), ok)
 	}
-	if _, err := l.load("bad", func() (*int, int, error) { return nil, 0, fmt.Errorf("no") }); err == nil || len(l.held) != 1 {
+	if _, err := l.load(t.Context(), "bad", func() (*int, int, error) { return nil, 0, fmt.Errorf("no") }); err == nil || len(l.held) != 1 {
 		t.Errorf("a read that failed is kept: %v", err)
 	}
 }
@@ -104,5 +106,36 @@ func TestPreviewsTakeABoundedPartOfTheMemory(t *testing.T) {
 	add("four", 200)
 	if h := held(); h != "four " {
 		t.Fatalf("one larger than the bound plays alone: %s", h)
+	}
+}
+
+// One slow read, such as a large video's, holds up only those who want the same, and they may leave.
+func TestASlowReadHoldsUpNobodyElse(t *testing.T) {
+	t.Parallel()
+	l := lru[string, int]{most: 10}
+	started, finish := make(chan struct{}), make(chan struct{})
+	go l.load(context.Background(), "video", func() (int, int, error) { close(started); <-finish; return 1, 1, nil })
+	<-started
+	other := make(chan int)
+	go func() {
+		v, _ := l.load(context.Background(), "picture", func() (int, int, error) { return 2, 1, nil })
+		other <- v
+	}()
+	select {
+	case v := <-other:
+		if v != 2 {
+			t.Fatalf("the picture is %d", v)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a picture waits for a video")
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := l.load(gone, "video", nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("who left: %v", err)
+	}
+	close(finish)
+	if v, err := l.load(context.Background(), "video", func() (int, int, error) { return 3, 1, nil }); v != 1 || err != nil {
+		t.Fatalf("the video is %d, %v", v, err)
 	}
 }

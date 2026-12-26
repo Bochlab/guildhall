@@ -43,7 +43,7 @@ func (c *Catalog) publisherAUs(ctx context.Context, q *db.Queries, id int64) ([]
 		any = any || au.Kind == "publisher"
 	}
 	if any {
-		z, err := q.GetCoursePackageZip(ctx, id)
+		z, err := c.packageBytes(ctx, q, id)
 		if err != nil {
 			return nil, err
 		}
