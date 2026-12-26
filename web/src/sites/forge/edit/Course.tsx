@@ -141,7 +141,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
               <TextField y={y} at={[...at, "title"]} label="Title" max={200} />
               {kind === "range" && <RangeSettings y={y} at={at} />}
               {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}
-              {!old && kind === "page" && <CheckField y={y} at={[...at, "sheet"]} label="A sheet to print" hint="Learners get a button that prints it with the Course's name and version." />}
+              {!old && kind === "page" && <CheckField y={y} at={[...at, "sheet"]} label="A cheat sheet" hint="Learners get buttons to copy it as text, download it and print it." />}
               {!old && RULES[kind] && <SelectField y={y} at={[...at, "move_on"]} label="It is done when" options={RULES[kind].slice(1)} none={RULES[kind][0][1]} />}
               {!old && <KeyField y={y} at={[...at, "key"]} />}
             </div>}

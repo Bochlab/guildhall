@@ -74,7 +74,7 @@ export function CourseCard({ c, when }: { c: LearnCourse; when?: string }) {
             {units.length > 0 && <span className="inline-flex items-center gap-1"><Network className="size-3.5" aria-hidden />{units.length} Range {units.length === 1 ? "Unit" : "Units"}</span>}
             {units.length === 0 && activities > 0 && <span className="inline-flex items-center gap-1"><ListChecks className="size-3.5" aria-hidden />{plural(activities, "activity").replace(/activitys$/, "activities")}</span>}
             {units.length === 0 && pages > 0 && <span className="inline-flex items-center gap-1"><FileText className="size-3.5" aria-hidden />{pages} {pages === 1 ? "page" : "pages"}</span>}
-            {c.minutes > 0 && <span><span className="sr-only">about </span>{duration(c.minutes)}</span>}
+            {c.minutes > 0 && <span><span className="sr-only">about </span>{duration(c.minutes)} hands-on</span>}
             {units.length > 0 && <span className="xpt ml-auto">{c.xp} XP</span>}
           </div>
           <div className="flex min-h-5 items-center gap-2 text-small text-muted">

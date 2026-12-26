@@ -51,6 +51,8 @@ var XP = map[string]int{"E": 10, "D": 20, "C": 40, "B": 80, "A": 160, "S": 320, 
 var (
 	mdImage    = regexp.MustCompile(`!\[[^\]]*\]\(\s*<?([^)\s>]+)`)
 	mdRefImage = regexp.MustCompile(`!\[[^\]]*\](?:[^(]|$)`)
+	// A link to another unit of the Course, by its key: [Take over the server](#take-over).
+	mdUnitLink = regexp.MustCompile(`\]\(\s*<?#([^)\s>]*)`)
 	// Code shows as written, so an image inside it is no image. shortcut: indented code blocks are still scanned.
 	mdCode = regexp.MustCompile("(?s)```.*?(?:```|$)|~~~.*?(?:~~~|$)|`[^`\n]*`")
 )
@@ -550,7 +552,7 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 			lu := api.LearnUnit{Kind: u.Kind, Page: u.Page, Key: u.Key, Title: u.Title, Instructions: u.Instructions, Text: text[textFile(u)],
 				Summary: u.Summary, Minutes: u.Minutes, PassMark: u.PassMark, Submits: u.Submits, MoveOn: u.MoveOn}
 			// An activity a Trainee opens in the Course player: not a Range Unit, which launches from its own page, nor a
-			// page there only to read, which the Course page shows, unless it has media or is a sheet to print, which only the player does.
+			// page there only to read, which the Course page shows, unless it has media or is a cheat sheet, which only the player hands out.
 			if i, ok := aus[u.Key]; ok && u.Kind != KindRange && (u.Kind != KindPage || u.MoveOn != MoveOnNotApplicable || len(u.Media) > 0 || u.Sheet) {
 				lu.AU = &i
 			}
@@ -864,6 +866,20 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 			bad(i, on("submits", "Range Unit %q: submits %d is not between 1 and %d; leave it out for 1", u.Key, u.Submits, maxSubmits))
 		case co.Style == "exam" && u.Submits == 0:
 			u.Submits = 1
+		}
+	}
+	// The units are all known now, so a page's links to them can be checked; a package's own are not listed here.
+	for i, u := range co.Units {
+		if imported {
+			break
+		}
+		for field, text := range map[string][]byte{"page": co.files[u.Page], "instructions": co.files[u.Instructions], "debrief": []byte(u.Debrief)} {
+			for _, m := range mdUnitLink.FindAllSubmatch(mdCode.ReplaceAll(text, nil), -1) {
+				if key := string(m[1]); !slices.ContainsFunc(co.Units, func(x api.CourseUnit) bool { return x.Key == key }) {
+					bad(i, on(field, "%q links to the unit #%s, and this Course has no unit with that key", cmp.Or(u.Title, u.Key), key))
+					break
+				}
+			}
 		}
 	}
 	if len(found) > 0 {

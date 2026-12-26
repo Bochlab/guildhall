@@ -7,7 +7,9 @@ import { windowText } from "@/lib/format"
 import { campaignAt, completedText, unlocks } from "@/lib/home"
 import { CourseArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
+import type { Stop } from "@/shared/PathMap"
 import { useTrail } from "@/shared/trail"
+import { useWay, Way } from "@/shared/WayView"
 
 /** One Campaign of the person: what it is for, its Courses in order with what opens each, and the one thing to do next. */
 export function Campaign() {
@@ -35,6 +37,11 @@ function Steps({ a }: { a: MyAssignment }) {
   // The Course it is at has the picture, and knows the unit to go on with.
   const { data: c } = useLive<LearnCourse>(["learn", at?.slug ?? ""], `/api/learn/courses/${encodeURIComponent(at?.slug ?? "")}`, { enabled: !!at })
   const done = a.stepsDone ?? 0
+  const [path, choice] = useWay()
+  const stops = steps.map((s): Stop => ({
+    key: String(s.position), title: s.title ?? `Course ${s.position}`, says: s.locked ? unlocks(steps, s.position) : s.style === "ctf" ? "CTF" : "Course",
+    state: s.locked ? "locked" : s.status === "passed" ? "done" : s === at && !a.receipt ? "here" : "open", to: !s.locked && s.slug ? courseHref(s.slug, s.style) : undefined,
+  }))
   const when = windowText(a)
   return (
     <>
@@ -69,10 +76,10 @@ function Steps({ a }: { a: MyAssignment }) {
       </section>
 
       <section aria-labelledby="steps-title">
-        <h2 id="steps-title" className="section-title mb-2.5">Courses, in order</h2>
-        <ol className="rows" aria-label={`${a.title}: Courses in order`}>
+        <div className="mb-2.5 flex flex-wrap items-center gap-3"><h2 id="steps-title" className="section-title flex-1">Courses, in order</h2>{steps.length > 1 && choice}</div>
+        {path && steps.length > 1 ? <Way label={`${a.title}: Courses in order`} stops={stops} /> : <ol className="rows" aria-label={`${a.title}: Courses in order`}>
           {steps.map((s) => <Step key={s.position} s={s} steps={steps} here={s === at && !a.receipt} version={a.receipt?.versions[s.position - 1]} />)}
-        </ol>
+        </ol>}
       </section>
     </>
   )

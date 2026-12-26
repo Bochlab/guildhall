@@ -527,6 +527,11 @@ export interface VM {
    */
   windows?: boolean;
   /**
+   * Domain is the Windows domain it belongs to, and DomainRole what it is there: primary-dc, alt-dc or member.
+   */
+  domain?: string;
+  domainRole?: string;
+  /**
    * IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
    */
   ip?: string;
@@ -1568,7 +1573,7 @@ export interface CourseUnit {
    */
   media?: Media[];
   /**
-   * Sheet marks a page made to be printed, such as a list of commands.
+   * Sheet marks a page made to be kept beside the keyboard, such as a list of commands.
    */
   sheet?: boolean;
   /**
@@ -1833,6 +1838,19 @@ export interface PowerRequest {
 export interface Console {
   path: string;
   password: string;
+}
+/**
+ * Desktop opens the remote desktop of a Range's Workstation: a WebSocket at Path that speaks RDCleanPath, and the login the
+ * Workstation ships with. It fits the window and has a clipboard. Path works once.
+ */
+export interface Desktop {
+  path: string;
+  username: string;
+  password: string;
+  /**
+   * Windows takes the login before it shows anything (Network Level Authentication); xrdp takes it with the first screen.
+   */
+  windows: boolean;
 }
 /**
  * Person is one person on the People page.
@@ -2572,6 +2590,22 @@ export interface Home {
    * Today is Guildhall's local day, YYYY-MM-DD, the day Open and PastDue are reckoned on.
    */
   today: string;
+  /**
+   * Cards are the flashcards that come again by now, by unit, the most first; absent when none does.
+   */
+  cards?: DueCards[];
+}
+/**
+ * DueCards is how many flashcards of a unit the person has seen before and that come again by now.
+ */
+export interface DueCards {
+  course: string;
+  version: number /* int64 */;
+  style: string;
+  courseTitle: string;
+  unit: string;
+  title: string;
+  count: number /* int */;
 }
 /**
  * Continue is the Range Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
@@ -2782,7 +2816,7 @@ export interface AUView {
   media?: AUMedia[];
   questions?: AUQuestion[];
   /**
-   * Sheet is set on a page made to be printed.
+   * Sheet is set on a page made to be kept beside the keyboard.
    */
   sheet?: boolean;
   cards?: AUCard[];

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, Clock, Lightbulb, ListChecks, Send, X } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { ArrowRight, BookOpen, Check, Clock, Lightbulb, ListChecks, Send, X } from "lucide-react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Attempt, Continue, Launch, LearnCheck, LearnCourse, LearnUnit, LMSSession, OpenedHints, Range, Status, Usage } from "@/api/types"
+import type { Attempt, Launch, LearnCheck, LearnCourse, LearnUnit, LMSSession, OpenedHints, Range, Status, Usage } from "@/api/types"
 import { Badge, Button, Input, Label, Note, RankGem, ReadError } from "@/components/ui"
+import { useAnswers } from "@/lib/answers"
 import { courseHref, duration, passAt, plural, submitsLeft, summaryOf, unitHref } from "@/lib/course"
 import { day, until } from "@/lib/format"
 import { levelOf } from "@/lib/level"
@@ -20,6 +21,7 @@ import { LudusAway } from "./Ranges"
 import { ReportProblem, takesReports } from "./Report"
 import { ConfirmWindow } from "@/components/Window"
 import { LaunchPreview } from "./Launch"
+import { Also, leftOut, type Read, Units } from "./ToUnit"
 import { useLive } from "./live"
 import { useMe } from "./me"
 import { useNow } from "./now"
@@ -28,7 +30,9 @@ import { useNow } from "./now"
 const onVM = (kind: string) => kind === "state" || kind === "events"
 
 /** One Course a person may see, kept current: its Ranges, grades and sign-off, and the versions it launches. */
-export const useLearnCourse = (slug: string) => useLive<LearnCourse>(["learn", slug], `/api/learn/courses/${encodeURIComponent(slug)}`)
+export const useLearnCourse = (slug: string, enabled = true) => useLive<LearnCourse>(["learn", slug], `/api/learn/courses/${encodeURIComponent(slug)}`, { enabled })
+/** One that is read. */
+export type OpenCourse = ReturnType<typeof useLearnCourse> & { data: LearnCourse }
 
 /** What leads on to a Course's own site, to the same page and with all its address says, when it was opened at the other's:
  * an address made without knowing its style, such as an LMS's or an old link, begins with /courses. */
@@ -68,10 +72,18 @@ function useLaunch(slug: string, key: string, version: number, blueprint: number
 /** What the way to a Course's result is called: a CTF with a Scoreboard shows it there too. */
 export const resultWord = (c: LearnCourse) => (c.scoreboard ? "View CTF result and Scoreboard" : "View your Course result")
 
+/** What comes after a Range Unit once it is passed, or once its Submits are spent: the Course's next unit, else its result. */
+export function nextStep(c: LearnCourse, u: LearnUnit) {
+  const spent = !!c.exam && !u.passedAt && submitsLeft(u) === 0
+  if (!u.passedAt && !spent) return
+  if (c.next && c.next.unit !== u.key) return { to: unitHref(c, c.next), text: `Next: ${c.next.title}` }
+  if (c.passedAt || spent) return { to: courseHref(c.slug, c.style), text: c.exam ? "Open your Exam" : resultWord(c) }
+}
+
 /** One Range Unit: its instructions and Checks on the left, its Range on the right: a full preview before launch, then
  * every way in. Another LMS may have opened it (launched): then there is no Course around it to go to. */
-export function RangeUnit({ course, u, around, upNext, launched }: {
-  course: ReturnType<typeof useLearnCourse> & { data: LearnCourse }; u: LearnUnit; around?: Around; upNext?: Continue; launched?: LMSSession
+export function RangeUnit({ course, u, around, launched }: {
+  course: OpenCourse; u: LearnUnit; around?: Around; launched?: LMSSession
 }) {
   const c = course.data
   const slug = c.slug
@@ -87,10 +99,10 @@ export function RangeUnit({ course, u, around, upNext, launched }: {
   // this Range was submitted before; then the next unit, once this one is passed.
   const r = u.range
   const [worked, setWorked] = useWorked() // the Range it was worked in here
-  const spent = !!c.exam && !u.passedAt && submitsLeft(u) === 0
-  const next = (!!u.passedAt || spent) && !launched && !course.isError
-    ? upNext ? { to: unitHref(c, upNext), text: `Next: ${upNext.title}` } : c.passedAt || spent ? { to: courseHref(slug, c.style), text: c.exam ? "Open your Exam" : resultWord(c) } : undefined
-    : undefined
+  const next = launched || course.isError ? undefined : nextStep(c, u)
+  const also = next && around && !c.exam && <Also what="Optional:" units={leftOut(c, u)} />
+  // Where a lesson sent the person here to launch the Range: the way back to it, for while the Range comes up.
+  const read = (useLocation().state as { read?: Read } | null)?.read
   // It shows once: beside the receipt of a Submit made here, which is where the person looks, else at the top.
   const [submitted, setSubmitted] = useState(false)
   const below = submitted || !u.passedAt ? next : undefined
@@ -113,15 +125,18 @@ export function RangeUnit({ course, u, around, upNext, launched }: {
       {course.isError && !gone && <ReadError className="mb-4.5" what="This Course" error={course.error} onRetry={() => course.refetch()} retrying={course.isFetching} stale />}
       {u.passedAt && (
         <Note tone="ok" className="mb-4.5">
-          Passed on {day(u.passedAt)}.{!launched && !upNext && !c.exam && c.passedAt && ` That was the last step: you passed ${c.title}.`} {c.exam?.blocked || "You may Submit again; it stays passed and earns no more XP."}
+          Passed on {day(u.passedAt)}.{!launched && !c.next && !c.exam && c.passedAt && ` That was the last step: you passed ${c.title}.`} {c.exam?.blocked || "You may Submit again; it stays passed and earns no more XP."}
           {next && !below && <Button asChild size="sm" className="mt-2 flex w-fit"><Link to={next.to}>{next.text} <ArrowRight aria-hidden /></Link></Button>}
+          {!below && also && <div className="mt-2">{also}</div>}
         </Note>
       )}
 
+      <Units.Provider value={around}>
       {/* Instructions, then the Range, then the Checks on a phone; the Range on the right of both on a wide screen. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.5fr)] lg:grid-rows-[auto_1fr]">
         <Reading heading="Instructions" title={u.title} courseId={c.id} path={u.instructions ?? ""} text={u.text ?? ""} />
         <div className="grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {read && !u.passedAt && <Button asChild variant="normal" className="h-auto w-fit py-2"><Link to={read.to}><BookOpen aria-hidden /> {u.range ? "Read on" : "Back to"}: {read.title}</Link></Button>}
           {!looking && (u.range ? (
             <>
               <DeployProgress r={u.range} />
@@ -135,9 +150,10 @@ export function RangeUnit({ course, u, around, upNext, launched }: {
         </div>
         {!looking && <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           {/* Keyed by version, sitting and unit: moving to another unit or version starts its own form and launch. */}
-          <Checks key={`${c.id}/${c.exam?.assignmentId ?? 0}/${u.key}`} slug={slug} course={c} u={u} lead={!next && submits} gone={gone} onAnswer={() => setWorked(r?.id)} onSubmitted={() => setSubmitted(true)} next={below} />
+          <Checks key={`${c.id}/${c.exam?.assignmentId ?? 0}/${u.key}`} slug={slug} course={c} u={u} lead={!next && submits} gone={gone} onAnswer={() => setWorked(r?.id)} onSubmitted={() => setSubmitted(true)} next={below} also={also} />
         </div>}
       </div>
+      </Units.Provider>
     </>
   )
 }
@@ -232,16 +248,21 @@ function Hints({ slug, version, unit, k, off }: { slug: string; version: number;
   )
 }
 
+/** How a Check is graded, which only staff are told, out of the way of who tries the Range Unit. */
+const Graded = ({ children }: { children: ReactNode }) => <details className="mt-1 text-small text-muted"><summary className="w-fit cursor-pointer">How it is graded</summary>{children}</details>
+
 /** A Range Unit's Checks with an answer box for each flag, Submit, and the person's Attempts. In an Exam each Submit
  * counts and shows only as received, so Submit asks first. */
-function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
-  slug: string; course: LearnCourse; u: LearnUnit; lead: boolean; gone: boolean; onAnswer: () => void; onSubmitted: () => void; next?: { to: string; text: string }
+export function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next, also, apart }: {
+  slug: string; course: LearnCourse; u: LearnUnit; lead: boolean; gone: boolean; onAnswer: () => void; onSubmitted: () => void
+  next?: { to: string; text: string }; also?: ReactNode; /** what comes next is not of this page, which has to go: the console */ apart?: boolean
 }) {
   const version = course.id
   const sitting = course.exam?.assignmentId ?? 0
   const exam = !!course.exam
   const qc = useQueryClient()
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const me = useMe()
+  const [answers, answer] = useAnswers(me?.email ?? "", `${version}/${sitting}/${u.key}`, u.range?.id ?? 0, exam)
   // A Submit is an action on this page's launch of the unit's AU: launched and started on the first Submit,
   // its action ID kept until the server answers, so a retry after a lost reply is the same Submit. An ordinary launch
   // takes one Submit, so the next one launches again; an Exam's launch takes each Submit left. The form is this unit's
@@ -270,7 +291,6 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
     onMutate: () => setBefore(me?.xp),
     onSuccess: () => { onSubmitted(); return qc.invalidateQueries({ queryKey: ["learn", slug] }) },
   })
-  const me = useMe()
   const [before, setBefore] = useState<number>() // the person's XP at Submit
   const attempts = u.attempts ?? []
   const last = attempts[0]
@@ -296,37 +316,37 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
     <section className="panel mb-4.5" aria-labelledby="checks-title">
       <h2 id="checks-title" className="section-title mb-2.5">Checks</h2>
       <form onSubmit={(e) => { e.preventDefault(); if (exam) setAsking(true); else submit.mutate() }}>
-        <ul className="chk">
+        <ul className="chk checks">
           {(u.checks ?? []).map((k) => {
             const r = result(k.key)
             const id = `answer-${k.key}`
             return (
-              <li key={k.key} className="flex-wrap">
+              <li key={k.key} className="flex-wrap" data-result={r && (r.passed ? "passed" : "failed")}>
                 {r ? (
                   r.passed ? <Check className="size-4 flex-none text-green" aria-label="Passed" /> : <X className="size-4 flex-none text-danger" aria-label="Failed" />
                 ) : (
                   <span className="w-4 flex-none text-center text-muted" aria-hidden>◇</span>
                 )}
-                <div className="min-w-48 flex-1">
+                <div className="min-w-48 flex-1 [overflow-wrap:anywhere]">
                   <Label htmlFor={onVM(k.kind) ? undefined : id}>{k.description}{k.required && <Badge tone="warn">Required</Badge>}</Label>
                   {r?.reason && <p className="text-small text-muted">{r.reason}</p>}
                   {!exam && <Hints slug={slug} version={version} unit={u.key!} k={k} off={gone} />}
                   {k.command && (
-                    <p className="text-small text-muted">
-                      Staff: runs on {shortHost(k.vm ?? "")}: <span className="text-ink">{k.command}</span>
+                    <Graded><p>
+                      Staff: runs on {shortHost(k.vm ?? "")}: <span className="whitespace-pre-wrap text-ink">{k.command}</span>
                       {k.output && <>, expects <span className="text-ink">{k.output}</span></>}
-                    </p>
+                    </p></Graded>
                   )}
                   {k.pattern && (
-                    <p className="text-small text-muted">
+                    <Graded><p>
                       Staff: reads {k.source}{k.eventId ? ` event ${k.eventId}` : ""} on {shortHost(k.vm ?? "")} for <span className="text-ink">{k.pattern}</span>
-                    </p>
+                    </p></Graded>
                   )}
                   {r?.found && <pre className="mt-1 whitespace-pre-wrap font-mono text-small text-muted">Found: <span className="text-ink">{r.found}</span></pre>}
                 </div>
                 {!onVM(k.kind) && (
                   <Input id={id} className="w-full font-mono sm:w-64" autoComplete="off" spellCheck={false} maxLength={1024}
-                    value={answers[k.key] ?? ""} onChange={(e) => { setAnswers({ ...answers, [k.key]: e.target.value }); onAnswer() }} />
+                    value={answers[k.key] ?? ""} onChange={(e) => { answer(k.key, e.target.value); onAnswer() }} />
                 )}
                 <span className="v">{k.points} pts</span>
               </li>
@@ -338,7 +358,7 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
             <Send aria-hidden /> {grading ? "Grading..." : "Submit"}
           </Button>
           <span className="text-small text-muted" role="status">
-            {gone ? "This Course is no longer open to you, so it takes no Submit. What you wrote stays here until you leave the page." : exam
+            {gone ? "This Course is no longer open to you, so it takes no Submit. What you wrote is still here to read." : exam
               ? u.blocked || (!deployed ? `Submit works once your Range is deployed. ${plural(left, "Submit")} left.` : `${plural(left, "Submit")} left. Each one counts, and you see no results until an Instructor reviews the Exam.`)
               : !deployed ? "Submit works once your Range is deployed." : grade || (last?.givenBack && "Your last Submit does not count; Attempts below says why. Submit again.") || "Guildhall grades every Check at Submit. Submit as often as you like."}
           </span>
@@ -359,7 +379,8 @@ function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, next }: {
             {levelUp && <b className="ml-2 text-gold">Level up: Level {levelUp}</b>}
           </Note>
         )}
-        {next && <Button asChild className="mt-3 flex w-fit"><Link ref={go} to={next.to}>{next.text} <ArrowRight aria-hidden /></Link></Button>}
+        {next && <Button asChild className="mt-3 flex w-fit">{apart ? <a ref={go} href={next.to}>{next.text} <ArrowRight aria-hidden /></a> : <Link ref={go} to={next.to}>{next.text} <ArrowRight aria-hidden /></Link>}</Button>}
+        {next && also && <div className="mt-2">{also}</div>}
       </form>
       {u.debrief ? (
         <>

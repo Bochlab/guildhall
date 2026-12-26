@@ -31,8 +31,9 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
   const deployed = r.state === "deployed"
   const queued = r.state === "queued"
   const failed = r.state === "failed"
-  // A deploy log prints flags and logins, so the server's readsLog lets few read it.
-  const logged = !!me?.isAdmin || !!me?.isInstructor || (!!me?.isAuthor && !r.course)
+  // A deploy log prints flags and logins, so the server's readsLog lets few read it. Beside a lesson it would give the
+  // answers away to an Admin or Instructor who takes the Course: they read it on the page of Ranges.
+  const reads = !!me?.isAdmin || !!me?.isInstructor || (!!me?.isAuthor && !r.course)
   // Read from Ludus, which tells of no change: again with each state of the Range, often while VMs come up or a power
   // change is on its way, and now and then for one made elsewhere.
   const [wanted, setWanted] = useState<boolean>()
@@ -110,7 +111,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         <Note tone="bad" role="alert" className="mb-3">
           {r.error}
           {failed && <>
-            {logged && r.error && " The deploy log below says more."} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
+            {reads && r.error && (compact ? " The deploy log under Ranges says more." : " The deploy log below says more.")} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
             <Button variant="normal" size="sm" className="mt-2 flex w-fit enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
           </>}
         </Note>
@@ -124,7 +125,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
             <Monitor aria-hidden /> Open in browser
           </Button>
           {asleep && <p id="asleep" className="text-small text-gold">The Workstation is powered off. Power the Range on below to open it.</p>}
-          <p className="text-small text-muted">It has no clipboard. To copy and paste, use remote desktop.</p>
+          <p className="text-small text-muted">It fills a tab of its own{r.course && me?.email === r.owner && ", with the instructions and your answers beside it"}.</p>
         </div>
       )}
       {r.login && compact ? <Fold title="Other ways in">{others}</Fold> : <div className={r.login ? "mt-4" : ""}><h3 className="section-title mb-1.5">{r.login ? "WireGuard and remote desktop" : "WireGuard"}</h3>{others}</div>}
@@ -145,12 +146,8 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
         </Fold>
       ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />)}
       {topology.isError && <Note tone="bad" role="alert" className="mb-3">{topology.error.message}</Note>}
-      {logged && <>
-        {compact ? <FoldedLog id={r.id} /> : <>
-          <h3 className="section-title mt-5 mb-2">Deploy log</h3>
-          <Log id={r.id} />
-        </>}
-      </>}
+      {/* What went well is there for who looks for it. */}
+      {reads && !compact && (deployed ? <FoldedLog id={r.id} /> : <><h3 className="section-title mt-5 mb-2">Deploy log</h3><Log id={r.id} /></>)}
       {!failed && <div className="mt-4 flex flex-wrap items-center gap-1 border-t pt-3">
         {deployed && topology.isSuccess && (
           <Button variant="plain" size="sm" onClick={() => power.mutate({ on: !on })} disabled={locked || power.isPending}>

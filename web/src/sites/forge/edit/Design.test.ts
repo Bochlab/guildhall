@@ -22,7 +22,7 @@ network:
 
 test("the map beside the form shows what the server reads in a range config", () => {
   const made = [...Object.keys(configs).sort().map((f) => configs[f]), OWN].map((yaml) => ({ yaml, ...describe(values(yaml).data, "{{ range_id }}-a") }))
-  expect(made).toHaveLength(3)
+  expect(made).toHaveLength(8)
   // yaml_edit_test.go compares these with the server's own reading.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./map.made.json")
 })

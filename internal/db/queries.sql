@@ -1458,6 +1458,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (registration_id, resource, activity, agent, context_registration, doc_id)
 DO UPDATE SET content_type = EXCLUDED.content_type, content = EXCLUDED.content, updated_at = EXCLUDED.updated_at;
 
+-- name: ListPersonStates :many
+-- The state document @doc_id of each activity that person @person_id worked on outside an Exam.
+SELECT r.course_id, d.activity, d.content FROM registrations r JOIN cmi5_documents d ON d.registration_id = r.id
+WHERE r.person_id = @person_id AND r.sitting = 0 AND d.resource = 'activities/state' AND d.doc_id = @doc_id;
+
 -- name: DeleteDocument :exec
 DELETE FROM cmi5_documents
 WHERE registration_id = $1 AND resource = $2 AND activity = $3 AND agent = $4 AND context_registration = $5 AND doc_id = $6;

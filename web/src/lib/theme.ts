@@ -28,8 +28,9 @@ export function themeOf(b: Blueprint): Theme {
   )
 }
 
-/** shortHost drops the Range ID Ludus puts before every hostname: the {{ range_id }} of a config. */
-export const shortHost = (hostname: string) => hostname.replace(/^\{\{\s*range_id\s*\}\}-/, "")
+/** shortHost drops the Range ID that comes before every hostname: the {{ range_id }} of a config, and in a Range (live) what
+ * Guildhall put there, r and five characters. */
+export const shortHost = (hostname: string, live = false) => hostname.replace(live ? /^r[a-z0-9]{5}-/ : /^\{\{\s*range_id\s*\}\}-/, "")
 
 /** launchBlock says why Guildhall would refuse to launch b now, or "" when it would not. Each limit counts only while it is on. */
 export function launchBlock(b: Blueprint, u: Usage | undefined) {

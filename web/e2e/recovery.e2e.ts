@@ -423,6 +423,7 @@ test("a failed refresh keeps Range details and the confirmation open without all
   for (const [path, action] of [["/ranges", "Reset"], ["/admin/ludus/ranges", "Destroy"]]) {
     await p.goto(path)
     const log = p.getByRole("region", { name: "Deploy log" })
+    await p.getByText("Deploy log", { exact: true }).click() // folded, as the Range is there
     await expect(log).toHaveText("Ready")
     await expect(p.getByText("Example", { exact: true })).toBeVisible()
     await p.getByRole("button", { name: action, exact: true }).click()

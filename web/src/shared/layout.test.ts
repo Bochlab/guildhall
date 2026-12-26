@@ -28,8 +28,22 @@ test("nothing lies on anything else, at any width", () => {
       for (const b of l.nets.slice(k + 1)) expect(l.tall ? a.y + a.h < b.y : a.x + a.w < b.x).toBe(true)
       for (const v of a.vms) expect(v.x + l.card.w <= a.w && v.y + l.card.h <= a.h).toBe(true)
       expect(a.x + a.w <= l.w && a.y + a.h <= l.h).toBe(true)
+      for (const h of l.hub) expect(h.y + h.h < a.y).toBe(true) // the router stands over all of them
+    }
+    for (const [k, h] of l.hub.entries()) {
+      expect(h.x >= 0 && h.x + h.w <= l.w).toBe(true)
+      for (const o of l.hub.slice(k + 1)) expect(h.x + h.w < o.x || o.x + o.w < h.x || h.y + h.h < o.y || o.y + o.h < h.y).toBe(true)
     }
   }
+  expect(layout(vms, network(), 800, 74).hub.map((h) => h.id).toSorted()).toEqual(["internet", "router", "you"])
+})
+
+test("on a phone the map is still large enough to read", () => {
+  const l = layout(vms, network(), 338, 74)
+  expect(338 / l.w).toBeGreaterThan(0.8)
+  expect(l.hub.find((h) => h.id === "router")!.y).toBeGreaterThan(0)
+  expect(338 / layout([vm(10)], network(), 338, 74).w).toBeGreaterThan(0.8)
+  expect(new Set(layout(vms, network(), 800, 74).hub.map((h) => h.y))).toEqual(new Set([0]))
 })
 
 test("a rule is told in few words", () => {

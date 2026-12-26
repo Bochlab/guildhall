@@ -5,6 +5,11 @@ export type Box = { name: string; detail: string }
 export type Link = { from: number; to: number; arrow: boolean; label: string }
 export type Read = { alt: string; boxes: Box[]; links: Link[] }
 
+/** What a new diagram says of itself until its Author does. */
+export const SAMPLE = "What the diagram shows."
+
+/** The most a diagram holds, as Check has it. */
+export const MOST = { boxes: 30, links: 60 }
 const MAX = 40, long = (s: string) => [...s].length > MAX
 
 /** The diagram a text describes, or nothing when it is not one: Check says why. */
@@ -34,7 +39,29 @@ export function readDiagram(text: string): Read | undefined {
       was = at
     }
   }
-  return boxes.length && boxes.length <= 30 && links.length <= 60 ? { alt, boxes, links } : undefined
+  return boxes.length && boxes.length <= MOST.boxes && links.length <= MOST.links ? { alt, boxes, links } : undefined
+}
+
+/** The text of a diagram, which readDiagram reads as the same one. */
+export function writeDiagram({ alt, boxes, links }: Read) {
+  const told = new Set<number>()
+  const box = (i: number) => {
+    const name = boxes[i].name.trim(), detail = boxes[i].detail.trim(), first = !told.has(i)
+    told.add(i)
+    return first && detail ? `${name} (${detail})` : name
+  }
+  const says = (label: string) => { const s = label.replace(/[\s:]+$/, "").trim(); return s && ": " + s } // a line cannot end in a colon
+  return [`alt: ${alt.trim()}`, ...links.map((l) => `${box(l.from)} ${l.arrow ? "->" : "--"} ${box(l.to)}${says(l.label)}`), ...boxes.flatMap((_, i) => (told.has(i) ? [] : [box(i)]))].join("\n")
+}
+
+/** What keeps a drawing from being a diagram, in words for whoever draws it. */
+export function wrongWith(d: Read) {
+  const names = d.boxes.map((b) => b.name.trim()), twin = names.find((n, i) => n && names.indexOf(n) !== i)
+  if (!d.alt.trim()) return "it does not say what it shows"
+  if (names.includes("")) return "a box has no name"
+  if (twin) return `two boxes are called ${twin}`
+  const again = readDiagram(writeDiagram(d))
+  if (again?.boxes.length !== d.boxes.length || again.links.length !== d.links.length) return "its text cannot say this. Look at the name of each box and the words of each line"
 }
 
 /** What stands in a row: a box, or the place where a line passes, with its label. */
@@ -42,7 +69,7 @@ type Spot = { row: number; w: number; x: number; near: number[]; label?: string 
 export type Drawn = {
   width: number; height: number
   boxes: (Box & { x: number; y: number; w: number; h: number })[]
-  lines: { path: string; head?: { x: number; y: number; up: boolean }; label?: { x: number; y: number; w: number; text: string } }[]
+  lines: { path: string; /** a place on it */ mid: { x: number; y: number }; head?: { x: number; y: number; up: boolean }; label?: { x: number; y: number; w: number; text: string } }[]
 }
 
 const GAP = 28, CHAR = 7.6, SMALL = 6.8
@@ -117,9 +144,9 @@ export function drawDiagram({ boxes, links }: Read): Drawn {
         else { go(X(s), tops[row]); go(X(s), tops[row] + tall[row]) }
       }
       go(X(end), to)
-      const l = links[k], up = back.has(l), at = route.find((s) => spots[s].label)
+      const l = links[k], up = back.has(l), half = route[route.length >> 1], at = route.find((s) => spots[s].label)
       return {
-        path, head: l.arrow ? { x: X(up ? first : end), y: up ? from : to, up } : undefined,
+        path, mid: { x: X(half), y: tops[spots[half].row] + tall[spots[half].row] / 2 }, head: l.arrow ? { x: X(up ? first : end), y: up ? from : to, up } : undefined,
         label: at === undefined ? undefined : { x: X(at), y: tops[spots[at].row] + tall[spots[at].row] / 2, w: spots[at].w, text: l.label },
       }
     }),

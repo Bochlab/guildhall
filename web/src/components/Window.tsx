@@ -3,12 +3,12 @@ import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 import { Button } from "./ui"
 
-/** A modal over the page, or with side a drawer beside it. The browser keeps the focus in it and gives it back to what
+/** A modal over the page, with big one that takes most of it, or with side a drawer beside it. The browser keeps the focus in it and gives it back to what
  * opened it, or to the element back names. Escape and a press beside it close it, but not while busy: an answer still on
  * its way never lands on another window. first is what gets the focus, else the first control. With back null it is a menu,
  * and the page it leads to takes the focus. */
-export function Window({ title, line, before, side, busy, first, back, onClose, className = "", children }: {
-  title: ReactNode; line?: ReactNode; before?: ReactNode; side?: boolean; busy?: boolean; first?: string; back?: string | null
+export function Window({ title, line, before, side, big, busy, first, back, onClose, className = "", children }: {
+  title: ReactNode; line?: ReactNode; before?: ReactNode; side?: boolean; big?: boolean; busy?: boolean; first?: string; back?: string | null
   onClose: () => void; className?: string; children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -30,7 +30,7 @@ export function Window({ title, line, before, side, busy, first, back, onClose, 
     if (back !== null) setTimeout(() => { if (document.activeElement?.matches("body, h1")) (back ? document.getElementById(back) : opener.current)?.focus() })
   }, [back])
   return createPortal(
-    <dialog ref={ref} role="dialog" aria-labelledby={id} aria-describedby={line ? id + "-line" : undefined} className={`modal ${side ? "side" : ""} ${className}`}
+    <dialog ref={ref} role="dialog" aria-labelledby={id} aria-describedby={line ? id + "-line" : undefined} className={`modal ${side ? "side" : big ? "big" : ""} ${className}`}
       // A second Escape would close it whatever a cancel event answers, so the key itself is what is answered.
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close() } }}
       onCancel={(e) => { e.preventDefault(); e.stopPropagation(); close() }}
@@ -38,7 +38,7 @@ export function Window({ title, line, before, side, busy, first, back, onClose, 
       onClose={() => { const d = ref.current; if (d && !d.open) { if (busy) d.showModal(); else onClose() } }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}>
       <div className={side ? "panel" : "window"}>
-        {side && <Button type="button" variant="plain" size="icon-sm" className="absolute top-3 right-3 z-10" onClick={close}><X aria-hidden /><span className="sr-only">Close</span></Button>}
+        {(side || big) && <Button type="button" variant="plain" size="icon-sm" className={side ? "absolute top-3 right-3 z-10" : "absolute top-1 right-1.5 z-10"} onClick={close}><X aria-hidden /><span className="sr-only">Close</span></Button>}
         {before}
         <h2 id={id} className={side ? "mb-1 pr-10 text-lead" : "bar"}>{title}</h2>
         <div className={side ? "contents" : "p-4.5"}>

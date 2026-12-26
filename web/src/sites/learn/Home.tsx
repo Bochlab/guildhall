@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, Hourglass, Play } from "lucide-react"
-import { type ReactNode } from "react"
+import { lazy, type ReactNode, Suspense } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
@@ -15,6 +15,8 @@ import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
 import { useMe } from "@/shared/me"
 import { useNow } from "@/shared/now"
+
+const DueCards = lazy(() => import("./DueCards"))
 
 /** Learn: what to do next, what is assigned, and the Ranges that run. */
 export function Home() {
@@ -160,6 +162,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 ${coming.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]" : ""}`}>
       <div className="grid min-w-0 gap-6">
+        {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
         {assignedPanel}
         <section aria-labelledby="ranges-title">
           <h2 id="ranges-title" className="section-title mb-2.5">Your Ranges</h2>

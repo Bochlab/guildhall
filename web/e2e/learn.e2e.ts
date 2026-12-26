@@ -210,6 +210,19 @@ test("Home's Continue and the Course page offer the same next activity, which re
   await expect(cy.locator(".xpt")).toHaveCount(0)
   await checkAll(cy, "Course page of activities")
   await shots(cy, "course-outline-activities")
+  // The same as a path, whose stops are links; the browser remembers which of the two the person likes.
+  const as = cy.getByRole("group", { name: "Show as" })
+  await as.getByRole("button", { name: "Path" }).click()
+  const way = cy.getByRole("group", { name: "Outline", exact: true })
+  await expect(way.getByRole("link", { name: /^\d of 2: / })).toHaveCount(2)
+  await expect(way.getByRole("link", { name: /^1 of 2: Practice/ })).toHaveAttribute("aria-current", "step")
+  await expect(way.getByRole("link", { name: /^1 of 2: Practice/ })).toHaveAttribute("href", href!)
+  await checkAll(cy, "Course page as a path")
+  await shots(cy, "course-path")
+  await cy.reload()
+  await expect(way).toBeVisible()
+  await as.getByRole("button", { name: "List" }).click()
+  await expect(outline.getByRole("listitem")).toHaveCount(2)
 
   // The knowledge check done, the quiz opened and an answer saved, then back Home: Continue resumes the quiz, with
   // the saved answer, in a fresh session of the same registration.

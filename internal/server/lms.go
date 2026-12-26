@@ -55,6 +55,8 @@ var launchedRoutes = map[string]bool{
 	"GET /api/ranges/{id}/wireguard":                    false,
 	"POST /api/ranges/{id}/console":                     false,
 	"GET /api/ranges/{id}/console/view":                 false,
+	"POST /api/ranges/{id}/desktop":                     false,
+	"GET /api/ranges/{id}/desktop/view":                 false,
 }
 
 type launchedKey struct{}

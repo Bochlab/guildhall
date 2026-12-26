@@ -386,6 +386,9 @@ type VM struct {
 	Workstation bool    `json:"workstation"`
 	// Windows: the grader reaches it over WinRM, not SSH.
 	Windows bool `json:"windows,omitempty"`
+	// Domain is the Windows domain it belongs to, and DomainRole what it is there: primary-dc, alt-dc or member.
+	Domain     string `json:"domain,omitempty"`
+	DomainRole string `json:"domainRole,omitempty"`
 	// Controls is the domain it is a domain controller of, in lower case.
 	Controls string `json:"-"`
 	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
@@ -1122,7 +1125,7 @@ type CourseUnit struct {
 	MoveOn string `json:"move_on,omitempty" yaml:"move_on,omitempty"`
 	// Media is a page's audio and video, each with its text alternatives.
 	Media []Media `json:"media,omitempty" yaml:"media,omitempty"`
-	// Sheet marks a page made to be printed, such as a list of commands.
+	// Sheet marks a page made to be kept beside the keyboard, such as a list of commands.
 	Sheet bool `json:"sheet,omitempty" yaml:"sheet,omitempty"`
 	// Cards are the flashcards of a unit of that kind, in order.
 	Cards []Card `json:"cards,omitempty" yaml:"cards,omitempty"`
@@ -1302,6 +1305,16 @@ type PowerRequest struct {
 type Console struct {
 	Path     string `json:"path"`
 	Password string `json:"password"`
+}
+
+// Desktop opens the remote desktop of a Range's Workstation: a WebSocket at Path that speaks RDCleanPath, and the login the
+// Workstation ships with. It fits the window and has a clipboard. Path works once.
+type Desktop struct {
+	Path     string `json:"path"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+	// Windows takes the login before it shows anything (Network Level Authentication); xrdp takes it with the first screen.
+	Windows bool `json:"windows"`
 }
 
 // Person is one person on the People page.
@@ -1802,6 +1815,19 @@ type Home struct {
 	Assigned []MyAssignment `json:"assigned"`
 	// Today is Guildhall's local day, YYYY-MM-DD, the day Open and PastDue are reckoned on.
 	Today string `json:"today"`
+	// Cards are the flashcards that come again by now, by unit, the most first; absent when none does.
+	Cards []DueCards `json:"cards,omitempty"`
+}
+
+// DueCards is how many flashcards of a unit the person has seen before and that come again by now.
+type DueCards struct {
+	Course      string `json:"course"`
+	Version     int64  `json:"version"`
+	Style       string `json:"style"`
+	CourseTitle string `json:"courseTitle"`
+	Unit        string `json:"unit"`
+	Title       string `json:"title"`
+	Count       int    `json:"count"`
 }
 
 // Continue is the Range Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
@@ -1952,7 +1978,7 @@ type AUView struct {
 	Text      string       `json:"text,omitempty"`
 	Media     []AUMedia    `json:"media,omitempty"`
 	Questions []AUQuestion `json:"questions,omitempty"`
-	// Sheet is set on a page made to be printed.
+	// Sheet is set on a page made to be kept beside the keyboard.
 	Sheet bool     `json:"sheet,omitempty"`
 	Cards []AUCard `json:"cards,omitempty"`
 	// PassMark is a quiz's share of the questions' weight that passes.

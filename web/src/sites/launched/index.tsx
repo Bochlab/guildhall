@@ -12,7 +12,7 @@ import { useTrail } from "@/shared/trail"
 import { unitOf } from "@/start/Launch"
 import { useLive } from "@/shared/live"
 
-const Console = lazy(() => import("@/shared/Console").then((m) => ({ default: m.Console })))
+const Console = lazy(() => import("@/shared/console/Console").then((m) => ({ default: m.Console })))
 
 /** All that someone whom another LMS launched sees of Guildhall: their Range Unit, its Range's console, and the way back. */
 export function LaunchedRoutes() {
@@ -30,7 +30,7 @@ export function LaunchedRoutes() {
   if (s.state === "ended") return <Ended s={s} />
   return (
     <Routes>
-      <Route path="/console/:id" element={<Suspense><Console back={unitOf(s)} /></Suspense>} />
+      <Route path="/console/:id" element={<Suspense><Console launched={s} /></Suspense>} />
       <Route path="/courses/:slug/:unit" element={<Unit s={s} busy={leave.isPending} error={leave.error} onLeave={() => { leaving.current = true; leave.mutate() }} />} />
       <Route path="*" element={<Navigate to={unitOf(s)} replace />} />
     </Routes>

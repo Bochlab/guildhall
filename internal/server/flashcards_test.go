@@ -58,7 +58,27 @@ func TestFlashcardsComeAgainAndASheetIsAnActivity(t *testing.T) {
 		}
 		return r.body["cards"].([]any)
 	}
+	// What Home says comes again: of nobody else, and nothing before a card was seen.
+	home := func(want int) {
+		t.Helper()
+		got := 0
+		cards, _ := a.home(trainee)["cards"].([]any)
+		for _, c := range cards {
+			c := c.(map[string]any)
+			if c["course"] != "basics" || c["unit"] != "cards" || c["title"] != "Commands" || c["version"] == nil {
+				t.Fatalf("Home's cards: %v", c)
+			}
+			got += int(c["count"].(float64))
+		}
+		if got != want {
+			t.Fatalf("Home says %d cards come again, want %d", got, want)
+		}
+		if o := a.home(admin)["cards"]; o != nil {
+			t.Fatalf("somebody else's Home: %v", o)
+		}
+	}
 	id, cards := open()
+	home(0)
 	if due(cards) != [2]bool{true, true} {
 		t.Fatalf("new cards: %v", cards)
 	}
@@ -84,6 +104,13 @@ func TestFlashcardsComeAgainAndASheetIsAnActivity(t *testing.T) {
 		want  [2]bool
 	}{{25 * time.Hour, [2]bool{true, false}}, {48 * time.Hour, [2]bool{true, true}}} {
 		a.advance(step.after)
+		n := 0
+		for _, d := range step.want {
+			if d {
+				n++
+			}
+		}
+		home(n)
 		if _, cards = open(); due(cards) != step.want {
 			t.Fatalf("after %v: %v, want due %v", step.after, cards, step.want)
 		}
@@ -95,4 +122,5 @@ func TestFlashcardsComeAgainAndASheetIsAnActivity(t *testing.T) {
 	if _, cards = open(); due(cards) != [2]bool{true, false} {
 		t.Fatalf("three days later: %v", cards)
 	}
+	home(1)
 }

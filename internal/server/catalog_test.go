@@ -367,7 +367,7 @@ func TestALinkInAnArchiveRefusesItAndLooseFilesAreNoProject(t *testing.T) {
 		slugs = append(slugs, fmt.Sprint(p["slug"]))
 	}
 	slices.Sort(slugs)
-	if status != 200 || !slices.Equal(slugs, []string{"ad-basic", "file-permissions", "kali-desktop", "linux-first-steps", "sort-the-inbox"}) {
+	if status != 200 || !slices.Equal(slugs, slices.Sorted(slices.Values(slices.Concat(readyCourses, readyDesigns)))) {
 		t.Fatalf("the projects: %d %s", status, body)
 	}
 }

@@ -11,10 +11,13 @@ import { day, days, minute, until } from "@/lib/format"
 import { CourseMarkdown } from "@/shared/CourseMarkdown"
 import { CourseArt } from "@/shared/Art"
 import { Cell } from "@/shared/Listing"
-import { OutlineRow, Passed, UnitState } from "@/shared/Outline"
+import { OutlineRow, Passed, uncounted, UnitState } from "@/shared/Outline"
+import type { Stop } from "@/shared/PathMap"
 import { StateBadge } from "@/shared/RangeState"
 import { NoCourse, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
+import { Units } from "@/shared/ToUnit"
 import { useTrail } from "@/shared/trail"
+import { useWay, Way } from "@/shared/WayView"
 
 /** One Course as a full preview: what it teaches, every unit with its Checks and cost, and where to start. Nothing here deploys. */
 export function LearnCoursePage() {
@@ -72,7 +75,7 @@ export function LearnCoursePage() {
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">
             {exam && <li className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{days(exam)}</li>}
             <li className="inline-flex items-center gap-2">{units.length > 0 && <RankGem rank={topRank(units.map((u) => u.blueprint?.rank))} small />}{outline.length > 0 ? plural(outline.length, "unit") : plural(pages.length, "page")}</li>
-            {c.minutes > 0 && <li>about {duration(c.minutes)}</li>}
+            {c.minutes > 0 && <li>about {duration(c.minutes)} hands-on</li>}
             {units.length > 0 && <li className="xpt">{c.xp} XP</li>}
           </ul>
           {exam ? units.length > 0 && (
@@ -354,6 +357,12 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
   // One reason that holds every row (a closed window, a retired Course) is said once above them, not on each row.
   const reasons = outline.map((u) => u.blocked || (u.kind === "publisher" && c.retired ? "This Course is retired." : "")).filter(Boolean)
   const shared = reasons.length > 1 && reasons.length === outline.length && reasons.every((r) => r === reasons[0]) ? reasons[0] : ""
+  // A publisher's activity opens from its row, with what became of it, so a Course with one stays a list.
+  const [path, choice] = useWay(), drawable = outline.length > 1 && !outline.some((u) => u.kind === "publisher"), asPath = path && drawable
+  const stops = outline.map((u): Stop => {
+    const done = !!(u.kind === "range" ? u.passedAt : u.satisfied), shut = !!u.blocked || stale || !!shared
+    return { key: String(u.key ?? u.au), title: u.title, kind: u.kind, says: `${KIND_WORD[u.kind] ?? "Activity"}${u.minutes ? `, about ${duration(u.minutes)}` : ""}${u.satisfied === undefined && !exam ? `, ${uncounted(u.kind).toLowerCase()}` : ""}`, state: done ? "done" : shut ? "locked" : u === next ? "here" : "open", to: u.kind === "range" ? unitHref(c, u) : shut ? undefined : unitHref(c, u, false, c.id) }
+  })
   // Continue and the hero lead to a publisher's AU by its row: bring it into view and focus its Open, or its Review.
   useEffect(() => {
     const id = location.hash.slice(1)
@@ -366,17 +375,19 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
   }, [location.hash, changed])
   return (
     <section id="outline" aria-labelledby="outline-title" className="grid gap-4">
-      <h2 id="outline-title" className="section-title">Outline</h2>
+      <div className="flex flex-wrap items-center gap-3"><h2 id="outline-title" className="section-title flex-1">Outline</h2>{drawable && choice}</div>
       {changed && <Note tone="warn" role="status">This Course changed since the link you followed was made, so nothing was picked for you. Choose from its current outline.</Note>}
       {pl.notice && <Note tone="warn" role="alert">{pl.notice}</Note>}
       {/* A retired Course's hero already says why; the rows point at it. */}
       {shared && !c.retired && <Note tone="warn" id="outline-blocked">{shared}</Note>}
       {stale && <Note tone="warn" id="outline-stale">This outline is as it was last read. Nothing opens from it until the Course is read again: use Retry above.</Note>}
+      {asPath && <Way label="Outline" stops={stops} />}
+      <Units.Provider value={{ here: "", units: stops }}>
       {segments(c.units).map((g, gi) => "page" in g ? (
         <section key={`p${gi}`} className="panel min-w-0" aria-label={`Page: ${g.page.title || g.page.page}`}>
           <CourseMarkdown courseId={c.id} path={g.page.page!} text={g.page.text ?? ""} />
         </section>
-      ) : (
+      ) : !asPath && (
         <div key={`b${gi}`} className="grid gap-2">
           {g.block && <h3 className="text-small font-semibold text-muted">{g.block}</h3>}
           <ol className="rows" aria-label={g.block ? `Outline: ${g.block}` : "Outline"}>
@@ -395,6 +406,7 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
           </ol>
         </div>
       ))}
+      </Units.Provider>
     </section>
   )
 }
@@ -412,7 +424,7 @@ function Blocked({ why, hold }: { why?: string; hold?: Hold }) {
 function ActivityRow({ c, u, n, of, next, hold }: { c: LearnCourse; u: LearnUnit; n: number; of: number; next: boolean; hold?: Hold }) {
   const what = u.kind === "quiz" ? `Quiz, pass at ${Math.round((u.passMark ?? 1) * 100)}%` : KIND_WORD[u.kind] ?? "Activity"
   return (
-    <OutlineRow n={n} of={of} next={next} title={u.title} to={u.blocked || hold ? undefined : unitHref(c, u, false, c.id)} what={what} state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}>
+    <OutlineRow n={n} of={of} kind={u.kind} next={next} title={u.title} to={u.blocked || hold ? undefined : unitHref(c, u, false, c.id)} what={what} state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}>
       <Blocked why={u.blocked} hold={u.blocked || hold?.note === "outline-stale" ? hold : undefined} />
     </OutlineRow>
   )
@@ -428,7 +440,7 @@ function PublisherRow({ u, n, of, next, retired, pl, outcome, hold }: {
   const blocked = u.blocked || (retired ? "This Course is retired." : "")
   const how = o?.mode === "Review" ? "Review of " : ""
   return (
-    <OutlineRow id={id} n={n} of={of} next={next} title={u.title} what="Publisher activity, in a window of its own" state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}
+    <OutlineRow id={id} n={n} of={of} kind="publisher" next={next} title={u.title} what="Publisher activity, in a window of its own" state={<UnitState kind={u.kind} satisfied={u.satisfied} started={!!u.started} />}
       // A window closed before the activity loaded leaves its launch to open by the link: the one way to open it.
       actions={!blocked && !hold && !(o?.state === "blocked" && o.closed) && (o?.state === "failed"
         // One recovery for a failed launch: Try again, in the mode it was opened in.
@@ -461,7 +473,7 @@ function OutlineUnit({ c, u, n, of, next, exam, hold }: { c: LearnCourse; u: Lea
   const checks = u.checks ?? []
   const last = u.attempts?.find((a) => a.gradedAt)
   return (
-    <OutlineRow n={n} of={of} next={next} gem={u.blueprint && <RankGem rank={u.blueprint.rank} />} title={u.title} to={path} what={summaryOf(u)}
+    <OutlineRow n={n} of={of} kind="range" next={next} gem={u.blueprint && <RankGem rank={u.blueprint.rank} />} title={u.title} to={path} what={summaryOf(u)}
       state={<>
         {!!u.xp && <span className="xpt">{u.passedAt ? `${u.xp} XP earned` : `+${u.xp} XP`}</span>}
         {u.passedAt ? <Passed at={u.passedAt} /> : u.range ? <StateBadge state={u.range.state} /> : exam === "review" || exam === "passed" || exam === "failed" ? null : exam ? <Badge tone="dim">{plural(submitsLeft(u), "Submit")} left</Badge> : last ? <Badge tone="dim">Last {last.points}/{last.total}</Badge> : null}

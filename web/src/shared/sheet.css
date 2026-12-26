@@ -8,6 +8,7 @@
     color-scheme: light; display: block; color: var(--ink); font-size: 10.5pt;
     --bg: #fff; --panel: #fff; --control: #fff; --ink: #000; --muted: #333; --accent: #000; --line: #999; --border: #444;
     --blue: #000; --green: #000; --violet: #000; --gold: #000; --danger: #000;
+    --window: #fff; --window-bar: #e4e4e4; --window-line: #999; --hover: #ddd; --active: #ddd;
   }
   .sheet .from { padding-bottom: 4pt; border-bottom: 1pt solid var(--line); color: var(--muted); font-size: 9pt; }
   .sheet .title { margin: 8pt 0; font-size: 18pt; font-weight: 700; }

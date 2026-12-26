@@ -4,11 +4,13 @@ import CodeBlock from "@tiptap/extension-code-block"
 import Heading from "@tiptap/extension-heading"
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list"
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table"
+import type { Node as PMNode } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import { NodeViewContent, type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { createContext, useContext, useEffect, useRef, useState } from "react"
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from "react"
+import { colors } from "@/shared/Highlight"
 import { Button } from "@/components/ui"
 import { CourseMarkdown, imageUrl } from "@/shared/CourseMarkdown"
 import { KINDS } from "./bridge"
@@ -49,22 +51,36 @@ const Alert = Node.create({
   }),
 })
 
-/** A block that is written as text and shown as the learner sees it. */
-const asText = (name: string, label: string, markdown: (source: string) => string) => Node.create({
+const PRESSED = "button, input, textarea, select, .map"
+/** ProseMirror makes a chosen block one to drag, and the browser would drag it, or the words chosen around it, instead of
+ * drawing a line. So from a press on what is there to press until it is let go, nothing is dragged. */
+const press = (e: React.PointerEvent) => {
+  if (!(e.target as Element).closest(PRESSED)) return
+  e.currentTarget.closest("[draggable=true]")?.removeAttribute("draggable")
+  const up = new AbortController(), now = { capture: true, signal: up.signal }
+  addEventListener("dragstart", (d) => { d.preventDefault(); d.stopPropagation() }, now)
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => up.abort(), now)
+}
+const DiagramEdit = lazy(() => import("./DiagramEdit"))
+
+/** A block that is written as text, or a drawn one by hand, and shown as the learner sees it. */
+const asText = (name: string, label: string, markdown: (source: string) => string, drawn?: boolean) => Node.create({
   name, group: "block", atom: true, addAttributes: () => ({ source: kept("", "string") }), parseHTML: () => [], renderHTML: () => ["div", { "data-source": name }],
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes, selected }: NodeViewProps) => {
-    const [open, setOpen] = useState(false), field = useRef<HTMLTextAreaElement>(null), from = useContext(From), source = node.attrs.source as string
-    useEffect(() => { if (open) field.current?.focus() }, [open])
+    const [open, setOpen] = useState(false), [byHand, setByHand] = useState(!!drawn), field = useRef<HTMLTextAreaElement>(null), from = useContext(From), source = node.attrs.source as string
+    useEffect(() => { if (open) field.current?.focus() }, [open, byHand])
     return (
       <NodeViewWrapper className={picked(selected)}>
-        <div contentEditable={false}>
-          <div className="mb-1 flex items-center justify-between gap-2 text-small text-muted">{label}<Button type="button" variant="normal" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}<span className="sr-only"> {label.toLowerCase()}</span></Button></div>
-          {open && <textarea ref={field} aria-label={label + " as text"} rows={Math.min(14, source.split("\n").length + 1)} className="input mb-2 h-auto font-mono text-small" value={source} onChange={(e) => updateAttributes({ source: e.target.value })} />}
-          <CourseMarkdown courseId={0} {...from} text={markdown(source)} />
+        <div contentEditable={false} onPointerDownCapture={press}>
+          <div className="mb-1 flex items-center justify-between gap-2 text-small text-muted">{label}<span className="flex-1" />{drawn && open && <Button type="button" variant="plain" size="sm" onClick={() => setByHand(!byHand)}>{byHand ? "As text" : "Draw it"}</Button>}<Button type="button" variant="normal" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}<span className="sr-only"> {label.toLowerCase()}</span></Button></div>
+          {open && byHand && <Suspense fallback={<p className="p-3">Loading...</p>}><DiagramEdit source={source} set={(source) => updateAttributes({ source })} /></Suspense>}
+          {open && !byHand && <textarea ref={field} aria-label={label + " as text"} rows={Math.min(14, source.split("\n").length + 1)} className="input mb-2 h-auto font-mono text-small" value={source} onChange={(e) => updateAttributes({ source: e.target.value })} />}
+          {!(open && byHand) && <CourseMarkdown courseId={0} {...from} text={markdown(source)} />}
         </div>
       </NodeViewWrapper>
     )
-  }),
+    // A press on what is there to press, or in the drawing, is not for the page: it would select the block and draw it anew.
+  }, { stopEvent: ({ event }) => !/^(drag|drop)/.test(event.type) && !!(event.target as Element).closest?.(PRESSED) }),
 })
 
 const Picture = Node.create({
@@ -83,25 +99,32 @@ const Picture = Node.create({
 
 const LANGUAGES = ["", "console", "bash", "powershell", "python", "json", "yaml"]
 const PROMPT = /^\$ /m
+/** The colors of a block, kept while it is the same: every key asks for those of the whole page. */
+const known = new WeakMap<PMNode, ReturnType<typeof colors>>()
+const colored = (n: PMNode, language: string) => { let c = known.get(n); if (!c) known.set(n, c = colors(n.textContent, language)); return c }
 const Code = CodeBlock.extend({
   addAttributes: () => ({ language: kept(), meta: kept() }),
   addNodeView: () => ReactNodeViewRenderer(({ node, updateAttributes }: NodeViewProps) => {
     const language = (node.attrs.language as string | null) ?? ""
     return (
       <NodeViewWrapper className="example">
-        <div className="border-b bg-control px-3 py-1.5" contentEditable={false}>
-          <select aria-label="Kind of code" className="bg-control font-mono text-small text-muted uppercase" value={language} onChange={(e) => updateAttributes({ language: e.target.value || null })}>{[...new Set([...LANGUAGES, language])].map((l) => <option key={l} value={l}>{l || "text"}</option>)}</select>
+        <div className="border-b px-3 py-1.5" contentEditable={false}>
+          <select aria-label="Kind of code" className="bg-window-bar font-mono text-small text-accent uppercase" value={language} onChange={(e) => updateAttributes({ language: e.target.value || null })}>{[...new Set([...LANGUAGES, language])].map((l) => <option key={l} value={l}>{l || "text"}</option>)}</select>
         </div>
         <pre><NodeViewContent<"code"> as="code" /></pre>
       </NodeViewWrapper>
     )
   }),
-  // The commands of a session stand out, as they do for the learner.
+  // Code has its colors and the commands of a session stand out, as they do for the learner.
   addProseMirrorPlugins: () => [new Plugin({ props: { decorations: ({ doc }) => {
     const all: Decoration[] = []
     doc.descendants((n, pos) => {
       if (n.type.name !== "codeBlock") return
-      if (!/^(console|shell-session)$/.test((n.attrs.language as string | null) ?? "")) return false
+      const language = (n.attrs.language as string | null) ?? ""
+      if (!/^(console|shell-session)$/.test(language)) {
+        for (const c of colored(n, language)) all.push(Decoration.inline(pos + 1 + c.from, pos + 1 + c.to, { class: c.class }))
+        return false
+      }
       const prompt = PROMPT.test(n.textContent) ? "$ " : "# "
       let at = pos + 1
       for (const line of n.textContent.split("\n")) {
@@ -146,6 +169,6 @@ export const blocks = [
   ListItem.extend({ addAttributes: () => item }), TaskItem.extend({ addAttributes() { return { ...this.parent?.(), checked: { ...(this.parent?.() as { checked: object }).checked, validate: "boolean" }, ...item } } }).configure({ nested: true }),
   Tables, TableRow, TableCell.extend(cell), TableHeader.extend(cell),
   Headings, CodeMark.extend({ excludes: "" }), SoftBreak, Alert, Picture, Code,
-  asText("diagram", "Diagram", (s) => "```diagram\n" + s + "\n```"), asText("raw", "Markdown", (s) => s),
+  asText("diagram", "Diagram", (s) => "```diagram\n" + s + "\n```", true), asText("raw", "Markdown", (s) => s),
   Extension.create({ name: "leave", addKeyboardShortcuts() { return { Escape: () => this.editor.commands.blur() } } }), // Tab moves on in a list and a table
 ]
