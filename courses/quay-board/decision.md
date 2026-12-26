@@ -33,4 +33,4 @@ The night supervisor needs a decision about a refrigerated parcel at West Pier. 
 
 Take one minute. State what you would tell the driver, what you would record and who should check next. Name one observation that would make you change your decision. Keep your first statement intact.
 
-Open the [second call](#brief) on the briefing Sheet after you have made your prediction.
+Open the second call in [Prepare your incident report](#brief) after you have made your prediction.

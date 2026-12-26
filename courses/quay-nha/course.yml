@@ -233,7 +233,7 @@ units:
         back: Compare the principal, operation, object and enforcing owner. A changed relationship can change the permission decision even if the visible names stay the same.
   - kind: page
     key: sheet
-    title: Print the review sheet
+    title: Organize cross-forest evidence
     page: sheet.md
     sheet: true
     move_on: NotApplicable

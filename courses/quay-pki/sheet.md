@@ -1,5 +1,7 @@
 ## Review one certificate decision
 
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
+
 | Item | Record to carry forward |
 | --- | --- |
 | Business authority | Ticket, approved identity or device, and requested action |

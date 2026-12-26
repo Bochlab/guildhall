@@ -104,7 +104,7 @@ units:
           - {key: evidence, text: Match the supplied receipts to the criteria}
           - {key: verdict, text: Record a decision with remaining uncertainty}
         feedback: Approved work defines the boundary. Criteria guide evidence collection and the receipts support the verdict.
-  - {kind: page, key: sheet, title: Print a review sheet, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: sheet, title: Organize authority evidence, page: sheet.md, sheet: true, move_on: NotApplicable}
   - kind: range
     key: practice
     title: MINILAB · Narrow a report reader's grant

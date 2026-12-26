@@ -1,6 +1,6 @@
-## Keep a release worksheet
+## Release evidence template
 
-This sheet works on paper for both windows. Draw one row per gate. Date each entry and keep owner names and exhibit identifiers alongside the decision.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence. Make one dated row per gate and include the owner and exhibit identifiers.
 
 | Relationship | Effective control and version | Approved task | Expected refusal | Record and limit | Owner and decision |
 | --- | --- | --- | --- | --- | --- |

@@ -34,10 +34,10 @@ Start on the desk branch. State one fact from G1b, one condition that must hold 
 
 Write 120–180 words for the ferry operator. Identify the shared authority and one business consequence on each branch. State whether the exhibits establish independence of approval or demonstrate a change taking effect. Ask for one record that can resolve each uncertainty. Propose a split in standing edit roles, with review by someone who's independent of the changes, and name an owner. For proposed verification, name one expected result and one protected boundary per branch.
 
-Use [the review sheet](#review-sheet) to organize the handover. In [Microsoft's enterprise access model](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model), look for how control-plane privileges affect downstream systems.
+Use [the optional review template](#review-sheet) to organize the handover. In [Microsoft's enterprise access model](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model), look for how control-plane privileges affect downstream systems.
 
 ### Authority review
 
 Bound any recommendation by who could act, on which objects and during what approved period. Where a name or time is missing, say so and propose a condition for proceeding. Consider a competing explanation for the apparent overlap in authority. Which observation would distinguish it?
 
-**If assigned a portfolio**, add your memo under **Authority review** in **Campaign assessment**. Your reviewer awards three points for scope, three for claims tied to G1, two for the alternative and two for a feasible decision. Keep the earlier sections and choose **Submit portfolio**. This memo concerns the supplied graph. The recovery exercise has its own approval.
+Draft the memo in **Report**. **If assigned a portfolio**, copy your redacted memo from **Report** under **Authority review** in **Campaign assessment**. Your reviewer awards three points for scope, three for claims tied to G1, two for the alternative and two for a feasible decision. Keep the earlier sections and choose **Submit portfolio**. This memo concerns the supplied graph. The recovery exercise has its own approval.

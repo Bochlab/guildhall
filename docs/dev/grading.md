@@ -30,6 +30,10 @@ What a Check proves, when a Submit counts, and how Exams, CTFs and Campaigns use
 - A new release moves nobody. Who started a Course, or was given one release by an Assignment, stays on it on every page, in every count and in every record; an Exam sitting always, from its first launch of anything in it. An Instructor gives a newer one to new people, or to everyone who has not passed. Who passed, or has a Submit being graded, keeps their release: a pass or an opened Campaign step never goes away through a release or a retirement. A Scoreboard ranks who plays the release its Assignment gives.
 - A Campaign is an ordered Assignment to one Class. Its steps are Courses and CTFs, each counted by its Course standing: a CTF by its Range Units, and without a Scoreboard, which belongs to an Assignment of the CTF itself. A Course opened by passes stays open for those versions, and the completion receipt is never withdrawn or changed. So a Campaign that runs keeps its Class and the order of its Courses, and takes one more at its end only while nobody holds a receipt (`changeCampaign`).
 
+## Private drafts
+
+[Course notebooks](../api.md#private-course-notebooks) belong to one account and Course version. Reading or saving a draft grants no credit and records no Campaign opening. A learner can append a saved report to a portfolio. Later notebook changes leave that copy alone. Only an explicit portfolio submission sends work for review.
+
 ## Campaign assessment
 
 In Teach, **Load a Campaign plan** previews a local JSON file in New Campaign. It accepts `kind` set to `campaign`, a title, a goal and an ordered `courses` array of distinct slugs. An optional `classIds` must be empty. A plan is reusable between installations, so Class IDs, people and dates belong to the local assignment. **Use plan** fills the editable form only if all steps appear in the live Course picker. **Assign Campaign** sends the ordinary request through the same server checks. The rubric is a separate decision after assignment.

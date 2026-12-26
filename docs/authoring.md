@@ -35,6 +35,12 @@ In **Learn > Courses**, open a card to see the description, outline and Range re
 
 In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link on Home.
 
+### Keep notes and draft a report
+
+Open **Notebook** in a Course or lesson. **Notes** and **Report** save separately in your account for that Course version. Start blank, use an optional template or open a Sheet and choose **Add this Sheet to notes**. Check for **Saved** before closing the tab.
+
+**Add to report** appends all your notes once. Edit the copy in **Write** or **Markdown** and check **Preview**. Leave credentials and personal data out. Instructors can review only the text you submit in a Campaign. Exams, CTFs and external LMS launches have no notebook.
+
 ### Design Courses for independent study
 
 Publish the Course and give learners access. For an ordinary Course with an optional lab, choose **Optional practice** under the Range Unit’s **Course completion** setting in Forge, or set `move_on: NotApplicable` in YAML. Learners can finish the required Units without launching the lab. The optional Unit still needs Checks. It gives feedback and can unlock a Debrief, and earns no Course credit, XP or Campaign portfolio marks. Range Units default to `Passed`, which is required in Exams and CTFs.
@@ -59,7 +65,7 @@ Learners open the Campaign from **Learn > Paths** or Home. The next Course opens
 
 In **Teach > Assignments**, open the Campaign. Under **Campaign assessment**, choose the [rubric JSON](api.md#attach-a-campaign-rubric), select **Review rubric**, then **Attach rubric**. The rubric is visible to the Class and attaches once. Keep answer keys out of it. An Admin or an Instructor who teaches the Class can assess its portfolios. Reviewers must stay off the Class’s learner roster.
 
-- In Learn, open the Campaign and use **Campaign assessment > Submit portfolio** to send redacted plain text. Remove credentials and personal data. A later submission replaces the current text. Choose **Check for feedback** to refresh feedback while editing.
+- In Learn, open **Campaign assessment**. Write directly or use **Add Course report** to review a saved copy and **Add to portfolio** to append it. Remove sensitive details, check **Preview**, then choose **Submit portfolio** and confirm. Edits here stay in this tab until submission. A later submission replaces the current text. Choose **Check for feedback** to refresh feedback while editing.
 - In **Class > Progress**, select the Campaign and choose **Review portfolio** on the learner’s row, or select the learner from the Campaign assessment in Teach. Guildhall fills automatic criteria from comparable Quiz and required Range attempts on the learner’s Course release. Check earlier scores against any replacement submission and repeat the verification checks.
 - Use **Save draft** for private marking and **Share feedback** to send a note while the learner can still edit. **Release grade** freezes the grade and locks the portfolio, even if scores are pending. **Return to draft** hides the grade and keeps the latest separately shared note visible. The learner can resubmit during the Campaign’s open window. Due is a reminder.
 
@@ -191,7 +197,7 @@ The first line says what the diagram shows. `->` draws an arrow and `--` a plain
       - {key: ls, front: "Which command lists files?", back: ls}
 ```
 
-**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
+**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. In an ordinary Course, **Notebook > Add this Sheet to notes** appends the Sheet to private notes. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
 
 ## Hints and the debrief
 

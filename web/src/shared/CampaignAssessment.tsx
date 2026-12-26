@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useId, useState, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react"
 import { api, ApiError } from "@/api/client"
 import type { CampaignMark, CampaignPortfolio, CampaignRubric, RubricCriterion } from "@/api/types"
 import { assessmentEdits } from "@/lib/unsaved"
@@ -103,4 +103,10 @@ export function CampaignGrade({ mark }: { mark: CampaignMark }) {
       {!mark.complete ? "Pending" : mark.passed ? "Passed" : "Did not pass"}
     </Badge>
   </div>
+}
+
+const Preview = lazy(() => import("./ReportEditor").then(({ ReportPreview }) => ({ default: ReportPreview })))
+
+export function SubmittedReport({ text }: { text: string }) {
+  return <Suspense fallback={<AssessmentText>{text}</AssessmentText>}><Preview text={text} /></Suspense>
 }

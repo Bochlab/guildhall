@@ -18,7 +18,7 @@ The directory owner can confirm current membership and, through the approved res
 
 ### Submit the investigation
 
-Prepare two items in your notebook.
+Prepare two items in **Notebook → Report**.
 
 1. **Dispatch update, 80–120 words.** State what happened and at what dispatch time, the effect it could have on the sailing, what you know about file activity, and what remains unknown. Give a decision or action for dispatch, a responsible owner, and an update time before 06:10 dispatch time.
 2. **Technical handoff, up to one page plus the timeline.** Include W4's source, event and record IDs, actor, member and target identifiers, the session correlation, and why W2 and X1 are routine. Cite the ledger and policy gap, explain what the permissions imply, and propose evidence requests and defensive verification. Include your detector's expected outcomes for the supplied examples.
@@ -27,4 +27,4 @@ Before submitting, ask a partner to underline every claim about harm. For each, 
 
 Further reading. Use the Windows Event Forwarding guide to think through how event collection and retention affect a handoff. [Windows Event Forwarding](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection).
 
-**If assigned a portfolio**, add both the shift briefing and the technical note under **Incident timeline** in **Campaign assessment**. Include the timeline as labeled text rows. Give a competing explanation for one disputed observation and the evidence that would settle it. Keep earlier work and choose **Submit portfolio**. Chronology and linked evidence earn three points each. The alternative and recommendation earn two each. Check that another reader could trace each claim to a source row, distinguish a receipt from an occurrence and identify one fact that could change your recommendation.
+**If assigned a portfolio**, copy the redacted shift briefing and technical note from **Report** under **Incident timeline** in **Campaign assessment**. Include the timeline as labeled text rows. Give a competing explanation for one disputed observation and the evidence that would settle it. Keep earlier work and choose **Submit portfolio**. Chronology and linked evidence earn three points each. The alternative and recommendation earn two each. Check that another reader could trace each claim to a source row, distinguish a receipt from an occurrence and identify one fact that could change your recommendation.

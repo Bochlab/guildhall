@@ -109,7 +109,7 @@ units:
           - {key: "time", text: "Only the recovery time objective", feedback: "Measure recovery to verified acceptance and measure the data gap back from the outage."}
           - {key: "both", text: "Both objectives", feedback: "The data gap meets its limit. The accepted service took longer than the time limit."}
         answer: point
-  - {kind: "page", key: "sheet", title: "Print the sign-off sheet", page: "sheet.md", sheet: true, move_on: "NotApplicable"}
+  - {kind: "page", key: "sheet", title: "Organize recovery evidence", page: "sheet.md", sheet: true, move_on: "NotApplicable"}
   - kind: flashcards
     key: cards
     title: Recall the controls

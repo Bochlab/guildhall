@@ -10,6 +10,7 @@ import { auRow, duration, examState, KIND_WORD, outlineUnits, plural, rangeUnits
 import { day, days, minute, until } from "@/lib/format"
 import { CourseMarkdown } from "@/shared/CourseMarkdown"
 import { SaveCourse, useSaved } from "@/shared/SavedCourses"
+import { useNotebook } from "./useNotebook"
 import { CourseRanges } from "@/shared/CourseRanges"
 import { CourseArt } from "@/shared/Art"
 import { Cell } from "@/shared/Listing"
@@ -28,6 +29,7 @@ export function LearnCoursePage() {
   const bookmarks = useSaved()
   const c = course.data
   const elsewhere = useOwnSite(c)
+  const notebook = useNotebook(course.isError ? undefined : c)
   const ranked = !!useScoreboards(slug, !!c?.scoreboard).data?.length
   useTrail(c?.title)
   if (!c && course.isError) return <><PageHeader title="Course" /><NoCourse course={course} /></>
@@ -127,6 +129,7 @@ export function LearnCoursePage() {
                 </Link>
               </Button>
               {preview && <SaveCourse id={c.id} bookmarks={bookmarks} />}
+              {notebook.button}
             </div>
           )}
         </div>
@@ -134,6 +137,8 @@ export function LearnCoursePage() {
       </section>
 
       <div className="grid min-w-0 gap-5">
+          {!cta && <div>{notebook.button}</div>}
+          {notebook.panel}
           {preview && <p className={units.length ? "text-muted max-md:pr-32" : "text-muted"}>
             Start with <b className="text-ink">{next.title}</b>. {units.length > 0 && (units.every((u) => u.moveOn === "NotApplicable") ? "Range optional." : "Range required.")}
           </p>}

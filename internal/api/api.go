@@ -645,6 +645,15 @@ type Course struct {
 	Activities int `json:"activities,omitempty"`
 }
 
+// CourseNotebook is a person's private draft on one Course release.
+type CourseNotebook struct {
+	Viewer   int64  `json:"viewer"`   // the signed-in person, echoed on save to detect a changed login
+	Version  int64  `json:"version"`  // the Course version's ID
+	Revision int64  `json:"revision"` // zero before the first save
+	Notes    string `json:"notes"`
+	Report   string `json:"report"`
+}
+
 // LearnCourse is a Course as a person taking it sees it: its latest Approved version, without what grades it.
 type LearnCourse struct {
 	// ID is the version shown; its images are at /api/courses/{id}/files/{path}.

@@ -2,6 +2,8 @@
 
 North Quay Ferries needs a reliable vehicle manifest before it clears the ramp. The investigation found an unapproved addition to `ManifestEditors`. The account `relief.temp` is a direct member of that global security group. The shift lead, `lead.park`, is an approved editor. Dispatch asks whether to turn off editing for everyone while the directory team investigates. What would that cost the next sailing?
 
+In **Notebook**, use **Notes** for your evidence. Record the proposed scope, owner and acceptance evidence. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes here and four to six minutes per lesson for reading and written decisions. You should be able to read a directory map and an event record and distinguish signing in from permission to edit. All case records here are fictional, layered over Game of Active Directory (GOAD) at commit `74af01eb9916e524557b3e73f390cb670f403ea1`. Work from the supplied exhibits.
 
 Start with the incident, [admin separation](#privilege) and service and local identities. Next, [find legacy dependencies](#authentication), design a policy pilot and evaluate the audit trail. Finally, [select the recovery scope](#recovery), rehearse reopening and take the five-question quiz. Allow about eight minutes for the quiz.

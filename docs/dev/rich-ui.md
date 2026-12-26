@@ -60,7 +60,9 @@ Some examples are paid (Pro). Do not copy those.
 
 ## Tiptap
 
-The page is a Markdown file, and the editor writes only what changed ([forge.md](forge.md)). So a feature fits when Markdown can say it and the learner's page draws it.
+The Forge and **Write** in the notebook and Campaign portfolio share the Markdown bridge in `web/src/shared/markdownBridge.ts`. The report writer loads Tiptap on demand, pastes text and preserves unsupported blocks for editing in Markdown. The report preview renders a fixed set of elements. Links, HTML, images and diagrams stay literal so a submission cannot load remote content in Teach.
+
+In the Forge the page is a Markdown file, and the editor writes only what changed ([forge.md](forge.md)). So a feature fits when Markdown can say it and the learner's page draws it.
 
 | In use | |
 | --- | --- |

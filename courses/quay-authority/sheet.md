@@ -1,6 +1,6 @@
 ## Delegated authority review sheet
 
-Optional printable worksheet for either class.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
 
 | Record | What to write |
 | --- | --- |

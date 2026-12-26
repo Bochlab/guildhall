@@ -140,7 +140,7 @@ units:
     page: recommendation.md
   - kind: page
     key: review-sheet
-    title: Print the review sheet
+    title: Organize design evidence
     page: sheet.md
     move_on: NotApplicable
     sheet: true

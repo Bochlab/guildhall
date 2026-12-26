@@ -1,6 +1,6 @@
 ## Review a release on one sheet
 
-Use this optional printable sheet beside the case. Fill in each answer with a revision and exhibit identifier.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence. Include a revision and exhibit identifier with each answer.
 
 | Decision | Evidence to request |
 | --- | --- |

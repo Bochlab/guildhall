@@ -2,6 +2,8 @@
 
 At North Quay Ferry Academy, instructors check the morning qualification roster before trainees board the practice ferry. Noor, a dispatcher from the ferry operator, opens the academy’s portal. The board says batch 42. The archive receipt still says batch 41. The duty manager needs a decision by 07:45. Can the academy release the roster for boarding?
 
+In **Notebook**, use **Notes** for your evidence. Record which owner makes each decision and which exhibit supports it. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes here. You’ll need basic Windows and networking knowledge and be comfortable distinguishing a sign-in, a group or role, and a permission on an object. [Start with the two forests](#forest) if those terms are unfamiliar. You can take this elective independently.
 
 ## Put a name on the decision
@@ -22,4 +24,4 @@ Pair up. One person speaks for dispatch and one for Academy Training Records. Ea
 
 For this case, work from the supplied records. Keep your decisions in a private text note. The optional Range lets you test a separate local example. For self-study, write both sides of the role exchange and compare the predictions after completing them.
 
-Next, [map the two forests](#forest). The [printable review sheet](#sheet) is optional.
+Next, [map the two forests](#forest). The [cross-forest evidence template](#sheet) is optional.

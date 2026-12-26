@@ -236,9 +236,9 @@ func (d *DB) whole(ctx context.Context, on *sql.DB) context.Context {
 	return ctx
 }
 
-// quiet are the writes no page shows anything of: the job queue's bookkeeping, the audit, and what a new login leaves.
+// quiet are writes that pages need no notification of, including a notebook the saving editor already holds.
 // A test holds that no answer a page may follow reads them.
-var quiet = regexp.MustCompile(`^(?:INSERT INTO|UPDATE|DELETE FROM) (?:jobs|audit_events|sign_in_places)\b|^INSERT INTO sessions\b`)
+var quiet = regexp.MustCompile(`^(?:INSERT INTO|UPDATE|DELETE FROM) (?:jobs|audit_events|sign_in_places|course_notebooks)\b|^INSERT INTO sessions\b`)
 
 // Quiet reports whether query is a write of which Changed tells nobody.
 func Quiet(query string) bool { return quiet.MatchString(statement(query)) }

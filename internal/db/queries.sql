@@ -815,6 +815,16 @@ SELECT units FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY i
 -- name: GetCourse :one
 SELECT * FROM courses WHERE id = $1;
 
+-- name: GetCourseNotebook :one
+SELECT revision, notes, report FROM course_notebooks WHERE course_id = $1 AND person_id = $2;
+
+-- name: SaveCourseNotebook :exec
+-- The caller checks the expected revision in the same write transaction.
+INSERT INTO course_notebooks (course_id, person_id, revision, notes, report)
+VALUES (@course_id, @person_id, 1, @notes, @report)
+ON CONFLICT (course_id, person_id) DO UPDATE SET
+    revision = course_notebooks.revision + 1, notes = excluded.notes, report = excluded.report;
+
 -- name: ApproveCourse :execrows
 UPDATE courses SET status = 'approved', approved_at = now() WHERE id = $1 AND status = 'candidate';
 

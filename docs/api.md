@@ -706,6 +706,18 @@ Use an Admin session. Without a query, `sources` lists the registered Sources wi
 
 An invalid ID returns 400, an unknown Source returns 404, and a catalog read failure from Ludus can return 502.
 
+## Private Course notebooks
+
+`GET /api/learn/courses/{slug}/notebook`
+
+Returns the signed-in person's private notebook for the ordinary Course release they can see in Learn. The response contains `viewer` (the signed-in person's numeric ID), `version` (the Course version's numeric ID), `revision`, `notes` and `report`. A new notebook has revision zero and two empty strings. An unavailable Course, Exam or CTF returns 404. An external LMS login receives 403.
+
+`POST /api/learn/courses/{slug}/notebook`
+
+Send all five fields from the read, with the updated `notes` and `report`. Each text field accepts up to 32,000 Unicode characters and excludes NUL. Send an empty string to clear a field. A successful save returns 204 and increases the revision by one. An invalid body returns 400, an account change returns 403, and a stale version or revision returns 409. Read the current notebook before retrying a conflicting save.
+
+Each account saves its own draft. Instructors and Admins see only their own notebooks through Learn. Notebook drafts stay out of Course progress, grades, rosters and learning record exports. Whole-database backups include drafts. Protect them accordingly.
+
 ## Campaign portfolios
 
 These routes use a signed-in Guildhall session. An Admin or an Instructor of the Campaign's Class can review portfolios if they are outside that Class's learner roster. An unauthorized staff request receives 403. Learners use the Learn route for their own portfolios. Reviewers and learners can still read a portfolio after the Campaign closes while the learner remains on its roster. In these routes, `{id}` is the Campaign assignment ID and `{person}` is the learner's numeric person ID.
@@ -762,7 +774,7 @@ Returns your portfolio and its current revision. Before a rubric is attached, th
 
 `POST /api/learn/campaigns/{id}/portfolio`
 
-Send the last read `revision` and the full replacement `text`, nonblank and up to 32,000 characters. Submitting requires an attached rubric, an open Campaign and no released mark. The Campaign's due date is a reminder. Saving moves draft marks to the staff-only previous review and advances the revision. A successful write returns 204. If either a submission or a mark save fails with 409 and code `moved`, read the portfolio again for its current revision.
+The portfolio contains only the submitted Markdown. Guildhall never looks up a notebook on the reviewer’s behalf. Send the last read `revision` and the full replacement `text`, nonblank and up to 32,000 characters. Submitting requires an attached rubric, an open Campaign and no released mark. The Campaign's due date is a reminder. Saving moves draft marks to the staff-only previous review and advances the revision. A successful write returns 204. If either a submission or a mark save fails with 409 and code `moved`, read the portfolio again for its current revision.
 
 ## Audit and exports
 

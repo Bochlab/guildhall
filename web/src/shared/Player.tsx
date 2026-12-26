@@ -3,7 +3,8 @@ import { ArrowDown, ArrowRight, ArrowUp, Check, LogIn, RotateCcw, Save, Send, X 
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AUMedia, AUQuestion, AUView } from "@/api/types"
+import { useNotebook } from "./useNotebook"
+import type { AUMedia, AUQuestion, AUView, LearnCourse } from "@/api/types"
 import { Badge, Button, Input, Note } from "@/components/ui"
 import { duration, plural } from "@/lib/course"
 import { draftKey, dropDraft, keepDraft, readDraft, sameAnswers } from "@/lib/draft"
@@ -40,6 +41,7 @@ export type PlayTarget = {
   /** the Course's name and version, as a printed sheet says them */
   course: string
   edition: string
+  notebook?: LearnCourse
   preview?: boolean
   /** what to do once this unit is done: the Course's next step, or its result once nothing is left */
   after?: { title: string; to: string; result?: boolean }
@@ -298,11 +300,20 @@ function Activity({ v, base, target, again, onView, onAgain, onWait, onNext, ran
       )}
     </>
   )
-  const outline = useLearnerOutline()
+  const notebook = useNotebook(target.notebook, v.sheet ? v.text : undefined)
+  const savedOutline = useLearnerOutline()
+  const outline = notebook.open ? { ...savedOutline, open: false, toggle: () => {
+    notebook.close()
+    if (!savedOutline.open) savedOutline.toggle()
+  } } : savedOutline
   const learnerOutline = !target.preview && target.around.units.length > 1
   return (
     <>
-      <ActivityHead title={v.title} actions={learnerOutline && <LearnerOutlineButton around={target.around} outline={outline} />} line={review ? `Review: ${preview ? "the Preview's" : "your"} saved work, to read. Nothing you do here is recorded.` : [practice && quiz ? "Submit to see your score: it is feedback for you." : line, practice].filter(Boolean).join(" ")}>
+      <ActivityHead title={v.title} actions={(learnerOutline || notebook.button) &&
+        <div className="flex flex-wrap gap-2">
+          {learnerOutline && <LearnerOutlineButton around={target.around} outline={outline} />}
+          {notebook.button}
+        </div>} line={review ? `Review: ${preview ? "the Preview's" : "your"} saved work, to read. Nothing you do here is recorded.` : [practice && quiz ? "Submit to see your score: it is feedback for you." : line, practice].filter(Boolean).join(" ")}>
         <li>{kind}</li>
         {!!v.questions?.length && <li>{plural(v.questions.length, "question")}</li>}
         {quiz && <li>pass at {pct(v.passMark ?? 1)}</li>}
@@ -322,10 +333,11 @@ function Activity({ v, base, target, again, onView, onAgain, onWait, onNext, ran
       )}
 
       <Units.Provider value={waiting ? undefined : target.around}>
-      <div ref={box} data-outline-open={learnerOutline && outline.open ? true : undefined}
+      <div ref={box} data-notebook={notebook.open || undefined} data-outline-open={learnerOutline && outline.open ? true : undefined}
         className={target.preview ? "grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.3fr)]" : "learner-activity-layout"}>
         {!target.preview && <div className="learner-activity-side">
           {rangeShortcut?.(waiting)}
+          {notebook.panel}
           {learnerOutline && <LearnerOutline around={target.around} outline={outline} lock={waiting} />}
           {target.report && <div className="learner-activity-report">{target.report}</div>}
         </div>}

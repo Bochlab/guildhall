@@ -1,6 +1,6 @@
-## Membership investigation worksheet
+## Membership investigation template
 
-Use this printable sheet with the supplied exercises. Copy the exact identifiers into your case notes and cite the source of each claim.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence. Use exact exhibit identifiers and cite the source of each claim.
 
 | Record | What to record |
 | --- | --- |

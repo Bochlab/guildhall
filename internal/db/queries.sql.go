@@ -5030,6 +5030,28 @@ func (q *Queries) GetCourseFile(ctx context.Context, arg GetCourseFileParams) ([
 	return data, err
 }
 
+const getCourseNotebook = `-- name: GetCourseNotebook :one
+SELECT revision, notes, report FROM course_notebooks WHERE course_id = $1 AND person_id = $2
+`
+
+type GetCourseNotebookParams struct {
+	CourseID int64
+	PersonID int64
+}
+
+type GetCourseNotebookRow struct {
+	Revision int64
+	Notes    string
+	Report   string
+}
+
+func (q *Queries) GetCourseNotebook(ctx context.Context, arg GetCourseNotebookParams) (GetCourseNotebookRow, error) {
+	row := q.db.QueryRowContext(ctx, getCourseNotebook, arg.CourseID, arg.PersonID)
+	var i GetCourseNotebookRow
+	err := row.Scan(&i.Revision, &i.Notes, &i.Report)
+	return i, err
+}
+
 const getCoursePackage = `-- name: GetCoursePackage :one
 SELECT source, build_revision, fingerprint, zip_sha256, zip_size, manifest, original_sha256, original_size, activity_key
 FROM course_packages WHERE course_id = $1
@@ -12707,6 +12729,31 @@ type SaveCourseFileParams struct {
 
 func (q *Queries) SaveCourseFile(ctx context.Context, arg SaveCourseFileParams) error {
 	_, err := q.db.ExecContext(ctx, saveCourseFile, arg.CourseID, arg.Path, arg.Data)
+	return err
+}
+
+const saveCourseNotebook = `-- name: SaveCourseNotebook :exec
+INSERT INTO course_notebooks (course_id, person_id, revision, notes, report)
+VALUES ($1, $2, 1, $3, $4)
+ON CONFLICT (course_id, person_id) DO UPDATE SET
+    revision = course_notebooks.revision + 1, notes = excluded.notes, report = excluded.report
+`
+
+type SaveCourseNotebookParams struct {
+	CourseID int64
+	PersonID int64
+	Notes    string
+	Report   string
+}
+
+// The caller checks the expected revision in the same write transaction.
+func (q *Queries) SaveCourseNotebook(ctx context.Context, arg SaveCourseNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, saveCourseNotebook,
+		arg.CourseID,
+		arg.PersonID,
+		arg.Notes,
+		arg.Report,
+	)
 	return err
 }
 

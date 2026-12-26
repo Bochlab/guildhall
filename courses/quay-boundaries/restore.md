@@ -34,7 +34,7 @@ Import-Csv C:\ReviewRoster.csv
 ```
 
 4. Remove only review.hold from the new group. Do not delete the user. Read the membership again and note the time. Confirm that your file still names the original principal.
-5. Ask your designated reviewer to authorize the restoration. For an assigned portfolio, add your redacted proposal under **Membership recovery record** in **Campaign assessment** in Learn. Include the member, group, permitted window and stop condition. Keep your earlier sections and choose **Submit portfolio**. Wait for explicit approval in **Latest shared feedback** for this change and retain its timestamp in your next update. Without a portfolio, follow the lab owner’s change approval process. Stop if you have no authorization. Keep the written approval and time with your notes. Once approved, restore the recorded membership using the existing object. Confirm the same SID, a disabled identity and a single direct member. Use the Security log to compare global group removal and addition for these two objects. Record both times and the target and member fields. A missing audit record is a coverage issue. Preserve the gap and consult the instructor.
+5. Ask your designated reviewer to authorize the restoration. Draft your proposal in **Report**. For an assigned portfolio, copy the redacted proposal under **Membership recovery record** in **Campaign assessment** in Learn. Include the member, group, permitted window and stop condition. Keep your earlier sections and choose **Submit portfolio**. Wait for explicit approval in **Latest shared feedback** for this change and retain its timestamp in your next update. Without a portfolio, follow the lab owner’s change approval process. Stop if you have no authorization. Keep the written approval and time with your notes. Once approved, restore the recorded membership using the existing object. Confirm the same SID, a disabled identity and a single direct member. Use the Security log to compare global group removal and addition for these two objects. Record both times and the target and member fields. A missing audit record is a coverage issue. Preserve the gap and consult the instructor.
 
 ## Close the exercise
 
@@ -42,7 +42,7 @@ Submit and review any failed Check before repeating a step. If a tool is missing
 
 For the optional Campaign grade, **Membership recovery Checks** contribute three points from the Range. Your **Membership recovery record** contributes three more. Add the dated approval, before and after states and two event references. Use stable labels in place of full identifiers. For the other half of the record, compare the preserved roster with a fresh membership read and check the disabled state separately. What still requires a service owner’s test?
 
-If assigned, choose **Submit portfolio** again with the updated record and earlier entries.
+Update your **Report**. If assigned, copy the redacted update into **Campaign assessment** and choose **Submit portfolio** again with earlier entries intact.
 
 Leave the training OU intact for grading. Reset discards this exercise. Read the Debrief and destroy your individual Range after review.
 

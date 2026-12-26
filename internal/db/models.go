@@ -299,6 +299,14 @@ type CourseLaunch struct {
 	LaunchedAt Time
 }
 
+type CourseNotebook struct {
+	CourseID int64
+	PersonID int64
+	Revision int64
+	Notes    string
+	Report   string
+}
+
 type CoursePackage struct {
 	CourseID       int64
 	Source         string

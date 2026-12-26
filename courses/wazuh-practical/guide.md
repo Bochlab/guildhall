@@ -1,5 +1,7 @@
 North Quay Ferries rehearses an access change before the holiday rota. The group is empty again. A colleague opens the monitoring console, points to a green connection indicator and says, “Everyone on duty must have seen the change.” Which part of that statement can you defend?
 
+In **Notebook**, use **Notes** for your evidence. Record the two clocks and the claims each observation can support. Choose **Add to report** to copy all notes into your private **Report**. Your Range work is graded through the Course.
+
 Allow **15 minutes** for this investigation, **6 minutes** for the [decision questions](#decide) and **35 minutes** in the [Range](#receipts) once it is ready. Come prepared to distinguish a group from a member and to read a Windows Security event. Use the [correlation card](#reference) while you work.
 
 ## How a change reaches the desk

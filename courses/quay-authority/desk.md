@@ -2,6 +2,8 @@
 
 At 06:20 the dispatch desk opens today's manifest. The archive must still supply the final vehicle count, and the replacement desk must be ready for the evening crew. The security team has one review window. A note from Operations says “delegation approved.” Which delegation, for whose work, and on which machines or records?
 
+In **Notebook**, use **Notes** for your evidence. Record the owner, action, scope and missing evidence for each decision. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes. Bring basic Windows, networking and familiarity with directory groups, access control and service sign-in. The work takes two 75-minute classes and about 45 minutes independently. Work from the supplied records. You can complete the Course in Guildhall without starting either lab.
 
 ## Choose an optional Range

@@ -34,4 +34,4 @@ When a remote Effective Access report omits share data, Microsoft shows how to s
 
 Use your four entries to prepare an **Access trace**. Trace one request from Leena through the enabled group, share and exact file. Then change just the file and show where the outcome changes. Earn two points for the chain, two for a supported allow and refusal, and one for a limit on your conclusion.
 
-**If assigned a portfolio**, add the trace below your Directory map in Learn’s **Campaign assessment**. Choose **Submit portfolio** and confirm. The new text replaces your earlier submission, so check both headings before you confirm. If your trace recommends a change, make clear who would have to authorize it.
+Use **Report** to prepare your access trace. **If assigned a portfolio**, copy the redacted **Access trace** from **Report** below your **Directory map** in Learn’s **Campaign assessment**. Choose **Submit portfolio** and confirm. The new text replaces your earlier submission, so check both headings before you confirm. If your trace recommends a change, make clear who would have to authorize it.

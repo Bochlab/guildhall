@@ -198,6 +198,8 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/learn/campaigns/{id}/portfolio", everyone, sent(s.submitCampaignPortfolio)},
 		{"GET /api/learn/courses", everyone, s.learnCourses},
 		{"GET /api/learn/courses/{slug}", everyone, s.learnCourse},
+		{"GET /api/learn/courses/{slug}/notebook", everyone, s.courseNotebook},
+		{"POST /api/learn/courses/{slug}/notebook", everyone, s.saveCourseNotebook},
 		{"GET /api/learn/courses/{slug}/scoreboards", everyone, shows(s.catalogErr, s.scoreboards)},
 		{"POST /api/learn/courses/{slug}/units/{key}/launch", everyone, s.launchUnit},
 		{"POST /api/learn/courses/{slug}/aus/{index}/launch", everyone, sent(s.launchAU)},

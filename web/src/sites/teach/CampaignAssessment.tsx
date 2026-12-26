@@ -6,7 +6,7 @@ import { api, ApiError } from "@/api/client"
 import type { Assignment, CampaignPortfolio, CampaignRubric, MarkingRequest } from "@/api/types"
 import { Badge, Button, Input, Label, Loading, Note, ReadError } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
-import { assessmentAccessLost, AssessmentText, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
+import { assessmentAccessLost, AssessmentText, SubmittedReport, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
 
 type RecordValue = Record<string, unknown>
 const object = (value: unknown): value is RecordValue => !!value && typeof value === "object" && !Array.isArray(value)
@@ -236,7 +236,7 @@ function LearnerMark({ path, email, rubric, locked, onGuard, opened }: {
     {failure}
     <section className="panel min-w-0" aria-labelledby={`${id}-submission`}>
       <h4 id={`${id}-submission`} className="mb-2 font-semibold">Submitted portfolio</h4>
-      {hasText ? <AssessmentText>{portfolio.text}</AssessmentText> : <p className="text-small text-muted">No portfolio submitted. A learner must submit a portfolio before you can release their grade.</p>}
+      {hasText ? <SubmittedReport text={portfolio.text} /> : <p className="text-small text-muted">No portfolio submitted. A learner must submit a portfolio before you can release their grade.</p>}
     </section>
     {mark && !draft && <div className="flex flex-wrap items-center gap-2"><span className="text-small text-muted">{released ? "Released grade" : "Current score"}</span><CampaignGrade mark={mark} /></div>}
     {portfolio.sharedFeedback && <div className="panel grid gap-1">

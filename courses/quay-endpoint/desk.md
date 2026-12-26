@@ -2,7 +2,9 @@
 
 Mina can read the sailing manifest again. At the next handover the duty manager has a different question. The dashboard shows green for updates, but a maintenance session is still listed as disconnected and nobody can say whether the upload service is enforcing its application policy. The ferry can keep taking bookings at the staffed fallback desk. What evidence would let you reopen the relief desk before loading?
 
-Allow five minutes. Bring the ability to read a Windows policy summary and distinguish a user account from a computer account. You should be familiar with domain sign-in and group permissions. The studio uses a fixed secure room and supplied records. Record your decisions on paper or in a local worksheet.
+In **Notebook**, use **Notes** for your evidence. Record each decision and the evidence that supports its scope. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
+Allow five minutes. Bring the ability to read a Windows policy summary and distinguish a user account from a computer account. You should be familiar with domain sign-in and group permissions. The studio uses a fixed secure room and supplied records.
 
 ## Place the decision
 

@@ -1,6 +1,8 @@
 ## Fleet maintenance review
 
-Use this optional sheet to structure a tabletop release decision. Return to [the request exhibits](#packet) or [the schedule and pilot exhibits](#pilot) for evidence.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
+
+Return to [the request exhibits](#packet) or [the schedule and pilot exhibits](#pilot) for evidence.
 
 | Term | Look for |
 | --- | --- |

@@ -195,7 +195,7 @@ units:
     page: decision.md
   - kind: page
     key: sheet
-    title: Print an evidence worksheet
+    title: Organize certificate evidence
     page: sheet.md
     sheet: true
     move_on: NotApplicable

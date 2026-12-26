@@ -1,6 +1,8 @@
 ## Configuration review record
 
-Keep this sheet beside the exhibits. One record per finding makes its scope easy to review.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
+
+One record per finding makes its scope easy to review.
 
 | Field | Record |
 | --- | --- |

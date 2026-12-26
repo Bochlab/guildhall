@@ -1,5 +1,7 @@
 At North Quay Ferries, the departures board runs on Ubuntu. After a rebuild, the Linux engineer reports that the board can look up a dispatcher in Active Directory. The shift supervisor asks whether the dispatcher can now sign in. What would you be willing to sign?
 
+In **Notebook**, use **Notes** for your evidence. Record your predictions and redacted observations about Linux identity. Choose **Add to report** to copy all notes into your private **Report**. Your Range work is graded through the Course.
+
 Allow **12 minutes** to read the case, **5 minutes** for the [Knowledge check](#decide) and **30 minutes** for the [Range](#enrollment) after it is ready. You should already be able to read a DNS address record and distinguish an account from a session. Keep the [field guide](#reference) handy.
 
 ## What it means to join

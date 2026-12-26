@@ -1,5 +1,7 @@
 North Quay Ferries is reopening its self-service ticket desk after an overnight maintenance window. The shift lead asks you to verify which kiosk Windows is running on, whether the kiosk can currently use its machine relationship with the domain, and which local entry records its latest startup. You have about five minutes to review the method before answering the practice questions.
 
+In **Notebook**, use **Notes** for your evidence. Record your predictions about the kiosk and the evidence you would use to test them. Choose **Add to report** to copy all notes into your private **Report**. Your Range work is graded through the Course.
+
 ## Give each claim its own source
 
 Read the computer name, domain and join status from local Windows system information. Then run a separate **secure-channel test**. The secure channel is the workstation's authenticated connection to its domain. A successful test confirms that relationship at the time of the test.

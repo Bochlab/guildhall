@@ -1,6 +1,6 @@
 ## Keep beside the evidence
 
-Use this Sheet to record what each supplied exhibit actually establishes.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence. Record what each exhibit actually establishes.
 
 | If you have | It can establish |
 | --- | --- |

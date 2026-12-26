@@ -2,7 +2,7 @@
 
 The first alert fired on the text “ManifestEditors”. It counted two copies of the same event, raised a separate alarm for the training folder, and gave reviewers no way to see why the lead editor was expected. Design a rule that would have helped the morning shift.
 
-Allow five minutes to read and eight minutes to test your proposed rule on paper. Use [the change ledger](#timeline) and [identity references](#normalize).
+Allow five minutes to read and eight minutes to test your proposed rule in **Notes**. Use [the change ledger](#timeline) and [identity references](#normalize).
 
 ### Start with a protected group
 

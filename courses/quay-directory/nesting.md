@@ -37,4 +37,4 @@ The relief desk can now find winterfell by name, but contact still times out. Yo
 
 Check your map against the exhibit and the last confirmed step. For independent study, continue to the Quiz.
 
-**If assigned a portfolio**, open your Campaign in Learn and find **Campaign assessment**. Enter your work under **Directory map** in **Redacted portfolio**. Choose **Submit portfolio** and confirm. Reopen the Campaign to check that your text is there. The map earns two points, the supported prediction two and the limit one. The Quiz has a separate score.
+Use **Report** to prepare the labeled map, prediction and limit. **If assigned a portfolio**, open your Campaign in Learn and find **Campaign assessment**. Copy the selected redacted text from your **Report** under **Directory map** in **Redacted portfolio**. Choose **Submit portfolio** and confirm. Reopen the Campaign to check that your text is there. The map earns two points, the supported prediction two and the limit one. The Quiz has a separate score.

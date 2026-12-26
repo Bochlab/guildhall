@@ -375,11 +375,9 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		return nil, err
 	}
 	// The person's standing, the same as every other read shows it.
-	proj := acc.proj // read already when the person has a Campaign
-	if proj == nil {
-		if proj, err = project(ctx, q, v.ID, v.Today); err != nil {
-			return nil, err
-		}
+	proj, err := acc.standing(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	latest := proj.face
 	if slug != "" {

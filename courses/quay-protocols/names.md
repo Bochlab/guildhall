@@ -19,6 +19,6 @@ Link-Local Multicast Name Resolution (LLMNR), multicast DNS (mDNS) and the NetBI
 
 Dynamic Host Configuration Protocol for IPv6 (DHCPv6) can provide configuration including resolver information. IPv6 router advertisements advertise routing and prefix information. Network Services should identify the authorized DHCPv6 and routing sources, restrict their messages at the relevant switch or virtual network boundary, and verify the installed platform's handling of each. Use independently reported DHCPv6 and router-advertisement outcomes. Compare authorized configuration and functioning DNS over both required address families with the rejection records for out-of-policy sources. Preserve required IPv6 and routing behavior. [IPv6 configuration](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/install-configure-ip-version-6) · [Microsoft on Hyper-V virtual switch protections](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/virtual-switch)
 
-## Fix the path on paper
+## Trace the proposed fix
 
 Draw two columns for A4. In the first, write changes the endpoint owner must verify for the relief desk. In the second, write the return that only Network Services can supply. Include one approved operation that must still succeed after each group of changes. Decide whether a successful lookup on the relief desk could clear the handheld's release gate. Then [review who runs the service](#protect-identities).

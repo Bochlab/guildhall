@@ -185,7 +185,7 @@ units:
           - key: a
             text: Give the shift lead the evidence and release recommendation.
         feedback: Capture the baseline to tie the result to the device and policy. The fresh isolated attempt tests the offline restriction. After restoration, the two fixture outcomes check ordinary access and role limits. Send those results with the sign-in evidence to the shift lead.
-  - {kind: page, key: desk-sheet, title: Print the kiosk desk sheet, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: desk-sheet, title: Organize kiosk decisions, page: sheet.md, sheet: true, move_on: NotApplicable}
   - kind: range
     key: practice
     title: Check the kiosk cache setting

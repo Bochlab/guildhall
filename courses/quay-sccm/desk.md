@@ -2,6 +2,8 @@
 
 At North Quay Ferries, the relief desk takes over the sailing manifest if the ramp desk goes down. The fleet maintenance board has offered a short overnight period for a Windows update. A reviewer sees that the rollout targets a collection called Night Wave. Is that enough to say the relief desk can return to service on time?
 
+In **Notebook**, use **Notes** for your evidence. Record the operator, effective window and evidence for your decision. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes here. Bring basic Windows and networking knowledge and be able to distinguish a domain account, a group and a computer. This elective follows the first four North Quay Courses and can also be taken independently. Allow two 75-minute classes and about 45 minutes of independent work. In the first class, decide who may act and which devices are targeted. In the second, use client and operations records to decide whether the rollout can expand.
 
 ## Locate the evidence

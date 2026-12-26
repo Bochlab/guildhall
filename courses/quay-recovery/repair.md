@@ -126,10 +126,10 @@ Submit. If a Check fails, use one Hint at a time. Explain what the group and log
 
 ### NQ-41 record for the optional Campaign grade
 
-The Range’s **NQ-41 Checks** contribute four points. In Learn’s **Campaign assessment**, add the **NQ-41 record** for four more. Include the approved scope, dated before and after observations and the event reference for two points. For another point, report the operator’s baseline, local read and write results, reversal and cleanup. For the final point, connect the lead’s and reader’s account states and group results to the grants. Give the service owner a prediction and a test for each. Include the observation that would make you stop reopening.
+The Range’s **NQ-41 Checks** contribute four points. Prepare the **NQ-41 record** in **Report** for four more points. Include the approved scope, dated before and after observations and the event reference for two points. For another point, report the operator’s baseline, local read and write results, reversal and cleanup. For the final point, connect the lead’s and reader’s account states and group results to the grants. Give the service owner a prediction and a test for each. Include the observation that would make you stop reopening.
 
-If assigned, choose **Submit portfolio** with your earlier sections intact.
+If assigned, copy the redacted **NQ-41 record** into Learn’s **Campaign assessment** and choose **Submit portfolio** with your earlier sections intact.
 
-Read the Debrief and keep the approved notes outside the Range. Reset loses the changes and local evidence. Use it only for an agreed retry. Destroy the Range when finished.
+Read the Debrief and keep the approved, redacted notes in **Notebook**. Reset loses the changes and local evidence. Use it only for an agreed retry. Destroy the Range when finished.
 
 Review [Windows file permissions](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls) and the [security group lookup](https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adaccountauthorizationgroup).

@@ -120,3 +120,27 @@ html:has(.course-range-dock) {
   }
 
 }
+
+/* The notebook temporarily takes the outline's place. Keep the Range dock clear. */
+.learner-activity-layout[data-notebook] .notebook {
+  max-height: min(55dvh, max(15rem, calc(100dvh - var(--top) - var(--bottom) - 15.5rem)));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1024px) {
+  .learner-activity-layout[data-notebook] {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 0.72fr);
+  }
+  .learner-activity-layout[data-notebook] .notebook {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--top) + 1rem);
+    max-height: max(15rem, calc(100dvh - var(--top) - var(--bottom) - 13rem));
+  }
+  .learner-activity-layout[data-notebook] > .learner-activity-side + div {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}

@@ -1,5 +1,7 @@
 ## Glossary
 
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
+
 | Term | Use it for |
 | --- | --- |
 | Authority | The person or record the business procedure uses to confirm a decision |

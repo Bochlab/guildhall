@@ -1,3 +1,4 @@
+import { forgetNotebooks, hasNotebookEdits } from "./notebook"
 import { dropAnswers } from "./dropAnswers"
 
 // Work in the Forge's editor that is not saved yet is kept in the browser tab, for one person and project (edit/work.tsx).
@@ -16,14 +17,16 @@ export const isUnsaved = (email: string | undefined, project: number) => !!email
 export const unsavedTitles = () => [
   ...keys().map((k) => (JSON.parse(sessionStorage.getItem(k)!) as { title: string }).title),
   ...(assessmentEdits.size ? ["Campaign assessment"] : []),
+  ...(hasNotebookEdits() ? ["Course notebook"] : []),
 ]
 /** Drops the unsaved work in this tab and the answers in this browser, but for this person's. */
 export const dropUnsaved = (but?: string) => {
   dropAnswers(but)
+  forgetNotebooks(but)
   drop(but)
   for (const [path, edit] of assessmentEdits) if (edit.email !== but) assessmentEdits.delete(path)
 }
 const drop = (but?: string) => keys().filter((k) => !but || !k.startsWith(PREFIX + but + ":")).forEach((k) => sessionStorage.removeItem(k))
 
 // The browser asks before the tab closes or loads anew, on whichever page the person is by then.
-if (typeof window !== "undefined") window.addEventListener("beforeunload", (e) => { if (assessmentEdits.size || keys().length) e.preventDefault() })
+if (typeof window !== "undefined") window.addEventListener("beforeunload", (e) => { if (hasNotebookEdits() || assessmentEdits.size || keys().length) e.preventDefault() })

@@ -2,7 +2,9 @@
 
 At North Quay Ferries, the clerk at the relief desk needs the vehicle manifest before boarding the 06:10. Mina has signed in as usual. The file server recognizes her account, yet `\\castelblack.north.sevenkingdoms.local\Manifests\Current\0610.csv` stays closed. Her supervisor asks whether this is a sign-in problem or an access problem. Which record would let you answer?
 
-Allow five minutes for this page. Bring the ability to read a Windows file path and distinguish a domain controller, a domain account and a security group. Budget two study sessions of 45 and 55 minutes, including written practice and the Quiz. Keep your predictions on paper or in a local document so you can revise them as new exhibits arrive.
+In **Notebook**, use **Notes** for your evidence. Record your predictions so you can revise them as new exhibits arrive. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
+Allow five minutes for this page. Bring the ability to read a Windows file path and distinguish a domain controller, a domain account and a security group. Budget two study sessions of 45 and 55 minutes, including written practice and the Quiz.
 
 All exhibits are fictional teaching records supplied in this Course. North Quay is a synthetic overlay on Game of Active Directory (GOAD), pinned at `74af01eb9916e524557b3e73f390cb670f403ea1`. Mina’s account is in `north.sevenkingdoms.local`. The controller for that domain is `winterfell`, and `castelblack` is the member computer that hosts the manifests.
 

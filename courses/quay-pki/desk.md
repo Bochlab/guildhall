@@ -2,6 +2,8 @@
 
 At 14:12 on 17 June, North Quay Ferries gets a ticket marked “badge approved.” The relief clerk is due at the manifest desk at 15:00. The clearance officer wants to know whether she can trust the badge record and whether existing staff can keep working. You are the evidence reviewer. Your first job is to decide what the ticket establishes.
 
+In **Notebook**, use **Notes** for your evidence. Record your first badge decision and the evidence that could change it. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 ### Where the case takes place
 
 GOAD stands for Game of Active Directory. In the pinned DreadGOAD lab, the first forest contains the root domain `sevenkingdoms.local` with domain controller kingslanding and the child domain `north.sevenkingdoms.local` with controller winterfell and member server castelblack. A second forest contains `essos.local` with controller meereen and member server braavos. [DreadGOAD GOAD topology data](https://github.com/Dreadnode/DreadGOAD/blob/b67716870bc69a1bc86f29f4afbcf6ff40d278dc/ad/GOAD/data/config.json)
@@ -34,6 +36,6 @@ A “badge approved” ticket is a desk record. Ask for the issuer's disposition
 
 In five minutes, write a one-sentence reply to the clearance officer. Name the missing record required to distinguish “badge requested” from “badge issued.” Name the permitted sailing action and the stronger action you need to verify remains restricted. Then [open the case file](#case-file).
 
-Bring basic Windows, network naming, and the ability to distinguish a user account from a group. The first four North Quay Courses cover these prerequisites. The schedule uses two 75-minute classes and 40 minutes of independent work. Class 1 covers the desk through enrollment and its practice check. Class 2 covers account binding through the transfer cases. The independent work is the [decision memo](#decision) and [cumulative quiz](#final). The [revision cards](#cards) and [worksheet](#sheet) can accompany either class. In the fixed secure room, reason from the paper exhibits or these pages.
+Bring basic Windows, network naming, and the ability to distinguish a user account from a group. The first four North Quay Courses cover these prerequisites. The schedule uses two 75-minute classes and 40 minutes of independent work. Class 1 covers the desk through enrollment and its practice check. Class 2 covers account binding through the transfer cases. The independent work is the [decision memo](#decision) and [cumulative quiz](#final). The [revision cards](#cards) and [optional evidence template](#sheet) can accompany either class. In the fixed secure room, reason from the exhibits on these pages. Printed exhibits can support offline practice.
 
 For the difference between certificates, issuers and use cases, see [Microsoft Learn's AD CS overview](https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/active-directory-certificate-services-overview).

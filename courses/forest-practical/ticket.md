@@ -2,6 +2,8 @@
 
 North Quay Ferries dispatch asks whether a partner scheduler could open an archived sailing manifest. The directory team has an approved ticket for one part of that question. On `kingslanding.sevenkingdoms.local` (DC01), check the local directory record for the one named partner, `essos.local`. The ticket expects a bidirectional forest trust. What could you tell dispatch after verifying that record?
 
+In **Notebook**, use **Notes** for your evidence. Record the trust direction, a prediction and the evidence you would use to check it. Choose **Add to report** to copy all notes into your private **Report**. Your Range work is graded through the Course.
+
 Allow five minutes for the case and 15 minutes for the [practical](#verify-trust) after the Range is ready. You should be able to open Windows PowerShell and run a block of commands. North Quay and its manifest are fictional. The Range provides directory services only.
 
 ## Follow the two trust relationships

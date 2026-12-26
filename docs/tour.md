@@ -16,6 +16,12 @@ Open a card to read the objectives and outline. **Start Course** opens the first
 
 ![Home with a lesson to continue, two assigned Campaigns, a Class and the monthly calendar](assets/home.webp)
 
+## Keep a private notebook
+
+Choose **Notebook** to write beside a lesson. **Notes** and **Report** save to your account. **Add to report** copies your notes into a separate draft. If your Campaign has an assessment, use **Add Course report** there and review the copy before you submit it.
+
+![A GOAD lesson beside the private notebook, with a saved observation and two open questions](assets/notebook.webp)
+
 ## Follow a Path
 
 **Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from Home.

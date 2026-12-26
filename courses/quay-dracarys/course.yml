@@ -132,7 +132,7 @@ units:
     page: handoff.md
   - kind: page
     key: sheet
-    title: Keep a triage worksheet
+    title: Organize triage evidence
     page: sheet.md
     sheet: true
     move_on: NotApplicable

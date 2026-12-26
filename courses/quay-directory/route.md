@@ -4,13 +4,13 @@ Start with Windows files, accounts and basic networking. A **directory** is a sh
 
 ### Study on your own
 
-Start with the question at the desk. Draw the service request as you read and mark the last step the evidence confirms. Try the Knowledge checks and Quiz in Learn. Your Course page shows what counts for completion. Use the Sheets whenever you need a refresher. You can finish this Course without a Class, a portfolio or a calendar.
+Start with the question at the desk. Draw the service request as you read and mark the last step the evidence confirms. Try the Knowledge checks and Quiz in Learn. Your Course page shows what counts for completion. Use the optional references whenever you need a refresher. You can finish this Course without a Class, a portfolio or a calendar.
 
 Want to try the [optional domain exercise](#practice)? Select **Range** at the bottom right to start your own lab while you read. Open it again for access. **Open Range Unit** takes you to the instructions and **Submit** runs the Checks. This exercise does not affect Course completion. Work only in your authorized copy and check approval instructions before changing anything.
 
 ### Optional instructor-led sequence
 
-The schedule below is one way to combine six Courses. Follow it only if your instructor assigned this sequence. Each week reserve a 75-minute class and about an hour for reading, practice and review. Practical sessions below need extra time after deployment. Follow the Campaign in order. Use the Course page to check your progress. If your instructor attached a rubric, open **Campaign assessment** in Learn. Add each redacted section to your portfolio, keep earlier work and choose **Submit portfolio**. Return to the Campaign for grades and feedback. Each submission replaces the full text. Keep the earlier headings, check the character count and confirm the submission before leaving. Unsaved edits can be lost.
+The schedule below is one way to combine six Courses. Follow it only if your instructor assigned this sequence. Each week reserve a 75-minute class and about an hour for reading, practice and review. Practical sessions below need extra time after deployment. Follow the Campaign in order. Use the Course page to check your progress. If your instructor attached a rubric, open **Campaign assessment** in Learn. Select **Add Course report**, review your saved draft and choose **Add to portfolio**. Remove any private material. Keep earlier work and choose **Submit portfolio**. Return to the Campaign for grades and feedback. Each submission replaces the full text. Keep the earlier headings, check the character count and confirm the submission before leaving. Unsaved edits can be lost.
 
 With that rubric, **Submit portfolio** sends your written evidence to your instructor. The combined grade includes both your technical Checks and the written record. If the instructor asks for a correction after grade release, request a return to draft and check that the submission window is open.
 
@@ -25,7 +25,7 @@ With that rubric, **Submit portfolio** sends your written evidence to your instr
 
 ### Review in a graded Campaign
 
-Before each class answer two Flashcards from last week and one from three weeks earlier. After each Knowledge check explain a tempting wrong answer. For a Quiz, aim for four correct answers out of five. On a miss, reread the matching exhibit before trying again. Use the printable Sheets for spaced review.
+Before each class answer two Flashcards from last week and one from three weeks earlier. After each Knowledge check explain a tempting wrong answer. For a Quiz, aim for four correct answers out of five. On a miss, reread the matching exhibit before trying again. Use the optional references for spaced review. You can print them for offline practice.
 
 Quizzes contribute 15%, the map and access trace 10%, the scope review and investigation 20%, the first three practical records 20% and the capstone 35%. Passing requires 75% overall, 75% in the capstone, all four required Range passes at full points and both staff sign-offs for authorized work and the evidence defense. Check the instructor's schedule for reservations and deadlines.
 

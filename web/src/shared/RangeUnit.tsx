@@ -12,6 +12,7 @@ import { day, until } from "@/lib/format"
 import { levelOf } from "@/lib/level"
 import { within } from "@/lib/sites"
 import { shortHost } from "@/lib/theme"
+import { useNotebook } from "./useNotebook"
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
 import { Attempts } from "./Attempts"
 import { CourseMarkdown } from "./CourseMarkdown"
@@ -100,6 +101,7 @@ export function RangeUnit({ course, u, around, launched }: {
 }) {
   const c = course.data
   const slug = c.slug
+  const notebook = useNotebook(launched || course.isError ? undefined : c)
   const status = useRangeStatus(!launched).data
   const usage = status?.usage
   // Taken away while it was open: what is written stays, and the Range is under Ranges.
@@ -125,7 +127,7 @@ export function RangeUnit({ course, u, around, launched }: {
     <>
       {around && <ActivityNav around={around} />}
       <LudusAway status={status} />
-      <ActivityHead title={u.title} line={summaryOf(u)}>
+      <ActivityHead title={u.title} actions={notebook.button} line={summaryOf(u)}>
         {u.moveOn === "NotApplicable" && <li>Optional practice · no Course credit or XP</li>}
         <li className="inline-flex items-center gap-1">{u.blueprint && <span className="mr-2 inline-flex"><RankGem rank={u.blueprint.rank} small /></span>}<ListChecks className="size-3.5" aria-hidden />{plural(checks.length, "Check")}, {points} pts</li>
         <li>{u.passMark !== undefined && u.passMark < 1 ? `pass at ${passAt(u.passMark, points)} pts` : "pass: every Check"}{required > 0 && `, ${required} required`}</li>
@@ -149,7 +151,8 @@ export function RangeUnit({ course, u, around, launched }: {
       {/* Instructions, then the Range, then the Checks on a phone; the Range on the right of both on a wide screen. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.5fr)] lg:grid-rows-[auto_1fr]">
         <Reading heading="Instructions" title={u.title} courseId={c.id} path={u.instructions ?? ""} text={u.text ?? ""} />
-        <div className="grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className={`grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1${notebook.open ? " max-lg:contents" : ""}`}>
+          {notebook.panel}
           {read && !u.passedAt && <Button asChild variant="normal" className="h-auto w-fit py-2"><Link to={read.to}><BookOpen aria-hidden /> {u.range ? "Read on" : "Back to"}: {read.title}</Link></Button>}
           {!looking && (u.range ? (
             <>

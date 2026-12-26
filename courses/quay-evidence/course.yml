@@ -89,7 +89,7 @@ units:
           - {key: trust, text: "Treat the file as accurate because the collector has no relief account write", feedback: "A known coverage gap and limited audit selection prevent that conclusion."}
           - {key: discard, text: "Discard the current file because the membership event proves tampering", feedback: "The membership event proves a directory change. It supplies no file contents."}
         answer: compare
-  - {kind: page, key: worksheet, title: "Use the investigation worksheet", page: sheet.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: worksheet, title: "Organize investigation evidence", page: sheet.md, sheet: true, move_on: NotApplicable}
   - kind: flashcards
     key: cards
     title: Recall the evidence fields

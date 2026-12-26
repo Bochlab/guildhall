@@ -141,6 +141,15 @@
   :is(.panel, .rows)::before, :is(.panel, .rows)::after { content: ""; position: absolute; z-index: 1; width: 0.8125rem; height: 0.8125rem; border: 0 solid var(--accent); pointer-events: none; }
   :is(.panel, .rows)::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
   :is(.panel, .rows)::after { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
+  /* Keep the corner marks inside a scrolling notebook. */
+  .panel.notebook::before { top: 0; left: 0; }
+  .panel.notebook::after { bottom: 0; right: 0; }
+  .panel.notebook {
+    overflow: auto;
+    max-height: 65dvh;
+    scroll-margin-block: 0.5rem;
+  }
+  @media (width < 64rem) { .panel.notebook { order: -1; } }
   .panel .panel::before, .panel .panel::after { display: none; }
 
   /* The System window: signing in, and what asks or tells over the page */
@@ -582,6 +591,8 @@
   .page-bar .sep { width: 1px; height: 1.25rem; margin-inline: 0.25rem; background: var(--line); }
   .page-text { position: relative; margin: 0 -1.125rem -1.125rem; padding: 1rem 1.125rem 0; }
   .page-text .ProseMirror { min-height: 22rem; padding-bottom: 4rem; outline: none; white-space: break-spaces; }
+  .page-text.report-text { margin: 0; padding: 0.625rem; }
+  .report-text .ProseMirror { min-height: 10rem; padding-bottom: 1rem; }
   .page-text:has(> * > .ProseMirror:focus) { outline: 1px solid var(--accent); outline-offset: -1px; }
   .page-text .ProseMirror > p:only-child:has(> .ProseMirror-trailingBreak:only-child)::before { content: var(--hint); float: left; height: 0; color: var(--muted); pointer-events: none; }
   .page-text pre { white-space: pre; }

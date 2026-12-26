@@ -42,10 +42,12 @@ const SITES = ["learn", "arena", "teach", "forge", "admin"]
 /** To notice when a site grows by accident. It may be raised for a good reason: say it in the pull request. */
 const START_KB = 150
 /** The packages only the Forge's editor loads. */
-const EDITOR = /\/node_modules\/(yaml|@codemirror|@lezer|@tiptap|prosemirror-[a-z-]+|node-diff3)\//
+const EDITOR = /\/node_modules\/(yaml|@codemirror|@lezer)\//
 
-/** Fails the build when what a site loads to start is over START_KB packed, or holds a file of another site, and when a
- * package of the Forge's editor is in a file that others load. */
+/** Tiptap and the Markdown bridge load only in the Forge editor or the report writer. */
+const WRITER = /\/node_modules\/(@tiptap|node-diff3|prosemirror-[a-z-]+)\//
+
+/** Check lazy editor imports, startup size and site isolation independently. */
 const sites = (): Plugin => ({
   name: "sites",
   apply: "build",
@@ -53,11 +55,22 @@ const sites = (): Plugin => ({
     const chunks = Object.values(bundle).filter((c) => c.type === "chunk")
     // What anyone can get to without the editor holds none of its packages.
     const editor = chunks.find((c) => c.moduleIds.some((m) => m.endsWith("/src/sites/forge/edit/Editor.tsx")))
-    const others = new Set<string>()
-    const reach = (f: string) => { if (others.has(f) || f === editor?.fileName) return; others.add(f); const c = chunks.find((c) => c.fileName === f); [...c?.imports ?? [], ...c?.dynamicImports ?? []].forEach(reach) }
-    chunks.filter((c) => c.isEntry).forEach((c) => reach(c.fileName))
-    const heavy = chunks.filter((c) => others.has(c.fileName)).flatMap((c) => c.moduleIds).find((m) => EDITOR.test(m))
-    if (!editor || heavy) this.error(`${heavy ?? "the Forge's editor"} belongs to the Forge's editor alone`)
+    const writer = chunks.find((c) => c.facadeModuleId?.endsWith("/src/shared/ReportWrite.tsx"))
+    if (!editor || !writer) this.error("The Forge and report editor must load separately")
+    function checkImports(packages: RegExp, boundaries: string[]) {
+      const seen = new Set<string>()
+      function reach(file: string) {
+        if (seen.has(file)) return
+        seen.add(file)
+        const chunk = chunks.find((c) => c.fileName === file)
+        chunk?.imports.forEach(reach)
+        chunk?.dynamicImports.filter((next) => !boundaries.includes(next)).forEach(reach)
+      }
+      chunks.filter((c) => c.isEntry).forEach((c) => reach(c.fileName))
+      return chunks.filter((c) => seen.has(c.fileName)).flatMap((c) => c.moduleIds).find((m) => packages.test(m))
+    }
+    const heavy = checkImports(EDITOR, [editor.fileName]) ?? checkImports(WRITER, [editor.fileName, writer.fileName])
+    if (heavy) this.error(`${heavy} loaded outside its editor`)
     for (const site of SITES) {
       const own = chunks.find((c) => c.facadeModuleId?.endsWith(`/src/sites/${site}/index.tsx`))
       if (!own) this.error(`the site ${site} has no file of its own to load`)

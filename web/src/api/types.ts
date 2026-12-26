@@ -874,6 +874,16 @@ export interface Course {
   activities?: number /* int */;
 }
 /**
+ * CourseNotebook is a person's private draft on one Course release.
+ */
+export interface CourseNotebook {
+  viewer: number /* int64 */; // the signed-in person, echoed on save to detect a changed login
+  version: number /* int64 */; // the Course version's ID
+  revision: number /* int64 */; // zero before the first save
+  notes: string;
+  report: string;
+}
+/**
  * LearnCourse is a Course as a person taking it sees it: its latest Approved version, without what grades it.
  */
 export interface LearnCourse {

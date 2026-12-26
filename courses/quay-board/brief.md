@@ -1,4 +1,4 @@
-## Submit a decision the board can use
+## Draft a decision the board can use
 
 **Executive page.** Lead with the decision, affected service, immediate safeguard, business cost and next decision time. Give the degree of confidence and one fact that would change your recommendation. Explain uncertainty in plain language.
 
@@ -23,7 +23,7 @@
 
 ## Optional Campaign grade
 
-For self-study, use the table to check your decision. If assigned a portfolio, open Learn’s **Campaign assessment**, keep your earlier work and add the following headings. Use labeled text lines for diagrams and tables. The 32,000-character limit covers the entire portfolio. Refer to earlier evidence by label to save space. After you submit, wait for **Portfolio submitted.** before leaving. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
+Draft your incident report in **Notebook → Report**. **Add to report** copies all notes. Keep only the evidence you intend to share. Use the table to check your decision and **Preview** to review the finished report. If assigned a portfolio, choose **Add Course report** in Learn’s **Campaign assessment**. Review the saved copy, choose **Add to portfolio**, then check the headings below. Keep your earlier portfolio sections. Use labeled text lines for diagrams and tables. The 32,000-character limit covers the entire portfolio. Refer to earlier evidence by label to save space. After you submit, wait for **Portfolio submitted.** before leaving. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
 
 | Heading | Points | What the reviewer needs |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The remaining five points come directly from **Handover Checks** in the Q-72 Ran
 
 Make two separate tables. The first records **observed rehearsal results** with the authorized time window, reviewer approval, actor, changes to the direct roster, account states and correlated events. The second is a **pending service acceptance plan**. Include the invoice owner, the dispatch owner, fresh and existing sessions, allowed and refused actions, expected evidence and a stop condition. The rehearsal has no invoice application. Credit requires an honest gap and a test that would close it.
 
-For sign-off, pass all required Checks on a fresh authorized copy, show the reviewer the redacted before and after record, and defend one disputed inference with evidence and an alternative explanation. A paper rehearsal earns feedback while you arrange a supervised make-up. It cannot complete the practical.
+For sign-off, pass all required Checks on a fresh authorized copy, include the redacted before and after record in your submission, and defend one disputed inference with evidence and an alternative explanation. A case discussion earns feedback while you arrange a supervised make-up. It cannot complete the practical.
 
 ## West Pier · second call
 

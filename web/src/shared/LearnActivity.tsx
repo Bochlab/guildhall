@@ -55,7 +55,7 @@ export function Activity() {
   // One player per version, activity and mode: a reply that lands after the learner moved on stays with the one it was
   // for, and never replaces the activity now shown.
   const target: PlayTarget = {
-    key: slug, around, after, also: next || c.passedAt ? leftOut(c, u) : undefined, onward: later && { title: later.title, to: to(later) }, course: c.title, edition: `version ${c.version}`,
+    key: slug, notebook: course.isError ? undefined : c, around, after, also: next || c.passedAt ? leftOut(c, u) : undefined, onward: later && { title: later.title, to: to(later) }, course: c.title, edition: `version ${c.version}`,
     practice: u.satisfied === undefined ? practiceLine(c.style, c.units) : undefined,
     report: takesReports(c) && <ReportProblem slug={slug} version={c.id} unit={unit} title={u.title} />,
     // What to go through again before the next try of a quiz: the practice that comes before it.

@@ -29,7 +29,7 @@ Expect kingslanding, sevenkingdoms.local, a global group under OU=Vale and the r
 Write the smallest change set in order. Explain how you protect the existing duty seat. Compare your proposal with [the mandate](#mandate). Record who approved this specific change and when before proceeding.
 
 - **Standalone Course.** Follow the lab owner’s change approval process. No Campaign submission is required.
-- **Assigned portfolio.** Add the redacted Q-72 proposal under **Scope and attribution** in Learn’s **Campaign assessment**. Keep earlier sections and choose **Submit portfolio**. Wait for explicit approval in **Latest shared feedback** and retain its timestamp.
+- **Assigned portfolio.** Draft the Q-72 proposal in **Report**. Copy the redacted proposal under **Scope and attribution** in Learn’s **Campaign assessment**. Keep earlier sections and choose **Submit portfolio**. Wait for explicit approval in **Latest shared feedback** and retain its timestamp.
 
 ## Carry out the review
 
@@ -39,6 +39,6 @@ Write the smallest change set in order. Explain how you protect the existing dut
 
 After passing, read the Debrief. Record unresolved application tests. A Reset discards your edits and local notes. Save your redacted record outside the Range before an agreed retry or final destruction.
 
-**If assigned a portfolio**, your **Handover Checks** supply five Capstone points. Add the redacted observations and evidence references to **Scope and attribution** and choose **Submit portfolio** again. Keep the submission receipt.
+**If assigned a portfolio**, your **Handover Checks** supply five Capstone points. Update **Report** with the observations and evidence references. Copy the redacted update to **Scope and attribution** and choose **Submit portfolio** again. Keep the submission receipt.
 
 Ask the reviewer to confirm receipt and authorize cleanup before the session ends. Never keep a Range running past your reservation. If review is delayed, destroy the Range on time and arrange review from the saved copy.

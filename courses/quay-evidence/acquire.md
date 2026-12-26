@@ -48,12 +48,12 @@ Submit both rows in place. An access error calls for checking the assigned conte
 
 ### Event references record
 
-For an assigned portfolio, open Learn’s **Campaign assessment** and add **Event references record** beneath your incident timeline. The written record earns another three points.
+Draft the **Event references record** in **Report**. For an assigned portfolio, copy the redacted record beneath your incident timeline in Learn’s **Campaign assessment**. The written record earns another three points.
 
 - For half the credit, identify the authorized source and time of collection. Compare the starting state with the saved two-row reference file. Use a short host label and record references. Omit names, raw logs and connection details.
 - For the other half, use the older row to find its source again in Event Viewer. Report the fields that matched or differed and one limit on repeating that lookup. Explain what this tells the audit lead about continuing the investigation during a collector outage.
 
-If assigned, choose **Submit portfolio** with all earlier sections intact.
+If assigned, choose **Submit portfolio** after adding the redacted record. Keep all earlier sections intact.
 
 Read the Debrief and destroy the Range after review. Reset discards the file.
 

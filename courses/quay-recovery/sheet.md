@@ -1,6 +1,6 @@
 ## Review a recovery decision
 
-Use this sheet while reviewing a change record, a recovery plan or the North Quay exhibits.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
 
 | Question | Evidence to ask for |
 | --- | --- |

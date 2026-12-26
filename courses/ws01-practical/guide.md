@@ -1,6 +1,8 @@
 North Quay Ferries is reviewing a ticket-desk workstation after overnight maintenance. The shift lead asks whether Windows recorded a completed computer startup policy run and whether the Domain firewall profile is enabled now. What evidence would you put beside each finding?
 
-Spend **10 minutes** on this primer, then **5 minutes** on the [Knowledge check](#correlate). Allow **30 minutes on the workstation** for the [Range investigation](#policy-cycle) once it is ready. Finish by opening the [printable reference](#reference).
+In **Notebook**, use **Notes** for your evidence. Record the source and time of each redacted observation. Choose **Add to report** to copy all notes into your private **Report**. Your Range work is graded through the Course.
+
+Spend **10 minutes** on this primer, then **5 minutes** on the [Knowledge check](#correlate). Allow **30 minutes on the workstation** for the [Range investigation](#policy-cycle) once it is ready. Finish by opening the [policy evidence reference](#reference).
 
 ## Start on the workstation
 

@@ -1,19 +1,20 @@
 import { useMutation } from "@tanstack/react-query"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { api, ApiError } from "@/api/client"
-import type { PortfolioRequest } from "@/api/types"
-import { Badge, Button, Label, Note, ReadError } from "@/components/ui"
+import type { CampaignStep, PortfolioRequest } from "@/api/types"
+import { Badge, Button, Loading, Note, ReadError } from "@/components/ui"
 import { ConfirmWindow } from "@/components/Window"
-import { assessmentAccessLost, AssessmentText, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
+import { limit as PORTFOLIO_LIMIT } from "@/lib/notebook"
+import { assessmentAccessLost, AssessmentText, SubmittedReport, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
 
-const PORTFOLIO_LIMIT = 32_000
+const PortfolioEditor = lazy(() => import("./PortfolioEditor"))
 
 // A successful submission disables the dialog's opener. Focus the receipt once, when it appears.
 function focusReceipt(receipt: HTMLParagraphElement | null) {
   receipt?.focus()
 }
 
-export function LearnCampaignAssessment({ id, open, locked }: { id: number; open: boolean; locked: boolean }) {
+export function LearnCampaignAssessment({ id, open, locked, steps }: { id: number; steps: CampaignStep[]; open: boolean; locked: boolean }) {
   const path = `/api/learn/campaigns/${id}/portfolio`
   const query = useCampaignPortfolio(path)
   const portfolio = assessmentAccessLost(query.error) ? undefined : query.data
@@ -83,17 +84,17 @@ export function LearnCampaignAssessment({ id, open, locked }: { id: number; open
         {replacing && <Badge tone="ok">Submitted</Badge>}
       </div>
       {!mark && !open && <Note tone="warn">The Campaign submission window is closed.</Note>}
-      {canEdit || draft ? <div className="grid max-w-[75ch] gap-2">
-        <Label htmlFor={`${heading}-text`}>Redacted portfolio</Label>
-        <p id={`${heading}-guidance`} className="text-small text-muted">Submit plain text. Remove passwords, access tokens, private keys and personal data before submitting.</p>
-        <textarea id={`${heading}-text`} autoComplete="off" rows={10} className="input resize-y" value={text} readOnly={!canEdit || save.isPending || conflict}
-          aria-describedby={`${heading}-guidance ${heading}-count`} aria-invalid={tooLong || undefined}
-          onChange={(event) => {
-            const edit = event.target.value
-            setDraft(edit === current.text ? undefined : { revision: draft?.revision ?? current.revision, text: edit })
-            setNotice("")
-            save.reset()
-          }} />
+      {canEdit || draft ? <div className="grid min-w-0 max-w-[75ch] gap-2">
+        <p id={`${heading}-guidance`} className="text-small text-muted">Only the portfolio below goes to staff. Edits stay in this tab until you submit. Remove passwords, access tokens, private keys and personal data.</p>
+        <Suspense fallback={<Loading what="the portfolio editor" />}>
+          <PortfolioEditor steps={steps} value={text} readOnly={!canEdit || save.isPending || conflict}
+            describedBy={`${heading}-guidance ${heading}-count`} invalid={tooLong}
+            onChange={(edit) => {
+              setDraft(edit === current.text ? undefined : { revision: draft?.revision ?? current.revision, text: edit })
+              setNotice("")
+              save.reset()
+            }} />
+        </Suspense>
         <p id={`${heading}-count`} className={tooLong ? "text-small text-danger" : "text-small text-muted"}>{length.toLocaleString()} of 32,000 characters{tooLong && ". Shorten your portfolio before submitting."}</p>
         {draft && <p className="text-small text-muted">Unsaved changes</p>}
         {conflict && <Note tone="warn" role="alert">Your portfolio changed while you were editing. Your edits are still here. Reload the current portfolio before submitting again.
@@ -101,7 +102,7 @@ export function LearnCampaignAssessment({ id, open, locked }: { id: number; open
         </Note>}
         {save.isError && !confirm && !conflict && <Note tone="bad" role="alert">{save.error.message}</Note>}
         {canEdit && <div><Button type="button" variant="normal" disabled={!canSubmit} onClick={() => { save.reset(); setConfirm("submit") }}>Submit portfolio</Button></div>}
-      </div> : replacing ? <AssessmentText>{portfolio.text}</AssessmentText>
+      </div> : replacing ? <SubmittedReport text={portfolio.text} />
         : <p className="text-small text-muted">No portfolio submitted.</p>}
       {notice && <p role="status" aria-live="off" tabIndex={-1} ref={focusReceipt} className="text-small">{notice}</p>}
     </section>

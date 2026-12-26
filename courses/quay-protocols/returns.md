@@ -30,6 +30,6 @@ Match D17 and FS41 before making a claim about the read. A neighbouring schedule
 A receiver's signed SMB read names the app operation and signing, while its policy result shows scope. B1 permits a more precise dispatch claim than “the port opened.” Write your own reasoning using G1 and G4. Then take one gate from G2, G3 and G5. For each, mark one supported part, one failing or missing condition, the group responsible, and what new result would change the decision. The gate depends on all named required work. A lower-priority uncertainty can have its own owner and due time without delaying an unrelated cleared service.
 
 > [!TIP]
-> A failed validation has a useful reason. “Rejected by policy” and “not observed” should be two statuses in your worksheet. A fixture can pass a restriction and fail the workflow the restriction serves.
+> A failed validation has a useful reason. “Rejected by policy” and “not observed” should be two statuses in **Notes**. A fixture can pass a restriction and fail the workflow the restriction serves.
 
 Finally, write the most defensible claim about the A11/B7 ticket cluster and name one already-authorized record that would help. A learner reading independently can compare decisions with the feedback in the next check and use [the question sheet](#desk-sheet) while drafting the [handoff](#write-handoff).

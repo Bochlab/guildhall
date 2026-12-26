@@ -36,6 +36,6 @@ At 03:30 the dashboard still shows one compliant and one in progress. It does no
 
 ### Mark the last confirmed step
 
-Put one line per device on your review sheet. For each, write the latest confirmed stage, the time and source, and either the evidence that satisfies the acceptance rule or the missing observations. Use E4 to calculate each effective client window and the latest planned start for RELIEF-07 given the business budget. If an update started at 02:35, would its maximum runtime fit technically? Would dispatch's release rule still fit?
+Put one line per device in **Notes**. For each, write the latest confirmed stage, the time and source, and either the evidence that satisfies the acceptance rule or the missing observations. Use E4 to calculate each effective client window and the latest planned start for RELIEF-07 given the business budget. If an update started at 02:35, would its maximum runtime fit technically? Would dispatch's release rule still fit?
 
 Carry your calculations into [the release hold Check](#check-release). Use [E1 through E3](#packet) when you need to confirm who acts or which desk is in scope.

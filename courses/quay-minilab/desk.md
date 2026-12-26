@@ -2,6 +2,8 @@
 
 Mina reaches the Windows desktop at the North Quay ticket kiosk. The relief clerk, Ivo, cannot. The ticket panel on Mina's screen still shows yesterday's sailings. A supervisor asks whether the kiosk can take the next customer. Which part of the kiosk would you need to see working before you could say yes?
 
+In **Notebook**, use **Notes** for your evidence. Record your first kiosk decision so you can revisit it as new evidence arrives. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes for this page. The elective takes two 75-minute classes and 55 minutes of independent work. Bring basic knowledge of Windows desktops, network names and the difference between a user and a computer account. The first four North Quay Courses provide that background. Every exercise can be done independently with the evidence here. If working alone, write both sides of each paired exchange and compare the reasons.
 
 ## Three places to look

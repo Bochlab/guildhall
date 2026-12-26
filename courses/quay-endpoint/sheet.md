@@ -1,5 +1,7 @@
 ## Record the release decision
 
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
+
 | Field | What to record |
 | --- | --- |
 | Decision | Release, conditional release or hold |

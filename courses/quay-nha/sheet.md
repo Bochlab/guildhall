@@ -1,6 +1,8 @@
 ## Roster release review
 
-Allow three minutes to set up a copy. Use one row for each identity, operation and resource.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence. Allow three minutes to set up your notes.
+
+ Use one row for each identity, operation and resource.
 
 | Actor | Action and object | Expected | Observed | Reference and time | Owner |
 | --- | --- | --- | --- | --- | --- |

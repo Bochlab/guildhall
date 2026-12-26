@@ -40,6 +40,6 @@ The 17:40 evaluation preceded the recorded Sailing Hold update. No later changes
 
 ### Give the board two separate results
 
-Start with Imani and U-52. Hold the action and scope fixed while comparing C-11 and C-12 in E2. Then compute the C-12 set from E3 and compare it with both exports. On paper, name the candidate operator and the usable membership evidence at this review. Explain why changing the operator cannot repair a membership error. What record should be refreshed immediately before a later release decision? Try [the target Check](#check-target).
+Start with Imani and U-52. Hold the action and scope fixed while comparing C-11 and C-12 in E2. Then compute the C-12 set from E3 and compare it with both exports. In **Notes**, name the candidate operator and the usable membership evidence at this review. Explain why changing the operator cannot repair a membership error. What record should be refreshed immediately before a later release decision? Try [the target Check](#check-target).
 
 Further reading [Microsoft's guide to associating roles with specific scopes and collections](https://learn.microsoft.com/en-us/intune/configmgr/core/servers/deploy/configure/configure-role-based-administration).

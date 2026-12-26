@@ -17,7 +17,7 @@ Replace the membership line with this record. **SPARE-8 is a member of Morning G
 ### Compare relationships before deciding
 
 1. Match each decisive row in Packet A to the row with the same purpose in [North Quay's authority and target packet](#packet) or [North Quay's pilot evidence](#pilot). Record who can deploy, the evaluated target and the pilot clearance. Give the shortest evidence chain that explains each result.
-2. Draw each effective window as a line on paper. At 04:35, compare Packet A and Packet B for a 25-minute update start. Then apply the 04:45 service cut-off and the full work budget. Identify the one changed relationship and the resulting difference in client behavior.
+2. Record each effective window as a time span in **Notes**. At 04:35, compare Packet A and Packet B for a 25-minute update start. Then apply the 04:45 service cut-off and the full work budget. Identify the one changed relationship and the resulting difference in client behavior.
 3. Write one sentence about whether the overall release decision changes. Underline the evidence fact that still controls the decision. Have your partner show which statement would change if GULL-04 later met the pilot rule.
 
 A different name or time can preserve the same grants, membership edges and acceptance rule. A changed membership edge can affect client behavior even when the deployment and its named target stay the same. Use both observations in [your individual handoff](#handoff).

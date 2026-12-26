@@ -301,7 +301,7 @@ func openingsIn(rows []db.CampaignOpensOfRow, id int64) []campaignOpening {
 // passed with clear sync on its current version, which records the opening with those versions, or when such an
 // opening is recorded for exactly the current versions. What counts is read from the one standing, so the
 // projection is read once here and kept for the caller.
-func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
+func (a *access) campaignSteps(ctx context.Context, q *db.Queries, record bool) error {
 	var ids []int64
 	byID := map[int64]db.Assignment{}
 	for _, r := range a.assignments {
@@ -324,9 +324,11 @@ func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
 	if err != nil {
 		return err
 	}
-	kept, err := readCampaignReceipts(ctx, q, a.v.ID)
-	if err != nil {
-		return err
+	var kept campaignReceipts
+	if record {
+		if kept, err = readCampaignReceipts(ctx, q, a.v.ID); err != nil {
+			return err
+		}
 	}
 	slugs := map[int64][]string{}
 	for _, s := range rows {
@@ -338,17 +340,19 @@ func (a *access) campaignSteps(ctx context.Context, q *db.Queries) error {
 	for _, id := range slices.Sorted(maps.Keys(slugs)) {
 		in := slugs[id]
 		p := a.proj.campaignOf(a.v.ID, in, openingsIn(opens, id))
-		if p.complete && kept[[2]int64{a.v.ID, id}] == nil {
-			// The first read that finds it complete keeps the receipt, if no standing check or join did.
-			if err := keepReceipt(ctx, q, a.v.ID, id, in, p); err != nil {
-				return err
+		if record {
+			if p.complete && kept[[2]int64{a.v.ID, id}] == nil {
+				// The first read that finds it complete keeps the receipt, if no standing check or join did.
+				if err := keepReceipt(ctx, q, a.v.ID, id, in, p); err != nil {
+					return err
+				}
+				refresh = true // A concurrent check may have kept the receipt first.
 			}
-			refresh = true // A concurrent check may have kept the receipt first.
-		}
-		for _, o := range p.record {
-			if err := q.RecordCampaignOpen(ctx, db.RecordCampaignOpenParams{PersonID: a.v.ID, AssignmentID: id,
-				Position: int32(o.position), Prereqs: o.prereqs}); err != nil {
-				return err
+			for _, o := range p.record {
+				if err := q.RecordCampaignOpen(ctx, db.RecordCampaignOpenParams{PersonID: a.v.ID, AssignmentID: id,
+					Position: int32(o.position), Prereqs: o.prereqs}); err != nil {
+					return err
+				}
 			}
 		}
 		a.progress[id] = p

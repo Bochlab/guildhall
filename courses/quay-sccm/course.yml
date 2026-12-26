@@ -215,7 +215,7 @@ units:
         answer: hold
   - kind: page
     key: sheet
-    title: Print the review sheet
+    title: Organize update-wave evidence
     page: sheet.md
     sheet: true
     move_on: NotApplicable

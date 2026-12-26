@@ -25,7 +25,7 @@ export function Campaign() {
   if (a) return <>
     {home.isError && <ReadError what="This Campaign" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale className="mb-4" />}
     <Steps key={`steps-${a.id}`} a={a} stale={home.isError} />
-    <LearnCampaignAssessment key={a.id} id={a.id} open={a.open} locked={home.isError} />
+    <LearnCampaignAssessment key={a.id} id={a.id} steps={a.steps ?? []} open={a.open} locked={home.isError} />
   </>
   return (
     <>

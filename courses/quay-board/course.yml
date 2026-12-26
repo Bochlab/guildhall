@@ -56,7 +56,7 @@ units:
       - {key: time, front: "Why retain arrival time?", back: To explain what the response team could know at each decision point.}
       - {key: deny, front: "What makes a denial meaningful?", back: A matched positive control showing the service was usable.}
       - {key: scope, front: "Does a successful rehearsal prove a production outcome?", back: Only the rehearsed behavior in that environment was observed.}
-  - {kind: page, key: brief, title: Portfolio and briefing Sheet, page: brief.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: brief, title: Prepare your incident report, page: brief.md, sheet: true, move_on: NotApplicable}
   - kind: range
     key: handover
     title: Rehearse the approved handover

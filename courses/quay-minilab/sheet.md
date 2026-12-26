@@ -1,6 +1,6 @@
 ## Kiosk decision reference
 
-Use this optional sheet when reading an incident packet. The unit's Print action produces a paper copy.
+In **Notebook**, choose **Add this Sheet to notes** to keep the template with your evidence.
 
 | Term | What to look for |
 | --- | --- |

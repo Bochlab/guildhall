@@ -2,7 +2,9 @@
 
 Mina can read a training manifest at the relief desk. The overnight change report says “connection successful.” In 40 minutes the freight desk needs its booking feed, and the harbour office needs a directory-backed badge lookup. The duty manager asks whether all three services are ready. Which of those decisions would you sign with the evidence in front of you?
 
-Allow five minutes for this page. The elective takes two 75-minute classes and 55 minutes of independent work. Bring basic knowledge of Windows networking, Active Directory Domain Services (AD DS), group permissions and Kerberos. The first four North Quay Courses supply that background. Work with the supplied records in the classroom or on paper. If working alone, write both roles' predictions before you compare them.
+In **Notebook**, use **Notes** for your evidence. Record each role’s prediction before you compare the results. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
+Allow five minutes for this page. The elective takes two 75-minute classes and 55 minutes of independent work. Bring basic knowledge of Windows networking, Active Directory Domain Services (AD DS), group permissions and Kerberos. The first four North Quay Courses supply that background.
 
 ## The setting and the case
 

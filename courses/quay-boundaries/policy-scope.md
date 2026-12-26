@@ -2,7 +2,9 @@
 
 Mina can read the manifest on `castelblack` after signing in again. She still cannot edit it, as intended. Now dispatch has a different problem. At the relief desk, which staff share between sailings, the screen stays visible after someone steps away. The supervisor wants a five-minute screen saver timeout there. Mina's office workstation can keep its usual fifteen minutes. Which object should carry the difference?
 
-Allow five minutes for this page. Recall that the controller verifies Mina’s identity and the file server decides whether she can edit. Every exhibit in this Course is fictional. The story uses names from Game of Active Directory (GOAD), pinned at `74af01eb9916e524557b3e73f390cb670f403ea1`. The policies, partner arrangements, services, and records are classroom examples. Make predictions on paper from the exhibits.
+In **Notebook**, use **Notes** for your evidence. Record the owner, scope and evidence for each decision. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
+Allow five minutes for this page. Recall that the controller verifies Mina’s identity and the file server decides whether she can edit. Every exhibit in this Course is fictional. The story uses names from Game of Active Directory (GOAD), pinned at `74af01eb9916e524557b3e73f390cb670f403ea1`. The policies, partner arrangements, services, and records are classroom examples. Use the exhibits to make your predictions.
 
 ## Follow one setting to the desk
 

@@ -1,6 +1,6 @@
 ## Write the 15:00 decision
 
-The ferry clearance officer asks for a decision memo before the relief crew arrives. Allow 30 minutes. Work from the 14:38 cutoff and the supplied exhibits. Submit 350–550 words plus a four-row acceptance table. For self-study, speak your decision aloud and check it against the criteria below before attempting the [cumulative quiz](#final).
+The ferry clearance officer asks for a decision memo before the relief crew arrives. Allow 30 minutes. Work from the 14:38 cutoff and the supplied exhibits. Draft 350–550 words plus a four-row acceptance table in **Report**. For self-study, speak your decision aloud and check it against the criteria below before attempting the [cumulative quiz](#final).
 
 1. Open with the decision about Iona's clearance, the approved continuity route and an owner with a time for reassessment. Give one action that addresses an immediate exposure. Tie the scope to the evidence.
 2. State three findings with exhibit references and a cutoff. Include at least one supported operation, one policy or rights concern, and one specific uncertainty. State what additional evidence would change the decision.
@@ -16,4 +16,6 @@ The ferry clearance officer asks for a decision memo before the relief crew arri
 | Validation | Observable allowed and rejected outcomes, coverage and cutoff |
 | Transfer | Comparison of permissions carried by the policy-linked group and the approved role |
 
-Use the [printable evidence worksheet](#sheet) to assemble your memo first. The quiz takes about ten minutes and passes at four correct answers out of five.
+Use the [optional certificate evidence template](#sheet) to assemble your memo first. The quiz takes about ten minutes and passes at four correct answers out of five.
+
+**If assigned a portfolio**, copy the redacted memo and acceptance rows from **Report** under **GOAD certificate services · Relief badge decision memo** in Learn’s **Campaign assessment**. Keep earlier case headings and choose **Submit portfolio**.

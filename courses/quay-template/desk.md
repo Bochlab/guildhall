@@ -2,6 +2,8 @@
 
 The training coordinator at North Quay Ferries has booked the same secure room for two classes. On the first booking, dispatch trainees could update the practice sailing manifest. On the second, the room custodian saw a different boundary record. The coordinator asks you to approve a corrected exercise before the next booking. What would you need to see before signing?
 
+In **Notebook**, use **Notes** for your evidence. Record the approved change, preserved behavior and evidence you would check. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes. Bring basic Windows file and networking knowledge and familiarity with domains, groups and event evidence from the first four North Quay Courses. A domain controller holds directory records and supports domain sign-in. A member server can use that directory while providing a separate service, such as file access. The two roles will matter when you decide what to reverse.
 
 ```diagram

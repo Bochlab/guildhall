@@ -2,6 +2,8 @@
 
 At North Quay Ferries, dispatch checks a list of vehicles before the ramp lifts. Today Mina can sign in at the relief desk, but she cannot open the manifest. Her colleague suggests creating a second account. Would that help?
 
+In **Notebook**, use **Notes** for your evidence. For each decision, record what you predict, the record that could test it and what you would say if that record were missing. **Add to report** copies all notes to a private draft. You can edit it before sharing.
+
 Allow five minutes. Bring your knowledge of Windows files and network names. By the end, you should be able to direct three questions to the people who can answer them.
 
 ## Where would you look?
@@ -33,4 +35,4 @@ Now suppose Mina can read the file, but the last two vehicles are missing. Write
 
 Read [How Microsoft organizes the directory](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/understanding-the-active-directory-logical-model).
 
-Use the [study guide](#route) to choose a pace that suits you. Start a private notebook now. For each decision, write what you predict, the record that could test it and what you would say if that record were missing.
+Use the [study guide](#route) to choose a pace that suits you.

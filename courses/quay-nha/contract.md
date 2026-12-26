@@ -28,4 +28,4 @@ Here, **owner** in the register means the team accountable for a decision. Windo
 
 If a transfer report only needs to read a single published view, its request can name that one object and that one operation. Giving the report a general database-reader role would permit more reads than the owner approved in this example. An access request should identify the actor, operation, object, purpose and accountable approver.
 
-On paper, write the publisher’s approved operations as two separate rows. Underline the host that makes each permission decision. Then draft a one-sentence reply to Noor if she asks for direct access to the archive during the delay. Use [the evidence packet](#records) to test your reasoning.
+In **Notes**, record the publisher’s approved operations as two separate rows. Identify the host that makes each permission decision. Then draft a one-sentence reply to Noor if she asks for direct access to the archive during the delay. Use [the evidence packet](#records) to test your reasoning.

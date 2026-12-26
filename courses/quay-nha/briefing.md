@@ -13,8 +13,10 @@ Allow 40 minutes for the independent memo and 10 minutes for [the final quiz](#f
 | 07:42, Academy Web | The publisher’s completion message reports batch 42 and 18 rows. |
 | 07:43, independent Archive Services reviewer | “Unable to schedule the readback before 07:45.” The most recent readback receipt remains E4. |
 
-### Submit a memo and evidence matrix
+### Draft a memo and evidence matrix
 
 Write 250–350 words for the duty manager, plus an assurance matrix of up to ten rows. Make the immediate decision explicit. Include the handling of the 07:45 cutoff and name who can reopen the release decision, with the specific evidence required. Use the recorded identities and job references to explain what the replay confirms at each boundary. Include at least one refusal that limits the scope of a service identity and one that limits human access. Distinguish effective policy, observed actions and missing evidence. Finally, say whether the evidence warrants another permission change and what would justify undoing the approved one.
 
-Before you submit, trace every claim about a current result to an exhibit, time and principal or independent reviewer. Attach your [paired comparison](#transfer), or your two independent predictions if working solo. Use the [printable sheet](#sheet) if a blank structure helps.
+Use **Report** to draft the memo and matrix. Before you finish, trace every claim about a current result to an exhibit, time and principal or independent reviewer. Include your [paired comparison](#transfer), or your two independent predictions if working solo. Use the [cross-forest evidence template](#sheet) if a blank structure helps.
+
+**If assigned a portfolio**, copy the redacted memo, evidence matrix and comparison from **Report** under **NHA · Cross-forest release memo** in Learn’s **Campaign assessment**. Keep earlier case headings and choose **Submit portfolio**.

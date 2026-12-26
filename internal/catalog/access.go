@@ -70,6 +70,11 @@ func (g grant) reason() string {
 }
 
 func (c *Catalog) access(ctx context.Context, v Viewer) (access, error) {
+	return c.accessWithCampaignRecords(ctx, v, true)
+}
+
+// accessWithCampaignRecords lets a notebook use the Learn grants without recording any Campaign progress.
+func (c *Catalog) accessWithCampaignRecords(ctx context.Context, v Viewer, recordCampaign bool) (access, error) {
 	q := db.Or(ctx, c.pool)
 	a := access{v: v, grants: map[[2]string]grant{}, exams: map[string][]db.Assignment{}, campaigns: map[string][]db.Assignment{}, stays: map[int64]int64{}, steps: map[int64][]campaignStep{},
 		progress: map[int64]campaignProgress{}, receipts: map[int64]*api.CampaignReceipt{}}
@@ -99,8 +104,15 @@ func (c *Catalog) access(ctx context.Context, v Viewer) (access, error) {
 		}
 		a.grant(r.Kind, r.Slug, r)
 	}
-	err = a.campaignSteps(ctx, q)
+	err = a.campaignSteps(ctx, q, recordCampaign)
 	return a, err
+}
+
+func (a access) standing(ctx context.Context, q *db.Queries) (*projection, error) {
+	if a.proj != nil {
+		return a.proj, nil // already read for a Campaign
+	}
+	return project(ctx, q, a.v.ID, a.v.Today)
 }
 
 // grant adds what Assignment r gives of the Course or Blueprint slug, by its window, to what the person has of it.

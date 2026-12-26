@@ -33,7 +33,7 @@ units:
         choices:
           - key: transfer
             text: Disable transfers in the zone with no approved secondaries and verify that ordinary internal resolution still works.
-            feedback: Transfer policy controls who can receive a zone copy. Keep the approved query and update results in the worksheet.
+            feedback: Transfer policy controls who can receive a zone copy. Keep the approved query and update results in your notes.
           - key: update
             text: Reapply secure dynamic update policy and verify one approved update.
             feedback: That governs changes to resource records. It leaves transfer policy to be verified separately.
@@ -108,7 +108,7 @@ units:
   - {kind: page, key: read-returns, title: Reconcile the second window, page: returns.md}
   - {kind: page, key: compare-cases, title: Compare the Alder Basin cases, page: transfer.md}
   - {kind: page, key: write-handoff, title: Sign a narrow decision, page: handoff.md}
-  - {kind: page, key: desk-sheet, title: Printable release worksheet, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - {kind: page, key: desk-sheet, title: Organize release evidence, page: sheet.md, sheet: true, move_on: NotApplicable}
   - kind: flashcards
     key: revision-cards
     title: Recall the release evidence
