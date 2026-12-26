@@ -1496,7 +1496,7 @@ export interface StaffCheckResult {
   command?: string;
 }
 /**
- * ClassProgress is a Class's members against the Courses they are taking, as its grid shows them.
+ * ClassProgress shows members' progress on work assigned to this Class.
  */
 export interface ClassProgress {
   id: number /* int64 */;
@@ -1511,7 +1511,8 @@ export interface ClassProgress {
    */
   campaigns: ClassCampaign[];
   /**
-   * Courses are every Course a member is taking, by title.
+   * Courses lists the Courses taken by at least one member and assigned to this Class
+   * directly or through a Campaign, sorted by title.
    */
   courses: ClassCourse[];
   members: ClassMemberProgress[];
@@ -1523,16 +1524,16 @@ export interface ClassCourse {
   slug: string;
   title: string;
   /**
-   * Units is how many Range Units its latest Approved version has.
+   * Units counts the Units required by the latest Approved version.
    */
   units: number /* int */;
   /**
-   * Assigned is true when an Assignment of it names the Class.
+   * Assigned is true for a direct Course assignment, even if a Campaign also includes it.
    */
   assigned: boolean;
 }
 /**
- * ClassMemberProgress is one row of a Class's grid: the person's standing in each Course they are taking, by slug.
+ * ClassMemberProgress is one row of a Class's grid.
  */
 export interface ClassMemberProgress {
   id: number /* int64 */;

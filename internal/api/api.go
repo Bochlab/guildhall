@@ -1072,7 +1072,7 @@ type StaffCheckResult struct {
 	Command string `json:"command,omitempty"`
 }
 
-// ClassProgress is a Class's members against the Courses they are taking, as its grid shows them.
+// ClassProgress shows members' progress on work assigned to this Class.
 type ClassProgress struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -1081,7 +1081,8 @@ type ClassProgress struct {
 	Instructors []ClassMember `json:"instructors"`
 	// Campaigns are the Campaigns naming the Class, oldest first.
 	Campaigns []ClassCampaign `json:"campaigns"`
-	// Courses are every Course a member is taking, by title.
+	// Courses lists the Courses taken by at least one member and assigned to this Class
+	// directly or through a Campaign, sorted by title.
 	Courses []ClassCourse         `json:"courses"`
 	Members []ClassMemberProgress `json:"members"`
 }
@@ -1090,13 +1091,13 @@ type ClassProgress struct {
 type ClassCourse struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
-	// Units is how many Range Units its latest Approved version has.
+	// Units counts the Units required by the latest Approved version.
 	Units int `json:"units"`
-	// Assigned is true when an Assignment of it names the Class.
+	// Assigned is true for a direct Course assignment, even if a Campaign also includes it.
 	Assigned bool `json:"assigned"`
 }
 
-// ClassMemberProgress is one row of a Class's grid: the person's standing in each Course they are taking, by slug.
+// ClassMemberProgress is one row of a Class's grid.
 type ClassMemberProgress struct {
 	ID      int64                     `json:"id"`
 	Email   string                    `json:"email"`

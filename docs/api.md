@@ -730,7 +730,9 @@ The rubric becomes visible to the Class as soon as it is attached. A successful 
 
 `GET /api/classes/{id}/progress`
 
-Use the Class ID here. Eligible reviewers see `members[].campaigns[].portfolio` as `submitted` or `released`. The field is absent before submission and for other viewers. Course completion is independent of submission. Use the Campaign and member IDs to read the work.
+The grid covers work assigned to this Class directly or through a Campaign. A Course appears once at least one member is taking it. `courses[].assigned` indicates a direct assignment. `courses[].units` counts required Units in the latest approved version. For an individual learner, use `members[].courses[slug].units` for the version they are taking.
+
+Eligible reviewers see `members[].campaigns[].portfolio` as `submitted` or `released`. The field is absent before submission and for other viewers. Course completion is independent of submission. Use the Campaign and member IDs to read the work.
 
 ### Read a portfolio for marking
 

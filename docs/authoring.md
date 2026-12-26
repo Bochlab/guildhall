@@ -53,7 +53,7 @@ Open a Class with learners in **Teach > Classes** and choose **Assign**. Choose 
 
 To reuse a sequence, choose **Load a Campaign plan** in **New Campaign**. A JSON plan holds `kind: "campaign"`, a title, a goal and an ordered `courses` array of distinct Course slugs. **Use plan** fills the form after every Course is available in the picker. Choose the Class and dates in Teach, then check the order before assigning.
 
-Learners open the Campaign from **Learn > Paths** or Home. The next Course opens as they finish the required work in the current one. In **Teach > Classes**, use **Progress** to focus on one Course or Campaign, **Compare all** for the full grid, or **People** to manage membership. For a Course, **Missed items** shows what to revisit for the selected Class and version.
+Learners open the Campaign from **Learn > Paths** or Home. The next Course opens as they finish the required work in the current one. In **Teach > Classes**, use **Progress** to focus on one Course or Campaign, **Compare all** for the full grid, or **People** to manage membership. The grid shows work assigned to this Class. If learners started a Public Course independently, assign it to the Class to follow their progress here. For a Course, **Missed items** shows what to revisit for the selected Class and version.
 
 ### Assess a Campaign portfolio
 
