@@ -7,6 +7,7 @@ import type { Attempt, Launch, LearnCheck, LearnCourse, LearnUnit, LMSSession, O
 import { Badge, Button, Input, Label, Note, RankGem, ReadError } from "@/components/ui"
 import { useAnswers } from "@/lib/answers"
 import { courseHref, duration, passAt, plural, submitsLeft, summaryOf, unitHref } from "@/lib/course"
+import { mayExtend } from "@/lib/countdown"
 import { day, until } from "@/lib/format"
 import { levelOf } from "@/lib/level"
 import { within } from "@/lib/sites"
@@ -140,7 +141,7 @@ export function RangeUnit({ course, u, around, launched }: {
           {!looking && (u.range ? (
             <>
               <DeployProgress r={u.range} />
-              <Detail key={u.range.id} r={{ ...u.range, unitTitle: u.title, courseTitle: c.title }} showOwner={false} canExtend={!!usage?.rangeExtension && !u.range.extended} compact art={u.blueprint && <BlueprintArt b={u.blueprint} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />} lead={!next && !submits} onOpen={() => setWorked(u.range?.id)} />
+              <Detail key={u.range.id} r={{ ...u.range, unitTitle: u.title, courseTitle: c.title }} showOwner={false} canExtend={mayExtend(u.range, usage)} compact art={u.blueprint && <BlueprintArt b={u.blueprint} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />} lead={!next && !submits} onOpen={() => setWorked(u.range?.id)} />
             </>
           ) : (
             <UnitLaunch slug={slug} version={c.id} u={u} usage={usage} stale={course.isError} gone={gone} />

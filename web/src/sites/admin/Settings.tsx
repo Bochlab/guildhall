@@ -111,7 +111,7 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
       <h2 id="limits-title" className="section-title mb-2">Limits</h2>
       <ul>
         {FIELDS.map(field)}
-        <Setting id="rangeExtension" label="Range extension" hint="Lets an owner extend a Range once, by another full lifetime." on={v.rangeExtension} disabled={!v.rangeLifetimeOn} set={(on) => set({ rangeExtension: on })} />
+        <Setting id="rangeExtension" label="Range extension" hint="Lets an owner extend a Range by another full lifetime, and again whenever it is in its last hour." on={v.rangeExtension} disabled={!v.rangeLifetimeOn} set={(on) => set({ rangeExtension: on })} />
         <Setting id="trackOutsideRanges" label="Track Ranges made outside Guildhall" hint="Shows them read-only and counts their RAM. Guildhall never destroys one." on={v.trackOutsideRanges} set={(on) => set({ trackOutsideRanges: on })} />
         <Setting id="instructorKeys" label="Instructors may have a Ludus key" hint="With the key of their own Ludus user they work in Ludus past these limits. An Admin always may. Turned off, the keys Instructors have stop working." on={!!v.instructorKeys} set={(on) => set({ instructorKeys: on })} />
         {field(FORGE)}

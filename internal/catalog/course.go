@@ -29,8 +29,8 @@ var unknownField = regexp.MustCompile(`field (\S+) not found in type (struct \{.
 
 // What a release reads of a Course, and the most one file it stores may hold.
 const (
-	maxCourse     = 16 << 20
-	maxCourseFile = 4 << 20
+	maxCourse     = 60 << 20
+	maxCourseFile = 30 << 20
 )
 
 var (
@@ -262,15 +262,6 @@ func (c *Catalog) CourseFiles(ctx context.Context, id int64) (api.CourseFiles, e
 		out.Files[i] = contentFile(f.Path, f.Data)
 	}
 	return out, err
-}
-
-// CourseFile returns one file of a Course version as stored at Submit.
-func (c *Catalog) CourseFile(ctx context.Context, id int64, path string) ([]byte, error) {
-	b, err := db.Or(ctx, c.pool).GetCourseFile(ctx, db.GetCourseFileParams{CourseID: id, Path: path})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNoCourseFile
-	}
-	return b, err
 }
 
 // Launchable is an Approved Blueprint as anyone may see it, on the Ranges page or a Course: without its

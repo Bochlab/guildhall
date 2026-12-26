@@ -164,7 +164,7 @@ type Settings struct {
 	MaxDeploys int `json:"maxDeploys"`
 	// RangeLifetimeHours is how long a new Range lives, and how much its one extension adds.
 	RangeLifetimeHours int `json:"rangeLifetimeHours"`
-	// RangeExtension lets an owner extend a Range once; off, no Range is extended.
+	// RangeExtension lets an owner extend a Range, and again whenever it is in its last hour; off, no Range is extended.
 	RangeExtension bool `json:"rangeExtension"`
 	// Each limit applies only while its switch is on; off, its number is kept for later.
 	RangeLimitOn    bool `json:"rangeLimitOn"`
@@ -1238,7 +1238,7 @@ type Range struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// EndsAt is when Guildhall destroys the Range; absent while Range Lifetime is off.
 	EndsAt *time.Time `json:"endsAt,omitempty"`
-	// Extended is true once the owner used the one extension.
+	// Extended is true once the owner extended it: from then on they may again only while Warning is true.
 	Extended bool `json:"extended"`
 	// Warning is true in the last hour before EndsAt.
 	Warning bool `json:"warning"`
@@ -1444,6 +1444,8 @@ type InviteRequest struct {
 	// Renew also makes a new link for those whose earlier one still works, and ends that one.
 	Renew bool `json:"renew"`
 	Check bool `json:"check"`
+	// Days is how long the links work, 1 to 30; absent for 14.
+	Days int `json:"days,omitempty"`
 }
 
 // InviteList is what an InviteRequest did, or with Check would do.

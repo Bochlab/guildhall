@@ -46,7 +46,7 @@ func (a *app) deployed(cookie string, id float64) {
 	a.waitState(cookie, id, "deployed")
 }
 
-// A test run's Range goes by itself: half an hour after the run ended, or a day after it began when nobody does the
+// A test run's Range goes by itself: two hours after the run failed, half an hour after it passed, or a day after it began when nobody does the
 // solution, whatever the Range Lifetime is.
 func TestATestRangeGoesByItself(t *testing.T) {
 	t.Parallel()
@@ -78,10 +78,10 @@ func TestATestRangeGoesByItself(t *testing.T) {
 	}
 
 	failed := run(map[string]fakevm.Answer{"systemctl is-active ssh": {Out: "active\n"}, "cat /tmp/guildhall.txt": {Exit: 1}, "id backdoor": {Exit: 1}}, "failed")
-	a.advance(29 * time.Minute)
+	a.advance(119 * time.Minute)
 	a.rounds(lifetimeSweep)
 	if s := a.ranges(admin)[failed]["state"]; s != "deployed" {
-		t.Fatalf("29 minutes after the run ended its Range is %q", s)
+		t.Fatalf("119 minutes after the run failed its Range is %q", s)
 	}
 	a.advance(2 * time.Minute)
 	a.waitGone(admin, failed)

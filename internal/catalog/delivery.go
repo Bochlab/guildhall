@@ -319,81 +319,18 @@ func (c *Catalog) withForeign(ctx context.Context, q *db.Queries, course *cmi5.C
 	return &co, nil
 }
 
-// packages keeps the ZIPs last served, up to packageCache bytes, so a page's files do not each read the database.
-type packages struct {
-	mu      sync.Mutex
-	zips    []servedZip // the last used last
-	loading sync.Mutex  // held while a ZIP is read from the database
-	skips   sync.Mutex  // held while an entryReader reads up to its place
-}
-
-type servedZip struct {
-	version int64
-	size    int
-	zr      *zip.Reader
-}
-
-const packageCache = 128 << 20
-
-func (p *packages) get(version int64) *zip.Reader {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	i := slices.IndexFunc(p.zips, func(z servedZip) bool { return z.version == version })
-	if i < 0 {
-		return nil
-	}
-	z := p.zips[i]
-	p.zips = append(slices.Delete(p.zips, i, i+1), z)
-	return z.zr
-}
-
-func (p *packages) put(z servedZip) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.zips = append(slices.DeleteFunc(p.zips, func(o servedZip) bool { return o.version == z.version }), z)
-	total := 0
-	for i := len(p.zips) - 1; i >= 0; i-- {
-		if total += p.zips[i].size; total > packageCache && i < len(p.zips)-1 {
-			p.zips = slices.Delete(p.zips, 0, i+1)
-			return
-		}
-	}
-}
-
 // Content is the file at path of the leased version's package, for the caller to close.
 func (c *Catalog) Content(ctx context.Context, d Delivered, path string) (io.ReadSeekCloser, error) {
-	zr, err := c.packages.load(ctx, db.Or(ctx, c.pool), d.Version)
+	z, err := c.packageZip(ctx, d.Version)
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range zr.File {
+	for _, f := range z.zr.File {
 		if f.Name == path {
-			return &entryReader{ctx: ctx, f: f, skips: &c.packages.skips}, nil
+			return &entryReader{ctx: ctx, f: f, skips: &c.skips}, nil
 		}
 	}
 	return nil, fmt.Errorf("the package of version %d has no file its manifest names", d.Version)
-}
-
-// load is get, or the ZIP from the database: one at a time, so a class that opens a Course together reads it once.
-func (p *packages) load(ctx context.Context, q *db.Queries, version int64) (*zip.Reader, error) {
-	if zr := p.get(version); zr != nil {
-		return zr, nil
-	}
-	p.loading.Lock()
-	defer p.loading.Unlock()
-	if zr := p.get(version); zr != nil {
-		return zr, nil
-	}
-	b, err := q.GetCoursePackageZip(ctx, version)
-	if err != nil {
-		return nil, err
-	}
-	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
-	if err != nil {
-		return nil, err
-	}
-	p.put(servedZip{version, len(b), zr})
-	return zr, nil
 }
 
 // entryReader reads a file of a ZIP from any place without holding it: a big video is asked for in ranges, by a whole

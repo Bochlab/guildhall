@@ -20,7 +20,7 @@ func endsAt(t *testing.T, r map[string]any) time.Time {
 	return at
 }
 
-func TestARangeIsWarnedExtendedOnceAndDestroyedAtTheEndOfItsLifetime(t *testing.T) {
+func TestARangeIsWarnedExtendedAndDestroyedAtTheEndOfItsLifetime(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
@@ -83,6 +83,17 @@ func TestARangeIsWarnedExtendedOnceAndDestroyedAtTheEndOfItsLifetime(t *testing.
 	a.advance(4 * time.Hour)
 	if a.ranges(owner)[id]["state"] != "deployed" {
 		t.Fatal("destroyed before the extended end")
+	}
+	// It is in its last hour again, so it is extended again, and once more only in the next last hour.
+	if r := a.do("POST", extend, nil, "Cookie", owner); r.status != 200 || !endsAt(t, r.body).Equal(end.Add(8*time.Hour)) {
+		t.Fatalf("extend again in the last hour: %d %v", r.status, r.body)
+	}
+	if r := a.do("POST", extend, nil, "Cookie", owner); r.status != 409 || !strings.Contains(r.body["error"].(string), "last hour") {
+		t.Fatalf("extend again with hours left: %d %v", r.status, r.body)
+	}
+	a.advance(4 * time.Hour)
+	if a.ranges(owner)[id]["state"] != "deployed" {
+		t.Fatal("destroyed before the end it was extended to again")
 	}
 	before := len(a.ludus.Calls())
 	a.advance(time.Hour)

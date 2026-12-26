@@ -5,7 +5,7 @@ import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
-import { timeLeft } from "@/lib/countdown"
+import { mayExtend, timeLeft } from "@/lib/countdown"
 import { examState, KIND_WORD, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
 import { asOne, byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
@@ -174,7 +174,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
               Launch one of your own, or a Range Unit from a Course.
             </EmptyState>
           ) : (
-            <ul className="rows">{mine.map((r) => <RangeRow key={r.id} r={r} canExtend={!!usage?.rangeExtension && !r.extended} />)}</ul>
+            <ul className="rows">{mine.map((r) => <RangeRow key={r.id} r={r} canExtend={mayExtend(r, usage)} />)}</ul>
           ))}
         </section>
       </div>
@@ -219,7 +219,6 @@ function RangeRow({ r, canExtend }: { r: Range; canExtend: boolean }) {
       </div>
       <div className="acts">
       <StateBadge state={r.state} />
-      {r.extended && <Badge tone="dim">Extended</Badge>}
       {r.endsAt && canExtend && r.state !== "destroying" && (
         <Button variant="plain" size="sm" onClick={() => extend.mutate()} disabled={extend.isPending}>
           <Hourglass aria-hidden /> Extend<span className="sr-only"> {rangeName(r)}</span>

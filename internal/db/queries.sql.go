@@ -4297,17 +4297,18 @@ func (q *Queries) ExportStandings(ctx context.Context, arg ExportStandingsParams
 
 const extendRange = `-- name: ExtendRange :execrows
 UPDATE ranges SET ends_at = $1, extended = true
-WHERE id = $2 AND NOT extended AND state NOT IN ('destroying', 'queued')
+WHERE id = $2 AND (NOT extended OR ends_at <= $3) AND state NOT IN ('destroying', 'queued')
 `
 
 type ExtendRangeParams struct {
 	EndsAt Time
 	ID     int64
+	Again  Time
 }
 
-// The one extension, to ends_at.
+// To ends_at: the first time whenever its owner likes, and again once it ends by @again.
 func (q *Queries) ExtendRange(ctx context.Context, arg ExtendRangeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, extendRange, arg.EndsAt, arg.ID)
+	result, err := q.db.ExecContext(ctx, extendRange, arg.EndsAt, arg.ID, arg.Again)
 	if err != nil {
 		return 0, err
 	}

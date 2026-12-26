@@ -76,7 +76,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-small [&>dd]:text-right [&>dt]:text-muted">
         <dt>Uses</dt><dd>{usage?.rangeLimit ? (usage.rangesUsed < usage.rangeLimit ? `slot ${usage.rangesUsed + 1} of ${usage.rangeLimit}` : `all ${usage.rangeLimit} slots in use`) : "one Range slot"}</dd>
         <dt>RAM</dt><dd>{b.ramGB} GB{usage?.serverBudgetGB ? ` of ${freeGB(usage)} GB free` : ""}</dd>
-        <dt>Lives</dt><dd>{usage?.rangeLifetimeHours ? `${usage.rangeLifetimeHours} h${usage.rangeExtension ? ", extend once" : ""}` : "until you destroy it"}</dd>
+        <dt>Lives</dt><dd>{usage?.rangeLifetimeHours ? `${usage.rangeLifetimeHours} h${usage.rangeExtension ? ", and you can extend it" : ""}` : "until you destroy it"}</dd>
         <dt>Deploy</dt><dd>a few minutes, longer for Windows</dd>
       </dl>
   )

@@ -48,7 +48,7 @@ var (
 	ErrBadSettings      = errors.New("the Range Limit, simultaneous deploys, and Range Lifetime must each be a whole number from 1 to " + fmt.Sprint(maxSetting) +
 		", and so must the Server Budget while it is on, and what the Forge may keep")
 	ErrNoExtension   = errors.New("Range extension or Range Lifetime is turned off on this server")
-	ErrExtended      = errors.New("this Range was already extended once, or is being destroyed; it cannot be extended")
+	ErrExtended      = errors.New("this Range was extended already: it can be extended again in its last hour, unless it is being destroyed")
 	ErrNoWorkstation = errors.New("this Range has no Workstation; reach it over WireGuard")
 	// ErrNoAccess is Ludus refusing the owner's own Ludus user the Range: their access was revoked there. Guildhall keeps
 	// its own grant and an admin key, so it checks the owner's before it hands out any way in.
@@ -836,7 +836,8 @@ func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit b
 	return d, err
 }
 
-// Extend gives a Range p may act on another full Range Lifetime, once, when Range extension is on.
+// Extend gives a Range p may act on another full Range Lifetime, when Range extension is on: the first time whenever they
+// like, and again each time it is in its last hour.
 func (r *Ranges) Extend(ctx context.Context, p db.Person, id int64) (api.Range, error) {
 	if _, err := r.owned(ctx, p, id); err != nil {
 		return api.Range{}, err
@@ -853,7 +854,7 @@ func (r *Ranges) Extend(ctx context.Context, p db.Person, id int64) (api.Range, 
 			return db.NoRow(err, ErrNotFound)
 		}
 		end := row.EndsAt.Time.Add(time.Duration(s.RangeLifetimeHours) * time.Hour)
-		if n, err := q.ExtendRange(ctx, db.ExtendRangeParams{ID: id, EndsAt: db.At(end)}); err != nil || n == 0 {
+		if n, err := q.ExtendRange(ctx, db.ExtendRangeParams{ID: id, EndsAt: db.At(end), Again: db.At(r.cfg.Now().Add(warnBefore))}); err != nil || n == 0 {
 			return cmp.Or(err, ErrExtended)
 		}
 		return nil
@@ -1438,7 +1439,7 @@ func (r *Ranges) failed(ctx context.Context, row db.Range, msg, staff string) (o
 // endTest marks the test deploy that Range id is, if it is still the latest, failed with why, and lets a test run's
 // Range be looked at before it goes.
 func (r *Ranges) endTest(ctx context.Context, q *db.Queries, id int64, why string) error {
-	if err := r.endLook(ctx, q, id); err != nil {
+	if err := r.endLook(ctx, q, id, findWhy); err != nil {
 		return err
 	}
 	return q.EndTestDeploy(ctx, db.EndTestDeployParams{RangeID: id, State: "failed", Problem: why})
@@ -1802,7 +1803,7 @@ func (r *Ranges) watch(ctx context.Context, row db.Range, owner db.Person) (outc
 		}
 		return r.move(ctx, row, state, "", o, func(q *db.Queries) error {
 			if row.TestOf != 0 && row.TestRun == 0 { // a Range design's test is its deploy
-				if err := r.endLook(ctx, q, row.ID); err != nil {
+				if err := r.endLook(ctx, q, row.ID, lookFor); err != nil {
 					return err
 				}
 			}

@@ -298,3 +298,26 @@ func TestAnInviteEndsWithTheRightToInvite(t *testing.T) {
 		t.Fatalf("the next Instructor's invite of the same person: %d %v", s, made)
 	}
 }
+
+// A link works for 14 days, or as many as whoever makes it asks for, up to 30.
+func TestAnInviteLastsAsLongAsAsked(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	for days, want := range map[any]int{nil: 14, 1: 1, 30: 30} {
+		req := map[string]any{"list": fmt.Sprintf("d%d@example.com", want)}
+		if days != nil {
+			req["days"] = days
+		}
+		r, _ := a.inviteList(admin, req)
+		at, err := time.Parse(time.RFC3339, fmt.Sprint(r.body["expiresAt"]))
+		if off := time.Until(at) - time.Duration(want)*24*time.Hour; r.status != 201 || err != nil || off.Abs() > 2*time.Hour { // a clock change is an hour
+			t.Errorf("%v days: %d, until %v", days, r.status, r.body["expiresAt"])
+		}
+	}
+	for _, days := range []int{-1, 31} {
+		if r, _ := a.inviteList(admin, map[string]any{"list": "no@example.com", "days": days}); r.status != 400 || !strings.Contains(fmt.Sprint(r.body["error"]), "1 to 30 days") {
+			t.Errorf("%d days: %d %v", days, r.status, r.body)
+		}
+	}
+}

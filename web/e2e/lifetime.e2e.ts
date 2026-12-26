@@ -11,7 +11,7 @@ onAdminPage(async () => {
   await post("/api/settings", { ...s, rangeLifetimeOn: true, rangeLifetimeHours: 4, rangeExtension: true })
 })
 
-test("a Range's owner is warned on every page an hour before it ends, extends it once, and then it goes", async () => {
+test("a Range's owner is warned on every page an hour before it ends, extends it as often as it is in its last hour, and then it goes", async () => {
   const owner = await person("owner@example.com", {})
   // The page's clock follows Guildhall's: it says how long is left.
   let hours = 0
@@ -49,17 +49,18 @@ test("a Range's owner is warned on every page an hour before it ends, extends it
   await expect(page.getByText("ends within the hour")).toHaveCount(0) // an Admin is not warned of someone else's
 
   await warned.getByRole("link", { name: "Open Ranges" }).click()
-  await expect(range.getByRole("alert")).toHaveText("This Range ends within the hour and Guildhall then destroys it. Save your work, or extend it once.")
+  await expect(range.getByRole("alert")).toHaveText("This Range ends within the hour and Guildhall then destroys it. Save your work, or extend it.")
   await checkAll(owner, "a Range that ends")
   await range.getByRole("button", { name: "Extend" }).click()
   await expect(range.getByRole("alert")).toHaveCount(0)
   await expect(range.getByText(/^Time left: 4 ?h/)).toBeVisible()
   await expect(range.getByRole("button", { name: "Extend" })).toHaveCount(0)
 
-  // Extended once, it is warned of again, and then goes.
+  // In its last hour again, it is warned of again and may be extended again. Nobody does, and it goes.
   await later(4)
   await owner.reload()
-  await expect(range.getByRole("alert")).toHaveText("This Range ends within the hour and Guildhall then destroys it. Save your work.")
+  await expect(range.getByRole("alert")).toHaveText("This Range ends within the hour and Guildhall then destroys it. Save your work, or extend it.")
+  await expect(range.getByRole("button", { name: "Extend" })).toBeVisible()
   await later(1)
   await expect(range).toHaveCount(0, { timeout: 15_000 })
   await owner.context().close()

@@ -87,6 +87,7 @@ A refusal says why in `error`, in words for people. Go by the status, and by `co
 | What | Most |
 |---|---|
 | an archive | 64 MB packed, 128 MB unpacked, 5,000 files |
+| a file of a Course, and all files of one | 30 MB, and 60 MB |
 | uploads, saves over 1 MB and Git pulls at once, for everyone | 2 |
 | a request over MCP | 1 MB |
 | a page of statements | 100, or 10 with attachments |

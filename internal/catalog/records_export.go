@@ -395,7 +395,7 @@ func (c *Catalog) statementItems(ctx context.Context, q *db.Queries, f api.Recor
 		if err != nil {
 			return nil, err
 		}
-		labels := auLabels(ctx, q, v)
+		labels := c.auLabels(ctx, q, v)
 		for _, r := range rows {
 			if t := r.StoredAt.Time; f.Since != nil && t.Before(*f.Since) || f.Until != nil && !t.Before(*f.Until) {
 				continue

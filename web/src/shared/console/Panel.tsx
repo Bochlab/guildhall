@@ -5,6 +5,7 @@ import { api } from "@/api/client"
 import type { LearnUnit, LMSSession, Range, Status, Topology } from "@/api/types"
 import { CopyButton } from "@/components/more"
 import { Button, Note, RankGem, ReadError } from "@/components/ui"
+import { mayExtend } from "@/lib/countdown"
 import { keep, kept } from "@/lib/kept"
 import { outlineUnits, plural, unitHref } from "@/lib/course"
 import { ReadingText } from "@/shared/Activity"
@@ -94,7 +95,7 @@ function Tools({ screen, on, onAgain }: { screen: RefObject<Screen | null>; on: 
 }
 const Tool = ({ icon, children, ...p }: { icon: ReactNode; children: ReactNode; disabled?: boolean; onClick: () => void }) => <button type="button" {...p}>{icon}<span>{children}</span></button>
 
-/** How long the Range is still there, and the one extension. */
+/** How long the Range is still there, and Extend. */
 function Time({ id, r, launched }: { id: number; r: Range; launched: boolean }) {
   const qc = useQueryClient()
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !launched }).data
@@ -103,7 +104,7 @@ function Time({ id, r, launched }: { id: number; r: Range; launched: boolean }) 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Countdown endsAt={r.endsAt} />
-      {status?.usage.rangeExtension && !r.extended && <Button size="sm" variant="plain" disabled={extend.isPending} onClick={() => extend.mutate()}><Hourglass aria-hidden /> Extend</Button>}
+      {mayExtend(r, status?.usage) && <Button size="sm" variant="plain" disabled={extend.isPending} onClick={() => extend.mutate()}><Hourglass aria-hidden /> Extend</Button>}
       {extend.isError && <p role="alert" className="text-small text-danger">{extend.error.message}</p>}
     </div>
   )

@@ -102,7 +102,7 @@ func (c *Catalog) TraineeAttempts(ctx context.Context, id, personID int64, today
 	m := p.staff(personID, p.versionFor(co))
 	out.Standing = m.CourseStanding
 	out.MeasuredID, out.MeasuredVersion = m.version.ID, m.version.Version
-	if out.Activities, err = activitiesOf(ctx, q, m, personID); err != nil {
+	if out.Activities, err = c.activitiesOf(ctx, q, m, personID); err != nil {
 		return out, err
 	}
 	out.Sittings = []api.TraineeSitting{}
@@ -146,7 +146,7 @@ func (c *Catalog) TraineeAttempts(ctx context.Context, id, personID int64, today
 // activitiesOf is the units of the measured version m played as activities, in package order, each with whether it
 // counts and is satisfied, and a quiz's submissions in the person's registration with its best score. A page only to
 // read, or one only to watch that counts nothing, is not one; a version with no package has none.
-func activitiesOf(ctx context.Context, q *db.Queries, m measure, personID int64) ([]api.TraineeActivity, error) {
+func (c *Catalog) activitiesOf(ctx context.Context, q *db.Queries, m measure, personID int64) ([]api.TraineeActivity, error) {
 	out := []api.TraineeActivity{}
 	pk, err := q.GetCoursePackage(ctx, m.version.ID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -169,7 +169,7 @@ func activitiesOf(ctx context.Context, q *db.Queries, m measure, personID int64)
 			continue
 		}
 		if labels == nil {
-			labels, titles = auNames(ctx, q, m.version.ID)
+			labels, titles = c.auNames(ctx, q, m.version.ID)
 		}
 		a := api.TraineeActivity{Key: labels[au.Index], Title: cmp.Or(titles[au.Index], labels[au.Index]), Kind: au.Kind, Counted: counted, Satisfied: mk.satisfied}
 		if mk.satisfied && !mk.at.IsZero() {

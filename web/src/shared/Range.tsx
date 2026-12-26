@@ -9,6 +9,7 @@ import { Button, Note, RankGem } from "@/components/ui"
 import { NetworkMap } from "./NetworkMap"
 import { useShown } from "./live"
 import { busy, Countdown, QueuePlace, rangeName, StateBadge, useRankOf } from "./RangeState"
+import { TellMe } from "./Ready"
 import { ConfirmWindow } from "@/components/Window"
 import { useMe } from "./me"
 
@@ -96,6 +97,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           )}
         </div>
       </div>
+      {!showOwner && busy(r.state) && <div className="mb-3"><TellMe /></div>}
       {queued && (
         <Note tone="warn" className="mb-3">
           Waiting for room on the server: this Range starts by itself once it fits, in the order Launch was pressed, though a smaller launch behind it may start first when only that one fits. It counts toward your Range Limit meanwhile.
@@ -103,7 +105,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       )}
       {r.warning && (
         <Note tone="warn" role="alert" className="mb-3">
-          This Range ends within the hour and Guildhall then destroys it. Save your work{canExtend ? ", or extend it once." : "."}
+          This Range ends within the hour and Guildhall then destroys it. Save your work{canExtend ? ", or extend it." : "."}
         </Note>
       )}
       {extend.isError && <Note tone="bad" role="alert" className="mb-3">{extend.error.message}</Note>}

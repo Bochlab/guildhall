@@ -36,6 +36,7 @@ const (
 	previewIdle     = 30 * time.Minute // a Preview no one used for this long ends
 	previewLife     = 4 * time.Hour    // and any Preview this long after its snapshot
 	previewCap      = 20               // Previews at once on the installation; the oldest ends first
+	previewBytes    = 128 << 20        // and the most their packages take in memory, as a Course may be 60 MB
 	previewLaunches = 200              // launches in one Preview
 )
 
@@ -151,18 +152,28 @@ func (p *Previews) Start(ctx context.Context, person int64, session string, id i
 		return api.Preview{}, ErrNoPreview
 	}
 	p.removeLocked(func(o *preview) bool { return o.person == person && o.project.ID == id || o.timedOut(now) })
-	for len(p.m) >= previewCap {
+	p.addLocked(pv)
+	p.mu.Unlock()
+	return pv.view(), nil
+}
+
+// addLocked keeps pv, and ends the oldest Previews until it fits with the rest. Called with p.mu held.
+func (p *Previews) addLocked(pv *preview) {
+	for {
 		var oldest *preview
+		size := len(pv.pkg.Zip)
 		for _, o := range p.m {
+			size += len(o.pkg.Zip)
 			if oldest == nil || o.created.Before(oldest.created) {
 				oldest = o
 			}
 		}
+		if oldest == nil || len(p.m) < previewCap && size <= previewBytes {
+			break
+		}
 		p.removeLocked(func(o *preview) bool { return o == oldest })
 	}
 	p.m[pv.id] = pv
-	p.mu.Unlock()
-	return pv.view(), nil
 }
 
 // removeLocked ends every live Preview that match picks: it leaves the map and its actions are cancelled. Called with
