@@ -204,6 +204,15 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 	if err != nil {
 		return api.Attempt{}, err
 	}
+	if unit.RequireDomain != "" {
+		// Never contact a guest on a timed-out ownership check. Retry the same launch instead.
+		if !confirmed {
+			return api.Attempt{}, ErrRangeUnconfirmed
+		}
+		if err := r.requireDomain(ctx, pre, unit, courseID); err != nil {
+			return api.Attempt{}, err
+		}
+	}
 	var at db.Attempt
 	var prev *db.Attempt
 	err = r.pool.Tx(ctx, func(tx *db.Tx) error {
@@ -397,7 +406,8 @@ func (r *Ranges) grade(ctx context.Context, job jobs.Job) error {
 		note, points, passed = givenBack, 0, false
 	}
 	return r.pool.Tx(ctx, func(tx *db.Tx) error {
-		return r.record(ctx, tx, at, style, grade{results, points, total, passed, back, note})
+		credit := style != "exam" && unit.MoveOn != catalog.MoveOnNotApplicable
+		return r.record(ctx, tx, at, credit, grade{results, points, total, passed, back, note})
 	})
 }
 
@@ -409,9 +419,8 @@ type grade struct {
 	note          string
 }
 
-// record writes g on at, unless it is graded already, with what it does to the person's registration, in tx. style is
-// its Course's.
-func (r *Ranges) record(ctx context.Context, tx *db.Tx, at db.Attempt, style string, g grade) error {
+// record writes the Attempt and its registration outcome in tx. Only a credited pass earns XP here.
+func (r *Ranges) record(ctx context.Context, tx *db.Tx, at db.Attempt, credit bool, g grade) error {
 	b, err := json.Marshal(g.results)
 	if err != nil {
 		return err
@@ -421,7 +430,7 @@ func (r *Ranges) record(ctx context.Context, tx *db.Tx, at db.Attempt, style str
 	if err != nil || n == 0 {
 		return err
 	}
-	if g.passed && style != "exam" { // an Exam's units pass only at its sign-off
+	if g.passed && credit {
 		if err := q.PassUnit(ctx, db.PassUnitParams{PersonID: at.PersonID, Course: at.Course, Unit: at.Unit, AttemptID: at.ID}); err != nil {
 			return err
 		}
@@ -440,7 +449,7 @@ func (r *Ranges) record(ctx context.Context, tx *db.Tx, at db.Attempt, style str
 // useUp grades at, an Exam's Submit that waits on rg, as its owner destroys rg: nothing on a VM is read any more, and
 // the Submit counts. Otherwise a Destroy would take back a Submit its owner thinks better of.
 func (r *Ranges) useUp(ctx context.Context, tx *db.Tx, at db.Attempt, rg db.Range) error {
-	unit, style, answers, flags, err := gradedOn(ctx, db.New(tx), at)
+	unit, _, answers, flags, err := gradedOn(ctx, db.New(tx), at)
 	if err != nil {
 		return err
 	}
@@ -449,7 +458,7 @@ func (r *Ranges) useUp(ctx context.Context, tx *db.Tx, at db.Attempt, rg db.Rang
 		return err
 	}
 	results, points, total, passed := gradeUnit(unit, answers, flags, runs, reasonNoFlag)
-	return r.record(ctx, tx, at, style, grade{results, points, total, passed, false, usedUp})
+	return r.record(ctx, tx, at, false, grade{results, points, total, passed, false, usedUp})
 }
 
 // gradedOn is what at is graded on, without its VMs: its Range Unit and the Course's style, the answers typed, and the

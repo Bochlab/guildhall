@@ -1,20 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Hourglass, Play } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, Hourglass, Play, UsersRound } from "lucide-react"
 import { lazy, type ReactNode, Suspense } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import type { Continue, Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
+import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { mayExtend, timeLeft } from "@/lib/countdown"
-import { examState, KIND_WORD, topRank, unitHref } from "@/lib/course"
+import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf } from "@/lib/format"
-import { asOne, byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
+import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { busy, RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
+import { MyLearning, RemoveSaved, StorageError, useSaved } from "@/shared/SavedCourses"
 import { useMe } from "@/shared/me"
 import { useNow } from "@/shared/now"
+import { HomeCalendar } from "./HomeCalendar"
+import "./home.css"
 
 const DueCards = lazy(() => import("./DueCards"))
 
@@ -24,10 +27,10 @@ export function Home() {
   const home = useLive<HomeData>(["home"], "/api/home")
   if (!me) return <></>
   // Welcome back only to someone who has been here before: worked on something, or earned anything.
-  const returning = me.xp > 0 || !!home.data?.continue?.started || (home.data?.assigned ?? []).some((a) => a.unitsPassed > 0 || (a.stepsDone ?? 0) > 0 || (a.status ?? "not_started") !== "not_started")
+  const returning = me.xp > 0 || !!home.data?.courses?.some((c) => c.status !== "not_started") || !!home.data?.continue?.started || (home.data?.assigned ?? []).some((a) => a.unitsPassed > 0 || (a.stepsDone ?? 0) > 0 || (a.status ?? "not_started") !== "not_started")
   return (
     <>
-      {!home.data && <Hero me={me} />}
+      {!home.data && <HomeGreeting me={me} />}
       {home.isError && <ReadError what="Your Home" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!home.data} className="mb-4" />}
       {home.isPending && <Loading what="what is next for you" />}
       {home.data && <TraineeHome me={me} home={home.data} returning={returning} />}
@@ -35,25 +38,31 @@ export function Home() {
   )
 }
 
-/** Who is here and their Level, with the one thing to do next beside it. */
-function Hero({ me, returning, children }: { me: Me; returning?: boolean; children?: ReactNode }) {
+const greetingDate = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })
+
+function HomeGreeting({ me, returning, today, classes, deadlines = 0 }: {
+  me: Me; returning?: boolean; today?: string; classes?: string[]; deadlines?: number
+}) {
   const lp = levelProgress(me.xp)
   return (
-    <>
-      <PageHeader title={`${returning ? "Welcome back" : "Welcome"}, ${nameOf(me.email)}`}  />
-      <section className="panel mb-6 grid items-center gap-x-6 gap-y-4 lg:grid-cols-2" aria-label="Your progress and what to do next">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar email={me.email} avatar={me.avatar} size={64} />
-          <div className="min-w-0 flex-1">
-            <b className="font-display text-title leading-tight">Level {lp.level}</b>
-            <div className="prog hot my-1.5" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
-              aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
-            <span className="font-mono text-small text-muted">{me.xp} XP · {lp.next - me.xp} to Level {lp.level + 1}</span>
-          </div>
-        </div>
-        {children}
-      </section>
-    </>
+    <header className="home-greeting">
+      <Avatar email={me.email} avatar={me.avatar} size={64} />
+      <div className="min-w-0">
+        <h1>{returning ? "Welcome back" : "Welcome"}, {nameOf(me.email)}</h1>
+        {today && <p className="text-small text-muted">
+          <time dateTime={today}>{greetingDate.format(Date.parse(today))}</time>
+          {!!classes?.length && <> · {classes.length} {classes.length === 1 ? "Class" : "Classes"}</>}
+          {deadlines > 0 && <> · {plural(deadlines, "deadline")} this week</>}
+        </p>}
+      </div>
+      <div className="home-level">
+        <b>Level {lp.level}</b>
+        <span className="home-xp font-mono text-small font-semibold text-gold">{me.xp} XP</span>
+        <div className="prog hot" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
+          aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${lp.pct}%` }} /></div>
+        <span className="home-level-next text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</span>
+      </div>
+    </header>
   )
 }
 
@@ -64,135 +73,136 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
   const mine = ranges.data ?? []
-  const { assigned, today } = home
-  // An Exam that waits for review, or is signed off, is not work left to do.
-  const finished = (a: MyAssignment) => a.status === "passed" || ["review", "passed", "failed"].includes(a.examState ?? "")
-  const left = assigned.filter((a) => !finished(a))
-  const next = home.continue
-  const of = next && campaignOf(assigned, next.course)
+  const { assigned, today, classes } = home
   const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
-  const waiting = assigned.find((a) => a.examState === "review")
   const groups = soonestFirst(byCourse(assigned), today)
-  // What is behind the person is folded away; an Exam that waits for its review is not.
-  const passed = groups.filter((g) => g[0].status === "passed" || g[0].receipt)
-  const rows = (list: MyAssignment[][]) => <ul className="rows">{list.map((g) => g[0].kind === "campaign" ? <CampaignRow key={g[0].id} a={g[0]} today={today} /> : <AssignedRow key={g[0].id} grants={g} today={today} />)}</ul>
-  const coming = comingUp(groups.filter((g) => !passed.includes(g)), today)
-  const assignedPanel = (
-    <section aria-labelledby="assigned-title">
-      <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
-      {assigned.length === 0 ? (
-        <EmptyState small title="Nothing assigned"
-          action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
-          {firstProject
-            ? "An Instructor can assign a published Course in Teach. You can also browse Public Courses."
-            : "When an Instructor assigns you a Course or a Range design, it shows up here."}
-        </EmptyState>
+  const dates = assignmentDates(groups)
+  const sunday = new Date(`${today}T00:00:00Z`)
+  sunday.setUTCDate(sunday.getUTCDate() + (7 - sunday.getUTCDay()) % 7)
+  const weekEnd = sunday.toISOString().slice(0, 10)
+  const deadlines = dates.filter((d) => d.day >= today && d.day <= weekEnd && !assignmentFinished(d.assignment) && d.kinds.some((kind) => kind !== "opens")).length
+  return (
+    <>
+      <HomeGreeting me={me} returning={returning} today={today} classes={classes} deadlines={deadlines} />
+      <div className="home-layout">
+        <div className="home-main">
+          <NextStep next={home.continue} assigned={assigned} firstProject={firstProject} />
+          <MyLearning courses={home.courses} current={home.continue?.version} />
+          {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
+          <Assignments groups={groups} today={today} firstProject={firstProject} />
+          {!!classes?.length && <Classes names={classes} />}
+        </div>
+        <div className="home-side">
+          <HomeCalendar dates={dates} today={today} />
+          <section className="home-box home-ranges" aria-labelledby="ranges-title">
+            <h2 id="ranges-title" className={ranges.isSuccess && mine.length === 0 ? "sr-only" : "section-title mb-2.5"}>Your Ranges</h2>
+            {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} stale={!!ranges.data} />}
+            {ranges.isPending && <Loading what="your Ranges" />}
+            {ranges.isSuccess && !!mine.length && <ul className="grid gap-2.5">{mine.map((r) => <RangeRow key={r.id} r={r} canExtend={mayExtend(r, usage)} />)}</ul>}
+            {ranges.isSuccess && mine.length === 0 && (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <img className="pixelated size-10 shrink-0" src="/art/empty-ranges.png" alt="" />
+                <span className="flex-1 text-small text-muted">No Ranges running</span>
+                <Link className="home-agenda-link inline-flex items-center gap-1 py-2 text-ui font-semibold" to="/ranges#launch">Browse<span className="sr-only"> and launch a Range</span><ArrowRight className="size-3.5" aria-hidden /></Link>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function NextStep({ next, assigned, firstProject }: { next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
+  const bookmarks = useSaved()
+  const of = next && campaignOf(assigned, next.course)
+  const waiting = assigned.find((a) => a.examState === "review")
+  const allDone = assigned.length > 0 && assigned.every(assignmentFinished)
+  const total = next?.units ?? 0
+  const done = next?.unitsPassed
+  const progress = total > 0 && done !== undefined ? { done, total } : undefined
+  const alt = waiting ? {
+    label: `Waiting for review · ${waiting.title}`, title: "Your Exam is with an Instructor",
+    line: "Your result will appear on the Exam's page once an Instructor signs it off.",
+    href: hrefOf(waiting), action: `Open ${waiting.title}`,
+  } : allDone ? {
+    label: "All done", title: "Everything assigned to you is finished", line: "Your passes and results are on your Courses. XP is on your Profile.",
+    href: "/courses", action: "View your Courses",
+  } : firstProject ? {
+    label: "Get started", title: "Try a Course in the Forge",
+    line: "Open a draft and choose Preview. Your progress here stays separate from learner records.",
+    href: "/forge/projects", action: "Open Projects in the Forge",
+  } : {
+    label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "Choose a Course",
+    line: assigned.length ? "Check the assignment dates below for when you can start." : "Preview a Course, start a lesson or save it for later.",
+    href: "/courses", action: "Browse Courses",
+  }
+  return (
+    <section className={`home-box home-next${next ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
+      {next ? (
+        <>
+          <p className="home-next-copy text-ui font-semibold text-accent">{next.started ? "Continue" : "Up next"} · <Link className="home-agenda-link" to={courseHref(next.course)}>{next.courseTitle}</Link></p>
+          <h2 className="home-next-copy">{next.title}</h2>
+          {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
+          <div className="home-next-copy flex flex-wrap items-center gap-x-2 text-small text-muted">
+            {next.rank && <RankGem rank={next.rank} small />}
+            <span>{KIND_WORD[next.kind] ?? "Activity"}</span>{next.xp > 0 && <span className="xpt">+{next.xp} XP</span>}
+          </div>
+          <div className="home-next-actions">
+            <Button asChild>
+              <Link aria-label={next.kind === "publisher" ? undefined : `${next.started ? "Continue" : "Start"}: ${next.title}`} to={unitHref(next.course, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : next.started ? "Continue" : "Start"}</Link>
+            </Button>
+            {bookmarks.saved(next.version) && <RemoveSaved id={next.version} title={next.courseTitle} toggle={bookmarks.toggle} />}
+            {progress && <p className="text-small text-muted">{progress.done} of {progress.total} required {progress.total === 1 ? "Unit" : "Units"} done</p>}
+          </div>
+          {bookmarks.error && <StorageError />}
+          {progress && <div className="home-next-progress" aria-hidden><span style={{ width: `${Math.min(100, 100 * progress.done / progress.total)}%` }} /></div>}
+        </>
       ) : (
         <>
-          {passed.length < groups.length && rows(groups.filter((g) => !passed.includes(g)))}
-          {passed.length > 0 && (
-            <details className="mt-2.5" open={passed.length === groups.length}>
-              <summary className="mb-2 text-small font-semibold text-muted">Finished ({passed.length})</summary>
-              {rows(passed)}
-            </details>
-          )}
+          <p className="text-ui font-semibold text-accent">{alt.label}</p>
+          <h2>{alt.title}</h2>
+          <p className="text-small text-muted">{alt.line}</p>
+          <div className="home-next-actions"><Button asChild><Link to={alt.href}>{alt.action}</Link></Button></div>
         </>
       )}
     </section>
   )
-  return (
-    <>
-      <Hero me={me} returning={returning}>
-        <div className="way main">
-          {next ? (
-            <>
-              {next.rank && <RankGem rank={next.rank} />}
-              <div className="min-w-[min(100%,12rem)] flex-1">
-                <div className="slot-label">{next.started ? "Continue" : "Up next"} · {next.courseTitle}</div>
-                <b className="text-body">{next.title}</b>
-                {of && <div className="text-small"><Link className="text-accent underline" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</div>}
-                <div className="text-small text-muted">
-                  {KIND_WORD[next.kind] ?? "Activity"}{next.xp > 0 && <span className="xpt ml-2">+{next.xp} XP</span>}
-                </div>
-              </div>
-              <Button asChild className="max-sm:w-full">
-                {/* A publisher's activity opens from its row, so this only goes there: it says so. */}
-                <Link to={unitHref(next.course, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : next.started ? "Continue" : "Start"}{next.kind !== "publisher" && <span className="sr-only">: {next.title}</span>}</Link>
-              </Button>
-            </>
-          ) : waiting ? (
-            <>
-              <div className="min-w-[min(100%,12rem)] flex-1">
-                <div className="slot-label">Waiting for review · {waiting.title}</div>
-                <b className="text-body">Your Exam is with an Instructor</b>
-                <div className="text-small text-muted">Nothing to do until they sign it off: its result shows on the Exam's page.</div>
-              </div>
-              <Button asChild className="max-sm:w-full"><Link to={hrefOf(waiting)}>Open {waiting.title}</Link></Button>
-            </>
-          ) : assigned.length > 0 && left.length === 0 ? (
-            <>
-              <div className="min-w-[min(100%,12rem)] flex-1">
-                <div className="slot-label">All done</div>
-                <b className="text-body">Everything assigned to you is finished</b>
-                <div className="text-small text-muted">Your passes and results are on your Courses. XP is on your Profile.</div>
-              </div>
-              <Button asChild className="max-sm:w-full"><Link to="/courses"><Check aria-hidden /> View your Courses</Link></Button>
-            </>
-          ) : firstProject ? (
-            <>
-              <div className="min-w-[min(100%,12rem)] flex-1">
-                <div className="slot-label">Get started</div>
-                <b className="text-body">Try a Course in the Forge</b>
-                <div className="text-small text-muted">Open a draft and choose Preview. Your progress here stays separate from learner records.</div>
-              </div>
-              <Button asChild className="max-sm:w-full"><Link to="/forge/projects">Open Projects in the Forge</Link></Button>
-            </>
-          ) : (
-            <>
-              <div className="min-w-[min(100%,12rem)] flex-1">
-                <div className="slot-label">Continue</div>
-                <b className="text-body">Nothing to pick up</b>
-                <div className="text-small text-muted">{left.length > 0 ? "What is assigned to you cannot be started today: its days are below." : "Start a Course, or launch a Range of your own."}</div>
-              </div>
-              <Button asChild className="max-sm:w-full"><Link to="/courses"><Play aria-hidden /> Browse Courses</Link></Button>
-            </>
-          )}
-        </div>
-      </Hero>
+}
 
-      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 ${coming.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]" : ""}`}>
-      <div className="grid min-w-0 gap-6">
-        {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
-        {assignedPanel}
-        <section aria-labelledby="ranges-title">
-          <h2 id="ranges-title" className="section-title mb-2.5">Your Ranges</h2>
-          {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} stale={!!ranges.data} />}
-          {ranges.isPending && <Loading what="your Ranges" />}
-          {ranges.isSuccess && (mine.length === 0 ? (
-            <EmptyState small title="No Ranges running"
-              action={<Button asChild variant="normal" size="sm"><Link to="/ranges#launch">Launch a Range</Link></Button>}>
-              Launch one of your own, or a Range Unit from a Course.
-            </EmptyState>
-          ) : (
-            <ul className="rows">{mine.map((r) => <RangeRow key={r.id} r={r} canExtend={mayExtend(r, usage)} />)}</ul>
-          ))}
-        </section>
-      </div>
-      {coming.length > 0 && (
-        <section className="panel" aria-labelledby="coming-title">
-          <h2 id="coming-title" className="section-title mb-2.5">Coming up</h2>
-          <ul className="grid gap-2.5">
-            {coming.slice(0, 6).map((d) => (
-              <li key={d.day + d.title} className="flex gap-3">
-                <span className="w-22 flex-none pt-px font-mono text-small text-accent">{day(d.day)}</span>
-                <span className="min-w-0 [overflow-wrap:anywhere]"><b className="font-semibold">{d.title}</b><span className="block text-small text-muted">{d.what} {inDays(d.day, today)}</span></span>
-              </li>
-            ))}
-          </ul>
-        </section>
+function Classes({ names }: { names: string[] }) {
+  return (
+    <section className="home-box home-classes" aria-labelledby="home-classes-title">
+      <h2 id="home-classes-title" className="section-title mb-2.5">My Classes</h2>
+      <ul className="home-class-list">
+        {names.map((name, i) => <li key={`${name}/${i}`}><UsersRound className="size-4 shrink-0 text-accent" aria-hidden /><span>{name}</span></li>)}
+      </ul>
+    </section>
+  )
+}
+
+function Assignments({ groups, today, firstProject }: { groups: MyAssignment[][]; today: string; firstProject: boolean }) {
+  const done = groups.filter(([a]) => a.status === "passed" || a.receipt)
+  const pending = groups.filter(([a]) => a.status !== "passed" && !a.receipt)
+  const rows = (list: MyAssignment[][]) => (
+    <ul className="home-assignment-list">{list.map((g) => g[0].kind === "campaign" ? <CampaignRow key={g[0].id} a={g[0]} today={today} /> : <AssignedRow key={g[0].id} grants={g} today={today} />)}</ul>
+  )
+  return (
+    <section className="home-box" aria-labelledby="assigned-title">
+      <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
+      {groups.length === 0 && <EmptyState small title="Nothing assigned"
+        action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
+        {firstProject ? "An Instructor can assign a published Course in Teach. You can also browse Public Courses."
+          : "When an Instructor assigns you a Course, Campaign or Range design, it shows up here."}
+      </EmptyState>}
+      {pending.length > 0 && rows(pending)}
+      {done.length > 0 && (
+        <details className="mt-2.5" open={pending.length === 0}>
+          <summary className="mb-2 text-small font-semibold text-muted">Finished ({done.length})</summary>
+          {rows(done)}
+        </details>
       )}
-      </div>
-    </>
+    </section>
   )
 }
 
@@ -234,61 +244,73 @@ function RangeRow({ r, canExtend }: { r: Range; canExtend: boolean }) {
   )
 }
 
-function AssignedRow({ grants, today }: { grants: MyAssignment[]; today: string }) {
-  const a = grants[0] // the open grant first: its progress is the Course's one standing
-  const sitting = a.examState
-  const units = a.kind === "course" ? a.unitsTotal : 0
-  // Finished work says so, with its one date, in place of what is left and the days it holds.
-  const done = a.status === "passed" ? { tone: "ok" as const, text: `Passed${a.passedAt ? ` ${day(a.passedAt)}` : ""}` }
-    : sitting && sitting !== "open" && sitting !== "scheduled" ? { tone: examState(sitting)[1], text: examState(sitting)[0] } : null
-  const stateOf = (g: MyAssignment) => windowState(g, today)
-  const states = done ? [done] : asOne(grants, today).map(stateOf).filter((s, i, all) => s && all.findIndex((x) => x?.text === s.text) === i)
-  const from = [...new Set(grants.map((g) => nameOf(g.createdBy)))].join(", ")
+type AssignmentState = { tone: Tone; text: string }
+
+function AssignmentLine({ a, details, states, rank, children }: {
+  a: MyAssignment; details: ReactNode; states: AssignmentState[]; rank?: string; children?: ReactNode
+}) {
+  const art = a.kind === "campaign" ? "blue" : a.kind === "blueprint" ? "network" : "generic"
+  const action = a.kind !== "campaign" && a.status === "passed" ? "Review" : "Open"
   return (
-    <li className="way">
-      <RankGem rank={topRank(a.units.map((u) => u.rank))} small />
-      <div className="min-w-[min(100%,12rem)] flex-1">
-        <b>{a.title}</b>
-        <div className="text-small text-muted">
-          {kindOf(a)} · from {from}{grants.length > 1 && ` · ${grants.length} Assignments`}
-          {units > 0 && !done && <> · {a.unitsPassed}/{units} required done</>}
+    <li className="home-assignment">
+      <img className="home-assignment-art" src={`/art/banner-${art}.png`} alt="" loading="lazy" />
+      <div className="home-assignment-copy">
+        <Link className="home-assignment-link font-display text-read font-bold" to={hrefOf(a)}><span className="sr-only">{action} </span>{a.title}</Link>
+        <div className="flex flex-wrap items-center gap-x-1.5 text-small text-muted">
+          {rank && <RankGem rank={rank} small />}<span>{details}</span>
         </div>
       </div>
-      <div className="acts">
-      {states.map((s) => s && <Badge key={s.text} tone={s.tone}>{done?.tone === "ok" && <Check aria-hidden />}{s.text}</Badge>)}
-      <Button asChild variant="normal" size="sm"><Link to={hrefOf(a)}>{a.status === "passed" ? "Review" : "Open"}<span className="sr-only"> {a.title}</span></Link></Button>
-      </div>
+      {states.length > 0 && <div className="home-assignment-states">
+        {states.map((state) => <Badge key={state.text} tone={state.tone}>{state.tone === "ok" && <Check aria-hidden />}{state.text}</Badge>)}
+      </div>}
+      <ChevronRight className="home-assignment-arrow size-4 text-accent" aria-hidden />
+      {children && <div className="home-assignment-details">{children}</div>}
     </li>
   )
 }
 
-/** Where an Assignment's window and due date stand today, as a Badge says it; null when it has neither. */
-function windowState(g: MyAssignment, today: string) {
-  return g.pastDue ? { tone: "bad" as const, text: `past due` }
-    : !g.open && g.opensOn > today ? { tone: "dim" as const, text: `opens ${inDays(g.opensOn, today)}` }
-    : !g.open ? { tone: "dim" as const, text: `closed ${day(g.closesOn)}` }
-    : g.dueOn ? { tone: "warn" as const, text: `due ${inDays(g.dueOn, today)}` }
-    : g.closesOn ? { tone: "warn" as const, text: `closes ${inDays(g.closesOn, today)}` } : null
+function AssignedRow({ grants, today }: { grants: MyAssignment[]; today: string }) {
+  const a = grants[0] // the open grant first: its progress is the Course's one standing
+  const sitting = a.examState
+  const units = a.kind === "course" ? a.unitsTotal : 0
+  const done = a.status === "passed" ? { tone: "ok" as const, text: `Passed${a.passedAt ? ` ${day(a.passedAt)}` : ""}` }
+    : sitting && sitting !== "open" && sitting !== "scheduled" ? { tone: examState(sitting)[1], text: examState(sitting)[0] } : null
+  const states = done ? [done] : [...new Map(asOne(grants, today)
+    .map((g) => windowState(g, today))
+    .filter((s) => s !== null)
+    .map((s) => [s.text, s])).values()]
+  const from = [...new Set(grants.map((g) => nameOf(g.createdBy)).filter(Boolean))].join(", ")
+  return (
+    <AssignmentLine a={a} states={states} rank={topRank(a.units.map((u) => u.rank))} details={<>
+      {kindOf(a)}{from && ` · from ${from}`}{grants.length > 1 && ` · ${grants.length} Assignments`}
+      {units > 0 && !done && <> · {a.unitsPassed}/{units} required done</>}
+    </>} />
+  )
 }
 
-/** A Campaign on Home: its goal, how many of its Courses count and the one it is at. Its own page has them all. */
+/** Where an Assignment's window and due date stand today. */
+function windowState(g: MyAssignment, today: string): AssignmentState | null {
+  return g.pastDue ? { tone: "bad", text: "past due" }
+    : !g.open && g.opensOn > today ? { tone: "dim", text: `opens ${inDays(g.opensOn, today)}` }
+    : !g.open ? { tone: "dim", text: g.closesOn ? `closed ${day(g.closesOn)}` : "Unavailable" }
+    : g.dueOn ? { tone: "warn", text: `due ${inDays(g.dueOn, today)}` }
+    : g.closesOn ? { tone: "warn", text: `closes ${inDays(g.closesOn, today)}` } : null
+}
+
+/** A Campaign on Home: its goal, how many of its Courses count and the one it is at. */
 function CampaignRow({ a, today }: { a: MyAssignment; today: string }) {
   const n = a.steps?.length ?? 0
   const at = campaignAt(a)
-  // A completed Campaign says so, with its one local day, in place of its window: its receipt stands.
-  const state = a.receipt ? { tone: "ok" as const, text: `Completed ${day(a.receipt.completedAt)}` } : windowState(a, today)
+  const state = a.receipt ? { tone: "ok" as const, text: `Completed ${day(a.receipt.completedAt)}` }
+    : windowState(a, today) ?? (a.status === "in_progress" ? { tone: "info" as const, text: "In progress" } : null)
   return (
-    <li className="way [overflow-wrap:anywhere]">
-      <div className="min-w-[min(100%,12rem)] flex-1">
-        <b>{a.title}</b>
-        <div className="text-small text-muted">Campaign · from {nameOf(a.createdBy)} · {a.stepsDone ?? 0}/{n} done{at && !a.receipt && <> · Course {at.position} of {n}: {at.title}</>}</div>
-      </div>
-      <div className="acts">
-      {state && <Badge tone={state.tone}>{a.receipt && <Check aria-hidden />}{state.text}</Badge>}
-      <Button asChild variant="normal" size="sm"><Link to={hrefOf(a)}>Open<span className="sr-only"> {a.title}</span></Link></Button>
-      </div>
-      <div className="w-full"><p className="line-clamp-3 text-small whitespace-pre-line">{a.goal}</p></div>
-      {a.waiting && <Note tone="info" role="status" className="w-full">{a.waiting}</Note>}
-    </li>
+    <AssignmentLine a={a} states={state ? [state] : []} details={<>
+      Campaign{a.createdBy && ` · from ${nameOf(a.createdBy)}`} · {a.stepsDone ?? 0}/{n} done{at && !a.receipt && <> · Course {at.position} of {n}: {at.title}</>}
+    </>}>
+      {(a.goal || a.waiting) && <>
+        {a.goal && <p className="line-clamp-3 text-small whitespace-pre-line text-muted">{a.goal}</p>}
+        {a.waiting && <Note tone="info" role="status" className="mt-1.5">{a.waiting}</Note>}
+      </>}
+    </AssignmentLine>
   )
 }

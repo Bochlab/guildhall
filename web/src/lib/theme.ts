@@ -18,11 +18,16 @@ const THEMES: { tags: string[]; template?: RegExp; theme: Theme }[] = [
 
 const GENERIC: Theme = { banner: "/art/banner-generic.png", hue: "gray", label: "Range" }
 
+/** The category shared by Course and Range design tags. */
+export function themeForTags(tags: string[]): Theme | undefined {
+  const lower = tags.map((tag) => tag.toLowerCase())
+  return THEMES.find((entry) => entry.tags.some((tag) => lower.includes(tag)))?.theme
+}
+
 /** themeOf picks a Blueprint's card art from its tags, then from its VM templates. */
 export function themeOf(b: Blueprint): Theme {
-  const tags = b.tags.map((t) => t.toLowerCase())
   return (
-    THEMES.find((t) => t.tags.some((x) => tags.includes(x)))?.theme ??
+    themeForTags(b.tags) ??
     THEMES.find((t) => t.template && b.vms.some((v) => t.template!.test(v.template)))?.theme ??
     GENERIC
   )

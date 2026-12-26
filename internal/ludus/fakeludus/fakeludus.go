@@ -1071,6 +1071,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			out = append(out, map[string]any{"name": name, "built": st == "built", "status": st, "os": os})
 		}
 		reply(w, 200, out)
+	case "GET /api/v2/sources":
+		reply(w, 200, []map[string]string{{"sourceID": "training-labs", "name": "Training labs", "type": "git", "description": "Practice environments for directory administration.", "license": "Apache-2.0", "lastSyncStatus": "success", "url": "https://hidden.example/repo", "lastSyncError": "hidden.example"}})
+	case "GET /api/v2/sources/training-labs/catalog":
+		reply(w, 200, map[string]any{"sourceID": "training-labs", "blueprints": map[string]any{
+			"items":               []any{map[string]any{"name": "Directory lab", "id": "directory", "description": "A domain controller and a member server.", "version": "1.0.0", "state": "not_installed", "requiredTemplates": []string{"windows-training"}, "requiredCollections": []string{"classroom.directory"}}},
+			"requiredCollections": []any{map[string]string{"name": "https://hidden.example/private", "type": "git", "fqcn": "classroom.directory", "version": "1.2.0", "state": "installed"}},
+		}, "templates": []any{map[string]string{"name": "windows-training", "state": "installed"}}})
+	case "GET /api/v2/sources/missing/catalog":
+		reply(w, 404, map[string]string{"error": "missing at hidden.example"})
 	case "POST /api/v2/sources":
 		// As CreateSource at 2.3.11: an upload source is registered from its archive, up to 50 MB.
 		if err := r.ParseMultipartForm(64 << 20); err != nil {

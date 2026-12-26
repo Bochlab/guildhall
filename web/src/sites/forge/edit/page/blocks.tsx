@@ -13,6 +13,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState 
 import { colors } from "@/shared/Highlight"
 import { Button } from "@/components/ui"
 import { CourseMarkdown, imageUrl } from "@/shared/CourseMarkdown"
+import { headingOutline } from "@/shared/headingOutline"
 import { KINDS } from "./bridge"
 
 // What a page can hold, block by block, drawn with the classes of the learner's page (.md in index.css). A new kind of block
@@ -137,12 +138,24 @@ const Code = CodeBlock.extend({
   } } })],
 })
 
-// The headings of a page are under those of the app, as on the learner's page: # is an h4 there.
+// These tags determine the editor's heading sizes and the HTML sent to the clipboard.
 const UNDER = ["h4", "h5", "h6", "h6", "h6", "h6"]
 const Headings = Heading.extend({
   addAttributes: () => ({ level: { default: 1, rendered: false, validate: only("a heading", (n) => typeof n === "number" && !!UNDER[n - 1]) } }),
   parseHTML: () => [{ tag: "[data-level]", getAttrs: (e: HTMLElement) => ({ level: UNDER[Number(e.dataset.level) - 1] ? Number(e.dataset.level) : 1 }) }, ...[1, 2, 3, 4, 5, 6].map((level) => ({ tag: "h" + level, attrs: { level } }))],
   renderHTML: ({ node }) => [UNDER[(node.attrs.level as number) - 1], { "data-level": node.attrs.level as number }, 0],
+  addProseMirrorPlugins: () => [new Plugin({ props: { decorations({ doc }) {
+    // The editor panel's h2 sets the starting level. Decorations apply only to the live editor.
+    const levelFor = headingOutline(3)
+    const headings: Decoration[] = []
+    doc.descendants((node, pos) => {
+      if (node.type.name === "heading") {
+        headings.push(Decoration.node(pos, pos + node.nodeSize, { "aria-level": String(levelFor(node.attrs.level)) }))
+      }
+      return !node.isTextblock
+    })
+    return DecorationSet.create(doc, headings)
+  } } })],
 })
 
 const Tables = Table.extend({

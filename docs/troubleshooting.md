@@ -249,6 +249,12 @@ ludus templates logs -f
 - **Cause**: after a deploy or a Reset a Windows VM, a domain controller above all, can take minutes to answer. No Submit was used.
 - **Fix**: wait a minute and Submit again. If it never answers, Reset the Range, or destroy and launch it.
 
+### Submit cannot confirm the workstation’s domain connection
+
+A Range Unit with `require_domain` needs a working Windows member connection. After Reset, the desktop and local policy history can be available before the member can reach its domain. Guildhall keeps earlier results and takes no Attempt.
+
+Leave the learner’s files in place. Confirm the assigned member and its controller have finished starting. On the member only, have an authorized instructor verify the expected domain and run [Test-ComputerSecureChannel](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/test-computersecurechannel?view=powershell-5.1) without repair. If it returns True, retry Submit and confirm a single new Attempt in Teach. If it does not, pause the exercise and arrange a verified spare. A failed read alone cannot identify the cause.
+
 ### Submit is greyed out, or answers 409
 
 - **Cause**: the page is older than the launch: the person opened the unit in another tab, got another release, or began another Exam sitting. Or the Range was replaced in Ludus or made for another version of the unit. No Submit was used.

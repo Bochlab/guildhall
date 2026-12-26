@@ -1,0 +1,84 @@
+# Jammy amd64, Ubuntu archive snapshot 20261224T000000Z. See the role README.
+guildhall_lx01_packages:
+  - path: pool/main/a/adcli/adcli_0.9.1-1ubuntu2_amd64.deb
+    sha256: 9276e551fdb22143b0acf5192fd535488102a009f42213ae7f7bf1dba7ff9de4
+  - path: pool/main/a/avahi/libavahi-client3_0.8-5ubuntu5.6_amd64.deb
+    sha256: 8e37ae1e9b89f0190ab0086159f1847b0bd48aba32eba230944dd66d4d98c0a6
+  - path: pool/main/a/avahi/libavahi-common-data_0.8-5ubuntu5.6_amd64.deb
+    sha256: e7a72f5d9719bd593a41cae98537d29b190d290595f8514d8c952cf673568487
+  - path: pool/main/a/avahi/libavahi-common3_0.8-5ubuntu5.6_amd64.deb
+    sha256: 409769bf767fa0aa6cb19eff87056181dddb51713f2926d82684919571ca9894
+  - path: pool/main/c/c-ares/libc-ares2_1.18.1-1ubuntu0.22.04.4_amd64.deb
+    sha256: f06ba6fa152f36efd393943dc7e80e229cac041b241e6281d20d60ee7dfc14c2
+  - path: pool/main/c/cracklib2/libcrack2_2.9.6-3.4build4_amd64.deb
+    sha256: ce235febf545b75335958900439594ed74fa0aea8fe6fe557aa29fa162627e64
+  - path: pool/main/c/cups/libcups2_2.4.1op1-1ubuntu4.24_amd64.deb
+    sha256: a62b3ef0425265cc4bd1dde68de7ba593a7155c59ec5e21cd3ac9344166394ff
+  - path: pool/main/c/cyrus-sasl2/libsasl2-2_2.1.27+dfsg2-3ubuntu1.4_amd64.deb
+    sha256: e6d9e0139aa982e014fca56b6208930ab6c036a312a323ee7e18d27afd457db2
+  - path: pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.27+dfsg2-3ubuntu1.4_amd64.deb
+    sha256: ecf0131a73849a9b29b4717a108e84074fee4899ae2cea1a8725cbd958493ab7
+  - path: pool/main/c/cyrus-sasl2/libsasl2-modules-gssapi-mit_2.1.27+dfsg2-3ubuntu1.4_amd64.deb
+    sha256: dc8210ea43bb7b55483b867fd7b6a8571c291e41ecb6e6a5b6b66beb9cf0e29a
+  - path: pool/main/c/cyrus-sasl2/libsasl2-modules_2.1.27+dfsg2-3ubuntu1.4_amd64.deb
+    sha256: b71f21bede37e2a15849e4575621ec9f85118c79cfd5e5227e01ab2a4198220c
+  - path: pool/main/d/ding-libs/libbasicobjects0_0.6.2-1_amd64.deb
+    sha256: 2a7b80af08452c66dc0928507bc7a6179c2062d0950e2ea87f6e4e8214504a32
+  - path: pool/main/d/ding-libs/libcollection4_0.6.2-1_amd64.deb
+    sha256: d54536624b64d53105886dede25acea990e475bda5be0225b74df8842a6fadb2
+  - path: pool/main/d/ding-libs/libdhash1_0.6.2-1_amd64.deb
+    sha256: 162de4c6aca10c4e60dcea543cc3299bbd36164875e7696776f3ac758b75af8b
+  - path: pool/main/d/ding-libs/libini-config5_0.6.2-1_amd64.deb
+    sha256: 252c56f322b481e8c6addd6eacef513a2576dd3180d8dd30ea728fb0520827dc
+  - path: pool/main/d/ding-libs/libpath-utils1_0.6.2-1_amd64.deb
+    sha256: 1b8fd238ece3b4dcb5e3885f35fb716b06863b9feac1c96f23e0a1cdb97bfa25
+  - path: pool/main/d/ding-libs/libref-array1_0.6.2-1_amd64.deb
+    sha256: 9b6f43c6195a5e8a210654f523b92ba094767db6ad31410af72916f9ce666ff3
+  - path: pool/main/l/ldb/libldb2_2.4.4-0ubuntu0.22.04.3_amd64.deb
+    sha256: 958c9cabd0ebb01cc5db07ed51058cfb259491257d2cd5bda1d0f28ad0da22da
+  - path: pool/main/l/ldb/python3-ldb_2.4.4-0ubuntu0.22.04.3_amd64.deb
+    sha256: 8ab648e46155267bf6d6135d8b23cd8903bfcc9c2692f708af8ffe995a11fe1c
+  - path: pool/main/libn/libnl3/libnl-route-3-200_3.5.0-0.1_amd64.deb
+    sha256: 781291056f30ff840fa99c7c23731836355852889c87f2d530a910e5b4e33abe
+  - path: pool/main/libp/libpwquality/libpam-pwquality_1.4.4-1build2_amd64.deb
+    sha256: 5d42f17d3e560add03c20159d263cdbb7ebd2d369a266e3e9a772baa4242ccc8
+  - path: pool/main/libp/libpwquality/libpwquality-common_1.4.4-1build2_all.deb
+    sha256: 36d2f5a5e4160970620f22dfdeee668b354ef8913f1901472a2819c739a97834
+  - path: pool/main/libp/libpwquality/libpwquality1_1.4.4-1build2_amd64.deb
+    sha256: da7cd02571573f0c001bca58693ea9ab8cb01ad57a40029584c2e2788a03801a
+  - path: pool/main/n/nfs-utils/libnfsidmap1_2.6.1-1ubuntu1.2_amd64.deb
+    sha256: 974f22937a4a032fc59deaf68770c9e9c99bd107ada8677da9f2b8d24c0601c9
+  - path: pool/main/s/samba/libsmbclient_4.15.13+dfsg-0ubuntu1.17_amd64.deb
+    sha256: c729d96f8a2ec4130482203afb3c6ba7cbf662cb3b01147091ff947eaa0b4315
+  - path: pool/main/s/samba/libwbclient0_4.15.13+dfsg-0ubuntu1.17_amd64.deb
+    sha256: d3d1919a07f005fd452944c104fa294b605708c573ff93352f9913bfec3a9d9e
+  - path: pool/main/s/samba/samba-libs_4.15.13+dfsg-0ubuntu1.17_amd64.deb
+    sha256: 10a54010cee214c9963b8b3d3ad5729a3999617a44662d8a69556820a8f149d7
+  - path: pool/main/s/sssd/libnss-sss_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 25583d89c3b544c51be3c8be2c4168c5b50321f8c55757423d4e227777f20c22
+  - path: pool/main/s/sssd/libpam-sss_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 1ff9b0386721a1fae6d1c644e5201f230f422f0f686d0f2e67dff9f6a9d06f7d
+  - path: pool/main/s/sssd/libsss-certmap0_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: b2d2eedc2e7392e50d4cd7ea4b0e6335fc8b1abc048166a354c1e7caa2e3017d
+  - path: pool/main/s/sssd/libsss-idmap0_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 0b447a7bcd71223ba89ffdce91bd07f372484f429f9d5bf8ab281c93334205c4
+  - path: pool/main/s/sssd/libsss-nss-idmap0_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: a31c5f10325d53558293b66fa65cc5360b50efd142f5c2acb8f7ecd654e96120
+  - path: pool/main/s/sssd/python3-sss_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: bdf54e4adf1487bad1171a9e517afce0c34c763edac862e168ec4ed3139e7f18
+  - path: pool/main/s/sssd/sssd-ad-common_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 67e7ad4bb5da095986150f534e0631aeb35ce69b39fd0191e110b3aaf9f3a128
+  - path: pool/main/s/sssd/sssd-ad_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 63c0d37456865c58d082a43b367ff9b18e494636a04bb4a75c90b7ad12611ce7
+  - path: pool/main/s/sssd/sssd-common_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 6d90536bac24a455be4dd6a4c0dfad9defc43279e8945903a78be84a1d9b029d
+  - path: pool/main/s/sssd/sssd-krb5-common_2.6.3-1ubuntu3.11_amd64.deb
+    sha256: 09d9ec0bb195fd71282f667e18d6afecf1d2a664bd54c61f053cfc64e6bbbd5b
+  - path: pool/main/t/talloc/libtalloc2_2.3.3-2ubuntu0.1_amd64.deb
+    sha256: 1c45a606c54b1ca9366eb1f366ed94ff4bca4adf533a934c22a52942818664c4
+  - path: pool/main/t/talloc/python3-talloc_2.3.3-2ubuntu0.1_amd64.deb
+    sha256: c8a48b3cf765d8b2d9f358cd1108fd149a566c49eddfb8ef1cc97591faef0085
+  - path: pool/main/t/tdb/libtdb1_1.4.5-2build1_amd64.deb
+    sha256: 7caa07ad7657bebb64fdc40444d19674a6d92e2495588b75a23146874c9c1656
+  - path: pool/main/t/tevent/libtevent0_0.11.0-1build1_amd64.deb
+    sha256: c51731c175105245560e93c518dd57f0354263dbfbc5b7943e2662116d333c79

@@ -361,7 +361,7 @@ func (s *Server) progress(w http.ResponseWriter, r *http.Request, p identity.Per
 	for _, c := range cs {
 		for i, u := range c.Units {
 			xp, ok := passes[c.Slug][u.Key]
-			if u.Kind != catalog.KindRange || !ok {
+			if u.Kind != catalog.KindRange || u.MoveOn == catalog.MoveOnNotApplicable || !ok {
 				continue
 			}
 			earned := 0

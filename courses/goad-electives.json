@@ -1,0 +1,456 @@
+{
+  "instructions": "Submit one cumulative text portfolio in Learn’s Campaign assessment. Use each case section title as a heading and preserve earlier entries when you update it. Include the case deliverables below each heading, with matrices and timelines represented as labeled text rows. Cite exhibit IDs and supplied times. Use only supplied fictional evidence and simulated decisions. Propose verification from the case and label predictions, observed results and unresolved gaps. Keep credentials, other secrets, connection details and raw logs out of your submission.\n\nEach written case contributes 10 points to the Campaign. For each case, divide the awarded points by its listed maximum and multiply by 10. The nine native Course quizzes together contribute 10 points. Guildhall uses the best graded attempt from each quiz. Each quiz must reach its native pass threshold of 4 out of 5 for instructor sign-off. Knowledge checks, flashcards and Sheets are practice.\n\nPass the Campaign with at least 75 points and all sign-offs. Complete each quiz in its Course player. Instructors mark the text and release feedback in Teach. Submitting an update clears draft marks. Grade release locks your portfolio, even if the result is pending. To resubmit, ask your instructor to return the grade to draft and check that the Campaign is open. Opens and Closes set the submission window. Due is a reminder.",
+  "passMark": 75,
+  "sections": [
+    {
+      "title": "MINILAB · Kiosk decision record",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "minilab-policy",
+          "title": "Effective policy",
+          "guide": "Submit a 120–180 word decision record with at least four exhibit IDs and two transfer sentences. Score each row from 0 to 4. Award 4 for complete evidence, 2 for the stated core finding with a material omission and 0 for absent or contradicted evidence. Use 1 and 3 between those anchors.\n\nConnect the rule, current scope and observed result to the initial mismatch and V4 resolution. Award 2 for a supported mismatch with source, scope or time omitted.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "minilab-identity",
+          "title": "User identity and device trust",
+          "guide": "Classify K6 and V2, distinguish path from trust at 06:20 and interpret the recorded machine rejection. Award 2 for correctly classifying some observations while leaving one relationship unresolved.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "minilab-verification",
+          "title": "Verification of recovery",
+          "guide": "Use the returning-user control, V4–V6, the current service marker and the expected denial. Specify observable results. Award 2 for a positive test and another relevant result with a control or restriction missing.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "minilab-disposition",
+          "title": "Disposition and authority",
+          "guide": "Give separate dispositions at 06:20, 06:36 and 06:52, a justified fallback, owners, an escalation threshold and shift-lead release authority. Award 2 for a sound operational outcome with a time, owner or release condition missing. Revise any proposed reopening with an unverified gate.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "minilab-transfer",
+          "title": "Transfer to a second kiosk",
+          "guide": "Map the preserved relationship in M3 and the changed relationship in N3. Explain the resulting technical handoff for each. Award 2 for identifying the changed evidence with its effect on the decision still unclear.",
+          "max": 4,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "SCCM · Update-wave evidence memo",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "sccm-decision",
+          "title": "Decision and operational effect",
+          "guide": "Submit a 250–400 word CHG-42 memo at the 17 July 03:30 UTC cutoff and a short evidence table with one row per pilot desk. Award 20 for complete evidence, 15 for a sound result missing one detail, 10 for partial support with a material gap, 5 for a relevant observation without a supported conclusion and 0 if absent.\n\nGive a bounded D-42 disposition at the cutoff, cite the independent gates that drive it and explain the consequence for relief coverage.",
+          "max": 20,
+          "source": "manual"
+        },
+        {
+          "key": "sccm-target",
+          "title": "Delegation and target",
+          "guide": "Identify the authorized operator, update group, security scope and collection. Cite a usable current export and explain both exclusions from the evaluated target.",
+          "max": 20,
+          "source": "manual"
+        },
+        {
+          "key": "sccm-schedule",
+          "title": "Scheduling",
+          "guide": "Calculate the effective combined window and latest planned start, compare them with the dispatch handback and propose a schedule correction with a way to verify it.",
+          "max": 20,
+          "source": "manual"
+        },
+        {
+          "key": "sccm-pilot",
+          "title": "Pilot evidence",
+          "guide": "Correlate both named pilot desks across enforcement, restart, fresh client state, site receipt and dispatch test. Identify the outstanding records and qualify any explanation the evidence leaves open.",
+          "max": 20,
+          "source": "manual"
+        },
+        {
+          "key": "sccm-recovery",
+          "title": "Stop and recovery",
+          "guide": "Name an owner, explicit hold trigger, service contingency and the evidence required before re-review.",
+          "max": 20,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "NHA · Cross-forest release memo",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "nha-authority",
+          "title": "Authority across forests",
+          "guide": "Submit a 250–350 word memo, an assurance matrix of up to ten rows and the paired comparison or both solo predictions. Award one point for each of the five demonstrated elements in each row. Credit equivalent traceable evidence.\n\nIdentify the home assignment owner, resource policy owner and portal enforcement owner. Distinguish human from workload identities and identify the duty manager’s release authority.",
+          "max": 5,
+          "source": "manual"
+        },
+        {
+          "key": "nha-correlation",
+          "title": "Evidence at each service",
+          "guide": "Trace the E6 portal result, the board database identity and reference, the publisher database identity and reference, the two file gates and replay write as one element, and the status of independent readback.",
+          "max": 5,
+          "source": "manual"
+        },
+        {
+          "key": "nha-least-privilege",
+          "title": "Least privilege",
+          "guide": "Identify the effective identity, object and action of the scoped file change as three elements. Cite one scoped service refusal and justify a rollback trigger that preserves the approval record.",
+          "max": 5,
+          "source": "manual"
+        },
+        {
+          "key": "nha-transfer",
+          "title": "Transfer and release",
+          "guide": "Map T1 roles, identify the exact T2 grant change and separate the predicted write from observed evidence. Give the E6 disposition and cutoff fallback, and name the reviewer evidence needed for re-evaluation.",
+          "max": 5,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "DRACARYS · Engineering shift handoffs",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "dracarys-timeline",
+          "title": "Timeline and attribution",
+          "guide": "Submit two 60–90 word handoffs at 06:28 and 06:32 and a technical note of up to 250 words. Score each row from 0 to 4: 4 complete, 3 one supporting detail missing, 2 partly defensible with a material omission, 1 relevant with weak support, 0 absent or contradicted.\n\nOrder at least four entries by event time, keep supplied receipt times, support the shared-run relationship and qualify the attribution from the ticket to the specific run.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "dracarys-coverage",
+          "title": "Observation coverage",
+          "guide": "Name the action, object, observation path and affected interval. Explain the limit of the central search at 06:28 and the narrower claim supported after the local export.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "dracarys-initial",
+          "title": "Initial triage",
+          "guide": "Using the A exhibits, give a job-scoped crew instruction at 06:28, identify release authority and the continuity route, and name one decision-changing request with owner and deadline.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "dracarys-updated",
+          "title": "Updated triage and verification",
+          "guide": "Explain how the 06:32 packet changes the working explanation, keep the inspection decision with its authority and specify normal display, exception handling and evidence delivery criteria tied to the crew handoff.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "dracarys-transfer",
+          "title": "Transfer of authority",
+          "guide": "Cite T and N when comparing the authoritative record with the copy. Explain how the changed relationship affects the crew decision.",
+          "max": 4,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "TEMPLATE · Lab design decision memo",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "template-boundary",
+          "title": "Source and boundary",
+          "guide": "Submit a 250–400 word booking memo. Score each row from 0 to 4. Award 4 for complete evidence, 2 for the stated partial anchor, 3 for substantially correct work missing one element, 1 for one correct element and 0 for absent or contradicted evidence.\n\nDistinguish reference topology from case findings and cite current R2/R3 evidence for both boundary decisions. Award 2 for the right decision with scope or provenance missing. Revise any claim that an unverified boundary is safe.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "template-fixtures",
+          "title": "Fixture comparison",
+          "guide": "Name an exact receipt, compare an invariant under the same inputs and justify how to treat the difference. Award 2 for identifying a difference with the comparison or disposition missing.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "template-reversal",
+          "title": "Change and reversal",
+          "guide": "Give the target outcome, trigger, owner, verified reversal and evidence needed to resume. Award 2 for a reasonable candidate with an incomplete recovery or retest plan.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "template-fairness",
+          "title": "Test fairness",
+          "guide": "Specify a required allow, a required deny, treatment of missing observations and a basis for accepting equivalent implementations. Award 2 for one sound control with an incomplete acceptance rule.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "template-transfer",
+          "title": "Transfer to another booking",
+          "guide": "Map L1 to the original case, explain L2’s role change and bound what Jo’s observation establishes. Award 2 for finding a changed outcome with the relationship or evidence explanation incomplete.",
+          "max": 4,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "GOAD protocols · Service protection release brief",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "protocols-scope",
+          "title": "Decisions and scope",
+          "guide": "Submit the one-page release brief, the G1–G5 gate worksheet and your T1/T2 comparison. Award partial credit for a sound direction with the deciding record, reason or scope incomplete.\n\nState bounded dispatch and network decisions and justify the disposition of badge, freight and certificate workflows. Include approved continuity arrangements.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "protocols-controls",
+          "title": "Evidence and control reasoning",
+          "guide": "Award one point per G1–G5 gate for identifying the controlling relationship, citing an effective setting or gap and specifying an expected permitted result and appropriate refusal.",
+          "max": 5,
+          "source": "manual"
+        },
+        {
+          "key": "protocols-ownership",
+          "title": "Ownership and uncertainty",
+          "guide": "Name owners and verifiable next evidence, address root-domain exposure independently and limit the A11/B7 claim to the interval and records available.",
+          "max": 3,
+          "source": "manual"
+        },
+        {
+          "key": "protocols-transfer",
+          "title": "Transfer of service protection",
+          "guide": "Identify the T1 relationship and the changed T2 dependency. Justify the resulting decision with current evidence at the applicable endpoint.",
+          "max": 3,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "GOAD certificate services · Relief badge decision memo",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "pki-decision",
+          "title": "Clearance and continuity",
+          "guide": "Submit 350–550 words using the 14:38 cutoff, plus a four-row acceptance table. Score each row from 0 to 4: 4 complete and traceable, 3 with one element under-specified, 2 with only one part supported, 1 for a relevant issue alone, 0 absent or contradicted.\n\nGive a justified and bounded hold or clearance and the continuity arrangement. Name the authorized decision owner and reassessment time.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "pki-evidence",
+          "title": "Evidence and uncertainty",
+          "guide": "Cite three findings using the correct identity and cutoff. Name a specific follow-up for an unresolved claim.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "pki-controls",
+          "title": "Control ownership",
+          "guide": "Justify controls for issuer or template policy, credential governance and application authority. Tie each control to its owner.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "pki-validation",
+          "title": "Independent acceptance evidence",
+          "guide": "Pair valid and invalid outcomes for issuance, binding and resource authorization. Include scoped audit coverage or prior-certificate status evidence in the fourth row.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "pki-transfer",
+          "title": "Transfer of application authority",
+          "guide": "Use J and K to explain how the changed group permission affects the release decision. Name a trigger for reconsidering it.",
+          "max": 4,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "GOAD delegated authority · Decision memo",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "authority-boundary",
+          "title": "Approved work and boundary",
+          "guide": "Submit a one-page decision memo and both partner-case analyses. Include two sentences on the changed relationship. Score each row from 0 to 4: 4 complete and correct, 3 one substantive omission, 2 sound central idea with incomplete support, 1 relevant but unreliable, 0 absent.\n\nName the approved work, effective identity, target and owner for each control.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "authority-evidence",
+          "title": "Evidence selection",
+          "guide": "Cite two original exhibits and two candidate receipts spanning at least two owners. Explain the coverage of each.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "authority-validation",
+          "title": "Validation of proposed controls",
+          "guide": "Specify an authorized outcome and a refusal at the expected boundary for each proposed control. For a historical claim, explain what evidence could establish it.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "authority-decision",
+          "title": "Uncertainty and decision",
+          "guide": "Distinguish evidence gaps from contradictions. Name an authorized decision owner and deadline for the hold or conditional release.",
+          "max": 4,
+          "source": "manual"
+        },
+        {
+          "key": "authority-transfer",
+          "title": "Transfer of delegated authority",
+          "guide": "Map a preserved relationship and identify the changed default relationship in the transfer case. Explain its effect on the verdict.",
+          "max": 4,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "GOAD endpoints · Dispatch duty brief",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "endpoint-priority",
+          "title": "Decisions and priority",
+          "guide": "Submit the one-page duty brief using the morning packet and second handover. Score each dimension from 0 to 3: 3 meets the description, 2 one material omission, 1 a relevant fragment, 0 no support.\n\nGive separate scoped dispatch, partner report and maintenance decisions with continuity arrangements. Justify two ordered actions by consequence and evidence.",
+          "max": 3,
+          "source": "manual"
+        },
+        {
+          "key": "endpoint-evidence",
+          "title": "Evidence and uncertainty",
+          "guide": "Use at least four exhibit IDs spanning endpoint, trust and maintenance. Distinguish desired and effective state and identify a material unknown with its owner.",
+          "max": 3,
+          "source": "manual"
+        },
+        {
+          "key": "endpoint-validation",
+          "title": "Validation and maintenance",
+          "guide": "For each priority, name an owner, continuity and denial receipts, and a stop criterion. Tie both update rows to the affected role and specific evidence needed for closure. Include applicability evidence and post-change verification.",
+          "max": 3,
+          "source": "manual"
+        },
+        {
+          "key": "endpoint-transfer",
+          "title": "Transfer of endpoint and trust gates",
+          "guide": "Explain the preserved relationship and the changed relationship in the two transfer cases. Give the gate-specific evidence consequence for each.",
+          "max": 3,
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "Native Course quizzes",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "quiz-minilab",
+          "title": "MINILAB · Decide on five new records",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-minilab",
+          "unit": "closing-quiz"
+        },
+        {
+          "key": "quiz-sccm",
+          "title": "SCCM · Decide on a fresh request",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-sccm",
+          "unit": "final"
+        },
+        {
+          "key": "quiz-nha",
+          "title": "NHA · Judge the evidence",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-nha",
+          "unit": "final-quiz"
+        },
+        {
+          "key": "quiz-dracarys",
+          "title": "DRACARYS · Assess a new engineering handoff",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-dracarys",
+          "unit": "quiz"
+        },
+        {
+          "key": "quiz-template",
+          "title": "TEMPLATE · Review a new booking",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-template",
+          "unit": "final-review"
+        },
+        {
+          "key": "quiz-protocols",
+          "title": "GOAD protocols · Verify the release decision",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-protocols",
+          "unit": "release-quiz"
+        },
+        {
+          "key": "quiz-pki",
+          "title": "GOAD certificate services · Decide what can be cleared",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-pki",
+          "unit": "final"
+        },
+        {
+          "key": "quiz-authority",
+          "title": "GOAD delegated authority · Review unfamiliar approvals",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-authority",
+          "unit": "quiz"
+        },
+        {
+          "key": "quiz-endpoint",
+          "title": "GOAD endpoints · Review a new duty packet",
+          "guide": "Complete the cumulative quiz in this Course. The best graded attempt contributes up to 5 quiz points. Four correct answers earn the native quiz pass.",
+          "max": 5,
+          "source": "quiz",
+          "course": "quay-endpoint",
+          "unit": "quiz"
+        }
+      ]
+    }
+  ],
+  "gates": [
+    "All nine native Course quizzes have a best graded score of at least 4 out of 5.",
+    "The portfolio uses the supplied fictional exhibits and simulated work. Proposed actions stay within case authority. The entries contain no credentials, secrets, connection details or raw logs.",
+    "Release decisions preserve designated authority and continuity, and claims stay within the evidence. Keep holds in place for unmet release gates and name the evidence and owner needed for reconsideration."
+  ]
+}

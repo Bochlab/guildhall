@@ -1,0 +1,134 @@
+title: MINILAB · Verify the kiosk workstation
+tags: [active-directory, "path:2/6:System administration with GOAD"]
+description: Confirm the identity and domain relationship of one Windows workstation, then match its startup reference to the local System log.
+style: course
+objectives:
+  - Confirm the assigned workstation's hostname and joined domain from local Windows data.
+  - Test the workstation's current domain secure channel without repairing it.
+  - Record a redacted startup reference and match it to the original System event.
+units:
+  - kind: page
+    key: choose-evidence
+    title: Choose a source for each claim
+    page: guide.md
+    move_on: Completed
+  - kind: knowledge_check
+    key: match-evidence
+    title: Decide what the evidence supports
+    questions:
+      - key: membership
+        prompt: Local system information reports the expected name and says the workstation is joined to the expected domain. The secure-channel test returns False. What can you confirm?
+        choices:
+          - key: healthy
+            text: The domain relationship is currently working.
+            feedback: The local configuration shows membership. A successful channel test is needed to confirm the current relationship.
+          - key: joined
+            text: The device is configured as a domain member.
+            feedback: Yes. The local join is observable and the failed channel test leaves current trust unconfirmed.
+          - key: cause
+            text: The domain controller is definitely unavailable.
+            feedback: The channel test gives an outcome. That alone cannot tell you whether connectivity or another condition caused the failure.
+        answer: joined
+      - key: locator
+        prompt: Two local System records from Kernel-General have Event ID 12 on different days. What identifies the specific one referenced in the CSV?
+        choices:
+          - key: type
+            text: The Event ID and provider alone.
+            feedback: Both records share the same type and provider. Match the individual record number and compare its UTC timestamp.
+          - key: copied
+            text: The time when the CSV was saved.
+            feedback: That time describes the CSV. Use the time recorded by Windows on the selected event.
+          - key: source
+            text: The event's source, record number and UTC time.
+            feedback: Yes. The computer and channel give the record number its context. Compare the provider, Event ID and UTC time with that record.
+        answer: source
+  - kind: range
+    key: verify-kiosk
+    title: Record the kiosk baseline
+    require_domain: "{{ range_id }}-WS01"
+    blueprint: minilab
+    instructions: practical.md
+    minutes: 20
+    summary: Collect a local device identity and startup reference from the assigned Workstation.
+    pass_mark: 1
+    debrief: |
+      ## What each source established
+
+      `Win32_ComputerSystem` supplied the device name, domain and join status. The join fields describe Windows configuration. The separate secure-channel test used the workstation's computer relationship with the domain and confirmed that it worked at the time of the test. A failed or unavailable test leaves that relationship unconfirmed. Share the observed outcome and time with endpoint support.
+
+      ## Why the startup reference matched
+
+      Event ID 12 from `Microsoft-Windows-Kernel-General` describes an operating-system startup. The record number locates one entry in the Workstation's System log. The emitting computer label, provider, Event ID and UTC event creation time corroborate the reference. Event creation time comes from the event metadata. The event message can report a separate boot timestamp. A startup record alone leaves the reason for the startup unknown.
+
+      The CSV stores selected fields so someone with authorized access to this Workstation can find the event again. The original remains in the System log. If another startup becomes the latest, capture its reference again. If a source record is unavailable, report that gap to endpoint support and preserve any reference you already have.
+
+      ## Try the match again
+
+      In Event Viewer on the Workstation, open **Windows Logs → System** and filter for Event ID 12. Open the Kernel-General event and switch **Details → XML View**. Locate `EventRecordID`, `Computer` and `TimeCreated`. Compare them to your CSV. Event Viewer may display local time in General, so use the UTC value in XML to compare the same instant.
+    checks:
+      - key: joined-workstation
+        kind: state
+        description: The CSV agrees with the assigned workstation's identity, domain join and current secure channel.
+        required: true
+        points: 40
+        vm: "{{ range_id }}-WS01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\KioskReview.csv'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1) { exit 1 }
+
+          $computer = Get-CimInstance -ClassName Win32_ComputerSystem
+          if ($computer.Name -ne 'ws' -or $computer.Domain -ne 'mini.lab' -or
+              $computer.PartOfDomain -ne $true) { exit 1 }
+
+          $row = $rows[0]
+          if ($row.Computer -ne $computer.Name -or $row.Domain -ne $computer.Domain -or
+              $row.PartOfDomain -ne [string]$computer.PartOfDomain) { exit 1 }
+
+          $channel = Test-ComputerSecureChannel
+          if ($channel -ne $true -or $row.SecureChannel -ne [string]$channel) { exit 1 }
+          exit 0
+        hints:
+          - Check that the Workstation label and the Windows hostname refer to the device in the request.
+          - Read the CSV with Import-Csv and compare its join fields with the local computer information. Check the channel separately.
+          - Run the first PowerShell block in an elevated window on WS01. If the channel is unavailable, try again once the Range is ready.
+      - key: startup-reference
+        kind: state
+        description: The completed CSV matches the latest Kernel-General startup record in the workstation's System log.
+        required: true
+        points: 60
+        vm: "{{ range_id }}-WS01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\KioskReview.csv'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $env:COMPUTERNAME -ne 'ws') { exit 1 }
+
+          $row = $rows[0]
+          $eventFields = @('EventComputer', 'LogName', 'ProviderName', 'EventId', 'RecordId', 'EventUtc')
+          foreach ($field in $eventFields) {
+              if ([string]::IsNullOrWhiteSpace($row.$field)) { exit 1 }
+          }
+          if ($row.PSObject.Properties.Name.Count -ne 10) { exit 1 }
+
+          $startup = Get-WinEvent -LogName 'System' -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=12]]" -MaxEvents 1
+          if ($null -eq $startup -or $null -eq $startup.TimeCreated) { exit 1 }
+
+          if ($row.EventComputer -ne $startup.MachineName -or $row.LogName -ne $startup.LogName -or
+              $row.ProviderName -ne $startup.ProviderName -or $row.EventId -ne [string]$startup.Id -or
+              $row.RecordId -ne [string]$startup.RecordId -or
+              $row.EventUtc -cne $startup.TimeCreated.ToUniversalTime().ToString('o')) { exit 1 }
+          exit 0
+        hints:
+          - Open the Workstation's System log and distinguish the event type from the record number of one entry.
+          - Use the latest Kernel-General Event ID 12. Copy the computer label from that event and compare its timestamp in UTC.
+          - Run the second PowerShell block to update the same CSV. If a later startup appeared, run that block again before you Submit.
+  - kind: page
+    key: kiosk-sheet
+    title: Keep the kiosk verification Sheet
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable

@@ -10,7 +10,7 @@ import { keep, kept } from "@/lib/kept"
 import { outlineUnits, plural, unitHref } from "@/lib/course"
 import { ReadingText } from "@/shared/Activity"
 import { NetworkMap } from "@/shared/NetworkMap"
-import { Units } from "@/shared/ToUnit"
+import { readingLinks, Units } from "@/shared/ToUnit"
 import { Checks, nextStep, type OpenCourse, type useLearnCourse } from "@/shared/RangeUnit"
 import { Countdown, useRankOf } from "@/shared/RangeState"
 import type { State } from "./Console"
@@ -30,7 +30,7 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
   const rankOf = useRankOf()
   const u = lesson?.u, c = lesson?.course.data
   // Opened from another LMS, nothing leads into the Course around the unit.
-  const units = c && { apart: true, here: u!.key!, units: outlineUnits(c.units).map((x) => ({ key: x.key ?? "", title: x.title, to: launched || x.blocked ? undefined : unitHref(c, x, false, c.id) })) }
+  const units = c && { apart: true, pages: readingLinks(c, !!launched), here: u!.key!, units: outlineUnits(c.units).map((x) => ({ key: x.key ?? "", title: x.title, to: launched || x.blocked ? undefined : unitHref(c, x, false, c.id) })) }
   // Each tab opens where it was left, as a task and its hint are read side by side.
   const box = useRef<HTMLDivElement>(null), left = useRef<Partial<Record<Tab, number>>>({})
   useLayoutEffect(() => { box.current!.scrollTop = left.current[at] ?? 0 }, [at])

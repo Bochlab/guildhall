@@ -110,6 +110,56 @@ export function soonestFirst(groups: MyAssignment[][], today: string) {
   return [...groups].sort((x, y) => at(x).localeCompare(at(y)))
 }
 
+export function assignmentFinished(a: MyAssignment) {
+  return a.status === "passed" || !!a.receipt || ["review", "passed", "failed"].includes(a.examState ?? "")
+}
+
+const DATE_KINDS = { opens: "opensOn", due: "dueOn", closes: "closesOn" } as const
+type DateKind = keyof typeof DATE_KINDS
+export type AssignmentDate = { day: string; assignment: MyAssignment; kinds: DateKind[] }
+
+/** The actual calendar, including dates that no longer affect launch or the assignment's current badge. */
+export function assignmentDates(groups: MyAssignment[][]): AssignmentDate[] {
+  return groups.flatMap(([assignment, ...otherGrants]) => {
+    const dates = new Map<string, AssignmentDate>()
+    for (const kind of Object.keys(DATE_KINDS) as DateKind[]) {
+      for (const grant of [assignment, ...otherGrants]) {
+        const day = grant[DATE_KINDS[kind]]
+        if (!day) continue
+        const event = dates.get(day)
+        if (!event) dates.set(day, { day, assignment, kinds: [kind] })
+        else if (!event.kinds.includes(kind)) event.kinds.push(kind)
+      }
+    }
+    return [...dates.values()]
+  }).sort((a, b) => a.day.localeCompare(b.day))
+}
+
+export function calendarAgenda(dates: AssignmentDate[], today: string, month: string, selected?: string) {
+  if (selected) return dates.filter((event) => event.day === selected)
+  if (month !== today.slice(0, 7)) return dates.filter((event) => event.day.startsWith(month))
+  return dates.filter((event) => event.day >= today && !assignmentFinished(event.assignment))
+}
+
+/** These are calendar dates supplied by Guildhall. UTC arithmetic keeps them fixed across browser zones and DST. */
+export function shiftMonth(month: string, offset: number) {
+  const first = new Date(`${month}-01T00:00:00Z`)
+  first.setUTCMonth(first.getUTCMonth() + offset)
+  return first.toISOString().slice(0, 7)
+}
+
+export function monthDays(month: string) {
+  const first = new Date(`${month}-01T00:00:00Z`)
+  const leading = (first.getUTCDay() + 6) % 7
+  const last = new Date(first)
+  last.setUTCMonth(last.getUTCMonth() + 1, 0)
+  const size = last.getUTCDate()
+  return Array.from({ length: Math.ceil((leading + size) / 7) * 7 }, (_, i) => {
+    const day = i - leading + 1
+    return day <= 0 || day > size ? null : `${month}-${String(day).padStart(2, "0")}`
+  })
+}
+
 /** Where staff read one person's evidence in a Course, or who takes it, with no person. */
 export const evidenceOf = (slug: string, person?: number, version?: number) =>
   `/teach/courses/${encodeURIComponent(slug)}/people${person ? `/${person}` : ""}${version ? `?v=${version}` : ""}`

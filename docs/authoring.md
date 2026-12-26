@@ -16,6 +16,31 @@ Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to 
 
 They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
 
+## Check the learner view
+
+Open a Course project in **Forge → Projects → Learner view**. The card reflects the saved revision. The status above it tells you who can find the live release. Save edits before checking them.
+
+- **Open Course preview** shows the description, objectives, outline and Range requirements.
+- **Try Course** plays a temporary Preview. It records no learner progress. Range results are simulated. Use **Test runs** to check a real Range.
+
+For an imported publisher ZIP, review its package outline in the Library. Publisher activities run only after publication.
+
+## Offer one Course or a Campaign
+
+For self-paced study, publish a Course and give learners access. They can finish it in Learn without a Class or a schedule. The Course sets its own completion requirements. In an ordinary Course, choose **Optional practice** under a Range Unit’s **Course completion** setting in Forge, or set `move_on: NotApplicable` in YAML. Learners can launch it from the **Range** button in their first lesson. The Unit still needs Checks and gives feedback and a Debrief. It carries no Course credit, XP or Campaign portfolio marks. Range Units default to `Passed`, which is required in Exams and CTFs. Try the [GOAD foundations project](../courses/README.md#pick-one-course) without a live Range.
+
+If a Course offers several labs, name each Range Unit after its environment and task. Learners choose one under **Range**. After launch, the button shows progress while they read. Select it again to connect or choose **Open Range Unit** to submit work.
+
+Set `tags: [active-directory]` in `course.yml` to show **Active Directory** on the Course card in Learn. Recognized tags use the same categories as Range designs and work for reading and quiz Courses too. When no Course tag matches a category, the card uses the category of its first Range design, if it has one. Tag changes take effect for learners on the release that includes them.
+
+To offer a self-paced path, include an ordered tag in each Course. For example, use `tags: [active-directory, "path:1/2:Directory basics"]` in the first Course and `tags: [active-directory, "path:2/2:Directory basics"]` in the second. Keep the title and total identical. **Learn → Paths** shows the path when each position has one distinct, open Public Course. A Course can belong to several paths. For a Class with ordered unlocks, dates or assessment, assign a Campaign in Teach. Keep private material private.
+
+Open a Class with learners in **Teach > Classes** and choose **Assign > Campaign**. The form keeps that Class selected. Choose the Courses or **Load a Campaign plan**. Check the order and Class, then choose **Assign Campaign**. You can also start from **Assignments > New Campaign** and pick a Class there.
+
+Learners can follow the timeline or select **Path** for a map. Home shows their next Unit and assignment dates. In **Teach > Classes**, choose **Progress** to see one Course or Campaign, **Compare all** for the full grid, or **People** to manage membership. For a Course, **Missed items** shows what to revisit for the selected Class and version.
+
+For written work, attach a rubric in **Campaign assessment**. Everyone in the Class can read it, and it cannot be replaced. Learners submit in Learn. In **Class > Progress**, select the Campaign and choose **Review portfolio** on the learner’s row. Use **Share feedback** for a correction and **Release grade** for a decision. Release locks editing even if a score is pending. A Campaign receipt records Course completion separately.
+
 ## Use the same content on several installations
 
 Keep your team's content in a Git repository with the folders above at its root. In **Forge > Projects**, link it with a read-only credential if needed. Use a branch to follow ongoing work with **Pull**. For a fixed revision, enter the full 40-character commit ID on each installation. Some Git servers only allow branches and tags. In that case, compare the fetched commit with the one you reviewed. For disconnected installations, upload the same verified archive to each.
@@ -146,7 +171,7 @@ The first line says what the diagram shows. `->` draws an arrow and `--` a plain
 
 A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.
 
-A Range Unit takes a `debrief` in Markdown, without images. A learner reads it once they passed, while their Range is still there: say why it worked, what a defender would have seen and what to try next. An Exam shows neither.
+A Range Unit takes a `debrief` in Markdown, without images. A passing Attempt unlocks it, including on optional practice. Learners can return to it after destroying the Range. Explain why the change worked, what a defender would have seen and what to try next. Exams show neither Hints nor Debriefs.
 
 ```yaml
     debrief: |

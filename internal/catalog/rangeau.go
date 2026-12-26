@@ -15,14 +15,15 @@ import (
 // Course version and slug, the unit's key, the sitting (an Exam's Assignment, 0 for ordinary learning), the Submits
 // the unit allows in an Exam, and the browser's ID of the action.
 type RangeSubmit struct {
-	Launch  int64
-	Person  int64
-	Version int64
-	Slug    string
-	Unit    string
-	Sitting int64
-	Submits int
-	Action  string // a UUID
+	Launch        int64
+	Person        int64
+	Version       int64
+	Slug          string
+	Unit          string
+	Sitting       int64
+	Submits       int
+	Action        string // a UUID
+	RequireDomain string // member VM, from this release only
 }
 
 // errSubmitElsewhere is a Submit whose page shows another unit or version than its launch's.
@@ -66,7 +67,7 @@ func (c *Catalog) SubmitAU(ctx context.Context, who func(context.Context) (Viewe
 			return err
 		}
 		rs = RangeSubmit{Launch: id, Person: r.viewer.ID, Version: r.row.CourseID, Slug: r.row.Slug, Unit: u.Key, Sitting: r.row.Sitting,
-			Submits: u.Submits, Action: act}
+			Submits: u.Submits, Action: act, RequireDomain: u.RequireDomain}
 		return nil
 	})
 	if err != nil {

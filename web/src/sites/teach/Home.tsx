@@ -19,7 +19,7 @@ export function Home() {
       </PageHeader>
       {home.isError && <ReadError what="What waits for you" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!h} className="mb-4" />}
       {home.isPending && <Loading what="what waits for you" />}
-      {nothing && <EmptyState art="/art/empty-deps.png" title="Nothing waits for you">Exams to sign off, Assignments with opening or closing dates, and people past due show here.</EmptyState>}
+      {nothing && <EmptyState art="/art/empty-deps.png" title="No Exams to sign off or deadlines to track">For Campaign portfolios, open <Link className="text-accent underline" to="/teach/classes">Classes</Link> and select a Campaign under Progress.</EmptyState>}
       {h && !nothing && (
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4.5">

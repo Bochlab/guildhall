@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.webp" alt="Guildhall. Pixel art of a guild hall at night: people walk up to its open door, and four flags hang between the lit windows." width="100%">
+  <img src="docs/assets/banner.webp" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags." width="100%">
 </p>
 
 <h1 align="center">A cyber university in a box</h1>
@@ -32,7 +32,7 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 
 ![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of four people](docs/assets/scoreboard.webp)
 
-**Teach.** Put people into Classes, assign Courses and Campaigns with dates, and see where everyone stands. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
+**Teach.** Offer one Course on its own or assign a sequence to a Class. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
 ![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
 

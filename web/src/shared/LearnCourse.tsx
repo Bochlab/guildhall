@@ -9,20 +9,23 @@ import { cookiesApart } from "@/lib/cookies"
 import { auRow, duration, examState, KIND_WORD, outlineUnits, plural, rangeUnits, segments, styleBadge, submitsLeft, summaryOf, topRank, unitHref } from "@/lib/course"
 import { day, days, minute, until } from "@/lib/format"
 import { CourseMarkdown } from "@/shared/CourseMarkdown"
+import { SaveCourse, useSaved } from "@/shared/SavedCourses"
+import { CourseRanges } from "@/shared/CourseRanges"
 import { CourseArt } from "@/shared/Art"
 import { Cell } from "@/shared/Listing"
 import { OutlineRow, Passed, uncounted, UnitState } from "@/shared/Outline"
 import type { Stop } from "@/shared/PathMap"
 import { StateBadge } from "@/shared/RangeState"
 import { NoCourse, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
-import { Units } from "@/shared/ToUnit"
+import { readingId, readingLinks, Units } from "@/shared/ToUnit"
 import { useTrail } from "@/shared/trail"
 import { useWay, Way } from "@/shared/WayView"
 
-/** One Course as a full preview: what it teaches, every unit with its Checks and cost, and where to start. Nothing here deploys. */
+/** One Course as a full preview: what it teaches, every unit with its Checks and cost, and where to start. */
 export function LearnCoursePage() {
   const slug = useParams().slug ?? ""
   const course = useLearnCourse(slug)
+  const bookmarks = useSaved()
   const c = course.data
   const elsewhere = useOwnSite(c)
   const ranked = !!useScoreboards(slug, !!c?.scoreboard).data?.length
@@ -31,6 +34,7 @@ export function LearnCoursePage() {
   if (!c) return <><PageHeader title="Course" /><Loading what="the Course" /></>
   if (elsewhere) return elsewhere
   const units = rangeUnits(c.units)
+  const practice = units.some((u) => u.moveOn === "NotApplicable")
   // One ordered outline: every unit that launches (a Range Unit, an activity the Course player records, a
   // publisher's AU) is a row of it, and a page to read stays where it was written, between them.
   const outline = outlineUnits(c.units)
@@ -56,27 +60,33 @@ export function LearnCoursePage() {
     : undefined
   // A Course read that failed again shows what was last read: nothing launches from it until a read succeeds.
   const stale = course.isError
+  const preview = c.style === "course" && !begun && !review && !exam && !stale && !c.retired && !!next
   const cta = c.retired || stale || (exam && exam.state !== "open") ? null : review ? `Review: ${review.title}` : next ? `${begun ? "Continue" : "Start"}: ${next.title}` : null
   const submits = units.reduce((n, u) => n + (u.submits ?? 0), 0)
   const used = units.reduce((n, u) => n + Math.min(u.submitsUsed ?? 0, u.submits ?? 0), 0)
   const ctaUnit = review ?? next
   return (
     <>
-      <section className="panel mb-5 grid p-0 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-label="About this Course">
+      <section className={`panel mb-5 grid p-0 ${preview ? "md:grid-cols-[minmax(0,1.58fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"}`} aria-label="About this Course">
         <div className="order-2 flex min-w-0 flex-col gap-3 p-5 md:order-1 md:p-6">
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {preview && <span className="slot-label text-accent">Course preview{c.public && !c.campaigns?.length && " · Self-paced"}</span>}
             {c.style !== "course" && <span className="slot-label">{styleBadge(c.style)[0]}</span>}
             {c.passedAt && !exam && <Passed at={c.passedAt} />}
             {exam && <Badge tone={examState(exam.state)[1]}>{examState(exam.state)[0]}</Badge>}
           </div>
           <h1>{c.title}</h1>
           {c.campaigns?.map((x) => <p key={x.id} className="text-small text-muted">Course {x.position} of {x.courses} in the Campaign <Link className="text-accent underline" to={`/campaigns/${x.id}`}>{x.title}</Link></p>)}
-          <p className="text-body text-muted">{c.description || (exam ? `An Exam, open on ${days(exam)}. Its pages and Range Units show only on its days.` : units.length > 0 ? "Read its pages, do its units, and launch a Range for each Range Unit." : activities.length > 0 ? "Read its pages and do its activities. It has no Range to launch." : "Read its pages. It has no Range to launch.")}</p>
+          <p className="text-body text-muted">{c.description || (exam ? `An Exam, open on ${days(exam)}. Its pages and Range Units show only on its days.` : practice ? "Read its pages, complete its required units, and use the Range button for optional practice." : units.length > 0 ? "Read its pages, do its units, and launch a Range for each Range Unit." : activities.length > 0 ? "Read its pages and do its activities. It has no Range to launch." : "Read its pages. It has no Range to launch.")}</p>
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="At a glance">
             {exam && <li className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{days(exam)}</li>}
-            <li className="inline-flex items-center gap-2">{units.length > 0 && <RankGem rank={topRank(units.map((u) => u.blueprint?.rank))} small />}{outline.length > 0 ? plural(outline.length, "unit") : plural(pages.length, "page")}</li>
+            {preview ? <>
+              <li>{plural(total, "required Unit")}</li>
+              {outline.length > total && <li>{outline.length - total} optional</li>}
+              {units.length > 0 && <li>{plural(units.length, units.every((u) => u.moveOn === "NotApplicable") ? "practice lab" : "lab")}</li>}
+            </> : <li className="inline-flex items-center gap-2">{units.length > 0 && <RankGem rank={topRank(units.map((u) => u.blueprint?.rank))} small />}{outline.length > 0 ? plural(outline.length, "unit") : plural(pages.length, "page")}</li>}
             {c.minutes > 0 && <li>about {duration(c.minutes)} hands-on</li>}
-            {units.length > 0 && <li className="xpt">{c.xp} XP</li>}
+            {units.some((u) => u.moveOn !== "NotApplicable") && <li className="xpt">{c.xp} XP</li>}
           </ul>
           {exam ? units.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -85,7 +95,7 @@ export function LearnCoursePage() {
               </div>
               <span className="text-small text-muted">{used} of {plural(submits, "Submit")} used{exam.state === "open" && exam.closesAt && ` · closes ${until(exam.closesAt)}`}</span>
             </div>
-          ) : total > 0 && (
+          ) : !preview && total > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <div className="prog min-w-24 flex-1" role="progressbar" aria-label="Units done" aria-valuenow={passed} aria-valuemin={0} aria-valuemax={total}>
                 <i style={{ width: `${(100 * passed) / Math.max(total, 1)}%` }} />
@@ -109,8 +119,14 @@ export function LearnCoursePage() {
           {cta && ctaUnit && (
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <Button asChild className="h-auto py-2.5">
-                <Link to={unitHref(c, ctaUnit, !!review && ctaUnit.kind !== "range", c.id)}>{cta} <ArrowRight aria-hidden /></Link>
+                <Link onClick={() => {
+                  // The instructions for a Range or publisher launch open before any work is recorded.
+                  if (preview && (ctaUnit.kind === "range" || ctaUnit.kind === "publisher") && !bookmarks.saved(c.id)) bookmarks.toggle(c.id)
+                }} aria-label={preview ? `Start Course: ${ctaUnit.title}` : undefined} to={unitHref(c, ctaUnit, !!review && ctaUnit.kind !== "range", c.id)}>
+                  {preview ? "Start Course" : cta} <ArrowRight aria-hidden />
+                </Link>
               </Button>
+              {preview && <SaveCourse id={c.id} bookmarks={bookmarks} />}
             </div>
           )}
         </div>
@@ -118,6 +134,9 @@ export function LearnCoursePage() {
       </section>
 
       <div className="grid min-w-0 gap-5">
+          {preview && <p className={units.length ? "text-muted max-md:pr-32" : "text-muted"}>
+            Start with <b className="text-ink">{next.title}</b>. {units.length > 0 && (units.every((u) => u.moveOn === "NotApplicable") ? "Range optional." : "Range required.")}
+          </p>}
           {c.objectives.length > 0 && (
             <section className="panel" aria-labelledby="learn-title">
               <h2 id="learn-title" className="section-title mb-3">What you'll learn</h2>
@@ -131,6 +150,7 @@ export function LearnCoursePage() {
           )}
           {c.scoreboard && <Scoreboards slug={c.slug} />}
       </div>
+      <CourseRanges key={c.id} course={{ ...course, data: c }} />
     </>
   )
 }
@@ -366,7 +386,16 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
   // Continue and the hero lead to a publisher's AU by its row: bring it into view and focus its Open, or its Review.
   useEffect(() => {
     const id = location.hash.slice(1)
-    if (!id.startsWith("au-") || changed) return
+    if (changed) return
+    if (id.startsWith("reading-")) {
+      const frame = requestAnimationFrame(() => {
+        const page = document.getElementById(id)
+        page?.scrollIntoView({ block: "start" })
+        page?.focus({ preventScroll: true })
+      })
+      return () => cancelAnimationFrame(frame)
+    }
+    if (!id.startsWith("au-")) return
     requestAnimationFrame(() => {
       const row = document.getElementById(id.replace(/-review$/, ""))
       row?.scrollIntoView({ block: "center" })
@@ -382,9 +411,9 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
       {shared && !c.retired && <Note tone="warn" id="outline-blocked">{shared}</Note>}
       {stale && <Note tone="warn" id="outline-stale">This outline is as it was last read. Nothing opens from it until the Course is read again: use Retry above.</Note>}
       {asPath && <Way label="Outline" stops={stops} />}
-      <Units.Provider value={{ here: "", units: stops }}>
+      <Units.Provider value={{ here: "", units: stops, pages: readingLinks(c, stale) }}>
       {segments(c.units).map((g, gi) => "page" in g ? (
-        <section key={`p${gi}`} className="panel min-w-0" aria-label={`Page: ${g.page.title || g.page.page}`}>
+        <section key={`p${gi}`} id={g.page.key ? readingId(g.page.key) : undefined} tabIndex={-1} className="panel min-w-0 scroll-mt-24" aria-label={`Page: ${g.page.title || g.page.page}`}>
           <CourseMarkdown courseId={c.id} path={g.page.page!} text={g.page.text ?? ""} />
         </section>
       ) : !asPath && (
@@ -475,6 +504,7 @@ function OutlineUnit({ c, u, n, of, next, exam, hold }: { c: LearnCourse; u: Lea
   return (
     <OutlineRow n={n} of={of} kind="range" next={next} gem={u.blueprint && <RankGem rank={u.blueprint.rank} />} title={u.title} to={path} what={summaryOf(u)}
       state={<>
+        {u.moveOn === "NotApplicable" && <Badge tone="dim">Optional practice</Badge>}
         {!!u.xp && <span className="xpt">{u.passedAt ? `${u.xp} XP earned` : `+${u.xp} XP`}</span>}
         {u.passedAt ? <Passed at={u.passedAt} /> : u.range ? <StateBadge state={u.range.state} /> : exam === "review" || exam === "passed" || exam === "failed" ? null : exam ? <Badge tone="dim">{plural(submitsLeft(u), "Submit")} left</Badge> : last ? <Badge tone="dim">Last {last.points}/{last.total}</Badge> : null}
       </>}>

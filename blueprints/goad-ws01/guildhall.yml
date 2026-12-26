@@ -1,0 +1,4 @@
+workstation:
+  vm: "{{ range_id }}-WS01"
+  default: win10-22h2-x64-enterprise-template
+  allowed: [win10-22h2-x64-enterprise-template]

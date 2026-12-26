@@ -1,3 +1,4 @@
+import { NetworkRound } from "./NetworkRound"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { Fragment, type ReactNode, startTransition, useContext, useMemo, useRef, useState } from "react"
@@ -391,6 +392,7 @@ export function NetworkView({ x }: { x: Design }) {
         <Undo y={y} list={at} i={rules.length} as="li" />
       </ol>
       {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
+      {!w.linked && <NetworkRound y={y} />}
     </Panel>
   )
 }

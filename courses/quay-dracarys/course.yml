@@ -1,0 +1,306 @@
+title: DRACARYS training
+tags: [active-directory, "path:4/9:GOAD specialist studies"]
+description: Triage a disputed ferry engineering release using evidence from a domain controller, a Windows ledger and a joined Linux packager. Test which records reach the monitoring desk in time to act.
+style: course
+objectives:
+  - Reconstruct a timeline from source and received times and state what each record can establish.
+  - Evaluate detective coverage for a named action, object and interval across source, forwarding and search.
+  - Recommend an immediate safeguard, update the explanation as evidence arrives and specify observable restoration checks.
+  - Apply the triage method to a renamed case and revise the decision when the approval authority moves.
+units:
+  - kind: page
+    key: desk
+    title: Route the ramp call
+    page: desk.md
+  - kind: page
+    key: packet
+    title: Read the first packet
+    page: packet.md
+  - kind: knowledge_check
+    key: source-check
+    title: Choose the supporting record
+    questions:
+      - key: source-time
+        prompt: A member server records a file check at 07:08 and the collector receives it at 07:16. A device status capture was made at 07:12. With matching source clocks, what comes before the status capture?
+        answer: check
+        choices:
+          - key: receive
+            text: The collector receives the share event.
+            feedback: The receipt came at 07:16. Use receipt time for analyst visibility.
+          - key: check
+            text: The server checks the requested share access.
+            feedback: The server recorded the check at 07:08. Preserve the receipt time alongside it when reconstructing analyst visibility.
+          - key: use
+            text: The application reads the data in the file.
+            feedback: The server recorded an access check. Find evidence of the actual file operation before putting it in the timeline.
+      - key: correlate
+        prompt: A receipt and a board capture both name run C-12. A controller’s ticket event occurred in the same minute under the service account. Which direct match can you use?
+        answer: run
+        choices:
+          - key: ticket
+            text: The controller event maps to a specific board output.
+            feedback: Timing and account support an association. The controller event has no packaging run ID in this packet.
+          - key: run
+            text: The receipt maps to the board capture via C-12.
+            feedback: Both sources name the same run. Check the job and revision as well when comparing contents.
+          - key: person
+            text: The packager’s service account maps to the approver.
+            feedback: The account identifies automation. Consult the ledger approval record for the engineer’s decision.
+  - kind: page
+    key: coverage
+    title: Locate missing coverage
+    page: coverage.md
+  - kind: page
+    key: triage
+    title: Make the first call
+    page: triage.md
+  - kind: knowledge_check
+    key: triage-check
+    title: Act with incomplete evidence
+    questions:
+      - key: scope
+        prompt: The central write search is empty at 07:15. The ledger subscription has missed its expected contact for the previous eight minutes. What can you report?
+        answer: visible
+        choices:
+          - key: visible
+            text: As of 07:15, the central search shows no matching write for the interval.
+            feedback: Accurate for that view. Check source coverage and export the local window before drawing a stronger conclusion.
+          - key: local
+            text: The source log contains no ledger write for that interval.
+            feedback: The central search reaches forwarded records. Obtain the local log and confirm the relevant audit scope.
+          - key: gap
+            text: The subscription gap establishes that the ledger was changed.
+            feedback: A delivery gap leaves the underlying activity open. Review the ledger and local records to test the write hypothesis.
+      - key: immediate
+        prompt: The crew slate says a winch is cleared. The duty examiner has a conflicting checkpoint and the crew is due in four minutes. What is the first handoff?
+        answer: judge
+        choices:
+          - key: defer
+            text: Send instructions after the application owner identifies the cause.
+            feedback: The crew needs an instruction before that investigation completes. Use the approved sign-off route now.
+          - key: judge
+            text: Set aside the disputed slate entry and refer clearance to the duty examiner.
+            feedback: The bounded instruction buys time for evidence while preserving the approved way to get a decision.
+          - key: domain
+            text: Stop use of every domain-connected engineering system pending investigation.
+            feedback: The exhibits show a discrepancy for one entry. Start with an action matched to that observed scope.
+  - kind: page
+    key: update
+    title: Revise the assessment
+    page: update.md
+  - kind: page
+    key: verify
+    title: Set restoration checks
+    page: verify.md
+  - kind: knowledge_check
+    key: update-check
+    title: Test the revised claim
+    questions:
+      - key: observed-use
+        prompt: An audited WriteData 4663 on an approved inspection file appears after a forwarding delay. Which claim does it support on its own?
+        answer: used
+        choices:
+          - key: text
+            text: The inspection state changed to approved.
+            feedback: The event records a right used. Compare the saved record and sign-off to establish the business change.
+          - key: used
+            text: The recorded identity used WriteData on the named file.
+            feedback: The event supplies this scope. Use separate evidence of the contents and any human approval.
+          - key: asked
+            text: The process asked the share for a write right.
+            feedback: A share check would address that request. Event 4663 shows use of an audited right on the object.
+      - key: verification
+        prompt: Which evidence tests that a wrong-job input would be detected before a 09:00 crew handoff?
+        answer: observed
+        choices:
+          - key: observed
+            text: A paper replay yields unavailable status and a mismatch receipt visible to the reviewer by 09:00.
+            feedback: This tests the protective display decision and timely delivery to the person expected to act.
+          - key: receipt
+            text: A mismatch receipt is saved locally on the packager and arrives centrally at 09:08.
+            feedback: That establishes generation and later delivery. The reviewer needed the signal before the crew handoff.
+          - key: normal
+            text: A correctly approved job appears on the crew board by 09:00.
+            feedback: This tests the ordinary display path. Vary the input job ID to test the exception and check what the reviewer receives.
+  - kind: page
+    key: transfer
+    title: Compare two terminal packets
+    page: transfer.md
+  - kind: page
+    key: handoff
+    title: Write a shift handoff
+    page: handoff.md
+  - kind: page
+    key: sheet
+    title: Keep a triage worksheet
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: flashcards
+    key: cards
+    title: Recall evidence limits
+    move_on: NotApplicable
+    cards:
+      - key: two-clocks
+        front: Which timestamp puts a logged activity on the incident timeline?
+        back: Use the event time, accounting for source clock uncertainty. Keep the receipt time for when a reviewer had the record.
+      - key: ticket
+        front: What can a successful controller event 4769 establish?
+        back: The controller issued a service ticket for the request. Evidence of the resource-side exchange or operation comes from the resource.
+      - key: share
+        front: Which decision does a successful file-share 5145 represent?
+        back: The requested access passed the share check. Confirm any later access with resource-side evidence.
+      - key: use
+        front: What does a file WriteData 4663 add to an access request?
+        back: It identifies a recorded use of the audited right on the file under the named security identity.
+      - key: gap
+        front: What must you check before giving weight to an empty collector search?
+        back: Check source and audit scope, retention, subscription selection, delivery and the search window.
+      - key: authority
+        front: What relationship do you check before transferring a release decision?
+        back: Check who has sign-off authority and which record holds that person’s approval for the current job and revision.
+      - key: protection
+        front: What can you decide before you establish the cause of a disputed board status?
+        back: A bounded restriction on reliance, the approved continuity route and the evidence request that will guide the next decision.
+  - kind: quiz
+    key: quiz
+    title: Assess a new engineering handoff
+    pass_mark: 0.8
+    questions:
+      - key: timeline
+        kind: ordering
+        prompt: Build an event-time timeline for pump job M-81. Times are UTC and source clocks agree. Arrange these items by when the activity happened.
+        choices:
+          - key: request
+            text: The file server checks the share request at 07:09, received at 07:19.
+          - key: projection
+            text: The display service publishes run P-710 at 07:10, received at 07:12.
+          - key: call
+            text: The deck lead reports the board conflict at 07:14, received at 07:14.
+        feedback: Use 07:09, 07:10 and 07:14 for the actions. Their receipt times explain what the desk learned and when.
+      - key: coverage
+        prompt: A Windows member still sends share records. Its object-write subscription is also reporting contact, but its selection rule excludes the event for the pump ledger. The central search is empty. What evidence best addresses whether the write was recorded?
+        answer: scoped
+        choices:
+          - key: contacts
+            text: Both subscriptions’ latest contact times
+            feedback: Contact can coexist with the selection gap. Check generation and retention at the source.
+          - key: scoped
+            text: An applicable audit-scope record and a retained local export for that file and interval
+            feedback: These address whether the source was configured to record the specific write and whether it can be found there.
+          - key: shares
+            text: The centrally received share access checks for the same interval
+            feedback: A share check covers a different question. Use relevant object-write data at the source.
+      - key: call
+        prompt: A pump board displays CLEARED for M-81. The run receipt identifies an older cleared job as its input. The authorized reviewer’s current register says REVIEW. What handoff is justified?
+        answer: hold
+        choices:
+          - key: clear
+            text: Treat the registered review as stale and use the display result.
+            feedback: The current register is the approved authority and the display used the wrong input.
+          - key: hold
+            text: Set aside M-81’s display result and refer clearance to the authorized reviewer.
+            feedback: The receipt explains the display problem while the current register and authorized reviewer govern clearance.
+          - key: blame
+            text: Treat the incident as a confirmed unauthorized ledger edit.
+            feedback: The receipt supports a wrong-input explanation for the board value. A ledger edit requires separate evidence.
+      - key: proof
+        prompt: A proposed control rejects a pump release when the input revision belongs to an earlier job. Which observation tests the crew outcome and detective coverage together?
+        answer: together
+        choices:
+          - key: source
+            text: The packager identifies the mismatch in a local receipt.
+            feedback: This tests source generation. The board result and timely recipient visibility still need observations.
+          - key: board
+            text: A current approved revision displays CLEARED on the board.
+            feedback: This tests continuity. Use the earlier-job input to test the blocked state and delivery of the warning.
+          - key: together
+            text: The board withholds clearance and the duty reviewer sees the matched warning before handoff.
+            feedback: Both the protective result and the recipient’s evidence are visible for the same run in time to act.
+      - key: changed
+        prompt: The duty reviewer now approves directly in the application on Linux. The Windows ledger is an archive. The current Linux approval and published board agree by job and revision. What decides clearance?
+        answer: current
+        choices:
+          - key: current
+            text: The current approval in the Linux application.
+            feedback: Follow the approved authority for the current job. The matching board can support communication.
+          - key: archive
+            text: The Windows archive because the previous case relied on it.
+            feedback: The authority moved. The archive is evidence of earlier states.
+          - key: logs
+            text: The platform with the more complete forwarded Security events.
+            feedback: Collection quality helps investigation. The approval procedure designates the deciding record.
+  - kind: range
+    key: practice
+    title: Verify a delayed desk receipt
+    move_on: NotApplicable
+    blueprint: quay-mini
+    instructions: practice.md
+    minutes: 20
+    summary: Correlate one test notice with the received copy and evaluate the measured delivery interval.
+    debrief: |
+      The source time says when the test notice was written. The desk time says when its matching copy was written. In this exercise, a search at the three-second deadline could miss a notice whose desk copy arrived later. A second search after arrival can find the same notice without changing its source time.
+
+      The identical bytes and the separate local write times allow you to classify this one transfer. In a real incident, also verify the source's coverage for the action, the collector route, the search scope, clock alignment and any delivery or indexing delay.
+
+      Until the record arrives, report the gap with the search cutoff and the last verified stage. If it arrives late, update the handoff with the measured interval and assign follow-up to the owner of the delayed stage. One late test does not establish why any earlier production record was missing.
+    checks:
+      - key: matching-copy
+        kind: state
+        required: true
+        points: 65
+        vm: '{{ range_id }}-dc01'
+        description: The local source and desk copies agree with the file identity and timestamps in the receipt.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $source = Get-Item -LiteralPath 'C:\QuayNoticeSource.txt'
+          $desk = Get-Item -LiteralPath 'C:\QuayNoticeDesk.txt'
+          if ($source.PSIsContainer -or $desk.PSIsContainer) { exit 1 }
+          if ((Get-Content -LiteralPath $source.FullName -Raw).Trim() -notmatch '^Ramp inspection sample [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { exit 1 }
+          $s = $source.LastWriteTimeUtc
+          $d = $desk.LastWriteTimeUtc
+          $age = [datetime]::UtcNow - $s
+          if ($d -lt $s -or $d -gt [datetime]::UtcNow -or $age.TotalHours -gt 2) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath 'C:\QuayNoticeTiming.csv')
+          if ($rows.Count -ne 1) { exit 1 }
+          $r = $rows[0]
+          $hash = (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
+          if ($r.Computer -ne $env:COMPUTERNAME -or $r.NoticeHash -cne $hash -or
+              (Get-FileHash -LiteralPath $desk.FullName -Algorithm SHA256).Hash -cne $hash -or
+              $r.SourceUtc -cne $s.ToString('o') -or $r.DeskUtc -cne $d.ToString('o')) { exit 1 }
+          exit 0
+        hints:
+          - "Run both writes on the assigned guest. The receipt needs each file\u2019s own UTC write time."
+          - If either file changed or the source is over two hours old, rerun the entire exercise and capture a new receipt.
+      - key: timing-result
+        kind: state
+        required: true
+        points: 35
+        vm: '{{ range_id }}-dc01'
+        description: The reported result matches the measured lag against the three-second deadline.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $source = Get-Item -LiteralPath 'C:\QuayNoticeSource.txt'
+          $desk = Get-Item -LiteralPath 'C:\QuayNoticeDesk.txt'
+          if ($source.PSIsContainer -or $desk.PSIsContainer) { exit 1 }
+          if ((Get-Content -LiteralPath $source.FullName -Raw).Trim() -notmatch '^Ramp inspection sample [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { exit 1 }
+          $s = $source.LastWriteTimeUtc
+          $d = $desk.LastWriteTimeUtc
+          $age = [datetime]::UtcNow - $s
+          if ($d -lt $s -or $d -gt [datetime]::UtcNow -or $age.TotalHours -gt 2) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath 'C:\QuayNoticeTiming.csv')
+          if ($rows.Count -ne 1) { exit 1 }
+          $r = $rows[0]
+          $hash = (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
+          if ($r.Computer -ne $env:COMPUTERNAME -or $r.NoticeHash -cne $hash -or
+              (Get-FileHash -LiteralPath $desk.FullName -Algorithm SHA256).Hash -cne $hash -or
+              $r.SourceUtc -cne $s.ToString('o') -or $r.DeskUtc -cne $d.ToString('o')) { exit 1 }
+
+          $expected = if (($d - $s).TotalSeconds -le 3) { 'OnTime' } else { 'Late' }
+          if ($r.Result -ne $expected) { exit 1 }
+          exit 0
+        hints:
+          - Subtract the source time from the desk time.
+          - A result exactly at three seconds meets the cutoff. A larger interval is Late.

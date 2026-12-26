@@ -72,7 +72,7 @@ func sidecarOverrides(tree *yaml.Node) error {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		switch k := m.Content[i].Value; k {
 		case "title", "description", "objectives":
-			return fmt.Errorf("line %d: the %s of an imported Course comes from its cmi5.xml; remove %s from the course.yml beside cmi5.zip (it takes style, provenance and Range Units)", m.Content[i].Line, k, k)
+			return fmt.Errorf("line %d: the %s of an imported Course comes from its cmi5.xml; remove %s from the course.yml beside cmi5.zip (it takes style, provenance, card tags and Range Units)", m.Content[i].Line, k, k)
 		}
 	}
 	return nil

@@ -146,7 +146,7 @@ const home = fill(read("site/home.html"), {
   quick: shell(quick),
   proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
-for (const [, file] of home.matchAll(/src="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
+for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
   const art = file.endsWith(".png")
   mkdirSync(join(out, "art"), { recursive: true })
   copyFileSync((art ? "web/public/art/" : "docs/assets/") + file, join(out, art ? "art" : "", file))

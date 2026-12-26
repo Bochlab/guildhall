@@ -1,0 +1,335 @@
+title: GOAD-Light - Authentication and permissions
+tags: [active-directory, "path:2/6:Active Directory security with GOAD", "path:1/4:Application identity for developers"]
+description: Follow a Windows sign-in to the file service, establish why a clerk cannot read a sailing manifest, and verify the intended read-only access.
+style: course
+objectives:
+  - Trace Kerberos from domain sign-in to the application and distinguish ticket issuance from a file access decision.
+  - Identify the service’s account from the requested name, and interpret evidence of NTLM and LDAP protections.
+  - Use the resource’s access token and share and file rules to predict effective permissions and explain inheritance.
+  - Diagnose stale group context and verify read-only access with a fresh session using supplied records.
+units:
+  - kind: page
+    key: desk
+    title: Locate the denial
+    page: desk.md
+  - kind: page
+    key: tickets
+    title: Trace the tickets
+    page: tickets.md
+  - kind: knowledge_check
+    key: ticket-check
+    title: Place the evidence
+    questions:
+      - key: issue
+        prompt: A controller records a successful TGS reply for a payroll file service. The service has provided no records yet. What can you close out?
+        answer: ticket
+        choices:
+          - key: identity
+            text: The payroll server accepted the user’s proof.
+            feedback: A service-side acceptance record would show this. The reply came from the controller.
+          - key: ticket
+            text: The controller issued a ticket for the service.
+            feedback: Yes. Ask the payroll server about the later application exchange and file operation.
+          - key: file
+            text: The intended file opened for the user.
+            feedback: The file operation needs its own evidence. The controller issues tickets and the file server decides file access.
+      - key: mutual
+        prompt: A client already has a valid service ticket and requests mutual authentication. Which response confirms the service’s identity to the client?
+        answer: ap
+        choices:
+          - key: ap
+            text: The service’s AP-REP
+            feedback: Yes. The service provides proof protected with the client–service session key.
+          - key: tgs
+            text: The controller’s TGS-REP
+            feedback: This reply supplies the service ticket and session key. The application server has yet to prove its identity.
+          - key: smb
+            text: The client’s file read request
+            feedback: The client’s request names the operation. The server’s application reply provides proof of its identity.
+  - kind: page
+    key: services
+    title: Match the service identity
+    page: services.md
+  - kind: page
+    key: protocols
+    title: Read the protection record
+    page: protocols.md
+  - kind: knowledge_check
+    key: protection-check
+    title: Assess two clients
+    questions:
+      - key: alias
+        prompt: A new timetable alias resolves to the right host. The approved name works with Kerberos, and the KDC cannot find the alias SPN. What should the application owner compare?
+        answer: account
+        choices:
+          - key: file
+            text: The inherited permissions on the timetable
+            feedback: The controller stopped at ticket issuance. File permissions apply after the service authenticates the client.
+          - key: account
+            text: The requested SPN and the service’s sign-in account
+            feedback: Yes. Name resolution can reach the right host while the requested Kerberos identity remains unresolved.
+          - key: password
+            text: The clerk’s sign-in settings on both desks
+            feedback: The comparison follows the name and the service account. The supplied failure is in resolving the requested service principal.
+      - key: protected
+        prompt: A roster client uses a simple LDAP bind over TLS and validates the server certificate. Which statement follows?
+        answer: transport
+        choices:
+          - key: signing
+            text: The LDAP bind uses signed SASL.
+            feedback: The record says simple bind. TLS supplies transport integrity for this connection.
+          - key: cbt
+            text: The LDAP client supplied channel binding.
+            feedback: The SASL channel-binding check does not apply to a simple bind. Read the bind mechanism as well as the transport.
+          - key: transport
+            text: TLS protects the credentials and queries in transit.
+            feedback: Yes. The authenticated TLS channel protects confidentiality and integrity.
+      - key: negotiate
+        prompt: The timetable now loads again, and the service reports Negotiate with NTLM selected. What does the evidence support?
+        answer: legacy
+        choices:
+          - key: legacy
+            text: The successful request depends on NTLM.
+            feedback: Yes. Document the dependency and verify the supported Kerberos path before restricting NTLM.
+          - key: fixed
+            text: The Kerberos service name issue is resolved.
+            feedback: The observed connection used NTLM. A Kerberos acceptance record would be needed to prove the Kerberos path works.
+          - key: write
+            text: All timetable operators may now write.
+            feedback: Protocol selection establishes how authentication occurred. Editing requires separate authorization.
+  - kind: page
+    key: tokens
+    title: Read the server’s token
+    page: tokens.md
+  - kind: page
+    key: permissions
+    title: Predict file access
+    page: permissions.md
+  - kind: knowledge_check
+    key: access-check
+    title: Evaluate the two layers
+    questions:
+      - key: intersection
+        prompt: A reader’s group has Change on the shared directory. The specific file’s DACL has only an inherited Read for that group. What happens to an ordinary network request for Write data?
+        answer: ntfs
+        choices:
+          - key: allow
+            text: Allowed because Change on the share grants it.
+            feedback: Change permits this operation at the share. The file’s rule still needs to grant Write data.
+          - key: missing
+            text: Allowed because no explicit Write deny exists.
+            feedback: An explicit deny is unnecessary when the applicable entries leave the requested right ungranted.
+          - key: ntfs
+            text: Denied because the file lacks a Write grant.
+            feedback: Yes. Both layers must allow this operation, and the single file entry covers Read.
+      - key: inherits
+        prompt: A folder allows PortReaders to read, with scope This folder only. On an otherwise ungranted child file, what does that entry provide PortReaders?
+        answer: absent
+        choices:
+          - key: absent
+            text: No grant on the file
+            feedback: Yes. Use the scope and entries on the actual object. The parent’s entry applies only to the parent.
+          - key: full
+            text: Read through the original share
+            feedback: Share access still depends on the file rule. A share path does not extend the scope of an NTFS entry.
+          - key: deny
+            text: An explicit deny on the file
+            feedback: A missing allow leaves Read ungranted. No explicit deny follows from the parent’s scope.
+  - kind: page
+    key: restore
+    title: Refresh Mina’s session
+    page: restore.md
+  - kind: knowledge_check
+    key: session-check
+    title: Choose the next action
+    questions:
+      - key: stale
+        prompt: A fresh directory record shows an approved group addition. The server still uses a network context created before the change. What makes a retry diagnostic?
+        answer: reconnect
+        choices:
+          - key: change
+            text: Grant the caller access directly on the file.
+            feedback: That would change the policy during the test. First check the approved access with the corresponding group present in the session.
+          - key: reconnect
+            text: Obtain an online sign-in and establish a new file session.
+            feedback: Yes. Confirm the sign-in reached a controller that knows the change and compare the new server context with the old one.
+          - key: document
+            text: Close the report and use the same established session.
+            feedback: Reopening a document can reuse the existing network context. Compare session evidence to verify the refresh.
+      - key: complete
+        prompt: A refreshed reader can open the dispatch file. Which finding completes the evidence for approved read-only access?
+        answer: intended
+        choices:
+          - key: intended
+            text: A write-open probe is denied for the reader on the same path.
+            feedback: Yes. The allowed read and denied write cover both parts of the stated requirement.
+          - key: tickets
+            text: A service ticket exists for the file server.
+            feedback: The ticket is relevant to authentication. It cannot establish which operations the server permits.
+          - key: admin
+            text: An administrator can edit through a local path.
+            feedback: This uses a different identity and path. Test the restriction against the same reader and share.
+  - kind: page
+    key: handoff
+    title: Resolve the archive call
+    page: handoff.md
+  - kind: page
+    key: sheet
+    title: Keep an evidence Sheet
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: flashcards
+    key: cards
+    title: Recall the access decisions
+    move_on: NotApplicable
+    cards:
+      - key: as
+        front: What does the Kerberos Authentication Service return at online sign-in?
+        back: A ticket-granting ticket and the client’s copy of a session key for later requests to the controller.
+      - key: tgs
+        front: What does a successful Ticket-Granting Service reply establish by itself?
+        back: The controller issued a ticket for the named service. Use server evidence to confirm that the service accepted it.
+      - key: ap
+        front: Which Kerberos step travels inside the application protocol?
+        back: The application exchange. The client presents a service ticket and a fresh authenticator. The server can reply with proof for mutual authentication.
+      - key: spn
+        front: What does the service principal name connect?
+        back: The name requested by the client to the domain account whose key protects the service ticket.
+      - key: ntlm
+        front: What proof does a client send in NTLM?
+        back: A credential-derived response to a server challenge.
+      - key: ldap
+        front: What does signing LDAP traffic without TLS or SASL sealing protect?
+        back: Message integrity. Confidentiality needs encryption.
+      - key: sid
+        front: What does Windows compare when a token meets a rule for a group?
+        back: The security identifier (SID) and relevant attributes of the group in the token against the rule’s SID and effect.
+      - key: pac
+        front: Where can a newer service ticket get the caller’s older group information?
+        back: From the earlier ticket-granting ticket and the authorization data it carries.
+      - key: effective
+        front: What must permit an ordinary write through an SMB share?
+        back: Both the SMB share permissions and the NTFS access control entries for the target object.
+  - kind: quiz
+    key: quiz
+    title: Verify the support decision
+    pass_mark: 0.8
+    questions:
+      - key: sequence
+        kind: ordering
+        prompt: A clerk begins an online Kerberos sign-in with no cached tickets and opens a new SMB connection with mutual authentication. Order the completed stages.
+        choices:
+          - key: tgt
+            text: The controller issues the ticket-granting ticket.
+          - key: svc
+            text: The controller issues the file service ticket.
+          - key: mutual
+            text: The file service accepts the proof and returns its own.
+          - key: access
+            text: The file server decides the requested Read.
+        feedback: The TGT enables the request for the service ticket. The application proves the identities, then the authenticated request is evaluated for the named file.
+      - key: name
+        prompt: Two approved names reach a timetable service. Clients using the new name report a missing service principal. What record should support compare with the requested SPN?
+        answer: identity
+        choices:
+          - key: share
+            text: The file server’s share ACL
+            feedback: A share ACL answers a permissions question after authentication. The reported failure is in choosing the service identity.
+          - key: identity
+            text: The timetable service’s actual sign-in account
+            feedback: Yes. The requested SPN needs to resolve to that service account so the service can open its ticket.
+          - key: caller
+            text: The employee’s workstation token
+            feedback: The workstation token describes the client context. Here the name-resolution failure concerns the service identity at the controller.
+      - key: controls
+        prompt: A staff app completes a SASL bind with NTLM over validated TLS. Its record says channel binding was not enforced. What does the record establish?
+        answer: transport
+        choices:
+          - key: cbt
+            text: The bind is tied to this TLS channel by policy.
+            feedback: The record says enforcement was absent. TLS protects the transport, and the separate channel-binding status must be verified.
+          - key: modern
+            text: The app used Kerberos inside the protected transport.
+            feedback: TLS does not determine the SASL mechanism. The record names NTLM.
+          - key: transport
+            text: TLS protects the traffic, and NTLM is still in use.
+            feedback: Yes. Record the NTLM dependency and verify applicable channel-binding policy before claiming enforcement.
+      - key: layers
+        prompt: A file inherits Editors Allow Write data. Its explicit Editors Deny Write data comes first. The share allows Change and the server token includes Editors. Predict a Write data request.
+        answer: deny
+        choices:
+          - key: deny
+            text: Denied by the explicit file entry.
+            feedback: Yes. The matching deny covers a still-requested right before the inherited grant, even though the share allows the operation.
+          - key: share
+            text: Allowed because the share grants Change.
+            feedback: The share passes this operation. The file’s access check still has a matching deny.
+          - key: inherit
+            text: Allowed because the file inherits a Write grant.
+            feedback: Check the order. The explicit deny applies before the inherited allow can satisfy Write data.
+      - key: refresh
+        prompt: Kai joins an approved reader group after signing in. The service ticket is newly issued from the old TGT, and the server session lacks the reader SID. What result would justify closing the call?
+        answer: proof
+        choices:
+          - key: approval
+            text: Approval and directory membership are both on record.
+            feedback: Those establish eligibility. The file server’s access check depends on the context it actually received.
+          - key: repeat
+            text: Another service ticket from the same TGT was issued.
+            feedback: The issuance time can be recent while the group data is still old. Check which group SIDs the supplied server session actually contains.
+          - key: proof
+            text: A fresh session has the reader SID, Read passes and Write is denied.
+            feedback: Yes. This shows the expected context and both sides of the read-only requirement through the intended path.
+  - kind: range
+    key: practice
+    title: Trace a file permission back to its folder
+    move_on: NotApplicable
+    blueprint: goad-light
+    instructions: practice.md
+    minutes: 25
+    summary: Compare one inherited entry on a fresh local file with its parent on the child domain member.
+    debrief: "An entry marked IsInherited on the file came from its parent. The parent can itself have inherited that entry. Following one step does not tell you where the rule was originally written.\n\nYou tested the route for SYSTEM. To answer Mina\u2019s question you would need her current security context, every applicable entry and any share restrictions. A local file also leaves the remote service and its authentication untested. Describe one authorized read and one refused write you would request on a disposable copy before closing the ticket.\n"
+    checks:
+      - key: parent-entry
+        kind: state
+        required: true
+        points: 40
+        vm: '{{ range_id }}-SRV02'
+        description: A new empty sample file and its folder exist on the intended member with an inheritable SYSTEM rule.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $m = Get-CimInstance Win32_ComputerSystem
+          if ($m.DomainRole -ne 3 -or $m.Domain -ne 'north.sevenkingdoms.local' -or $m.Name -ne 'castelblack') { exit 1 }
+          $dir = Get-Item -LiteralPath C:\DispatchSample
+          if (!$dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          $f = Get-Item -LiteralPath C:\DispatchSample\sample.txt
+          if ($f.PSIsContainer -or $f.Length -ne 0 -or ($f.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          $acl = Get-Acl -LiteralPath $dir.FullName
+          $rules = $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
+          if (!($rules | Where-Object { $_.IdentityReference.Value -eq 'S-1-5-18' -and $_.AccessControlType -eq 'Allow' -and ($_.InheritanceFlags -band [Security.AccessControl.InheritanceFlags]::ObjectInherit) })) { exit 1 }
+        hints:
+          - Confirm the SRV02 Workstation and the path. The sample must stay empty.
+          - Look for ObjectInherit on a SYSTEM Allow rule on the parent. If it is missing, ask staff to check the starting image. Leave the permissions intact.
+      - key: inherited-entry
+        kind: state
+        required: true
+        points: 60
+        vm: '{{ range_id }}-SRV02'
+        description: "A one-row observation matches this file\u2019s creation time, inherited SYSTEM entry and rights."
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Get-Item -LiteralPath C:\DispatchSample
+          if (!$dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          $f = Get-Item -LiteralPath C:\DispatchSample\sample.txt
+          $report = Get-Item -LiteralPath C:\DispatchSample\rule.csv
+          if ($f.PSIsContainer -or $report.PSIsContainer -or $report.Length -gt 4096 -or (($report.Attributes -bor $f.Attributes) -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $report.FullName)
+          if ($rows.Count -ne 1 -or $rows[0].CreatedUtc -cne $f.CreationTimeUtc.ToString('o')) { exit 1 }
+          $acl = Get-Acl -LiteralPath $f.FullName
+          $rules = $acl.GetAccessRules($false,$true,[Security.Principal.SecurityIdentifier])
+          $r = $rows[0]
+          if (!($rules | Where-Object { $_.IdentityReference.Value -eq 'S-1-5-18' -and $_.AccessControlType -eq 'Allow' -and $r.Sid -eq $_.IdentityReference.Value -and $r.Rights -eq $_.FileSystemRights.ToString() -and $r.Inherited -eq $_.IsInherited.ToString() })) { exit 1 }
+        hints:
+          - Read your row back with Import-Csv. Which object supplied the timestamp?
+          - Use the child file and the inherited Allow entry for the SYSTEM identifier. Format-Table changes objects into display instructions, so keep it out of the export.

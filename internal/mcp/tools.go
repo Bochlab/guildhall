@@ -3,11 +3,13 @@ package mcp
 import (
 	"bytes"
 	"cmp"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"reflect"
 	"strings"
 	"time"
@@ -81,7 +83,7 @@ type (
 		From int `json:"from,omitempty" about:"where to go on in a long text, as the answer before said"`
 	}
 	guide struct {
-		About string `json:"about" enum:"course,range-design" about:"what you are going to make or change"`
+		About string `json:"about" enum:"course,range-design,art" about:"what you are going to make or change"`
 		From  int    `json:"from,omitempty" about:"where to go on in a long text, as the answer before said"`
 	}
 	search struct {
@@ -106,11 +108,12 @@ type (
 		Text string `json:"text" about:"the whole new content"`
 	}
 	save struct {
-		Project  int64    `json:"project" about:"the project's id"`
-		Revision int32    `json:"revision" about:"the newest revision you read; a newer one by someone else refuses the save"`
-		Files    []file   `json:"files" about:"the files to write; the others stay as they are"`
-		Deleted  []string `json:"deleted,omitempty" about:"paths of files to remove"`
-		Note     string   `json:"note,omitempty" about:"one line on what changed, for the people"`
+		Project  int64             `json:"project" about:"the project's id"`
+		Revision int32             `json:"revision" about:"the newest revision you read; a newer one by someone else refuses the save"`
+		Files    []file            `json:"files" about:"the files to write; the others stay as they are"`
+		Images   map[string]string `json:"images,omitempty" about:"image paths mapped to base64 PNG, JPEG, GIF or WebP data without a data URL prefix"`
+		Deleted  []string          `json:"deleted,omitempty" about:"paths of files to remove"`
+		Note     string            `json:"note,omitempty" about:"one line on what changed, for the people"`
 	}
 	freeze struct {
 		Project  int64 `json:"project" about:"the project's id"`
@@ -141,10 +144,10 @@ var tools = []tool{
 			text, _, _ := strings.Cut(string(b), catalog.CheckAndTest)
 			return piece(text+steps, in.From), err
 		}),
-	newTool("read_guide", "Read how to make a good one", reads, "How to make a good Course or a good Range design: how to plan it, which Checks prove something, how to lay out networks and machines, and what they cost. Read it before you write one.",
+	newTool("read_guide", "Read how to make a good one", reads, "How to make a good Course or a good Range design: how to plan it, which Checks prove something, how to lay out networks and machines, and how to illustrate a page or banner. Read it before you write one.",
 		func(ask Ask, in guide) (string, error) {
 			if guides[in.About] == "" {
-				return "", fmt.Errorf("there is no guide about %q: it is course or range-design", in.About)
+				return "", fmt.Errorf("there is no guide about %q: it is course or range-design for content, or art for illustrations", in.About)
 			}
 			b, err := get(ask, "/api/forge/skills/"+guides[in.About])
 			_, text, _ := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n") // what stands before it is for an agent that keeps the file
@@ -162,7 +165,7 @@ var tools = []tool{
 			}
 			return readProject(ask, out.ProjectID)
 		}),
-	newTool("save_files", "Save files as a draft", adds, "Write several files of a project at once, as one new revision of its draft, and get back what Check finds in it. Text files only, at most 1 MB in one call. Nothing goes live.", saveFiles),
+	newTool("save_files", "Save files as a draft", adds, "Write several files of a project at once, as one new revision of its draft, and get back what Check finds in it. Send text in files and optional pictures in images. The entire request must fit in 1 MB. Nothing goes live.", saveFiles),
 	newTool("make_release", "Make a release", adds, "Fix the newest revision as a release, so that it can be tested and a person can send it to review. Check must have found nothing wrong. This does not publish it.",
 		func(ask Ask, in freeze) (string, error) {
 			var out api.Release
@@ -196,15 +199,15 @@ var tools = []tool{
 		}),
 }
 
-// guides are the skills an agent reads here, by what it is going to make. The one on art needs a tool that draws.
-var guides = map[string]string{"course": "guildhall-course-authoring", "range-design": "guildhall-range-design"}
+// guides are the skills an agent reads here, by what it is going to make.
+var guides = map[string]string{"course": "guildhall-course-authoring", "range-design": "guildhall-range-design", "art": "guildhall-art"}
 
 // steps stands where the instructions tell an agent without these tools what to do.
 const steps = `## What to do with these tools
 
 1. **Find or begin.** list_projects, then read_project and read_file for one that is there; create_project for a new one. Ask the person if you are not sure which one they mean. Before you write, read_guide on what you are making: a Course, a Range design, or one after the other.
-2. **Save and check.** save_files writes all the files you changed at once, on top of the revision you read, and answers with what Check finds. Correct it and save again until Check finds nothing. When a Range design must be published first, tell the person. Pictures, sound and packages are not text: ask the person to add them in the Forge.
-3. **Test run.** Ask the person first: it deploys a real Range. make_release fixes the newest revision, and start_test_run launches one Range Unit of it, or the Range design. read_release follows it. Guildhall grades the untouched Range by itself: every Check must fail there, but for one with "expect: no_match". Then the solution is done on the Range as a learner would, by the person or by you if they gave you a way in, and send_test_answers has it graded: every Check must pass. You are not shown the secret of a seeded_flag: whoever solves it reads it there, and that proves a learner can. ` + catalog.DeployTime + ` If you cannot wait that long, tell the person, and ask them to come back to you. A change needs a new release and a new test run. End with destroy_test_range. The page calls a Range by its number, so use that with the person, and the id only for the tools.
+2. **Save and check.** save_files writes all the files you changed at once, on top of the revision you read, and answers with what Check finds. Correct it and save again until Check finds nothing. When a Range design must be published first, tell the person. For pictures, read_guide about art. Use the images field of save_files with files set to [] if only saving pictures. Add larger files, recordings and packages in the Forge.
+3. **Test run.** Ask the person first: it deploys a real Range. make_release fixes the newest revision, and start_test_run launches one Range Unit of it, or the Range design. read_release follows it. Guildhall grades the untouched Range by itself: every Check must fail there, but for one with "expect: no_match". Then the solution is done on the Range as a learner would, by the person or by you if they gave you a way in, and send_test_answers has it graded: every Check must pass. You are not shown the secret of a seeded_flag: whoever solves it reads it there, and that proves a learner can. ` + catalog.DeployTime + ` If you cannot wait that long, tell the person, and ask them to come back to you. A change needs a new release and a new test run. End with destroy_test_range. A Test run grades Checks. For require_domain, also verify that a learner Submit waits for the member connection without using an Attempt. The page calls a Range by its number, so use that with the person, and the id only for the tools.
 4. **Hand off.** Tell the person which release is ready, by its number and revision (a release that a newer one replaced before it was published gives its number to that one), and what its test runs showed. They send it to review, and a person approves and publishes it. No tool does that, and none lets new code onto the Ludus server.
 `
 
@@ -382,6 +385,20 @@ func saveFiles(ask Ask, in save) (string, error) {
 			return "", fmt.Errorf("nothing was saved: %s is there twice", f.Path)
 		}
 		req.Files[f.Path] = []byte(f.Text)
+	}
+	for name, encoded := range in.Images {
+		if _, twice := req.Files[name]; twice {
+			return "", fmt.Errorf("nothing was saved: %s is there twice", name)
+		}
+		b, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return "", fmt.Errorf("nothing was saved: %s needs base64 image data", name)
+		}
+		formats := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+		if formats[strings.ToLower(path.Ext(name))] != http.DetectContentType(b) {
+			return "", fmt.Errorf("nothing was saved: %s needs a matching PNG, JPEG, GIF or WebP image", name)
+		}
+		req.Files[name] = b
 	}
 	var out api.ProjectRevision
 	if err := post(ask, id("/api/forge/projects/%d/save", in.Project), req, &out); err != nil {

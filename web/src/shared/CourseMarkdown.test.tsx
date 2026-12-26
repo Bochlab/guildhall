@@ -2,8 +2,9 @@ import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server"
 import { expect, test } from "vitest"
 import { MemoryRouter } from "react-router"
 import type { Continue, LearnUnit } from "@/api/types"
+import { Reading, ReadingText } from "./Activity"
 import { CourseMarkdown } from "./CourseMarkdown"
-import { leftOut, Units } from "./ToUnit"
+import { leftOut, readingLinks, Units } from "./ToUnit"
 
 test("raw HTML and scripts in a Course page show as text, and only the Course's own images load", () => {
   const html = renderToStaticMarkup(
@@ -19,6 +20,29 @@ test("raw HTML and scripts in a Course page show as text, and only the Course's 
 function render(text: string) {
   return renderToStaticMarkup(<CourseMarkdown courseId={7} path="lesson.md" text={text} />)
 }
+
+const reading = { courseId: 7, path: "lesson.md", title: "A lesson" }
+
+test("activity headings start one level below the displayed title or Instructions", () => {
+  const text = "# A lesson\n\n## Prepare\n\n#### Run\n\n### Verify\n\n## Finish"
+  for (const heading of ["", "Instructions"]) {
+    const html = renderToStaticMarkup(<Reading {...reading} heading={heading} text={text} />)
+    const start = heading ? 3 : 2
+    expect(html).not.toContain("A lesson")
+    expect(html.match(/<h[1-6]\b[^>]*>/g)?.map((tag) => Number(tag[2]))).toEqual([
+      ...(heading ? [2] : []), start, start + 1, start + 1, start,
+    ])
+  }
+  const lesson = renderToStaticMarkup(<Reading {...reading} heading="" text="## Prepare" />)
+  expect(lesson).toContain('<h2 data-md-heading="2">Prepare</h2>')
+})
+
+test("reading below an h2 starts at h3 and generic drawer Markdown starts at h4", () => {
+  const text = "## Prepare\n\n### Run\n\n#### Verify\n\n##### Review\n\n###### Finish"
+  const html = renderToStaticMarkup(<ReadingText {...reading} text={text} />)
+  expect(html.match(/<h[1-6]\b[^>]*>/g)?.map((tag) => Number(tag[2]))).toEqual([3, 4, 5, 6, 6])
+  expect(render(text).match(/<h[1-6]\b[^>]*>/g)?.map((tag) => Number(tag[2]))).toEqual([4, 5, 6, 6, 6])
+})
 
 test("a reference page has a keyboard-scrollable table, static tasks and labelled notes", () => {
   const html = render("| Term | Meaning |\n| --- | --- |\n| `r` | Read |\n\n- [ ] Verify\n\n> [!WARNING]\n> Keep **both** copies.")
@@ -70,6 +94,15 @@ async function renderCode(text: string) {
   return new Response(stream).text()
 }
 
+test("multiple scrollable regions have distinct names even when their headings repeat", async () => {
+  const table = "| Name | Role |\n| --- | --- |\n| Birch | Member |"
+  const diagram = "~~~diagram\nalt: Membership\nBirch -> Elm: member\n~~~"
+  const html = await renderCode([table, diagram, table, diagram].join("\n\n"))
+  const names = [...html.matchAll(/role="region" aria-label="([^"]+)"/g)].map((m) => m[1])
+  expect(names).toHaveLength(4)
+  expect(new Set(names).size).toBe(4)
+})
+
 test("a console session distinguishes commands from literal output and offers command-only copy", async () => {
   const html = await renderCode('```console\n$ echo "hi"\n<iframe>\n$ pwd\n/tmp\n```')
   expect(html.match(/class="prompt"/g)).toHaveLength(2)
@@ -106,10 +139,25 @@ test("fragment links and footnotes stay on the page", () => {
   const html = render("[here](#here) and a note[^1]\n\n[^1]: Read this.")
   expect(html).toContain('href="#here"')
   expect(html).toContain('data-footnote-ref')
+  expect(html).toContain('aria-describedby="footnote-label"')
+  expect(html).toContain('<h2 class="sr-only" id="footnote-label">Footnotes</h2>')
+  expect(html).toContain('data-footnote-backref')
   expect(html).not.toContain('target="_blank"')
   expect(render("[away](https://example.org)")).toContain('target="_blank"')
 })
 
 test("lowercase callouts separate the label from the message", () => {
   expect(render("> [!note]\n> Read this.")).toContain("Note</strong> Read this.")
+})
+
+test("an inline page link leads to the reading on this version's outline without launching an activity", () => {
+  const units = [{ key: "one", title: "One", to: "/courses/c/one" }]
+  const c = { id: 7, slug: "c", style: "course", units: [{ key: "map", kind: "page" }, { key: "one", kind: "page", au: 0 }] as LearnUnit[] }
+  const pages = readingLinks(c, false)
+  expect(pages.has("one")).toBe(false)
+  expect(readingLinks(c, true).get("map")).toBeUndefined()
+  const text = "[see the map](#map) [notes](#notes)"
+  const html = renderToStaticMarkup(<MemoryRouter><Units.Provider value={{ here: "one", units, pages }}><CourseMarkdown courseId={7} path="lesson.md" text={text} /></Units.Provider></MemoryRouter>)
+  expect(html).toContain('href="/courses/c?v=7#reading-map"')
+  expect(html).toContain('href="#notes"')
 })

@@ -76,11 +76,11 @@ export async function checkAll(page: Page, where: string) {
   await resize(page, size)
 }
 
-/** Tabs through the page, or the open dialog: every enabled control takes focus, and focus is visible on each. */
+/** Only a modal traps focus. With a nonmodal panel, check every control in both the panel and the page. */
 async function checkKeyboard(page: Page, where: string) {
   const { count: controls, media } = await page.evaluate(() => {
     document.querySelectorAll("[data-kb]").forEach((e) => e.removeAttribute("data-kb"))
-    const root = [...document.querySelectorAll("[role=dialog]")].at(-1) ?? document
+    const root = [...document.querySelectorAll("dialog:modal")].at(-1) ?? document
     const els = [...root.querySelectorAll<HTMLElement>("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, summary, [tabindex]:not([tabindex='-1'])")]
       .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0)
     els.forEach((e, i) => (e.dataset.kb = String(i)))
@@ -93,7 +93,7 @@ async function checkKeyboard(page: Page, where: string) {
   const invisible: string[] = []
   // Focus left inside a media player's own controls is not moved by focusing the body: blur it first.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  if (!(await page.getByRole("dialog").count())) await page.locator("body").focus()
+  if (!(await page.locator("dialog:modal").count())) await page.locator("body").focus()
   // A few spare presses for focus that starts outside the list, and more for a date field, which Tab crosses a segment at a time.
   for (let i = 0; i < controls * 3 + 5 + media * 30 && reached.size < controls; i++) {
     await page.keyboard.press("Tab")

@@ -1,0 +1,8 @@
+manifest_version: 1
+id: goad-forest
+name: GOAD - Two forests and three domains
+description: Five Windows Server guests for validating domain membership, DNS and bidirectional forest trust. Uses the GOAD computer names and Ludus directory services roles. Excludes application and vulnerability fixtures.
+version: 1.0.0
+tags: [active-directory, windows]
+config: range-config.yml
+min_ludus_version: 2.3.11

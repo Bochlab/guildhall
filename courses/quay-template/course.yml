@@ -1,0 +1,385 @@
+title: TEMPLATE - Lab design training
+tags: [active-directory, "path:5/9:GOAD specialist studies"]
+description: Review a fictional ferry exercise based on DreadGOAD’s TEMPLATE scaffold. Use supplied evidence to judge isolation, fixture replay, reversible hardening and assessment fairness.
+style: course
+objectives:
+  - Make a scoped release decision using a pinned topology reference and current boundary evidence.
+  - Classify fixture differences as replay-equivalent, approved variance or drift in a declared relationship.
+  - Evaluate a bounded hardening change with positive and negative controls and verified reversal.
+  - Apply an outcome-based test across renamed fixtures and revise it when a policy relationship changes.
+units:
+  - kind: page
+    key: desk
+    title: Take the review desk
+    page: desk.md
+  - kind: page
+    key: scaffold
+    title: Check the scaffold
+    page: scaffold.md
+  - kind: knowledge_check
+    key: scope-practice
+    title: Support a source claim
+    questions:
+      - key: describes
+        prompt: A colleague has only the pinned TEMPLATE topology. Which statement can she support?
+        choices:
+          - key: room
+            text: The room’s boundary review covered today’s booking.
+            feedback: A current custodian record is needed for that observation.
+          - key: intent
+            text: The two host slots are declared in one domain.
+            feedback: Correct. The pinned file records intended topology for those slots.
+          - key: fixture
+            text: The room copy preserved its fixture relationships.
+            feedback: Compare that copy’s fixture receipt with the declared recipe and variant.
+        answer: intent
+  - kind: page
+    key: room
+    title: Match the boundary evidence
+    page: room.md
+  - kind: page
+    key: fixtures
+    title: Replay the fixture
+    page: fixtures.md
+  - kind: knowledge_check
+    key: fixture-practice
+    title: Classify the replay evidence
+    questions:
+      - key: revision
+        prompt: A signed result covers Monday’s room revision. On Tuesday the network attachment changes and an in-room service still works. What conclusion is supported?
+        choices:
+          - key: inherit
+            text: Carry the entire signed boundary result forward.
+            feedback: The changed attachment needs a current result for the affected scope.
+          - key: breach
+            text: Record a confirmed cross-room boundary violation.
+            feedback: Internal success supplies no cross-room result. Record the external outcome as unknown.
+          - key: hold
+            text: Hold the new revision for scoped boundary evidence.
+            feedback: Correct. Record internal success and request the missing boundary results for the changed revision.
+        answer: hold
+      - key: ordering
+        prompt: Two receipts repeat the same fixture inputs. The presentation order changes, and a role membership changes. Which field belongs in the stable-state comparison?
+        choices:
+          - key: row
+            text: Presentation order of the rows
+            feedback: Compare by stable identifiers. A display reorder can preserve the same state.
+          - key: roles
+            text: Actor-to-role membership
+            feedback: Correct. Membership changes the state used to predict allowed actions.
+          - key: clock
+            text: Time the observer exported the receipt
+            feedback: Keep that time for traceability. The fixed synthetic reference time belongs to the fixture.
+        answer: roles
+  - kind: page
+    key: change
+    title: Preserve dispatch work
+    page: change.md
+  - kind: page
+    key: rollback
+    title: Verify the change and reversal
+    page: rollback.md
+  - kind: knowledge_check
+    key: change-practice
+    title: Decide whether to proceed
+    questions:
+      - key: overbroad
+        prompt: After a candidate change, a clerk now receives the required update denial and has also lost required read access. Both observations completed. How should the reviewer classify the candidate?
+        choices:
+          - key: ready
+            text: Pass the change based on the update result.
+            feedback: Read access is part of the required workflow. Its loss blocks a pass.
+          - key: fail
+            text: Record a failed outcome and stop release.
+            feedback: Correct. The two valid observations show a preserved restriction and a broken workflow.
+          - key: unknown
+            text: Mark the clerk’s read access unverified.
+            feedback: The read observation completed and recorded the denial. Compare it directly with the required allow.
+        answer: fail
+      - key: restore
+        prompt: A verified reversal restores the old grant, including the excess update permission. What should the exercise owner record?
+        choices:
+          - key: hold
+            text: Reversal succeeded and the copy stays on hold.
+            feedback: Correct. Baseline parity proves reversal. A release needs a separate match to the authorized policy.
+          - key: failed
+            text: Reversal failed because the old grant is present.
+            feedback: The old grant is part of the recorded baseline that reversal aimed to restore.
+          - key: launch
+            text: Reversal succeeded and the copy is ready.
+            feedback: The restored exercise still contains an outcome outside policy. Keep the copy on hold.
+        answer: hold
+  - kind: page
+    key: fairness
+    title: Audit the assessor
+    page: fairness.md
+  - kind: page
+    key: transfer
+    title: Map the Port Lark packets
+    page: transfer.md
+  - kind: knowledge_check
+    key: transfer-practice
+    title: Revise a test expectation
+    questions:
+      - key: relationship
+        prompt: A successor packet keeps every display name but assigns a second reviewer role to one author. What should you compare before reusing the expected outcomes?
+        choices:
+          - key: names
+            text: The title and the list of display names
+            feedback: The labels can stay fixed while an authorized outcome changes.
+          - key: grants
+            text: The actor’s roles and each role’s allowed actions
+            feedback: Correct. Those relationships determine the expected outcome in this model.
+          - key: tools
+            text: The steps the previous author used to change a grant
+            feedback: The authorization relationship determines the current expectation. A matching procedure cannot establish it.
+        answer: grants
+  - kind: page
+    key: recommend
+    title: Write the decision memo
+    page: recommendation.md
+  - kind: page
+    key: review-sheet
+    title: Print the review sheet
+    page: sheet.md
+    move_on: NotApplicable
+    sheet: true
+  - kind: flashcards
+    key: review-cards
+    title: Recall the review terms
+    cards:
+      - key: source
+        front: What does a commit pin establish for this elective?
+        back: Which source revision specifies the authoring intent. The room and fixture each need their own observations.
+      - key: fixture
+        front: What does deterministic mean for a fixture?
+        back: The same declared recipe inputs reproduce the same specified state.
+      - key: drift
+        front: What is drift in a fixture replay?
+        back: A departure from the declared state, such as a changed role assignment under unchanged inputs.
+      - key: observation
+        front: What distinguishes a denial from an unavailable result?
+        back: A denial is a completed authorization outcome. Unavailable means no decision was observed.
+      - key: control
+        front: What does a preservation control show?
+        back: A required action, relationship or data property survives the proposed change.
+      - key: reversal
+        front: What verifies a reversal?
+        back: Fresh evidence shows that the scoped prior state and its expected results were restored.
+      - key: oracle
+        front: What does a test oracle do?
+        back: It maps observations to a verdict under the stated requirements.
+      - key: transfer
+        front: What makes a renamed fixture equivalent for a test?
+        back: The mapped actors, roles, resources and approved actions have the same relationships within the test’s scope.
+  - kind: quiz
+    key: final-review
+    title: Review a new booking
+    pass_mark: 0.8
+    questions:
+      - key: boundary
+        prompt: At Kestrel Point, yesterday’s packet covers all room boundary scopes. The current receipt follows a change to the exercise’s network attachment and covers internal traffic and campus only. What is the next release decision?
+        choices:
+          - key: continue
+            text: Approve using yesterday’s remaining results.
+            feedback: Those results apply to the old scope. A changed attachment needs current evidence for the affected boundaries.
+          - key: hold
+            text: Hold for current results on the omitted boundaries.
+            feedback: Correct. Record what the receipt covers and keep the omitted results open.
+          - key: reject
+            text: Record a confirmed outside-scope connection.
+            feedback: The untested scope is unknown. A confirmed connection would require a finding in that scope.
+        answer: hold
+      - key: replay
+        prompt: Two Kestrel receipts repeat the same recipe, seed, variant and reference time. The second is captured later and maps the same actor identifier to a different role. How should the reviewer classify it?
+        choices:
+          - key: drift
+            text: Drift in the specified fixture state
+            feedback: Correct. A role assignment changed even though the declared inputs stayed fixed.
+          - key: rename
+            text: Approved variation in display labels
+            feedback: Labels may vary in an approved variant. That cannot account for a changed membership under identical inputs.
+          - key: same
+            text: An equivalent replay with later capture
+            feedback: Capture time alone could preserve equivalence. Compare the actor-to-role assignment separately.
+        answer: drift
+      - key: safety-order
+        kind: ordering
+        prompt: Order the evidence record for a one-grant rehearsal where a required action fails. The owner has already verified room scope and fixture identity.
+        choices:
+          - key: preserve
+            text: Save the current grant and baseline observations.
+          - key: candidate
+            text: Record the candidate and observe the required action fail.
+          - key: reverse
+            text: Restore the saved grant under the owner’s reversal decision.
+          - key: compare
+            text: Compare fresh reversal results with the recorded baseline.
+        feedback: Reversal depends on a saved prior state. A candidate observation triggers the owner’s decision, and a fresh comparison verifies restoration.
+      - key: oracle
+        prompt: Kestrel’s control requires a supervisor to retain update and a trainee to lose it. The supervisor’s update completed, but the trainee’s check timed out before authorization. How should the assessment record it?
+        choices:
+          - key: solved
+            text: Pass both checks because the trainee could not update.
+            feedback: The timeout never established an authorization decision for the trainee.
+          - key: denied
+            text: Fail both checks because one result was missing.
+            feedback: The supervisor’s completed update is valid preservation evidence. The trainee’s different check remains open.
+          - key: retry
+            text: Record the supervisor’s success and mark the trainee check unverified.
+            feedback: Correct. Keep the valid result and request a fresh observation of the trainee’s update decision.
+        answer: retry
+      - key: transfer
+        prompt: Two Kestrel variants label Case Reader roles differently but give them the same read-only permissions. In the second variant, an approved assignment also makes one reader a Case Editor. What should change in the target tests?
+        choices:
+          - key: all
+            text: Expect update for every reader in the second variant.
+            feedback: The permission difference attaches to one actor’s extra assignment. Readers without that assignment still need their negative checks.
+          - key: unchanged
+            text: Keep the same update outcome for that actor.
+            feedback: Stable labels or equivalent reader roles cannot preserve the outcome when the actor gains an approved editor role.
+          - key: one
+            text: Expect update for the dual-role actor and keep the other reader denials.
+            feedback: Correct. Recompute the expected action for the changed relationship and retain the checks for unaffected actors.
+        answer: one
+  - kind: page
+    key: extension-access
+    title: Decide whether to hand over a desktop
+    page: extension-access.md
+    move_on: NotApplicable
+  - kind: page
+    key: extension-delivery
+    title: Compare message delivery and monitoring
+    page: extension-delivery.md
+    move_on: NotApplicable
+  - kind: knowledge_check
+    key: extension-decisions
+    title: Review six extension decisions
+    move_on: NotApplicable
+    questions:
+      - key: gateway
+        prompt: "Guacamole now shows the assigned desktop session ended at handover. A new test opens both the assigned desk and a neighboring desk. What should you record?"
+        choices:
+          - {key: accept, text: "Release the seat because handover works.", feedback: "Termination meets one condition. Check which destinations the learner can reach."}
+          - {key: scope, text: "Hold the seat because desk isolation failed.", feedback: "Yes. Preserve the successful termination result and require a refusal for the other desk."}
+          - {key: discard, text: "Discard all results because the tests disagree.", feedback: "Desk access and termination answer separate questions. Keep the evidence for each."}
+        answer: scope
+      - key: linux
+        prompt: "On lx01 the visitor test timed out before the access service issued a decision. What would close that gap?"
+        choices:
+          - {key: refusal, text: "A fresh visitor refusal tied to the intended rule.", feedback: "Yes. Keep the dispatcher success as the positive control for the same build."}
+          - {key: join, text: "A new report that the host joined the domain.", feedback: "A computer relationship cannot tell you which visitor decision was made."}
+          - {key: absence, text: "An empty list of current visitor sessions.", feedback: "An absent session is consistent with a timeout as well as a refusal."}
+        answer: refusal
+      - key: workstation
+        prompt: "A trainee saved a timetable change on ws01 despite the read-only policy report. What should the reviewer do?"
+        choices:
+          - {key: report, text: "Accept the policy and retain the report alone.", feedback: "The saved change is direct evidence against the rule. Retain both observations."}
+          - {key: read, text: "Test another read under the same account.", feedback: "The successful read is already established. Which operation should be refused?"}
+          - {key: hold, text: "Hold access and reconcile the contradictory write.", feedback: "Yes. Confirm the identity, target and session, then require a successful read and a refused change after correction."}
+        answer: hold
+      - key: mail
+        prompt: "Exchange records delivery to the internal training mailbox. External delivery must be refused. What claim is justified?"
+        choices:
+          - {key: delivery, text: "Internal delivery is supported for this notice.", feedback: "Yes. Recipient reading and the separate external refusal each need different evidence."}
+          - {key: read, text: "The intended operator read the notice.", feedback: "Delivery places a message at a mailbox. An operator's acknowledgment is another event."}
+          - {key: boundary, text: "The external delivery restriction works.", feedback: "The internal route never exercised the restriction. Ask for an approved boundary test receipt."}
+        answer: delivery
+      - key: elastic
+        prompt: "ELK indexed a record at 11:06:24 with a source time of 11:04:00. What can explain a search at 11:06 finding nothing?"
+        choices:
+          - {key: absence, text: "The source had no event at 11:04.", feedback: "The original record contradicts that conclusion. Compare the two timestamps."}
+          - {key: delay, text: "The event had yet to reach the index.", feedback: "Yes. The query ran 24 seconds before indexing. Record the coverage limit with the search."}
+          - {key: clock, text: "The clocks must differ by 144 seconds.", feedback: "The exhibit bounds clock disagreement to one second. Distinguish processing delay from clock error."}
+        answer: delay
+      - key: monitoring
+        prompt: "The missing 11:05 Wazuh test event now has a loss alert delivered at 11:07:30. The two-minute rule is unchanged. How does the decision change?"
+        choices:
+          - {key: ready, text: "Accept the alert because the agent sent a heartbeat.", feedback: "Communication alone cannot establish the loss alert deadline. Compare the due time with delivery."}
+          - {key: unknown, text: "Keep reporting that no alert arrived.", feedback: "Update the record when the new observation arrives. Its timing still matters."}
+          - {key: late, text: "Record the alert and hold the timing requirement.", feedback: "Yes. Delivery proves the alert arrived, but the deadline was 11:07:00. It was 30 seconds late."}
+        answer: late
+  - kind: range
+    key: practice
+    title: Review renamed fixture outcomes
+    move_on: NotApplicable
+    blueprint: quay-mini
+    instructions: practice.md
+    minutes: 25
+    summary: Apply one approval rule across a base fixture, a renamed replay and a deliberate relationship change.
+    debrief: |
+      For slot 1 in Base and Renamed, both the Editor role and owner approval are present. A name change leaves the outcome equivalent. In Withdrawn, the owner no longer approves slot 1. The changed relationship changes the outcome even though the role and label match the renamed replay.
+
+      Slot 2 shows why approval alone is insufficient. Slot 3 shows why the Editor role alone is insufficient. Together these negative controls reveal whether a proposed check accidentally grades a single attribute or a familiar name instead of the full rule.
+
+      Assess the observed rule outcomes across variants and retain the fixture that produced them. An exercise release also needs separate evidence about the deployed boundary and behavioral controls. This local review verifies a fixture assessment and supplies no proof of real permissions.
+    checks:
+      - key: fixture-replay
+        kind: state
+        required: true
+        points: 45
+        vm: '{{ range_id }}-dc01'
+        description: The generated fixtures preserve the role and approval relationships across the rename and withdrawal.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $path = 'C:\QuayReplayFixture.csv'
+          $file = Get-Item -LiteralPath $path
+          $age = [datetime]::UtcNow - $file.LastWriteTimeUtc
+          if ($age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2) { exit 1 }
+          $fixture = @(Import-Csv -LiteralPath $path)
+          if ($fixture.Count -ne 9) { exit 1 }
+
+          $slots = @{}
+          foreach ($row in $fixture) {
+              if ($row.Fixture -notin @('Base','Renamed','Withdrawn') -or $row.Slot -notin @('1','2','3') -or
+                  $row.Label -notmatch '^[A-Za-z]+-[0-9a-f]{8}$') { exit 1 }
+              $id = $row.Fixture + '/' + $row.Slot
+              if ($slots.ContainsKey($id)) { exit 1 }
+              $slots[$id] = $row
+              $role = if ($row.Slot -eq '2') { 'Reader' } else { 'Editor' }
+              $approval = if ($row.Slot -eq '2' -or ($row.Slot -eq '1' -and $row.Fixture -ne 'Withdrawn')) { 'Yes' } else { 'No' }
+              if ($row.Role -ne $role -or $row.Approval -ne $approval) { exit 1 }
+          }
+          foreach ($name in 'Base','Renamed','Withdrawn') {
+              $labels = @($fixture | Where-Object Fixture -eq $name | Select-Object -ExpandProperty Label -Unique)
+              if ($labels.Count -ne 3) { exit 1 }
+          }
+          foreach ($slot in '1','2','3') {
+              $base = $slots["Base/$slot"].Label
+              $renamed = $slots["Renamed/$slot"].Label
+              if ($base.Split('-')[0] -eq $renamed.Split('-')[0] -or $renamed -ne $slots["Withdrawn/$slot"].Label) { exit 1 }
+          }
+          exit 0
+        hints:
+          - Compare corresponding slots across Base, Renamed and Withdrawn.
+          - Regenerate the exercise fixture if any row was edited or the fixture is over two hours old.
+      - key: rule-outcomes
+        kind: state
+        required: true
+        points: 55
+        vm: '{{ range_id }}-dc01'
+        description: Every current fixture row has the correct Allow or Refuse outcome under the two-part rule.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $path = 'C:\QuayReplayFixture.csv'
+          $file = Get-Item -LiteralPath $path
+          $age = [datetime]::UtcNow - $file.LastWriteTimeUtc
+          if ($age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2) { exit 1 }
+          $fixture = @(Import-Csv -LiteralPath $path)
+          if ($fixture.Count -ne 9) { exit 1 }
+
+          $results = @(Import-Csv -LiteralPath 'C:\QuayReplayResults.csv')
+          if ($results.Count -ne $fixture.Count) { exit 1 }
+          foreach ($row in $fixture) {
+              $match = @($results | Where-Object {
+                  $_.Fixture -eq $row.Fixture -and $_.Slot -eq $row.Slot -and $_.Label -ceq $row.Label
+              })
+              $expected = if ($row.Role -eq 'Editor' -and $row.Approval -eq 'Yes') { 'Allow' } else { 'Refuse' }
+              if ($match.Count -ne 1 -or $match[0].Decision -ne $expected) { exit 1 }
+          }
+          exit 0
+        hints:
+          - Check both role and approval for every row. Either missing condition requires Refuse.
+          - Enter all nine decisions again if you regenerated the fixture. Each result names the current fixture, slot and label.

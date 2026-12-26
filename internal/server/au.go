@@ -83,7 +83,7 @@ func (s *Server) submitAU(w http.ResponseWriter, r *http.Request, p identity.Per
 				exam = &ranges.Exam{AssignmentID: rs.Sitting, Submits: rs.Submits}
 			}
 			var err error
-			at, err = s.ranges.Submit(ctx, p, ranges.Unit{Course: rs.Slug, Key: rs.Unit}, rs.Version, req.Answers, exam,
+			at, err = s.ranges.Submit(ctx, p, ranges.Unit{Course: rs.Slug, Key: rs.Unit, RequireDomain: rs.RequireDomain}, rs.Version, req.Answers, exam,
 				ranges.Bind{Launch: rs.Launch, Action: rs.Action, Check: check})
 			return err
 		})
@@ -93,7 +93,7 @@ func (s *Server) submitAU(w http.ResponseWriter, r *http.Request, p identity.Per
 	var mismatch ranges.RangeMismatchError
 	switch {
 	case errors.Is(err, ranges.ErrExamEnded), errors.Is(err, ranges.ErrExamSigned), errors.As(err, &used),
-		errors.As(err, &down), errors.Is(err, ranges.ErrLaunchUsed), errors.Is(err, ranges.ErrNoUnitRange), errors.As(err, new(ranges.ReceiptError)),
+		errors.Is(err, ranges.ErrDomainUnavailable), errors.As(err, &down), errors.Is(err, ranges.ErrLaunchUsed), errors.Is(err, ranges.ErrNoUnitRange), errors.As(err, new(ranges.ReceiptError)),
 		errors.Is(err, ranges.ErrRangeReplaced), errors.Is(err, ranges.ErrRangeUnconfirmed), errors.Is(err, ranges.ErrNoTunnel):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &mismatch):

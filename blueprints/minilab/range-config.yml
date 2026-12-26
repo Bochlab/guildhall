@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# GOAD MINILAB adapted to native Ludus domain provisioning.
+network:
+  inter_vlan_default: REJECT
+  external_default: REJECT
+ludus:
+  - vm_name: "{{ range_id }}-DC01"
+    hostname: dc
+    template: win2019-server-x64-template
+    vlan: 10
+    ip_last_octet: 10
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: false}
+    domain: {fqdn: mini.lab, role: primary-dc}
+  - vm_name: "{{ range_id }}-WS01"
+    hostname: ws
+    template: win10-22h2-x64-enterprise-template
+    vlan: 10
+    ip_last_octet: 11
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: false}
+    domain: {fqdn: mini.lab, role: member}

@@ -1,0 +1,150 @@
+title: GOAD - Active Directory foundations
+tags: [active-directory, "path:1/6:Active Directory security with GOAD", "path:1/6:System administration with GOAD"]
+description: Follow a missing sailing manifest through the Game of Active Directory lab and decide which system can answer each question.
+style: course
+objectives:
+  - Distinguish a directory account, a computer and a business record.
+  - Map domains and forests and separate service discovery from contact.
+  - Bound a replication claim using dated records.
+  - Trace a duty through nested groups and design a positive and a negative test.
+units:
+  - {kind: page, key: desk, title: Follow the first sailing, page: desk.md}
+  - kind: knowledge_check
+    key: dispatch
+    title: Route the next call
+    questions:
+      - key: moved
+        prompt: "Two clerks can sign in and read the same old manifest. A supervisor reports saving a new copy. What would you compare first?"
+        choices:
+          - {key: login, text: The two clerks’ account creation dates, feedback: Both sessions can read. An account date cannot identify the document being served.}
+          - {key: file, text: The paths and versions of the two copies, feedback: Yes. Compare the file that the supervisor saved with the one the clerks read before changing access.}
+          - {key: domain, text: The number of controllers at each port, feedback: "Directory replication concerns directory objects. What service holds the document?"}
+        answer: file
+  - {kind: page, key: chart, title: Draw the two forests, page: chart.md}
+  - {kind: page, key: locator, title: Find the first missing answer, page: locator.md}
+  - kind: knowledge_check
+    key: direction
+    title: Which team should respond?
+    questions:
+      - key: contact
+        prompt: "The desk gets a controller name but contact fails. What do you want next?"
+        choices:
+          - {key: desk, text: A contact test from a peer on the same network, feedback: "Yes. A working peer shifts attention to the desk. A shared failure widens the inquiry."}
+          - {key: account, text: A new employee record from the payroll team, feedback: "We have no evidence that the request reached an account check."}
+          - {key: dns, text: A second copy of the same cached service record, feedback: "A repeated advertisement still leaves contact untested."}
+        answer: desk
+      - key: trees
+        prompt: "Which pair belongs to the same forest in our inventory?"
+        choices:
+          - {key: one, text: winterfell and meereen, feedback: "The first serves north. Which forest contains essos?"}
+          - {key: two, text: meereen and kingslanding, feedback: "These serve the roots of separate forests. A relationship between them preserves that separation."}
+          - {key: three, text: kingslanding and winterfell, feedback: "Yes. The root domain and north share a forest."}
+        answer: three
+  - {kind: page, key: copies, title: Put a time on each copy, page: copies.md}
+  - {kind: page, key: roster, title: Read a transfer record, page: roster.md}
+  - kind: knowledge_check
+    key: identity
+    title: Check the account history
+    questions:
+      - key: history
+        prompt: "A newly created account has the departing clerk’s name. What should you compare with the historical permission?"
+        choices:
+          - {key: ou, text: Enclosing OU, feedback: "An OU can contain both records at different times. What follows an identity?"}
+          - {key: sid, text: Principal SID, feedback: "Yes. A new object with the same account name has a new SID."}
+          - {key: dns, text: Domain suffix, feedback: "A domain contains many accounts. Which value singles one out?"}
+        answer: sid
+      - key: dn
+        kind: ordering
+        prompt: "Rebuild the distinguished name of Jo in Gates under Staff in example.com."
+        choices:
+          - {key: jo, text: CN=Jo}
+          - {key: gates, text: OU=Gates}
+          - {key: staff, text: OU=Staff}
+          - {key: example, text: DC=example}
+          - {key: com, text: DC=com}
+        feedback: "Start at Jo and walk outwards through Gates and Staff. End with the domain components in DNS order."
+  - {kind: page, key: nesting, title: Trace a read permission, page: nesting.md}
+  - kind: flashcards
+    key: cards
+    title: Rebuild your directory vocabulary
+    move_on: NotApplicable
+    cards:
+      - {key: locator, front: "What does an SRV answer establish?", back: "A service was advertised at a host and port. Contact is a separate test."}
+      - {key: container, front: "Where can we delegate management of a department’s accounts?", back: "An OU can group them for delegated administration."}
+      - {key: replica, front: "Why record the controller and time?", back: "Different replicas may show a change at different times."}
+      - {key: principal, front: "Which value distinguishes identically named new and retired accounts?", back: The SID of each principal.}
+      - {key: groups, front: "Which group in our design receives Read?", back: "The domain local resource group. It contains the global duty group."}
+      - {key: forest, front: "What do domains of a forest share?", back: A schema and configuration under a common administrative foundation.}
+  - {kind: page, key: sheet, title: Identity desk card, page: sheet.md, move_on: NotApplicable, sheet: true}
+  - kind: quiz
+    key: crossing
+    title: Brief the night supervisor
+    pass_mark: 0.8
+    questions:
+      - key: boundary
+        prompt: "An acquired company joins the same office network. Which fact best supports keeping separate forest administration?"
+        choices:
+          - {key: floor, text: The teams work on different floors, feedback: Physical separation says little about administrative authority.}
+          - {key: subnet, text: The offices use different subnets, feedback: Network placement can inform sites within a forest.}
+          - {key: control, text: Neither team accepts the other’s administrators, feedback: Shared forest control requires mutual confidence in that administration.}
+        answer: control
+      - key: locate
+        prompt: "A replacement desk reaches the public timetable. It receives no internal service records. Which comparison is most informative?"
+        choices:
+          - {key: resolver, text: Its DNS settings against a working peer, feedback: A public answer alone says little about internal service discovery.}
+          - {key: print, text: Its default printer against a working peer, feedback: A printer setting cannot establish the source of service records.}
+          - {key: group, text: Its operator’s job against the duty roster, feedback: The missing observation precedes the folder permission decision.}
+        answer: resolver
+      - key: replica
+        prompt: "At 12:01 a new membership is absent on B. At 12:06 it is present there. Which conclusion can the supervisor defend?"
+        choices:
+          - {key: exact, text: Replication took five minutes, feedback: The write and arrival times are both unknown.}
+          - {key: seen, text: B showed the change by 12:06, feedback: Only the bounds of the observations are established.}
+          - {key: all, text: Every session refreshed by 12:06, feedback: The observation concerns a directory copy.}
+        answer: seen
+      - key: group
+        prompt: "A new department stores users in an OU named Packing. Which design lets the file owner review one permission entry as staff change?"
+        choices:
+          - {key: group, text: Grant Read to a resource group containing the staff group, feedback: The permission remains stable as staff membership changes.}
+          - {key: people, text: Grant Read separately to each user listed in Packing, feedback: Every departure leaves the owner another entry to review.}
+          - {key: ou, text: Grant Read to the OU containing the current staff, feedback: A container is not a security principal.}
+        answer: group
+      - key: prove
+        prompt: "A clerk should see a timetable but never change it. Which signed test record supports both requirements?"
+        choices:
+          - {key: sign, text: Fresh sign-in succeeds and timetable is listed, feedback: Listing a name does not test file content or writing.}
+          - {key: denied, text: Editing fails and deletion fails, feedback: The clerk could still be completely locked out.}
+          - {key: pair, text: Reading succeeds and saving changes fails, feedback: These are the two intended actions under the same identity.}
+        answer: pair
+  - {kind: page, key: route, title: Study on your own or with a group, page: route.md, sheet: true, move_on: NotApplicable}
+  - kind: range
+    key: practice
+    title: Match a computer to its domain
+    move_on: NotApplicable
+    blueprint: quay-mini
+    minutes: 15
+    instructions: practice.md
+    summary: Verify the identity of the domain served by the GOAD-Mini controller and explain the limits of a single observation.
+    debrief: |
+      KINGSLANDING is a computer. Its domain and the forest root have the same DNS name in this one-domain copy. Another domain could share that forest while keeping its own name and identifier.
+
+      A successful answer from this controller supports a narrow claim about contact at the time of the read. The domain object identifier lets a second analyst distinguish this copy from a rebuild with the same names. Nothing in the export tests whether another controller agrees or whether the application is serving the latest manifest.
+    checks:
+      - key: domain-record
+        kind: state
+        required: true
+        points: 100
+        vm: '{{ range_id }}-dc01'
+        description: One row identifies this controller and matches the domain object, DNS name and forest returned by this copy.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $file = Get-Item -LiteralPath C:\DomainRecord.csv
+          if ($file.PSIsContainer -or $file.Length -gt 4096 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $file.FullName)
+          if ($rows.Count -ne 1 -or $env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $r = $rows[0]
+          $d = Get-ADDomain -Current LocalComputer -Server $env:COMPUTERNAME
+          if (!$d.ObjectGUID -or $d.DNSRoot -ne 'sevenkingdoms.local' -or $r.Controller -ne $env:COMPUTERNAME -or $r.Domain -ne $d.DNSRoot -or $r.Forest -ne $d.Forest -or $r.DomainId -ne $d.ObjectGUID.ToString()) { exit 1 }
+        hints:
+          - Read the headings with Import-Csv. Which column should contain a computer name?
+          - Compare DomainId with ObjectGUID from the local domain object. A computer identifier or a value from a previous launch refers to a different object.

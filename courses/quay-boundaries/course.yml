@@ -1,0 +1,370 @@
+title: GOAD training - Policy, delegation and trusts
+tags: [active-directory, "path:3/6:Active Directory security with GOAD", "path:1/5:GOAD security assessment"]
+description: Follow policy, delegation, forest trust, and certificate decisions through North Quay Ferries. Review synthetic configuration evidence and protect the scope dispatch needs.
+style: course
+objectives:
+  - Restore a training membership in GOAD and corroborate identity continuity with an export and ordered controller events.
+  - Predict effective Group Policy for a user and computer and reconcile that prediction with a captured result.
+  - Distinguish directory administration, service delegation, forest authentication, and resource authorization in a scope review.
+  - Evaluate whether a certificate design supports its intended identity, purpose, issuance scope, and status checks.
+  - Trace shared authority in a configuration graph and propose controls and evidence that preserve approved dispatch work.
+units:
+  - kind: page
+    key: policy-scope
+    title: Trace policy to the desk
+    page: policy-scope.md
+  - kind: page
+    key: policy-results
+    title: Compare prediction with results
+    page: policy-results.md
+  - kind: knowledge_check
+    key: policy-check
+    title: Decide what applies
+    questions:
+      - key: enforced-filter
+        prompt: >-
+          A domain link is Enforced. Its computer policy filter excludes the backup desk.
+          The backup desk's OU also blocks inheritance. Does this GPO configure the backup desk?
+        choices:
+          - key: filter
+            text: The backup desk is outside the GPO's filter
+            feedback: The GPO is ineligible for this computer. Enforced determines precedence and survival of inheritance blocking.
+          - key: enforced
+            text: Enforced brings every domain computer into scope
+            feedback: Check eligibility first. Enforced cannot make an excluded target eligible.
+          - key: block
+            text: Block Inheritance stops every domain link at the OU
+            feedback: An eligible enforced link survives the block. In this scenario the filter excludes the desk.
+        answer: filter
+      - key: capture
+        prompt: >-
+          Modeling predicts the new setting for the relief desk. The only Results capture is from the office desk.
+          What evidence would best establish actual relief desk policy?
+        choices:
+          - key: links
+            text: The domain link list with highest priority first
+            feedback: A link list helps explain precedence. It cannot establish what the relief desk applied.
+          - key: capture
+            text: A Results capture for the relief desk and relevant user
+            feedback: Match the user, computer, and time. Confirm the particular behavior separately if the decision depends on it.
+          - key: repeat
+            text: A second simulation using the same relief desk inputs
+            feedback: A repeat simulation still predicts. Use actual evidence from the destination for this question.
+        answer: capture
+  - kind: page
+    key: admin-scope
+    title: Review directory rights
+    page: admin-scope.md
+  - kind: page
+    key: service-scope
+    title: Follow delegated service identity
+    page: service-scope.md
+  - kind: knowledge_check
+    key: delegation-check
+    title: Identify delegated authority
+    questions:
+      - key: editor
+        prompt: >-
+          A group can manage links on the Relief OU. The request is to change the content
+          of a policy already linked there. Which permission should the owner verify?
+        choices:
+          - key: links
+            text: Manage links on the Relief OU
+            feedback: This scope controls the links and related OU settings. Review rights on the policy object for a content edit.
+          - key: apply
+            text: Apply Group Policy for the Relief OU computers
+            feedback: Application rights determine which subjects can receive settings. Review who can edit the policy itself.
+          - key: edit
+            text: Edit settings on the specific Group Policy Object
+            feedback: Editing changes the shared settings. Verify every link that could distribute the new contents.
+        answer: edit
+      - key: backend
+        prompt: >-
+          The records service receives a delegated request carrying Mina's identity. Her session
+          has read access, and the service denies her request to modify a row. Which control made that decision?
+        choices:
+          - key: resource
+            text: The records service's authorization rules
+            feedback: The back end evaluates Mina's rights for the requested operation.
+          - key: delegate
+            text: The configuration that permits delegation to the back end
+            feedback: Delegation supplies an identity to the target service. Check how the service authorizes writes.
+          - key: ou
+            text: The permission to manage user objects in Mina's OU
+            feedback: That permission governs directory operations by an administrator. The records service owns this write decision.
+        answer: resource
+  - kind: page
+    key: forest-trust
+    title: Trace trust direction
+    page: forest-trust.md
+  - kind: page
+    key: partner-review
+    title: Review partner access
+    page: partner-review.md
+  - kind: knowledge_check
+    key: trust-check
+    title: Decide which gate applies
+    questions:
+      - key: direction
+        prompt: >-
+          A partner's accounts must read one resource hosted by North Quay. Which statement describes the accepting direction?
+        choices:
+          - key: partner
+            text: The partner trusts North Quay's account forest
+            feedback: This would allow the partner side to accept North Quay identities. Locate the resource owner in the stated request.
+          - key: north
+            text: North Quay trusts the partner's account forest
+            feedback: The resource side accepts the partner's identities. Host authentication and resource permission remain separate checks.
+          - key: mutual
+            text: Both sides need to accept identities for this read
+            feedback: A read by a partner account at a North Quay resource requires the route in one direction.
+        answer: north
+      - key: allowed
+        prompt: >-
+          Under selective authentication, a scheduler can authenticate to the archive host.
+          The controlling share permissions grant that scheduler no access. Can the scheduler open the archive?
+        choices:
+          - key: open
+            text: Yes, because the trust is transitive
+            feedback: Transitivity is about eligible trust paths. Find the permission for the archive read.
+          - key: host
+            text: Yes, because the host accepted authentication
+            feedback: The authentication grant places the request at the resource gate. The share still checks permission.
+          - key: deny
+            text: No, because archive read access is missing
+            feedback: The request must pass the resource check for read access after authentication.
+        answer: deny
+  - kind: page
+    key: certificate-chain
+    title: Trace the certificate chain
+    page: certificate-chain.md
+  - kind: page
+    key: certificate-templates
+    title: Review certificate issuance
+    page: certificate-templates.md
+  - kind: knowledge_check
+    key: pki-check
+    title: Decide what a certificate proves
+    questions:
+      - key: issued
+        prompt: >-
+          The template editor has narrowed a published template to Server Authentication. Which record helps
+          the owner determine whether older, broader certificates need follow-up?
+        choices:
+          - key: current
+            text: The current template's purposes tab
+            feedback: That supplies the current issuance policy. Use evidence about certificates already issued under the earlier version.
+          - key: issuer
+            text: The CA's issued certificate inventory
+            feedback: Match certificates to the earlier template and their validity and purpose. Then decide what follow-up is needed.
+          - key: root
+            text: The list of trusted roots on the relief desk
+            feedback: The trust store helps explain why a client accepts an issuer chain. It is not an inventory of issued certificates.
+        answer: issuer
+      - key: revocation
+        prompt: >-
+          The desk trusts the root and builds the portal's chain. Its validation policy requires fresh revocation status.
+          The only available CRL is expired. Which conclusion does the evidence support?
+        choices:
+          - key: listed
+            text: The portal certificate was revoked before expiration
+            feedback: An expired list alone supplies no current revocation decision. Check reachability and fresh publication.
+          - key: ready
+            text: A trusted root is sufficient to approve the connection
+            feedback: For this client, a valid path to the root still leaves the fresh status requirement.
+          - key: unknown
+            text: The desk cannot establish current revocation status
+            feedback: Verify that a fresh list is published and reachable, and check the client's resulting decision.
+        answer: unknown
+  - kind: page
+    key: review-graph
+    title: Trace shared authority
+    page: review-graph.md
+  - kind: page
+    key: review-sheet
+    title: Keep a review record
+    page: review-sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: flashcards
+    key: scope-cards
+    title: Recall boundary decisions
+    cards:
+      - key: link
+        front: Where do you look for where a Group Policy Object may apply?
+        back: Its site, domain, and OU links and the target's eligibility. Several links can refer to the same object.
+      - key: merge
+        front: In loopback Merge, whose location can contribute user settings after the usual user list?
+        back: The computer's directory location. Its appended user settings have higher precedence in normal conflicts.
+      - key: results
+        front: What distinguishes a Group Policy Results report from Modeling?
+        back: Results reports policy applied to the captured destination and user. Modeling predicts from its specified inputs.
+      - key: directory
+        front: What makes a directory delegation narrow?
+        back: A named principal has only the required operation on specified objects or descendant object classes, within the approved scope.
+      - key: service
+        front: Who specifies eligible front-end identities with resource-based constrained delegation?
+        back: The back-end account's owner controls the configuration on the resource account.
+      - key: trust
+        front: In a one-way resource scenario, who trusts whom?
+        back: The resource side trusts the account side. The resource owner still authorizes requested operations.
+      - key: selective
+        front: What does Allowed to Authenticate do in the selective trust example?
+        back: It permits the approved account or group to authenticate to the specified resource computer. Resource permissions remain a separate gate.
+      - key: issuance
+        front: What is the difference between storing a template and configuring a CA to issue it?
+        back: Storage makes the template available in the directory. The enterprise CA must also be configured to issue it.
+      - key: purpose
+        front: What does Enhanced Key Usage describe?
+        back: A certificate's permitted uses, such as Server Authentication. Clients enforce their own validation policy.
+      - key: concentration
+        front: What evidence can show that two approval roles are independent in practice?
+        back: Compare effective role memberships with the approval records for the same change. Separate labels alone leave this unresolved.
+  - kind: quiz
+    key: boundary-quiz
+    title: Review a new approval
+    pass_mark: 0.8
+    questions:
+      - key: loopback
+        prompt: >-
+          A training desk uses loopback Replace. A user setting is present only in a GPO linked to
+          the person's Staff OU, outside the computer's policy scope. Where should you look for the setting at that desk?
+        choices:
+          - key: staff
+            text: The user's Staff OU link supplies it as usual
+            feedback: Replace uses user settings from the computer's policy list. The Staff link is outside that list in this case.
+          - key: computer
+            text: User settings from the computer's applicable GPO list
+            feedback: Under Replace that list supplies user policy. If no eligible GPO there defines the setting, it is not supplied by this Staff link.
+          - key: order
+            text: The configured link order on the Staff OU
+            feedback: Link order breaks conflicts within a location. The Staff OU's link is outside scope under Replace in this example.
+        answer: computer
+      - key: directory
+        prompt: >-
+          The weekend supervisor must update only the SeasonalRota group's membership.
+          Which grant matches this task?
+        choices:
+          - key: group
+            text: Write membership on the SeasonalRota group object
+            feedback: The grant names the intended operation and object. Confirm the supervisor has no wider effective grant.
+          - key: resets
+            text: Reset user passwords in the Seasonal OU
+            feedback: A password reset does not change group membership. Review the right on the specific group object.
+          - key: links
+            text: Manage Group Policy links in the Seasonal OU
+            feedback: This affects where policy applies. The task requires changing a single group's membership.
+        answer: group
+      - key: referral
+        prompt: >-
+          A clerk can authenticate to the partner host. The partner preview front end can show the clerk's
+          landing page. The approved delegation targets the Archive service only. Can the reviewer assume the
+          preview can also act for the clerk at the separate Payroll service?
+        choices:
+          - key: trust
+            text: Yes, because the forest trust admits the clerk
+            feedback: The trust supplies an authentication path for the account. Check the front end's approved back-end target separately.
+          - key: landing
+            text: Yes, because the front end authenticated the clerk
+            feedback: The landing page confirms a front-end interaction. Acting for a user to Payroll would need its own target authorization.
+          - key: scope
+            text: No, because the delegated target is Archive
+            feedback: The front-end interaction and the delegated back-end scope answer separate questions. Archive's permissions remain its own decision.
+        answer: scope
+      - key: issuance
+        prompt: >-
+          Today's approved server certificate has a healthy chain. A pending template change broadens
+          enrollment to all staff devices, while the portal is still the only approved enrollee.
+          What should the reviewer do?
+        choices:
+          - key: chain
+            text: Approve because clients accept the current chain
+            feedback: Chain validation describes a presented certificate. The pending change needs an independent review of future issuance scope.
+          - key: publish
+            text: Require portal-only enrollment and verify issuer scope
+            feedback: Align the grant with the approved portal identity and verify the intended CA issues under the reviewed rules.
+          - key: root
+            text: Replace the trusted root before approving enrollment
+            feedback: Changing the root affects which chains are trusted. The immediate mismatch concerns who is allowed to enroll.
+        answer: publish
+      - key: review-order
+        kind: ordering
+        prompt: >-
+          An approval packet arrives with a shared editor role and a recent record of effective settings.
+          Order the review milestones from defining the requirement to validating an approved change.
+        choices:
+          - key: requirements
+            text: Establish the intended scopes with the service owners
+          - key: compare
+            text: Compare effective scope with that baseline and flag shared authority
+          - key: decide
+            text: Approve a narrower configuration and name its accountable owner
+          - key: validate
+            text: Verify the resulting success and refusal against the approved scopes
+        feedback: Establish the baseline, use it to diagnose the difference, record the decision and owner, then verify both an approved and an excluded outcome.
+  - kind: range
+    key: restore
+    title: Rehearse membership recovery on GOAD-Light
+    blueprint: goad-light
+    instructions: restore.md
+    summary: Protect a new OU on kingslanding and demonstrate recovery of an assignment without enabling its principal.
+    minutes: 55
+    debrief: |
+      A restored membership is an authorization relationship. The disabled account can still be a group member. The two conditions are independent. Preserving its SID lets you distinguish the retained object from a replacement with the same name.
+
+      Compare event 4729 with the subsequent 4728 for the same group and member. The earlier addition is setup. Use controller event record order within the same Security log and preserve both timestamps. Do not infer a file read from either event.
+
+      Compare the roster with the directory. What would the CSV omit if the OU were lost? Its protection, delegation, policy links and dependencies require a real backup and an isolated recovery exercise. Record these limits before releasing the Range.
+    checks:
+      - key: protect
+        kind: state
+        vm: "{{ range_id }}-DC01"
+        required: true
+        points: 25
+        description: The new OU at the root is protected from accidental deletion.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $ou = Get-ADOrganizationalUnit 'OU=TrainingReview,DC=sevenkingdoms,DC=local' -Properties ProtectedFromAccidentalDeletion
+          if (-not $ou.ProtectedFromAccidentalDeletion) { exit 1 }
+        hints:
+          - Check the parent of the new OU in the root domain.
+          - Enable Advanced Features in the View menu and inspect the OU’s Object tab.
+      - key: identity
+        kind: state
+        vm: "{{ range_id }}-DC01"
+        required: true
+        points: 35
+        description: The disabled member, current group and exported roster agree by identity.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $g = Get-ADGroup ReviewReaders
+          $u = Get-ADUser review.hold
+          $parent = 'OU=TrainingReview,DC=sevenkingdoms,DC=local'
+          if ($u.Enabled -or $u.DistinguishedName -ne "CN=review.hold,$parent" -or $g.DistinguishedName -ne "CN=ReviewReaders,$parent") { exit 1 }
+          if ($g.GroupCategory -ne 'Security' -or $g.GroupScope -ne 'Global') { exit 1 }
+          $m = @(Get-ADGroupMember $g)
+          $r = @(Import-Csv C:\ReviewRoster.csv)
+          if ($m.Count -ne 1 -or $r.Count -ne 1 -or $m[0].SID.Value -ne $u.SID.Value -or $r[0].MemberId -ne $u.SID.Value -or $r[0].SamAccountName -ne $u.SamAccountName) { exit 1 }
+        hints:
+          - Compare the exact OU and object names. Keep the user disabled.
+          - Read the export with Import-Csv and compare MemberId with the SID of the existing user.
+      - key: history
+        kind: state
+        vm: "{{ range_id }}-DC01"
+        required: true
+        points: 40
+        description: The same member and group have a removal followed by a recorded restoration.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $member = (Get-ADUser review.hold).SID.Value
+          $target = (Get-ADGroup ReviewReaders).SID.Value
+          function LatestMembershipRecord($eventNumber) {
+            $filter = "*[System[EventID=$eventNumber] and EventData[Data[@Name='MemberSid']='$member' and Data[@Name='TargetSid']='$target']]"
+            (Get-WinEvent -LogName Security -FilterXPath $filter -MaxEvents 1).RecordId
+          }
+          $removed = LatestMembershipRecord 4729
+          $added = LatestMembershipRecord 4728
+          if (-not $removed -or -not $added -or $added -le $removed) { exit 1 }
+        hints:
+          - The initial addition alone cannot prove recovery.
+          - Compare the latest 4729 and 4728 records for this exact member and target. Report missing audit coverage.

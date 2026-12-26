@@ -259,3 +259,23 @@ func shortVersion(v string) string {
 	short, _, _ := strings.Cut(v, "+")
 	return short
 }
+
+// Ludus lists every owner's Sources to its admin user. Keep this view Admin-only.
+func (s *Server) ludusSources(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	data, err := s.ludus.Sources(ctx, r.URL.Query().Get("source"))
+	var status *ludus.StatusError
+	switch {
+	case err == nil:
+		reply(w, http.StatusOK, data)
+	case errors.Is(err, ludus.ErrSourceID):
+		fail(w, http.StatusBadRequest, "Invalid Source ID.")
+	case errors.As(err, &status) && status.Status == http.StatusNotFound:
+		fail(w, http.StatusNotFound, "Ludus could not find this Source.")
+	case ludus.Unready(err):
+		s.internal(w, err)
+	default:
+		fail(w, http.StatusBadGateway, "Could not read Sources from Ludus.")
+	}
+}

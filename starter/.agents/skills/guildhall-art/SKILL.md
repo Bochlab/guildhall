@@ -5,7 +5,7 @@ description: Pixel art in Guildhall's style. Use when asked to make or change a 
 
 # Guildhall art
 
-Guildhall's art is 16-bit pixel art on a deep indigo night, with neon accents. Every image goes through the same four steps, so a new one sits beside the built-in art without standing out.
+Guildhall's art is 16-bit pixel art on a deep indigo night, with neon accents. Use the steps below for new in-app artwork.
 
 ## 1. Pick the kind
 
@@ -59,3 +59,9 @@ Look at each pixelated variant at 3x zoom and keep the best one. It is done when
 - The file is under 40 KB.
 
 Put it where the table says. A Range design's `banner.png` is part of that version, so raise `version` in `blueprint.yml` and make a new release in the Forge; the card shows it once that release is live. Without a `banner.png`, Guildhall picks built-in art from the Range design's tags. A Course's `banner.png` works the same way; without one, the card shows the art of its first Range Unit's Range design.
+
+Review the card in Learn with the real title and category. An explicit Course tag can supply a label over the banner even when the first Range design has a different topic. Keep the subject clear of that label.
+
+## Public masthead in a full Guildhall checkout
+
+Skip this section in a standalone content project. Work from the repository root. The README and social preview use `docs/assets/banner.webp`. The homepage selects `banner-small.webp` for small screens. Keep the whole Ludus and Proxmox credit strip below the scene in both sizes. Crop the scene independently of the credits. Preserve the approved logos, their spacing and attribution in NOTICE. Never regenerate or quantize the marks. Update the dimensions and alternative text in `site/home.html` and the text in `README.md` if the design changes. Check the site at 390, 1440 and 2560 pixels.

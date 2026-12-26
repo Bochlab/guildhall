@@ -1,0 +1,166 @@
+title: GOAD-variant-1 training - Incident response capstone
+tags: [active-directory, "path:6/6:Active Directory security with GOAD"]
+description: Decide whether to resume electronic freight releases. Reconcile a renamed directory, challenge an incomplete timeline and defend a limited change.
+style: course
+objectives:
+  - Reconstruct the two-forest architecture and separate administrative trust from data flow.
+  - Build a normalized timeline and distinguish an observed grant from an unproved transaction.
+  - Prioritize business controls and rehearse an authorized handover while preserving invoice access.
+  - Defend a release decision, a recovery plan and the evidence still required.
+units:
+  - {kind: page, key: board, title: Accept the freight commission, page: board.md}
+  - {kind: page, key: map, title: Recover the unfamiliar architecture, page: map.md}
+  - kind: knowledge_check
+    key: labels
+    title: Challenge a familiar label
+    questions:
+      - key: role
+        prompt: A machine named payroll-app is documented as a domain controller. Where should the reviewer place it?
+        choices:
+          - {key: app, text: Application zone by suffix, feedback: A suffix reflects naming practice. It cannot identify a service.}
+          - {key: controller, text: Directory role by inventory, feedback: Use the documented role. Record any need for independent confirmation.}
+          - {key: both, text: Both roles by default, feedback: A second service needs evidence of its own.}
+        answer: controller
+      - key: flow
+        prompt: Two forests have a trust. What evidence would establish that the approved connector delivered a particular record?
+        choices:
+          - {key: id, text: Matched send and receipt IDs, feedback: Correlated endpoints establish delivery of that record within the stated controls.}
+          - {key: route, text: An approved intersite route, feedback: A route describes a possibility. Find a receipt for the transaction.}
+          - {key: pair, text: The two trust directions, feedback: Trust can support authentication. Individual business messages need their own records.}
+        answer: id
+  - {kind: page, key: mandate, title: Read the signed mandate, page: mandate.md}
+  - {kind: page, key: packet, title: Reconcile the late record, page: packet.md}
+  - kind: knowledge_check
+    key: clock
+    title: Rehearse the evidence defense
+    questions:
+      - key: time
+        kind: fill_in
+        prompt: "A comparison desk at UTC+02 reports 09:17. Write the same time in UTC as HH:MM."
+        answers: ["07:17", "7:17", "07:17 UTC", "7:17 UTC"]
+        feedback: "Subtract two hours. Keep the original offset beside 07:17 UTC so another reviewer can check the conversion."
+      - key: ledger
+        prompt: A collector repeats an event number after a source log was cleared. Which comparison will best distinguish the two records?
+        choices:
+          - {key: delay, text: Ingestion delay and queue size, feedback: "These describe delivery. What identifies the source log?"}
+          - {key: number, text: Event number and account name, feedback: Both can recur after a clear. Account for the lifetime of the source log.}
+          - {key: origin, text: Source log generation and event content, feedback: Compare host and channel with the generation and original record fields before merging rows.}
+        answer: origin
+  - {kind: page, key: decision, title: Convene the change conference, page: decision.md}
+  - kind: flashcards
+    key: review
+    title: Prepare for cross-examination
+    move_on: NotApplicable
+    cards:
+      - {key: reach, front: "What proves one approved business action worked?", back: A transaction result reconciled with its independent business record.}
+      - {key: time, front: "Why retain arrival time?", back: To explain what the response team could know at each decision point.}
+      - {key: deny, front: "What makes a denial meaningful?", back: A matched positive control showing the service was usable.}
+      - {key: scope, front: "Does a successful rehearsal prove a production outcome?", back: Only the rehearsed behavior in that environment was observed.}
+  - {kind: page, key: brief, title: Portfolio and briefing Sheet, page: brief.md, sheet: true, move_on: NotApplicable}
+  - kind: range
+    key: handover
+    title: Rehearse the approved handover
+    blueprint: quay-mini
+    instructions: handover.md
+    minutes: 50
+    summary: Apply the board’s limited correction in a new directory and substantiate both continuity and retirement.
+    debrief: |
+      The authorized deputy now shares duty with the existing clerk. The vendor retains a valid account for a separate obligation. A blanket account shutdown would have broken that contract.
+
+      The controller’s 4728 and 4729 entries tie the change to the specific group and members. They record additions and removals, not a successful application release. Include a service-owner test of a permitted release, a refused release and continued invoice access. Existing sessions, direct permissions and cross-forest behavior still require separate verification.
+
+      While the Range is open, check the order of the changes against your proposed sequence. Document any window in which the actual roster diverged from the plan. Send only the redacted report through the agreed classroom channel.
+    checks:
+      - key: handoff
+        kind: state
+        required: true
+        points: 40
+        description: Both authorized clerks are enabled and hold the only direct seats in ReleaseClerks.
+        vm: "{{ range_id }}-dc01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $g = Get-ADGroup ReleaseClerks
+          $ids = @(Get-ADGroupMember $g | ForEach-Object { $_.SID.Value })
+          if ($g.GroupScope -ne 'Global' -or $g.GroupCategory -ne 'Security' -or $ids.Count -ne 2) { exit 1 }
+          foreach ($name in 'deputy.ito','duty.shah') {
+            $u = Get-ADUser $name
+            if (-not $u.Enabled -or $u.SID.Value -notin $ids) { exit 1 }
+          }
+        hints:
+          - Compare the final duty register against each direct seat.
+          - A new deputy supplements the continuing duty clerk.
+          - Verify that the global security group contains exactly duty.shah and deputy.ito.
+      - key: vendor
+        kind: state
+        required: true
+        points: 30
+        description: The vendor retains an enabled account and no release membership. Its removal is recorded.
+        vm: "{{ range_id }}-dc01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $u = Get-ADUser vendor.lane
+          $member = $u.SID.Value
+          $target = (Get-ADGroup ReleaseClerks).SID.Value
+          if (-not $u.Enabled -or $member -in @(Get-ADGroupMember ReleaseClerks -Recursive | ForEach-Object { $_.SID.Value })) { exit 1 }
+          $query = "*[System[EventID=4729] and EventData[Data[@Name='MemberSid']='$member' and Data[@Name='TargetSid']='$target']]"
+          if (-not (Get-WinEvent -LogName Security -FilterXPath $query -MaxEvents 1)) { exit 1 }
+        hints:
+          - Does the contract end or does one assignment end?
+          - Reconcile Enabled with the effective member list and the recorded removal.
+          - Compare the vendor SID with the member field in 4729 for ReleaseClerks.
+      - key: replacement
+        kind: state
+        required: true
+        points: 30
+        description: A controller record confirms the approved deputy was added to this group.
+        vm: "{{ range_id }}-dc01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $member = (Get-ADUser deputy.ito).SID.Value
+          $target = (Get-ADGroup ReleaseClerks).SID.Value
+          $query = "*[System[EventID=4728] and EventData[Data[@Name='MemberSid']='$member' and Data[@Name='TargetSid']='$target']]"
+          if (-not (Get-WinEvent -LogName Security -FilterXPath $query -MaxEvents 1)) { exit 1 }
+        hints:
+          - Identify which controller would observe the addition.
+          - The actor and member fields can refer to different accounts.
+          - Compare 4728 against the deputy and group SIDs on kingslanding.
+  - kind: quiz
+    key: defense
+    title: Respond to new testimony
+    pass_mark: 0.8
+    questions:
+      - key: timestamp
+        prompt: "A loading log at UTC+01 reports 00:03 on Friday. Which UTC time should be entered?"
+        choices:
+          - {key: early, text: "Thursday 23:03", feedback: "Subtract one hour and carry the date back."}
+          - {key: same, text: "Friday 00:03", feedback: The raw record retains that value. The normalized column needs a conversion.}
+          - {key: late, text: "Friday 01:03", feedback: A positive offset places local time ahead of UTC.}
+        answer: early
+      - key: missing
+        prompt: A dispatch workstation shows a successful network logon. The application has no transaction record during a documented outage. Which statement can be signed?
+        choices:
+          - {key: safe, text: No delivery took place during the outage, feedback: An outage makes silence a poor negative test.}
+          - {key: login, text: A network logon occurred on the workstation, feedback: The claim stays within what the host recorded.}
+          - {key: done, text: The logged-on user completed the delivery, feedback: This assigns an action without an application or dispatch record.}
+        answer: login
+      - key: nested
+        prompt: A clerk left the direct roster but a new session still has release authority. Which evidence best distinguishes two possible causes?
+        choices:
+          - {key: nested, text: Nested membership and application exceptions, feedback: These could independently account for a fresh decision.}
+          - {key: schedule, text: Shift rota and planned account expiry, feedback: Intent and actual permissions can diverge.}
+          - {key: server, text: Controller uptime and last reboot time, feedback: Uptime does not describe either source of permission.}
+        answer: nested
+      - key: unchanged
+        prompt: A billing-only contractor loses both release rights and invoice access. How should the pilot be judged?
+        choices:
+          - {key: accept, text: Pass the pilot because release was denied, feedback: The approved business dependency also matters.}
+          - {key: wide, text: Reinstate every previous assignment, feedback: That would reopen an unjustified permission.}
+          - {key: stop, text: Pause and repair the billing path alone, feedback: Preserve the denial while restoring the separately authorized service.}
+        answer: stop
+      - key: restore
+        prompt: Yesterday’s directory backup was restored successfully in isolation. What remains before approving the application recovery plan?
+        choices:
+          - {key: age, text: Confirm the date in the directory backup name, feedback: A name alone supplies no application result.}
+          - {key: test, text: Reconcile application state and test both decisions, feedback: The directory restore covers only one part of the business process.}
+          - {key: sign, text: Ask the directory operator to sign the restore log, feedback: Operator confirmation needs supporting service evidence.}
+        answer: test

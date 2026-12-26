@@ -49,12 +49,12 @@ const (
 // form: a page with nothing but its file and title, or a Range Unit.
 var unitFields = map[string][]string{
 	"short page":       {"page", "title"},
-	"short range":      {"key", "title", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
+	"short range":      {"key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "require_domain", "debrief", "checks"},
 	KindPage:           {"kind", "key", "title", "page", "move_on", "media", "sheet"},
 	KindKnowledgeCheck: {"kind", "key", "title", "move_on", "questions"},
 	KindQuiz:           {"kind", "key", "title", "move_on", "pass_mark", "questions"},
 	KindFlashcards:     {"kind", "key", "title", "move_on", "cards"},
-	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "debrief", "checks"},
+	KindRange:          {"kind", "key", "title", "move_on", "blueprint", "instructions", "summary", "minutes", "pass_mark", "submits", "require_domain", "debrief", "checks"},
 }
 
 // The moveOn rules each kind may set, the first its default. A short page is there to read and counts toward
@@ -65,7 +65,7 @@ var moveOns = map[string][]string{
 	KindKnowledgeCheck: {MoveOnCompleted, MoveOnNotApplicable},
 	KindQuiz:           {MoveOnCompletedAndPassed, MoveOnCompleted, MoveOnPassed, MoveOnCompletedOrPassed, MoveOnNotApplicable},
 	KindFlashcards:     {MoveOnCompleted, MoveOnNotApplicable},
-	KindRange:          {MoveOnPassed},
+	KindRange:          {MoveOnPassed, MoveOnNotApplicable},
 }
 
 // The WEBVTT line that starts a WebVTT file, and a cue's timing line.
@@ -294,7 +294,7 @@ func checkActivity(u *api.CourseUnit, written map[string]yaml.Node, keys map[str
 		u.MoveOn = rules[0]
 	case !slices.Contains(rules, u.MoveOn):
 		if u.Kind == KindRange {
-			return on("move_on", "move_on %q: a Range Unit is satisfied only by its graded pass, so it is Passed; leave move_on out", u.MoveOn)
+			return on("move_on", "move_on %q: a required Range Unit needs a graded pass, so it is Passed. Use NotApplicable for optional practice in an ordinary Course", u.MoveOn)
 		}
 		return on("move_on", "move_on %q is not one a %s takes: %s", u.MoveOn, strings.ReplaceAll(u.Kind, "_", " "), strings.Join(rules, ", "))
 	}

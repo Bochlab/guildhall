@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
-import { api } from "@/api/client"
-import type { Class, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress } from "@/api/types"
-import { Fragment, useState } from "react"
-import { useNavigate, useParams, Link } from "react-router"
+import { ApiError, api } from "@/api/client"
+import type { Class, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
+import { useNavigate, useParams, useSearchParams, Link } from "react-router"
 import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
-import { Check, Pencil, Plus, UserPlus } from "lucide-react"
+import { Check, ChevronDown, Pencil, Plus, UserPlus } from "lucide-react"
 import { InviteForm } from "@/shared/InviteForm"
 import { plural } from "@/lib/course"
 import { levelOf } from "@/lib/level"
@@ -15,7 +15,7 @@ import { useLive } from "@/shared/live"
 import { PeopleTable, stateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
-import { UnitsBar, StandingBadges } from "./Progress"
+import { UnitsBar, StandingBadges, ClassMissedItems } from "./Progress"
 import { useLearn } from "@/shared/ClassesOf"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
@@ -23,9 +23,13 @@ import { useMe } from "@/shared/me"
 
 const CLASSES = 25
 
+function useClasses() {
+  return useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+}
+
 /** Every Class: who is in it and what is assigned to it. Staff make them; an Admin renames and deletes them. */
 export function Classes() {
-  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const classes = useClasses()
   const [form, setForm] = useState<"make" | "invite">() // one at a time, so the page keeps one primary action
   const [search, setSearch] = useKept("search", "")
   const [max, setMax] = useKept("max", CLASSES)
@@ -52,7 +56,7 @@ export function Classes() {
 export function Everyone() {
   const me = useMe()
   const l = usePage<Person>("people", "/api/people/page")
-  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const classes = useClasses()
   const [taking, setTaking] = useState<Person>()
   const [gone, setGone] = useState("")
   const name = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
@@ -168,7 +172,7 @@ function RenameForm({ id, name, onClose }: { id: number; name: string; onClose: 
 function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: number; onCancel: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const read = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const read = useClasses()
   const assigned = read.data?.find((c) => c.id === id)?.assigned
   // Assignments that name this Class and nobody else reach nobody once it is gone.
   const emptied = assigned?.filter((a) => a.alone).length ?? 0
@@ -188,16 +192,21 @@ function DeleteClass({ id, name, n, onCancel }: { id: number; name: string; n: n
   )
 }
 
-/** One class: a Class's members against what the Class was assigned. */
+/** Keep in-flight forms and evidence scoped to one Class when switching. */
 export function ClassPage() {
   const id = Number(useParams().id)
+  return <ClassWorkspace key={id} id={id} />
+}
+
+function ClassWorkspace({ id }: { id: number }) {
+  const at = `/teach/classes/${id}`
+  const [params, setParams] = useSearchParams()
+  const showPeople = params.get("tab") === "people"
   const q = useLive<ClassProgress>(["class-progress", id], `/api/classes/${id}/progress`)
-  const [search, setSearch] = useKept("search", "")
-  const g = q.data
+  const classes = useClasses()
+  const g = q.isError && q.error instanceof ApiError && [401, 403, 404].includes(q.error.status ?? 0) ? undefined : q.data
   useTrail(g?.name)
-  const shown = (g?.members ?? []).filter((m) => found(search, [m.email]))
   const n = g?.members.length ?? 0
-  const ranged = !!g?.members.some((m) => m.ranges.length)
   const me = useMe()
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -205,90 +214,286 @@ export function ClassPage() {
   return (
     <>
       <PageHeader title={g?.name ?? "Class"} line={g ? `${g.instructors.length ? `Taught by ${taughtBy(g.instructors)}. ` : ""}${n} ${n === 1 ? "member" : "members"}.` : undefined}>
-        {n > 0 && <Button asChild><Link to={`/teach/assignments/new?class=${id}`}><Plus aria-hidden /> New Assignment</Link></Button>}
-        {g?.yours && !inviting && <Button variant={n > 0 ? "normal" : "primary"} onClick={() => setInviting(true)}><UserPlus aria-hidden /> Invite people</Button>}
+        {classes.isSuccess && classes.data.some((c) => c.id !== id) && <ClassSwitch id={id} classes={classes.data} />}
+        {g && n > 0 && <ClassAssign id={id} />}
+        {g?.yours && !inviting && (
+          <Button variant={n > 0 ? "normal" : "primary"} onClick={() => {
+            if (!showPeople) setParams({ tab: "people" })
+            setInviting(true)
+          }}><UserPlus aria-hidden /> Invite people</Button>
+        )}
         {g && me?.isAdmin && !renaming && <Button variant="normal" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Rename</Button>}
       </PageHeader>
-      {g?.instructors.length === 0 && <Note tone="warn" className="mb-4">Nobody teaches this Class now. {me?.isAdmin ? "Add an Instructor below." : "Ask an Admin to add an Instructor."}</Note>}
+      {classes.isError && <ReadError what="The Class selector" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} className="mb-4" />}
+      {g?.instructors.length === 0 && <Note tone="warn" className="mb-4">Nobody teaches this Class now. {me?.isAdmin ? "Add an Instructor under People." : "Ask an Admin to add an Instructor."}</Note>}
       {g && renaming && <RenameForm id={id} name={g.name} onClose={() => setRenaming(false)} />}
-      {inviting && <InviteForm classId={id} onClose={() => setInviting(false)} />}
-      <FilterLine what="its people" total={n} shown={shown.length} value={search} onChange={setSearch} />
-      {/* A failed read offers Retry and keeps the filter; it never says the Class is empty. Retry only reads. */}
+      {g?.yours && inviting && <InviteForm classId={id} onClose={() => setInviting(false)} />}
       {q.isError && <ReadError what="This Class's progress" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale={!!g} className="mb-4" />}
       {q.isPending && <Loading what="the Class's progress" />}
-      {q.isSuccess && n === 0 && (
-        <EmptyState art="/art/empty-people.png" title="Nobody learns in this Class yet">{g?.yours ? "Invite people or add someone below, and their progress shows here." : "An Admin, or an Instructor of the Class, puts people in it."}</EmptyState>
-      )}
-      {g && n > 0 && (
-        <>
-          {shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
-            <Table label={`Progress of ${g.name}`} head={["Person", "Level", ...(ranged ? ["Range"] : []),
-              ...g.campaigns.map((c) => (
-                <Fragment key={`campaign-${c.id}`}>
-                  <Link className="text-ink hover:underline" to={`/teach/assignments/${c.id}`}>{c.title}<span className="sr-only">: open the Campaign</span></Link>
-                  <span className="block text-count font-normal">Campaign, {c.steps.length} Courses</span>
-                </Fragment>
-              )),
-              ...g.courses.map((c) => (
-                <Fragment key={c.slug}>
-                  <Link className="text-ink hover:underline" to={evidenceOf(c.slug)}>{c.title}<span className="sr-only">: open its people</span></Link>
-                  {c.assigned && <span className="ml-1.5 text-count font-normal">assigned</span>}
-                </Fragment>
-              ))]}>
-              {shown.map((m) => (
-                <tr key={m.id}>
-                  <td className="sm:min-w-52"><Who email={m.email} avatar={m.avatar} /></td>
-                  <Cell label="Level" className="whitespace-nowrap">{levelOf(m.xp)} <span className="text-muted">· {m.xp} XP</span></Cell>
-                  {ranged && (m.ranges.length ? <Cell label="Range" className="sm:min-w-44"><RangeLinks ranges={m.ranges} of={m.email} at={`/teach/classes/${id}`} /></Cell> : <NoCell />)}
-                  {g.campaigns.map((c) => {
-                    const p = m.campaigns.find((x) => x.id === c.id)
-                    if (!p) return <NoCell key={`campaign-${c.id}`} />
-                    // As this member's Home shows it, and as the Campaign's roster does.
-                    const next = campaignNext(p, c)
-                    return (
-                      <Cell key={`campaign-${c.id}`} label={c.title} className="sm:min-w-56">
-                        <div className="grid gap-1">
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="whitespace-nowrap">{p.stepsDone}/{p.steps.length} done</span>
-                            <Badge tone={next.tone}>{next.label === "Finished" && <Check aria-hidden />}{next.label}</Badge>
-                            {p.pastDue && <Badge tone="bad">Past due</Badge>}
-                          </span>
-                          {next.at?.slug ? (
-                            <Link className="text-ink hover:underline [overflow-wrap:anywhere]" to={evidenceOf(next.at.slug, m.id, next.at.version)}>{next.text}<span className="sr-only">: open {m.email}'s evidence in {next.at.title}</span></Link>
-                          ) : <span className="text-muted [overflow-wrap:anywhere]">{next.text}</span>}
-                        </div>
-                      </Cell>
-                    )
-                  })}
-                  {g.courses.map((c) => {
-                    const st = m.courses[c.slug]
-                    if (!st) return <NoCell key={c.slug}><span className="sr-only">: not taking it</span></NoCell>
-                    return (
-                      <Cell key={c.slug} label={c.title} className="sm:min-w-44">
-                        <Link className="grid gap-1 text-ink hover:underline" to={evidenceOf(c.slug, m.id)}>
-                          {st.submitsAllowed ? <>
-                            <span className="whitespace-nowrap">{st.submits ?? 0} of {plural(st.submitsAllowed, "Submit")}</span>
-                            <span><Badge tone="warn">Waiting for review</Badge></span>
-                          </> : <>
-                            <UnitsBar s={st} who={`${nameOf(m.email)} in ${c.title}`} />
-                            <StandingBadges s={st} />
-                          </>}
-                          <span className="sr-only">: open {m.email}'s evidence in {c.title}</span>
-                        </Link>
-                      </Cell>
-                    )
-                  })}
-                </tr>
-              ))}
-            </Table>
-          )}
-          {!g.campaigns.length && !g.courses.length && <p className="mt-3 text-small text-muted">No Course is assigned to this Class yet.</p>}
-        </>
-      )}
-      {g?.yours && <People id={id} name={g.name} instructors={g.instructors} />}
-      {g && me?.isAdmin && <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" onClick={() => setDeleting(true)}>Delete Class</Button>}
-      {g && deleting && <DeleteClass id={id} name={g.name} n={n} onCancel={() => setDeleting(false)} />}
+      {g && <>
+        <nav aria-label="Parts of this Class" className="mb-4 flex flex-wrap gap-5 border-b border-line">
+          <Link to={at} aria-current={!showPeople ? "page" : undefined} className={classTab(!showPeople)}>Progress</Link>
+          <Link to={`${at}?tab=people`} aria-current={showPeople ? "page" : undefined} className={classTab(showPeople)}>People <span className="text-muted">· {plural(n, "learner")}</span></Link>
+        </nav>
+        {!showPeople && n > 0 && <ClassRoster g={g} />}
+        {!n && q.isSuccess && (!showPeople || g.yours) && (
+          <EmptyState art="/art/empty-people.png" title="Nobody learns in this Class yet">
+            {g.yours ? "Invite people or add someone under People, and their progress shows here." : "An Admin, or an Instructor of the Class, puts people in it."}
+          </EmptyState>
+        )}
+        {showPeople && (g.yours ? <People id={id} name={g.name} instructors={g.instructors} /> : <ReadOnlyPeople g={g} />)}
+        {me?.isAdmin && <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" onClick={() => setDeleting(true)}>Delete Class</Button>}
+        {deleting && me?.isAdmin && <DeleteClass id={id} name={g.name} n={n} onCancel={() => setDeleting(false)} />}
+      </>}
     </>
+  )
+}
+
+const classTab = (active: boolean) => `border-b-2 px-1 py-2 text-small hover:text-accent ${active ? "border-accent font-semibold text-accent" : "border-transparent text-muted"}`
+
+function ClassAssign({ id }: { id: number }) {
+  const [open, setOpen] = useState(false)
+  const menu = useId()
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener("pointerdown", dismiss)
+    document.addEventListener("focusin", dismiss)
+    return () => {
+      document.removeEventListener("pointerdown", dismiss)
+      document.removeEventListener("focusin", dismiss)
+    }
+  }, [open])
+  const target = `/teach/assignments/new?class=${id}`
+  const item = "block rounded-sm px-3 py-2.5 text-ui font-semibold hover:bg-active focus-visible:bg-active"
+  return <div ref={root} className="relative max-sm:w-full" onKeyDown={event => {
+    if (open && event.key === "Escape") {
+      setOpen(false)
+      root.current?.querySelector("button")?.focus()
+    }
+  }}>
+    <Button aria-expanded={open} aria-controls={open ? menu : undefined} onClick={() => setOpen(!open)}>
+      <Plus aria-hidden /> Assign <ChevronDown aria-hidden />
+    </Button>
+    {open && <div id={menu} className="absolute z-20 mt-1 w-60 rounded-lg border border-border bg-panel p-1 shadow-lg sm:right-0">
+      <Link className={item} to={target}>Course or Range design</Link>
+      <Link className={item} to={`${target}&kind=campaign`}>Campaign
+        <span className="block text-small font-normal text-muted">A sequence for this Class</span>
+      </Link>
+    </div>}
+  </div>
+}
+
+function ClassSwitch({ id, classes }: { id: number; classes: Class[] }) {
+  const [choice, setChoice] = useState("")
+  const navigate = useNavigate()
+  const destination = classes.find((c) => c.id !== id && String(c.id) === choice)
+  return (
+    <form className="flex max-w-full flex-wrap items-center gap-2" onSubmit={(e) => {
+      e.preventDefault()
+      if (destination) navigate(`/teach/classes/${destination.id}`)
+    }}>
+      <label className="text-small text-muted" htmlFor="switch-class">Switch Class</label>
+      <select id="switch-class" className="input w-44 max-w-full" value={destination ? choice : ""} onChange={(e) => setChoice(e.target.value)}>
+        <option value="">Choose a Class</option>
+        {classes.filter((c) => c.id !== id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      <Button type="submit" variant="normal" disabled={!destination}>Open</Button>
+    </form>
+  )
+}
+
+type Focus = { key: string; title: string } & ({ kind: "course"; course: ClassCourse } | { kind: "campaign"; campaign: ClassCampaign })
+
+function ClassRoster({ g }: { g: ClassProgress }) {
+  const [search, setSearch] = useKept("search", "")
+  const [choice, setChoice] = useKept("focus", "")
+  const [compare, setCompare] = useKept("compare", false)
+  const [missed, setMissed] = useState(false)
+  const choices: Focus[] = [
+    ...g.campaigns.map((campaign): Focus => ({ key: `campaign:${campaign.id}`, title: campaign.title, kind: "campaign", campaign })),
+    ...g.courses.map((course): Focus => ({ key: `course:${course.slug}`, title: course.title, kind: "course", course })),
+  ]
+  const focus = choices.find((item) => item.key === choice)
+    ?? choices.find((item) => item.kind === "campaign" || item.course.assigned)
+    ?? choices[0]
+  const shown = g.members.filter((m) => found(search, [m.email]))
+  return (
+    <>
+      <FilterLine what="its people" total={g.members.length} shown={shown.length} value={search} onChange={setSearch} />
+      {focus && (
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <label htmlFor="class-focus" className="sr-only">Course or Campaign</label>
+          <select id="class-focus" className="input w-80 max-w-full" value={focus.key} onChange={(e) => { setChoice(e.target.value); setCompare(false); setMissed(false) }}>
+            {choices.map((item) => <option key={item.key} value={item.key}>{item.title} · {item.kind === "course" ? "Course" : "Campaign"}</option>)}
+          </select>
+          <Button variant="normal" onClick={() => { setCompare(!compare); setMissed(false) }}>{compare ? "Return to focus" : "Compare all"}</Button>
+          {!compare && focus.kind === "course" && (
+            <Button variant="normal" className="sm:ml-auto" aria-expanded={missed} aria-controls={missed ? "class-missed-items" : undefined}
+              onClick={() => setMissed(!missed)}>Missed items</Button>
+          )}
+        </div>
+      )}
+      {missed && !compare && focus?.kind === "course" && <>
+        <ClassMissedItems key={focus.key} slug={focus.course.slug} classId={g.id} />
+        <h2 className="section-title mb-2">Class roster · all versions</h2>
+      </>}
+      {shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : compare || !focus ? (
+        <CompareRoster g={g} shown={shown} />
+      ) : (
+        <FocusedRoster g={g} shown={shown} focus={focus} />
+      )}
+      {!focus && <p className="mt-3 text-small text-muted">No Course or Campaign is assigned to this Class yet.</p>}
+    </>
+  )
+}
+
+function PortfolioLink({ progress, member }: { progress: CampaignProgress; member: ClassMemberProgress }) {
+  return <Link className="block font-semibold text-accent hover:underline" to={`/teach/assignments/${progress.id}?portfolio=${member.id}`}>
+    {progress.portfolio === "released" ? "View portfolio" : "Review portfolio"}<span className="sr-only"> for {member.email}</span>
+  </Link>
+}
+
+function FocusedRoster({ g, shown, focus }: { g: ClassProgress; shown: ClassMemberProgress[]; focus: Focus }) {
+  const course = focus.kind === "course" ? focus.course : undefined
+  const campaign = focus.kind === "campaign" ? focus.campaign : undefined
+  const units = course ? "Required Units" : "Courses"
+  const workLink = focus.kind === "course" ? evidenceOf(focus.course.slug) : `/teach/assignments/${focus.campaign.id}`
+  return (
+    <Table label={`Progress of ${g.name}`} head={["Learner", "Standing", (
+      <>{units}<Link to={workLink} className="block text-small font-normal text-accent hover:underline">{focus.title}</Link></>
+    ), "Attention", "Next step", "Evidence"]}>
+      {shown.map((m) => {
+        const s = course && m.courses[course.slug]
+        const p = campaign && m.campaigns.find((item) => item.id === campaign.id)
+        const next = campaign && p ? campaignNext(p, campaign) : undefined
+        const evidence = course && s ? evidenceOf(course.slug, m.id)
+          : next?.at?.slug ? evidenceOf(next.at.slug, m.id, next.at.version) : undefined
+        return (
+          <tr key={m.id}>
+            <td className="sm:w-1/4">
+              <Who email={m.email} avatar={m.avatar} />
+              {m.ranges.length > 0 && <RangeLinks ranges={m.ranges} of={m.email} at={`/teach/classes/${g.id}`} />}
+            </td>
+            {s || p ? <>
+              <Cell label="Standing">{s ? (s.submitsAllowed ? <Badge tone="warn">Waiting for review</Badge> : <StandingBadges s={s} hidePastDue />)
+                : next && <Badge tone={next.tone}>{p?.portfolio && next.label === "Not started" ? "No Courses started" : next.label}</Badge>}</Cell>
+              <Cell label={units}>{s ? (s.submitsAllowed ? <span>{s.submits ?? 0} of {plural(s.submitsAllowed, "Submit")}</span>
+                : <UnitsBar s={s} who={nameOf(m.email)} />) : p && <span>{p.stepsDone}/{p.steps.length} done</span>}</Cell>
+              {s?.pastDue || p?.pastDue || p?.portfolio ? <Cell label="Attention">
+                {(s?.pastDue || p?.pastDue) && <Badge tone="bad">Past due</Badge>}
+                {p?.portfolio && <PortfolioLink progress={p} member={m} />}
+              </Cell> : <NoCell />}
+              <Cell label="Next step" className="[overflow-wrap:anywhere]">
+                {s ? courseNext(s) : next?.text}
+              </Cell>
+              {evidence ? <Cell label="Evidence">
+                <Link className="text-accent hover:underline" to={evidence}>Evidence<span className="sr-only">: open {m.email}'s evidence in {course?.title ?? next?.at?.title}</span></Link>
+              </Cell> : <NoCell />}
+            </> : <>
+              <Cell label="Standing"><span className="text-muted">Not taking it</span></Cell>
+              <NoCell /><NoCell /><NoCell /><NoCell />
+            </>}
+          </tr>
+        )
+      })}
+    </Table>
+  )
+}
+
+function courseNext(s: CourseStanding) {
+  if (s.submitsAllowed) return "Review the Exam"
+  if (s.status === "passed") return "Review result"
+  if (s.status === "not_started") return "Start the Course"
+  return "Check the next required Unit"
+}
+
+function CompareRoster({ g, shown }: { g: ClassProgress; shown: ClassMemberProgress[] }) {
+  const id = g.id
+  const ranged = g.members.some((m) => m.ranges.length)
+  return (
+    <Table label={`Progress of ${g.name}`} head={["Person", "Level", ...(ranged ? ["Range"] : []),
+      ...g.campaigns.map((c) => (
+        <Fragment key={`campaign-${c.id}`}>
+          <Link className="text-ink hover:underline" to={`/teach/assignments/${c.id}`}>{c.title}<span className="sr-only">: open the Campaign</span></Link>
+          <span className="block text-count font-normal">Campaign, {c.steps.length} Courses</span>
+        </Fragment>
+      )),
+      ...g.courses.map((c) => (
+        <Fragment key={c.slug}>
+          <Link className="text-ink hover:underline" to={evidenceOf(c.slug)}>{c.title}<span className="sr-only">: open its people</span></Link>
+          {c.assigned && <span className="ml-1.5 text-count font-normal">assigned</span>}
+        </Fragment>
+      ))]}>
+      {shown.map((m) => (
+        <tr key={m.id}>
+          <td className="sm:min-w-52"><Who email={m.email} avatar={m.avatar} /></td>
+          <Cell label="Level" className="whitespace-nowrap">{levelOf(m.xp)} <span className="text-muted">· {m.xp} XP</span></Cell>
+          {ranged && (m.ranges.length ? <Cell label="Range" className="sm:min-w-44"><RangeLinks ranges={m.ranges} of={m.email} at={`/teach/classes/${id}`} /></Cell> : <NoCell />)}
+          {g.campaigns.map((c) => {
+            const p = m.campaigns.find((x) => x.id === c.id)
+            if (!p) return <NoCell key={`campaign-${c.id}`} />
+            // As this member's Home shows it, and as the Campaign's roster does.
+            const next = campaignNext(p, c)
+            return (
+              <Cell key={`campaign-${c.id}`} label={c.title} className="sm:min-w-56">
+                <div className="grid gap-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="whitespace-nowrap">{p.stepsDone}/{p.steps.length} done</span>
+                    <Badge tone={next.tone}>{next.label === "Finished" && <Check aria-hidden />}{next.label}</Badge>
+                    {p.pastDue && <Badge tone="bad">Past due</Badge>}
+                  </span>
+                  {p.portfolio && <PortfolioLink progress={p} member={m} />}
+                  {next.at?.slug ? (
+                    <Link className="text-ink hover:underline [overflow-wrap:anywhere]" to={evidenceOf(next.at.slug, m.id, next.at.version)}>{next.text}<span className="sr-only">: open {m.email}'s evidence in {next.at.title}</span></Link>
+                  ) : <span className="text-muted [overflow-wrap:anywhere]">{next.text}</span>}
+                </div>
+              </Cell>
+            )
+          })}
+          {g.courses.map((c) => {
+            const st = m.courses[c.slug]
+            if (!st) return <NoCell key={c.slug}><span className="sr-only">: not taking it</span></NoCell>
+            return (
+              <Cell key={c.slug} label={c.title} className="sm:min-w-44">
+                <Link className="grid gap-1 text-ink hover:underline" to={evidenceOf(c.slug, m.id)}>
+                  {st.submitsAllowed ? <>
+                    <span className="whitespace-nowrap">{st.submits ?? 0} of {plural(st.submitsAllowed, "Submit")}</span>
+                    <span><Badge tone="warn">Waiting for review</Badge></span>
+                  </> : <>
+                    <UnitsBar s={st} who={`${nameOf(m.email)} in ${c.title}`} />
+                    <StandingBadges s={st} />
+                  </>}
+                  <span className="sr-only">: open {m.email}'s evidence in {c.title}</span>
+                </Link>
+              </Cell>
+            )
+          })}
+        </tr>
+      ))}
+    </Table>
+  )
+}
+
+function ReadOnlyPeople({ g }: { g: ClassProgress }) {
+  const people: { p: ClassMember; xp?: number; role: Role }[] = [
+    ...g.instructors.map((p) => ({ p, role: "instructor" as const })),
+    ...g.members.map((p) => ({ p, xp: p.xp, role: "learner" as const })),
+  ]
+  if (!people.length) return <EmptyState small title="Nobody is in this Class yet" />
+  return (
+    <Table label={`People in ${g.name}`} head={["Person", "Role", "Level"]}>
+      {people.map(({ p, xp, role }) => (
+        <tr key={`${role}-${p.id}`}>
+          <td><Who email={p.email} avatar={p.avatar} /></td>
+          <Cell label="Role">{role === "instructor" ? "Instructor" : "Learner"}</Cell>
+          {xp !== undefined ? <Cell label="Level">{levelOf(xp)} <span className="text-muted">· {xp} XP</span></Cell> : <NoCell />}
+        </tr>
+      ))}
+    </Table>
   )
 }
 

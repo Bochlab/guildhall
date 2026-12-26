@@ -1,0 +1,8 @@
+manifest_version: 1
+id: goad-wazuh
+name: GOAD-Mini - Wazuh group monitoring
+description: Trace an authorized global group change from Windows to two Wazuh manager alerts. The Ubuntu guest runs the 4.14.12 manager without an indexer or dashboard. The Windows controller is the review desk.
+version: 1.0.0
+tags: [active-directory, windows, linux, monitoring]
+config: range-config.yml
+min_ludus_version: 2.3.11

@@ -797,9 +797,9 @@ SELECT original FROM course_packages WHERE course_id = $1 AND original IS NOT NU
 
 -- name: InsertCourse :one
 -- With the number it gets once Approved: one more than the Course's newest version that was.
-INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, objectives, automatic)
+INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, objectives, automatic, tags)
 VALUES (@slug, (SELECT coalesce(max(o.version), 0) + 1 FROM courses o WHERE o.slug = @slug AND o.approved_at IS NOT NULL),
-    @digest, @title, @description, @style, @units, @submitted_by, @objectives, @automatic)
+    @digest, @title, @description, @style, @units, @submitted_by, @objectives, @automatic, @tags)
 RETURNING id, version;
 
 -- name: SaveCourseFile :exec
@@ -1198,6 +1198,10 @@ SELECT cp.class_id, p.id, p.email, p.avatar, p.deleting FROM class_people cp JOI
 -- name: ClassesOf :many
 -- The Classes one person learns in.
 SELECT class_id FROM class_people WHERE person_id = $1 ORDER BY class_id;
+
+-- name: LearnerClassNames :many
+SELECT c.name FROM class_people p JOIN classes c ON c.id = p.class_id
+WHERE p.person_id = $1 ORDER BY c.key;
 
 -- name: GetClass :one
 SELECT * FROM classes WHERE id = $1;
@@ -1809,6 +1813,60 @@ INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES (
 -- name: ListCampaignCourses :many
 -- The Courses of every Campaign, in order, for the Assignments page.
 SELECT * FROM campaign_courses ORDER BY assignment_id, position;
+
+-- name: CampaignCourseSlugs :many
+SELECT slug FROM campaign_courses WHERE assignment_id = $1 ORDER BY position;
+
+-- name: GetCampaignRubric :one
+SELECT rubric FROM campaign_rubrics WHERE assignment_id = $1;
+
+-- name: AttachCampaignRubric :execrows
+INSERT INTO campaign_rubrics (assignment_id, rubric) VALUES ($1, $2) ON CONFLICT (assignment_id) DO NOTHING;
+
+-- name: CampaignReviewAccess :one
+-- One Class owns a Campaign. A reviewer cannot be a learner on the same roster.
+SELECT (CAST(@admin AS boolean) OR EXISTS (
+    SELECT 1 FROM class_instructors ci WHERE ci.class_id = ac.class_id AND ci.person_id = @viewer
+)) AND NOT EXISTS (
+    SELECT 1 FROM class_people cp WHERE cp.class_id = ac.class_id AND cp.person_id = @viewer
+) AS permitted
+FROM assignment_classes ac JOIN assignments a ON a.id = ac.assignment_id
+WHERE a.id = @assignment_id AND a.kind = 'campaign';
+
+-- name: CampaignRosterAssignment :one
+SELECT a.* FROM assignments a
+JOIN assignment_classes ac ON ac.assignment_id = a.id
+JOIN class_people cp ON cp.class_id = ac.class_id
+JOIN people p ON p.id = cp.person_id
+WHERE a.id = @assignment_id AND a.kind = 'campaign' AND p.id = @person_id
+  AND NOT (p.disabled OR p.deleting OR p.erasing);
+
+-- name: ClassPortfolioMarks :many
+-- Apply CampaignReviewAccess to the whole Class in one read. Only current learners
+-- with a submission count. A mark can exist before the learner submits.
+SELECT cp.assignment_id, cp.person_id, cp.mark
+FROM assignment_classes ac
+JOIN campaign_portfolios cp ON cp.assignment_id = ac.assignment_id
+JOIN class_people m ON m.class_id = ac.class_id AND m.person_id = cp.person_id
+WHERE ac.class_id = @class_id AND cp.submission <> ''
+AND (CAST(@admin AS boolean) OR EXISTS (
+    SELECT 1 FROM class_instructors ci WHERE ci.class_id = ac.class_id AND ci.person_id = @viewer
+)) AND NOT EXISTS (
+    SELECT 1 FROM class_people p WHERE p.class_id = ac.class_id AND p.person_id = @viewer
+);
+
+-- name: GetCampaignPortfolio :one
+SELECT revision, submission, mark, previous_mark, shared_feedback FROM campaign_portfolios WHERE assignment_id = $1 AND person_id = $2;
+
+-- name: SaveCampaignPortfolio :exec
+-- The caller checks the shared revision in the same write transaction.
+INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback)
+VALUES (@assignment_id, @person_id, 1, @submission, @mark, 'null', @shared_feedback)
+ON CONFLICT (assignment_id, person_id) DO UPDATE SET
+    revision = campaign_portfolios.revision + 1, submission = excluded.submission, mark = excluded.mark,
+    shared_feedback = excluded.shared_feedback,
+    previous_mark = CASE WHEN excluded.mark = 'null' AND campaign_portfolios.mark <> 'null'
+                         THEN campaign_portfolios.mark ELSE campaign_portfolios.previous_mark END;
 
 -- name: CampaignCoursesOf :many
 -- Recheck membership with its stay in the Class, which the launch grant names. A Campaign has one Class.

@@ -182,13 +182,20 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 	if err := catalog.ChecksFit(unit.Checks, newConfig); err != nil {
 		return refuse("the Range design the unit launches now cannot run its Checks: " + err.Error())
 	}
-	had, err := windowsVMs(heldConfig)
+	had, err := vmsByName(heldConfig)
 	if err != nil {
 		return err
 	}
-	now, err := windowsVMs(newConfig)
+	now, err := vmsByName(newConfig)
 	if err != nil {
 		return err
+	}
+	if name := unit.RequireDomain; name != "" {
+		a, b := had[name], now[name]
+		if !a.Windows || !b.Windows || a.DomainRole != "member" || b.DomainRole != "member" ||
+			a.Domain == "" || !strings.EqualFold(a.Domain, b.Domain) {
+			return refuse("the Windows member or its domain differs from the Range design this unit requires")
+		}
 	}
 	// The VMs the Range was launched with Checks on, and those the sitting's version grades: each must be bound the
 	// same way, on a VM of the same OS.
@@ -211,8 +218,8 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 	for _, vm := range vms {
 		w1, in1 := had[vm]
 		w2, in2 := now[vm]
-		fits = fits && in1 == in2 && w1 == w2
-		windows = windows || w1 || w2
+		fits = fits && in1 == in2 && w1.Windows == w2.Windows
+		windows = windows || w1.Windows || w2.Windows
 	}
 	if !fits {
 		return refuse("the Range was launched from another Range design, with other Checks, or with a VM of another OS than the version graded")
@@ -239,12 +246,12 @@ func provisioned(ctx context.Context, q *db.Queries, personID int64, rg db.Range
 	return nil
 }
 
-// windowsVMs maps each VM of config by name to whether it runs Windows.
-func windowsVMs(config string) (map[string]bool, error) {
+// vmsByName indexes the VMs in a held or proposed Range design.
+func vmsByName(config string) (map[string]api.VM, error) {
 	vms, _, err := catalog.Network(config, nil)
-	out := map[string]bool{}
+	out := map[string]api.VM{}
 	for _, vm := range vms {
-		out[vm.Name] = vm.Windows
+		out[vm.Name] = vm
 	}
 	return out, err
 }

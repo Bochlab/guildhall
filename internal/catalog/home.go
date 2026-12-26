@@ -9,6 +9,11 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
+// LearnerClassNames returns only memberships as a learner, even for people who also teach.
+func (c *Catalog) LearnerClassNames(ctx context.Context, person int64) ([]string, error) {
+	return db.Or(ctx, c.pool).LearnerClassNames(ctx, person)
+}
+
 // MyAssignments lists the person's Assignments soonest due first, including passed Courses.
 // It omits retired Courses and Blueprints and never names other people on the Assignment.
 func (c *Catalog) MyAssignments(ctx context.Context, v Viewer) ([]api.MyAssignment, error) {
@@ -171,13 +176,19 @@ func NextIn(c *api.LearnCourse, worked []Work) *api.Continue {
 		if u.Satisfied == nil || *u.Satisfied || u.Blocked != "" {
 			return nil // counts nothing, done, or cannot be launched today
 		}
+		next := &api.Continue{Course: c.Slug, Version: c.ID, CourseTitle: c.Title, Unit: u.Key, Kind: u.Kind, Title: u.Title, Started: started}
+		if c.Progress != nil {
+			next.Units, next.UnitsPassed = &c.Progress.Units, &c.Progress.UnitsPassed
+		}
 		switch {
 		case u.Kind == KindRange && u.Blueprint != nil:
-			return &api.Continue{Course: c.Slug, Version: c.ID, CourseTitle: c.Title, Unit: u.Key, Kind: u.Kind, Title: u.Title, Rank: u.Blueprint.Rank, XP: u.XP, Started: started}
+			next.Rank, next.XP = u.Blueprint.Rank, u.XP
 		case u.Kind != KindRange && u.AU != nil && c.Exam == nil:
-			return &api.Continue{Course: c.Slug, Version: c.ID, CourseTitle: c.Title, Unit: u.Key, Kind: u.Kind, AU: u.AU, Title: u.Title, Started: started}
+			next.AU = u.AU
+		default:
+			return nil
 		}
-		return nil
+		return next
 	}
 	sitting := SittingOf(c)
 	for _, w := range worked {

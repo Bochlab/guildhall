@@ -1,5 +1,8 @@
 <section class="hero">
-  <img class="hall" src="banner.webp" width="1728" height="576" alt="A guild hall at night in pixel art. People walk up to its open door, and four flags hang between the lit windows.">
+  <picture>
+    <source media="(max-width: 40rem)" srcset="banner-small.webp" width="936" height="664">
+    <img class="hall" src="banner.webp" width="1728" height="664" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags.">
+  </picture>
   <h1>A cyber university in a box</h1>
   <p class="lead">Host it yourself. People learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each of them, and Guildhall grades what they did there.</p>
   <p class="actions"><a class="btn primary" href="#install">Get started</a> <a class="btn" href="#features">See what it does</a></p>
@@ -31,7 +34,7 @@
   <div class="door teach">
     <div>
       <h3>Teach</h3>
-      <p>Put people into Classes, give them Courses and Campaigns with dates, and see where everyone stands.</p>
+      <p>Offer one Course or assign a sequence to a Class. Review portfolios, share feedback and release grades in Guildhall.</p>
       <p>An Exam is open on set days, with a set number of Submits. An Instructor reads the evidence and signs it off.</p>
     </div>
     <a href="class.webp"><img loading="lazy" src="class.webp" width="2880" height="1800" alt="A Class of four people, with each person's progress on five Courses"><span>Enlarge</span></a>

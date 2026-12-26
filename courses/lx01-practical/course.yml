@@ -1,0 +1,133 @@
+title: GOAD lx01 · Verify Linux enrollment
+tags: [active-directory, "path:4/6:System administration with GOAD"]
+description: Compare Ubuntu enrollment, current directory records and the limits of a successful identity lookup on the GOAD-Mini lx01 extension.
+style: course
+objectives:
+  - Verify a named member’s current address and directory object against its dated Ubuntu observation.
+  - Correlate a Linux UID with the correct directory principal and distinguish identity lookup from session authorization.
+units:
+  - kind: page
+    key: evidence
+    title: What did the departures board prove?
+    page: guide.md
+    move_on: Completed
+  - kind: knowledge_check
+    key: decide
+    title: Decide whether to authorize access
+    questions:
+      - key: offline
+        prompt: During a controller outage, the board still returns a UID for a previously resolved dispatcher. What can you report?
+        choices:
+          - key: current
+            text: The dispatcher’s directory groups were refreshed during the outage.
+            feedback: The lookup returns a number. It contains no evidence about when group data was refreshed.
+          - key: local
+            text: The board resolved the name. Cached data could explain the result.
+            feedback: The observation establishes local resolution. A fresh directory response would need independent evidence.
+          - key: login
+            text: The dispatcher was authorized for a new session.
+            feedback: A UID lookup does not request a service session. The service can still refuse access.
+        answer: local
+      - key: object
+        prompt: A rebuild leaves the same DNS address but the current computer ObjectGUID differs from the approved record. What should the reviewer do?
+        choices:
+          - key: hold
+            text: Hold approval and request the replacement history and a dated machine test.
+            feedback: A different object identifier breaks the link to the original approval. Confirm the replacement before relying on its relationship.
+          - key: renew
+            text: Renew approval because the DNS result is unchanged.
+            feedback: The address can survive account replacement. It cannot demonstrate continuity of a directory object.
+          - key: incident
+            text: Declare unauthorized access because the computer object changed.
+            feedback: A legitimate rebuild can create a new object. Check the change history before assigning a cause.
+        answer: hold
+      - key: separation
+        prompt: A member authenticates successfully. The directory resolves a visitor’s name. The service refuses the visitor under a dispatchers-only policy. Which decision follows?
+        choices:
+          - key: repair
+            text: Repair the computer relationship before any further review.
+            feedback: The member’s successful test gives no indication that it needs repair. The refusal concerns a person.
+          - key: approve
+            text: Sign off on dispatcher access based on the visitor’s refusal.
+            feedback: A correct refusal supplies the negative control. An approved dispatcher still needs a separate successful service test.
+          - key: scoped
+            text: Record the expected visitor refusal and leave dispatcher access unconfirmed.
+            feedback: Each decision names its own subject. The visitor result fits the rule and gives no direct observation of a dispatcher session.
+        answer: scoped
+  - kind: range
+    key: enrollment
+    title: Compare the enrollment record with the directory
+    blueprint: goad-lx01
+    instructions: practical.md
+    minutes: 30
+    pass_mark: 1
+    summary: Verify one computer record and correlate the Linux observation with the assigned directory identity.
+    debrief: |
+      ## Which clock did you read?
+
+      The installer recorded a machine test and a Linux UID lookup on dragonstone. You read the computer object, DNS answer and user object later on kingslanding. You can describe agreement between those sources. A matching name, address and enabled account cannot establish that the member can reach the controller now.
+
+      A useful handoff names the two observation times. Give the controller comparison its own collection time. Treat the enrollment timestamp as the completion of the original checks. The Linux number and the Windows SID identify the principal in different systems. Keep both with the full principal name.
+
+      ## When to hold the board
+
+      A new object identifier calls for replacement records. An identity lookup may use cached information. In the earlier visitor case, a refusal can be the expected policy result. Reopening a service requires an authorized test of the intended user's actual operation and a separate refusal for an ineligible user. Neither sign-in is part of this ticket.
+    checks:
+      - key: machine
+        kind: state
+        description: The submitted computer row agrees with this member’s current directory object, DNS answer and enrollment record.
+        required: true
+        points: 40
+        vm: "{{ range_id }}-DC01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\LX01Host.csv'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].PSObject.Properties.Name.Count -ne 4) { exit 1 }
+          $r = $rows[0]
+          $note = Get-Content C:\ProgramData\LX01.json -Raw | ConvertFrom-Json
+          $pc = Get-ADComputer -Identity dragonstone
+          $ip = @(Resolve-DnsName $pc.DNSHostName -Type A -DnsOnly | Where-Object Type -eq A)
+          if (-not $pc.Enabled -or $pc.DNSHostName -ne 'dragonstone.sevenkingdoms.local' -or
+              $ip.Count -ne 1 -or $ip[0].IPAddress -ne $note.Address -or
+              $pc.DNSHostName -ne $note.Computer -or $note.MachineTest -ne 'Succeeded') { exit 1 }
+          if ($r.HostName -ne $pc.DNSHostName -or $r.Address -ne $ip[0].IPAddress -or
+              $r.ObjectId -ne $pc.ObjectGUID.ToString() -or $r.Enabled -ne [string]$pc.Enabled) { exit 1 }
+          exit 0
+        hints:
+          - Compare the computer’s full name and its single A record to the enrollment observation.
+          - Read the computer ObjectGUID. A user SID and a computer name answer different questions.
+          - Import the saved host CSV and compare the four fields to the current computer and DNS reads. Preserve only one row.
+      - key: person
+        kind: state
+        description: The identity row preserves the original Ubuntu time and UID with the assigned Windows account’s current SID and status.
+        required: true
+        points: 60
+        vm: "{{ range_id }}-DC01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\LX01User.csv'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].PSObject.Properties.Name.Count -ne 5) { exit 1 }
+          $r = $rows[0]
+          $note = Get-Content C:\ProgramData\LX01.json -Raw | ConvertFrom-Json
+          if ($note.Principal -notmatch '^[a-z0-9._-]+@sevenkingdoms\.local$' -or
+              $note.LinuxUid -notmatch '^[0-9]+$' -or
+              $note.ObservedUtc -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$') { exit 1 }
+          $user = Get-ADUser -Identity ($note.Principal.Split('@')[0])
+          if ($r.Principal -ne ($user.SamAccountName + '@sevenkingdoms.local') -or
+              $r.WindowsSid -ne $user.SID.Value -or $r.Enabled -ne [string]$user.Enabled -or
+              $r.ObservedUtc -cne $note.ObservedUtc -or $r.LinuxUid -cne $note.LinuxUid) { exit 1 }
+          exit 0
+        hints:
+          - The Linux lookup and the later controller read have different clocks. Which supplied record contains the time you need?
+          - Use the account name before the domain separator for the directory lookup. Keep the full principal in the CSV.
+          - Compare ObservedUtc and LinuxUid character by character with the JSON. Read the SID value and Enabled field from the named user object.
+  - kind: page
+    key: reference
+    title: Keep the Linux identity field guide
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable

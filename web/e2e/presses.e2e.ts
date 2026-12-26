@@ -34,7 +34,8 @@ test("an Instructor assigns a Course to a Class, from Teach or from the Class", 
   await post("/api/invites", { list: "ben@example.com", classId: id })
   await ina.goto(`/teach/classes/${id}`)
   await takes("assign from the Class", async (press, pick) => {
-    await press(main(ina).getByRole("link", { name: "New Assignment" }))
+    await press(main(ina).getByRole("button", { name: "Assign", exact: true }))
+    await press(main(ina).getByRole("link", { name: "Course or Range design" }))
     await pick(win.getByLabel("Assign", { exact: true }), "Kali desktop")
     await expect(win.getByRole("checkbox", { name: /Night shift/ })).toBeChecked()
     await press(win.getByRole("button", { name: "Assign" }))

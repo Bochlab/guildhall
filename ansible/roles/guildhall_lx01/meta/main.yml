@@ -1,0 +1,8 @@
+galaxy_info:
+  role_name: guildhall_lx01
+  description: Enroll the Ubuntu classroom member and retain a scoped machine and identity observation.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions: [jammy]
+dependencies: []

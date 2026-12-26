@@ -20,8 +20,13 @@ import { Standing } from "./Standing"
 import type { Work } from "./edit/work"
 
 /** What learners have of it now. */
-function seenAs(d: ProjectDetail) {
+function seenAs(d: ProjectDetail, learner: boolean) {
   const p = d.project
+  if (learner && p.live) {
+    const where = d.livePublic ? "public. Anyone signed in can find it." : "private. Learners need an assignment."
+    const live = d.releases.find(r => r.number === p.live)
+    return `Release ${p.live} is ${where}` + (live?.revision !== p.revision ? " This revision is a draft." : "")
+  }
   if (p.live) return `${p.kind === "course" ? "Learners take" : "Range Units launch"} release ${p.live}.${statesOf(p).length > 1 ? " Your newer changes are not in it yet." : ""}`
   return p.state === "retired" ? "Nobody new gets it, and who began goes on." : "Learners cannot see this yet."
 }
@@ -175,7 +180,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
     <section className="way main mb-4.5" aria-label="Where it stands">
       <div className="min-w-[min(100%,18rem)] flex-1">
         <p className="flex flex-wrap gap-2"><Standing p={p} /></p>
-        <p className="mt-1.5 text-body [overflow-wrap:anywhere]">{seenAs(d)} <span className="text-muted" role="status">{line}</span></p>
+        <p className="mt-1.5 text-body [overflow-wrap:anywhere]">{seenAs(d, view === "learner")} <span className="text-muted" role="status">{line}</span></p>
         {back && <p className="mt-1.5 text-small [overflow-wrap:anywhere] whitespace-pre-wrap text-gold">It was sent back{back.reason ? `: ${back.reason}` : "."}</p>}
         {(now === "nobody" || (now === "code" || now === "others") && open!.code.length > 0) && <SwitchTo me={me} role="admin" className="mt-2.5" />}
       </div>

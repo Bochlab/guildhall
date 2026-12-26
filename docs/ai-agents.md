@@ -51,7 +51,7 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 ### When it is connected
 
 - To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and guide, and make something with you.
-- The agent writes text files. Add pictures, recordings and packages in the Forge.
+- The agent can save text and small illustrations together. The entire MCP request must fit in 1 MB. Add larger pictures, recordings and packages in the Forge.
 - It asks you before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).

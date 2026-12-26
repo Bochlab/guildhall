@@ -1,0 +1,7 @@
+manifest_version: 1
+name: Guildhall directory labs
+description: Isolated directory services for defensive GOAD training.
+authors:
+  - Guildhall contributors
+homepage: https://github.com/Bochlab/guildhall
+license: Apache-2.0

@@ -7,6 +7,12 @@ From the machine Guildhall runs on, these must reach the Ludus server:
 - **TCP 8080**, its API
 - **UDP 51820**, the WireGuard tunnel into Ranges, which Guildhall opens itself
 
+## Browse Sources
+
+Once connected, open **Admin > Ludus > Sources**. Choose a Source to see its blueprints, required templates, roles and installation status. Only Admins can browse this catalog. If it is empty, register a Source in Ludus first. Browsing leaves the server unchanged.
+
+To edit a design in Guildhall, bring the files into the [Forge](authoring.md#the-files). A dependency installed in Ludus still needs Guildhall approval.
+
 ## Make an admin user for Guildhall
 
 On the Ludus server, as a Ludus admin:

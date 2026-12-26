@@ -1,0 +1,8 @@
+manifest_version: 1
+id: minilab
+name: MINILAB - Workstation and controller
+description: GOAD MINILAB directory topology with a Windows 10 Enterprise member and a Server 2019 domain controller. Isolated historical teaching images. Check image rights and support before scheduling.
+version: 1.0.0
+tags: [active-directory, windows]
+config: range-config.yml
+min_ludus_version: 2.3.11

@@ -15,6 +15,7 @@ sql:
           - {column: "test_runs.drift", go_type: {type: "Strings"}}
           - {column: "releases.code_affects", go_type: {type: "IDs"}}
           - {column: "courses.objectives", go_type: {type: "Strings"}}
+          - {column: "courses.tags", go_type: {type: "Strings"}}
           - {column: "board_archives.classes", go_type: {type: "Strings"}}
           - {column: "au_sessions.grants", go_type: {type: "Strings"}}
           - {column: "deliveries.grants", go_type: {type: "Strings"}}
