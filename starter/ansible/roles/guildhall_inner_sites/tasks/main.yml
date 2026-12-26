@@ -1,0 +1,33 @@
+# Guildhall's own role (no upstream).
+- name: Make the folders of the sites
+  ansible.builtin.file:
+    path: "/srv/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [wiki, status]
+
+- name: Write their pages
+  ansible.builtin.copy:
+    content: "{{ item.text }}\n"
+    dest: "/srv/{{ item.name }}/index.html"
+    mode: "0644"
+  loop:
+    - {name: wiki, text: "<h1>Team wiki</h1>\n<p>Backups run each night at two.</p>"}
+    - {name: status, text: "<h1>Inner status</h1>\n<p>All disks healthy.</p>"}
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the services
+  ansible.builtin.copy:
+    src: "{{ item }}.service"
+    dest: "/etc/systemd/system/{{ item }}.service"
+    mode: "0644"
+  loop: [wiki, status]
+
+- name: Start them, now and at each boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  loop: [wiki, status]

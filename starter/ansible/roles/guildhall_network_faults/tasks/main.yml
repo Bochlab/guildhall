@@ -1,0 +1,3 @@
+# Guildhall's own role (no upstream).
+- name: Set up this machine
+  ansible.builtin.include_tasks: "{{ guildhall_network_faults_machine }}.yml"

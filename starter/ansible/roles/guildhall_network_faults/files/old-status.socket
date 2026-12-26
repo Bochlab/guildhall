@@ -1,0 +1,9 @@
+[Unit]
+Description=Status port of an old program
+
+[Socket]
+ListenStream=47113
+Accept=yes
+
+[Install]
+WantedBy=sockets.target

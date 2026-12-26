@@ -1,0 +1,47 @@
+# Three networks in a row: a learner's Kali, a gateway, and an inner server. With the router's 2 GB it takes 8 GB of memory.
+network:
+  inter_vlan_default: REJECT # nothing passes between the networks but what the rules let through
+  rules:
+    - name: The desktop reaches the gateway over SSH
+      vlan_src: 20
+      vlan_dst: 30
+      protocol: tcp
+      ports: "22"
+      action: ACCEPT
+    - name: The gateway reaches the inner server over SSH, and its wiki
+      vlan_src: 30
+      vlan_dst: 40
+      protocol: tcp
+      ports: "22,80"
+      action: ACCEPT
+
+ludus:
+  - vm_name: "{{ range_id }}-desktop"
+    hostname: "{{ range_id }}-desktop"
+    template: kali-x64-desktop-template
+    linux: true
+    cpus: 4
+    ram_gb: 4
+    vlan: 20
+    ip_last_octet: 15
+    roles: [guildhall_xrdp]
+  - vm_name: "{{ range_id }}-gate"
+    hostname: "{{ range_id }}-gate"
+    template: debian-13-x64-server-template
+    linux: true
+    cpus: 1
+    ram_gb: 1
+    vlan: 30
+    ip_last_octet: 10
+    dns_rewrites: [gate.guild.test] # its name inside the Range
+    roles: [guildhall_admin_account]
+  - vm_name: "{{ range_id }}-inner"
+    hostname: "{{ range_id }}-inner"
+    template: debian-13-x64-server-template
+    linux: true
+    cpus: 1
+    ram_gb: 1
+    vlan: 40
+    ip_last_octet: 10
+    dns_rewrites: [inner.guild.test] # its name inside the Range
+    roles: [guildhall_admin_account, guildhall_inner_sites]

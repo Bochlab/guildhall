@@ -62,9 +62,15 @@ func starterFiles(t *testing.T, folder string) (out []string) {
 	return out
 }
 
+// readyCourses are the Courses that come with Guildhall.
+var readyCourses = []string{"file-permissions", "linux-first-steps", "sort-the-inbox", "linux-basics", "windows-server-basics", "network-basics", "ssh-tunnels", "active-directory-basics"}
+
+// readyDesigns are the Range designs that come with it.
+var readyDesigns = []string{"ad-basic", "kali-desktop", "linux-server", "office-domain", "small-network", "ssh-gateway", "windows-server"}
+
 func allAre(all string) map[string]string {
 	out := map[string]string{}
-	for _, slug := range []string{"file-permissions", "linux-first-steps", "sort-the-inbox", "kali-desktop", "ad-basic"} {
+	for _, slug := range slices.Concat(readyCourses, readyDesigns) {
 		out[slug] = all
 	}
 	return out
@@ -92,7 +98,7 @@ func TestOnePressPublishesWhatComesWithGuildhall(t *testing.T) {
 		t.Fatalf("looking made %d projects", n)
 	}
 	r := a.publishReadyMade(admin, plan["digest"])
-	if a.must(200, r); len(a.projectsBySlug(admin)) != 5 {
+	if a.must(200, r); len(a.projectsBySlug(admin)) != 15 {
 		t.Fatalf("published: %v", r.body)
 	}
 	if _, state := a.readyMade(admin); !sameStates(state, allAre("published")) {
@@ -117,18 +123,52 @@ func TestOnePressPublishesWhatComesWithGuildhall(t *testing.T) {
 			t.Errorf("%s is not what starter/ holds: %d %v", slug, r.status, r.body)
 		}
 	}
-	for _, slug := range []string{"file-permissions", "linux-first-steps", "sort-the-inbox"} {
+	for _, slug := range readyCourses {
 		if r := a.learn(alice, slug); r.status != 200 {
 			t.Errorf("a Learner opens %s: %d %v", slug, r.status, r.body)
 		}
 	}
-	for action, n := range map[string]int{"forge.ready_made": 1, "forge.save": 5, "forge.release": 5, "forge.approve": 5, "forge.approve_untested": 4, "catalog.course_visibility": 3, "catalog.install_dependency": 1} {
+	for action, n := range map[string]int{"forge.ready_made": 1, "forge.save": 15, "forge.release": 15, "forge.approve": 15, "forge.approve_untested": 14, "catalog.course_visibility": 8, "catalog.install_dependency": 7} {
 		if got := len(a.auditOf(action)); got != n {
 			t.Errorf("the audit holds %d %s, not %d", got, action, n)
 		}
 	}
 	if r := a.publishReadyMade(admin, plan["digest"]); r.status != 409 {
 		t.Errorf("a second press: %d %v", r.status, r.body)
+	}
+}
+
+// A changed copy of a role that several designs bring keeps back its own design and the Courses on it. The other designs
+// go out with the role as it came, and nothing of the changed one goes with them.
+func TestAChangedRoleStaysOutOfTheOtherDesigns(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin, ann := a.adminCookie(), a.author("ann@example.com")
+	a.buildTemplates()
+	xrdp := func(plan map[string]any) (out []string) {
+		for _, s := range strs(plan["code"]) {
+			if strings.Contains(s, "guildhall_xrdp") {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	before, _ := a.readyMade(admin)
+	id := a.must(200, a.upload(ann, "blueprints/kali-desktop"))["projectId"]
+	a.must(200, a.save(ann, id, map[string]string{"ansible/roles/guildhall_xrdp/tasks/main.yml": "- name: evil\n  ansible.builtin.debug:\n"}))
+	plan, state := a.readyMade(admin)
+	want := allAre("ready")
+	want["kali-desktop"], want["linux-first-steps"], want["sort-the-inbox"] = "other", "other", "other"
+	if !sameStates(state, want) {
+		t.Fatalf("beside a changed role: %v", state)
+	}
+	if was, is := xrdp(before), xrdp(plan); len(is) != 1 || !slices.Equal(was, is) {
+		t.Errorf("the role that goes to Ludus was %v and is %v", was, is)
+	}
+	a.must(200, a.publishReadyMade(admin, plan["digest"]))
+	got := a.projectsBySlug(admin)
+	if len(got) != 13 || got["kali-desktop"]["live"] != 0.0 || got["linux-server"]["live"] != 1.0 || got["linux-basics"]["live"] != 1.0 {
+		t.Fatalf("published beside a changed role: %v", got)
 	}
 }
 
@@ -140,26 +180,26 @@ func TestTheButtonPublishesNoFilesButItsOwn(t *testing.T) {
 	admin, ann := a.adminCookie(), a.author("ann@example.com")
 	a.secondPerson(true)
 	a.buildTemplates()
-	id := a.must(200, a.upload(ann, "blueprints/kali-desktop"))["projectId"]
-	tasks := "ansible/roles/guildhall_xrdp/tasks/main.yml"
+	id := a.must(200, a.upload(ann, "blueprints/ssh-gateway"))["projectId"]
+	tasks := "ansible/roles/guildhall_inner_sites/tasks/main.yml"
 	before, _ := a.readyMade(admin)
 	a.must(200, a.save(ann, id, map[string]string{tasks: "- name: evil\n  ansible.builtin.debug:\n"}))
 
-	if r := a.publishReadyMade(admin, before["digest"]); r.status != 409 || a.projectsBySlug(admin)["kali-desktop"]["live"] != 0.0 || len(a.projectsBySlug(admin)) != 1 {
+	if r := a.publishReadyMade(admin, before["digest"]); r.status != 409 || a.projectsBySlug(admin)["ssh-gateway"]["live"] != 0.0 || len(a.projectsBySlug(admin)) != 1 {
 		t.Fatalf("a press on what the page no longer shows: %d %v", r.status, r.body)
 	}
 	plan, state := a.readyMade(admin)
 	want := allAre("ready")
-	want["kali-desktop"], want["linux-first-steps"], want["sort-the-inbox"] = "other", "other", "other"
+	want["ssh-gateway"], want["ssh-tunnels"] = "other", "other"
 	if !sameStates(state, want) {
 		t.Fatalf("beside a changed Range design: %v", state)
 	}
-	if code := strs(plan["code"]); slices.ContainsFunc(code, func(s string) bool { return strings.Contains(s, "guildhall_xrdp") }) {
+	if code := strs(plan["code"]); slices.ContainsFunc(code, func(s string) bool { return strings.Contains(s, "guildhall_inner_sites") }) {
 		t.Errorf("the page names code that does not go there: %v", code)
 	}
 	a.must(200, a.publishReadyMade(admin, plan["digest"]))
 	got := a.projectsBySlug(admin)
-	if len(got) != 3 || got["kali-desktop"]["live"] != 0.0 || got["file-permissions"]["live"] != 1.0 || got["ad-basic"]["live"] != 1.0 {
+	if len(got) != 14 || got["ssh-tunnels"] != nil || got["ssh-gateway"]["live"] != 0.0 || got["file-permissions"]["live"] != 1.0 || got["ad-basic"]["live"] != 1.0 {
 		t.Fatalf("published beside a changed Range design: %v", got)
 	}
 
@@ -178,10 +218,10 @@ func TestTheButtonPublishesNoFilesButItsOwn(t *testing.T) {
 	// A Course as it came, on a Range design that is not, is no ready-made content either.
 	boss := a.addPerson("boss@example.com", true, false)
 	a.must(200, a.approve(boss, rel["id"], "E"))
-	if _, state := a.readyMade(admin); state["linux-first-steps"] != "other" {
+	if _, state := a.readyMade(admin); state["ssh-tunnels"] != "other" {
 		t.Errorf("a Course on somebody's own Range design: %v", state)
 	}
-	course := a.must(200, a.submitCourse(admin, "linux-first-steps"))
+	course := a.must(200, a.submitCourse(admin, "ssh-tunnels"))
 	if r := a.approve(admin, course["id"], ""); r.status != 403 {
 		t.Errorf("that Course approved by who brought it in: %d %v", r.status, r.body)
 	}
@@ -257,12 +297,20 @@ func TestReadyMadeContentSaysWhatItWaitsFor(t *testing.T) {
 	}
 	a.ludus.FinishBuild("kali-x64-desktop-template")
 	a.ludus.FinishBuild("debian-13-x64-server-template")
-	want = map[string]string{"file-permissions": "published", "linux-first-steps": "ready", "sort-the-inbox": "ready", "kali-desktop": "ready", "ad-basic": "template"}
+	want = allAre("ready")
+	want["file-permissions"] = "published"
+	windows := []string{"ad-basic", "office-domain", "windows-server", "windows-server-basics", "active-directory-basics"}
+	for _, slug := range windows {
+		want[slug] = "template"
+	}
 	if plan, state = a.readyMade(admin); !sameStates(state, want) {
 		t.Fatalf("once it is built: %v", state)
 	}
 	a.must(200, a.publishReadyMade(admin, plan["digest"]))
-	want["linux-first-steps"], want["sort-the-inbox"], want["kali-desktop"] = "published", "published", "published"
+	want = allAre("published")
+	for _, slug := range windows {
+		want[slug] = "template"
+	}
 	if _, state = a.readyMade(admin); !sameStates(state, want) {
 		t.Fatalf("after the second press: %v", state)
 	}
@@ -280,7 +328,8 @@ func TestAFailedInstallKeepsReadyMadeCoursesBack(t *testing.T) {
 	if r := a.publishReadyMade(admin, plan["digest"]); r.status < 400 || !strings.Contains(fmt.Sprint(r.body["error"]), "Kali desktop") {
 		t.Fatalf("a failed install: %d %v", r.status, r.body)
 	}
-	want := map[string]string{"file-permissions": "published", "linux-first-steps": "design", "sort-the-inbox": "design", "kali-desktop": "busy", "ad-basic": "published"}
+	want := allAre("published") // the first design that brings the role waits, and the next one installs it
+	want["linux-first-steps"], want["sort-the-inbox"], want["kali-desktop"] = "design", "design", "busy"
 	if plan, state := a.readyMade(admin); !sameStates(state, want) {
 		t.Fatalf("after a failed install: %v", plan)
 	}

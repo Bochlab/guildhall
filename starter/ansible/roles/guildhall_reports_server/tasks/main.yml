@@ -1,0 +1,90 @@
+# Guildhall's own role (no upstream): a small server that somebody left in a poor state.
+- name: Make the group of those who write reports
+  ansible.builtin.group:
+    name: editors
+
+- name: Make the account the Reports site runs as
+  ansible.builtin.user:
+    name: reports
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    groups: editors
+
+- name: Make the folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - {path: /srv/reports}
+    - {path: /srv/logs}
+    - {path: /etc/reports}
+    - {path: /var/lib/office/cache}
+    - {path: /var/lib/reports, group: reports, mode: "0750"} # Guildhall writes the support code in here
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Put two reports into the shared folder
+  ansible.builtin.copy:
+    content: "{{ item.text }}\n"
+    dest: "/srv/reports/{{ item.name }}"
+    mode: "0644"
+  loop:
+    - {name: july.txt, text: "July: 214 orders, 9 returned."}
+    - {name: august.txt, text: "August: 198 orders, 4 returned."}
+  loop_control:
+    label: "{{ item.name }}"
+
+# INFO lines speak of errors too, so that a search without regard to capitals finds too much.
+- name: Write the log of the order program
+  ansible.builtin.copy:
+    content: |
+      {% for i in range(600) %}
+      2026-11-{{ '%02d' | format(1 + i // 24) }} {{ '%02d' | format(i % 24) }}:{{ '%02d' | format(i * 7 % 60) }} {% if i % 53 == 17 %}ERROR order {{ 4000 + i }} could not be saved{% elif i % 19 == 4 %}WARN order {{ 4000 + i }} took {{ 3 + i % 5 }} seconds{% elif i % 31 == 9 %}INFO daily check done, 0 errors{% else %}INFO order {{ 4000 + i }} saved{% endif %}
+
+      {% endfor %}
+    dest: /srv/logs/orders.log
+    mode: "0644"
+
+- name: Write the settings of the Reports site, with a folder that does not exist
+  ansible.builtin.copy:
+    content: |
+      # The Reports site reads this file when it starts.
+      PORT=8080
+      FOLDER=/srv/report
+    dest: /etc/reports/reports.conf
+    mode: "0644"
+
+- name: Write the orders, which are to stay
+  ansible.builtin.command:
+    cmd: dd if=/dev/urandom of=/var/lib/office/orders.db bs=1M count=20
+    creates: /var/lib/office/orders.db
+
+- name: Fill the disk with a forgotten export
+  ansible.builtin.command:
+    cmd: fallocate -l 3G /var/lib/office/cache/export-old.tmp
+    creates: /var/lib/office/cache/export-old.tmp
+
+- name: Install the two programs
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: reports-site, dest: /usr/local/bin/reports-site, mode: "0755"}
+    - {src: indexer, dest: /usr/local/bin/indexer, mode: "0755"}
+    - {src: reports.service, dest: /etc/systemd/system/reports.service, mode: "0644"}
+    - {src: indexer.service, dest: /etc/systemd/system/indexer.service, mode: "0644"}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Start both, now and at each boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  loop: [reports, indexer]

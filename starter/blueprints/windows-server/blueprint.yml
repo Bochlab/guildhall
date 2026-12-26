@@ -1,0 +1,8 @@
+manifest_version: 1
+id: windows-server
+name: Windows server
+description: One Windows Server 2022 to look after, with a desktop in the browser.
+version: 1.0.0
+tags: [windows, server]
+config: range-config.yml
+min_ludus_version: 2.3.11

@@ -1,0 +1,8 @@
+galaxy_info:
+  role_name: guildhall_windows_office
+  description: A Windows server with everyday faults, for the ready-made Course on Windows basics.
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Windows
+      versions: ["2022"]
+dependencies: []

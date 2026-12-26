@@ -46,7 +46,7 @@ func TestApprovalInstallsOnlyTheReleasesOwnNewCode(t *testing.T) {
 	_, deps := a.dependencies(cookie)
 	xrdp := deps["role guildhall_xrdp"]
 	if xrdp["status"] != "approved" || xrdp["installed"] != true || xrdp["installedAt"] == nil ||
-		!slices.Equal(usedByLabels(xrdp["usedBy"]), []string{"Kali desktop v1.0.0"}) {
+		!slices.Equal(usedByLabels(xrdp["usedBy"]), []string{"Kali desktop v1.0.0", "Linux server v1.0.0", "SSH gateway v1.0.0", "Small network v1.0.0"}) {
 		t.Fatalf("xrdp row: %v", xrdp)
 	}
 	if tpl := deps["template kali-x64-desktop-template"]; tpl["status"] != "approved" || tpl["build"] != "not built" {

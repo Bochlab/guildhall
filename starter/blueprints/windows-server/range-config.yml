@@ -1,0 +1,11 @@
+# One Windows Server, which is the Workstation too. With the router's 2 GB it takes 6 GB of memory.
+ludus:
+  - vm_name: "{{ range_id }}-office"
+    hostname: "{{ range_id }}-office"
+    template: win2022-server-x64-template
+    windows: {sysprep: false}
+    cpus: 2
+    ram_gb: 4
+    vlan: 10
+    ip_last_octet: 10
+    roles: [guildhall_windows_office]

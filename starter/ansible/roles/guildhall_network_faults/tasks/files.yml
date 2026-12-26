@@ -1,0 +1,46 @@
+# The file site works, but the machine's own firewall lets only SSH in. An old program listens on a port nobody wrote down.
+- name: Install the firewall
+  ansible.builtin.apt:
+    name: ufw
+
+- name: Make the folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /srv/files, mode: "0755"}
+    - {path: /var/lib/old-status, mode: "0700"} # Guildhall writes the code in here
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Put a file on the site
+  ansible.builtin.copy:
+    content: "Price list, valid from January.\n"
+    dest: /srv/files/prices.txt
+    mode: "0644"
+
+- name: Install the services
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [files-site.service, old-status.socket, old-status@.service]
+
+- name: Start them, now and at each boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  loop: [files-site.service, old-status.socket]
+
+- name: Let only SSH in
+  ansible.builtin.shell: |
+    set -e
+    ufw status | grep -q 'Status: active' && exit
+    ufw allow OpenSSH
+    ufw --force enable
+    echo closed
+  register: guildhall_network_faults_firewall
+  changed_when: "'closed' in guildhall_network_faults_firewall.stdout"

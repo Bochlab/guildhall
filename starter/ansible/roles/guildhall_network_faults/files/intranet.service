@@ -1,0 +1,13 @@
+[Unit]
+Description=Intranet site
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/bin/intranet
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

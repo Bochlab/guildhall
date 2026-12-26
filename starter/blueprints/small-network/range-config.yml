@@ -1,0 +1,33 @@
+# A learner's Kali in one network and two Debian servers in another. With the router's 2 GB it takes 8 GB of memory.
+ludus:
+  - vm_name: "{{ range_id }}-desktop"
+    hostname: "{{ range_id }}-desktop"
+    template: kali-x64-desktop-template
+    linux: true
+    cpus: 4
+    ram_gb: 4
+    vlan: 20
+    ip_last_octet: 15
+    roles: [guildhall_xrdp]
+  - vm_name: "{{ range_id }}-web"
+    hostname: "{{ range_id }}-web"
+    template: debian-13-x64-server-template
+    linux: true
+    cpus: 1
+    ram_gb: 1
+    vlan: 10
+    ip_last_octet: 10
+    dns_rewrites: [web.guild.test] # its name inside the Range
+    roles: [guildhall_admin_account, guildhall_network_faults]
+    role_vars: {guildhall_network_faults_machine: web}
+  - vm_name: "{{ range_id }}-files"
+    hostname: "{{ range_id }}-files"
+    template: debian-13-x64-server-template
+    linux: true
+    cpus: 1
+    ram_gb: 1
+    vlan: 10
+    ip_last_octet: 20
+    dns_rewrites: [files.guild.test] # its name inside the Range
+    roles: [guildhall_admin_account, guildhall_network_faults]
+    role_vars: {guildhall_network_faults_machine: files}

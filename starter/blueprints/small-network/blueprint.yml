@@ -1,0 +1,8 @@
+manifest_version: 1
+id: small-network
+name: Small network
+description: A Kali desktop and two Debian servers on a network of their own, with faults to find.
+version: 1.0.0
+tags: [network, linux, kali]
+config: range-config.yml
+min_ludus_version: 2.3.11

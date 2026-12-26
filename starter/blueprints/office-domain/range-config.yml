@@ -1,0 +1,25 @@
+# The domain guild.test: a domain controller, and a member server with the tools to run it. With the router's 2 GB it
+# takes 10 GB of memory. Ludus makes the account domainadmin with the password "password".
+ludus:
+  - vm_name: "{{ range_id }}-dc"
+    hostname: "{{ range_id }}-dc"
+    template: win2022-server-x64-template
+    windows: {sysprep: false}
+    domain: {fqdn: guild.test, role: primary-dc}
+    cpus: 2
+    ram_gb: 4
+    vlan: 10
+    ip_last_octet: 5
+    roles: [guildhall_domain_office]
+    role_vars: {guildhall_domain_office_machine: dc}
+  - vm_name: "{{ range_id }}-admin"
+    hostname: "{{ range_id }}-admin"
+    template: win2022-server-x64-template
+    windows: {sysprep: true} # both come from one template, and two machines of a domain may not share an identity
+    domain: {fqdn: guild.test, role: member}
+    cpus: 2
+    ram_gb: 4
+    vlan: 10
+    ip_last_octet: 20
+    roles: [guildhall_domain_office]
+    role_vars: {guildhall_domain_office_machine: admin}

@@ -1,0 +1,216 @@
+# The first of the basics for administrators. All of its work is on one server, the Range design linux-server.
+title: Linux basics for administrators
+description: Take over a Linux server that somebody left in a poor state. Learn the commands of every working day, then put it in order. No experience with Linux needed.
+objectives:
+  - "Find the lines that matter in a long log and keep them in a file"
+  - "Give a new colleague an account, and a team a folder of its own"
+  - "Find a busy program and stop it for good"
+  - "Read why a service fails, repair it and start it again"
+  - "Find what fills a disk, and install a program"
+style: course
+units:
+  - {kind: page, key: start, title: Your first day, page: start.md}
+  - {kind: page, key: text, title: Files and text, page: text.md}
+  - {kind: page, key: accounts, title: Accounts and rights, page: accounts.md}
+  - {kind: page, key: processes, title: Processes and services, page: processes.md}
+  - {kind: page, key: space, title: Disk space and packages, page: space.md}
+  - kind: knowledge_check
+    key: practice
+    title: What would you do?
+    questions:
+      - key: append
+        prompt: "Ana belongs to the groups sudo and web. You run sudo usermod -G backup ana. Which of these groups does she belong to now?"
+        choices:
+          - {key: all, text: "sudo, web and backup", feedback: "That takes -aG, with an a for append. What does -G alone do with the groups that are not named?"}
+          - {key: one, text: "backup only", feedback: "Yes. Without -a, the list you give replaces the old one, so she also lost sudo."}
+          - {key: none, text: "sudo and web, until she signs in again", feedback: "Signing in again decides when she notices the change. Which change was written, though?"}
+        answer: one
+      - key: back
+        prompt: "You end process 2210 with kill. Seconds later the same program runs as process 2391. What do you do?"
+        choices:
+          - {key: force, text: "End 2391 with kill -9", feedback: "That ends one more process. Who starts the new ones?"}
+          - {key: service, text: "Find its service with sudo systemctl status 2391, then disable it with --now", feedback: "Yes. systemd starts it each time, so that is where you have to stop it."}
+          - {key: reboot, text: "Restart the server", feedback: "What systemd starts now, it starts after a restart too."}
+        answer: service
+      - key: mode
+        prompt: "A folder shows drwxr-x--- and belongs to owner root and group staff. Tom is in staff. What can he do in the folder?"
+        choices:
+          - {key: read, text: "Look at what is in it, but add nothing", feedback: "Yes. The middle set is r-x: read and enter, without w for write."}
+          - {key: write, text: "Add and delete files", feedback: "That needs a w in the middle set. Read the three letters after rwx."}
+          - {key: nothing, text: "Nothing, as only root may enter", feedback: "The last set, for everybody else, is empty. Which set counts for a member of staff?"}
+        answer: read
+      - key: order
+        kind: ordering
+        prompt: "A service does not start after somebody changed its settings. Put your steps in order."
+        choices:
+          - {key: status, text: "Look at its status and its journal"}
+          - {key: copy, text: "Copy the settings file that the message names"}
+          - {key: edit, text: "Correct the setting"}
+          - {key: restart, text: "Restart the service"}
+          - {key: verify, text: "See whether it does its work again"}
+        feedback: "Read why it fails, keep a way back, change one thing, restart, and look at the result."
+      - key: count
+        kind: fill_in
+        prompt: "You want to know how many lines grep finds. Which command, after the pipe, counts lines? Type it with its option."
+        answers: ["wc -l", "| wc -l", "wc --lines", "grep -c"]
+        feedback: "wc -l counts lines. grep -c does it without a second command."
+  - kind: range
+    key: take-over
+    title: Take over the server
+    blueprint: linux-server
+    instructions: take-over.md
+    summary: "Seven open points on a server that is yours from today: a log, an account, a folder, a busy program, a broken site, a full disk and a missing tool."
+    minutes: 60
+    debrief: |
+      The server is in order. What you did is most of an administrator's week, and one habit ran through all of it: look first, change one thing, look again.
+
+      **Why it was broken.**
+
+      - The indexer came back after each `kill`, because its unit file says `Restart=always`. Look at it: `systemctl cat indexer`.
+      - The Reports site failed over one missing letter in `/etc/reports/reports.conf`. systemd tried again every 30 seconds and always failed the same way. Only the program's own message in the journal helped.
+
+      **How to prevent it.** Watch free space and failed services with a monitoring tool, before people call you. Keep settings files in version control, so that you see who changed which letter. Remove services that nobody needs: each one costs time, memory and updates.
+
+      **What your work left behind.** The server noted each use of `sudo`, with the account and the command. Read your own day:
+
+      ```sh
+      sudo journalctl _COMM=sudo -n 20
+      ```
+
+      That is also why everybody needs an account of their own: with a shared one, this log could not say who it was.
+
+      **Try next.** Sign in as Robin with `su - robin`, and write a file into `/srv/reports`. Which group does the new file belong to? If it is `robin` and not `editors`, look at `chmod 2770` in the lesson once more.
+    checks:
+      - key: errors
+        kind: state
+        description: "errors.txt in the home folder of ops holds every ERROR line of the order log, and no other line."
+        points: 10
+        vm: "{{ range_id }}-files"
+        command: grep ERROR /srv/logs/orders.log | sudo cmp -s - /home/ops/errors.txt
+        hints:
+          - "One command prints the lines of a file that hold a word. Another sign sends its output into a file."
+          - "Capital letters matter here: lines marked INFO speak of errors too."
+          - "grep ERROR /srv/logs/orders.log > ~/errors.txt"
+      - key: robin
+        kind: state
+        description: "The account robin exists and belongs to the group editors."
+        points: 10
+        vm: "{{ range_id }}-files"
+        command: id -nG robin | tr ' ' '\n' | grep -qx editors
+        hints:
+          - "These are two steps: make the account, then add it to the group."
+          - "id robin shows the groups of the account. usermod changes them, and needs the letter a to add one."
+          - "sudo adduser robin, then sudo usermod -aG editors robin"
+      - key: folder
+        kind: state
+        description: "The group editors can read and write in /srv/reports, and everybody else has no access."
+        points: 15
+        vm: "{{ range_id }}-files"
+        command: sudo find /srv/reports -maxdepth 0 -type d -group editors -perm -070 ! -perm /007 | grep -q .
+        hints:
+          - "ls -ld /srv/reports shows its group and the three sets of rights. Which two things have to change?"
+          - "chgrp gives a folder to a group. In the mode, the middle digit is for the group and the last one for everybody else."
+          - "sudo chgrp editors /srv/reports, then sudo chmod 2770 /srv/reports"
+      - key: indexer
+        kind: state
+        description: "The indexer is stopped and does not start again, now or at the next start of the server."
+        points: 15
+        vm: "{{ range_id }}-files"
+        command: "! systemctl is-active -q indexer && ! systemctl is-enabled -q indexer && ! pgrep -x indexer"
+        hints:
+          - "top shows which process is busy. Does it come back when you end it?"
+          - "systemctl status with the number of the process names the service it belongs to."
+          - "sudo systemctl disable --now indexer"
+      - key: support-code
+        kind: seeded_flag
+        description: "The support code that the service reports writes to its log."
+        points: 15
+        vm: "{{ range_id }}-files"
+        path: /var/lib/reports/code
+        hints:
+          - "What a service prints goes to the journal, not into a file under /srv/logs."
+          - "journalctl reads the journal. One option picks a single service. It needs sudo."
+          - "sudo journalctl -u reports -n 20"
+      - key: site
+        kind: state
+        description: "The Reports site answers on port 8080 and shows the reports."
+        points: 15
+        vm: "{{ range_id }}-files"
+        command: curl -fsS -m 5 http://127.0.0.1:8080/july.txt | grep -q '^July'
+        hints:
+          - "The last message of the program in the journal names a folder and a file. Does that folder exist?"
+          - "Compare FOLDER in /etc/reports/reports.conf with the folder in your list, letter by letter."
+          - "Correct the line with sudo nano /etc/reports/reports.conf, then run sudo systemctl restart reports"
+      - key: space
+        kind: state
+        description: "The big temporary file under /var/lib/office is gone, and the order database is still there."
+        points: 10
+        vm: "{{ range_id }}-files"
+        command: sudo test -s /var/lib/office/orders.db && ! sudo find /var/lib/office -type f -size +500M | grep -q .
+        hints:
+          - "find can look for files above a size, and du adds up folders."
+          - "sudo find /var/lib/office -type f -size +500M"
+          - "Delete that one file with sudo rm and its whole path. If the database is gone as well, press Reset and begin again."
+      - key: tool
+        kind: state
+        description: "The program tree is installed."
+        points: 10
+        vm: "{{ range_id }}-files"
+        command: command -v tree
+        hints:
+          - "On Debian, programs come as packages."
+          - "apt reads the list of packages first, and installs then. Both need sudo."
+          - "sudo apt update, then sudo apt install tree"
+  - kind: flashcards
+    key: cards
+    title: Commands to know by heart
+    move_on: NotApplicable
+    cards:
+      - {key: grep, front: "Print the lines of a file that hold a word", back: "grep WORD FILE"}
+      - {key: append, front: "Add an account to a group and keep its others", back: "sudo usermod -aG GROUP NAME"}
+      - {key: id, front: "Show the groups of an account", back: "id NAME"}
+      - {key: chgrp, front: "Give a folder to another group", back: "sudo chgrp GROUP FOLDER"}
+      - {key: top, front: "Watch the busiest processes", back: "top"}
+      - {key: stop, front: "Stop a service now and at each start of the server", back: "sudo systemctl disable --now NAME"}
+      - {key: journal, front: "Read the log of one service", back: "sudo journalctl -u NAME"}
+      - {key: df, front: "See how full the disks are", back: "df -h"}
+      - {key: du, front: "Add up the size of folders", back: "du -h"}
+      - {key: apt, front: "Read the newest list of packages", back: "sudo apt update"}
+  - {kind: page, key: sheet, title: Linux on one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: quiz
+    key: quiz
+    title: Another server, another day
+    pass_mark: 0.8
+    questions:
+      - key: stop
+        prompt: "The service scanner is running. You run sudo systemctl disable scanner, without any option. What is true now?"
+        choices:
+          - {key: runs, text: "It still runs, but will not start with the server"}
+          - {key: gone, text: "It is stopped and will not start with the server"}
+          - {key: back, text: "It is stopped until the next start of the server"}
+        answer: runs
+      - key: rights
+        prompt: "The group design should read and change files in /srv/art, and nobody else but root should see them. The folder belongs to root and design. Which mode fits?"
+        choices:
+          - {key: open, text: "775"}
+          - {key: look, text: "750"}
+          - {key: team, text: "770"}
+        answer: team
+      - key: overwrite
+        prompt: "notes.txt has 40 lines. You run date > notes.txt. What does the file hold now?"
+        choices:
+          - {key: added, text: "The 40 lines, with the date at the end"}
+          - {key: only, text: "The date, and nothing else"}
+          - {key: same, text: "The 40 lines, as the file existed already"}
+        answer: only
+      - key: journal
+        kind: fill_in
+        prompt: "Which command reads the logs that systemd collects from services? Type its name, without options."
+        answers: [journalctl, sudo journalctl]
+      - key: full
+        prompt: "A disk is full. Which step comes before you delete the biggest file you found?"
+        choices:
+          - {key: who, text: "Find out what the file is and which program uses it"}
+          - {key: restart, text: "Restart the server, so that no program uses it"}
+          - {key: mode, text: "Give yourself the right to delete it with chmod 777"}
+        answer: who

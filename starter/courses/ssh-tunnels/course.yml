@@ -1,0 +1,220 @@
+# The fourth of the basics for administrators. The names and firewall rules are in the Range design ssh-gateway.
+title: SSH and tunnels
+description: Sign in with a key, go through a gateway in one step, share one connection between many sessions, and carry other programs through SSH with local, remote and dynamic tunnels.
+objectives:
+  - "Know a server by its host key and sign in with a key pair"
+  - "Reach a server behind a gateway with one short command"
+  - "Share one connection through a control socket, and check and end it"
+  - "Choose between a local, a remote and a dynamic tunnel, and open each"
+style: course
+units:
+  - {kind: page, key: start, title: Behind the gateway, page: start.md}
+  - {kind: page, key: keys, title: Host keys and key pairs, page: keys.md}
+  - {kind: page, key: config, title: Short names and gateways, page: config.md}
+  - {kind: page, key: sharing, title: One connection for many sessions, page: sharing.md}
+  - {kind: page, key: tunnels, title: "Tunnels: local, remote, dynamic", page: tunnels.md}
+  - kind: knowledge_check
+    key: practice
+    title: Which way does it go?
+    questions:
+      - key: public
+        prompt: "Which file do you send to the administrator of a server, so that you can sign in with your key?"
+        choices:
+          - {key: private, text: "~/.ssh/id_ed25519", feedback: "Never: this is the private key. Whoever has it can be you. Which of the pair is no secret?"}
+          - {key: public, text: "~/.ssh/id_ed25519.pub", feedback: "Yes. The public key goes into authorized_keys on the server."}
+          - {key: known, text: "~/.ssh/known_hosts", feedback: "This lists the servers you know. It says nothing about who you are."}
+        answer: public
+      - key: changed
+        prompt: "You reach a server each day. Today SSH says that its host key has changed. What do you do?"
+        choices:
+          - {key: remove, text: "Remove the old key and connect, as this happens after updates", feedback: "Updates keep the host key. Before you trust the new one, somebody has to tell you why it changed."}
+          - {key: ask, text: "Ask its administrator whether the server was installed anew", feedback: "Yes. If nobody knows of a change, somebody may stand between you and the server."}
+          - {key: again, text: "Try again with your password instead of your key", feedback: "Then you may give your password to a stranger. The warning is about the server, not about you."}
+        answer: ask
+      - key: database
+        prompt: "A database listens on 127.0.0.1:5432 of the server db1. You want to open it with a program on your laptop, at port 6000. What do you type?"
+        choices:
+          - {key: local, text: "ssh -N -L 6000:127.0.0.1:5432 db1", feedback: "Yes. My port 6000 leads to 127.0.0.1:5432 as db1 sees it."}
+          - {key: remote, text: "ssh -N -R 6000:127.0.0.1:5432 db1", feedback: "This opens port 6000 on db1 and leads to your laptop. On which side do you want the port?"}
+          - {key: swapped, text: "ssh -N -L 5432:127.0.0.1:6000 db1", feedback: "The kind is right, but the ports are swapped: the first number is the port on your side."}
+        answer: local
+      - key: colleague
+        prompt: "A colleague works on the server build1 and should see a page that runs on your laptop. The server cannot reach your laptop. Which kind of tunnel helps?"
+        choices:
+          - {key: local, text: "A local one, -L", feedback: "That opens a port on your side. Your colleague needs one on the server."}
+          - {key: remote, text: "A remote one, -R", feedback: "Yes. It opens a port on the server that leads back to you."}
+          - {key: dynamic, text: "A dynamic one, -D", feedback: "That lets you reach what the server reaches. Here it goes the other way."}
+        answer: remote
+      - key: socket
+        kind: fill_in
+        prompt: "ssh -O _____ web1 asks whether a master runs for web1. Which word is missing?"
+        answers: [check]
+        feedback: "ssh -O check asks, ssh -O exit ends the master."
+  - kind: range
+    key: through-the-gateway
+    title: Through the gateway
+    blueprint: ssh-gateway
+    instructions: through-the-gateway.md
+    summary: "Set up keys, short names and a shared connection for a server behind a gateway, then open one tunnel of each kind."
+    minutes: 60
+    debrief: |
+      With one file of settings and one key you reach a server that has no way in from outside, and nobody had to open a firewall.
+
+      **Why it worked.** The gateway allows one thing, SSH. Everything else travelled inside: your session to the inner server, its status page, your own web page in the other direction, and the wiki through the proxy.
+
+      ```diagram
+      alt: The local tunnel ends on the inner server. The remote and the dynamic one end on the gateway.
+      Desktop port 8080 -> inner port 8080: local
+      gate port 9000 -> Desktop port 8000: remote
+      Desktop port 1080 -> gate: dynamic
+      gate -> inner port 80: for the proxy
+      ```
+
+      **What this means for a defender.** A firewall that allows SSH allows whatever SSH carries. On a gateway that people should only pass through, an administrator can limit it in `/etc/ssh/sshd_config`: `AllowTcpForwarding` says which tunnels are allowed, `PermitOpen` names the targets, and `GatewayPorts no` keeps remote tunnels to the server itself. The gateway notes each sign-in with the fingerprint of the key:
+
+      ```sh
+      ssh -t gate sudo journalctl --no-pager -u ssh -n 20
+      ```
+
+      It asks for the password of `ops`, `guildhall`. The log shows who signed in, but not where a tunnel led.
+
+      **Try next.** Now that your key works, turn off passwords on the gateway. Keep one session open while you do it, in case you lock yourself out. Put `PasswordAuthentication no` into the file `/etc/ssh/sshd_config.d/keys.conf`, as SSH reads only names that end in `.conf`. Test with `sudo sshd -t`, and restart the service `ssh`. Then see whether `ssh -o ControlPath=none -o PubkeyAuthentication=no gate` still lets you in. The first option makes a new connection, as the shared one is open already.
+
+      At the end, close what you opened: `ssh -O exit gate`.
+    checks:
+      - key: gate-key
+        kind: state
+        description: "You can sign in to gate with your key."
+        points: 10
+        vm: "{{ range_id }}-gate"
+        command: sudo grep -qE '^(ssh-|ecdsa-|sk-)' /home/ops/.ssh/authorized_keys
+        hints:
+          - "The server needs one half of your key pair. Which half, and which command puts it there?"
+          - "ssh-keygen makes the pair, ssh-copy-id brings the public half to a server."
+          - "ssh-keygen -t ed25519, then ssh-copy-id ops@gate.guild.test"
+      - key: inner-key
+        kind: state
+        description: "You can sign in to inner with your key."
+        points: 10
+        vm: "{{ range_id }}-inner"
+        command: sudo grep -qE '^(ssh-|ecdsa-|sk-)' /home/ops/.ssh/authorized_keys
+        hints:
+          - "Your desktop does not reach the inner server directly. First make the short name inner that goes through gate."
+          - "ssh-copy-id takes a short name from your settings too, and goes through the gateway with it."
+          - "ssh-copy-id inner"
+      - key: names
+        kind: state
+        description: "The short name inner leads to ops on inner.guild.test, through the gateway."
+        points: 15
+        required: true
+        vm: "{{ range_id }}-desktop"
+        command: s=$(sudo -u kali ssh -G inner) && echo "$s" | grep -qx 'hostname inner.guild.test' && echo "$s" | grep -qx 'user ops' && echo "$s" | grep -qE '^proxy(jump|command) .*gate'
+        hints:
+          - "The settings belong into ~/.ssh/config of the user kali on the desktop. ssh -G inner shows what SSH makes of them."
+          - "The name inner needs HostName, User and a line that names the gateway to jump through."
+          - "Under Host inner: HostName inner.guild.test, User ops and ProxyJump gate"
+      - key: code
+        kind: seeded_flag
+        description: "The code in handover/code.txt in the home folder of ops on the inner server."
+        points: 10
+        vm: "{{ range_id }}-inner"
+        path: /home/ops/handover/code.txt
+        hints:
+          - "Sign in to the inner server. You start in the home folder of ops."
+          - "cat shows a file. The path begins at your home folder, without a slash in front."
+          - "ssh inner cat handover/code.txt"
+      - key: master
+        kind: state
+        description: "A shared connection to gate is open, and it stays for at least 30 minutes."
+        points: 15
+        vm: "{{ range_id }}-desktop"
+        command: sudo -u kali ssh -O check gate && t=$(sudo -u kali ssh -G gate | awk '/^controlpersist/ {print $2}') && { [ "$t" = yes ] || [ "$t" = 0 ] || [ "$t" -ge 1800 ]; }
+        hints:
+          - "Three settings under Host gate make sessions share a connection. After that, sign in once, so that there is a master."
+          - "ControlMaster, ControlPath and ControlPersist. ssh -O check gate says whether a master runs."
+          - "ControlMaster auto, ControlPath ~/.ssh/%r@%h-%p and ControlPersist 30m, then ssh gate"
+      - key: local
+        kind: state
+        description: "Port 8080 of the desktop shows the status page of the inner server."
+        points: 15
+        vm: "{{ range_id }}-desktop"
+        command: curl -fsS -m 5 http://127.0.0.1:8080/ | grep -q 'Inner status'
+        hints:
+          - "The page listens on 127.0.0.1 of the inner server, so the tunnel has to end on that server and not on the gateway."
+          - "Use -L with three parts: your port, then the address and the port as the inner server sees them."
+          - "ssh -fN -L 8080:127.0.0.1:8080 inner"
+      - key: remote
+        kind: state
+        description: "Port 9000 on the gateway shows hello.txt from your desktop."
+        points: 15
+        vm: "{{ range_id }}-gate"
+        command: curl -fsS -m 5 http://127.0.0.1:9000/hello.txt
+        output: hello
+        hints:
+          - "Does http://127.0.0.1:8000/hello.txt open on your desktop? That has to work first."
+          - "The new port is on the server's side, so this is -R. Its first number is the port on the gateway."
+          - "ssh -fN -R 9000:127.0.0.1:8000 gate"
+      - key: dynamic
+        kind: state
+        description: "The wiki opens through the SOCKS proxy on port 1080 of the desktop."
+        points: 10
+        vm: "{{ range_id }}-desktop"
+        command: curl -fsS -m 5 --socks5-hostname 127.0.0.1:1080 http://inner.guild.test/ | grep -q 'Team wiki'
+        hints:
+          - "This kind of tunnel takes only a port on your side, and no target."
+          - "It is the option -D, and it goes through gate, which reaches the wiki."
+          - "ssh -fN -D 1080 gate"
+  - kind: flashcards
+    key: cards
+    title: SSH by heart
+    move_on: NotApplicable
+    cards:
+      - {key: pair, front: "Make a key pair", back: "ssh-keygen -t ed25519"}
+      - {key: copy, front: "Put your public key onto a server", back: "ssh-copy-id USER@SERVER"}
+      - {key: jump, front: "Setting that sends a connection through a gateway", back: "ProxyJump"}
+      - {key: file, front: "Where do your short names and settings live?", back: "~/.ssh/config"}
+      - {key: allowed, front: "File on the server that lists who may sign in with a key", back: "~/.ssh/authorized_keys"}
+      - {key: L, front: "ssh -L: where does the port open?", back: "On your machine. It leads to something the server can reach."}
+      - {key: R, front: "ssh -R: where does the port open?", back: "On the server. It leads to something your machine can reach."}
+      - {key: D, front: "ssh -D: what do you get?", back: "A SOCKS proxy on your machine that goes through the server."}
+      - {key: N, front: "What does -N do?", back: "It runs no command and only holds the connection."}
+      - {key: check, front: "Ask whether a master connection runs", back: "ssh -O check NAME"}
+      - {key: exit, front: "End a master connection and its sessions", back: "ssh -O exit NAME"}
+  - {kind: page, key: sheet, title: SSH on one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: quiz
+    key: quiz
+    title: Which tunnel, which key?
+    pass_mark: 0.8
+    questions:
+      - key: read
+        prompt: "You type ssh -N -L 9443:printer.guild.test:443 office. Who opens the connection to the printer?"
+        choices:
+          - {key: me, text: "Your own machine"}
+          - {key: server, text: "The server office"}
+          - {key: printer, text: "The printer, back to you"}
+        answer: server
+      - key: many
+        prompt: "You want to visit six different websites inside a network in your browser, through one server. Which is the least work?"
+        choices:
+          - {key: six, text: "Six local tunnels, one for each website"}
+          - {key: socks, text: "One dynamic tunnel, with the browser set to use it"}
+          - {key: remote, text: "One remote tunnel on the server"}
+        answer: socks
+      - key: groups
+        prompt: "An administrator added you to a new group on web1. You sign in again over a shared connection, and id does not show the group. What helps?"
+        choices:
+          - {key: key, text: "Make a new key pair and copy it to web1"}
+          - {key: end, text: "End the master with ssh -O exit web1 and sign in again"}
+          - {key: tunnel, text: "Add a tunnel to the master with ssh -O forward"}
+        answer: end
+      - key: trust
+        prompt: "Why is ProxyJump better than signing in to a gateway and typing ssh there?"
+        choices:
+          - {key: secret, text: "Your key stays on your machine, and the gateway cannot read the inner session"}
+          - {key: fast, text: "The connection skips the gateway once it is open"}
+          - {key: password, text: "The inner server no longer checks who you are"}
+        answer: secret
+      - key: option
+        kind: fill_in
+        prompt: "Which setting in ~/.ssh/config names the gateway for a server?"
+        answers: [ProxyJump]

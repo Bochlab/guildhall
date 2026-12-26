@@ -61,7 +61,11 @@ export function Ready({ me, wide }: { me: Me; wide?: boolean }) {
       {publish.isError && <Note tone="bad" role="alert" className="mb-4">{publish.error.message}</Note>}
       <div role="status">{publish.isSuccess && now.length === 0 && <Note tone="ok" className="mb-4">Published. Everyone who signs in can start the Courses now.</Note>}</div>
       <Group title="Ready to publish" of={now} line={<>{d?.ludus === "none" ? "Needs no Ludus server." : "Tested with this version of Guildhall."}{courses && " Everyone who signs in can start the Courses."}</>}>
-        {!!d?.code.length && <p className="mt-3 text-small text-muted">This also puts onto your Ludus server: <span className="[overflow-wrap:anywhere]">{d.code.join(", ")}</span>.</p>}
+        {!!d?.code.length && (
+          <div className="mt-3 text-small text-muted">This also puts onto your Ludus server:
+            <ul className="mt-1 list-disc pl-5 [overflow-wrap:anywhere]">{d.code.map((c) => <li key={c}>{c}</li>)}</ul>
+          </div>
+        )}
         <Replaces of={d?.replaces ?? []} />
         {me.isAdmin ? <Button className={`mt-3 ${large}`} disabled={publish.isPending} onClick={() => publish.mutate(d!.digest)}>{publish.isPending ? "Publishing..." : now.length === 1 ? `Publish ${now[0].title}` : some ? `Publish these ${now.length}` : `Publish all ${now.length}`}</Button>
           : <p className="mt-3 text-small">An Admin publishes these.</p>}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Team wiki, for the inner network
+
+[Service]
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/usr/bin/python3 -m http.server --directory /srv/wiki 80
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,230 @@
+# The second of the basics for administrators. All of its work is on one server, the Range design windows-server.
+title: Windows basics for administrators
+description: Put a neglected Windows server in order, with PowerShell and the tools that Windows brings. No experience with either needed.
+objectives:
+  - "Find a PowerShell command and join two with a pipe"
+  - "Give a new colleague an account, and a group the right to a folder"
+  - "Find what a process runs and what starts it, and stop it for good"
+  - "Read the event logs"
+  - "Find out which program listens on a port, and let visitors through the firewall"
+style: course
+units:
+  - {kind: page, key: start, title: Meet PowerShell, page: start.md}
+  - {kind: page, key: files, title: Files and the pipe, page: files.md}
+  - {kind: page, key: accounts, title: Accounts and rights, page: accounts.md}
+  - {kind: page, key: processes, title: "Processes, tasks and services", page: processes.md}
+  - {kind: page, key: events, title: "Event logs, ports and the firewall", page: events.md}
+  - kind: knowledge_check
+    key: practice
+    title: What would you do?
+    questions:
+      - key: guess
+        prompt: "You want to see the network cards of a server and change nothing. Which command is the best guess?"
+        choices:
+          - {key: get, text: "Get-NetAdapter", feedback: "Yes. A command that begins with Get only looks."}
+          - {key: set, text: "Set-NetAdapter", feedback: "Set changes something. Which verb only looks?"}
+          - {key: restart, text: "Restart-NetAdapter", feedback: "This cuts the connection for a moment, perhaps your own. Which verb only looks?"}
+        answer: get
+      - key: disabled
+        prompt: "Start-Service Backup fails. Get-Service shows the start type Disabled. What do you do first?"
+        choices:
+          - {key: again, text: "Run Start-Service again with full rights", feedback: "Full rights do not help here. A disabled service starts for nobody."}
+          - {key: type, text: "Give it another start type with Set-Service", feedback: "Yes. After that, it can start."}
+          - {key: reboot, text: "Restart Windows", feedback: "Windows starts services that are Automatic. Which type does this one have?"}
+        answer: type
+      - key: back
+        prompt: "You end a process with Stop-Process. After the next start of Windows it runs again. It is no service. Where do you look?"
+        choices:
+          - {key: tasks, text: "In the scheduled tasks", feedback: "Yes. A task can start a program whenever Windows starts."}
+          - {key: events, text: "In the Security log", feedback: "It may show who signed in. What starts a program without anybody there?"}
+          - {key: ports, text: "In the list of open ports", feedback: "That shows what a program does on the network, and not what starts it."}
+        answer: tasks
+      - key: least
+        prompt: "The group Design should add, change and delete files in a folder. What do you give it?"
+        choices:
+          - {key: full, text: "Full control", feedback: "That works, and also lets them change the rights and lock others out. What is just enough?"}
+          - {key: modify, text: "Modify", feedback: "Yes. It covers the work with files and leaves the rights to you."}
+          - {key: read, text: "Read and run", feedback: "They could look, but not add or change anything."}
+        answer: modify
+      - key: count
+        kind: fill_in
+        prompt: "Which command, after a pipe, sorts by a property? Type its full name."
+        answers: [Sort-Object, "| Sort-Object"]
+        feedback: "Sort-Object, for example Sort-Object CPU -Descending."
+  - kind: range
+    key: put-in-order
+    title: Put the server in order
+    blueprint: windows-server
+    instructions: put-in-order.md
+    summary: "Eight open points on a server that is yours from today: a log, an account, a folder, a service, a busy program, an event, a port and the firewall."
+    minutes: 60
+    debrief: |
+      The server is in order. You went the same way each time: look with a `Get` command, change one thing, and look again.
+
+      **Why the indexer came back.** A scheduled task started it with Windows, as the account SYSTEM. `Stop-Process` alone would have helped until the next restart only.
+
+      **How to prevent it.** Three lists tell you what a server does without you: its services, its scheduled tasks and the ports it listens on. Look at all three when you take over a server, and keep a copy. A month later, compare:
+
+      ```powershell
+      Get-ScheduledTask | Where-Object State -ne Disabled | Select-Object TaskPath, TaskName | Export-Csv C:\Office\tasks.csv
+      ```
+
+      **What a defender sees.** The Security log notes a new account as event 4720 and a new member of a local group as 4732. Find Robin's:
+
+      ```powershell
+      Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4720, 4732 } -MaxEvents 5 | Format-List TimeCreated, Id, Message
+      ```
+
+      If nobody in the office made such an account, that is the moment to ask questions.
+
+      **Try next.** The indexer's task still exists, disabled. `Unregister-ScheduledTask` deletes it. Read `Get-Help Unregister-ScheduledTask` first: is there a way back? How would you keep a copy with `Export-ScheduledTask`?
+    checks:
+      - key: errors
+        kind: state
+        description: "C:\\Office\\errors.txt holds every ERROR line of the order log, and no other line."
+        points: 10
+        vm: "{{ range_id }}-office"
+        command: |
+          $want = @(Get-Content C:\Office\Logs\orders.log | Where-Object { $_ -cmatch 'ERROR' } | ForEach-Object { $_.Trim() })
+          $got = @(Get-Content C:\Office\errors.txt -ErrorAction Stop | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+          if ($got.Count -ne $want.Count -or (Compare-Object $want $got)) { exit 1 }
+        hints:
+          - "Read the file, keep the lines that fit, and write them into a new file: three commands with pipes between them."
+          - "Lines marked INFO speak of errors too. -cmatch respects capital letters."
+          - "Get-Content C:\\Office\\Logs\\orders.log | Where-Object { $_ -cmatch 'ERROR' } | Set-Content C:\\Office\\errors.txt"
+      - key: robin
+        kind: state
+        description: "The local account robin exists, is enabled and belongs to the group Editors."
+        points: 10
+        vm: "{{ range_id }}-office"
+        command: |
+          $robin = Get-LocalUser robin -ErrorAction Stop
+          if (-not $robin.Enabled -or (Get-LocalGroupMember Editors).SID -notcontains $robin.SID) { exit 1 }
+        hints:
+          - "These are two steps: make the account, then add it to the group."
+          - "New-LocalUser makes it and wants a password: three kinds of characters, without the word robin. Get-LocalGroupMember Editors shows who is in the group."
+          - "New-LocalUser robin -Password (Read-Host -AsSecureString), then Add-LocalGroupMember Editors robin"
+      - key: folder
+        kind: state
+        description: "The group Editors may modify C:\\Shares\\Reports and what is in it, without full control."
+        points: 15
+        vm: "{{ range_id }}-office"
+        command: |
+          $rules = @((Get-Acl C:\Shares\Reports).Access | Where-Object { $_.IdentityReference -like '*\Editors' -and $_.AccessControlType -eq 'Allow' })
+          $modify = [Security.AccessControl.FileSystemRights]::Modify
+          $full = [Security.AccessControl.FileSystemRights]::FullControl
+          if (-not ($rules | Where-Object { ($_.FileSystemRights -band $modify) -eq $modify -and $_.InheritanceFlags -match 'ObjectInherit' -and $_.InheritanceFlags -match 'ContainerInherit' })) { exit 1 }
+          if ($rules | Where-Object { ($_.FileSystemRights -band $full) -eq $full }) { exit 1 }
+        hints:
+          - "icacls C:\\Shares\\Reports shows who may do what. Which line for Editors is missing?"
+          - "The letter for this right is M. (OI)(CI) makes it count for what is in the folder too."
+          - "icacls C:\\Shares\\Reports /grant \"Editors:(OI)(CI)M\""
+      - key: printing
+        kind: state
+        description: "The print service runs and starts with Windows."
+        points: 10
+        vm: "{{ range_id }}-office"
+        command: |
+          $s = Get-Service Spooler
+          if ($s.Status -ne 'Running' -or $s.StartType -ne 'Automatic') { exit 1 }
+        hints:
+          - "Look at the status and the start type of the service Spooler."
+          - "A disabled service cannot start. Change its start type first."
+          - "Set-Service Spooler -StartupType Automatic, then Start-Service Spooler"
+      - key: indexer
+        kind: state
+        description: "The old indexer is stopped and does not start again with Windows."
+        points: 15
+        vm: "{{ range_id }}-office"
+        command: |
+          if (Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -like '*-File*\Programs\indexer.ps1*' }) { exit 1 }
+          $on = Get-ScheduledTask -TaskPath '\Office\' | Where-Object { $_.State -ne 'Disabled' -and $_.Actions.Arguments -like '*indexer.ps1*' }
+          if ($on) { exit 1 }
+        hints:
+          - "The process is called powershell, like others. Its command line says which script it runs."
+          - "It is started by a scheduled task in the folder \\Office\\. A task can be stopped, and it can be disabled. You need both."
+          - "Stop-ScheduledTask and then Disable-ScheduledTask, each with -TaskPath \"\\Office\\\" -TaskName \"Search Indexer (old)\""
+      - key: support-code
+        kind: seeded_flag
+        description: "The support code in the message of Office Copy."
+        points: 15
+        vm: "{{ range_id }}-office"
+        path: C:\Office\Private\code.txt
+        hints:
+          - "The message is in the Application log, as an error. Event Viewer shows it, and so does Get-WinEvent."
+          - "Filter by the source: ProviderName = 'Office Copy'. It writes every minute, so wait a little after a Reset."
+          - "Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='Office Copy' } -MaxEvents 1 | Format-List Message"
+      - key: port
+        kind: flag
+        description: "The port that the Reports site listens on."
+        points: 10
+        answer: "8620"
+        hints:
+          - "First find the number of the process that runs reports-site.ps1. Then find the port that this process listens on."
+          - "Get-CimInstance Win32_Process shows command lines, and Get-NetTCPConnection -State Listen shows the owning process of each port."
+          - "Get-NetTCPConnection -State Listen -OwningProcess NUMBER, with the number of the process"
+      - key: firewall
+        kind: state
+        description: "The firewall lets visitors in on the port of the Reports site."
+        points: 15
+        vm: "{{ range_id }}-office"
+        command: |
+          $rules = Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -contains '8620' } | Get-NetFirewallRule
+          if (-not ($rules | Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' -and "$($_.Action)" -eq 'Allow' })) { exit 1 }
+        hints:
+          - "Find the port first. Then the firewall needs one new rule, for visitors who come in."
+          - "New-NetFirewallRule needs a name, a direction, the protocol TCP, the local port and an action."
+          - "New-NetFirewallRule -DisplayName \"Reports site\" -Direction Inbound -Protocol TCP -LocalPort NUMBER -Action Allow"
+  - kind: flashcards
+    key: cards
+    title: PowerShell by heart
+    move_on: NotApplicable
+    cards:
+      - {key: find, front: "Search for a command with the word disk in its name", back: "Get-Command *disk*"}
+      - {key: help, front: "Show examples for a command", back: "Get-Help NAME -Examples"}
+      - {key: where, front: "Keep only what fits a condition", back: "Where-Object"}
+      - {key: process, front: "List the running processes", back: "Get-Process"}
+      - {key: service, front: "Let a service start with Windows", back: "Set-Service NAME -StartupType Automatic"}
+      - {key: events, front: "Read an event log", back: "Get-WinEvent -LogName NAME"}
+      - {key: listen, front: "List the ports that programs listen on", back: "Get-NetTCPConnection -State Listen"}
+      - {key: test, front: "Try whether a port of another machine answers", back: "Test-NetConnection NAME -Port NUMBER"}
+      - {key: rights, front: "Show who may do what in a folder", back: "icacls FOLDER"}
+      - {key: full, front: "Access is denied, though you are an administrator. What is missing?", back: "PowerShell was not started with Run as administrator."}
+  - {kind: page, key: sheet, title: Windows on one page, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: quiz
+    key: quiz
+    title: Another server, another day
+    pass_mark: 0.8
+    questions:
+      - key: only
+        prompt: "You run Disable-ScheduledTask for a task whose program is running. What is true now?"
+        choices:
+          - {key: runs, text: "The program goes on, and the task will not start it again"}
+          - {key: ends, text: "The program ends, and the task will not start it again"}
+          - {key: deleted, text: "The task is deleted, and the program goes on"}
+        answer: runs
+      - key: owner
+        prompt: "Get-NetTCPConnection shows that process 912 listens on port 9100. How do you find out which script that is?"
+        choices:
+          - {key: line, text: "Read the CommandLine of process 912 with Get-CimInstance Win32_Process"}
+          - {key: name, text: "Read the ProcessName of process 912 with Get-Process"}
+          - {key: rule, text: "Read the firewall rule for port 9100"}
+        answer: line
+      - key: log
+        prompt: "A service stopped in the night. In which log do you look first?"
+        choices:
+          - {key: security, text: "Security"}
+          - {key: system, text: "System"}
+          - {key: setup, text: "Setup"}
+        answer: system
+      - key: verb
+        kind: fill_in
+        prompt: "Which verb do PowerShell commands begin with that only look and change nothing?"
+        answers: [Get, "Get-"]
+      - key: group
+        prompt: "Three people share a folder, and one of them is leaving. What is the least work, now and next time?"
+        choices:
+          - {key: person, text: "The folder names each person: remove the one who leaves"}
+          - {key: group, text: "The folder names a group: take the person out of the group"}
+          - {key: account, text: "All three use one account: change its password"}
+        answer: group
