@@ -19,7 +19,7 @@ test("a page stays while Guildhall does not answer, with what was typed, and goe
   await page.route("**/api/classes", (r) => r.abort())
   await page.waitForTimeout(5_100) // an answer serves five seconds
   await again(page)
-  const says = page.getByRole("status").filter({ hasText: "Guildhall does not answer" })
+  const says = page.getByText("Guildhall does not answer. This page is connecting again")
   await expect(says).toContainText("connecting again")
   await expect(name).toHaveValue("Evening shift")
   await checkAll(page, "a page without its server")

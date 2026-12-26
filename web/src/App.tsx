@@ -62,7 +62,7 @@ export function App() {
   return (
     <>
       {/* The page stays as it is: it may hold what someone typed. */}
-      <div role="status" className="fixed inset-x-3 top-3 z-50 mx-auto w-fit max-w-xl">
+      <div aria-live="polite" className="fixed inset-x-3 top-3 z-50 mx-auto w-fit max-w-xl">
         {setup.isError && <Note tone="warn"><b>Guildhall does not answer.</b> This page is connecting again and keeps what you typed.</Note>}
       </div>
       {/* Signed in, the frame and the console show it themselves. */}
