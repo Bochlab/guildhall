@@ -34,9 +34,9 @@ Make that Secret with `kubectl -n guildhall create secret tls guildhall-tls --ce
 The chart ends HTTPS at the ingress controller. It handles renewal there. If you write your own Deployment and have Guildhall serve HTTPS itself, mount the whole TLS Secret as a read-only directory. For a mount at `/certs`, set `GUILDHALL_TLS_CERT=/certs/tls.crt` and `GUILDHALL_TLS_KEY=/certs/tls.key`. Use HTTPS for the probes and both upstream ports. A `subPath` mount keeps the old files. Once the volume changes, both ports [take the new pair within a minute](troubleshooting.md#health-says-renewal-refused-or-browsers-still-get-the-old-certificate).
 
 ```bash
-curl -fsSLO https://github.com/Bochlab/guildhall/releases/download/v0.1.0-rc.1/guildhall-0.1.0-rc.1.tgz
+curl -fsSLO https://github.com/Bochlab/guildhall/releases/download/v0.1.0-rc.2/guildhall-0.1.0-rc.2.tgz
 kubectl create namespace guildhall
-helm upgrade --install guildhall guildhall-0.1.0-rc.1.tgz -n guildhall -f values.yaml --wait
+helm upgrade --install guildhall guildhall-0.1.0-rc.2.tgz -n guildhall -f values.yaml --wait
 kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
 ```
 

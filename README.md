@@ -21,11 +21,15 @@ Guildhall is a training platform you host yourself. A learner opens a lesson, la
 
 It is one Go program in one container, without special privileges. It manages your Ludus server from any machine, with a URL and an admin key.
 
-![A lesson in Guildhall: numbered steps, four Checks with three of them passed, and the learner's running Kali machine with its login beside them](docs/assets/range-unit.webp)
+![A learner's Kali desktop in the browser, signed in to a server in the terminal, and beside it the instructions, the Checks and the machine's own keys](docs/assets/console.webp)
 
 ## What you can do with it
 
-**Learn.** Take Courses made of pages, quizzes and Range Units. Open a machine in the browser, or with remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others.
+**Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
+
+Five Courses teach the basics of running systems: Linux, Windows, networks, SSH with tunnels, and Active Directory.
+
+![A Course on Linux basics drawn as a path of ten stops: four are done, and the fifth says You are here](docs/assets/path.webp)
 
 **Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
 
@@ -35,18 +39,20 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
 
-**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
 
-![A Range design in the Forge: a map of three VLANs and what may pass between them, and beside it the YAML, with the lines of the chosen web server marked](docs/assets/range-design.webp)
+![A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked](docs/assets/range-design.webp)
 
-![A page of a Course in the Forge's editor, with a toolbar, a console block, a table and a diagram, and the open menu of blocks to add](docs/assets/editor.webp)
+![A page of a Course in the Forge's editor: a console block, and a diagram that is being drawn, with one box chosen and its name to fill in below](docs/assets/editor.webp)
 
 **Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish.
 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
 <details>
-<summary>More pictures: the Course catalog and the Courses that come with Guildhall</summary>
+<summary>More pictures: a lesson with its Range, the Course catalog and what comes with Guildhall</summary>
+
+![A lesson: seven numbered jobs on a server, and beside them the learner's running Range with its login](docs/assets/range-unit.webp)
 
 ![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
 
