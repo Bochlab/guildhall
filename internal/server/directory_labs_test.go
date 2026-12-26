@@ -211,7 +211,8 @@ func TestDirectoryRetainedDomain(t *testing.T) {
 	learner := a.addPerson("learner@example.org", false, false)
 	a.approvedAD(admin)
 	const member = "{{ range_id }}-client"
-	files := adUnitCourse("course", strings.Replace(dcState, "{{ range_id }}-dc", member, 1))
+	const event = "      - {key: log, kind: events, description: The log records a sign-in, points: 5, vm: \"{{ range_id }}-client\", source: security, event_id: 4624, pattern: Logon}\n"
+	files := adUnitCourse("course", strings.Replace(dcState, "{{ range_id }}-dc", member, 1)+event)
 	files["course.yml"] = strings.Replace(files["course.yml"], "    checks:", "    require_domain: \""+member+"\"\n    checks:", 1)
 	course := a.publicCourse(admin, "member", files)
 	id := a.launchWin(learner, "member").body["id"].(float64)
@@ -220,6 +221,31 @@ func TestDirectoryRetainedDomain(t *testing.T) {
 	a.vm.Set(func(vm *fakevm.VM) { vm.WinPasswords = winPasswords(t, rg.Config) })
 	a.ludus.FinishDeploy(rg.RangeID, "SUCCESS")
 	a.waitState(learner, id, "deployed")
+
+	// Windows log positions are guest reads too. A slow ownership check
+	// must refuse before reading either the domain or the event log.
+	a.vm.Set(func(vm *fakevm.VM) { vm.Ran = nil })
+	resume := make(chan struct{})
+	a.ludus.During(func(string) { <-resume })
+	slow := a.submitUnit(learner, "member", "one", nil)
+	close(resume)
+	a.ludus.During(nil)
+	if slow.status != 409 || !strings.Contains(fmt.Sprint(slow.body["error"]), "which Range") {
+		t.Fatalf("expected unconfirmed ownership, got %d", slow.status)
+	}
+	noWork := func() {
+		t.Helper()
+		var calls int
+		a.vm.Set(func(vm *fakevm.VM) { calls = len(vm.Ran) })
+		if calls != 0 {
+			t.Fatal("contacted the old member")
+		}
+		unit := a.learn(learner, "member").body["units"].([]any)[0].(map[string]any)
+		if attempts, _ := unit["attempts"].([]any); len(attempts) != 0 {
+			t.Fatal("recorded an Attempt on a refused Submit")
+		}
+	}
+	noWork()
 
 	a.editContent(map[string]func(string) string{"blueprints/ad-basic/range-config.yml": func(s string) string {
 		return strings.ReplaceAll(s, "guild.test", "other.test")
@@ -235,9 +261,5 @@ func TestDirectoryRetainedDomain(t *testing.T) {
 	if r.status != 409 || !strings.Contains(fmt.Sprint(r.body["error"]), "another version") {
 		t.Fatalf("expected a Range mismatch, got %d %v", r.status, r.body["error"])
 	}
-	var calls int
-	a.vm.Set(func(vm *fakevm.VM) { calls = len(vm.Ran) })
-	if calls != 0 {
-		t.Fatal("contacted the old member")
-	}
+	noWork()
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 )
@@ -21,8 +22,17 @@ type sourceItem struct {
 }
 
 func assetName(s string) string {
-	if strings.ContainsAny(s, "/:@?#\\") {
+	if strings.ContainsAny(s, ":?#") || sourceText(s) != s {
 		return "External dependency"
+	}
+	return s
+}
+
+// A catalog can repeat a Git address in its display metadata. Omit the
+// whole field rather than trying to separate credentials from a URL.
+func sourceText(s string) string {
+	if strings.ContainsAny(s, "/@\\\r\n") {
+		return ""
 	}
 	return s
 }
@@ -35,7 +45,17 @@ func (c *Client) Sources(ctx context.Context, id string) (api.LudusSources, erro
 			return out, err
 		}
 		for _, s := range list {
-			out.Sources = append(out.Sources, api.LudusSource{ID: s.SourceID, Name: s.Name, Type: s.Type, Description: s.Description, License: s.License, LastSyncedAt: s.LastSyncedAt, LastSyncStatus: s.LastSyncStatus})
+			if !sourceID.MatchString(s.SourceID) {
+				continue
+			}
+			if _, err := time.Parse(time.RFC3339, s.LastSyncedAt); err != nil {
+				s.LastSyncedAt = ""
+			}
+			out.Sources = append(out.Sources, api.LudusSource{
+				ID: s.SourceID, Name: sourceText(s.Name), Type: sourceText(s.Type),
+				Description: sourceText(s.Description), License: sourceText(s.License),
+				LastSyncedAt: s.LastSyncedAt, LastSyncStatus: sourceText(s.LastSyncStatus),
+			})
 		}
 		return out, nil
 	}
@@ -69,7 +89,11 @@ func (c *Client) Sources(ctx context.Context, id string) (api.LudusSources, erro
 					needs = append(needs, assetName(n))
 				}
 			}
-			out.Assets = append(out.Assets, api.LudusAsset{Kind: kind, ID: v.ID, Name: assetName(name), Description: v.Description, Version: v.Version, InstalledVersion: v.InstalledVersion, State: v.State, Requires: needs})
+			out.Assets = append(out.Assets, api.LudusAsset{
+				Kind: kind, ID: sourceText(v.ID), Name: assetName(name), Description: sourceText(v.Description),
+				Version: sourceText(v.Version), InstalledVersion: sourceText(v.InstalledVersion),
+				State: sourceText(v.State), Requires: needs,
+			})
 		}
 	}
 	add("blueprint", cat.Blueprints.Items)

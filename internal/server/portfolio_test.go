@@ -162,6 +162,11 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	a.answerAU(learner, "first", "check", "zqright")
 	score(learner, learnerPath, false, 45)
 	score(instructor, staffPath, false, 45)
+	repeat := review
+	repeat.Revision, repeat.Feedback = 4, "Replacement"
+	call(409, instructor, "POST", staffPath, repeat)
+	check(learner, learnerPath, "Second draft", 4, "Released feedback")
+	score(learner, learnerPath, false, 45)
 	call(409, learner, "POST", learnerPath, api.PortfolioRequest{Revision: 4, Text: "Overwrite"})
 	audits := a.auditEvents(admin, url.Values{"action": {"campaign.portfolio_release"}})
 	if len(audits) != 1 || audits[0]["principal"] != "instructor@example.com" ||

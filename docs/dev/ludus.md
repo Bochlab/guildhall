@@ -51,7 +51,7 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 
 ## Sources, roles and collections
 
-Admin → Ludus → Sources reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Forward only display fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
+Admin → Ludus → Sources reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
 
 The repository root provides a native Source for the [directory course drafts](../../courses/README.md). Register a clean archive with the Source picker before testing installation.
 

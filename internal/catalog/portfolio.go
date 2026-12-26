@@ -276,6 +276,9 @@ func (c *Catalog) MarkCampaignPortfolio(ctx context.Context, viewer db.Person, a
 		if input.Revision != current.Revision {
 			return ErrPortfolioMoved
 		}
+		if input.Release && current.Mark != nil && current.Mark.Released {
+			return ErrPortfolioReleased
+		}
 		if input.ShareFeedback {
 			if input.Release || current.Mark != nil && current.Mark.Released || strings.TrimSpace(input.Feedback) == "" {
 				return &AssignmentError{"share non-empty feedback from an open draft"}

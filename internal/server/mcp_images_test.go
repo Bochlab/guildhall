@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/base64"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -21,11 +22,17 @@ func TestAgentIllustratesADraft(t *testing.T) {
 		{path, "?", "base64"},
 		{path, base64.StdEncoding.EncodeToString([]byte("<svg/>")), "image"},
 		{page, data, "twice"},
+		{"courses/other/img/map.png", data, "cannot be a file of this project"},
 		{"courses/atlas/instructions.md", data, "image"},
 	} {
 		save["images"] = map[string]string{tc.file: tc.content}
 		g.refused("save_files", save, tc.why)
 	}
+	save["images"] = map[string]string{path: strings.Repeat("A", 1<<20)}
+	if status, _ := g.send("tools/call", map[string]any{"name": "save_files", "arguments": save}); status != 413 {
+		t.Fatalf("oversized image request returned %d", status)
+	}
+	// All refused writes must leave the original revision available.
 	save["images"] = map[string]string{path: data}
 	g.uses("save_files", save, "Saved as revision 2", "Check found nothing wrong")
 	g.uses("read_file", map[string]any{"project": id, "path": page}, "revision 2", "img/map.png")

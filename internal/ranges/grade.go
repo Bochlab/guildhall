@@ -172,6 +172,19 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 			return api.Attempt{}, ErrNoTunnel
 		}
 	}
+	confirmed, err := r.confirm(ctx, pre)
+	if err != nil {
+		return api.Attempt{}, err
+	}
+	if unit.RequireDomain != "" {
+		// Never contact a guest on a timed-out ownership check. Retry the same launch instead.
+		if !confirmed {
+			return api.Attempt{}, ErrRangeUnconfirmed
+		}
+		if err := r.requireDomain(ctx, pre, unit, courseID); err != nil {
+			return api.Attempt{}, err
+		}
+	}
 	endMarks, failed, err := r.logMarks(ctx, db.Or(ctx, r.pool), pre)
 	if err != nil {
 		return api.Attempt{}, err
@@ -199,19 +212,6 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 	endsJSON, err := json.Marshal(ends)
 	if err != nil {
 		return api.Attempt{}, err
-	}
-	confirmed, err := r.confirm(ctx, pre)
-	if err != nil {
-		return api.Attempt{}, err
-	}
-	if unit.RequireDomain != "" {
-		// Never contact a guest on a timed-out ownership check. Retry the same launch instead.
-		if !confirmed {
-			return api.Attempt{}, ErrRangeUnconfirmed
-		}
-		if err := r.requireDomain(ctx, pre, unit, courseID); err != nil {
-			return api.Attempt{}, err
-		}
 	}
 	var at db.Attempt
 	var prev *db.Attempt
