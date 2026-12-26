@@ -44,7 +44,7 @@ export function Ready({ ranges, again }: { ranges?: Range[]; again: () => unknow
     return () => { document.title = own }
   }, [title])
   useEffect(() => { if (shown) setNews((n) => n.title ? { ...n, title: "" } : n) }, [shown])
-  return <p role="status" className="sr-only">{news.says}</p>
+  return <p aria-live="polite" className="sr-only">{news.says}</p>
 }
 
 const allowed = () => ("Notification" in window ? Notification.permission : "denied")

@@ -64,7 +64,7 @@ test("a Range that is ready says so in a tab in the back, to a screen reader and
   await p.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")) })
   state = "deployed"
   await expect(p).toHaveTitle(/^Ready: Practice/, { timeout: 30_000 })
-  await expect(p.getByRole("status").filter({ hasText: "Your Range Practice is ready." })).toBeAttached()
+  await expect(p.locator("[aria-live=polite]").filter({ hasText: "Your Range Practice is ready." })).toBeAttached()
   expect(await p.evaluate(() => (window as unknown as { told: string[] }).told)).toEqual(["Your Range is ready|Practice"])
   // Looked at again, the tab has its own name back.
   await p.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" }); document.dispatchEvent(new Event("visibilitychange", { bubbles: true })) })
