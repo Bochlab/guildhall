@@ -18,7 +18,9 @@ Open a card to read the objectives and outline. **Start Course** opens the first
 
 ## Keep a private notebook
 
-Choose **Notebook** to write beside a lesson. **Notes** and **Report** save to your account. **Add to report** copies your notes into a separate draft. If your Campaign has an assessment, use **Add Course report** there and review the copy before you submit it.
+Choose **Notebook** to write beside a lesson. **Notes** and **Report** save to your account. **Add to report** copies all your notes into a separate draft.
+
+For an assigned assessment, choose **Add Course report** in the Campaign. Review the copy and remove private details. **Unsubmitted changes** means staff still see the previous submission, if any. Choose **Submit portfolio** and confirm. Wait for **Portfolio submitted.** before leaving.
 
 ![A GOAD lesson beside the private notebook, with a saved observation and two open questions](assets/notebook.webp)
 

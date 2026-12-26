@@ -50,7 +50,7 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
   const canSubmit = canEdit && !query.isFetching && !save.isPending && !conflict && !tooLong && !!draft && !!text.trim()
   const replacing = !!portfolio.text.trim()
 
-  return <section className="mt-5 grid min-w-0 gap-3 [overflow-wrap:anywhere]" aria-labelledby={heading}>
+  return <section className="mt-5 grid min-w-0 gap-2 [overflow-wrap:anywhere] sm:gap-3" aria-labelledby={heading}>
     <div className="flex flex-wrap items-center gap-2">
       <h2 id={heading} tabIndex={-1} className="section-title flex-1 scroll-mt-24">Campaign assessment</h2>
       <Button variant="normal" size="sm" disabled={query.isFetching || save.isPending} onClick={() => void query.refetch()}>Check for feedback</Button>
@@ -78,10 +78,10 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
           </div> : undefined} />
       </div>
     </details>
-    <section className="panel grid min-w-0 gap-3" aria-labelledby={`${heading}-portfolio`}>
+    <section className="panel grid min-w-0 gap-2 sm:gap-3" aria-labelledby={`${heading}-portfolio`}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={`${heading}-portfolio`} className="text-lead">Portfolio</h3>
-        {replacing && <Badge tone="ok">Submitted</Badge>}
+        {draft ? <Badge tone="warn">Unsubmitted changes</Badge> : replacing && <Badge tone="ok">Submitted</Badge>}
       </div>
       {!mark && !open && <Note tone="warn">The Campaign submission window is closed.</Note>}
       {canEdit || draft ? <div className="grid min-w-0 max-w-[75ch] gap-2">
@@ -96,7 +96,7 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
             }} />
         </Suspense>
         <p id={`${heading}-count`} className={tooLong ? "text-small text-danger" : "text-small text-muted"}>{length.toLocaleString()} of 32,000 characters{tooLong && ". Shorten your portfolio before submitting."}</p>
-        {draft && <p className="text-small text-muted">Unsaved changes</p>}
+        {draft && replacing && <p className="text-small text-muted">Staff still see your previous submission.</p>}
         {conflict && <Note tone="warn" role="alert">Your portfolio changed while you were editing. Your edits are still here. Reload the current portfolio before submitting again.
           <Button type="button" variant="normal" className="mt-2" onClick={() => setConfirm("discard")}>Reload portfolio</Button>
         </Note>}
