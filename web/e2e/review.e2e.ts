@@ -19,13 +19,13 @@ let page: Page // the Admin's
 let trainee = 0
 let cspViolations: string[] = []
 
-/** A screen at the four reference widths, full length, when GUILDHALL_SHOTS names a folder. */
+/** A screen at the three reference widths, full length, when GUILDHALL_SHOTS names a folder. */
 async function shots(p: Page, name: string, at?: Locator) {
   const dir = process.env.GUILDHALL_SHOTS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   const was = p.viewportSize()
-  for (const [w, h] of [[1440, 900], [2560, 1440], [3840, 2160], [390, 844]]) {
+  for (const [w, h] of [[1440, 900], [2560, 1440], [390, 844]]) {
     await p.setViewportSize({ width: w, height: h })
     await p.waitForTimeout(300)
     await at?.scrollIntoViewIfNeeded()

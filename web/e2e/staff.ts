@@ -201,14 +201,14 @@ export async function destroy(page: Page, name = /AD basic/) {
   await expect(range).toBeHidden({ timeout: 15_000 })
 }
 
-/** Saves a page at the four widths of the UI gate when GUILDHALL_SHOTS names a folder, for comparing with the reference
+/** Saves a page at the widths pages are looked at when GUILDHALL_SHOTS names a folder, for comparing with the reference
  * screens; otherwise it does nothing. */
 export async function shots(p: Page, name: string, prep?: () => Promise<void>) {
   const dir = process.env.GUILDHALL_SHOTS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   const was = p.viewportSize()
-  for (const [w, h] of [[1440, 900], [2560, 1440], [3840, 2160], [390, 844]]) {
+  for (const [w, h] of [[1440, 900], [2560, 1440], [390, 844]]) {
     await p.setViewportSize({ width: w, height: h })
     await p.waitForTimeout(300)
     if (prep) await prep()

@@ -97,7 +97,7 @@ test("random changes to every YAML file of starter/ do what they say and no more
   }
   for (const f of files.filter((f) => /\.ya?ml$/.test(f))) shaken(text(f)!, [...f].reduce((n, c) => (n * 31 + c.charCodeAt(0)) & 0xffffff, 7))
   ;[...sample(""), HAND, NO_END].forEach((s, i) => shaken(s, 100 * i).slice(0, 3).forEach((t) => made.push({ yaml: t, says: says(t) })))
-  expect(refused, `refused of ${rounds}`).toBeLessThan(rounds / 100)
+  expect(refused, `refused of ${rounds}`).toBeLessThan(rounds / 300)
   // yaml_edit_test.go reads these with the reader the server uses: both must read the same.
   return expect(JSON.stringify(made, null, 1) + "\n").toMatchFileSnapshot("./yaml.made.json")
 }, 30_000) // every YAML file of starter/, changed 64 times each

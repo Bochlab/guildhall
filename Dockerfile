@@ -1,5 +1,5 @@
 # Built where it runs and compiled for the other platform, so no emulation is needed. The bases are pinned to what was
-# tested: to update one, ask `docker buildx imagetools inspect <image>:<tag>` for its digest.
+# tested. Renovate proposes newer ones (.github/renovate.json5).
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS ui
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
