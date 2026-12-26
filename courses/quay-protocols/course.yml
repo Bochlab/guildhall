@@ -19,26 +19,26 @@ units:
         prompt: A1 reports a member server policy and an explicit anonymous permission. What evidence would resolve the resource-access question?
         choices:
           - key: directory
-            text: An authenticated directory query on Winterfell succeeds.
+            text: Winterfell answers a directory query from an authenticated clerk.
             feedback: That describes a different service. Match the identity and operation to Castelblack's notice share.
           - key: setting
-            text: The member server's local enumeration policy says Enabled.
+            text: The member server reports its local enumeration restriction as enabled.
             feedback: Enumeration policy describes one local control. The explicit resource permission and exceptions require a separate decision.
           - key: resource
-            text: A fresh effective permission and access return for the share shows the expected anonymous refusal and approved access.
+            text: The share’s effective grants and tests show anonymous refusal and approved access.
             feedback: That is evidence at the resource where the access decision is made. Record the reason and identity scope as well.
         answer: resource
       - key: dns-scope
         prompt: In A3 the approved systems can update securely. Which separate change addresses the behaviour of zone copies?
         choices:
           - key: transfer
-            text: Disable transfers in the zone with no approved secondaries and verify that ordinary internal resolution still works.
+            text: Disable unneeded zone transfers and retest internal resolution.
             feedback: Transfer policy controls who can receive a zone copy. Keep the approved query and update results in your notes.
           - key: update
-            text: Reapply secure dynamic update policy and verify one approved update.
+            text: Apply the secure update policy again and repeat an approved record change.
             feedback: That governs changes to resource records. It leaves transfer policy to be verified separately.
           - key: query
-            text: Remove only visitor queries and mark zone replication verified.
+            text: Block visitor queries and close the review of zone copies.
             feedback: Query scope limits one DNS operation. Read the transfer setting and receiving evidence independently.
         answer: transfer
   - {kind: page, key: trace-names, title: Follow the desk's name, page: names.md}
@@ -51,26 +51,26 @@ units:
         prompt: The description is now clean and FreightBoard uses a managed identity. Which open question follows directly from A5?
         choices:
           - key: roots
-            text: Has Root Schedules independently replaced the reused secret and verified its approved job?
+            text: Did Root Schedules replace its own credential and retest its job?
             feedback: A5 records a second consumer in another domain. Its owner owes independent replacement and service verification.
           - key: receipt
-            text: Can both owners attach the previous secret to one evidence receipt?
+            text: Should the review record include a copy of the previous credential?
             feedback: Preserve a redacted attestation and restrict incident records. Do not put secret material in a receipt.
           - key: length
-            text: Does the root domain have a stronger minimum length than Essos?
+            text: Does the root domain require longer passwords than Essos?
             feedback: A6 answers the policy comparison. A higher minimum does not establish independent issuance or completed replacement.
         answer: roots
       - key: identity-control
         prompt: Meereen issued an AES service ticket with the expected SPN. Which B4 fact still needs a directory control change even when the service works?
         choices:
           - key: permission
-            text: The logistics role retains inherited write access to the service SPN.
+            text: Logistics inherits permission to change the service SPN.
             feedback: A successful ticket and current correct mapping can coexist with excess effective write permission.
           - key: cipher
-            text: The recorded ticket used AES.
+            text: The KDC recorded AES encryption for the new service ticket.
             feedback: This is the expected encryption return for the ticket. Check effective permissions and service acceptance separately.
           - key: name
-            text: The approved SPN is registered to the managed service.
+            text: The expected SPN belongs to the managed account.
             feedback: The expected registration supports the correct relationship at that point in time. Review who can change it.
         answer: permission
   - {kind: page, key: inspect-channels, title: Ask what the receiver requires, page: channels.md}
@@ -83,26 +83,26 @@ units:
         prompt: On a separate DC one applicable client completes a TLS LDAP bind with a valid CBT. The GPO indicates When supported. Which claim is supportable?
         choices:
           - key: observed
-            text: This client used CBT on this connection. Enforcement for every applicable client is still unproven.
+            text: The observed bind used CBT. Other clients remain untested.
             feedback: A successful bind shows the negotiated result. When supported can accept clients that lack CBT support.
           - key: enforced
-            text: Every applicable TLS bind without CBT must fail.
+            text: The DC rejects every applicable TLS bind that omits CBT.
             feedback: That claim needs the strict policy and a relevant refusal result. The negotiated positive connection cannot establish either.
           - key: signed
-            text: Non-TLS LDAP signing is now mandatory.
+            text: This DC now requires signatures on LDAP binds outside TLS.
             feedback: The LDAP signing requirement governs another condition. This observation is an applicable TLS bind.
         answer: observed
       - key: update
         prompt: What supports the historical Windows authentication update claim for a participating endpoint?
         choices:
           - key: ntlm
-            text: The endpoint's NTLM audit was quiet for one shift.
+            text: The endpoint’s NTLM audit shows no activity throughout the shift.
             feedback: Audit silence bounds observations for that shift. It does not identify installed servicing or whether the endpoint restarted.
           - key: family
-            text: The image is labelled Windows Server 2019.
+            text: The endpoint inventory identifies the image as Windows Server 2019.
             feedback: That is a product family. Verify the effective build and applicable update or documented successor.
           - key: build
-            text: A matched installed-build and post-restart receipt covers the applicable update or its documented successor.
+            text: The endpoint’s build after restart includes the fix or its documented successor.
             feedback: That ties a supported update claim to the actual endpoint. Keep its policy and workflow outcomes separate.
         answer: build
   - {kind: page, key: read-returns, title: Reconcile the second window, page: returns.md}
@@ -132,20 +132,20 @@ units:
         prompt: A depot confirms secure DNS updates and denies visitor queries. An approved secondary still needs zone copies. Which evidence makes the DNS release decision defensible?
         choices:
           - key: scoped
-            text: Effective query, update and transfer scope, plus a current successful copy to the approved secondary and refusal for an out-of-scope requester.
+            text: Effective query, update and transfer rules, a completed copy to the secondary and a refusal outside scope.
             feedback: This keeps normal use available and verifies each relevant operation under its own policy.
           - key: quiet
-            text: No broad transfer was logged during a short reporting window.
+            text: The query and update results plus a quiet interval in the zone transfer log during the release window.
             feedback: No event could mean that no request reached the server. Use effective scope and relevant positive and negative outcomes.
           - key: ads
-            text: The zone is directory-integrated and permits secure updates.
+            text: The query results, directory storage settings and secure update policy on each server hosting the zone.
             feedback: That supports update and storage facts. It cannot establish the scope of copies to secondaries or of queries.
         answer: scoped
       - key: work-scope
         prompt: What is the strongest service decision supported by B1, B3 and B5?
         choices:
           - key: relief
-            text: Open the staffed relief desk's bounded dispatch pilot and leave unverified clients out of it.
+            text: Run the dispatch pilot only at the verified staffed relief desk.
             feedback: Those exhibits cover the named desk, receiver, approved name and shared network scope for G1. Other client paths need their own evidence.
           - key: every
             text: Open dispatch from every desk and handheld because Castelblack accepted a signed session.
@@ -158,33 +158,33 @@ units:
         prompt: What is the best FreightBoard disposition after B4?
         choices:
           - key: aes-pass
-            text: Open the booking feed because the issued ticket used AES.
+            text: Open the feed based on the managed service startup and the AES ticket recorded by Meereen.
             feedback: A ticket says that the KDC issued it. The app booking result and overbroad rights still need attention.
           - key: hold
-            text: Keep freight on its continuity queue pending retrieval and SPN permissions review, covered network and servicing returns and a verified booking.
+            text: Keep the queue until retrieval and SPN rights, network scope, updates and a booking are verified.
             feedback: The ticket and transition support progress. Remaining rights, coverage and workload evidence prevent opening the feed.
           - key: outage
-            text: Declare the identity unusable because the booking result is missing.
+            text: Reject the managed identity as unusable because the service owner has no booking result.
             feedback: A missing result leaves the booking unresolved. The startup and ticket records are positive results with narrower scope.
         answer: hold
       - key: certificate
         prompt: Winterfell passed the intended account's certificate sign-in and refused weak-only mapping. Kingslanding has a product label but no installed update or fixture result. What should the duty manager record for G5?
         choices:
           - key: complete
-            text: Open both cohorts because one participating KDC enforced the mapping.
+            text: Release both cohorts because a participating controller enforced the required mapping.
             feedback: Winterfell's records apply to its own cohort. Kingslanding serves the root cohort and must be verified independently.
           - key: separate
-            text: Record Winterfell's verified result and keep the combined pilot pending Kingslanding's effective servicing and mapping outcomes.
+            text: Accept Winterfell and hold the pilot for Kingslanding’s update and mapping results.
             feedback: That preserves the positive evidence and the gap in the two-cohort release requirement.
           - key: ldap
-            text: Use the successful Winterfell LDAP TLS result as proof of the certificate gate on both controllers.
+            text: Accept both cohorts using Winterfell’s LDAP TLS result as the certificate test.
             feedback: The TLS client validates server identity for transport. A Kerberos sign-in needs its own account mapping and KDC decision.
         answer: separate
       - key: transfer
         prompt: T2 retires Night Allocation's direct LDAP connector and proves the job works on the sealed export. Where does the CBT gate still apply?
         choices:
           - key: current
-            text: The active Lines Interface to Spruce LDAP relationship still requires its binding evidence.
+            text: Keep the binding check for Lines Interface on its direct Spruce LDAP connection.
             feedback: The LDAP gate follows the active direct client. Night Allocation has a distinct approved end-to-end workflow through the export.
           - key: old
             text: Night Allocation still needs a successful direct TLS bind before either job can run.

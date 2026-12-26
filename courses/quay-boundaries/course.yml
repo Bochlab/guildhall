@@ -27,13 +27,13 @@ units:
           The backup desk's OU also blocks inheritance. Does this GPO configure the backup desk?
         choices:
           - key: filter
-            text: The backup desk is outside the GPO's filter
+            text: No. The GPO filter makes the backup desk ineligible.
             feedback: The GPO is ineligible for this computer. Enforced determines precedence and survival of inheritance blocking.
           - key: enforced
-            text: Enforced brings every domain computer into scope
+            text: Yes. Enforced overrides filtering for the domain link.
             feedback: Check eligibility first. Enforced cannot make an excluded target eligible.
           - key: block
-            text: Block Inheritance stops every domain link at the OU
+            text: No. The OU's inheritance block stops the domain link.
             feedback: An eligible enforced link survives the block. In this scenario the filter excludes the desk.
         answer: filter
       - key: capture
@@ -42,13 +42,13 @@ units:
           What evidence would best establish actual relief desk policy?
         choices:
           - key: links
-            text: The domain link list with highest priority first
+            text: The link order for the relevant setting
             feedback: A link list helps explain precedence. It cannot establish what the relief desk applied.
           - key: capture
-            text: A Results capture for the relief desk and relevant user
+            text: A relief desk Results report for the relevant user
             feedback: Match the user, computer, and time. Confirm the particular behavior separately if the decision depends on it.
           - key: repeat
-            text: A second simulation using the same relief desk inputs
+            text: A fresh Modeling report with the relief desk and user inputs
             feedback: A repeat simulation still predicts. Use actual evidence from the destination for this question.
         answer: capture
   - kind: page
@@ -69,13 +69,13 @@ units:
           of a policy already linked there. Which permission should the owner verify?
         choices:
           - key: links
-            text: Manage links on the Relief OU
+            text: Manage Group Policy links on the Relief OU
             feedback: This scope controls the links and related OU settings. Review rights on the policy object for a content edit.
           - key: apply
-            text: Apply Group Policy for the Relief OU computers
+            text: Apply Group Policy on the Relief GPO
             feedback: Application rights determine which subjects can receive settings. Review who can edit the policy itself.
           - key: edit
-            text: Edit settings on the specific Group Policy Object
+            text: Edit settings on the policy object linked to Relief
             feedback: Editing changes the shared settings. Verify every link that could distribute the new contents.
         answer: edit
       - key: backend
@@ -84,13 +84,13 @@ units:
           has read access, and the service denies her request to modify a row. Which control made that decision?
         choices:
           - key: resource
-            text: The records service's authorization rules
+            text: The records service's authorization for Mina to modify the row
             feedback: The back end evaluates Mina's rights for the requested operation.
           - key: delegate
-            text: The configuration that permits delegation to the back end
+            text: The front end's permission to delegate to the records service
             feedback: Delegation supplies an identity to the target service. Check how the service authorizes writes.
           - key: ou
-            text: The permission to manage user objects in Mina's OU
+            text: The administrator's permission to manage users in Mina's OU
             feedback: That permission governs directory operations by an administrator. The records service owns this write decision.
         answer: resource
   - kind: page
@@ -110,13 +110,13 @@ units:
           A partner's accounts must read one resource hosted by North Quay. Which statement describes the accepting direction?
         choices:
           - key: partner
-            text: The partner trusts North Quay's account forest
+            text: The partner accepts identities from North Quay's forest
             feedback: This would allow the partner side to accept North Quay identities. Locate the resource owner in the stated request.
           - key: north
-            text: North Quay trusts the partner's account forest
+            text: North Quay accepts identities from the partner's forest
             feedback: The resource side accepts the partner's identities. Host authentication and resource permission remain separate checks.
           - key: mutual
-            text: Both sides need to accept identities for this read
+            text: Both sides must accept each other's identities for the read
             feedback: A read by a partner account at a North Quay resource requires the route in one direction.
         answer: north
       - key: allowed
@@ -125,13 +125,13 @@ units:
           The controlling share permissions grant that scheduler no access. Can the scheduler open the archive?
         choices:
           - key: open
-            text: Yes, because the trust is transitive
+            text: Yes. The transitive trust covers the read.
             feedback: Transitivity is about eligible trust paths. Find the permission for the archive read.
           - key: host
-            text: Yes, because the host accepted authentication
+            text: Yes. The host's authentication grant covers the archive read.
             feedback: The authentication grant places the request at the resource gate. The share still checks permission.
           - key: deny
-            text: No, because archive read access is missing
+            text: No. The archive share must separately grant read access.
             feedback: The request must pass the resource check for read access after authentication.
         answer: deny
   - kind: page
@@ -152,13 +152,13 @@ units:
           the owner determine whether older, broader certificates need follow-up?
         choices:
           - key: current
-            text: The current template's purposes tab
+            text: The current template's permitted certificate purposes
             feedback: That supplies the current issuance policy. Use evidence about certificates already issued under the earlier version.
           - key: issuer
-            text: The CA's issued certificate inventory
+            text: The issuing CA's inventory of certificates already issued
             feedback: Match certificates to the earlier template and their validity and purpose. Then decide what follow-up is needed.
           - key: root
-            text: The list of trusted roots on the relief desk
+            text: The relief desk's list of trusted certificate authorities
             feedback: The trust store helps explain why a client accepts an issuer chain. It is not an inventory of issued certificates.
         answer: issuer
       - key: revocation
@@ -167,13 +167,13 @@ units:
           The only available CRL is expired. Which conclusion does the evidence support?
         choices:
           - key: listed
-            text: The portal certificate was revoked before expiration
+            text: The expired list confirms the portal certificate was revoked.
             feedback: An expired list alone supplies no current revocation decision. Check reachability and fresh publication.
           - key: ready
-            text: A trusted root is sufficient to approve the connection
+            text: The valid chain is enough for the desk to approve the connection.
             feedback: For this client, a valid path to the root still leaves the fresh status requirement.
           - key: unknown
-            text: The desk cannot establish current revocation status
+            text: The desk cannot establish current revocation status for the portal.
             feedback: Verify that a fresh list is published and reachable, and check the client's resulting decision.
         answer: unknown
   - kind: page
@@ -231,13 +231,13 @@ units:
           the person's Staff OU, outside the computer's policy scope. Where should you look for the setting at that desk?
         choices:
           - key: staff
-            text: The user's Staff OU link supplies it as usual
+            text: The user settings in GPOs linked to the person's Staff OU
             feedback: Replace uses user settings from the computer's policy list. The Staff link is outside that list in this case.
           - key: computer
-            text: User settings from the computer's applicable GPO list
+            text: The user settings in GPOs that apply to the computer
             feedback: Under Replace that list supplies user policy. If no eligible GPO there defines the setting, it is not supplied by this Staff link.
           - key: order
-            text: The configured link order on the Staff OU
+            text: The link precedence for GPOs at the person's Staff OU
             feedback: Link order breaks conflicts within a location. The Staff OU's link is outside scope under Replace in this example.
         answer: computer
       - key: directory
@@ -246,13 +246,13 @@ units:
           Which grant matches this task?
         choices:
           - key: group
-            text: Write membership on the SeasonalRota group object
+            text: Write the membership attribute on the SeasonalRota group object
             feedback: The grant names the intended operation and object. Confirm the supervisor has no wider effective grant.
           - key: resets
-            text: Reset user passwords in the Seasonal OU
+            text: Reset passwords on descendant users in the Seasonal OU
             feedback: A password reset does not change group membership. Review the right on the specific group object.
           - key: links
-            text: Manage Group Policy links in the Seasonal OU
+            text: Manage links to Group Policy Objects in the Seasonal OU
             feedback: This affects where policy applies. The task requires changing a single group's membership.
         answer: group
       - key: referral
@@ -262,13 +262,13 @@ units:
           preview can also act for the clerk at the separate Payroll service?
         choices:
           - key: trust
-            text: Yes, because the forest trust admits the clerk
+            text: Yes. The forest trust allows the clerk's identity to reach the partner host.
             feedback: The trust supplies an authentication path for the account. Check the front end's approved back-end target separately.
           - key: landing
-            text: Yes, because the front end authenticated the clerk
+            text: Yes. The preview front end has established the clerk's session.
             feedback: The landing page confirms a front-end interaction. Acting for a user to Payroll would need its own target authorization.
           - key: scope
-            text: No, because the delegated target is Archive
+            text: No. The approved delegation covers Archive and leaves Payroll outside its scope.
             feedback: The front-end interaction and the delegated back-end scope answer separate questions. Archive's permissions remain its own decision.
         answer: scope
       - key: issuance
@@ -278,13 +278,13 @@ units:
           What should the reviewer do?
         choices:
           - key: chain
-            text: Approve because clients accept the current chain
+            text: Approve the change if clients still accept the current chain
             feedback: Chain validation describes a presented certificate. The pending change needs an independent review of future issuance scope.
           - key: publish
-            text: Require portal-only enrollment and verify issuer scope
+            text: Limit enrollment to the portal and verify which CA issues the template
             feedback: Align the grant with the approved portal identity and verify the intended CA issues under the reviewed rules.
           - key: root
-            text: Replace the trusted root before approving enrollment
+            text: Replace the clients' trusted root before approving the template's enrollment change
             feedback: Changing the root affects which chains are trusted. The immediate mismatch concerns who is allowed to enroll.
         answer: publish
       - key: review-order

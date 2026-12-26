@@ -28,13 +28,13 @@ units:
         prompt: Policy ran in audit mode on a boarding server and enforced on its canary. What would verify enforcement on the boarding server?
         choices:
           - key: approval
-            text: A signed copy of the desired baseline
+            text: A signed baseline for the boarding server and its canary
             feedback: This establishes what the change board approved. Ask what the boarding server applied.
           - key: server
-            text: Current code-integrity and effective policy records from the server
+            text: The server’s effective policy and code integrity events
             feedback: These records tie the enforced policy to the named server and observation time.
           - key: upload
-            text: A new receipt for an accepted schedule upload
+            text: A fresh receipt for a timetable upload accepted by the server
             feedback: The receipt shows that a permitted function works. Enforcement needs its own evidence.
         answer: server
   - kind: page
@@ -53,26 +53,26 @@ units:
         prompt: An approved administrator closed the Remote Desktop window. The host lists the session as disconnected. What closes the assurance row?
         choices:
           - key: host
-            text: A host-side session end record tied to that session
+            text: A matching session end event on the host
             feedback: The host record can show that the specific session ended.
           - key: guard
-            text: A new Credential Guard health report
+            text: A current health report for Credential Guard
             feedback: Credential Guard health describes protection for certain credentials. Check session state with the host.
           - key: ticket
-            text: The approved remote maintenance request
+            text: The approved request for remote maintenance
             feedback: Authorization for the task leaves its completion open. Request a session end record.
         answer: host
       - key: blank
         prompt: Local administrator rotation succeeded on one canary and Credential Guard is blank on another workstation. What should the owner record?
         choices:
           - key: complete
-            text: Both protections verified across the group
+            text: Both controls verified across the workstation group
             feedback: The rotation result is scoped to one device. Ask for Credential Guard running-state evidence on the other.
           - key: failed
-            text: Credential Guard failed on the workstation
+            text: Rotation verified on the canary and Credential Guard failed on the workstation
             feedback: The blank field leaves its running state unknown. Ask the owner to reconcile reporting and local health.
           - key: scoped
-            text: Canary rotation confirmed and workstation running state unknown
+            text: Canary rotation verified and Credential Guard status unknown on the workstation
             feedback: This records the observed result and preserves the independent verification gap.
         answer: scoped
   - kind: page
@@ -91,7 +91,7 @@ units:
         prompt: An approved partner reviewer can read a roster. Which receipt most directly tests the requirement that the reviewer cannot authenticate to an unrelated host?
         choices:
           - key: remote
-            text: An unrelated host's authentication refusal for the reviewer
+            text: The other host refused the reviewer’s sign-in
             feedback: This directly tests the scope of permitted authentication.
           - key: write
             text: The roster application's refusal of a roster edit
@@ -116,13 +116,13 @@ units:
         prompt: A print queue works after maintenance. Its board row for CVE-2021-1675 is complete. How should the reviewer handle PrintNightmare?
         choices:
           - key: worked
-            text: Close it based on the boarding-slip print
+            text: Close it using the post-maintenance boarding slip as evidence
             feedback: The print receipt verifies continuity only. Reconcile the applicable fix and effective safeguards.
           - key: separate
-            text: Reconcile CVE-2021-34527 and verify effective print policy
+            text: Check CVE-2021-34527 and effective print policy
             feedback: Microsoft uses CVE-2021-34527 for PrintNightmare. Policy and running update coverage each need evidence.
           - key: same
-            text: Treat the existing CVE-2021-1675 row as closure
+            text: Close it using the completed CVE-2021-1675 record
             feedback: CVE-2021-1675 is a separate Print Spooler issue. Check CVE-2021-34527 against the serviced build.
         answer: separate
   - kind: page
@@ -170,52 +170,52 @@ units:
         prompt: A ticket kiosk accepts a timetable upload. Its worker can also write the published application files. Which change best protects the publication boundary?
         choices:
           - key: storage
-            text: Limit the worker to a separate data store and reserve code writes for releases
+            text: Store uploads separately and reserve code writes for the release account
             feedback: This preserves the upload and narrows code modification to the approved identity.
           - key: filter
-            text: Keep worker permissions and limit accepted file extensions
+            text: Keep worker access and restrict uploads to approved file extensions
             feedback: Request filtering helps with inputs. The worker still has unnecessary code write access.
           - key: antivirus
-            text: Keep worker permissions and confirm active behavior monitoring
+            text: Keep worker access and verify that behavior monitoring is active
             feedback: Monitoring helps detect activity. Use effective write permissions to enforce the publication boundary.
         answer: storage
       - key: rdp
         prompt: A named administrator needs an approved downstream read as their own user from a supported direct Remote Desktop connection. Kerberos is available. Which option fits?
         choices:
           - key: restricted
-            text: Restricted Admin for the connection
+            text: Restricted Admin on the approved session
             feedback: Restricted Admin uses the remote computer's identity for downstream access.
           - key: remote
             text: Remote Credential Guard for the connection
             feedback: This supports downstream Kerberos access as the user with requests redirected to the originating device.
           - key: laps
-            text: Windows LAPS for the source device
+            text: Windows LAPS on the originating workstation
             feedback: Windows LAPS handles managed local administrator passwords. Review the credential protection for the remote session.
         answer: remote
       - key: boundary
         prompt: A partner can read a ledger as intended. Effective authentication permits their forest at more computers than the signed contract allows. Which evidence is needed to close the gap?
         choices:
           - key: acl
-            text: The ledger's read-only access list and an approved read
+            text: The ledger permissions and a successful read by the partner reviewer
             feedback: These check the resource's permissions. The authentication scope at other computers remains open.
           - key: print
-            text: A new approval signature for the original contract
+            text: The original scope agreement signed again by both forest owners
             feedback: This confirms intent. Compare effective authentication scope and test a refusal outside the contract.
           - key: effective
-            text: Effective narrow authentication scope and an out-of-scope refusal receipt
+            text: Narrowed authentication scope and a refusal outside that scope
             feedback: These cover the changed authentication relationship alongside the separate ledger grant.
         answer: effective
       - key: issuance
         prompt: All controllers now validate strong certificate bindings. The issuing CA still has a queued applicable CVE-2024-49019 fix and a broadly available retired template. What closes the issuance row?
         choices:
           - key: controller
-            text: An approved badge sign-in on each controller
+            text: A successful badge test on every participating controller
             feedback: Controller sign-in verifies mapping and availability. The issuing CA and template need their own records.
           - key: issuer
-            text: Verified CA update and narrowed template enrollment
+            text: An installed CA fix and verified limits on who can enroll through the template
             feedback: These address the issuing CA and its effective issuance scope. Confirm the approved badge workflow still works.
           - key: scheduler
-            text: The next maintenance schedule and a badge timeout
+            text: The next CA maintenance date and the badge timeout policy
             feedback: Scheduling describes intended work. Use installed update and effective enrollment evidence.
         answer: issuer
       - key: sequence

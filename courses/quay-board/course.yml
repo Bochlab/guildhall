@@ -17,16 +17,16 @@ units:
       - key: role
         prompt: A machine named payroll-app is documented as a domain controller. Where should the reviewer place it?
         choices:
-          - {key: app, text: Application zone by suffix, feedback: A suffix reflects naming practice. It cannot identify a service.}
-          - {key: controller, text: Directory role by inventory, feedback: Use the documented role. Record any need for independent confirmation.}
-          - {key: both, text: Both roles by default, feedback: A second service needs evidence of its own.}
+          - {key: app, text: In the application zone based on its hostname, feedback: A suffix reflects naming practice. It cannot identify a service.}
+          - {key: controller, text: In the directory role listed in the inventory, feedback: Use the documented role. Record any need for independent confirmation.}
+          - {key: both, text: In both roles until its services are confirmed, feedback: A second service needs evidence of its own.}
         answer: controller
       - key: flow
         prompt: Two forests have a trust. What evidence would establish that the approved connector delivered a particular record?
         choices:
-          - {key: id, text: Matched send and receipt IDs, feedback: Correlated endpoints establish delivery of that record within the stated controls.}
-          - {key: route, text: An approved intersite route, feedback: A route describes a possibility. Find a receipt for the transaction.}
-          - {key: pair, text: The two trust directions, feedback: Trust can support authentication. Individual business messages need their own records.}
+          - {key: id, text: Matching send and receipt IDs for the record, feedback: Correlated endpoints establish delivery of that record within the stated controls.}
+          - {key: route, text: An approved route between the connector sites, feedback: A route describes a possibility. Find a receipt for the transaction.}
+          - {key: pair, text: A trust that permits authentication in both directions, feedback: Trust can support authentication. Individual business messages need their own records.}
         answer: id
   - {kind: page, key: mandate, title: Read the signed mandate, page: mandate.md}
   - {kind: page, key: packet, title: Reconcile the late record, page: packet.md}
@@ -42,8 +42,8 @@ units:
       - key: ledger
         prompt: A collector repeats an event number after a source log was cleared. Which comparison will best distinguish the two records?
         choices:
-          - {key: delay, text: Ingestion delay and queue size, feedback: "These describe delivery. What identifies the source log?"}
-          - {key: number, text: Event number and account name, feedback: Both can recur after a clear. Account for the lifetime of the source log.}
+          - {key: delay, text: Collector arrival times and queue records, feedback: "These describe delivery. What identifies the source log?"}
+          - {key: number, text: Source record number and account name, feedback: Both can recur after a clear. Account for the lifetime of the source log.}
           - {key: origin, text: Source log generation and event content, feedback: Compare host and channel with the generation and original record fields before merging rows.}
         answer: origin
   - {kind: page, key: decision, title: Convene the change conference, page: decision.md}
@@ -132,35 +132,35 @@ units:
       - key: timestamp
         prompt: "A loading log at UTC+01 reports 00:03 on Friday. Which UTC time should be entered?"
         choices:
-          - {key: early, text: "Thursday 23:03", feedback: "Subtract one hour and carry the date back."}
-          - {key: same, text: "Friday 00:03", feedback: The raw record retains that value. The normalized column needs a conversion.}
-          - {key: late, text: "Friday 01:03", feedback: A positive offset places local time ahead of UTC.}
+          - {key: early, text: "Thu 23:03", feedback: "Subtract one hour and carry the date back."}
+          - {key: same, text: "Fri 00:03", feedback: The raw record retains that value. The normalized column needs a conversion.}
+          - {key: late, text: "Fri 01:03", feedback: A positive offset places local time ahead of UTC.}
         answer: early
       - key: missing
         prompt: A dispatch workstation shows a successful network logon. The application has no transaction record during a documented outage. Which statement can be signed?
         choices:
-          - {key: safe, text: No delivery took place during the outage, feedback: An outage makes silence a poor negative test.}
-          - {key: login, text: A network logon occurred on the workstation, feedback: The claim stays within what the host recorded.}
-          - {key: done, text: The logged-on user completed the delivery, feedback: This assigns an action without an application or dispatch record.}
+          - {key: safe, text: The delivery did not occur during the outage, feedback: An outage makes silence a poor negative test.}
+          - {key: login, text: The workstation recorded a network logon, feedback: The claim stays within what the host recorded.}
+          - {key: done, text: The user who signed in completed the delivery, feedback: This assigns an action without an application or dispatch record.}
         answer: login
       - key: nested
         prompt: A clerk left the direct roster but a new session still has release authority. Which evidence best distinguishes two possible causes?
         choices:
-          - {key: nested, text: Nested membership and application exceptions, feedback: These could independently account for a fresh decision.}
-          - {key: schedule, text: Shift rota and planned account expiry, feedback: Intent and actual permissions can diverge.}
-          - {key: server, text: Controller uptime and last reboot time, feedback: Uptime does not describe either source of permission.}
+          - {key: nested, text: Nested group grants and application exceptions, feedback: These could independently account for a fresh decision.}
+          - {key: schedule, text: The clerk's duty schedule and account expiry, feedback: Intent and actual permissions can diverge.}
+          - {key: server, text: Controller uptime and the last reboot time, feedback: Uptime does not describe either source of permission.}
         answer: nested
       - key: unchanged
         prompt: A billing-only contractor loses both release rights and invoice access. How should the pilot be judged?
         choices:
-          - {key: accept, text: Pass the pilot because release was denied, feedback: The approved business dependency also matters.}
-          - {key: wide, text: Reinstate every previous assignment, feedback: That would reopen an unjustified permission.}
-          - {key: stop, text: Pause and repair the billing path alone, feedback: Preserve the denial while restoring the separately authorized service.}
+          - {key: accept, text: Pass the pilot based on the denied release, feedback: The approved business dependency also matters.}
+          - {key: wide, text: Restore the contractor's pre-pilot assignments, feedback: That would reopen an unjustified permission.}
+          - {key: stop, text: Pause and repair the invoice access path, feedback: Preserve the denial while restoring the separately authorized service.}
         answer: stop
       - key: restore
         prompt: Yesterday’s directory backup was restored successfully in isolation. What remains before approving the application recovery plan?
         choices:
-          - {key: age, text: Confirm the date in the directory backup name, feedback: A name alone supplies no application result.}
-          - {key: test, text: Reconcile application state and test both decisions, feedback: The directory restore covers only one part of the business process.}
-          - {key: sign, text: Ask the directory operator to sign the restore log, feedback: Operator confirmation needs supporting service evidence.}
+          - {key: age, text: Confirm the recovery date from the directory backup name, feedback: A name alone supplies no application result.}
+          - {key: test, text: Reconcile application state and test allowed and denied actions, feedback: The directory restore covers only one part of the business process.}
+          - {key: sign, text: Get the directory operator's sign-off on the recorded restore, feedback: Operator confirmation needs supporting service evidence.}
         answer: test

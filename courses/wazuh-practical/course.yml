@@ -19,26 +19,26 @@ units:
         prompt: The removal alert names the expected group, but its group SID differs from the addition record. The member SID agrees. What can the supervisor report?
         choices:
           - key: distinct
-            text: Keep the addition finding and request a removal record for the original group.
+            text: Keep the addition and seek removal for the original group.
             feedback: Correct. The two groups have different identifiers. A matching name and member cannot establish reversal of the original change.
           - key: closed
-            text: Close the membership interval using the two alert times.
+            text: Use the two alert times to close the membership interval.
             feedback: A duration requires the same group and member. Even then, use the two source times to estimate the membership interval.
           - key: clear
-            text: Withdraw the addition because the new group is empty.
+            text: Retract the addition based on the empty roster of the new group.
             feedback: A current roster describes a later state of a different group. The original addition still has its own evidence.
         answer: distinct
       - key: actor
         prompt: A supervisor asks which account gained membership. The Subject field identifies an operator and Member identifies a disabled training account. Which evidence answers the question?
         choices:
           - key: subject
-            text: Report the operator because the operator requested the change.
+            text: Name the operator who requested the membership change.
             feedback: The operator is the actor. The operator can add another account without becoming a member.
           - key: access
-            text: Report no membership because a disabled account cannot sign in normally.
+            text: Report no membership because the account is disabled.
             feedback: A disabled account can still be a member. Whether it can start a session is a separate question.
           - key: member
-            text: Report the training account and distinguish membership from successful access.
+            text: Name the training account and leave access unproven.
             feedback: Correct. Member identifies whose membership changed. The record does not describe a successful session or resource use.
         answer: member
       - key: receipt

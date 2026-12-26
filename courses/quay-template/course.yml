@@ -220,26 +220,26 @@ units:
         prompt: Kestrel’s control requires a supervisor to retain update and a trainee to lose it. The supervisor’s update completed, but the trainee’s check timed out before authorization. How should the assessment record it?
         choices:
           - key: solved
-            text: Pass both checks because the trainee could not update.
+            text: Pass both because the trainee never completed the update.
             feedback: The timeout never established an authorization decision for the trainee.
           - key: denied
-            text: Fail both checks because one result was missing.
+            text: Fail both because the trainee’s result is missing.
             feedback: The supervisor’s completed update is valid preservation evidence. The trainee’s different check remains open.
           - key: retry
-            text: Record the supervisor’s success and mark the trainee check unverified.
+            text: Pass the supervisor and leave the trainee unverified.
             feedback: Correct. Keep the valid result and request a fresh observation of the trainee’s update decision.
         answer: retry
       - key: transfer
         prompt: Two Kestrel variants label Case Reader roles differently but give them the same read-only permissions. In the second variant, an approved assignment also makes one reader a Case Editor. What should change in the target tests?
         choices:
           - key: all
-            text: Expect update for every reader in the second variant.
+            text: Allow every Case Reader in the second variant to update.
             feedback: The permission difference attaches to one actor’s extra assignment. Readers without that assignment still need their negative checks.
           - key: unchanged
-            text: Keep the same update outcome for that actor.
+            text: Keep the previous denial for the newly assigned editor.
             feedback: Stable labels or equivalent reader roles cannot preserve the outcome when the actor gains an approved editor role.
           - key: one
-            text: Expect update for the dual-role actor and keep the other reader denials.
+            text: Allow updates only for the reader who is also an editor.
             feedback: Correct. Recompute the expected action for the changed relationship and retain the checks for unaffected actors.
         answer: one
   - kind: page

@@ -33,13 +33,13 @@ units:
         prompt: Two local System records from Kernel-General have Event ID 12 on different days. What identifies the specific one referenced in the CSV?
         choices:
           - key: type
-            text: The Event ID and provider alone.
+            text: The provider name and the shared event type.
             feedback: Both records share the same type and provider. Match the individual record number and compare its UTC timestamp.
           - key: copied
-            text: The time when the CSV was saved.
+            text: The date and time when the CSV file was saved.
             feedback: That time describes the CSV. Use the time recorded by Windows on the selected event.
           - key: source
-            text: The event's source, record number and UTC time.
+            text: The source, record number and UTC event time.
             feedback: Yes. The computer and channel give the record number its context. Compare the provider, Event ID and UTC time with that record.
         answer: source
   - kind: range

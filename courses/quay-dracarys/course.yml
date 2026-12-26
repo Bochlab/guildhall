@@ -25,26 +25,26 @@ units:
         answer: check
         choices:
           - key: receive
-            text: The collector receives the share event.
+            text: The collector receives the share record.
             feedback: The receipt came at 07:16. Use receipt time for analyst visibility.
           - key: check
-            text: The server checks the requested share access.
+            text: The file server checks the share request.
             feedback: The server recorded the check at 07:08. Preserve the receipt time alongside it when reconstructing analyst visibility.
           - key: use
-            text: The application reads the data in the file.
+            text: The application reads the file through the share.
             feedback: The server recorded an access check. Find evidence of the actual file operation before putting it in the timeline.
       - key: correlate
         prompt: A receipt and a board capture both name run C-12. A controller’s ticket event occurred in the same minute under the service account. Which direct match can you use?
         answer: run
         choices:
           - key: ticket
-            text: The controller event maps to a specific board output.
+            text: Match the ticket to the board output by time.
             feedback: Timing and account support an association. The controller event has no packaging run ID in this packet.
           - key: run
-            text: The receipt maps to the board capture via C-12.
+            text: Match the receipt to the board capture by run ID.
             feedback: Both sources name the same run. Check the job and revision as well when comparing contents.
           - key: person
-            text: The packager’s service account maps to the approver.
+            text: Match the service account to the approver by account name.
             feedback: The account identifies automation. Consult the ledger approval record for the engineer’s decision.
   - kind: page
     key: coverage
@@ -63,26 +63,26 @@ units:
         answer: visible
         choices:
           - key: visible
-            text: As of 07:15, the central search shows no matching write for the interval.
+            text: The central search shows no matching writes as of 07:15.
             feedback: Accurate for that view. Check source coverage and export the local window before drawing a stronger conclusion.
           - key: local
-            text: The source log contains no ledger write for that interval.
+            text: The ledger server's local log shows no matching writes in the interval.
             feedback: The central search reaches forwarded records. Obtain the local log and confirm the relevant audit scope.
           - key: gap
-            text: The subscription gap establishes that the ledger was changed.
+            text: The forwarding gap confirms a ledger write in the interval.
             feedback: A delivery gap leaves the underlying activity open. Review the ledger and local records to test the write hypothesis.
       - key: immediate
         prompt: The crew slate says a winch is cleared. The duty examiner has a conflicting checkpoint and the crew is due in four minutes. What is the first handoff?
         answer: judge
         choices:
           - key: defer
-            text: Send instructions after the application owner identifies the cause.
+            text: Wait for the owner's findings before advising the crew.
             feedback: The crew needs an instruction before that investigation completes. Use the approved sign-off route now.
           - key: judge
-            text: Set aside the disputed slate entry and refer clearance to the duty examiner.
+            text: Set aside the disputed entry and send the crew to the duty examiner.
             feedback: The bounded instruction buys time for evidence while preserving the approved way to get a decision.
           - key: domain
-            text: Stop use of every domain-connected engineering system pending investigation.
+            text: Suspend use of all domain-connected engineering systems pending investigation.
             feedback: The exhibits show a discrepancy for one entry. Start with an action matched to that observed scope.
   - kind: page
     key: update
@@ -101,26 +101,26 @@ units:
         answer: used
         choices:
           - key: text
-            text: The inspection state changed to approved.
+            text: The file changed to approved.
             feedback: The event records a right used. Compare the saved record and sign-off to establish the business change.
           - key: used
-            text: The recorded identity used WriteData on the named file.
+            text: The recorded identity used WriteData on the file.
             feedback: The event supplies this scope. Use separate evidence of the contents and any human approval.
           - key: asked
-            text: The process asked the share for a write right.
+            text: The recorded process requested write access at the share.
             feedback: A share check would address that request. Event 4663 shows use of an audited right on the object.
       - key: verification
         prompt: Which evidence tests that a wrong-job input would be detected before a 09:00 crew handoff?
         answer: observed
         choices:
           - key: observed
-            text: A paper replay yields unavailable status and a mismatch receipt visible to the reviewer by 09:00.
+            text: An earlier-job replay shows unavailable status and the reviewer sees the warning by 09:00.
             feedback: This tests the protective display decision and timely delivery to the person expected to act.
           - key: receipt
-            text: A mismatch receipt is saved locally on the packager and arrives centrally at 09:08.
+            text: An earlier-job replay produces a local mismatch record that reaches the collector at 09:08.
             feedback: That establishes generation and later delivery. The reviewer needed the signal before the crew handoff.
           - key: normal
-            text: A correctly approved job appears on the crew board by 09:00.
+            text: A current-job replay shows the authorized status on the crew board before 09:00.
             feedback: This tests the ordinary display path. Vary the input job ID to test the exception and check what the reviewer receives.
   - kind: page
     key: transfer
@@ -183,52 +183,52 @@ units:
         answer: scoped
         choices:
           - key: contacts
-            text: Both subscriptions’ latest contact times
+            text: Contact records for both subscriptions during the pump ledger review window
             feedback: Contact can coexist with the selection gap. Check generation and retention at the source.
           - key: scoped
-            text: An applicable audit-scope record and a retained local export for that file and interval
+            text: The file's audit scope and retained local log for the interval
             feedback: These address whether the source was configured to record the specific write and whether it can be found there.
           - key: shares
-            text: The centrally received share access checks for the same interval
+            text: Centrally collected share access checks for the pump ledger during the interval
             feedback: A share check covers a different question. Use relevant object-write data at the source.
       - key: call
         prompt: A pump board displays CLEARED for M-81. The run receipt identifies an older cleared job as its input. The authorized reviewer’s current register says REVIEW. What handoff is justified?
         answer: hold
         choices:
           - key: clear
-            text: Treat the registered review as stale and use the display result.
+            text: Treat the register as stale and pass the board clearance to the crew.
             feedback: The current register is the approved authority and the display used the wrong input.
           - key: hold
-            text: Set aside M-81’s display result and refer clearance to the authorized reviewer.
+            text: Set aside the board clearance and refer M-81 to the authorized reviewer.
             feedback: The receipt explains the display problem while the current register and authorized reviewer govern clearance.
           - key: blame
-            text: Treat the incident as a confirmed unauthorized ledger edit.
+            text: Report M-81 as a confirmed unauthorized edit to the current ledger entry.
             feedback: The receipt supports a wrong-input explanation for the board value. A ledger edit requires separate evidence.
       - key: proof
         prompt: A proposed control rejects a pump release when the input revision belongs to an earlier job. Which observation tests the crew outcome and detective coverage together?
         answer: together
         choices:
           - key: source
-            text: The packager identifies the mismatch in a local receipt.
+            text: With earlier-job input, the packager records a mismatch in its local run receipt.
             feedback: This tests source generation. The board result and timely recipient visibility still need observations.
           - key: board
-            text: A current approved revision displays CLEARED on the board.
+            text: With current approved input, the board shows clearance before the crew handoff.
             feedback: This tests continuity. Use the earlier-job input to test the blocked state and delivery of the warning.
           - key: together
-            text: The board withholds clearance and the duty reviewer sees the matched warning before handoff.
+            text: The board blocks clearance and the reviewer sees the run's warning before handoff.
             feedback: Both the protective result and the recipient’s evidence are visible for the same run in time to act.
       - key: changed
         prompt: The duty reviewer now approves directly in the application on Linux. The Windows ledger is an archive. The current Linux approval and published board agree by job and revision. What decides clearance?
         answer: current
         choices:
           - key: current
-            text: The current approval in the Linux application.
+            text: The duty reviewer's approval for this job in the Linux application.
             feedback: Follow the approved authority for the current job. The matching board can support communication.
           - key: archive
-            text: The Windows archive because the previous case relied on it.
+            text: The Windows ledger entry used for the earlier clearance review.
             feedback: The authority moved. The archive is evidence of earlier states.
           - key: logs
-            text: The platform with the more complete forwarded Security events.
+            text: The record from whichever platform has more complete event forwarding.
             feedback: Collection quality helps investigation. The approval procedure designates the deciding record.
   - kind: range
     key: practice

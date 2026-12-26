@@ -18,13 +18,13 @@ units:
         prompt: The Scale Station OU has an approved cache limit of zero. An inventory confirms the scale computer moved there at 10:10. Which exhibit best answers what took effect after the move?
         choices:
           - key: definition
-            text: The approved Scale Station policy definition from 10:20
+            text: The 10:20 definition of the Scale Station cache policy
             feedback: The definition states the intended value. Look for a result from policy processing on the target computer after the move.
           - key: result
-            text: The scale computer's applied security setting from 10:25
+            text: The scale computer's applied cache setting at 10:25
             feedback: Use the post-move computer result to identify the winning setting and compare it with the approved limit.
           - key: roster
-            text: The scale clerk's user-policy report from 10:25
+            text: The scale clerk's applied user policy at 10:25
             feedback: This report describes the clerk's user scope. The cache limit is a security setting on the computer.
         answer: result
   - {kind: page, key: classify-session, title: Classify the sign-in, page: sign-in.md}
@@ -37,26 +37,26 @@ units:
         prompt: A returning clerk at a different gate has a type 11 session. What does this establish?
         choices:
           - key: cache
-            text: The gate workstation created a cached domain session.
+            text: The workstation validated the clerk's interactive sign-in from cache.
             feedback: Type 11 identifies locally validated cached interactive logon at the workstation that issued the event.
           - key: trust
-            text: The controller accepted the workstation's computer account.
+            text: The controller authenticated the gate workstation's computer account.
             feedback: Type 11 is a user-session record. Look for a member-computer channel result to evaluate the device relationship.
           - key: app
-            text: The ticket service approved the clerk's current request.
+            text: The ticket service authorized the clerk's current request.
             feedback: Windows created the session. The requested application action needs its own service result.
         answer: cache
       - key: path-first
         prompt: A new berth kiosk times out reaching its controller. A separate status board sees the controller responding from the office. What is the next help desk action?
         choices:
           - key: user
-            text: Ask identity staff to reset the clerk's password.
+            text: Ask identity staff to reset the clerk's domain password.
             feedback: A timeout on the kiosk path leaves account validity unresolved. Assign the path check before deciding which account needs attention.
           - key: network
-            text: Route the kiosk-to-controller path failure to the network desk.
+            text: Ask network staff to check the kiosk's path to its controller.
             feedback: The affected workstation is the relevant vantage point. Reassess the device channel when that path responds.
           - key: device
-            text: Ask endpoint staff to replace the computer's domain registration.
+            text: Ask endpoint staff to replace the kiosk's domain registration before retesting.
             feedback: Workstation reachability has yet to be established. Request a connected device check after the path is verified.
         answer: network
   - {kind: page, key: plan-verification, title: Plan the verification, page: verify.md}
@@ -69,26 +69,26 @@ units:
         prompt: A depot already confirmed a returning test clerk had a cached session. Which controlled observation best checks that its new zero-cache policy has the intended effect?
         choices:
           - key: novice
-            text: A first-use clerk is refused while the controller is unreachable.
+            text: A first-use clerk is refused a sign-in on that terminal while isolated.
             feedback: A first-use clerk might be refused with either policy. Use the known returning test clerk to distinguish outcomes.
           - key: current
-            text: The returning clerk can start a new session with the controller reachable.
+            text: The returning clerk starts a fresh session on that terminal with the controller reachable.
             feedback: That is a useful connected check. Change controller availability in the closed verification window to exercise the offline restriction.
           - key: returning
-            text: The same returning clerk cannot start a new session on that terminal during the controlled outage.
+            text: The same clerk is refused a fresh sign-in on that terminal while isolated.
             feedback: Use the previously observed account and device while checking the planned offline condition. Compare the outcome with the fresh policy result.
         answer: returning
       - key: release-boundary
         prompt: After a test kiosk reconnects, the expected training read works, but the clerk can also approve a fixture refund. What belongs in the handoff?
         choices:
           - key: app
-            text: Keep the kiosk on hold and route the failed role check to the application owner.
+            text: Keep fallback active and send the unexpected refund approval to the app owner.
             feedback: The positive check passed and the negative authorization check failed. Maintain fallback until the role boundary is verified.
           - key: reset
-            text: Reopen and schedule a check of the computer's domain membership.
+            text: Reopen the kiosk and queue a review of its domain membership.
             feedback: The application accepted an out-of-role action. The immediate release gate is the application decision for the clerk role.
           - key: trust
-            text: Route the incident to the network desk because the kiosk only partly works.
+            text: Send both fixture results to the network desk for a connectivity review.
             feedback: The fixture responses show the app answered both requests. Preserve those records for the owner of the authorization decision.
         answer: app
   - {kind: page, key: compare-cases, title: Compare two help desk calls, page: transfer.md}
@@ -124,52 +124,52 @@ units:
         prompt: An airport badge desk is registered in Staff Devices and linked policy there permits three cached sign-ins. Its approved badge policy sets zero. A current computer result confirms three. Which handoff is supported?
         choices:
           - key: window
-            text: Ask network staff to verify the badge office connection.
+            text: Ask network staff to check the path from the badge desk to the controller.
             feedback: Connectivity is unstated here. The current result already identifies a discrepancy between the badge baseline and device scope.
           - key: placement
-            text: Ask endpoint and directory staff to review the device placement.
+            text: Ask endpoint and directory staff to review the computer's OU placement.
             feedback: The current computer result agrees with the office policy and differs from the approved badge baseline.
           - key: roster
-            text: Ask identity staff to review the clerk's team policy.
+            text: Ask identity staff to check the badge clerk's user policies.
             feedback: The effective setting came from computer scope. Focus on the device placement and applied computer policy.
         answer: placement
       - key: second-host
         prompt: West Pier records a type 2 session for the intended domain clerk. The controller's only supplied successful ticket issuance for that clerk came from a different computer. What can the desk confirm?
         choices:
           - key: joined
-            text: A connected West Pier sign-in was verified.
+            text: West Pier recorded a sign-in corroborated by the controller ticket for that clerk.
             feedback: The controller record has the wrong source for that match. Request corroboration from the same controlled attempt and device.
           - key: cached
-            text: West Pier recorded a cached interactive sign-in.
+            text: West Pier recorded an interactive sign-in validated using cached credentials.
             feedback: Type 2 is interactive. Type 11 would directly identify a cached interactive session.
           - key: interactive
-            text: West Pier recorded the interactive session, with connected validation unconfirmed by this packet.
+            text: West Pier recorded an interactive session. Connected validation remains unconfirmed.
             feedback: The workstation event supports the session claim. The other computer's controller result leaves the West Pier correlation open.
         answer: interactive
       - key: changed-edge
         prompt: A visitor terminal now reaches its expected controller. The controller explicitly rejects the identified computer account, and the user cannot start a fresh session. Where does this go?
         choices:
           - key: endpoint
-            text: Endpoint and directory staff review the member-computer channel evidence.
+            text: Send the computer-account rejection to endpoint and directory staff.
             feedback: Preserve the explicit machine rejection and connected path evidence for the owners of that device relationship.
           - key: network
-            text: Network staff investigate a total loss of the controller path.
+            text: Ask network staff to investigate a controller path outage from the terminal.
             feedback: The expected controller responded. Preserve the path result alongside the authentication rejection.
           - key: clerk
-            text: User support resets the visitor clerk's account.
+            text: Ask user support to reset the visitor clerk's domain password.
             feedback: The reported rejection concerns the computer account. A user's password change would address a different identity.
         answer: endpoint
       - key: authorized-read
         prompt: A shuttle kiosk has the approved cache setting, the offline refusal and a verified fresh connected session after reconnection. An authorized training read returns a saved marker. The supervisor-only check denies as expected. What should happen now?
         choices:
           - key: device
-            text: Repeat the offline refusal before asking about the fixture.
+            text: Hold the kiosk and repeat the offline sign-in test before contacting the service owner.
             feedback: The packet already contains the controlled offline result. Investigate why the current training lookup has not produced its expected marker.
           - key: hold
-            text: Hold the kiosk and ask the service owner for a current fixture response.
+            text: Keep fallback active and request a current lookup from the service owner.
             feedback: The read gate requires a current response from the approved operation. Keep fallback active and give the owner the window and saved marker.
           - key: release
-            text: Reopen because the supervisor action was correctly denied.
+            text: Reopen the kiosk and treat the supervisor-only denial as sufficient evidence.
             feedback: The negative authorization check passed. The positive service check still needs a current lookup.
         answer: hold
       - key: verification-order

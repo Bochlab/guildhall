@@ -234,13 +234,13 @@ units:
         answer: identity
         choices:
           - key: share
-            text: The file server’s share ACL
+            text: The access list on the timetable file share
             feedback: A share ACL answers a permissions question after authentication. The reported failure is in choosing the service identity.
           - key: identity
-            text: The timetable service’s actual sign-in account
+            text: The service’s sign-in account
             feedback: Yes. The requested SPN needs to resolve to that service account so the service can open its ticket.
           - key: caller
-            text: The employee’s workstation token
+            text: The user’s workstation access token
             feedback: The workstation token describes the client context. Here the name-resolution failure concerns the service identity at the controller.
       - key: controls
         prompt: A staff app completes a SASL bind with NTLM over validated TLS. Its record says channel binding was not enforced. What does the record establish?

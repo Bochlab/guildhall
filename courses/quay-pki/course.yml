@@ -240,39 +240,39 @@ units:
         answer: received
         choices:
           - key: received
-            text: South received the request. Seek its disposition to establish issuance.
+            text: South received request 54. Its final disposition remains unknown.
             feedback: South's receipt proves intake at the stated time. The later South source window is still needed.
           - key: both
-            text: North's issuance completes the desk request.
+            text: North’s issuance of 54 completes the desk request.
             feedback: A CA request ID is local to its issuer. Use the South record or obtain separately approved cross-issuer evidence.
           - key: pending
-            text: The request remains pending at the cutoff.
+            text: South still has request 54 pending at the cutoff.
             feedback: The packet shows receipt. Pending and issued are recorded disposition outcomes that require further evidence.
       - key: delegation
         prompt: Tidewatch Agents may obtain agent certificates for supervised starters. The CA's current review shows approval scope for all departments. Which plan addresses the mismatch?
         answer: narrow
         choices:
           - key: name
-            text: Rename the agent certificate so its purpose is easier to see.
+            text: Rename the agent certificate to identify the supervised starter workflow.
             feedback: Descriptive names help review. Effective agent scope and approvals determine what the CA will permit.
           - key: narrow
-            text: Scope eligible subjects and templates, then compare permitted and denied dispositions.
+            text: Limit subjects and templates, then test approval and refusal.
             feedback: This matches the approved workflow and provides observable proof of enforcement.
           - key: audit
-            text: Keep the scope and check whether monthly reports contain agent use.
+            text: Retain the existing scope and review agent use each month.
             feedback: Monitoring can expose decisions after they occur. Correct the issuer's overbroad authority as well.
       - key: patch-scope
         prompt: An issuer patch is verified and one controller accepts a strongly bound badge. The service also uses another controller whose update status is unknown. What is still required?
         answer: second
         choices:
           - key: renewal
-            text: One more successful renewal and sign-in on the verified controller.
+            text: Renew the badge and repeat the sign-in on the verified controller.
             feedback: Repetition on the first controller adds evidence for that scope. The other controller remains open.
           - key: second
-            text: Effective update and allowed and rejected binding outcomes on the other controller.
+            text: Verify the second controller’s update and test which bindings it accepts and rejects.
             feedback: This tests the unverified decision point and supports broadening the assurance statement.
           - key: ticket
-            text: The owner's approval of the renewal ticket for the same account.
+            text: Obtain the account owner’s approval of the renewal ticket for the same badge.
             feedback: That supports the business request. It leaves the second controller's effective policy and decisions open.
       - key: group
         prompt: A viewing badge's linked group carries view-only rights in the application. A fresh observer can view and receives a denial to approve. The separate duty lead can approve. What do those facts support?

@@ -18,16 +18,16 @@ units:
       - key: short-shift
         prompt: An employee needs to edit cargo manifests for one shift. The group owner approves the request. Which change fits?
         choices:
-          - {key: "account-admin", text: "Give the employee account-management rights for the shift", feedback: "This would let the employee administer identities. The owner approved a business edit role."}
-          - {key: "editor", text: "Have the delegated operator grant the existing editor role with an expiry", feedback: "The approved editor role covers the task. Record the expiry and verify removal when the shift ends."}
-          - {key: "local-admin", text: "Make the employee a local administrator of the file server for the shift", feedback: "Local administration controls the server and exceeds the ability to edit a manifest."}
+          - {key: "account-admin", text: "Grant the employee account-management rights until the shift ends", feedback: "This would let the employee administer identities. The owner approved a business edit role."}
+          - {key: "editor", text: "Have a delegated operator grant the editor role for one shift", feedback: "The approved editor role covers the task. Record the expiry and verify removal when the shift ends."}
+          - {key: "local-admin", text: "Grant the employee local admin rights on the file server for one shift", feedback: "Local administration controls the server and exceeds the ability to edit a manifest."}
         answer: editor
       - key: host
         prompt: A console can control a virtual host running a domain controller. Where should its administrator start the session?
         choices:
-          - {key: "ordinary", text: "At the dispatch desk with the named host admin account", feedback: "A separate account still needs a trusted starting workstation appropriate to the system it controls."}
-          - {key: "server", text: "At a Tier 1 workstation because the console manages a server", feedback: "Classify it by the domain controller it can control. The console belongs inside the identity control boundary."}
-          - {key: "identity", text: "At a Tier 0 workstation with a separate scoped admin identity", feedback: "The virtual host has indirect control over the directory. The administrative identity and workstation need to match that scope."}
+          - {key: "ordinary", text: "At the dispatch workstation with a separate host admin account", feedback: "A separate account still needs a trusted starting workstation appropriate to the system it controls."}
+          - {key: "server", text: "At a Tier 1 workstation with a scoped server admin account", feedback: "Classify it by the domain controller it can control. The console belongs inside the identity control boundary."}
+          - {key: "identity", text: "At a Tier 0 workstation with a scoped admin account", feedback: "The virtual host has indirect control over the directory. The administrative identity and workstation need to match that scope."}
         answer: identity
   - {kind: "page", key: "services", title: "Scope service identities", page: "services.md"}
   - {kind: "page", key: "laps", title: "Protect local recovery", page: "laps.md"}
@@ -38,16 +38,16 @@ units:
       - key: warehouse
         prompt: A supported warehouse service must use one domain identity on two approved hosts. What design meets that need?
         choices:
-          - {key: "managed", text: "A gMSA with only those hosts able to retrieve its password", feedback: "Grant the account only what the service needs and test it on both hosts."}
-          - {key: "local", text: "Windows LAPS with a password per server", feedback: "LAPS manages a local administrator identity per device. This service needs one shared domain identity."}
-          - {key: "operator", text: "The service operator's ordinary domain user", feedback: "The service's lifecycle and minimum access differ from the operator's. A supported managed identity keeps them independent."}
+          - {key: "managed", text: "One gMSA with retrieval limited to the two hosts", feedback: "Grant the account only what the service needs and test it on both hosts."}
+          - {key: "local", text: "One Windows LAPS password per worker host", feedback: "LAPS manages a local administrator identity per device. This service needs one shared domain identity."}
+          - {key: "operator", text: "The operator's regular domain account on both hosts", feedback: "The service's lifecycle and minimum access differ from the operator's. A supported managed identity keeps them independent."}
         answer: managed
       - key: retrieval
         prompt: A support trainee should see machine inventory and cannot perform local administrator recovery. Which LAPS test fits the trainee's role?
         choices:
-          - {key: "rotate", text: "The trainee can force rotation on any computer", feedback: "Rotation is a separate privilege and exceeds inventory access."}
-          - {key: "see", text: "The trainee can see inventory but cannot retrieve the password", feedback: "Test both actions so the denial proves the intended role boundary."}
-          - {key: "same", text: "Every computer has the same retrieval result for every user", feedback: "Verify the approved recovery role and the trainee separately. Their retrieval outcomes should differ."}
+          - {key: "rotate", text: "Verify the trainee can view inventory and trigger password rotation", feedback: "Rotation is a separate privilege and exceeds inventory access."}
+          - {key: "see", text: "Verify inventory access and denied password retrieval as the trainee", feedback: "Test both actions so the denial proves the intended role boundary."}
+          - {key: "same", text: "Verify that all users get the same retrieval result on each computer", feedback: "Verify the approved recovery role and the trainee separately. Their retrieval outcomes should differ."}
         answer: see
   - {kind: "page", key: "authentication", title: "Find legacy dependencies", page: "authentication.md"}
   - {kind: "page", key: "baseline", title: "Pilot a policy", page: "baseline.md"}
@@ -58,16 +58,16 @@ units:
       - key: payroll
         prompt: Payroll's manual run uses Kerberos, but the scheduled run still generates NTLM audit records. What supports a defensible enforcement decision?
         choices:
-          - {key: "empty", text: "Search the manual run again and accept an empty NTLM result", feedback: "That evidence repeats the path already known to work. Investigate the scheduled path."}
-          - {key: "trace", text: "Identify the scheduled dependency and retest it through a complete cycle", feedback: "The scheduled path could use a different identity or service configuration. Verify its actual protocol and completion."}
-          - {key: "force", text: "Enforce the domain restriction and wait for the next reporting failure", feedback: "A narrow pilot and dependency tests let the team detect impact before a wider outage."}
+          - {key: "empty", text: "Repeat the manual run and confirm it generates no NTLM records", feedback: "That evidence repeats the path already known to work. Investigate the scheduled path."}
+          - {key: "trace", text: "Trace the scheduled dependency and retest a full cycle", feedback: "The scheduled path could use a different identity or service configuration. Verify its actual protocol and completion."}
+          - {key: "force", text: "Enforce the domain restriction and watch for failures on the next run", feedback: "A narrow pilot and dependency tests let the team detect impact before a wider outage."}
         answer: trace
       - key: applied
         prompt: A policy is present in the editor. How do you show that it applies only to the intended pilot computers?
         choices:
-          - {key: "linked", text: "Show that the policy has a link somewhere in the domain", feedback: "A link records intended placement. Filters and inheritance still affect application."}
-          - {key: "version", text: "Compare the baseline file version with the GPO name", feedback: "That can help identify the intended release. It cannot establish the target's effective configuration."}
-          - {key: "results", text: "Compare resultant settings and behavior on pilot and comparison computers", feedback: "The comparison tests scope as well as the observed workload effect."}
+          - {key: "linked", text: "Check the policy link and confirm it points to the pilot OU", feedback: "A link records intended placement. Filters and inheritance still affect application."}
+          - {key: "version", text: "Check the baseline version against the name of the imported GPO", feedback: "That can help identify the intended release. It cannot establish the target's effective configuration."}
+          - {key: "results", text: "Compare effective policy and workload results inside and outside the pilot", feedback: "The comparison tests scope as well as the observed workload effect."}
         answer: results
   - {kind: "page", key: "audit", title: "Trace the audit record", page: "audit.md"}
   - {kind: "page", key: "verify", title: "Verify the repair", page: "verify.md"}
@@ -78,16 +78,16 @@ units:
       - key: removed
         prompt: The correct global group roster has changed, but the collector has no 4729. What do you do with the audit claim?
         choices:
-          - {key: "verify", text: "Check the processing controller and forwarding before concluding", feedback: "Record the state evidence and investigate the audit gap separately."}
-          - {key: "roster", text: "Sign off audit validation using the directory roster", feedback: "The roster shows current state. It does not identify the account or time recorded for the action."}
-          - {key: "repeat", text: "Remove any remaining editor and use the resulting event", feedback: "That would change approved access. Validate the original change against its own evidence."}
+          - {key: "verify", text: "Check the processing controller and trace forwarding", feedback: "Record the state evidence and investigate the audit gap separately."}
+          - {key: "roster", text: "Use the current roster to sign off the audit claim", feedback: "The roster shows current state. It does not identify the account or time recorded for the action."}
+          - {key: "repeat", text: "Remove another editor and use that removal as audit evidence", feedback: "That would change approved access. Validate the original change against its own evidence."}
         answer: verify
       - key: disabled
         prompt: A retired user is denied fresh online sign-in. Which additional evidence proves the group edit path was removed?
         choices:
-          - {key: "denial", text: "Another failed sign-in on a different computer", feedback: "This confirms another sign-in denial and leaves the entitlement question open."}
-          - {key: "links", text: "Verify the group change and check nested and direct grants on the resource", feedback: "Directory state and the resource path provide entitlement evidence independent of disabled sign-in."}
-          - {key: "lead", text: "A working login from the approved editor", feedback: "That is a positive sign-in test for a different user. The retired user's group and resource grants still need review."}
+          - {key: "denial", text: "Repeat the sign-in test for the retired user on a different machine", feedback: "This confirms another sign-in denial and leaves the entitlement question open."}
+          - {key: "links", text: "Verify the removal and check nested groups and direct resource grants", feedback: "Directory state and the resource path provide entitlement evidence independent of disabled sign-in."}
+          - {key: "lead", text: "Confirm the approved editor can still sign in from the normal workstation", feedback: "That is a positive sign-in test for a different user. The retired user's group and resource grants still need review."}
         answer: links
   - {kind: "page", key: "recovery", title: "Select a recovery scope", page: "recovery.md"}
   - {kind: "page", key: "rehearsal", title: "Rehearse reopening", page: "rehearsal.md"}
@@ -98,16 +98,16 @@ units:
       - key: membership
         prompt: A healthy directory has one incorrect membership. An approved roster identifies the intended users. What recovery is proportionate?
         choices:
-          - {key: "forest", text: "Restore the whole forest to the previous night", feedback: "This would roll back unrelated directory changes. A scoped correction is available."}
-          - {key: "object", text: "Restore the group object from the Recycle Bin", feedback: "The group still exists. Its membership is the state that needs correction."}
-          - {key: "targeted", text: "Correct the authorized membership and verify access and audit evidence", feedback: "The scope matches the known failure and preserves approved access."}
+          - {key: "forest", text: "Restore the forest to its last known good backup", feedback: "This would roll back unrelated directory changes. A scoped correction is available."}
+          - {key: "object", text: "Recover the existing group from the Recycle Bin", feedback: "The group still exists. Its membership is the state that needs correction."}
+          - {key: "targeted", text: "Correct the membership and verify access and audit records", feedback: "The scope matches the known failure and preserves approved access."}
         answer: targeted
       - key: objective
         prompt: An outage starts at 10:00. The trusted copy is from 09:51. Tests and acceptance finish at 10:34. RPO is 10 minutes and RTO is 30 minutes. What was met?
         choices:
-          - {key: "point", text: "Only the recovery point objective", feedback: "The copy is 9 minutes old at disruption. The accepted service took 34 minutes to recover."}
-          - {key: "time", text: "Only the recovery time objective", feedback: "Measure recovery to verified acceptance and measure the data gap back from the outage."}
-          - {key: "both", text: "Both objectives", feedback: "The data gap meets its limit. The accepted service took longer than the time limit."}
+          - {key: "point", text: "RPO only", feedback: "The copy is 9 minutes old at disruption. The accepted service took 34 minutes to recover."}
+          - {key: "time", text: "RTO only", feedback: "Measure recovery to verified acceptance and measure the data gap back from the outage."}
+          - {key: "both", text: "Both RPO and RTO", feedback: "The data gap meets its limit. The accepted service took longer than the time limit."}
         answer: point
   - {kind: "page", key: "sheet", title: "Organize recovery evidence", page: "sheet.md", sheet: true, move_on: "NotApplicable"}
   - kind: flashcards
@@ -131,16 +131,16 @@ units:
       - key: approval
         prompt: A harbor inspector needs edit access to one folder until Friday. The owner has approved it. Which access design fits?
         choices:
-          - {key: "rotate", text: "Lend a server support account and rotate its password on Friday", feedback: "The shared admin identity obscures attribution and grants wider control than the inspector needs."}
-          - {key: "delegate", text: "Use a named delegated operator to grant the scoped role through Friday", feedback: "The identity, resource and duration match the approved task. Verify both grant and expiry."}
-          - {key: "transfer", text: "Give the inspector membership administration for that folder's editor group", feedback: "The right to admit other members exceeds the approved edit role."}
+          - {key: "rotate", text: "Share a server support account and rotate its password on Friday", feedback: "The shared admin identity obscures attribution and grants wider control than the inspector needs."}
+          - {key: "delegate", text: "Have a named delegate grant folder edit access through Friday", feedback: "The identity, resource and duration match the approved task. Verify both grant and expiry."}
+          - {key: "transfer", text: "Let the inspector manage the folder's editor-group membership through Friday", feedback: "The right to admit other members exceeds the approved edit role."}
         answer: delegate
       - key: protection
         prompt: Two approved workers run the same supported data export as one domain identity. Support also needs emergency local admin access on each worker. Which design fits?
         choices:
-          - {key: "laps-only", text: "Use Windows LAPS for both the export service and local recovery", feedback: "A local administrator account is scoped to a device. The export needs a service identity shared across two hosts."}
-          - {key: "gmsa-only", text: "Use one gMSA for both the export service and local admin recovery", feedback: "A gMSA is a service identity. Giving the export administrator rights would expand its privilege and leaves the local recovery design unresolved."}
-          - {key: "pair", text: "Use a scoped gMSA for the export and Windows LAPS for local recovery", feedback: "The service gets a supported managed domain identity and each device has its own local recovery password."}
+          - {key: "laps-only", text: "Use per-worker LAPS accounts for both export and local admin recovery", feedback: "A local administrator account is scoped to a device. The export needs a service identity shared across two hosts."}
+          - {key: "gmsa-only", text: "Use one gMSA for the export and for emergency local administration", feedback: "A gMSA is a service identity. Giving the export administrator rights would expand its privilege and leaves the local recovery design unresolved."}
+          - {key: "pair", text: "Use a scoped gMSA for export and Windows LAPS for local recovery", feedback: "The service gets a supported managed domain identity and each device has its own local recovery password."}
         answer: pair
       - key: pilot-order
         kind: ordering
@@ -154,16 +154,16 @@ units:
       - key: prove
         prompt: An approved editor opens a manifest after an unwanted membership has been removed. Audit and roster results match the ticket. What remains to prove the normal dispatch access boundary?
         choices:
-          - {key: "login", text: "A second successful sign-in from the approved editor", feedback: "That repeats authentication and leaves the normal write operation untested."}
-          - {key: "replay", text: "Another copy of the removal event from the collector", feedback: "This checks delivery of the event. It cannot establish resource behavior."}
-          - {key: "operations", text: "A fresh editor write and a fresh reader read with denied write", feedback: "These exercise both intended permissions and the denied action through the normal resource path."}
+          - {key: "login", text: "Repeat the approved editor's sign-in through the normal dispatch path", feedback: "That repeats authentication and leaves the normal write operation untested."}
+          - {key: "replay", text: "Retrieve another copy of the recorded removal from the event collector", feedback: "This checks delivery of the event. It cannot establish resource behavior."}
+          - {key: "operations", text: "In fresh sessions, verify editor write, reader read and reader write denial", feedback: "These exercise both intended permissions and the denied action through the normal resource path."}
         answer: operations
       - key: hold
         prompt: A recovery drill meets its elapsed time target only if completion is counted when the restore tool exits. The trusted copy is within RPO and dispatch tests are still running. What can the lead report?
         choices:
-          - {key: "partial", text: "The data point meets its target. Verified service recovery has yet to finish.", feedback: "The RPO is supported. Compare RTO against the agreed verified-service milestone."}
-          - {key: "success", text: "The tool finished and both recovery objectives have been met.", feedback: "The restore tool's exit leaves the acceptance milestone unproven."}
-          - {key: "point-fails", text: "The data point failed because access testing took longer than expected.", feedback: "The data point measures the age of the recovered copy at disruption. Test time affects the elapsed recovery measure."}
+          - {key: "partial", text: "The data point meets RPO. Service acceptance is pending.", feedback: "The RPO is supported. Compare RTO against the agreed verified-service milestone."}
+          - {key: "success", text: "Both targets are met because the restore tool finished in time.", feedback: "The restore tool's exit leaves the acceptance milestone unproven."}
+          - {key: "point-fails", text: "Access testing ran long, so the data point missed its target.", feedback: "The data point measures the age of the recovered copy at disruption. Test time affects the elapsed recovery measure."}
         answer: partial
   - {kind: page, key: console, title: Read the change dialog, page: console.md}
   - kind: range

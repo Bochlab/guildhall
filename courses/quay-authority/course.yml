@@ -19,9 +19,9 @@ units:
       - key: policy-scope
         prompt: Which review establishes whether the terminal server received the desk setting?
         choices:
-          - {key: edit, text: Review the policy editor's permissions, feedback: Editing rights cover settings control. Scope and processing need separate evidence.}
-          - {key: both, text: Review the server link and its applied policy, feedback: The link addresses scope and the applied result shows what the server processed.}
-          - {key: desk, text: Check the policy version on a desk, feedback: That covers a desk. Seek a result from the terminal server.}
+          - {key: edit, text: Check who can edit Relief Baseline, feedback: Editing rights cover settings control. Scope and processing need separate evidence.}
+          - {key: both, text: Check the server link and its applied policy report, feedback: The link addresses scope and the applied result shows what the server processed.}
+          - {key: desk, text: Check the version of Relief Baseline applied on a relief desk, feedback: That covers a desk. Seek a result from the terminal server.}
         answer: both
   - {kind: page, key: delegation, title: Match delegation to a request, page: delegation.md}
   - {kind: page, key: join, title: Approve a replacement desk, page: join.md}
@@ -32,9 +32,9 @@ units:
       - key: reuse
         prompt: Which result would support accepting Relay-27 for use?
         choices:
-          - {key: quota, text: A second refused creation and zero quota, feedback: These describe new account creation. Reuse has a separate decision.}
-          - {key: placement, text: A record placing Relay-27 in Relief Desks, feedback: Placement establishes the object's location. Enrollment and ownership need evidence too.}
-          - {key: approved, text: An approved reuse decision and enrollment receipt, feedback: Match the owner and join identity to the approved object and observed enrollment.}
+          - {key: quota, text: A zero-quota report and a second denial of new account creation, feedback: These describe new account creation. Reuse has a separate decision.}
+          - {key: placement, text: A staging ticket and directory snapshot placing Relay-27 in Relief Desks, feedback: Placement establishes the object's location. Enrollment and ownership need evidence too.}
+          - {key: approved, text: A reuse approval and successful enrollment receipt for Relay-27, feedback: Match the owner and join identity to the approved object and observed enrollment.}
         answer: approved
   - {kind: page, key: sql, title: Separate SQL identities, page: sql.md}
   - {kind: page, key: link, title: Review the archive link, page: link.md}
@@ -45,9 +45,9 @@ units:
       - key: default-mapping
         prompt: What tests whether ordinary local callers can use ArchiveRoute?
         choices:
-          - {key: tls, text: An encrypted connection receipt, feedback: This addresses transport. Caller eligibility depends on the mapping.}
-          - {key: refuse, text: An unmapped caller refused at mapping, feedback: This observes the default decision for that ineligible caller.}
-          - {key: report, text: A repeated ArchiveRefresh read, feedback: This tests the explicit mapping. Ask for a separate result covering the default.}
+          - {key: tls, text: A receipt showing ArchiveRoute negotiated encryption, feedback: This addresses transport. Caller eligibility depends on the mapping.}
+          - {key: refuse, text: An ordinary local caller refused at the default mapping decision, feedback: This observes the default decision for that ineligible caller.}
+          - {key: report, text: A second successful ArchiveRefresh read through its explicit mapping, feedback: This tests the explicit mapping. Ask for a separate result covering the default.}
         answer: refuse
   - {kind: page, key: review, title: Decide what the receipts prove, page: review.md}
   - kind: flashcards
@@ -70,30 +70,30 @@ units:
       - key: owner
         prompt: A role maintains one phone attribute and also has WriteDacl on the staff OU. Which decision addresses the extra authority?
         choices:
-          - {key: drop, text: Keep the field grant and remove authority to change access, feedback: The task survives and access changes return to their approved owner.}
-          - {key: rename, text: Rename the role and preserve its grants, feedback: A label change leaves both rights intact.}
-          - {key: review, text: Verify a phone update and close the review, feedback: That proves allowed work. Check the effective authority to change grants separately.}
+          - {key: drop, text: Keep the phone-field grant and remove WriteDacl, feedback: The task survives and access changes return to their approved owner.}
+          - {key: rename, text: Rename the role for phone maintenance and retain its grants, feedback: A label change leaves both rights intact.}
+          - {key: review, text: Confirm a phone update and sign off, feedback: That proves allowed work. Check the effective authority to change grants separately.}
         answer: drop
       - key: backend
         prompt: Which owner approves the permitted front ends for a resource-based delegation relationship?
         choices:
-          - {key: root, text: The clerk's departmental owner, feedback: The department can approve the clerk's work. Delegation policy is on the resource.}
-          - {key: front, text: The first front-end service's owner, feedback: Review the source identity too. The target-side descriptor controls this relationship.}
-          - {key: target, text: The back-end resource account's owner, feedback: Resource-based delegation places that decision on the resource side.}
+          - {key: root, text: The department owner who approves the clerk's work, feedback: The department can approve the clerk's work. Delegation policy is on the resource.}
+          - {key: front, text: The owner of the requesting front end, feedback: Review the source identity too. The target-side descriptor controls this relationship.}
+          - {key: target, text: The owner of the back-end resource account, feedback: Resource-based delegation places that decision on the resource side.}
         answer: target
       - key: create
         prompt: A domain with quota zero still permits the intake group to create computers in Staging. Which review can narrow that authority?
         choices:
-          - {key: quota, text: Record the domain quota a second time, feedback: The existing delegated route has its own permissions.}
-          - {key: ou, text: Review and narrow the OU's effective create grant, feedback: This addresses the explicit right while preserving approved provisioning.}
-          - {key: reuse, text: Check the owner of one pre-staged device, feedback: That concerns reuse. Creation authority still needs checking.}
+          - {key: quota, text: Confirm the domain quota is still zero, feedback: The existing delegated route has its own permissions.}
+          - {key: ou, text: Narrow the effective create-computer grant on Staging, feedback: This addresses the explicit right while preserving approved provisioning.}
+          - {key: reuse, text: Confirm who owns an intake computer staged for reuse, feedback: That concerns reuse. Creation authority still needs checking.}
         answer: ou
       - key: scope
         prompt: A scheduler needs one database view. It can currently impersonate an instance administrator. Which replacement fits?
         choices:
-          - {key: dbo, text: Let the scheduler assume the database owner, feedback: The owner has wider database authority than the approved read requires.}
-          - {key: login, text: Run the Windows SQL service as the scheduler, feedback: Service identity governs Windows permissions. The view needs a bounded SQL grant.}
-          - {key: view, text: Grant the scheduler's role read on the approved view, feedback: The role covers the operation at the needed scope.}
+          - {key: dbo, text: Let the scheduler impersonate the reporting database owner, feedback: The owner has wider database authority than the approved read requires.}
+          - {key: login, text: Run the SQL Server Windows service under the scheduler's account, feedback: Service identity governs Windows permissions. The view needs a bounded SQL grant.}
+          - {key: view, text: Grant the scheduler's role read access on the approved view, feedback: The role covers the operation at the needed scope.}
         answer: view
       - key: acceptance
         kind: ordering
