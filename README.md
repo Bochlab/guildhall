@@ -50,7 +50,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
 
-![The Forge's Library: two Courses, a CTF and two Range designs that come with Guildhall, and one button that publishes all five](docs/assets/ready.webp)
+![The Forge's Library: the Courses, the CTF and the Range designs that come with Guildhall, ready to publish](docs/assets/ready.webp)
 
 </details>
 

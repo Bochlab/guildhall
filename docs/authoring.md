@@ -12,7 +12,7 @@ One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<i
 
 ## Ready-made Courses
 
-Guildhall comes with two Courses, a [CTF](first-ctf.md) and two Range designs. An Admin publishes them with one button, at the end of the setup or later under **Forge > Library > Ready-made**. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
+Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to start with, and five on the basics of running systems, which are Linux, Windows, networks, SSH with tunnels, and Active Directory. The Range designs that they launch come with them. An Admin publishes them with one button, at the end of the setup or later under **Forge > Library > Ready-made**. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
 
 They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
 
@@ -56,13 +56,17 @@ A video needs captions or a transcript, and audio a transcript.
 
 ## Writing a page
 
-A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
+What a Course can be made of, and when to use what, is in the skill [guildhall-course-authoring](../starter/.agents/skills/guildhall-course-authoring/SKILL.md#choose-what-to-build-with).
+
+A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Choose some words, and a small bar offers bold, italic, code and a link. Code is in color as you type it. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
+
+A link whose address is `#` and the key of a unit, such as `[Take over the server](#take-over)`, leads to that unit of the Course, and Check says when there is none with that key. Use it to have people launch a Range from the first lesson: the Range Unit then shows the way back to the place in the lesson they came from, and they read on while it builds.
 
 The page is a Markdown file, and only the lines you change are written anew. **Markdown** shows the file itself, and **As a learner** the finished page. Escape leaves the text, so that Tab goes on to the next button.
 
 ## The map and the YAML of a Range design
 
-The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or draw an arrow from one VLAN to another for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
+The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or pull the small arrow at the corner of a VLAN to another one for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
 
 ## The path
 
@@ -120,11 +124,11 @@ Workstation -- Printer
 ```
 ````
 
-The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. In the editor you press **Edit** on the diagram, and it is drawn again while you write.
+The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. In the editor you press **Edit** on the diagram and draw it: press a box or a line to change it, **Add a box**, and pull the small arrow beside a box to another one. **As text** shows the words instead. The places follow from the lines, so a diagram is always tidy.
 
 ## Flashcards and sheets
 
-**Flashcards** are practice for what people should know by heart. A learner turns each card and says whether they knew it. One they missed comes back in the same round and again the next day; one they knew comes back after 3 days, then 7, 21 and 60. Nothing is scored, and a new release starts them afresh.
+**Flashcards** are practice for what people should know by heart. A learner turns each card and says whether they knew it. One they missed comes back in the same round and again the next day; one they knew comes back after 3 days, then 7, 21 and 60. On the day one comes back, their Home says so. Nothing is scored, and a new release starts them afresh.
 
 ```yaml
   - kind: flashcards
@@ -134,7 +138,7 @@ The first line says what the diagram shows. `->` draws an arrow and `--` a plain
       - {key: ls, front: "Which command lists files?", back: ls}
 ```
 
-**A sheet** is a page to print and keep beside the keyboard: tick **A sheet to print** in the page's settings, or write `sheet: true`. The learner's **Print this sheet** prints that page alone, black on white, with the Course's name and version at the top.
+**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
 
 ## Hints and the debrief
 

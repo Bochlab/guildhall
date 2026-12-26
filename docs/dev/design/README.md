@@ -16,14 +16,15 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **Sites**: Learn blue, Arena pink, Teach green, Forge orange, Admin violet, on the tabs only.
 - **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art, XP and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
 - **Art**: pixel art on its own night, made with the `guildhall-art` skill: the hall fills one half of sign-in and setup, a banner heads every Course, Range design and Range Unit, and an avatar stands for a person. Pictures and fonts are files, and a page loads only those it shows.
-- Nothing moves by itself but the mark of something at work, and with reduced motion nothing at all.
+- Nothing moves by itself but the mark of something at work, and for the first seconds of a page the line to the step a person is at. With reduced motion nothing at all.
+- **Parts stand apart** by a line and a tint, never by a new color: a section's title runs out in a thin line, a panel's title is a bar, a heading in a lesson has a mark before it, and tips, code and tables have a tinted head. The icon of a unit says its kind, in one color for each kind.
 
 ## A page
 
 - One job, one `h1` (`PageHeader`), and **one primary button: the next step**. A line under the title is for what the page does not show by itself, such as who teaches a Class; a page whose title says it has none. It follows the state: Launch, then Open in browser, then Submit. What destroys is quiet, in the danger color, at the end of the page, and asks first (`ConfirmWindow`), naming what is lost.
 - **One way back**: the breadcrumb, which `useTrail` fills. No back buttons. Back, or the breadcrumb to the page they came from, brings a person to a list as they left it: its filter, how much of it showed, and the focus on the row they opened (`useKept` in `web/src/shared/place.ts`). From the menu it begins whole. Chips above the title switch only between related pages.
 - **A list** reads the soonest or newest first and shows a thing once, with its versions inside. One that can grow long comes in pages from the server (`usePage`), and what is over has a filter of its own. Use `Listing` with a `Table`, or `.rows` with `.way` for things to act on. The row opens the thing; its actions are on the page or in the window it opens. Only a state that differs gets a `Badge`; the usual one is not said, and nothing is said twice.
-- **On a phone** a table is a card for each row: the thing first, then a label and a value on each line (`Cell`), without what is empty (`NoCell`). A row's badge and button (`.acts`) go under its text. Nothing scrolls sideways at 320 px but a code block or a table in a lesson.
+- **On a phone** a table is a card for each row: the thing first, then a label and a value on each line (`Cell`), without what is empty (`NoCell`). A row's badge and button (`.acts`) go under its text. A table of a lesson with three columns or more is one too (`headings` in `CourseMarkdown.tsx`). Nothing scrolls sideways at 320 px but a code block, whose columns a wrap would break, or a table in a lesson with a word too long for it.
 - **Loading, failed and empty** are three states: `Loading`, `ReadError` with its one Retry, `EmptyState`. A failed read never looks empty, and locks what would rest on it. Its message and Retry stay in place while it is read again (`web/src/lib/failures.ts`), so the keyboard keeps its place. An empty part of a page is `small`; art is for a page with nothing at all.
 - **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its units (`details`), which open in place. It is read when it is opened.
 - Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
@@ -32,6 +33,12 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 ## Windows
 
 A window or drawer is a native `dialog` (`Window`, `FormWindow`, `ConfirmWindow`). The focus stays in it and goes back to what opened it. Escape closes it, but not while it is busy, and a refusal stays in it with what was typed. The action names the outcome: "Destroy", not "OK".
+
+A window to choose or launch something big (`big`) has two halves on a wide screen: what it is and costs, and its map. Its one button stays at the foot.
+
+## The console
+
+The machine has the whole window, and a panel beside it folds away behind an arrow at its edge: what acts on the machine on top (full screen, Ctrl+Alt+Del, reconnect), then the instructions, the Checks to answer, and the machine's login and clipboard, one at a time. What a person did with the panel last holds. Beside the machine there is no menu, as each pixel is its screen.
 
 ## Words
 
