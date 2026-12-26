@@ -118,7 +118,7 @@ func read(t *testing.T, path string) string {
 
 // The release compose.yaml installs, and another one.
 const (
-	releaseTarget = "v0.1.0-rc.2"
+	releaseTarget = "v0.1.0"
 	otherRelease  = "v0.0.9"
 )
 

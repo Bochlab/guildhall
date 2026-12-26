@@ -7,15 +7,12 @@
 <p align="center">Learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each person.</p>
 
 <p align="center">
-  <a href="#try-the-development-version"><strong>Try it</strong></a> ·
+  <a href="#try-it"><strong>Try it</strong></a> ·
   <a href="https://guildhall.bochlab.dev/docs/">Docs</a> ·
   <a href="https://guildhall.bochlab.dev/api/">API reference</a> ·
   <a href="#install">Install</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
-
-> [!WARNING]
-> **Guildhall is in development and is not in a working state yet.** There is no release. Expect missing and broken parts, and do not use it for real classes or keep data in it that you need.
 
 Guildhall is a training platform you host yourself. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
 
@@ -39,7 +36,7 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 
 ![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
 
-**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that every Check fails before the work and passes after it. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
 
 ![A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked](docs/assets/range-design.webp)
 
@@ -60,17 +57,17 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 
 </details>
 
-## Try the development version
+## Try it
 
-Try the **File permissions** lesson and quiz with Git and Docker Engine 28 or later with Compose. You only need [Ludus](https://docs.ludus.cloud) for Ranges (2.3.11 or later, including Community).
+Try the **File permissions** lesson and quiz with Docker Engine 28 or later with Compose. You only need [Ludus](https://docs.ludus.cloud) for Ranges (2.3.11 or later, including Community).
 
 Run these commands in a new terminal. The `unset` line keeps Compose from connecting to a Ludus server configured in your shell.
 
 ```sh
-git clone https://github.com/Bochlab/guildhall && cd guildhall
+mkdir guildhall && cd guildhall
+curl -fsSLO https://github.com/Bochlab/guildhall/releases/latest/download/compose.yaml
 unset LUDUS_URL LUDUS_API_KEY
-docker build -t guildhall:dev .
-GUILDHALL_IMAGE=guildhall:dev docker compose up -d --wait
+docker compose up -d --wait
 docker compose exec guildhall /guildhall setup-token
 ```
 
@@ -80,7 +77,7 @@ Keep the setup token private. It lets the first person who uses it create an Adm
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
 3. Press **Publish** on the page with your first Courses. **File permissions**, a lesson with a quiz, needs no Ludus: take it under **Learn > Courses**. See [how to bring your own content](docs/authoring.md#the-files).
 
-Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line with the same image.
+Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line.
 
 For access from other machines, [configure an address and a certificate](docs/install-docker.md#install).
 
@@ -114,7 +111,7 @@ For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [archi
 
 ## State of the project
 
-**In development, and not in a working state yet.** There is no full release yet, only release candidates to try an installation with. Nothing is promised to keep working or to keep its data. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
+The [newest release](https://github.com/Bochlab/guildhall/releases/latest) says what is new and what its limits are. Guildhall is young: before version 1.0 a new release may change how things work, and its notes say so. Your data moves along with each upgrade. Make a [backup](docs/database.md) before one. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
 
 Known limits: one Guildhall runs at a time for one Ludus server, and grading needs UDP 51820 from Guildhall to that server.
 

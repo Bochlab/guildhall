@@ -66,7 +66,6 @@ img { display: block; max-width: 100%; height: auto; }
 #search li span { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
 #search mark { background: none; color: var(--gold); }
 
-.notice { padding: 0.625rem clamp(1rem, 3vw, 2.5rem); border-bottom: 1px solid var(--gold); background: #2a2208; color: var(--ink); text-align: center; }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2rem; margin-top: 4rem; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); border-top: 1px solid var(--line); background: #070917; color: var(--muted); font-size: 0.875rem; }
 footer p { margin: 0.5rem 0; }

@@ -14,7 +14,7 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 
 People can also sign in through [your own identity provider](single-sign-on.md), over OpenID Connect.
 
-Any other address under `/api/` belongs to Guildhall's own pages and changes without notice. Guildhall is in development: until the first release, what is on this page may change too.
+Any other address under `/api/` belongs to Guildhall's own pages and changes without notice. Before version 1.0, what is on this page may change with a release too, and the release's notes say so.
 
 ## Before you begin
 
