@@ -139,7 +139,7 @@ for (const file of ["site/style.css", "site/site.js", "web/public/favicon.svg", 
 
 const readme = read("README.md")
 const part = (title) => readme.match(new RegExp("^## " + title + "\\n[\\s\\S]*?(?=^## |$(?![\\s\\S]))", "m"))[0]
-const quick = part("Try the development version")
+const quick = part("Try it")
 
 const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
 const home = fill(read("site/home.html"), {
@@ -158,9 +158,9 @@ guides.forEach(([name, label], i) => {
   const root = name ? "../../" : "../"
   const from = name ? path + ".md" : "README.md"
   const source = name ? read(from) : [quick, part("Install"), part("Guides"), part("State of the project")].join("\n")
-  const title = name ? source.match(/^# (.+)$/m)[1] : "Try the development version"
+  const title = name ? source.match(/^# (.+)$/m)[1] : "Try it"
   // The page has that title already.
-  const { body, headings } = render(name ? source : source.replace("## Try the development version\n", ""), from, root, indexed(title, path + "/"))
+  const { body, headings } = render(name ? source : source.replace("## Try it\n", ""), from, root, indexed(title, path + "/"))
   const menu = Object.entries(groups).map(([group, entries]) => "<p>" + group + '</p><ul aria-label="' + group + '">' + entries.map(([n, l]) =>
     '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + here(n === name) + ">" + l + "</a></li>").join("") + "</ul>").join("")
   // The sections, each with its own parts folded below it.
@@ -172,7 +172,7 @@ guides.forEach(([name, label], i) => {
   const first = source.replace(/^#.+\n+/, "").split("\n\n")[0].replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "")
   page(path, {
     title: title + " - Guildhall",
-    description: name ? first : "Build and start Guildhall with Docker, connect your Ludus server, and find the guides.",
+    description: name ? first : "Start Guildhall with Docker, connect your Ludus server, and find the guides.",
     body: fill(read("site/guide.html"), { title: escape(title), body, menu, contents, label, pager: near(guides[i - 1], "Before") + near(guides[i + 1], "Next") }),
   })
 })

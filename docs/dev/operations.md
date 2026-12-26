@@ -13,7 +13,7 @@ The audit, connections, backups, the database and what a release is made of.
 
 ## The database
 
-One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve both engines. A later version adds a numbered file; a database newer than the program, or with tables that are not ours, is refused untouched.
+One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve both engines. A later version adds a numbered file, and one that was released never changes (`TestAReleasedSchemaNeverChanges`); a database newer than the program, or with tables that are not ours, is refused untouched.
 
 - **modernc.org/sqlite**, because it is pure Go: the image stays static, without cgo. Postgres goes through the same `database/sql`, so nothing above `internal/db` knows the engine. What an engine lacks (lists, JSON fields, a person's day, case folding, sorting for people) is done in Go rather than twice in SQL.
 - **One write transaction at a time on both engines.** What it has read stays true until it commits, which replaces every row lock and advisory lock. A write waits 10 seconds for its turn, then fails with a clear error. So hashing, Ludus, files and rendering stay out of write transactions; a test build fails one over 3 seconds, and over any limit set in `GUILDHALL_TEST_SLOW_WRITE`. Reads use connections of their own and never wait for a write.
@@ -43,13 +43,11 @@ One schema in plain SQL (`internal/db/schema`) and one set of sqlc queries serve
 
 CI makes the files of a release on every pull request that changes more than text (`scripts/test.sh package`), so a tag finds nothing new. For a version such as v0.2.0:
 
-1. In one pull request, name the version in `compose.yaml`, `charts/guildhall/Chart.yaml`, the guides and `releaseTarget` in `deploy/compose_test.go`, and write the notes, `docs/releases/v0.2.0.md`: what is new, what it needs, its known limits.
+1. In one pull request, name the version in `compose.yaml`, `charts/guildhall/Chart.yaml`, the guides, the wizard's addresses (`deploy/proxmox/launch.sh`, its command in `docs/install-proxmox.md`, the logo in `deploy/proxmox/json/guildhall.json`), `SECURITY.md` and `releaseTarget` in `deploy/compose_test.go`, and write the notes, `docs/releases/v0.2.0.md`: what is new, what it needs, its known limits. A new schema file gets its sum in `internal/db/released_test.go`.
 2. Merge it and push the tag on what the merge made. `.github/workflows/release.yml` refuses a tag that is not on `main`, whose files CI did not pass, or which name another version, and a full release without notes. It does not matter how the pull request was merged: the check compares files, not commits. The files gather in a draft, which a repeated run may replace; once the release is published a run refuses the tag, so no version ever changes. In the repository's settings, a rule for the tags `v*` keeps them from being moved or deleted.
 3. A new package on GitHub starts private. Make it public in its settings once and run the job again.
 4. Install it by each of the four guides, from the published files and without a checkout.
 5. Look at the site. The release workflow moves the image's `latest` tag and publishes the site once the release is out, in a job of its own, so **Re-run failed jobs** repeats only that. A version with a hyphen, such as v0.2.0-rc.1, is a prerelease: it moves neither, and needs no notes.
-
-For **v0.1.0** the pull request also takes out what says there is no release: the warning and **State of the project** in `README.md`, the notice in `site/layout.html`, **Supported versions** in `SECURITY.md`, the note in `docs/api.md`, the development builds in the install guides, and `AGENTS.md`, which also says there are no migrations. The repository's description changes on GitHub. From then on, step 1 also names the version in place of `main` in the wizard's addresses: `deploy/proxmox/launch.sh`, its command in `docs/install-proxmox.md`, and the logo in `deploy/proxmox/json/guildhall.json`.
 
 The release workflow signs where each file and the image come from with GitHub's own action (`actions/attest`), as a checksum beside a file says nothing about who made both. That is the one action beyond the checkout it uses.
 

@@ -4,7 +4,7 @@ A Helm chart: one pod, one volume, one Ingress. Before it, [make a Ludus admin u
 
 You need an ingress controller, a storage class whose volumes are on a local or block disk (SQLite does not work on NFS), and two host names that lead to the ingress controller: one for Guildhall, and one for packages of other publishers, whose scripts must not run on Guildhall's own. k3s has the first two. Talos has neither: Guildhall ran there with local-path-provisioner on a user volume and Traefik on the node's own ports, each in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's own namespace needs no label.
 
-**Before the first full release** you can also run the newest state. In a checkout, build the image for your nodes and push it to a registry they can read:
+**To run a change of your own**, in a checkout, build the image for your nodes and push it to a registry they can read:
 
 ```bash
 docker buildx build --platform linux/amd64 -t registry.example.com/guildhall:dev --push .
@@ -34,9 +34,9 @@ Make that Secret with `kubectl -n guildhall create secret tls guildhall-tls --ce
 The chart ends HTTPS at the ingress controller. It handles renewal there. If you write your own Deployment and have Guildhall serve HTTPS itself, mount the whole TLS Secret as a read-only directory. For a mount at `/certs`, set `GUILDHALL_TLS_CERT=/certs/tls.crt` and `GUILDHALL_TLS_KEY=/certs/tls.key`. Use HTTPS for the probes and both upstream ports. A `subPath` mount keeps the old files. Once the volume changes, both ports [take the new pair within a minute](troubleshooting.md#health-says-renewal-refused-or-browsers-still-get-the-old-certificate).
 
 ```bash
-curl -fsSLO https://github.com/Bochlab/guildhall/releases/download/v0.1.0-rc.2/guildhall-0.1.0-rc.2.tgz
+curl -fsSLO https://github.com/Bochlab/guildhall/releases/download/v0.1.0/guildhall-0.1.0.tgz
 kubectl create namespace guildhall
-helm upgrade --install guildhall guildhall-0.1.0-rc.2.tgz -n guildhall -f values.yaml --wait
+helm upgrade --install guildhall guildhall-0.1.0.tgz -n guildhall -f values.yaml --wait
 kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
 ```
 

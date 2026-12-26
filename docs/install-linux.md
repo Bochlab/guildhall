@@ -6,20 +6,9 @@ One program and a systemd service, for a machine with systemd on amd64 or arm64.
 
 You need two files of a release: `guildhall_linux_amd64.tar.gz` (or `arm64`), and `checksums.txt` to check it with.
 
-**After the first public release**, fetch both files from a release you trust.
-
 ```bash
 base=https://github.com/Bochlab/guildhall/releases/latest/download
 curl -fsSLO $base/guildhall_linux_amd64.tar.gz && curl -fsSLO $base/checksums.txt
-```
-
-**For a development build**, use a machine with Docker and Helm. Each build needs a new output folder. Use the files from that folder together.
-
-```bash
-git clone https://github.com/Bochlab/guildhall && cd guildhall
-version="v0.0.0-dev.g$(git rev-parse --short HEAD)"
-mkdir -p dist
-scripts/package.sh "$version" "dist/$version"
 ```
 
 To know that a release file comes from this repository, [check its signature](../SECURITY.md#check-what-you-downloaded) too.

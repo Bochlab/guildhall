@@ -9,7 +9,7 @@ Use another Proxmox host than the Ludus server's: Ludus manages its own.
 In Proxmox, open **Node > Shell** and run this as root:
 
 ```sh
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bochlab/guildhall/main/deploy/proxmox/launch.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bochlab/guildhall/v0.1.0/deploy/proxmox/launch.sh)"
 ```
 
 It runs [Guildhall's own scripts](../deploy/proxmox) in the wizard of [Community Scripts](https://community-scripts.org), so the wizard shows an **Unofficial Source** notice. Check that it names `Bochlab/guildhall`, then choose **Continue**. The first time, the wizard also asks to send Community Scripts data about the installation. **No** works just as well. Whatever you answer, it asks their website for notices about the script, here and at each update.
@@ -17,7 +17,7 @@ It runs [Guildhall's own scripts](../deploy/proxmox) in the wizard of [Community
 - **Default Install** takes one core, 1 GB of memory, a 4 GB disk and an address from DHCP on `vmbr0`. With several storage pools, it asks for one.
 - **Advanced Install** lets you choose these, such as a fixed address or a VLAN.
 
-The download is compared with the release's checksum list, which finds a damaged file. To check who made it, [check the signature](../SECURITY.md#check-what-you-downloaded) and [install from files](#install-from-files). Until there is a full release, the command installs the newest prerelease.
+The download is compared with the release's checksum list, which finds a damaged file. To check who made it, [check the signature](../SECURITY.md#check-what-you-downloaded) and [install from files](#install-from-files).
 
 ### Finish setup
 
@@ -35,7 +35,7 @@ As root in the container's console:
 update
 ```
 
-It takes the newest full release. Until there is one, it says `No stable releases found` and changes nothing. Before it changes anything, it saves the data and the settings in `/root/guildhall-backup.*`. Both files hold secrets, so move them to protected storage. If the new version fails, follow [the recovery guide](database.md#go-back-to-an-older-release).
+It takes the newest full release. Before it changes anything, it saves the data and the settings in `/root/guildhall-backup.*`. Both files hold secrets, so move them to protected storage. If the new version fails, follow [the recovery guide](database.md#go-back-to-an-older-release).
 
 ## Install from files
 
@@ -43,21 +43,14 @@ Use this without internet access on the container, or for a build of your own. A
 
 You need three files of a release: `proxmox.sh`, `guildhall_linux_amd64.tar.gz`, and `checksums.txt` to check them with.
 
-**After the first public release**, fetch them from the release you trust. The checksum list checks the transfer. It must come from a trusted source too, so [check the signature](../SECURITY.md#check-what-you-downloaded) of the files.
+Fetch them from the release. The checksum list checks the transfer. It must come from a trusted source too, so [check the signature](../SECURITY.md#check-what-you-downloaded) of the files.
 
 ```bash
 base=https://github.com/Bochlab/guildhall/releases/latest/download
 for f in proxmox.sh guildhall_linux_amd64.tar.gz checksums.txt; do curl -fsSLO $base/$f; done
 ```
 
-**For a development build**, use a machine with Docker and Helm. Each build needs a new output folder. Use the files from that folder together.
-
-```bash
-git clone https://github.com/Bochlab/guildhall && cd guildhall
-version="v0.0.0-dev.g$(git rev-parse --short HEAD)"
-mkdir -p dist
-scripts/package.sh "$version" "dist/$version"
-```
+For a build of your own, `scripts/package.sh` in a checkout makes the same three files.
 
 Then, as root on the Proxmox host, in the folder with the three files:
 
@@ -109,10 +102,8 @@ Before a change, the updater saves a Guildhall backup and a copy of `/etc/guildh
 
 `pct destroy 105 --force --purge` deletes the container with its data.
 
-### Recovery and development builds
+### Recovery
 
 A failed first install leaves its container for you to look at. Read the service log, correct the problem and create a fresh one. Check the ID and the contents before removing anything. Keep a guest with existing data for recovery.
-
-For development builds that change the initial database schema, use a fresh installation with fake Ludus. Readiness alone cannot detect an incompatible change within the same schema version.
 
 For a rollback, stop Guildhall and protect the current state. Follow [the Linux restore procedure](install-linux.md#back-up-restore-upgrade-remove) with the previous binary and an empty database. Restore the matching settings archive as root with `tar -xzf settings.tar.gz -C /etc` before restoring `data.tar.gz`. Keep the original instance stopped until only one copy has access to Ludus.

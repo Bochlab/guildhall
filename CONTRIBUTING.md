@@ -6,7 +6,7 @@ By submitting a contribution you agree to license it under [Apache-2.0](LICENSE)
 
 ## Local development
 
-To try the application, follow the [Docker quick start](README.md#try-the-development-version). You can preview the **File permissions** Course without a Ludus server. For development, the tests supply a fake Ludus. You do not need an API key.
+To try the application, follow the [Docker quick start](README.md#try-it). You can preview the **File permissions** Course without a Ludus server. For development, the tests supply a fake Ludus. You do not need an API key.
 
 To build from source, use the Go version in [go.mod](go.mod) and Node.js 26 with npm. Run these commands from the repository root. Go embeds the built UI, so build it first.
 

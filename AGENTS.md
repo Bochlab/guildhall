@@ -1,6 +1,6 @@
 # Guildhall
 
-Guildhall is one Go server (`cmd/guildhall`, `internal/`) with a React UI (`web/`) embedded in the binary. Until v0.1.0 is tagged, do not add migrations, upgrade paths or compatibility code.
+Guildhall is one Go server (`cmd/guildhall`, `internal/`) with a React UI (`web/`) embedded in the binary. A change to the database is a new numbered file in `internal/db/schema`: a file that was released never changes, as people's databases were made with it.
 
 ## How to read these rules
 
