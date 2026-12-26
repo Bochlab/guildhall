@@ -20,7 +20,7 @@ What a Check proves, when a Submit counts, and how Exams, CTFs and Campaigns use
 - A Range Unit with Windows events Checks becomes ready only once its logs were read, so after a deploy it waits for the tunnel.
 - **Hints and the debrief** (`internal/catalog/hints.go`) stay on the server until they may be read: the next hint of a Check once the last graded Submit on this version did not pass it, one at a time, and the debrief once the unit is passed, on this version or an earlier one, as a pass goes on counting. An Exam sends neither, to staff either. Hints change no grade. They are counted by person, version and Check, and the same request again opens no other.
 - The grade, its cmi5 statements and what they satisfy commit together, and a repeated Submit is the same Attempt. A Submit that waits or is given back leaves no statement.
-- Deploy logs hold flags and credentials, so only staff read them, and an Author those of a Range outside a Course: they can read its design in the Forge. A Range Unit's page shows no deploy log to anyone, so that staff can take a Course without its answers: they read it under **Ranges**.
+- Deploy logs hold flags and credentials, so only staff read them, and what a failed launch quotes of them, and an Author those of a Range outside a Course: they can read its design in the Forge. A Range Unit's page shows no deploy log to anyone, so that staff can take a Course without its answers: they read it under **Ranges**.
 
 ## Exams, CTFs and Campaigns
 

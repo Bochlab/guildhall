@@ -145,7 +145,7 @@ func TestE2EServer(t *testing.T) {
 				if r.RangeState == "DEPLOYING" {
 					files.deployed(r.Config)
 					if files.fail.CompareAndSwap(true, false) {
-						a.ludus.AppendLog(id, "fatal: [kali]: UNREACHABLE! => {\"msg\": \"Failed to connect to the host via ssh: Connection timed out\"}\n")
+						a.ludus.AppendLog(id, "PLAY [Ensure all VM control interfaces are available] ***\n\nTASK [Wait for SSH] ***\nfatal: [kali]: UNREACHABLE! => {\"msg\": \"Failed to connect to the host via ssh: Connection timed out\"}\n")
 						a.ludus.FinishDeploy(id, "ERROR")
 						continue
 					}

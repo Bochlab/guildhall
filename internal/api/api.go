@@ -345,6 +345,8 @@ type Blueprint struct {
 	// Public is the Blueprint's Visibility, the same for every version: Public, everyone may launch it; Private, only
 	// staff and those it is assigned to.
 	Public bool `json:"public"`
+	// UsualSeconds is how long its launches usually take; absent before the first one ended.
+	UsualSeconds int `json:"usualSeconds,omitempty"`
 	// Blocked says why the person may not launch it now, such as an Assignment not open yet; only on the Ranges page.
 	Blocked string `json:"blocked,omitempty"`
 }
@@ -1233,6 +1235,11 @@ type Range struct {
 	// Position is a queued Range's place in the Launch Queue, from 1; absent otherwise.
 	Position int    `json:"position,omitempty"`
 	Error    string `json:"error"`
+	// Progress is how far its launch is, or where it failed; absent otherwise.
+	Progress *Progress `json:"progress,omitempty"`
+	// Why is what the deploy log says of why it failed. That log can hold flags and logins, so only those who may read it get
+	// this; for anyone else it is absent.
+	Why string `json:"why,omitempty"`
 	// Since is when the Range came into its State.
 	Since     time.Time `json:"since"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -1254,6 +1261,18 @@ type Range struct {
 	UnitTitle string `json:"unitTitle,omitempty"`
 	// CourseClosed is true when the person may not open that Course now, such as once its Assignment was removed.
 	CourseClosed bool `json:"courseClosed,omitempty"`
+}
+
+// Progress is how far a launch is, in Guildhall's own words.
+type Progress struct {
+	// Step is the one it is at, from 1, of Steps in all; Says names it.
+	Step  int    `json:"step"`
+	Steps int    `json:"steps"`
+	Says  string `json:"says"`
+	// Began is when Ludus began on it; absent until then.
+	Began *time.Time `json:"began,omitempty"`
+	// UsualSeconds is how long a launch of this Range design usually takes from there; absent before the first one ended.
+	UsualSeconds int `json:"usualSeconds,omitempty"`
 }
 
 // OutsideRange is a Range made outside Guildhall, such as with a staff member's own Ludus key, as the Ranges page shows it:

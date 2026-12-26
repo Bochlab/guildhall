@@ -6,6 +6,7 @@ import { api, ApiError } from "@/api/client"
 import type { DestroyRequest, LogLines, PowerRequest, Range, Status, Topology } from "@/api/types"
 import { CopyButton } from "@/components/more"
 import { Button, Note, RankGem } from "@/components/ui"
+import { Coming } from "./Coming"
 import { NetworkMap } from "./NetworkMap"
 import { useShown } from "./live"
 import { busy, Countdown, QueuePlace, rangeName, StateBadge, useRankOf } from "./RangeState"
@@ -97,6 +98,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           )}
         </div>
       </div>
+      {!compact && busy(r.state) && <div className="mb-3 max-w-xl empty:hidden"><Coming r={r} /></div>}
       {!showOwner && busy(r.state) && <div className="mb-3"><TellMe /></div>}
       {queued && (
         <Note tone="warn" className="mb-3">
@@ -112,6 +114,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       {(r.error || failed) && (
         <Note tone="bad" role="alert" className="mb-3">
           {r.error}
+          {r.why && <span className="my-1 block font-mono [overflow-wrap:anywhere]">{r.why}</span>}
           {failed && <>
             {reads && r.error && (compact ? " The deploy log under Ranges says more." : " The deploy log below says more.")} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
             <Button variant="normal" size="sm" className="mt-2 flex w-fit enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>

@@ -161,6 +161,8 @@ type Ranges struct {
 	held string
 	// sent is when this process sent the calls marked in the database, by the mark's time: a clock that jumps ends none.
 	sent sync.Map
+	// read is how many lines of a running deploy's log were read, by Range: after a restart it is read from the start.
+	read sync.Map
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
@@ -341,6 +343,10 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 	if err := r.checkGrader(ctx, q, p, config, checkVMs, unit.Exam); err != nil && !errors.As(err, &read) {
 		return api.Range{}, err
 	}
+	steps, err := stepsOf(config, grader, unit.Course != "" || unit.Key != "")
+	if err != nil {
+		return api.Range{}, err
+	}
 	var row db.Range
 	var s db.Setting
 	var place map[int64]int
@@ -405,7 +411,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			LudusRangeID: "r" + strings.ToLower(rand.Text()[:5]), LudusMarker: strings.ToLower(rand.Text()[:12]), PersonID: p.ID, BlueprintID: b.ID, Workstation: workstation,
 			EndsAt: db.At(end), Course: unit.Course, Unit: courseUnit(unit),
 			Grader: slices.ContainsFunc(unit.Checks, onVM), State: state, Exam: unit.Exam,
-			CourseID: sql.NullInt64{Int64: unit.CourseID, Valid: unit.CourseID != 0}, Sitting: unit.Sitting, TestRun: test, TestOf: unit.Release, LookUntil: look,
+			CourseID: sql.NullInt64{Int64: unit.CourseID, Valid: unit.CourseID != 0}, Sitting: unit.Sitting, TestRun: test, TestOf: unit.Release, LookUntil: look, Steps: steps,
 		})
 		if err != nil {
 			return err
@@ -469,7 +475,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 	if err != nil {
 		return api.Range{}, err
 	}
-	out := r.toAPI(row, b.Name, b.Version, p.Email, s.RangeLifetimeOn)
+	out := r.toAPI(row, b.Name, b.Version, p.Email, s.RangeLifetimeOn, 0)
 	out.Position = place[row.ID]
 	return out, nil
 }
@@ -704,8 +710,9 @@ func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {
 	out := make([]api.Range, 0, len(rows))
 	for _, x := range rows {
 		rg := r.toAPI(db.Range{ID: x.ID, Number: x.Number, State: x.State, StateSince: x.StateSince, Error: x.Error, CreatedAt: x.CreatedAt,
-			EndsAt: x.EndsAt, Extended: x.Extended, Workstation: x.Workstation, Course: x.Course, Unit: x.Unit},
-			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn)
+			EndsAt: x.EndsAt, Extended: x.Extended, Workstation: x.Workstation, Course: x.Course, Unit: x.Unit,
+			Steps: x.Steps, Step: x.Step, CreateAttemptedAt: x.CreateAttemptedAt},
+			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn, x.Usual)
 		rg.Position, rg.CourseTitle = place[x.ID], x.CourseTitle
 		if x.Unit != "" {
 			us, ok := units[x.CourseID.Int64]
@@ -1230,12 +1237,12 @@ func (r *Ranges) lookedAfter(ctx context.Context, p db.Person, id int64) (db.Ran
 	return row, db.NoRow(err, ErrNotFound)
 }
 
-// toAPI shows the Range's end only while Range Lifetime is on.
-func (r *Ranges) toAPI(x db.Range, name, version, owner string, lifetimeOn bool) api.Range {
+// toAPI shows the Range's end only while Range Lifetime is on. It never fills in Why: who may read that, the handler says.
+func (r *Ranges) toAPI(x db.Range, name, version, owner string, lifetimeOn bool, usual int64) api.Range {
 	out := api.Range{
 		ID: x.ID, Blueprint: name, BlueprintVersion: version, Owner: owner,
 		Number: int(x.Number.Int32), State: x.State, Error: x.Error, Since: x.StateSince.Time, CreatedAt: x.CreatedAt.Time, Extended: x.Extended,
-		Course: x.Course, Unit: x.Unit,
+		Course: x.Course, Unit: x.Unit, Progress: progress(x, usual),
 	}
 	if lifetimeOn && x.State != "queued" { // a waiting Range's lifetime starts when it leaves the line
 		out.EndsAt = &x.EndsAt.Time
@@ -1807,11 +1814,17 @@ func (r *Ranges) watch(ctx context.Context, row db.Range, owner db.Person) (outc
 					return err
 				}
 			}
+			if state == "deployed" {
+				if err := r.took(ctx, q, row); err != nil {
+					return err
+				}
+			}
 			return q.EndTestDeploy(ctx, db.EndTestDeployParams{RangeID: row.ID, State: "passed"})
 		})
 	case "ERROR", "ABORTED":
-		return r.fail(ctx, row, "Ludus reported the deploy "+lr.RangeState+".")
+		return r.broke(ctx, row, owner.LudusUserID.String, lr.RangeState)
 	}
+	r.follow(ctx, row, owner.LudusUserID.String)
 	return wait, nil
 }
 
@@ -1854,7 +1867,7 @@ func (r *Ranges) snapshot(ctx context.Context, row db.Range, owner db.Person) (o
 	}
 	r.audit("ludus.snapshot_range", "range_id", row.LudusRangeID, "user_id", userID)
 	return r.move(ctx, row, "deployed", strings.Join(msgs, " "), done, func(q *db.Queries) error {
-		if err := q.SetLogsSince(ctx, db.SetLogsSinceParams{ID: row.ID, LogsSince: db.At(since)}); err != nil {
+		if err := errors.Join(q.SetLogsSince(ctx, db.SetLogsSinceParams{ID: row.ID, LogsSince: db.At(since)}), r.took(ctx, q, row)); err != nil {
 			return err
 		}
 		if err := q.SetLogMarks(ctx, db.SetLogMarksParams{ID: row.ID, LogMarks: b}); err != nil || row.TestRun == 0 {
@@ -1943,6 +1956,7 @@ func (r *Ranges) reset(ctx context.Context, row db.Range, owner db.Person) (outc
 
 // destroy deletes the Range from Ludus, then Guildhall's record once Ludus has no such Range.
 func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (outcome, error) {
+	r.read.Delete(row.ID)
 	finish := func(action string) error {
 		return r.pool.Write(ctx, func(q *db.Queries) error { return r.finish(ctx, q, row.ID, action) })
 	}

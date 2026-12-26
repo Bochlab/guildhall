@@ -29,6 +29,8 @@ sql:
           - {column: "attempts.log_marks", go_type: {type: "JSON"}}
           - {column: "attempts.log_ends", go_type: {type: "JSON"}}
           - {column: "ranges.log_marks", go_type: {type: "JSON"}}
+          - {column: "ranges.steps", go_type: {type: "Strings"}}
+          - {column: "blueprint_settings.launch_times", go_type: {type: "IDs"}}
           - {column: "registrations.progress", go_type: {type: "JSON"}}
           - {column: "launches.session", go_type: {type: "JSON"}}
           - {column: "au_sessions.state", go_type: {type: "JSON"}}

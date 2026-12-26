@@ -17,6 +17,14 @@ How Guildhall drives a Ludus server, who reaches a Range, and what limits launch
 - A Range is destroyed only when its random marker and number match what Guildhall made, and is gone only on a 404. A Range made outside Guildhall is never destroyed.
 - Shared roles and templates change only by an Admin's explicit action, since every Range uses them. A role a person holds under the same name blocks the launch, as Ludus would run that copy.
 
+## How far a launch is
+
+- A launch takes steps that Guildhall names in its own words (`internal/ranges/progress.go`), such as "Setting up the domain, step 6 of 9". Which ones a Range takes is worked out from its range config when it is launched, as Ludus's log names every play, also those with nothing to do. The first step is making the Range, the last one of a Range Unit is the snapshot for Reset.
+- While Ludus deploys, every look at the Range also reads the new lines of its log and finds the plays' names in them. A play that Guildhall does not know changes nothing, and neither does a log it cannot read: the step stays. It never goes back.
+- **No word of the log reaches a learner.** They read the step, and when it failed, the step it failed at. What the log says of why is kept in a column of its own (`ranges.why`), which `toAPI` never copies: only a handler that asked `readsLog` adds it. The result of a test deploy holds the step alone too, as every Author and their API keys read it (`TestATestDeploysResultHoldsNothingOfItsLog`): whoever ran it reads why on its Range. `TestALearnerReadsHowFarALaunchIsAndNothingOfItsLog` asks for every address a Range's state goes out at.
+- **Why it failed is the first failure that nothing rescued**: a domain controller that fails takes those down that join its domain, and those come last in the log. A failure that Ansible ignored, or rescued by its own recap, is not one.
+- How long launches of a Range design usually take is the middle one of its last nine that ended well, from the first call to Ludus, so without the wait in the Launch Queue. Test runs count. One slow launch changes nothing, and a design that changed is right again after five.
+
 ## Access to a Range
 
 - Every way into a Workstation first asks Ludus, as the owner, whether they still reach that Range, and compares name, marker, number and VM. Links are bound to the person, short-lived and used once. An open remote desktop is looked at again every 20 seconds, and ends once the login, the Range or the right to it is gone. An open noVNC session is not cut.

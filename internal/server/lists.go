@@ -165,5 +165,8 @@ func (s *Server) rangesPage(r *http.Request, p identity.Person) (any, error) {
 	out.Ranges = pageOf(r, list, func(x api.Range) []string {
 		return []string{x.Owner, x.Blueprint, x.Course, x.CourseTitle, x.UnitTitle, x.State, strconv.Itoa(int(x.Number))}
 	}, states, func(x api.Range, state string) bool { return x.State == state })
+	if err := s.addWhy(r.Context(), p, out.Ranges.Items); err != nil {
+		return nil, err
+	}
 	return out, s.cat.ClosedTo(r.Context(), s.viewer(p), out.Ranges.Items)
 }

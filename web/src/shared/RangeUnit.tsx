@@ -16,7 +16,9 @@ import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./A
 import { Attempts } from "./Attempts"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { BlueprintArt } from "./Art"
+import { Coming } from "./Coming"
 import { Detail } from "./Range"
+import { busy } from "./RangeState"
 import { Passed } from "./Outline"
 import { LudusAway } from "./Ranges"
 import { ReportProblem, takesReports } from "./Report"
@@ -25,7 +27,6 @@ import { LaunchPreview } from "./Launch"
 import { Also, leftOut, type Read, Units } from "./ToUnit"
 import { useLive } from "./live"
 import { useMe } from "./me"
-import { useNow } from "./now"
 
 /** onVM: the Check is graded on its VM (a state or events Check), so the Trainee types no answer. */
 const onVM = (kind: string) => kind === "state" || kind === "events"
@@ -189,34 +190,14 @@ function UnitLaunch({ slug, version, u, usage, stale, gone }: { slug: string; ve
   )
 }
 
-const STEPS = [
-  { states: ["queued"], label: "Waiting in the Launch Queue" },
-  { states: ["launching"], label: "Creating the Range" },
-  { states: ["deploying"], label: "Deploying the VMs" },
-  { states: ["snapshotting"], label: "Taking the Reset snapshot" },
-]
-
-/** While a Range comes up: its steps, how long so far, and that the page may be left. */
+/** While a Range comes up: how far it is, and that the page may be left. */
 function DeployProgress({ r }: { r: Range }) {
-  const busy = STEPS.some((s) => s.states.includes(r.state))
-  const now = useNow(busy)
-  if (!busy) return null
-  const at = STEPS.findIndex((s) => s.states.includes(r.state))
-  const secs = Math.max(0, Math.round((now - new Date(r.createdAt).getTime()) / 1000))
+  if (!r.progress && r.state !== "queued" || !busy(r.state)) return null
   return (
-    <section className="panel mb-4.5" aria-labelledby="progress-title">
+    <section className="panel" aria-labelledby="progress-title">
       <h2 id="progress-title" className="section-title mb-2.5">Coming up</h2>
-      <ol className="grid gap-1.5 text-small">
-        {STEPS.map((s, i) => (r.state === "queued" || s.states[0] !== "queued") && (
-          <li key={s.label} className={`flex items-center gap-2 ${i === at ? "text-ink" : i < at ? "text-muted" : "text-muted"}`}>
-            {i < at ? <Check className="size-4 text-green" aria-hidden /> : i === at ? <span className="dot warn" aria-hidden /> : <span className="dot off" aria-hidden />}
-            {i === at ? <span role="status">{s.label}{r.position ? `, #${r.position}` : ""}</span> : s.label}
-          </li>
-        ))}
-      </ol>
-      <p className="mt-2.5 text-small text-muted">
-        {Math.floor(secs / 60)} min {secs % 60} s so far. Keep reading, or leave this page: the Range keeps going and shows up under Ranges.
-      </p>
+      {r.state === "queued" ? <p role="status" className="text-small">Waiting in the Launch Queue{r.position ? `, #${r.position}` : ""}</p> : <Coming r={r} />}
+      <p className="mt-1.5 text-small text-muted">Keep reading, or leave this page: the Range keeps going and shows up under Ranges.</p>
     </section>
   )
 }
