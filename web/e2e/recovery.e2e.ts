@@ -93,7 +93,7 @@ test.afterAll(async () => { await browser?.close() })
 
 const outline = (p: Page) => p.getByRole("navigation", { name: "Outline" })
 
-/** The player's reference shots, at the four reference widths. */
+/** The player's reference shots, at the three reference widths. */
 const shot = (p: Page, name: string) => shots(p, name)
 
 test("signing in from a page asked for while signed out comes back to it", async () => {
@@ -116,13 +116,13 @@ test("signing in from a page asked for while signed out comes back to it", async
   await ctx.close()
 })
 
-/** A screen at the four reference widths, full length, when GUILDHALL_SHOTS names a folder. */
+/** A screen at the three reference widths, full length, when GUILDHALL_SHOTS names a folder. */
 async function shots(p: Page, name: string) {
   const dir = process.env.GUILDHALL_SHOTS
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   const was = p.viewportSize()
-  for (const [w, h] of [[1440, 900], [2560, 1440], [3840, 2160], [390, 844]]) {
+  for (const [w, h] of [[1440, 900], [2560, 1440], [390, 844]]) {
     await p.setViewportSize({ width: w, height: h })
     await p.waitForTimeout(300)
     await p.screenshot({ path: `${dir}/${name}-${w}.png`, fullPage: true })

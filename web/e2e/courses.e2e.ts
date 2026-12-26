@@ -10,7 +10,7 @@ import { approvedCourse, approvedSeed, destroy, editContent, nav, onAdminPage, p
 onAdminPage(approvedSeed)
 
 test("assign a Course, follow it, then remove the Assignment", async () => {
-  test.setTimeout(180_000) // accessibility checks at three widths on five screens
+  test.setTimeout(180_000) // accessibility checks at two widths on five screens
   await nav(page, "Teach", /^Assignments/)
   await expect(page.getByRole("heading", { level: 1, name: "Assignments" })).toBeVisible()
   await checkAll(page, "Assignments, none yet")
@@ -125,7 +125,7 @@ test("group people in a Class and assign a Course to it", async () => {
 })
 
 test("take a Course: read its pages and launch a Range Unit", async () => {
-  test.setTimeout(180_000) // accessibility checks at three widths on six screens
+  test.setTimeout(180_000) // accessibility checks at two widths on six screens
   await nav(page, "Learn", /^Courses/)
   await expect(page.getByRole("heading", { level: 1, name: "Courses" })).toBeVisible()
   await checkAll(page, "Courses to take")
@@ -368,7 +368,7 @@ test("follow a Course's Trainees to an Attempt, and a Class's grid", async () =>
 })
 
 test("an Author previews a draft before any release, and nothing is recorded", async () => {
-  test.setTimeout(300_000) // accessibility checks at three widths on three screens
+  test.setTimeout(300_000) // accessibility checks at two widths on three screens
   const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/draft-lesson`
   mkdirSync(dir, { recursive: true })
   writeFileSync(`${dir}/course.yml`, `title: Draft lesson

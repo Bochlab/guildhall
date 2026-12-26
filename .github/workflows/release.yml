@@ -86,10 +86,11 @@ jobs:
           GUILDHALL_IMAGE=guildhall:built docker compose up -d --wait --wait-timeout 180 # as an install does, until it is healthy
           # Reported, and a limit for nothing: a release that grew says so on the page of its run.
           sleep 60
+          memory=$(docker stats --no-stream --format '{{.MemUsage}}' "$(docker compose ps -q guildhall)" | cut -d/ -f1) || true
           {
             echo "| $TAG | |"
             echo "| --- | --- |"
-            echo "| Memory a minute after the start, on SQLite | $(docker stats --no-stream --format '{{.MemUsage}}' "$(docker compose ps -q guildhall)" | cut -d/ -f1) |"
+            echo "| Memory a minute after the start, on SQLite | ${memory:-not measured} |"
             echo "| Image | $(($(docker image inspect --format '{{.Size}}' guildhall:built) / 1000000)) MB |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           docker compose down -v

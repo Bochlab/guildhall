@@ -35,7 +35,7 @@ async function shots(p: Page, name: string) {
   if (!dir) return
   mkdirSync(dir, { recursive: true })
   const was = p.viewportSize()
-  for (const [w, h] of [[1440, 900], [2560, 1440], [3840, 2160], [390, 844]]) {
+  for (const [w, h] of [[1440, 900], [2560, 1440], [390, 844]]) {
     await p.setViewportSize({ width: w, height: h })
     await p.waitForTimeout(300)
     await p.screenshot({ path: `${dir}/${name}-${w}.png`, fullPage: true })

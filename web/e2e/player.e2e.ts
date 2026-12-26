@@ -21,7 +21,7 @@ onAdminPage(async () => {
 const up = (p: Page) => p.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click()
 
 test("play a Course's page, knowledge check, and quiz in the Course player", async () => {
-  test.setTimeout(300_000) // accessibility checks at three widths on six screens
+  test.setTimeout(300_000) // accessibility checks at two widths on six screens
   // An author's generated Course: a page with a video, a knowledge check, a quiz passing at two of three, and a page
   // there to watch, with a short playable video, its captions, and a transcript whose image sits one folder up.
   const dir = `${process.env.GUILDHALL_CONTENT_DIR}/courses/basics`

@@ -1,7 +1,7 @@
 // Opens a pull request for newer versions of what this repository pins. A person merges it, after the whole CI.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommitsDisabled"],
+  extends: ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
   labels: ["dependencies"],
   dependencyDashboard: {enabled: false},
   timezone: "Etc/UTC",
@@ -16,7 +16,8 @@
   osvVulnerabilityAlerts: true,
   vulnerabilityAlerts: {labels: ["dependencies", "security"], schedule: ["at any time"], minimumReleaseAge: null},
 
-  // The conformance suites run at a fixed commit, with the Node.js of its day.
+  // The conformance suites run at a fixed commit, with the Node.js of its day. What starter/ pins is Course content: a new
+  // version there is tried on a real Ludus server first.
   ignorePaths: ["**/node_modules/**", "test/adl/**", "test/demo/**", "starter/**"],
 
   postUpdateOptions: ["gomodTidy"],
@@ -31,10 +32,6 @@
   ],
   packageRules: [
     {
-      matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
-      groupName: "weekly updates",
-    },
-    {
       description: "The Go that builds the image and the one that go.mod asks for are the same",
       matchDatasources: ["golang-version", "docker"],
       matchPackageNames: ["go", "golang", "docker.io/library/golang"],
@@ -42,7 +39,7 @@
       rangeStrategy: "bump",
     },
     {
-      description: "The Node.js of the image and of the actions are the same, and only versions with long support",
+      description: "The Node.js of the image and of the actions are the same, and only versions with long support, which config:recommended knows for node",
       matchPackageNames: ["node", "actions/node-versions", "docker.io/library/node"],
       groupName: "Node.js",
     },
@@ -56,6 +53,11 @@
       description: "The SQLite driver needs exactly the libc that its own go.mod names, so it brings it along",
       matchPackageNames: ["modernc.org/libc"],
       enabled: false,
+    },
+    {
+      description: "All but a new major version comes in one pull request: last, so that it holds for Go and Node.js too",
+      matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
+      groupName: "weekly updates",
     },
   ],
 }

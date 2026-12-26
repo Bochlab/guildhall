@@ -3,7 +3,7 @@ import { checkAll } from "./check"
 import { approvedCourse, approvedExam, approvedSeed, failDeploy, page, person, post } from "./staff"
 
 // Every page of the five sites, on an install in use, as each role that may open it: it passes the accessibility checks
-// at phone, tablet and desktop widths, reads nothing twice, and asks no more than it did. A role is a file of its own,
+// at phone and desktop widths, and reads nothing twice. A role is a file of its own,
 // pages-<role>.e2e.ts, so that they run side by side.
 
 const id: Record<string, string | number> = {}
