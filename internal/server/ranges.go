@@ -90,14 +90,38 @@ func (s *Server) listRanges(r *http.Request, p identity.Person) (any, error) {
 	if err == nil {
 		err = s.cat.ClosedTo(r.Context(), s.viewer(p), list)
 	}
+	if err == nil {
+		err = s.addWhy(r.Context(), p, list)
+	}
 	return list, err
 }
 
 func (s *Server) getRange(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
 	rg, err := s.ranges.Get(r.Context(), p, id)
-	if s.rangeErr(w, err) {
-		reply(w, http.StatusOK, rg)
+	if !s.rangeErr(w, err) {
+		return
 	}
+	one := []api.Range{rg}
+	if s.rangeErr(w, s.addWhy(r.Context(), p, one)) {
+		reply(w, http.StatusOK, one[0])
+	}
+}
+
+// addWhy fills in why each failed Range of list failed, where p may read the deploy log it comes from.
+func (s *Server) addWhy(ctx context.Context, p identity.Person, list []api.Range) error {
+	for i, rg := range list {
+		if rg.State != "failed" || !readsLog(p, rg) {
+			continue
+		}
+		why, err := s.ranges.Why(ctx, rg.ID)
+		if errors.Is(err, ranges.ErrNotFound) {
+			continue // destroyed since
+		} else if err != nil {
+			return err
+		}
+		list[i].Why = why
+	}
+	return nil
 }
 
 func (s *Server) destroyRange(w http.ResponseWriter, r *http.Request, p identity.Person) {

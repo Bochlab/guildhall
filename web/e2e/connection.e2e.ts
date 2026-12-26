@@ -54,11 +54,14 @@ test("a Range that is ready says so in a tab in the back, to a screen reader and
   })
   let state = "deploying"
   const at = new Date().toISOString()
-  const range = () => ({ id: 71, number: 71, blueprint: "Practice", owner: admin.email, blueprintVersion: "1", state, error: "", createdAt: at, since: at, extended: false, warning: false } satisfies Range)
+  const range = () => ({ id: 71, number: 71, blueprint: "Practice", owner: admin.email, blueprintVersion: "1", state, error: "", createdAt: at, since: at, extended: false, warning: false,
+    progress: { step: 6, steps: 9, says: "Setting up the domain", began: at, usualSeconds: 1500 } } satisfies Range)
   await p.route("**/api/ranges", (r) => r.fulfill({ json: [range()] }))
   await p.goto("/ranges")
   await p.getByRole("button", { name: "Tell me when it is ready" }).click()
   await expect(p.getByText("Your browser tells you when it is ready.")).toBeVisible()
+  await expect(p.getByText("Setting up the domain, step 6 of 9")).toBeVisible()
+  await expect(p.getByText(/^Usually ready in about 25 min\. \d+ min \d+ s so far\.$/)).toBeVisible()
   await checkAll(p, "a Range that comes up")
   await shots(p, "tell-me")
   await p.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")) })

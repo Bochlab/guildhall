@@ -2779,8 +2779,8 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 }
 
 const createRange = `-- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until, steps)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why
 `
 
 type CreateRangeParams struct {
@@ -2800,6 +2800,7 @@ type CreateRangeParams struct {
 	TestRun      int64
 	TestOf       int64
 	LookUntil    Time
+	Steps        Strings
 }
 
 func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range, error) {
@@ -2820,6 +2821,7 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		arg.TestRun,
 		arg.TestOf,
 		arg.LookUntil,
+		arg.Steps,
 	)
 	var i Range
 	err := row.Scan(
@@ -2854,6 +2856,9 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		&i.TestOf,
 		&i.TestRun,
 		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
 	)
 	return i, err
 }
@@ -3055,7 +3060,7 @@ func (q *Queries) DeleteProjectCourses(ctx context.Context, projectID int64) err
 }
 
 const deleteRange = `-- name: DeleteRange :one
-DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE id = $1 RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why
 `
 
 func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
@@ -3093,6 +3098,9 @@ func (q *Queries) DeleteRange(ctx context.Context, id int64) (Range, error) {
 		&i.TestOf,
 		&i.TestRun,
 		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
 	)
 	return i, err
 }
@@ -3365,7 +3373,7 @@ func (q *Queries) DropOldSessions(ctx context.Context, arg DropOldSessionsParams
 }
 
 const dropRangesInLudus = `-- name: DropRangesInLudus :many
-DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until
+DELETE FROM ranges WHERE created OR create_attempted_at IS NOT NULL RETURNING id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why
 `
 
 func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
@@ -3409,6 +3417,9 @@ func (q *Queries) DropRangesInLudus(ctx context.Context) ([]Range, error) {
 			&i.TestOf,
 			&i.TestRun,
 			&i.LookUntil,
+			&i.Steps,
+			&i.Step,
+			&i.Why,
 		); err != nil {
 			return nil, err
 		}
@@ -5039,6 +5050,17 @@ func (q *Queries) GetLMSSession(ctx context.Context, id int64) (LmsSession, erro
 	return i, err
 }
 
+const getLaunchTimes = `-- name: GetLaunchTimes :one
+SELECT launch_times FROM blueprint_settings WHERE slug = $1
+`
+
+func (q *Queries) GetLaunchTimes(ctx context.Context, slug string) (IDs, error) {
+	row := q.db.QueryRowContext(ctx, getLaunchTimes, slug)
+	var launch_times IDs
+	err := row.Scan(&launch_times)
+	return launch_times, err
+}
+
 const getLudusConnection = `-- name: GetLudusConnection :one
 SELECT id, url, api_key, endpoint, trusted, seen, server, server_url FROM ludus_connection
 `
@@ -5206,7 +5228,7 @@ func (q *Queries) GetProject(ctx context.Context, id int64) (Project, error) {
 }
 
 const getRange = `-- name: GetRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE id = $1
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why FROM ranges WHERE id = $1
 `
 
 func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
@@ -5244,6 +5266,9 @@ func (q *Queries) GetRange(ctx context.Context, id int64) (Range, error) {
 		&i.TestOf,
 		&i.TestRun,
 		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
 	)
 	return i, err
 }
@@ -8497,6 +8522,38 @@ func (q *Queries) ListLMSSessions(ctx context.Context, arg ListLMSSessionsParams
 	return items, nil
 }
 
+const listLaunchTimes = `-- name: ListLaunchTimes :many
+SELECT slug, launch_usual FROM blueprint_settings WHERE launch_usual > 0
+`
+
+type ListLaunchTimesRow struct {
+	Slug        string
+	LaunchUsual int64
+}
+
+func (q *Queries) ListLaunchTimes(ctx context.Context) ([]ListLaunchTimesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLaunchTimes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLaunchTimesRow
+	for rows.Next() {
+		var i ListLaunchTimesRow
+		if err := rows.Scan(&i.Slug, &i.LaunchUsual); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listManifests = `-- name: ListManifests :many
 SELECT course_id, manifest FROM course_packages WHERE strpos($1, '//' || CAST(course_id AS text) || '//') > 0
 `
@@ -9050,8 +9107,9 @@ func (q *Queries) ListRangeUse(ctx context.Context) ([]ListRangeUseRow, error) {
 }
 
 const listRanges = `-- name: ListRanges :many
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
+LEFT JOIN blueprint_settings t ON t.slug = b.slug
 WHERE r.person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
 ORDER BY r.created_at, r.id
 `
@@ -9093,11 +9151,15 @@ type ListRangesRow struct {
 	TestOf             int64
 	TestRun            int64
 	LookUntil          Time
+	Steps              Strings
+	Step               int32
+	Why                string
 	BlueprintName      string
 	BlueprintVersion   string
 	OwnerEmail         string
 	CourseTitle        string
 	CourseUnits        JSON
+	Usual              int64
 }
 
 // The Ranges of some people (db.Who).
@@ -9142,11 +9204,15 @@ func (q *Queries) ListRanges(ctx context.Context, arg ListRangesParams) ([]ListR
 			&i.TestOf,
 			&i.TestRun,
 			&i.LookUntil,
+			&i.Steps,
+			&i.Step,
+			&i.Why,
 			&i.BlueprintName,
 			&i.BlueprintVersion,
 			&i.OwnerEmail,
 			&i.CourseTitle,
 			&i.CourseUnits,
+			&i.Usual,
 		); err != nil {
 			return nil, err
 		}
@@ -12745,6 +12811,22 @@ func (q *Queries) SetLMS(ctx context.Context, arg SetLMSParams) (int64, error) {
 	return result.RowsAffected()
 }
 
+const setLaunchTimes = `-- name: SetLaunchTimes :exec
+INSERT INTO blueprint_settings (slug, launch_times, launch_usual) VALUES ($1, $2, $3)
+ON CONFLICT (slug) DO UPDATE SET launch_times = excluded.launch_times, launch_usual = excluded.launch_usual
+`
+
+type SetLaunchTimesParams struct {
+	Slug        string
+	LaunchTimes IDs
+	LaunchUsual int64
+}
+
+func (q *Queries) SetLaunchTimes(ctx context.Context, arg SetLaunchTimesParams) error {
+	_, err := q.db.ExecContext(ctx, setLaunchTimes, arg.Slug, arg.LaunchTimes, arg.LaunchUsual)
+	return err
+}
+
 const setLogMarks = `-- name: SetLogMarks :exec
 UPDATE ranges SET log_marks = $2 WHERE id = $1
 `
@@ -12870,6 +12952,36 @@ type SetRangeNumberParams struct {
 
 func (q *Queries) SetRangeNumber(ctx context.Context, arg SetRangeNumberParams) error {
 	_, err := q.db.ExecContext(ctx, setRangeNumber, arg.ID, arg.Number)
+	return err
+}
+
+const setRangeStep = `-- name: SetRangeStep :exec
+UPDATE ranges SET step = $1 WHERE id = $2 AND state = 'deploying' AND step < $1
+`
+
+type SetRangeStepParams struct {
+	Step int32
+	ID   int64
+}
+
+// A launch only goes on, and only while Ludus deploys it.
+func (q *Queries) SetRangeStep(ctx context.Context, arg SetRangeStepParams) error {
+	_, err := q.db.ExecContext(ctx, setRangeStep, arg.Step, arg.ID)
+	return err
+}
+
+const setRangeWhy = `-- name: SetRangeWhy :exec
+UPDATE ranges SET step = $1, why = $2 WHERE id = $3
+`
+
+type SetRangeWhyParams struct {
+	Step int32
+	Why  string
+	ID   int64
+}
+
+func (q *Queries) SetRangeWhy(ctx context.Context, arg SetRangeWhyParams) error {
+	_, err := q.db.ExecContext(ctx, setRangeWhy, arg.Step, arg.Why, arg.ID)
 	return err
 }
 
@@ -13445,7 +13557,7 @@ func (q *Queries) UninstallName(ctx context.Context, arg UninstallNameParams) er
 }
 
 const unitRange = `-- name: UnitRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
 `
 
 type UnitRangeParams struct {
@@ -13490,6 +13602,9 @@ func (q *Queries) UnitRange(ctx context.Context, arg UnitRangeParams) (Range, er
 		&i.TestOf,
 		&i.TestRun,
 		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
 	)
 	return i, err
 }

@@ -11,7 +11,7 @@ import { day, inDays, kindOf } from "@/lib/format"
 import { asOne, byCourse, campaignAt, campaignOf, comingUp, hrefOf, soonestFirst } from "@/lib/home"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
-import { RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
+import { busy, RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
 import { useMe } from "@/shared/me"
 import { useNow } from "@/shared/now"
@@ -215,6 +215,7 @@ function RangeRow({ r, canExtend }: { r: Range; canExtend: boolean }) {
           {!!r.number && <> · Range {r.number}</>}
           {r.endsAt && <> · {timeLeft(Date.parse(r.endsAt) - now)} left</>}
           {r.position && <> · #{r.position} in the Launch Queue</>}
+          {r.progress && busy(r.state) && <> · {r.progress.says}, step {r.progress.step} of {r.progress.steps}</>}
         </div>
       </div>
       <div className="acts">

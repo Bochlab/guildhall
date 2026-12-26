@@ -143,7 +143,7 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 ### A learner's Range failed
 
-- **Cause**: the Range's page says it. In **Teach**, open the Assignment or the Class, then the Range beside the person's name: it shows the reason, since when, and the deploy log. An Instructor opens those of the Classes and Assignments they made, an Admin all.
+- **Cause**: the Range's page says it. In **Teach**, open the Assignment or the Class, then the Range beside the person's name: it shows the step it failed at, what the deploy log says of why, since when, and the log itself. The learner reads the step alone, as the log can hold flags and logins. An Instructor opens those of the Classes and Assignments they made, an Admin all.
 - **Fix**: destroy it there, and the learner launches again. No Submit is used. When it fails again, look for its cause in the rest of this section.
 
 ### Find out why Ludus could not build a Range

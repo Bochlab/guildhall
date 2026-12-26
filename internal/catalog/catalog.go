@@ -70,12 +70,20 @@ func (c *Catalog) Blueprints(ctx context.Context) ([]api.Blueprint, error) {
 	if err != nil {
 		return nil, err
 	}
+	times, err := db.Or(ctx, c.pool).ListLaunchTimes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	usual := map[string]int{}
+	for _, t := range times {
+		usual[t.Slug] = int(t.LaunchUsual)
+	}
 	out := make([]api.Blueprint, 0, len(g.blueprints))
 	for _, r := range g.blueprints {
 		b := api.Blueprint{
 			ID: r.ID, Slug: r.Slug, Name: r.Name, Description: r.Description, Version: r.Version, Tags: r.Tags,
 			Status: r.Status, WasLive: r.ApprovedAt.Valid, Rank: r.Rank.String, TestDeploy: g.testDeploy(r.ID), RangeConfig: r.RangeConfig,
-			Dependencies: []api.Dependency{}, Banner: r.Banner != nil, Public: !slices.Contains(private, r.Slug),
+			Dependencies: []api.Dependency{}, Banner: r.Banner != nil, Public: !slices.Contains(private, r.Slug), UsualSeconds: usual[r.Slug],
 		}
 		for _, id := range g.links[r.ID] {
 			b.Dependencies = append(b.Dependencies, deps[id])

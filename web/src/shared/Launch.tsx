@@ -6,6 +6,7 @@ import type { Blueprint, Status, Usage } from "@/api/types"
 import { Button, Note } from "@/components/ui"
 import { freeGB, launchBlock, launchWait } from "@/lib/theme"
 import { BlueprintArt } from "./Art"
+import { usualTime } from "./Coming"
 import { Resources } from "./Design"
 import { NetworkMap } from "./NetworkMap"
 import { ConfirmWindow } from "@/components/Window"
@@ -77,7 +78,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
         <dt>Uses</dt><dd>{usage?.rangeLimit ? (usage.rangesUsed < usage.rangeLimit ? `slot ${usage.rangesUsed + 1} of ${usage.rangeLimit}` : `all ${usage.rangeLimit} slots in use`) : "one Range slot"}</dd>
         <dt>RAM</dt><dd>{b.ramGB} GB{usage?.serverBudgetGB ? ` of ${freeGB(usage)} GB free` : ""}</dd>
         <dt>Lives</dt><dd>{usage?.rangeLifetimeHours ? `${usage.rangeLifetimeHours} h${usage.rangeExtension ? ", and you can extend it" : ""}` : "until you destroy it"}</dd>
-        <dt>Deploy</dt><dd>a few minutes, longer for Windows</dd>
+        <dt>Deploy</dt><dd>{b.usualSeconds ? usualTime(b.usualSeconds) : "a few minutes, longer for Windows"}</dd>
       </dl>
   )
   return (

@@ -184,8 +184,8 @@ ORDER BY d.kind, d.name;
 UPDATE test_runs SET state = $2, problem = $3 WHERE range_id = $1 AND unit = '' AND state = 'launching';
 
 -- name: CreateRange :one
-INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *;
+INSERT INTO ranges (ludus_range_id, person_id, blueprint_id, workstation, ends_at, course, unit, grader, state, ludus_marker, exam, course_id, sitting, test_run, test_of, look_until, steps)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *;
 
 -- name: CountTestRanges :one
 SELECT count(*) FROM ranges WHERE person_id = $1 AND test_of <> 0;
@@ -228,8 +228,9 @@ SELECT * FROM ranges WHERE id = $1;
 
 -- name: ListRanges :many
 -- The Ranges of some people (db.Who).
-SELECT r.*, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units
+SELECT r.*, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
+LEFT JOIN blueprint_settings t ON t.slug = b.slug
 WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 ORDER BY r.created_at, r.id;
 
@@ -292,6 +293,23 @@ UPDATE ranges SET created = true WHERE id = $1;
 -- name: MoveRange :execrows
 -- Only from the state the worker read: a Destroy that landed while Ludus was asked wins.
 UPDATE ranges SET state = @state, error = @error, state_since = CASE WHEN state = @state THEN state_since ELSE now() END WHERE id = @id AND state = @was;
+
+-- name: SetRangeStep :exec
+-- A launch only goes on, and only while Ludus deploys it.
+UPDATE ranges SET step = @step WHERE id = @id AND state = 'deploying' AND step < @step;
+
+-- name: SetRangeWhy :exec
+UPDATE ranges SET step = @step, why = @why WHERE id = @id;
+
+-- name: GetLaunchTimes :one
+SELECT launch_times FROM blueprint_settings WHERE slug = $1;
+
+-- name: ListLaunchTimes :many
+SELECT slug, launch_usual FROM blueprint_settings WHERE launch_usual > 0;
+
+-- name: SetLaunchTimes :exec
+INSERT INTO blueprint_settings (slug, launch_times, launch_usual) VALUES ($1, $2, $3)
+ON CONFLICT (slug) DO UPDATE SET launch_times = excluded.launch_times, launch_usual = excluded.launch_usual;
 
 -- name: StartReset :execrows
 -- Only a deployed Range resets, so a second Reset while one runs is refused, and never under a Submit being graded.

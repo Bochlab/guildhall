@@ -36,7 +36,11 @@ test("an Instructor reads why a learner's Range failed, and destroys it", async 
   await failDeploy()
   expect(await launch()).toBe(202)
   await ana.goto("/ranges")
-  await expect(ana.getByRole("alert")).toContainText("tell your Instructor", { timeout: 15_000 })
+  const told = ana.getByRole("alert")
+  await expect(told).toContainText("tell your Instructor", { timeout: 15_000 })
+  await expect(told).toContainText(/failed at step \d+ of \d+: Waiting for the VMs to start/)
+  await expect(ana.locator("body")).not.toContainText("Connection timed out") // the deploy log's words
+  await shots(ana, "failed-range-learner")
 
   await ina.goto("/teach")
   await nav(ina, "Teach", /^Assignments/)
@@ -50,6 +54,8 @@ test("an Instructor reads why a learner's Range failed, and destroys it", async 
   await expect(heading("ana's Range")).toBeVisible()
   const range = ina.getByRole("region", { name: /Kali desktop/ })
   await expect(range).toContainText("Why it failed")
+  await expect(range).toContainText("Waiting for the VMs to start")
+  await expect(range).toContainText("kali, at \"Wait for SSH\": Failed to connect to the host via ssh: Connection timed out")
   await expect(range).toContainText("In this state since")
   await expect(range.getByRole("region", { name: "Deploy log" })).toContainText("UNREACHABLE")
   await expect(range.getByRole("button")).toHaveCount(1) // no way in: Destroy alone

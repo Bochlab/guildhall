@@ -226,7 +226,9 @@ CREATE TABLE blueprint_dependencies (
 
 CREATE TABLE blueprint_settings (
     slug text PRIMARY KEY,
-    public boolean NOT NULL DEFAULT true
+    public boolean NOT NULL DEFAULT true,
+    launch_times text NOT NULL DEFAULT '[]', -- how long its last launches took, in seconds
+    launch_usual bigint NOT NULL DEFAULT 0 -- and the middle one of them, 0 before the first
 );
 
 CREATE TABLE blueprint_launches (
@@ -424,6 +426,9 @@ CREATE TABLE ranges (
     test_of bigint NOT NULL DEFAULT 0, -- the release this Range is a test of
     test_run bigint NOT NULL DEFAULT 0, -- and the test run, when it is one of a Range Unit
     look_until timestamptz, -- when a test's Range goes, whatever the Range Lifetime
+    steps text NOT NULL DEFAULT '[]', -- the steps its launch takes, by Guildhall's names for them, and the one it is at, from 0
+    step integer NOT NULL DEFAULT 0,
+    why text NOT NULL DEFAULT '', -- why the launch failed, in the deploy log's words: for whoever may read that log
     CHECK (state IN ('launching', 'queued', 'deploying', 'snapshotting', 'deployed', 'resetting', 'failed', 'destroying'))
 );
 

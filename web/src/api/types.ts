@@ -470,6 +470,10 @@ export interface Blueprint {
    */
   public: boolean;
   /**
+   * UsualSeconds is how long its launches usually take; absent before the first one ended.
+   */
+  usualSeconds?: number /* int */;
+  /**
    * Blocked says why the person may not launch it now, such as an Assignment not open yet; only on the Ranges page.
    */
   blocked?: string;
@@ -1737,6 +1741,15 @@ export interface Range {
   position?: number /* int */;
   error: string;
   /**
+   * Progress is how far its launch is, or where it failed; absent otherwise.
+   */
+  progress?: Progress;
+  /**
+   * Why is what the deploy log says of why it failed. That log can hold flags and logins, so only those who may read it get
+   * this; for anyone else it is absent.
+   */
+  why?: string;
+  /**
    * Since is when the Range came into its State.
    */
   since: string /* RFC 3339 */;
@@ -1775,6 +1788,25 @@ export interface Range {
    * CourseClosed is true when the person may not open that Course now, such as once its Assignment was removed.
    */
   courseClosed?: boolean;
+}
+/**
+ * Progress is how far a launch is, in Guildhall's own words.
+ */
+export interface Progress {
+  /**
+   * Step is the one it is at, from 1, of Steps in all; Says names it.
+   */
+  step: number /* int */;
+  steps: number /* int */;
+  says: string;
+  /**
+   * Began is when Ludus began on it; absent until then.
+   */
+  began?: string /* RFC 3339 */;
+  /**
+   * UsualSeconds is how long a launch of this Range design usually takes from there; absent before the first one ended.
+   */
+  usualSeconds?: number /* int */;
 }
 /**
  * OutsideRange is a Range made outside Guildhall, such as with a staff member's own Ludus key, as the Ranges page shows it:

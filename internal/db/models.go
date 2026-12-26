@@ -130,8 +130,10 @@ type BlueprintLaunch struct {
 }
 
 type BlueprintSetting struct {
-	Slug   string
-	Public bool
+	Slug        string
+	Public      bool
+	LaunchTimes IDs
+	LaunchUsual int64
 }
 
 type BoardArchive struct {
@@ -614,6 +616,9 @@ type Range struct {
 	TestOf             int64
 	TestRun            int64
 	LookUntil          Time
+	Steps              Strings
+	Step               int32
+	Why                string
 }
 
 type RangeCheck struct {

@@ -7,6 +7,7 @@ import type { Assignment, ClassProgress, Range } from "@/api/types"
 import { Button, EmptyState, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
+import { Coming } from "@/shared/Coming"
 import { DestroyWindow, Log } from "@/shared/Range"
 import { Countdown, QueuePlace, StateBadge } from "@/shared/RangeState"
 import { type Step, useTrail } from "@/shared/trail"
@@ -72,10 +73,12 @@ function HeldRange({ above }: { above: Step }) {
           <QueuePlace r={r} />
           {!leaving && r.endsAt && <Countdown endsAt={r.endsAt} />}
         </div>
+        <div className="mb-3 max-w-xl empty:hidden"><Coming r={r} /></div>
         {(r.error || failed) && (
           <Note tone="bad" className="mb-3">
             <b className="block">{failed ? "Why it failed" : "What it says"}</b>
             {r.error || "Ludus gave no reason. The deploy log below may say more."}
+            {r.why && <span className="mt-1 block font-mono [overflow-wrap:anywhere]">{r.why}</span>}
             {failed && <span className="mt-1 block">Destroy it, and {name} can launch again. If it fails again, its Range design needs a look.</span>}
           </Note>
         )}
