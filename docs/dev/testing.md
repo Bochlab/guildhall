@@ -36,6 +36,8 @@ The browser tests are type-checked by `scripts/test.sh web`, as Playwright runs 
 
 Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. When a job keeps finishing last, add up the times Playwright prints for each file and round to ten seconds in `web/playwright.config.ts`. New files get a minute until measured. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
 
+The local `ci` command clears browser shard, external database and live-test settings before recording a pass. Use individual suites for those options. The web action restores the browser cache. Each browser suite installs Chromium if needed.
+
 The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
 
 ## Traps in the tests
