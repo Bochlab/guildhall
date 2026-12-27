@@ -96,6 +96,7 @@ test("only a reviewed Course report enters the submitted Campaign portfolio", as
   await expect(learner.getByText("Saved", { exact: true })).toBeVisible()
   await learner.goto(`/campaigns/${id}`)
   const field = learner.getByLabel("Redacted portfolio")
+  await open("Open portfolio")
   await field.fill("Scope reviewed.")
   await open("Add Course report")
   const preview = learner.getByRole("dialog")

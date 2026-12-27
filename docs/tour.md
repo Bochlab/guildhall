@@ -20,7 +20,7 @@ Open a card to read the objectives and outline. **Start Course** opens the first
 
 Choose **Notebook** to write beside a lesson. **Notes** and **Report** save to your account. **Add to report** copies all your notes into a separate draft.
 
-For an assigned assessment, choose **Add Course report** in the Campaign. Review the copy and remove private details. **Unsubmitted changes** means staff still see the previous submission, if any. Choose **Submit portfolio** and confirm. Wait for **Portfolio submitted.** before leaving.
+At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, then **Add Course report**. Review the copy and remove private details. **Unsubmitted changes** means staff still see the previous submission, if any. Choose **Submit portfolio** and confirm. Wait for **Portfolio submitted.** before leaving.
 
 ![A GOAD lesson beside the private notebook, with a saved observation and two open questions](assets/notebook.webp)
 
@@ -35,6 +35,10 @@ In an assigned Campaign, expand a Course to see the next lesson. Later Courses s
 ![Six Courses in sequence with the current Course expanded and its first lesson ready to open](assets/path.webp)
 
 ![The same Campaign as a map with the selected Course and its next lesson below](assets/map.webp)
+
+If your Campaign has a rubric, follow **Grading criteria** and expand **Campaign rubric**. Check the pass mark and required checks. Open a section to see how each item earns points.
+
+![A Campaign rubric with a 75% pass mark, three required checks and the weight of each section](assets/rubric.webp)
 
 ## Work in a Range
 
@@ -56,7 +60,7 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 
 ![The same Class with two Campaigns side by side](assets/compare.webp)
 
-**Review portfolio** takes you to the submission. Save a private draft, share feedback or release the grade. To let someone revise a graded submission, return the mark to draft while the Campaign is open. See [portfolio assessment](authoring.md#assess-a-campaign-portfolio).
+**Review portfolio** takes you to the submission. Other reviewers for this Class can see a saved draft. Share feedback or release the grade when ready. To let someone revise a graded submission, return the mark to draft while the Campaign is open. See [portfolio assessment](authoring.md#assess-a-campaign-portfolio).
 
 ![Submitted work and its rubric in the Campaign assessment view](assets/portfolio.webp)
 

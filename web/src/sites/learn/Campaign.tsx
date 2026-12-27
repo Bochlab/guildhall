@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronRight, Lock, Tag } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, ClipboardList, Lock, Tag } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import type { CampaignStep, Home, LearnCourse, MyAssignment } from "@/api/types"
@@ -25,7 +25,7 @@ export function Campaign() {
   if (a) return <>
     {home.isError && <ReadError what="This Campaign" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale className="mb-4" />}
     <Steps key={`steps-${a.id}`} a={a} stale={home.isError} />
-    <LearnCampaignAssessment key={a.id} id={a.id} steps={a.steps ?? []} open={a.open} locked={home.isError} />
+    <LearnCampaignAssessment key={a.id} id={a.id} steps={a.steps ?? []} completed={!!a.receipt} open={a.open} locked={home.isError} />
   </>
   return (
     <>
@@ -113,8 +113,10 @@ function Steps({ a, stale }: { a: MyAssignment; stale: boolean }) {
         {a.receipt && <Note tone="ok" role="status">{completedText(a.receipt)}. A later version of a Course never takes this back.</Note>}
         {a.waiting && <Note tone="info" role="status">{a.waiting}</Note>}
         {!a.open && !a.receipt && <Note tone="warn">Nothing can be launched through it today: see its days above.</Note>}
-        {assessment?.rubric && <a href="#campaign-assessment" className="w-fit text-small text-accent underline">
-          Campaign assessment · {assessment.mark?.released ? "Grade released" : assessment.sharedFeedback ? "Feedback available" : assessment.text ? "Submitted" : "View rubric and portfolio"}
+        {assessment?.rubric && <a href="#campaign-assessment" className="flex w-fit items-center gap-2 text-small font-semibold text-accent hover:underline">
+          <ClipboardList aria-hidden className="size-4" />
+          <span className="sr-only">Campaign assessment · </span>
+          {assessment.mark?.released ? "View grade" : assessment.sharedFeedback ? "View feedback" : assessment.text ? "Portfolio submitted" : "Grading criteria"}
         </a>}
       </div>
 

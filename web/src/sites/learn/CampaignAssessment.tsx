@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import { ChevronDown, ClipboardList, FolderOpen } from "lucide-react"
 import { lazy, Suspense, useState } from "react"
 import { api, ApiError } from "@/api/client"
 import type { CampaignStep, PortfolioRequest } from "@/api/types"
@@ -14,13 +15,16 @@ function focusReceipt(receipt: HTMLParagraphElement | null) {
   receipt?.focus()
 }
 
-export function LearnCampaignAssessment({ id, open, locked, steps }: { id: number; steps: CampaignStep[]; open: boolean; locked: boolean }) {
+export function LearnCampaignAssessment({ id, open, locked, steps, completed }: {
+  id: number; open: boolean; locked: boolean; steps: CampaignStep[]; completed: boolean
+}) {
   const path = `/api/learn/campaigns/${id}/portfolio`
   const query = useCampaignPortfolio(path)
   const portfolio = assessmentAccessLost(query.error) ? undefined : query.data
   const [draft, setDraft] = useAssessmentDraft<PortfolioRequest>(path, query.error)
   const [confirm, setConfirm] = useState<"submit" | "discard">()
   const [notice, setNotice] = useState("")
+  const [expanded, setExpanded] = useState<boolean>()
   const heading = "campaign-assessment"
   const save = useMutation({
     gcTime: 0,
@@ -49,11 +53,12 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
   const canEdit = open && !mark && !locked && !query.isError
   const canSubmit = canEdit && !query.isFetching && !save.isPending && !conflict && !tooLong && !!draft && !!text.trim()
   const replacing = !!portfolio.text.trim()
+  const showPortfolio = expanded ?? (completed || !!draft || replacing)
 
   return <section className="mt-5 grid min-w-0 gap-2 [overflow-wrap:anywhere] sm:gap-3" aria-labelledby={heading}>
     <div className="flex flex-wrap items-center gap-2">
       <h2 id={heading} tabIndex={-1} className="section-title flex-1 scroll-mt-24">Campaign assessment</h2>
-      <Button variant="normal" size="sm" disabled={query.isFetching || save.isPending} onClick={() => void query.refetch()}>Check for feedback</Button>
+      {replacing && <Button variant="normal" size="sm" disabled={query.isFetching || save.isPending} onClick={() => void query.refetch()}>Check for feedback</Button>}
     </div>
     {failure}
     <div aria-live="polite" aria-atomic="true">{portfolio.sharedFeedback && <div className="panel grid min-w-0 gap-2">
@@ -68,9 +73,14 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
         <AssessmentText>{mark.feedback}</AssessmentText>
       </div>}
     </section>}
-    <details className="panel min-w-0" open={mark ? true : undefined}>
-      <summary className="cursor-pointer font-semibold">{mark ? "Score breakdown" : "Campaign rubric"}</summary>
-      <div className="mt-3">
+    <details className="group min-w-0 rounded-lg border border-line bg-panel" open={mark ? true : undefined}>
+      <summary className="flex cursor-pointer items-center gap-3 rounded-lg p-4 hover:bg-hover">
+        <ClipboardList aria-hidden className="size-5 shrink-0 text-accent" />
+        <span className="font-display text-lead font-bold">{mark ? "Score breakdown" : "Campaign rubric"}</span>
+        <span className="ml-auto text-small text-muted">{portfolio.rubric.sections.length} {portfolio.rubric.sections.length === 1 ? "section" : "sections"}</span>
+        <ChevronDown aria-hidden className="size-5 shrink-0 text-accent group-open:rotate-180" />
+      </summary>
+      <div className="px-3 pb-3 sm:px-4 sm:pb-4">
         <CampaignRubricView rubric={portfolio.rubric} marks={mark ? mark.marks ?? {} : undefined}
           gate={mark ? (index, text) => <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span>{text}</span>
@@ -78,36 +88,48 @@ export function LearnCampaignAssessment({ id, open, locked, steps }: { id: numbe
           </div> : undefined} />
       </div>
     </details>
-    <section className="panel grid min-w-0 gap-2 sm:gap-3" aria-labelledby={`${heading}-portfolio`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 id={`${heading}-portfolio`} className="text-lead">Portfolio</h3>
-        {draft ? <Badge tone="warn">Unsubmitted changes</Badge> : replacing && <Badge tone="ok">Submitted</Badge>}
+    <section className="min-w-0 rounded-lg border border-line bg-panel p-4" aria-labelledby={`${heading}-portfolio`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <FolderOpen aria-hidden className="size-5 shrink-0 text-violet" />
+        <div className="min-w-0 flex-1 basis-48">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id={`${heading}-portfolio`} className="font-display text-lead font-bold">Portfolio</h3>
+            {draft ? <Badge tone="warn">Unsubmitted changes</Badge> : replacing && <Badge tone="ok">Submitted</Badge>}
+          </div>
+          {!showPortfolio && !replacing && !draft && <p className="text-small text-muted">Bring your Course reports together when you’re ready to submit.</p>}
+        </div>
+        <Button variant="normal" size="sm" aria-expanded={showPortfolio} aria-controls={`${heading}-work`}
+          onClick={() => setExpanded(!showPortfolio)}>{showPortfolio ? "Hide portfolio" : "Open portfolio"}</Button>
       </div>
-      {!mark && !open && <Note tone="warn">The Campaign submission window is closed.</Note>}
-      {canEdit || draft ? <div className="grid min-w-0 max-w-[75ch] gap-2">
-        <p id={`${heading}-guidance`} className="text-small text-muted">Only the portfolio below goes to staff. Edits stay in this tab until you submit. Remove passwords, access tokens, private keys and personal data.</p>
-        <Suspense fallback={<Loading what="the portfolio editor" />}>
-          <PortfolioEditor steps={steps} value={text} readOnly={!canEdit || save.isPending || conflict}
-            describedBy={`${heading}-guidance ${heading}-count`} invalid={tooLong}
-            onChange={(edit) => {
-              setDraft(edit === current.text ? undefined : { revision: draft?.revision ?? current.revision, text: edit })
-              setNotice("")
-              save.reset()
-            }} />
-        </Suspense>
-        <p id={`${heading}-count`} className={tooLong ? "text-small text-danger" : "text-small text-muted"}>{length.toLocaleString()} of 32,000 characters{tooLong && ". Shorten your portfolio before submitting."}</p>
-        {draft && replacing && <p className="text-small text-muted">Staff still see your previous submission.</p>}
-        {conflict && <Note tone="warn" role="alert">Your portfolio changed while you were editing. Your edits are still here. Reload the current portfolio before submitting again.
-          <Button type="button" variant="normal" className="mt-2" onClick={() => setConfirm("discard")}>Reload portfolio</Button>
-        </Note>}
-        {save.isError && !confirm && !conflict && <Note tone="bad" role="alert">{save.error.message}</Note>}
-        {canEdit && <div><Button type="button" variant="normal" disabled={!canSubmit} onClick={() => { save.reset(); setConfirm("submit") }}>Submit portfolio</Button></div>}
-      </div> : replacing ? <SubmittedReport text={portfolio.text} />
-        : <p className="text-small text-muted">No portfolio submitted.</p>}
-      {/* Focus announces the receipt. Orca repeats it if the same text is also exposed as a child. */}
-      {notice && <p role="status" aria-label={notice} aria-live="off" tabIndex={-1} ref={focusReceipt} className="text-small">
-        <span aria-hidden="true">{notice}</span>
-      </p>}
+      <div id={`${heading}-work`} hidden={!showPortfolio} className="mt-3 grid min-w-0 gap-3">
+        {(showPortfolio || expanded !== undefined) && <>
+          {!mark && !open && <Note tone="warn">The Campaign submission window is closed.</Note>}
+          {canEdit || draft ? <div className="grid min-w-0 max-w-[75ch] gap-2">
+            <p id={`${heading}-guidance`} className="text-small text-muted">Only the portfolio below goes to staff. Edits stay in this tab until you submit. Remove passwords, access tokens, private keys and personal data.</p>
+            <Suspense fallback={<Loading what="the portfolio editor" />}>
+              <PortfolioEditor steps={steps} value={text} readOnly={!canEdit || save.isPending || conflict}
+                describedBy={`${heading}-guidance ${heading}-count`} invalid={tooLong}
+                onChange={(edit) => {
+                  setDraft(edit === current.text ? undefined : { revision: draft?.revision ?? current.revision, text: edit })
+                  setNotice("")
+                  save.reset()
+                }} />
+            </Suspense>
+            <p id={`${heading}-count`} className={tooLong ? "text-small text-danger" : "text-small text-muted"}>{length.toLocaleString()} of 32,000 characters{tooLong && ". Shorten your portfolio before submitting."}</p>
+            {draft && replacing && <p className="text-small text-muted">Staff still see your previous submission.</p>}
+            {conflict && <Note tone="warn" role="alert">Your portfolio changed while you were editing. Your edits are still here. Reload the current portfolio before submitting again.
+              <Button type="button" variant="normal" className="mt-2" onClick={() => setConfirm("discard")}>Reload portfolio</Button>
+            </Note>}
+            {save.isError && !confirm && !conflict && <Note tone="bad" role="alert">{save.error.message}</Note>}
+            {canEdit && <div><Button type="button" variant="normal" disabled={!canSubmit} onClick={() => { save.reset(); setConfirm("submit") }}>Submit portfolio</Button></div>}
+          </div> : replacing ? <SubmittedReport text={portfolio.text} />
+            : <p className="text-small text-muted">No portfolio submitted.</p>}
+          {/* Focus announces the receipt. Orca repeats it if the same text is also exposed as a child. */}
+          {notice && <p role="status" aria-label={notice} aria-live="off" tabIndex={-1} ref={focusReceipt} className="text-small">
+            <span aria-hidden="true">{notice}</span>
+          </p>}
+        </>}
+      </div>
     </section>
     {confirm === "discard" && <ConfirmWindow title="Reload your portfolio?" action="Discard and reload" cancel="Keep edits" safeFirst
       onCancel={() => setConfirm(undefined)} onConfirm={() => { save.reset(); setDraft(undefined); setConfirm(undefined); void query.refetch() }}>
