@@ -10,7 +10,15 @@ Want to try the [optional domain exercise](#practice)? Select **Range** at the b
 
 ### Optional instructor-led sequence
 
-The schedule below is one way to combine six Courses. Follow it only if your instructor assigned this sequence. Each week reserve a 75-minute class and about an hour for reading, practice and review. Practical sessions below need extra time after deployment. Follow the Campaign in order. Use the Course page to check your progress. If your instructor attached a rubric, open **Campaign assessment** in Learn. Select **Add Course report**, review your saved draft and choose **Add to portfolio**. Remove any private material. Keep earlier work and choose **Submit portfolio**. Return to the Campaign for grades and feedback. Each submission replaces the full text. Keep the earlier headings, check the character count and confirm the submission before leaving. Unsaved edits can be lost.
+The schedule below is one way to combine six Courses. Follow it only if your instructor assigned this sequence. Each week reserve a 75-minute class and about an hour for reading, practice and review. Practical sessions below need extra time after deployment. Follow the Campaign in order. Use the Course page to check your progress.
+
+If your instructor attached a rubric, use these steps for each submission.
+
+1. Finish your private **Notebook → Report** and wait for **Saved**.
+2. In **Learn → Paths**, open your assigned Campaign. Find **Campaign assessment** below the last Course. Choose **Open portfolio** if closed, then **Add Course report**. Review the copy and choose **Add to portfolio**.
+3. Keep earlier headings and entries. Remove private details and check the character count. Choose **Submit portfolio** and confirm. Wait for **Portfolio submitted.** before leaving.
+
+Each submission replaces the full text. Unsubmitted portfolio edits stay in this tab. Return to the Campaign for grades and feedback.
 
 With that rubric, **Submit portfolio** sends your written evidence to your instructor. The combined grade includes both your technical Checks and the written record. If the instructor asks for a correction after grade release, request a return to draft and check that the submission window is open.
 

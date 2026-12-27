@@ -23,7 +23,7 @@
 
 ## Optional Campaign grade
 
-Draft your incident report in **Notebook → Report**. **Add to report** copies all notes. Keep only the evidence you intend to share. Use the table to check your decision and **Preview** to review the finished report. If assigned a portfolio, choose **Add Course report** in Learn’s **Campaign assessment**. Review the saved copy, choose **Add to portfolio**, then check the headings below. Keep your earlier portfolio sections. Use labeled text lines for diagrams and tables. The 32,000-character limit covers the entire portfolio. Refer to earlier evidence by label to save space. After you submit, wait for **Portfolio submitted.** before leaving. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
+Draft your incident report in **Notebook → Report**. **Add to report** copies all notes. Keep only the evidence you intend to share. Use the table to check your decision and **Preview** to review the finished report. If assigned a portfolio, open your Path in Learn and find **Campaign assessment** below the last Course. Choose **Open portfolio** if closed, then **Add Course report**. Review the saved copy, choose **Add to portfolio**, then check the headings below. Keep your earlier portfolio sections. Use labeled text lines for diagrams and tables. The 32,000-character limit covers the entire portfolio. Refer to earlier evidence by label to save space. After you submit, wait for **Portfolio submitted.** before leaving. The Capstone is worth 35% of the Campaign. You need at least 75 of its 100 points, a full practical pass and staff sign-off.
 
 | Heading | Points | What the reviewer needs |
 | --- | --- | --- |
