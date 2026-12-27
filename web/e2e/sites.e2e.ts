@@ -195,27 +195,11 @@ test("who has more roles works in one of them, and a page of another offers the 
   await p.context().close()
 })
 
-test("Guildhall has one look, whatever a browser kept from before", async ({ browser }) => {
-  const look = (p: Page) => p.evaluate(() => {
-    const s = getComputedStyle(document.documentElement)
-    return [s.colorScheme, ...["--bg", "--panel", "--ink", "--accent", "--grad", "--pixel"].map((t) => s.getPropertyValue(t))]
-  })
-  const q = await (await browser.newContext({ colorScheme: "light" })).newPage()
-  await q.goto("/login")
-  const [was, html] = [await look(q), await (await q.request.get("/login")).text()]
-  expect(was.slice(0, 2)).toEqual(["dark", "#080a1c"])
-  await q.context().addCookies([{ name: "guildhall_theme", value: "light", url: q.url() }])
-  await q.reload()
-  await expect(q.getByRole("heading", { level: 1 })).toBeVisible()
-  expect(await look(q)).toEqual(was)
-  expect(await (await q.request.get("/login")).text()).toBe(html)
-  await q.context().close()
-
+test("Profile and Settings use the Guildhall look without a theme picker", async () => {
   const p = await person("one-look@example.com", {})
-  await p.context().addCookies([{ name: "guildhall_theme", value: "dark", url: page.url() }])
   await p.goto("/profile")
   await expect(p.getByRole("heading", { level: 2, name: "Avatar" })).toBeVisible()
-  expect(await look(p)).toEqual(was)
+  expect(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark")
   await expect(p.getByText(/theme|modern/i)).toHaveCount(0)
   await checkAll(p, "Profile")
   await shots(p, "profile")

@@ -65,12 +65,12 @@ func TestBuiltFilesAreSentPackedAndKept(t *testing.T) {
 	if res := get("/courses", "gzip", get("/", "gzip", "").Header.Get("ETag")); res.StatusCode != http.StatusNotModified {
 		t.Errorf("the page a browser already has: %d", res.StatusCode)
 	}
-	// A look chosen in an earlier build is still in some browsers' cookies: the page is the same to them.
-	old := httptest.NewRequest("GET", "/login", nil)
-	old.Header.Set("Cookie", "guildhall_theme=light")
+	// A cookie must not split the cache for the shared HTML shell.
+	req := httptest.NewRequest("GET", "/login", nil)
+	req.Header.Set("Cookie", "example=1")
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, old)
+	h.ServeHTTP(w, req)
 	if w.Body.String() != "<p>app" || w.Header().Get("ETag") != get("/", "", "").Header.Get("ETag") || w.Header().Get("Vary") != "Accept-Encoding" {
-		t.Errorf("with an old choice of a look: %q, Vary %q", w.Body, w.Header().Get("Vary"))
+		t.Errorf("with a cookie: %q, Vary %q", w.Body, w.Header().Get("Vary"))
 	}
 }

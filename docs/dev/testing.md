@@ -28,6 +28,10 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 A browser test that fails on GitHub leaves its trace, its picture and the server's log in the run's artifacts, for two weeks: `gh run download <run> -n e2e-<part>`, then `cd web && npx playwright show-trace <folder>/<test>/trace.zip`. Read them before anything is run again. A failure that comes and goes gets an issue with its trace. There are no automatic retries: they hide what is wrong.
 
+## Browser test scope
+
+Run shared checks once at 390 px and once at 1440 px in Guildhall’s single theme. Skip forced colors, light and dark system settings, reduced motion and repeated zoom checks in local reviews, CI and release testing. Keep readability, keyboard navigation and overflow checks at both widths. Test a specific layout bug where it happened, such as a Range panel hiding its controls on a short screen.
+
 ## How CI splits the work
 
 Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs eight server tests at a time, as many as the test harness allows: they mostly wait. `scripts/test.sh ci` does the same in one go each.

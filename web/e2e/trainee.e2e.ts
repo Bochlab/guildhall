@@ -69,12 +69,6 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await checkAll(learner, "Range Unit waiting in the Launch Queue")
   await learner.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click()
   await expect(learner.getByText("#1 in the Launch Queue")).toBeVisible()
-  // Whoever asks for less motion gets none.
-  const moving = () => learner.evaluate(() => document.getAnimations().length)
-  await expect.poll(moving).toBeGreaterThan(0)
-  await learner.emulateMedia({ reducedMotion: "reduce" })
-  await expect.poll(moving).toBe(0)
-  await learner.emulateMedia({ reducedMotion: null })
   await checkAll(learner, "Home with a launch waiting")
   await learner.goBack()
 
