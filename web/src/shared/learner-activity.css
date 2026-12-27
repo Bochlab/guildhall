@@ -13,6 +13,11 @@
   gap: 1.25rem;
 }
 
+@media (width < 640px) {
+  /* Use the reading panel's side padding before scrolling a wide drawing. */
+  .learner-activity-layout .panel > .md > .diagram { margin-inline: -1rem; }
+}
+
 .learner-activity-side {
   display: grid;
   min-width: 0;

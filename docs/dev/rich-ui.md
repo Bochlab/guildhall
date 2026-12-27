@@ -29,7 +29,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 | The way through a Course or Campaign | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 
-A learner gets a diagram as plain SVG (`Diagram.tsx`), without React Flow: it only has to be looked at, and prints.
+A learner gets a plain SVG (`Diagram.tsx`). Keep its width in rem so a narrow screen preserves the label size. Shrinking the drawing to 80% made 12 px labels less than 10 px. A wide drawing scrolls inside its own keyboard-focusable region. The Sheet fits it to the paper. In forced colors, use the system canvas for boxes and the system text color for lettering, lines and arrowheads.
 
 What to know before you change one:
 

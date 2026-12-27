@@ -22,6 +22,7 @@
   .sheet .md :is(th, td) { min-width: 0; padding: 3pt 6pt; font-size: 9.5pt; overflow-wrap: normal; }
   .sheet .md :is(th, td) code { white-space: normal; overflow-wrap: anywhere; }
   .sheet .md :is(.example, .callout, .diagram, tr, img) { break-inside: avoid; }
+  .sheet .diagram svg { max-width: 100%; }
   .sheet .md :is(h4, h5, h6) { break-after: avoid; }
   .sheet :is(button, details), .sheet .example > div:first-child { display: none; }
 }

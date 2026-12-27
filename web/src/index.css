@@ -621,6 +621,7 @@
 
 /* High contrast (forced colors) drops shadows and gradients: what they say needs a line of its own. */
 @media (forced-colors: active) {
+  .diagram svg { --panel: Canvas; --control: Canvas; --ink: CanvasText; --muted: CanvasText; --border: CanvasText; }
   :focus-visible { outline: 3px solid CanvasText !important; }
   .nav a[aria-current], .btn.primary { outline: 2px solid; outline-offset: -2px; }
   .switch:checked::after, .prog > i { forced-color-adjust: none; background: Highlight; }
