@@ -3,15 +3,16 @@ import { drawDiagram, readDiagram } from "./diagramLayout"
 
 /** A diagram written as text in a page, drawn as a still picture; whoever cannot see it, or its small print, reads the
  * same as text below it. */
-export default function Diagram({ source }: { source: string }) {
+export default function Diagram({ source, label = "Scrollable diagram" }: { source: string; label?: string }) {
   const id = useId(), read = readDiagram(source)
   if (!read) return <pre tabIndex={0}><code>{source}</code></pre>
-  const d = drawDiagram(read), name = (i: number) => read.boxes[i].name
+  // The reader needs no room for the editor's connection handles.
+  const d = drawDiagram(read, 16), name = (i: number) => read.boxes[i].name
   const alone = read.boxes.filter((_, i) => !read.links.some((l) => l.from === i || l.to === i))
   return (
     <figure className="diagram">
-      <div role="region" aria-label="Scrollable diagram" tabIndex={0} className="overflow-x-auto p-3">
-        <svg viewBox={`0 0 ${d.width} ${d.height}`} role="img" aria-labelledby={id} className="mx-auto block" style={{ width: `max(min(100%, ${d.width / 16}rem), ${(d.width * 0.8) / 16}rem)` }}>
+      <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto px-1 py-3 sm:px-3">
+        <svg viewBox={`0 0 ${d.width} ${d.height}`} role="img" aria-labelledby={id} className="mx-auto block" style={{ width: `${d.width / 16}rem` }}>
           {d.lines.map((l, i) => (
             <g key={i}>
               <path d={l.path} fill="none" stroke="var(--border)" strokeWidth="1.5" />

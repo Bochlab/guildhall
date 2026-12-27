@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/Bochlab/guildhall/internal/api"
 )
 
 // mixqCourse is a Course with a page to read (NotApplicable), a knowledge check (Completed) and a Range Unit
@@ -221,6 +223,68 @@ func TestEveryReadShowsOneStanding(t *testing.T) {
 		t.Fatal("the Attempt has no graded time")
 	}
 	equal(t, "after the pass", a.everywhere(admin, trainee, tid, id, soc, "mixq"), reads(fmt.Sprintf("passed 2/2 @%v", at), "2/2 passed", "none"))
+}
+
+func TestPracticeRangeLeavesCourseAndPortfolioCreditToRequiredWork(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	trainee := a.addPerson("trainee@example.com", false, false)
+	tid := a.personID(admin, "trainee@example.com")
+	a.approvedKali(admin)
+	files := mixqCourse()
+	files["course.yml"] = strings.Replace(files["course.yml"], "  - key: one", "  - kind: range\n    key: one\n    move_on: NotApplicable\n    debrief: Review your work.", 1)
+	a.writeCourse("mixq", files)
+	id := a.submitFolder(admin, "mixq")
+	a.must(200, a.approveCourse(admin, id))
+	class := a.newClass(admin, "Practice class").body["id"]
+	a.must(204, a.joinClass(admin, tid, class))
+	a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "mixq", "classIds": []any{class}}))
+	a.privateCourse(admin, "second", quizCourse("Second"))
+	campaign := a.assign(admin, map[string]any{"kind": "campaign", "title": "Practice Campaign", "goal": "Review the work.", "courses": []string{"mixq", "second"}, "classIds": []any{class}})
+	a.must(201, campaign)
+	rubric := api.CampaignRubric{Instructions: "Review the work.", PassMark: 50,
+		Sections: []api.RubricSection{{Title: "Practice", Weight: 100, Criteria: []api.RubricCriterion{
+			{Key: "live", Title: "Live work", Guide: "Review the work.", Max: 10, Required: true, Source: "range", Course: "mixq", Unit: "one"},
+		}}},
+	}
+	rubricPath := fmt.Sprintf("/api/assignments/%v/rubric", campaign.body["id"])
+	r := a.do("POST", rubricPath, rubric, "Cookie", admin)
+	if r.status != 400 || !strings.Contains(fmt.Sprint(r.body["error"]), "practice") {
+		t.Fatalf("attach practice criterion: %d %v", r.status, r.body)
+	}
+	before := a.everywhere(admin, trainee, tid, id, class, "mixq")
+	same(t, "before", before, "not_started 0/1", "0/1")
+	if !strings.HasPrefix(before["next"], "knowledge_check practice ") {
+		t.Fatalf("next: %v", before)
+	}
+	export := exported(t, a.exportOf(admin, id))
+	if len(export) != 1 || export[0].MoveOn != "NotApplicable" || export[0].Mastery != 0 {
+		t.Fatalf("exported practice AU: %+v", export)
+	}
+	a.answerAU(trainee, "mixq", "practice", "x")
+	same(t, "reading complete", a.everywhere(admin, trainee, tid, id, class, "mixq"), "passed 1/1 +at", "1/1 passed")
+	completed := a.learn(trainee, "mixq").body["passedAt"]
+	a.passOne(trainee, "guildhallp2", "mixq")
+	course := a.learn(trainee, "mixq").body
+	practice := unitByKey(course, "one")
+	at := practice["attempts"].([]any)[0].(map[string]any)
+	if course["passedAt"] != completed || practice["satisfied"] != nil || practice["passedAt"] != nil ||
+		practice["debrief"] != "Review your work." || at["points"] != float64(10) || at["passed"] != true ||
+		fmt.Sprint(practice["xp"]) != fmt.Sprint(at["xp"]) || (at["xp"] != nil && at["xp"] != float64(0)) {
+		t.Fatalf("practice unit: %+v; completion = %v, was %v", practice, course["passedAt"], completed)
+	}
+	same(t, "practice passed", a.everywhere(admin, trainee, tid, id, class, "mixq"), "passed 1/1 +at", "1/1 passed")
+
+	// Attachment uses the approved release. Scoring still uses the practice release the learner completed.
+	a.newVersion(admin, "mixq", mixqCourse())
+	a.must(204, a.do("POST", rubricPath, rubric, "Cookie", admin))
+	reviewPath := fmt.Sprintf("/api/assignments/%v/portfolios/%v", campaign.body["id"], tid)
+	review := a.must(200, a.do("GET", reviewPath, nil, "Cookie", admin))
+	mark := review["mark"].(map[string]any)
+	if mark["complete"] != false || mark["total"] != float64(0) {
+		t.Fatalf("practice result counted for the portfolio: %v", mark)
+	}
 }
 
 // rulesCourse has one unit per moveOn rule: four one-question quizzes (Completed, Passed, CompletedAndPassed,

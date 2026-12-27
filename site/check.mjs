@@ -108,6 +108,14 @@ await Promise.all([390, 1024, 1440].map(async (width) => {
   for (const path of pages.keys()) {
     const where = path + " at " + width + " px"
     await page.goto(base + path.replace("index.html", ""))
+    if (path === "index.html") {
+      const hall = await page.locator(".hall").evaluate((img) => ({
+        alt: img.alt,
+        loaded: img.naturalWidth > 0,
+        cropped: getComputedStyle(img).objectFit === "cover",
+      }))
+      if (!hall.loaded || hall.cropped || !/Ludus.*Proxmox/.test(hall.alt)) wrong(where, "the hall must show and describe both platform credits")
+    }
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     if (wide > 0) wrong(where, "is " + wide + " px too wide")
     // axe cannot measure text over a gradient, so it goes and the page's own color below it stays. A folded menu is

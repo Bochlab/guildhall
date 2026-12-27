@@ -1,0 +1,264 @@
+title: MINILAB training
+tags: [active-directory, "path:1/9:GOAD specialist studies"]
+description: Use a ferry kiosk incident packet to distinguish computer policy, cached and connected sign-in, device trust and ticket service access. Decide when to keep the kiosk closed and what evidence justifies reopening.
+style: course
+objectives:
+  - Compare an approved workstation policy with effective computer policy and explain any scope difference.
+  - Classify cached and connected sign-ins and distinguish controller reachability from device trust.
+  - Plan and interpret a controlled check of expected offline refusal, connected service access and role restrictions.
+  - Write a help desk disposition with cited evidence, a named owner and a release condition in both familiar and changed cases.
+units:
+  - {kind: page, key: take-call, title: Take the first call, page: desk.md}
+  - {kind: page, key: trace-policy, title: Trace the kiosk policy, page: policy.md}
+  - kind: knowledge_check
+    key: policy-check
+    title: Check what took effect
+    questions:
+      - key: current-report
+        prompt: The Scale Station OU has an approved cache limit of zero. An inventory confirms the scale computer moved there at 10:10. Which exhibit best answers what took effect after the move?
+        choices:
+          - key: definition
+            text: The 10:20 definition of the Scale Station cache policy
+            feedback: The definition states the intended value. Look for a result from policy processing on the target computer after the move.
+          - key: result
+            text: The scale computer's applied cache setting at 10:25
+            feedback: Use the post-move computer result to identify the winning setting and compare it with the approved limit.
+          - key: roster
+            text: The scale clerk's applied user policy at 10:25
+            feedback: This report describes the clerk's user scope. The cache limit is a security setting on the computer.
+        answer: result
+  - {kind: page, key: classify-session, title: Classify the sign-in, page: sign-in.md}
+  - {kind: page, key: read-packet, title: Read the incident packet, page: packet.md}
+  - kind: knowledge_check
+    key: triage-check
+    title: Triage a second kiosk
+    questions:
+      - key: cached-claim
+        prompt: A returning clerk at a different gate has a type 11 session. What does this establish?
+        choices:
+          - key: cache
+            text: The workstation validated the clerk's interactive sign-in from cache.
+            feedback: Type 11 identifies locally validated cached interactive logon at the workstation that issued the event.
+          - key: trust
+            text: The controller authenticated the gate workstation's computer account.
+            feedback: Type 11 is a user-session record. Look for a member-computer channel result to evaluate the device relationship.
+          - key: app
+            text: The ticket service authorized the clerk's current request.
+            feedback: Windows created the session. The requested application action needs its own service result.
+        answer: cache
+      - key: path-first
+        prompt: A new berth kiosk times out reaching its controller. A separate status board sees the controller responding from the office. What is the next help desk action?
+        choices:
+          - key: user
+            text: Ask identity staff to reset the clerk's domain password.
+            feedback: A timeout on the kiosk path leaves account validity unresolved. Assign the path check before deciding which account needs attention.
+          - key: network
+            text: Ask network staff to check the kiosk's path to its controller.
+            feedback: The affected workstation is the relevant vantage point. Reassess the device channel when that path responds.
+          - key: device
+            text: Ask endpoint staff to replace the kiosk's domain registration before retesting.
+            feedback: Workstation reachability has yet to be established. Request a connected device check after the path is verified.
+        answer: network
+  - {kind: page, key: plan-verification, title: Plan the verification, page: verify.md}
+  - {kind: page, key: read-returns, title: Interpret the test returns, page: returns.md}
+  - kind: knowledge_check
+    key: release-check
+    title: Hold or release
+    questions:
+      - key: compare-offline
+        prompt: A depot already confirmed a returning test clerk had a cached session. Which controlled observation best checks that its new zero-cache policy has the intended effect?
+        choices:
+          - key: novice
+            text: A first-use clerk is refused a sign-in on that terminal while isolated.
+            feedback: A first-use clerk might be refused with either policy. Use the known returning test clerk to distinguish outcomes.
+          - key: current
+            text: The returning clerk starts a fresh session on that terminal with the controller reachable.
+            feedback: That is a useful connected check. Change controller availability in the closed verification window to exercise the offline restriction.
+          - key: returning
+            text: The same clerk is refused a fresh sign-in on that terminal while isolated.
+            feedback: Use the previously observed account and device while checking the planned offline condition. Compare the outcome with the fresh policy result.
+        answer: returning
+      - key: release-boundary
+        prompt: After a test kiosk reconnects, the expected training read works, but the clerk can also approve a fixture refund. What belongs in the handoff?
+        choices:
+          - key: app
+            text: Keep fallback active and send the unexpected refund approval to the app owner.
+            feedback: The positive check passed and the negative authorization check failed. Maintain fallback until the role boundary is verified.
+          - key: reset
+            text: Reopen the kiosk and queue a review of its domain membership.
+            feedback: The application accepted an out-of-role action. The immediate release gate is the application decision for the clerk role.
+          - key: trust
+            text: Send both fixture results to the network desk for a connectivity review.
+            feedback: The fixture responses show the app answered both requests. Preserve those records for the owner of the authorization decision.
+        answer: app
+  - {kind: page, key: compare-cases, title: Compare two help desk calls, page: transfer.md}
+  - {kind: page, key: write-handoff, title: Write the shift handoff, page: handoff.md}
+  - kind: flashcards
+    key: revision-cards
+    title: Recall the evidence
+    cards:
+      - key: scope
+        front: Which report shows the active cache setting on one workstation?
+        back: A computer-scope policy result for that device and processing window. Read the applied setting and winning policy.
+      - key: cache
+        front: What did a type 11 logon prove?
+        back: The recording workstation created a cached interactive session using locally held domain sign-in information.
+      - key: connected
+        front: Which records support a controlled connected sign-in?
+        back: A fresh workstation event for the domain account and corroborating controller activity for the same account, device and attempt window.
+      - key: path
+        front: What does a controller path timeout say about the computer account?
+        back: Its authentication status is still undetermined. Check reachability from the correct workstation and get a member-computer channel result.
+      - key: offline
+        front: Who is the stronger test subject for a new restriction on cached sign-in?
+        back: The authorized returning test operator who previously succeeded from cache on the same device. Verify offline conditions and observe whether a fresh sign-in is refused.
+      - key: service
+        front: Which two service outcomes are needed for the ticket clerk's verification?
+        back: The approved training lookup returns the current fixture marker and the supervisor-only fixture action is denied without a record change.
+  - kind: quiz
+    key: closing-quiz
+    title: Decide on five new records
+    pass_mark: 0.8
+    questions:
+      - key: winning-scope
+        prompt: An airport badge desk is registered in Staff Devices and linked policy there permits three cached sign-ins. Its approved badge policy sets zero. A current computer result confirms three. Which handoff is supported?
+        choices:
+          - key: window
+            text: Ask network staff to check the path from the badge desk to the controller.
+            feedback: Connectivity is unstated here. The current result already identifies a discrepancy between the badge baseline and device scope.
+          - key: placement
+            text: Ask endpoint and directory staff to review the computer's OU placement.
+            feedback: The current computer result agrees with the office policy and differs from the approved badge baseline.
+          - key: roster
+            text: Ask identity staff to check the badge clerk's user policies.
+            feedback: The effective setting came from computer scope. Focus on the device placement and applied computer policy.
+        answer: placement
+      - key: second-host
+        prompt: West Pier records a type 2 session for the intended domain clerk. The controller's only supplied successful ticket issuance for that clerk came from a different computer. What can the desk confirm?
+        choices:
+          - key: joined
+            text: West Pier recorded a sign-in corroborated by the controller ticket for that clerk.
+            feedback: The controller record has the wrong source for that match. Request corroboration from the same controlled attempt and device.
+          - key: cached
+            text: West Pier recorded an interactive sign-in validated using cached credentials.
+            feedback: Type 2 is interactive. Type 11 would directly identify a cached interactive session.
+          - key: interactive
+            text: West Pier recorded an interactive session. Connected validation remains unconfirmed.
+            feedback: The workstation event supports the session claim. The other computer's controller result leaves the West Pier correlation open.
+        answer: interactive
+      - key: changed-edge
+        prompt: A visitor terminal now reaches its expected controller. The controller explicitly rejects the identified computer account, and the user cannot start a fresh session. Where does this go?
+        choices:
+          - key: endpoint
+            text: Send the computer-account rejection to endpoint and directory staff.
+            feedback: Preserve the explicit machine rejection and connected path evidence for the owners of that device relationship.
+          - key: network
+            text: Ask network staff to investigate a controller path outage from the terminal.
+            feedback: The expected controller responded. Preserve the path result alongside the authentication rejection.
+          - key: clerk
+            text: Ask user support to reset the visitor clerk's domain password.
+            feedback: The reported rejection concerns the computer account. A user's password change would address a different identity.
+        answer: endpoint
+      - key: authorized-read
+        prompt: A shuttle kiosk has the approved cache setting, the offline refusal and a verified fresh connected session after reconnection. An authorized training read returns a saved marker. The supervisor-only check denies as expected. What should happen now?
+        choices:
+          - key: device
+            text: Hold the kiosk and repeat the offline sign-in test before contacting the service owner.
+            feedback: The packet already contains the controlled offline result. Investigate why the current training lookup has not produced its expected marker.
+          - key: hold
+            text: Keep fallback active and request a current lookup from the service owner.
+            feedback: The read gate requires a current response from the approved operation. Keep fallback active and give the owner the window and saved marker.
+          - key: release
+            text: Reopen the kiosk and treat the supervisor-only denial as sufficient evidence.
+            feedback: The negative authorization check passed. The positive service check still needs a current lookup.
+        answer: hold
+      - key: verification-order
+        kind: ordering
+        prompt: Order the recorded steps for a closed parking kiosk. Its approved test sheet requires a trusted connected baseline before the supervised offline comparison and release only after the connected service retest.
+        choices:
+          - key: t
+            text: Record the connected path, member channel and current computer policy.
+          - key: p
+            text: Attempt a fresh sign-in with the returning operator while isolated.
+          - key: j
+            text: Restore connectivity and verify the fresh domain session and both fixture outcomes.
+          - key: a
+            text: Give the shift lead the evidence and release recommendation.
+        feedback: Capture the baseline to tie the result to the device and policy. The fresh isolated attempt tests the offline restriction. After restoration, the two fixture outcomes check ordinary access and role limits. Send those results with the sign-in evidence to the shift lead.
+  - {kind: page, key: desk-sheet, title: Organize kiosk decisions, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: range
+    key: practice
+    title: Check the kiosk cache setting
+    move_on: NotApplicable
+    blueprint: minilab
+    instructions: practice.md
+    minutes: 15
+    summary: "Compare the assigned workstation\u2019s local cached-domain-logon limit with the kiosk requirement."
+    debrief: |
+      A zero setting meets the kiosk configuration requirement. A positive limit leaves a mismatch for workstation support to reconcile. A positive setting does not identify an eligible cache entry, and the configured limit is distinct from the actual outcome of a controlled sign-in.
+
+      The local value shows what is present on WS01. Ask the workstation policy owner for a current computer-scope result with the target and processing time to determine where it came from. A directory link describes intended scope. A computer result and the local setting answer questions about application.
+
+      Before reopening, have the responsible owners verify the member's domain relationship, the approved connected and offline sign-in cases, and access to the live ticket workflow by the permitted role. Until then, use the staffed fallback.
+    checks:
+      - key: cache-receipt
+        kind: state
+        required: true
+        points: 65
+        vm: '{{ range_id }}-WS01'
+        description: The recent receipt identifies the assigned MINILAB member and matches its current cache setting.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'ws') { exit 1 }
+          $path = 'C:\QuayCacheReview.csv'
+          $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          if ($null -eq $file -or $file.PSIsContainer) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].Computer -ne $env:COMPUTERNAME) { exit 1 }
+          $r = $rows[0]
+          $utc = [datetime]::ParseExact($r.ObservedUtc, 'o', [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+          $age = [datetime]::UtcNow - $utc
+          if ($utc.Kind -ne [DateTimeKind]::Utc -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2 -or
+              $file.LastWriteTimeUtc -lt $utc) { exit 1 }
+
+          $m = Get-CimInstance -ClassName Win32_ComputerSystem
+          if (!$m.PartOfDomain -or $m.Name -ne 'ws' -or $m.Domain -ne 'mini.lab' -or $r.Domain -ne $m.Domain) { exit 1 }
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+          $limit = (Get-ItemProperty -LiteralPath $key -Name CachedLogonsCount).CachedLogonsCount
+          if ([string]$limit -notmatch '^(0|[1-9][0-9]*)$' -or $r.CacheLimit -ne [string]$limit) { exit 1 }
+          exit 0
+        hints:
+          - Use WS01 and read CachedLogonsCount from the named local registry path.
+          - Keep the observed number even if it differs from policy. Recapture it if older than two hours.
+      - key: policy-result
+        kind: state
+        required: true
+        points: 35
+        vm: '{{ range_id }}-WS01'
+        description: The policy result correctly compares the observed limit with zero.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'ws') { exit 1 }
+          $path = 'C:\QuayCacheReview.csv'
+          $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          if ($null -eq $file -or $file.PSIsContainer) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].Computer -ne $env:COMPUTERNAME) { exit 1 }
+          $r = $rows[0]
+          $utc = [datetime]::ParseExact($r.ObservedUtc, 'o', [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+          $age = [datetime]::UtcNow - $utc
+          if ($utc.Kind -ne [DateTimeKind]::Utc -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2 -or
+              $file.LastWriteTimeUtc -lt $utc) { exit 1 }
+
+          $m = Get-CimInstance -ClassName Win32_ComputerSystem
+          if (!$m.PartOfDomain -or $m.Name -ne 'ws' -or $m.Domain -ne 'mini.lab' -or $r.Domain -ne $m.Domain) { exit 1 }
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+          $limit = (Get-ItemProperty -LiteralPath $key -Name CachedLogonsCount).CachedLogonsCount
+          if ([string]$limit -notmatch '^(0|[1-9][0-9]*)$' -or $r.CacheLimit -ne [string]$limit) { exit 1 }
+
+          $expected = if ([string]$limit -eq '0') { 'Matches' } else { 'Differs' }
+          if ($r.PolicyResult -ne $expected) { exit 1 }
+          exit 0
+        hints:
+          - Compare the numeric value with the signed kiosk requirement.
+          - Use Differs for a positive limit and save it in the same receipt as the observed value.

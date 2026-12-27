@@ -1,5 +1,8 @@
 <section class="hero">
-  <img class="hall" src="banner.webp" width="1728" height="576" alt="A guild hall at night in pixel art. People walk up to its open door, and four flags hang between the lit windows.">
+  <picture>
+    <source media="(max-width: 40rem)" srcset="banner-small.webp" width="936" height="664">
+    <img class="hall" src="banner.webp" width="1728" height="664" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags.">
+  </picture>
   <h1>A cyber university in a box</h1>
   <p class="lead">Host it yourself. People learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each of them, and Guildhall grades what they did there.</p>
   <p class="actions"><a class="btn primary" href="#install">Get started</a> <a class="btn" href="#features">See what it does</a></p>
@@ -16,10 +19,10 @@
   <div class="door learn">
     <div>
       <h3>Learn</h3>
-      <p>Read a lesson, launch its Range, and work on a Linux or Windows desktop in the browser, with the instructions beside it. Press Submit, and every Check says whether it passed. One that did not can give a hint.</p>
+      <p>Preview a Course, start it or save it for later. Open Range from the first lesson and keep reading while the machines start. Take <a href="docs/tour/#keep-a-private-notebook">private notes</a> beside the lesson and turn them into a report.</p>
       <p>Checks can ask for an answer, look at the state of a machine, or read its logs for what really happened.</p>
     </div>
-    <a href="console.webp"><img loading="lazy" src="console.webp" width="2880" height="1800" alt="A learner's Kali desktop in the browser, signed in to a server in the terminal, and beside it the instructions, the Checks and the machine's own keys"><span>Enlarge</span></a>
+    <a href="range-panel.webp"><img loading="lazy" src="range-panel.webp" width="2160" height="1440" alt="Optional MINILAB practice open above the Range button beside a directory rights lesson"><span>Enlarge</span></a>
   </div>
   <div class="door arena">
     <div>
@@ -31,18 +34,18 @@
   <div class="door teach">
     <div>
       <h3>Teach</h3>
-      <p>Put people into Classes, give them Courses and Campaigns with dates, and see where everyone stands.</p>
+      <p>Assign a Course or Campaign to a Class. See each learner’s next step or <a href="docs/tour/#teach-a-class">compare assignments</a>. Review portfolios, share feedback and release grades in Guildhall.</p>
       <p>An Exam is open on set days, with a set number of Submits. An Instructor reads the evidence and signs it off.</p>
     </div>
-    <a href="class.webp"><img loading="lazy" src="class.webp" width="2880" height="1800" alt="A Class of four people, with each person's progress on five Courses"><span>Enlarge</span></a>
+    <a href="class.webp"><img loading="lazy" src="class.webp" width="2160" height="1209" alt="Six learners at different stages of a Campaign, with a portfolio ready for review"><span>Enlarge</span></a>
   </div>
   <div class="door forge">
     <div>
       <h3>Forge</h3>
-      <p>Publish what comes with Guildhall with one button: a CTF, and Courses on Linux, Windows, networks, SSH and Active Directory. Write your own in the web editor, or link a Git repository.</p>
+      <p>Publish what comes with Guildhall with one button: a CTF, and Courses on Linux, Windows, networks, SSH and Active Directory. Write your own in the web editor, or link a Git repository. Use Learner view to check the card and outline before publishing.</p>
       <p>For your own, a Test run proves on a real Range that every Check fails before the work and passes after it. Then you publish it, or a colleague approves it first, as you choose.</p>
     </div>
-    <a href="ready.webp"><img loading="lazy" src="ready.webp" width="2880" height="1800" alt="The Forge's Library: the Courses, the CTF and the Range designs that come with Guildhall, ready to publish"><span>Enlarge</span></a>
+    <a href="learner-view.webp"><img loading="lazy" src="learner-view.webp" width="2160" height="1575" alt="The saved Course card beside Open Course preview and Try Course"><span>Enlarge</span></a>
   </div>
 </section>
 
@@ -51,9 +54,9 @@
   <div class="door">
     <div>
       <h3>Follow the path</h3>
-      <p>A Course is a list, or a path with every stop on it: what is done, where you are and what is left. Links lead from a lesson to its Range and back. Flashcards come up again on Home when they are due, and a cheat sheet goes with you as text or on paper.</p>
+      <p>Pick up your next lesson from Home. Switch from the list to the map to see which Courses you’ve passed and what opens next. <a href="docs/tour/">Take the visual tour</a>.</p>
     </div>
-    <a href="path.webp"><img loading="lazy" src="path.webp" width="2880" height="2202" alt="A Course on Linux basics drawn as a path of ten stops: four are done, and the fifth says You are here"><span>Enlarge</span></a>
+    <a href="map.webp"><img loading="lazy" src="map.webp" width="2160" height="1298" alt="The Path map shows two completed Courses, the current Course and three locked Courses"><span>Enlarge</span></a>
   </div>
 </section>
 
@@ -62,7 +65,7 @@
   <div class="door">
     <div>
       <h3>Draw the network</h3>
-      <p>Drag a machine to another VLAN, or draw an arrow for what may pass. Open the YAML beside the map: both are the same file, so a change in one shows in the other.</p>
+      <p>Drag a machine to another VLAN, or draw an arrow for what may pass. Select a machine to highlight its YAML. Changes to the map and YAML stay in sync. <a href="docs/tour/#edit-a-range-beside-its-yaml">See a GOAD design</a>.</p>
     </div>
     <a href="range-design.webp"><img loading="lazy" src="range-design.webp" width="2880" height="2120" alt="A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked"><span>Enlarge</span></a>
   </div>

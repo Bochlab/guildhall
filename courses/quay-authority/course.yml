@@ -1,0 +1,252 @@
+title: GOAD - Limit delegated authority
+tags: [active-directory, "path:8/9:GOAD specialist studies", "path:4/4:Application identity for developers"]
+description: Review directory, service and SQL authority across a fictional ferry operation using supplied records.
+style: course
+objectives:
+  - Separate effective directory rights, policy scope and local recovery authority from approved work
+  - Justify service delegation and machine enrollment using the responsible principals, targets and owners
+  - Design SQL and Windows service controls that preserve approved reporting workflows
+  - Validate a proposed control and document uncertainty in a release decision
+units:
+  - {kind: page, key: desk, title: Open the handover, page: desk.md}
+  - {kind: page, key: case, title: Read the case file, page: case.md}
+  - {kind: page, key: directory, title: Review directory rights, page: directory.md}
+  - {kind: page, key: policy, title: Bound policy and recovery, page: policy.md}
+  - kind: knowledge_check
+    key: directory-check
+    title: Decide what the server received
+    questions:
+      - key: policy-scope
+        prompt: Which review establishes whether the terminal server received the desk setting?
+        choices:
+          - {key: edit, text: Check who can edit Relief Baseline, feedback: Editing rights cover settings control. Scope and processing need separate evidence.}
+          - {key: both, text: Check the server link and its applied policy report, feedback: The link addresses scope and the applied result shows what the server processed.}
+          - {key: desk, text: Check the version of Relief Baseline applied on a relief desk, feedback: That covers a desk. Seek a result from the terminal server.}
+        answer: both
+  - {kind: page, key: delegation, title: Match delegation to a request, page: delegation.md}
+  - {kind: page, key: join, title: Approve a replacement desk, page: join.md}
+  - kind: knowledge_check
+    key: service-check
+    title: Assess the join evidence
+    questions:
+      - key: reuse
+        prompt: Which result would support accepting Relay-27 for use?
+        choices:
+          - {key: quota, text: A zero-quota report and a second denial of new account creation, feedback: These describe new account creation. Reuse has a separate decision.}
+          - {key: placement, text: A staging ticket and directory snapshot placing Relay-27 in Relief Desks, feedback: Placement establishes the object's location. Enrollment and ownership need evidence too.}
+          - {key: approved, text: A reuse approval and successful enrollment receipt for Relay-27, feedback: Match the owner and join identity to the approved object and observed enrollment.}
+        answer: approved
+  - {kind: page, key: sql, title: Separate SQL identities, page: sql.md}
+  - {kind: page, key: link, title: Review the archive link, page: link.md}
+  - kind: knowledge_check
+    key: data-check
+    title: Test the default mapping
+    questions:
+      - key: default-mapping
+        prompt: What tests whether ordinary local callers can use ArchiveRoute?
+        choices:
+          - {key: tls, text: A receipt showing ArchiveRoute negotiated encryption, feedback: This addresses transport. Caller eligibility depends on the mapping.}
+          - {key: refuse, text: An ordinary local caller refused at the default mapping decision, feedback: This observes the default decision for that ineligible caller.}
+          - {key: report, text: A second successful ArchiveRefresh read through its explicit mapping, feedback: This tests the explicit mapping. Ask for a separate result covering the default.}
+        answer: refuse
+  - {kind: page, key: review, title: Decide what the receipts prove, page: review.md}
+  - kind: flashcards
+    key: cards
+    title: Recall the authority boundaries
+    cards:
+      - {key: dacl, front: "Which right lets a principal change an object's permissions?", back: WriteDacl. Review ownership as a separate source of authority.}
+      - {key: membership, front: "What does validated Self-Membership cover?", back: The caller's own membership under the validation rules. Direct member-property write has broader scope.}
+      - {key: laps, front: "Which authorities matter for encrypted Windows LAPS?", back: Directory read access and permission to decrypt the stored password.}
+      - {key: gpo, front: "Where does policy link authority belong?", back: At the site or domain or OU that receives the link. Setting-edit rights belong on the policy.}
+      - {key: delegation, front: "Where are the lists for constrained delegation maintained?", back: Traditional constrains targets at the front end. Resource-based records permitted front ends at the resource.}
+      - {key: join, front: "Which creation route is separate from machine-account quota?", back: Explicit create-computer permissions on the relevant OU or container.}
+      - {key: sql, front: "How do login and user impersonation differ in scope?", back: Login impersonation uses instance scope. User impersonation uses database scope.}
+      - {key: link, front: "What does the mapping establish at a linked server?", back: The remote context that connects. Remote grants determine permitted actions.}
+  - kind: quiz
+    key: quiz
+    title: Review unfamiliar approvals
+    pass_mark: 0.8
+    questions:
+      - key: owner
+        prompt: A role maintains one phone attribute and also has WriteDacl on the staff OU. Which decision addresses the extra authority?
+        choices:
+          - {key: drop, text: Keep the phone-field grant and remove WriteDacl, feedback: The task survives and access changes return to their approved owner.}
+          - {key: rename, text: Rename the role for phone maintenance and retain its grants, feedback: A label change leaves both rights intact.}
+          - {key: review, text: Confirm a phone update and sign off, feedback: That proves allowed work. Check the effective authority to change grants separately.}
+        answer: drop
+      - key: backend
+        prompt: Which owner approves the permitted front ends for a resource-based delegation relationship?
+        choices:
+          - {key: root, text: The department owner who approves the clerk's work, feedback: The department can approve the clerk's work. Delegation policy is on the resource.}
+          - {key: front, text: The owner of the requesting front end, feedback: Review the source identity too. The target-side descriptor controls this relationship.}
+          - {key: target, text: The owner of the back-end resource account, feedback: Resource-based delegation places that decision on the resource side.}
+        answer: target
+      - key: create
+        prompt: A domain with quota zero still permits the intake group to create computers in Staging. Which review can narrow that authority?
+        choices:
+          - {key: quota, text: Confirm the domain quota is still zero, feedback: The existing delegated route has its own permissions.}
+          - {key: ou, text: Narrow the effective create-computer grant on Staging, feedback: This addresses the explicit right while preserving approved provisioning.}
+          - {key: reuse, text: Confirm who owns an intake computer staged for reuse, feedback: That concerns reuse. Creation authority still needs checking.}
+        answer: ou
+      - key: scope
+        prompt: A scheduler needs one database view. It can currently impersonate an instance administrator. Which replacement fits?
+        choices:
+          - {key: dbo, text: Let the scheduler impersonate the reporting database owner, feedback: The owner has wider database authority than the approved read requires.}
+          - {key: login, text: Run the SQL Server Windows service under the scheduler's account, feedback: Service identity governs Windows permissions. The view needs a bounded SQL grant.}
+          - {key: view, text: Grant the scheduler's role read access on the approved view, feedback: The role covers the operation at the needed scope.}
+        answer: view
+      - key: acceptance
+        kind: ordering
+        prompt: Order this review workflow. The receipt package is produced after acceptance criteria are agreed.
+        choices:
+          - {key: mandate, text: Record approved work and its owner}
+          - {key: criteria, text: Define allowed and refused results for the work}
+          - {key: evidence, text: Match the supplied receipts to the criteria}
+          - {key: verdict, text: Record a decision with remaining uncertainty}
+        feedback: Approved work defines the boundary. Criteria guide evidence collection and the receipts support the verdict.
+  - {kind: page, key: sheet, title: Organize authority evidence, page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: range
+    key: practice
+    title: MINILAB · Narrow a report reader's grant
+    move_on: NotApplicable
+    blueprint: minilab
+    instructions: practice.md
+    minutes: 25
+    summary: Keep one report readable while removing the review role's authority to edit it or change its permissions.
+    debrief: |
+      The review role needed a read on one file. Full control also allowed changes to the data and to the access list. Replacing the explicit grant restored the approved boundary. Administrators and SYSTEM retained their maintenance grants.
+
+      The Check inspected the access list and the original report. These entries support a prediction for an ordinary member of the review role. An operational acceptance test would use a separate, authorized non-admin identity with the intended memberships and record a successful read and a write refused for lack of permission.
+
+      Apply the same reasoning to the directory case. Give the maintenance role the exact property write it needs. Have the directory owner review the separate rights that let someone change permissions, including group membership, inheritance and scope on the actual target.
+    checks:
+      - key: report-preserved
+        kind: state
+        required: true
+        points: 35
+        vm: '{{ range_id }}-WS01'
+        description: The report is intact and retains explicit full-control grants to Administrators and SYSTEM.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'WS') { exit 1 }
+          $path = 'C:\QuayAuthority\ShiftSummary.txt'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          if ((Get-Content -LiteralPath $path -Raw).TrimEnd() -cne 'North Quay | Inspected: 12 | Held: 2') { exit 1 }
+          $acl = Get-Acl -LiteralPath $path
+          $rules = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+          foreach ($sid in 'S-1-5-32-544', 'S-1-5-18') {
+            $grant = @($rules | Where-Object { $_.IdentityReference.Value -eq $sid })
+            if ($grant.Count -ne 1 -or $grant[0].IsInherited -or
+                $grant[0].AccessControlType -ne 'Allow' -or
+                $grant[0].FileSystemRights -ne [Security.AccessControl.FileSystemRights]::FullControl) { exit 1 }
+          }
+          exit 0
+        hints:
+          - Keep the original contents and grant both maintenance principals explicit full control before removing inherited entries.
+          - Inspect the report using icacls. An entry marked (I) is inherited.
+      - key: reader-bounded
+        kind: state
+        required: true
+        points: 65
+        vm: '{{ range_id }}-WS01'
+        description: The local review group has read only on the report's protected three-entry access list.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'WS') { exit 1 }
+          $path = 'C:\QuayAuthority\ShiftSummary.txt'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $group = Get-LocalGroup -Name QuayReportReaders
+          $acl = Get-Acl -LiteralPath $path
+          $rules = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+          if (!$acl.AreAccessRulesProtected -or $rules.Count -ne 3) { exit 1 }
+          $grant = @($rules | Where-Object { $_.IdentityReference.Value -eq $group.SID.Value })
+          if ($grant.Count -ne 1 -or $grant[0].IsInherited -or $grant[0].AccessControlType -ne 'Allow') { exit 1 }
+          $synchronize = [int][Security.AccessControl.FileSystemRights]::Synchronize
+          $access = [int]$grant[0].FileSystemRights -band (-bnot $synchronize)
+          if ($access -ne [int][Security.AccessControl.FileSystemRights]::Read) { exit 1 }
+          exit 0
+        hints:
+          - Inspect the file itself. The review group needs one explicit read entry and the file should show no inherited entries.
+          - Replace the old explicit grant with icacls /grant:r. A plain /grant adds to the rights already present.
+  - kind: range
+    key: directory-lab
+    title: GOAD-Light · Trace two grants on one directory group
+    move_on: NotApplicable
+    blueprint: goad-light
+    instructions: directory-lab.md
+    minutes: 20
+    summary: Read the assigned member server's join record and interpret a supplied permissions snapshot for one group.
+    debrief: |
+      The supplied snapshot shows an explicit Allow for Roster Clerks to write the group's member property and an inherited Allow for Relief Volunteers for validated Self-Membership. The latter covers the caller's own membership under the validation rules. The source note identifies the parent OU. The inherited marker alone only tells you that the entry came from an ancestor.
+
+      A current effective-access decision also needs the exact principal's group memberships, the complete applicable access list and ownership. Evidence of a roster change needs an attributable, time-scoped observation, such as a matching group membership change event on a controller with the relevant auditing enabled. Leave the directory untouched.
+
+      The member-server Check compared your context note with Windows' local join record. The other Check compared your interpretation with the supplied snapshot. Both Checks work with local data. As a follow-up, explain which conclusion from the snapshot still holds if the member loses its domain connection.
+    checks:
+      - key: member-context
+        kind: state
+        required: true
+        points: 40
+        vm: '{{ range_id }}-SRV02'
+        description: The note identifies the assigned member server and agrees with its local domain join record.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\Users\Public\Documents\QuayAuthorityDirectory.json'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $file = Get-Item -LiteralPath $path
+          if ($file.Length -gt 4096 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          try {
+            $record = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          } catch {
+            exit 1
+          }
+          $machine = Get-CimInstance -ClassName Win32_ComputerSystem
+          if ($machine.Name -ine 'castelblack' -or $machine.Domain -ine 'north.sevenkingdoms.local' -or
+              !$machine.PartOfDomain -or $machine.DomainRole -ne 3) { exit 1 }
+          $member = $record.Member
+          if ($record -isnot [pscustomobject] -or @($record.PSObject.Properties).Count -ne 2 -or
+              $member -isnot [pscustomobject] -or @($member.PSObject.Properties).Count -ne 3) { exit 1 }
+          if ($member.Host -isnot [string] -or $member.Host -ine $machine.Name -or
+              $member.Domain -isnot [string] -or $member.Domain -ine $machine.Domain -or
+              $member.Role -isnot [string] -or $member.Role -cne [string]$machine.DomainRole) { exit 1 }
+          exit 0
+        hints:
+          - Identify the machine whose desktop you opened. The DNS domain belongs to the computer join record.
+          - Read Name, Domain and DomainRole from Win32_ComputerSystem and transfer them to the Member section. Save the role as text inside quotation marks.
+      - key: directory-evidence
+        kind: state
+        required: true
+        points: 60
+        vm: '{{ range_id }}-SRV02'
+        description: The note identifies the supplied group snapshot and interprets both grants and the limit of the evidence.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ine 'castelblack') { exit 1 }
+          $path = 'C:\Users\Public\Documents\QuayAuthorityDirectory.json'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $file = Get-Item -LiteralPath $path
+          if ($file.Length -gt 4096 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }
+          try {
+            $record = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+          } catch {
+            exit 1
+          }
+          $evidence = $record.Evidence
+          if ($record -isnot [pscustomobject] -or @($record.PSObject.Properties).Count -ne 2 -or
+              $evidence -isnot [pscustomobject] -or @($evidence.PSObject.Properties).Count -ne 6) { exit 1 }
+          $expected = @{
+            Snapshot = 'D4-ACL-01'
+            ClerkOrigin = 'explicit'
+            ClerkScope = 'roster'
+            VolunteerOrigin = 'inherited'
+            VolunteerScope = 'self-only'
+            Finding = 'recorded-grants'
+          }
+          foreach ($field in $expected.Keys) {
+            $value = $evidence.$field
+            if ($value -isnot [string] -or $value -cne $expected[$field]) { exit 1 }
+          }
+          exit 0
+        hints:
+          - For each row, read Inherited and Right separately. One tells you where the entry came from. The other tells you what it covers.
+          - Compare a property write to a validated write. Find whether the exhibit includes a named caller's group memberships or a record of a completed change.

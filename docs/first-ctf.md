@@ -28,7 +28,7 @@ It is now in everybody's **Arena**. To keep it for a Class only, turn off **Publ
 An Instructor does this.
 
 1. In **Teach > Assignments > Courses**, open **Sort the inbox** and turn on **Scoreboard**.
-2. In **Teach > Assignments**, press **New Assignment**, choose **Sort the inbox** and your Class, and set the days if it should open and close.
+2. Open your Class in **Teach > Classes** and choose **Assign > Course or Range design**. Pick **Sort the inbox**, check the selected Class and set any dates. Choose **Assign**.
 
 The CTF is now in **Arena** for those people, and on their Home.
 

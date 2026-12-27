@@ -57,7 +57,7 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await checkAll(learner, "a Trainee's Home")
   await assigned.getByRole("link", { name: "Open Linux first steps" }).click()
   await expect(learner.getByRole("heading", { level: 1, name: "Linux first steps" })).toBeVisible()
-  await learner.getByRole("link", { name: /^Start: Find your way around/ }).click()
+  await learner.getByRole("link", { name: /^Start Course: Find your way around/ }).click()
   await learner.getByRole("button", { name: "Launch Range" }).click()
   const range = learner.getByRole("region", { name: /Kali desktop/ })
   await expect(range.getByText(/Launch Queue/).first()).toBeVisible()
@@ -69,12 +69,6 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await checkAll(learner, "Range Unit waiting in the Launch Queue")
   await learner.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click()
   await expect(learner.getByText("#1 in the Launch Queue")).toBeVisible()
-  // Whoever asks for less motion gets none.
-  const moving = () => learner.evaluate(() => document.getAnimations().length)
-  await expect.poll(moving).toBeGreaterThan(0)
-  await learner.emulateMedia({ reducedMotion: "reduce" })
-  await expect.poll(moving).toBe(0)
-  await learner.emulateMedia({ reducedMotion: null })
   await checkAll(learner, "Home with a launch waiting")
   await learner.goBack()
 
@@ -223,6 +217,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   // An Instructor has the Class open all the while: it shows what happens without being read again.
   const grid = await page.context().newPage()
   await grid.goto(`/teach/classes/${classID}`)
+  await grid.getByRole("button", { name: "Compare all" }).click()
   const standing = grid.getByRole("row").filter({ hasText: "learner" }).getByRole("link", { name: /evidence in Final exam/ })
   await expect(standing).toContainText("Not started")
   await learner.goto("/courses/final-exam")

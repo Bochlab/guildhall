@@ -11,7 +11,7 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 
 ## One look
 
-- Everyone has the Guildhall look: no choice of another, for a person or an install, and none that follows the system's light or dark mode. Forced colors still win. Its tokens are the `:root` block at the head of `index.css`, and only that head holds colors. `web/src/look.test.ts` fails on a color or a text size in any other file, and on a pair of tokens with too little contrast.
+- Guildhall has one theme. The browser can still apply system accessibility settings. Its tokens are the `:root` block at the head of `index.css`, and only that head holds colors. `web/src/look.test.ts` fails on a color or a text size in any other file, and on a pair of tokens with too little contrast.
 - It is a night with a neon grid: thin lines with cyan corner marks (`.panel`), the lit window (`.window`) for sign-in, setup and dialogs, and the gradient button with its cut corners (`.btn.primary`).
 - **Sites**: Learn blue, Arena pink, Teach green, Forge orange, Admin violet, on the tabs only.
 - **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art, XP and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
@@ -29,6 +29,10 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its units (`details`), which open in place. It is read when it is opened.
 - Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
 - What costs something says so before it runs: VMs, RAM, the network, how long it lives.
+- Home puts the next Unit first. Class names and calendar dates come from that learner’s record. Keep empty schedules secondary. A Campaign opens on the current Course in the timeline or the learner’s saved Path view.
+- Course cards distinguish required and optional Range Units. A lesson starts with the outline folded below 1280 px so the reading column has room on a small laptop. An explicit Outline choice takes precedence.
+- **Range** opens a nonmodal panel directly above the bottom-right button, even with the outline open. Keep **Minimize** in view and the lesson scrollable. Show progress in place after launch. Keep refusals visible. Minimize on outside click, keyboard focus returning to the lesson, or Escape. Keep status on the button. The Range Unit itself owns instructions, Checks and Submit.
+- In Teach, a Class opens on Progress with one Course or Campaign in focus. Compare all shows the full roster grid. Keep enrollment controls under People and scope missed items to the selected Class and Course version.
 
 ## Windows
 
@@ -46,7 +50,7 @@ The words of the [glossary](../glossary.md), capitalized. "1 Check", "2 VMs". Da
 
 ## Access
 
-WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Nothing is said by a `title` tooltip alone, as keys and fingers cannot open one: what a choice leads to is written beside it. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and the width at 390 and 1440 px, at 320 px as a page zoomed to 400% has it, and in forced colors.
+WCAG AA. A color always comes with a word or an icon. A short button carries the rest of its name in `sr-only` text. Nothing is said by a `title` tooltip alone, as keys and fingers cannot open one: what a choice leads to is written beside it. Only a change that is rare is announced (`role="status"`), never a countdown. `checkAll` in `web/e2e/check.ts` holds contrast, names, focus, keyboard, one `h1`, one primary button and page width at 390 and 1440 px. See [browser test scope](../testing.md#browser-test-scope).
 
 ## Adding or changing a page
 

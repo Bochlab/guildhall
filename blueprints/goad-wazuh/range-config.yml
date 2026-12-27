@@ -1,0 +1,24 @@
+# GOAD-Mini and the Wazuh extension at 74af01eb9916e524557b3e73f390cb670f403ea1.
+# The controller is the review desk. Linux needs neither a GUI nor guest internet.
+network:
+  external_default: REJECT
+  inter_vlan_default: REJECT
+ludus:
+  - vm_name: "{{ range_id }}-DC01"
+    hostname: kingslanding
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 10
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: false}
+    domain: {fqdn: sevenkingdoms.local, role: primary-dc}
+  - vm_name: "{{ range_id }}-WAZUH"
+    hostname: "{{ range_id }}-WAZUH"
+    template: ubuntu-22.04-x64-server-template
+    vlan: 10
+    ip_last_octet: 51
+    cpus: 2
+    ram_gb: 8
+    linux: true
+    roles: [guildhall_wazuh]

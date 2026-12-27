@@ -1,0 +1,47 @@
+- name: Provision the two synthetic crews on the training controller
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+      $until = (Get-Date).AddMinutes(10)
+      while ($true) {
+        try { $domain = Get-ADDomain; break }
+        catch { if ((Get-Date) -gt $until) { throw }; Start-Sleep 10 }
+      }
+      if ($domain.DNSRoot -ne 'sevenkingdoms.local' -or $env:COMPUTERNAME -ne 'kingslanding') { throw 'Unexpected training directory' }
+      $root = $domain.DistinguishedName
+      foreach ($ou in 'Crownlands','Dorne','IronIslands','Reach','Riverlands','Stormlands','Vale','Westerlands') {
+        if (-not (Get-ADOrganizationalUnit -Filter "Name -eq '$ou'" -SearchBase $root -SearchScope OneLevel)) {
+          New-ADOrganizationalUnit -Name $ou -Path $root
+          $Ansible.Changed = $true
+        }
+      }
+      $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+      foreach ($ticket in @(
+        @{ou='Crownlands'; group='ManifestEditors'; members=@('lead.park','relief.temp'); staff=@('lead.park','relief.temp','mina.chen')},
+        @{ou='Vale'; group='ReleaseClerks'; members=@('duty.shah','vendor.lane'); staff=@('duty.shah','vendor.lane','deputy.ito')}
+      )) {
+        $path = "OU=$($ticket.ou),$root"
+        foreach ($user in $ticket.staff) {
+          if (-not (Get-ADUser -Filter "SamAccountName -eq '$user'")) {
+            $bytes = New-Object byte[] 32
+            $rng.GetBytes($bytes)
+            $secret = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + '!4aZ') -AsPlainText -Force
+            New-ADUser -Name $user -SamAccountName $user -Path $path -AccountPassword $secret -Enabled $true
+            $Ansible.Changed = $true
+          }
+        }
+        $group = $ticket.group
+        if (-not (Get-ADGroup -Filter "SamAccountName -eq '$group'")) {
+          New-ADGroup -Name $group -SamAccountName $group -Path $path -GroupScope Global -GroupCategory Security
+          $Ansible.Changed = $true
+        }
+        $have = @(Get-ADGroupMember $group | Select-Object -ExpandProperty SamAccountName)
+        foreach ($member in $ticket.members) {
+          if ($member -notin $have) {
+            Add-ADGroupMember -Identity $group -Members $member
+            $Ansible.Changed = $true
+          }
+        }
+      }
+      $rng.Dispose()

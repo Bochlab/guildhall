@@ -1,0 +1,8 @@
+roles:
+- name: badsectorlabs.ludus_adcs
+  version: 1.7.0
+- name: badsectorlabs.ludus_mssql
+  version: 1.2.3
+collections:
+- name: badsectorlabs.ludus_windows_utils
+  version: 1.2.0

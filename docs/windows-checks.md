@@ -22,6 +22,10 @@ A `changed` copy refuses that person's Windows launches, and `missing` or `unkno
 ludus --user <userID> ansible collection add ansible.windows --version 2.7.0 --force
 ```
 
+## Check a domain member
+
+In an ordinary Course’s Range Unit, open **Checks > Domain connection before Submit** and choose a Windows domain member with a state Check in that Unit. In YAML, set `require_domain` to that Check’s exact VM name. Verify with a learner Submit, including after Reset. Guildhall requires a working connection to the expected domain before recording an Attempt. For a persistent refusal, see [Troubleshooting](troubleshooting.md#submit-cannot-confirm-the-workstations-domain-connection).
+
 ## Who sits an Exam
 
 Every Exam with a Range Unit, on Linux too, needs a Ludus user that Guildhall made and whose key nobody has. Guildhall refuses one that an Admin linked, and one whose key was asked for on Profile. Give such a person a fresh one:

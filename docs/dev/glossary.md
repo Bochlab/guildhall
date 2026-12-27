@@ -10,12 +10,20 @@ The words of the code and of the pages.
 A cmi5 course: a structure of blocks and assignable units that a Trainee launches and is graded on. Every piece of graded training is a Course.
 _Avoid_: Module, lesson (for the whole)
 
+**Paths**
+
+The Learn page for assigned Campaigns and self-paced collections of Public Courses. A self-paced path suggests an order. It grants no access and creates no Class record. The Path button inside an outline shows its map.
+
+**My learning**
+
+Home shows the next lesson once, above My learning. Open Path returns to a saved path. Other active and saved Courses link to their previews. Expand Completed to review passed Courses. Save for later stores version IDs in the signed-in learner’s browser. It records no attempt. A replacement version needs a new bookmark. Removing a link leaves recorded work intact.
+
 **Course package**:
 The cmi5 ZIP of one Course: its `cmi5.xml`, one Guildhall entry and learner data per assignable unit, and the Course's pages and media, never its answers, Checks or range configs. Guildhall generates it the same way every time.
 _Avoid_: Export, bundle, build (for the file)
 
 **Imported Course**:
-A Course whose project holds a publisher's `cmi5.zip`. Its outline comes from the ZIP; an optional `course.yml` beside it (the sidecar) adds only style, provenance and appended Range Units. Guildhall keeps the original ZIP as delivered and plays the composed package.
+A Course whose project holds a publisher's `cmi5.zip`. Its outline comes from the ZIP. An optional `course.yml` beside it (the sidecar) adds style, provenance, card tags and appended Range Units. Guildhall keeps the original ZIP as delivered and plays the composed package.
 _Avoid_: Third-party Course, external Course (for the Course)
 
 **Preview**:
@@ -83,7 +91,7 @@ One of up to five lines an Author gives a Check, in order. A learner opens them 
 _Avoid_: Clue, tip, help
 
 **Debrief**:
-What an Author wrote for after the pass of a Range Unit, shown beside the result while the Range is still there. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
+An Author’s explanation that opens after a passing Range Attempt. It stays available after the learner destroys the Range. Without one, an ordinary Course asks three questions after each graded Submit. An Exam shows neither hints nor a debrief.
 _Avoid_: Solution, walkthrough, summary
 
 **Review comment**:

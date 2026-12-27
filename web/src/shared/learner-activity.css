@@ -1,0 +1,149 @@
+.learner-activity-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.learner-activity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+@media (width < 640px) {
+  /* Use the reading panel's side padding before scrolling a wide drawing. */
+  .learner-activity-layout .panel > .md > .diagram { margin-inline: -1rem; }
+}
+
+.learner-activity-side {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.learner-activity-layout:not([data-outline-open]) .learner-activity-side {
+  display: contents;
+}
+
+.learner-activity-layout:not([data-outline-open]) .learner-activity-report {
+  order: 1;
+}
+
+.learner-outline[hidden],
+.course-range-card:not([open]) {
+  display: none;
+}
+
+.course-range-shortcut {
+  display: contents;
+}
+
+.course-range-shortcut .course-range-dock {
+  position: fixed;
+  z-index: 22;
+  right: 1rem;
+  bottom: calc(var(--bottom) + 1rem);
+  min-height: 2.75rem;
+  max-width: calc(100% - 2rem);
+  background: var(--panel);
+}
+
+.course-range-status {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 0.625rem;
+  color: var(--gold);
+}
+
+.course-range-status[data-state="failed"] {
+  color: var(--danger);
+}
+
+.course-range-status[data-state="deployed"] {
+  color: var(--ink);
+}
+
+.course-range-card {
+  position: fixed;
+  z-index: 23;
+  inset: auto 1rem calc(var(--bottom) + 4.25rem) auto;
+  margin: 0;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 5px;
+}
+
+/* At high zoom, use the space above the dock, including the header if needed. */
+@media (max-height: 28rem) {
+  .course-range-card {
+    max-height: calc(100dvh - var(--bottom) - 5rem);
+  }
+}
+
+.course-range-card-content {
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.course-range-launch {
+  border-top: 1px solid var(--line);
+  padding-top: 0.625rem;
+}
+
+html:has(.course-range-dock) {
+  scroll-padding-bottom: calc(var(--bottom) + 4.25rem);
+}
+
+.shell > main:has(.course-range-dock) {
+  padding-block-end: calc(var(--bottom) + 5rem);
+}
+
+@media (min-width: 1280px) {
+  .learner-activity-layout[data-outline-open] {
+    grid-template-columns: minmax(0, 1fr) minmax(16.25rem, 0.3fr);
+  }
+
+  .learner-activity-layout[data-outline-open] > .learner-activity-side {
+    position: sticky;
+    /* The sticky outline contains the dock. Keep its panel above the lesson. */
+    z-index: 6;
+    top: calc(var(--top) + 1.25rem);
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .learner-activity-layout[data-outline-open] > .learner-activity-side + div {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* The notebook temporarily takes the outline's place. Keep the Range dock clear. */
+.learner-activity-layout[data-notebook] .notebook {
+  max-height: min(55dvh, max(15rem, calc(100dvh - var(--top) - var(--bottom) - 15.5rem)));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1024px) {
+  .learner-activity-layout[data-notebook] {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 0.72fr);
+  }
+  .learner-activity-layout[data-notebook] .notebook {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--top) + 1rem);
+    max-height: max(15rem, calc(100dvh - var(--top) - var(--bottom) - 13rem));
+  }
+  .learner-activity-layout[data-notebook] > .learner-activity-side + div {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}

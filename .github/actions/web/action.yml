@@ -1,5 +1,5 @@
-name: Install the UI dependencies and headless Chromium
-description: Install the UI dependencies and headless Chromium
+name: Install UI dependencies and restore the Chromium cache
+description: Install UI dependencies and restore the Chromium cache
 runs:
   using: composite
   steps:
@@ -14,7 +14,4 @@ runs:
         key: playwright-shell-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
     - shell: bash
       run: npm ci --no-audit
-      working-directory: web
-    - shell: bash
-      run: npx playwright install chromium --only-shell
       working-directory: web

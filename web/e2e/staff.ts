@@ -64,7 +64,7 @@ export function archiveOf(project: string) {
   return gzipSync(execFileSync("tar", ["-cf", "-", "-C", dir, project, ...beside], { maxBuffer: 64 << 20 }))
 }
 
-type Release = { id: number; courseId: number; blueprintId: number; number: number; digest: string; state: string }
+type Release = { id: number; projectId: number; courseId: number; blueprintId: number; number: number; digest: string; state: string }
 
 async function ok<T>(api: APIRequestContext, path: string, data: object | Buffer = {}) {
   const r = await api.post(path, { data })

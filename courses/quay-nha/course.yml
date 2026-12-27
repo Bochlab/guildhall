@@ -1,0 +1,307 @@
+title: NHA training
+tags: [active-directory, "path:3/9:GOAD specialist studies"]
+description: Follow a cross-forest portal request and a separate publishing job through web, database and file authorization, then defend a least-privilege release decision using supplied evidence.
+style: course
+objectives:
+  - Attribute authentication, application entitlement and release authority to the correct identity and owner across two forests.
+  - Correlate a user request and a publishing job with database and file evidence, including the identity evaluated at each boundary.
+  - Propose a least-privilege permission change and specify evidence for both permitted and refused operations.
+  - Distinguish renamed relationships from a changed effective permission and use current evidence to justify a release or hold.
+units:
+  - kind: page
+    key: desk
+    title: Open the duty brief
+    page: desk.md
+  - kind: page
+    key: forest
+    title: Map the two forests
+    page: forest.md
+  - kind: knowledge_check
+    key: boundary-check
+    title: Route the access decision
+    questions:
+      - key: partner-role
+        prompt: A visiting mechanic’s partner identity authenticates to an academy booking portal. Her assignment expires today. Who can decide whether the portal may still show tomorrow’s bookings?
+        answer: resource-policy
+        choices:
+          - key: home-controller
+            text: The partner domain controller that authenticated the mechanic
+            feedback: The partner directory supplies identity information. The academy resource owner sets how the portal uses assignment dates.
+          - key: resource-policy
+            text: The academy owner of booking access policy
+            feedback: Correct. The resource owner decides which assignments and times qualify. The portal enforces that rule.
+          - key: trust-owner
+            text: The directory team that owns the trust
+            feedback: The trust supports recognition across forests. The booking entitlement is evaluated under the academy’s resource policy.
+      - key: independent-root
+        prompt: An inventory lists two separate forest roots with a two-way forest trust. What can you conclude from that record?
+        answer: recognized
+        choices:
+          - key: recognized
+            text: Each forest can evaluate the other forest’s identities under the trust.
+            feedback: Correct. Resource policy and other applicable authentication restrictions still matter.
+          - key: merged
+            text: The two roots now share a single directory configuration.
+            feedback: A two-way forest trust leaves the separate forests in place. Each retains its directory configuration.
+          - key: admitted
+            text: A person who signs in to one forest can open the other forest’s portal.
+            feedback: Opening a particular resource depends on that resource’s authentication and authorization rules.
+  - kind: page
+    key: contract
+    title: Read the release contract
+    page: contract.md
+  - kind: page
+    key: records
+    title: Review the evidence packet
+    page: records.md
+  - kind: knowledge_check
+    key: correlation-check
+    title: Test the evidence claim
+    questions:
+      - key: count
+        prompt: An event organizer’s source and archive each show 24 reservations. The source carries edition 16 and the archive carries edition 15. What does the comparison establish?
+        answer: stale-edition
+        choices:
+          - key: equal
+            text: Matching totals establish the latest edition reached the archive.
+            feedback: Counts can repeat when entries change. Compare the edition identity as well as the total.
+          - key: missing-row
+            text: Exactly one reservation was omitted in transit.
+            feedback: The totals and edition identifiers give no basis for counting changed or missing individual entries.
+          - key: stale-edition
+            text: The archive receipt identifies an older edition.
+            feedback: Correct. It identifies edition 15. A receipt naming edition 16 would address the evidence gap.
+      - key: database-actor
+        prompt: A browser request shows Ada viewed the equipment list. The database records the same request reference and shows kit-service reading its published view. Whose database permission did that read exercise?
+        answer: service
+        choices:
+          - key: browser
+            text: Ada’s database permission
+            feedback: Ada’s identity identifies the portal visitor. The database entry identifies the principal it used.
+          - key: service
+            text: The kit-service account’s database permission
+            feedback: Correct. The common reference links the records, and the account field identifies the actor at the database boundary.
+          - key: portal-owner
+            text: The equipment list owner’s database permission
+            feedback: The owner approves access policy. The recorded read was performed under the named service principal.
+  - kind: page
+    key: trace
+    title: Trace the morning batch
+    page: trace.md
+  - kind: page
+    key: handoff
+    title: Write the duty handoff
+    page: handoff.md
+  - kind: page
+    key: least-privilege
+    title: Propose a scoped change
+    page: least-privilege.md
+  - kind: knowledge_check
+    key: assurance-check
+    title: Review two proposals
+    questions:
+      - key: share-file
+        prompt: A lighthouse report service must update one existing file. The share admits Write data for the service. The file grants only Read. Which request fits the stated need?
+        answer: one-file
+        choices:
+          - key: one-file
+            text: Ask the file owner for Write data on the named file.
+            feedback: Correct. The share already admits the write and the missing grant is on the object that the service must update.
+          - key: share-full
+            text: Ask the share owner for Full control at the share.
+            feedback: A more permissive share would leave the file rule as it is, and exceeds what this operation needs.
+          - key: folder-modify
+            text: Ask the file owner for Modify across the report folder.
+            feedback: That would cover more objects and actions than updating the named existing file requires.
+      - key: rollback-copy
+        prompt: A rehearsal shows a proposed narrow file grant lets a publisher update its copy. A same-context review also allows the publisher to write a neighboring file outside its scope. What should the owner do?
+        answer: restore
+        choices:
+          - key: record
+            text: Accept the change and record the successful copy.
+            feedback: The successful copy addresses availability. The neighboring-file result exceeds the approved scope.
+          - key: database
+            text: Ask Data Services to remove the publisher’s database read.
+            feedback: The boundary that exceeds policy is file authorization. Database reading remains an approved dependency.
+          - key: restore
+            text: Hold the change and restore the prior approved file rule.
+            feedback: Correct. Revisit the exact object and permission scope before offering another change for approval.
+  - kind: page
+    key: verify
+    title: Draft the assurance matrix
+    page: verify.md
+  - kind: page
+    key: transfer
+    title: Compare two handoffs
+    page: transfer.md
+  - kind: page
+    key: briefing
+    title: Write the release decision
+    page: briefing.md
+  - kind: quiz
+    key: final-quiz
+    title: Judge the evidence
+    pass_mark: 0.8
+    questions:
+      - key: new-admission
+        prompt: A freight surveyor whose partner identity is accepted appears in the wharf portal’s refusal record. Her supervisor confirms a current shift. The portal reports no survey view role for her. Who reviews the entitlement?
+        answer: wharf
+        choices:
+          - key: wharf
+            text: The wharf application’s resource owner
+            feedback: The resource owner can compare the confirmed shift with the role policy. The identity was already recognized.
+          - key: partner
+            text: The partner forest’s directory owner
+            feedback: The accepted identity and shift confirmation already arrived. The supplied refusal belongs to resource policy.
+          - key: sql-owner
+            text: The wharf database permission owner
+            feedback: The supplied refusal is the portal’s role decision. It provides no evidence of a database permission decision.
+      - key: new-context
+        prompt: The maintenance portal recognizes Elin on request M9. A SQL receipt for M9 names dock-panel as the login, DockSummaryReader as the mapped user and a successful read on ServiceSummary. What does the SQL receipt prove?
+        answer: login-user
+        choices:
+          - key: elin-read
+            text: Elin’s database user has a direct read grant.
+            feedback: The matched request links the events. The evaluated database user was DockSummaryReader.
+          - key: login-user
+            text: The mapped database user could read ServiceSummary.
+            feedback: The named read succeeded in the database context shown. Any claim about a different actor or operation needs its own evidence.
+          - key: edit-read
+            text: The service can update records underlying ServiceSummary.
+            feedback: Reading a published view and updating underlying data are different operations with separate authorization.
+      - key: new-file
+        prompt: A club schedule publisher passes the share’s write check. After the access review, it has Write data on today’s existing copy and no applicable write grant on yesterday’s locked copy. What should controlled verification establish?
+        answer: both-files
+        choices:
+          - key: both-files
+            text: Today’s write succeeds and yesterday’s write is refused.
+            feedback: Both outcomes are needed to show the intended write and the boundary of its scope for the same publisher.
+          - key: both-write
+            text: Both writes succeed because the share admits writing.
+            feedback: The share decision admits an operation to the file layer. Each file still has its own effective permission.
+          - key: grants-unsigned
+            text: Both writes are refused because the files use the same share.
+            feedback: A common share rule can coexist with different effective grants on the two files.
+      - key: new-review
+        prompt: An owner has approved a correction. The only publisher run on record predates it. The dispatch rule requires a receipt from someone reading the copy independently after a successful replay. Order the remaining steps under that rule.
+        kind: ordering
+        choices:
+          - key: replay
+            text: Obtain the recorded replay for the new batch.
+          - key: reconcile
+            text: Independently read back the replay’s copy and reconcile its batch.
+          - key: decide
+            text: Use the reconciled receipt and scope evidence to decide release.
+        feedback: The reviewer needs the artifact the named replay produced. The decision follows reconciliation and the review of scope.
+      - key: new-near-miss
+        prompt: A berth office renamed its roles last month. Today a new access record also moves archive publishing from the approved job identity to a separate identity. The archive file grant is still attached to the approved identity. What comparison is most useful?
+        answer: evaluated
+        choices:
+          - key: rename
+            text: Treat the new job identity as a new label for the old grant.
+            feedback: The record says the two identities are separate. A label change would preserve the underlying principal.
+          - key: counts
+            text: Compare the recipient’s row count to infer which identity wrote.
+            feedback: A count describes the artifact. It cannot tell you which identity the file service evaluated.
+          - key: evaluated
+            text: Compare the identity evaluated now with the principal named in the grant.
+            feedback: The actor-to-grant relationship changed. Check the current principal and operation before drawing a conclusion from the previous authorization.
+  - kind: flashcards
+    key: revision-cards
+    title: Recall the decision rules
+    cards:
+      - key: trust-rule
+        front: What does a forest trust tell you about an application’s entitlement policy?
+        back: It provides a relationship for recognizing identities across forests. The resource owner still sets the application’s authorization rules.
+      - key: receiver-rule
+        front: Where do you look to identify the account that a downstream service actually evaluated?
+        back: Look in the receiving service’s record for the specific operation. Correlate its request reference with the caller’s record.
+      - key: login-rule
+        front: What connects a SQL login to an operation on a published view in this case?
+        back: The login maps to a database user. The database user and its roles determine the applicable permissions on the object.
+      - key: file-rule
+        front: What must be true of the SMB share and NTFS file rules for a publisher’s network write?
+        back: Both layers must allow that operation for the publisher on the named object.
+      - key: freshness-rule
+        front: What supports the claim that the archive has the new copy?
+        back: A readback by the independent recipient for the relevant replay, with artifact identity, batch and count matching the approved release record.
+      - key: absent-rule
+        front: How should you record a requested check that did not run?
+        back: Mark its result unknown and identify what evidence is missing and which owner can supply it.
+      - key: scope-rule
+        front: How do you tell a changed label from an authorization change?
+        back: Compare the principal, operation, object and enforcing owner. A changed relationship can change the permission decision even if the visible names stay the same.
+  - kind: page
+    key: sheet
+    title: Organize cross-forest evidence
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: range
+    key: practice
+    title: Verify a boarding copy replay
+    move_on: NotApplicable
+    blueprint: quay-mini
+    instructions: practice.md
+    minutes: 25
+    summary: Update an existing boarding copy and produce a fresh readback tied to the approved batch and file contents.
+    debrief: |
+      Before the replay, both copies had the same row count. Only the source carried the new batch. A file with the expected number of rows can still be the previous release.
+
+      The publisher replay wrote to one existing file. The review pass reopened that destination, checked its batch and row count, and compared its digest with the approved source. The digest adds a byte-level comparison and can differ even when the batch and count match. Keep the approved source reference with the receiving evidence.
+
+      In the course case the archive reviewer and publisher are separate principals. This local rehearsal models their two operations. For release, Archive Services would need an independent read under its own identity. The duty manager would also need the portal and database checks and the publisher's authorized write and out-of-scope refusal under the actual service identity.
+    checks:
+      - key: boarded-copy
+        kind: state
+        required: true
+        points: 55
+        vm: '{{ range_id }}-dc01'
+        description: The copy contains exactly the approved source bytes and carries the same current batch for both roster rows.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'KINGSLANDING') { exit 1 }
+          $root = 'C:\QuayNhaPractice'
+          $source = Join-Path $root 'ApprovedRoster.csv'
+          $copy = Join-Path $root 'BoardingCopy.csv'
+          if (!(Test-Path -LiteralPath $source -PathType Leaf) -or !(Test-Path -LiteralPath $copy -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $source)
+          if ($rows.Count -ne 2 -or $rows[0].Batch -notmatch '^BR-[0-9a-f]{8}$' -or
+              $rows[1].Batch -cne $rows[0].Batch -or $rows[0].Station -cne 'Bow' -or
+              $rows[1].Station -cne 'Stern' -or $rows[0].Ready -cne 'Yes' -or $rows[1].Ready -cne 'Yes') { exit 1 }
+          if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne
+              (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash) { exit 1 }
+          exit 0
+        hints:
+          - Compare the source and destination batch values. The previous copy deliberately has the same number of rows.
+          - Copy the exact bytes into the existing file. A CSV re-export may change encoding or quoting.
+      - key: archive-receipt
+        kind: state
+        required: true
+        points: 45
+        vm: '{{ range_id }}-dc01'
+        description: The archive receipt agrees with the current approved batch and with the boarding copy's row count and digest.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'KINGSLANDING') { exit 1 }
+          $root = 'C:\QuayNhaPractice'
+          $source = Join-Path $root 'ApprovedRoster.csv'
+          $copy = Join-Path $root 'BoardingCopy.csv'
+          $receipt = Join-Path $root 'ArchiveReceipt.csv'
+          foreach ($path in $source, $copy, $receipt) {
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          }
+          $approved = @(Import-Csv -LiteralPath $source)
+          $received = @(Import-Csv -LiteralPath $copy)
+          $record = @(Import-Csv -LiteralPath $receipt)
+          if ($approved.Count -ne 2 -or $received.Count -ne 2 -or $record.Count -ne 1) { exit 1 }
+          $batch = $approved[0].Batch
+          if ($batch -notmatch '^BR-[0-9a-f]{8}$' -or $approved[1].Batch -cne $batch -or
+              $received[0].Batch -cne $batch -or $received[1].Batch -cne $batch -or
+              $record[0].Batch -cne $batch -or $record[0].RowCount -cne [string]$received.Count) { exit 1 }
+          $hash = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash
+          if ($record[0].Sha256 -ne $hash -or $hash -ne (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) { exit 1 }
+          exit 0
+        hints:
+          - Reopen BoardingCopy.csv after the replay and record the batch shared by both rows and the count excluding the header.
+          - Hash the saved boarding copy itself. Check that the receipt contains a single row and uses the stated headers.

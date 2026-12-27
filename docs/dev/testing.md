@@ -28,6 +28,10 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 A browser test that fails on GitHub leaves its trace, its picture and the server's log in the run's artifacts, for two weeks: `gh run download <run> -n e2e-<part>`, then `cd web && npx playwright show-trace <folder>/<test>/trace.zip`. Read them before anything is run again. A failure that comes and goes gets an issue with its trace. There are no automatic retries: they hide what is wrong.
 
+## Browser test scope
+
+Run shared checks once at 390 px and once at 1440 px in Guildhall’s single theme. Skip forced colors, light and dark system settings, reduced motion and repeated zoom checks in local reviews, CI and release testing. Keep readability, keyboard navigation and overflow checks at both widths. Test a specific layout bug where it happened, such as a Range panel hiding its controls on a short screen.
+
 ## How CI splits the work
 
 Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs eight server tests at a time, as many as the test harness allows: they mostly wait. `scripts/test.sh ci` does the same in one go each.
@@ -35,6 +39,8 @@ Only the server tests change database engines. Each engine runs all of them, spr
 The browser tests are type-checked by `scripts/test.sh web`, as Playwright runs them without a look at the types. An answer that a test makes up whole says what it is, as in `satisfies Range`, so a change of the API breaks it.
 
 Playwright's usual `--shard` counts tests. A single test can check twenty pages. CI instead gives each of four jobs one role's page checks first, then assigns each remaining file to the job with the least estimated work. When a job keeps finishing last, add up the times Playwright prints for each file and round to ten seconds in `web/playwright.config.ts`. New files get a minute until measured. To inspect one job without running a test, use `cd web` and `GUILDHALL_E2E_SHARD=1/4 npx playwright test --list`. Together the four lists must match the unfiltered list exactly once.
+
+The local `ci` command clears browser shard, external database and live-test settings before recording a pass. Use individual suites for those options. The web action restores the browser cache. Each browser suite installs Chromium if needed.
 
 The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
 
@@ -47,6 +53,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **A Range is gone but its destroy job is still listed.** The runner removes the job after the Range record. Wait for that job by target before checking the queue. To check what an Admin can do during a person's deletion, hold the fake Ludus Range delete until the checks finish. The user delete holds the same claim that linking needs.
 - **A `.made.json` file of the Forge's editor differs**: these say what the forms wrote and showed, for `yaml_edit_test.go` to read with the server's own reader. They come from the files in `web/src/sites/forge/edit/samples/`, never from `starter/`, so only a change of the editor or of a sample moves them. A Course or Range design that writes its YAML in a way no sample has needs a sample with it: nothing else compares the two readers. Look at the difference, take it with `scripts/test.sh web yaml.test Design.test --update`, and run `scripts/test.sh go ./internal/catalog -run 'TestTheServerReadsWhatTheFormsWrote|TestAFormShowsWhatTheServerReads'`.
 - **A test says that `sshd` or `xmllint` is not installed**: the Git client is tested against OpenSSH, and `cmi5.xml` against its schema. Without them these checks are skipped, but fail where `CI` is set. On Debian and Ubuntu they are in `openssh-server` and `libxml2-utils`.
+- **An LMS retry appears to be missing after restart.** A queued request can finish before `start` returns. Have the test LMS signal when it accepts the retried PUT. Counting calls after startup can miss that request and wait for an extra one.
 - **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs due on the runner's own clock, `waitsForWriter` for a new HTTP request waiting to write, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Advancing the app's clock leaves the job runner's clock alone. Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
 - **Sign-ins in a server test never wait for one another**: `TestMain` lowers the cost of a password hash, and `internal/identity` tests the real one. Call `a.realCost()` once the people are there (`internal/server/signin_test.go`). A run with `GUILDHALL_TEST_SLOW_WRITE` keeps the real cost.
 - **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Only on GitHub, where nobody else has any, does it fail the run. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
@@ -65,7 +72,7 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 
 ## Measure a busy day
 
-`TestLoad` fills a server with 300 people and 30 Courses, holds 100 pages open while a Range deploys, and prints queries per second, memory and the time to answer. It takes 40 seconds and runs only when asked for. Run it alone, before and after a change to what pages read:
+`TestLoad` creates 300 learners, five instructors and one Admin. It checks that all 30 Course assignments succeed, then holds 100 pages open during a simulated Range deployment. It reports database queries per second, heap use and response times. Allow about 40 seconds. Run it alone before and after a change to what pages read.
 
 ```sh
 GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v

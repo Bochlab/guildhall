@@ -1,0 +1,16 @@
+# GOAD-Mini topology at 74af01eb9916e524557b3e73f390cb670f403ea1.
+# Each isolated copy keeps the directory name. Only its VM name needs the Range prefix.
+network:
+  external_default: REJECT
+  inter_vlan_default: REJECT
+ludus:
+  - vm_name: "{{ range_id }}-dc01"
+    hostname: kingslanding
+    template: win2022-server-x64-template
+    windows: {sysprep: false}
+    domain: {fqdn: sevenkingdoms.local, role: primary-dc}
+    cpus: 2
+    ram_gb: 4
+    vlan: 10
+    ip_last_octet: 10
+    roles: [quay_manifest]

@@ -2,6 +2,14 @@
 
 What React Flow (the drawings) and Tiptap (the page editor) do here, what else they can do, and the rules that came from getting it wrong. For whoever builds pages. What an Author can put in a Course is in the skill [guildhall-course-authoring](../../starter/.agents/skills/guildhall-course-authoring/SKILL.md).
 
+## Links to readings
+
+A Markdown unit link can target a reading that Learn shows in the Course outline. Use the learner response to choose the destination. A page without an activity index (`au`) belongs to the outline. Its versioned link scrolls to and focuses the section. Leave it out of the player's numbered steps. A Sheet or media page may have an index even if its move-on rule is `NotApplicable`. Keep those links in the player. Preserve unknown fragments for page-local references.
+
+## Printing a Sheet
+
+A table can scroll on screen. The paper copy must fit the printable width. Let inline code in table headings and cells wrap at spaces and, for a long identifier, within the word. Keeping a whole command together clipped the last field from a firewall profile query on A4. Reduce the screen spacing between sections on paper to keep short records together. The player test checks the table’s scroll width under print styles. Also check the exported pages for missing fields and awkward page breaks.
+
 ## When to draw
 
 Draw when the picture says something that a list cannot: what is joined to what, what may pass, where a person is on a way. Everything else is a list, a table or text, which are faster to read and to use with a keyboard.
@@ -21,7 +29,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 | The way through a Course or Campaign | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 
-A learner gets a diagram as plain SVG (`Diagram.tsx`), without React Flow: it only has to be looked at, and prints.
+A learner gets a plain SVG (`Diagram.tsx`). Keep its width in rem so a narrow screen preserves the label size. Shrinking the drawing to 80% made 12 px labels less than 10 px. A wide drawing scrolls inside its own keyboard-focusable region. The Sheet fits it to the paper. In forced colors, use the system canvas for boxes and the system text color for lettering, lines and arrowheads.
 
 What to know before you change one:
 
@@ -52,7 +60,9 @@ Some examples are paid (Pro). Do not copy those.
 
 ## Tiptap
 
-The page is a Markdown file, and the editor writes only what changed ([forge.md](forge.md)). So a feature fits when Markdown can say it and the learner's page draws it.
+The Forge and **Write** in the notebook and Campaign portfolio share the Markdown bridge in `web/src/shared/markdownBridge.ts`. The report writer loads Tiptap on demand, pastes text and preserves unsupported blocks for editing in Markdown. The report preview renders a fixed set of elements. Links, HTML, images and diagrams stay literal so a submission cannot load remote content in Teach.
+
+In the Forge the page is a Markdown file, and the editor writes only what changed ([forge.md](forge.md)). So a feature fits when Markdown can say it and the learner's page draws it.
 
 | In use | |
 | --- | --- |
@@ -80,6 +90,15 @@ What to know before you change it:
 - A new kind of block needs its Markdown in `bridge.ts`, its look in `blocks.tsx`, and its look for the learner in `CourseMarkdown.tsx`. `bridge.test.ts` then opens and saves every Markdown file of this repository.
 - A block with controls of its own (a picture, a diagram) needs `stopEvent`, or ProseMirror takes its presses.
 - What is colored in the editor is a decoration, never part of the text (`colors` in `Highlight.tsx`).
+- The editor uses decorations to expose heading levels starting at 3 under the panel title. It counts the Markdown levels present in each branch, as the learner's page does. Markdown depth still controls heading size, saved text and clipboard HTML.
 - A new package goes in `web/public/licenses.txt`, or the build stops, and has its reason in [architecture.md](architecture.md#dependencies).
 
 Its documentation for agents is at <https://tiptap.dev/docs/llms.txt>, React Flow's at <https://reactflow.dev/llms.txt>.
+
+## Network variants in the Forge
+
+The Network form can preview a seeded address plan for one isolated VLAN. It takes a snapshot of the YAML, chooses a distinct VLAN and draws last octets without replacement. The preview shows the last two octets. Ludus supplies the prefix at deployment. The same original file, VM order and round number reproduce the proposal. Different round numbers can coincide, so compare the previews before using them.
+
+The editor updates the declared addresses and the four supported Windows utilities peer fields in one verified YAML change. It refuses unknown address references, aliases, custom routing and firewall rules. The existing map reads the resulting draft. Linked designs stay read-only. Apply and Undo both require an exact match with the source text they expect. Saving, review, deployment and grading keep their usual boundaries.
+
+Check other files separately for fixed addresses. A round number is public and must never serve as a secret or a graded answer. See the [variant tests](../../web/src/sites/forge/edit/networkVariant.test.ts) and [editor journey](../../web/e2e/editor.e2e.ts).

@@ -166,6 +166,16 @@ type CampaignOpen struct {
 	OpenedAt     Time
 }
 
+type CampaignPortfolio struct {
+	AssignmentID   int64
+	PersonID       int64
+	Revision       int32
+	Submission     string
+	Mark           string
+	PreviousMark   string
+	SharedFeedback string
+}
+
 type CampaignReceipt struct {
 	ID           int64
 	PersonID     int64
@@ -179,6 +189,11 @@ type CampaignReceiptCourse struct {
 	Position  int32
 	Slug      string
 	CourseID  int64
+}
+
+type CampaignRubric struct {
+	AssignmentID int64
+	Rubric       string
 }
 
 type Class struct {
@@ -263,6 +278,7 @@ type Course struct {
 	ApprovedAt  Time
 	Objectives  Strings
 	Automatic   bool
+	Tags        Strings
 }
 
 type CourseDesign struct {
@@ -281,6 +297,14 @@ type CourseLaunch struct {
 	PersonID   int64
 	Course     string
 	LaunchedAt Time
+}
+
+type CourseNotebook struct {
+	CourseID int64
+	PersonID int64
+	Revision int64
+	Notes    string
+	Report   string
 }
 
 type CoursePackage struct {

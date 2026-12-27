@@ -1,0 +1,64 @@
+# Only the Ludus controller downloads packages. Guests have no external route.
+- name: Create a private staging directory on the controller
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: lx01-
+  delegate_to: localhost
+  become: false
+  register: guildhall_lx01_stage
+
+- name: Stage the reviewed Jammy packages
+  block:
+    - name: Retrieve each package by signed archive digest
+      ansible.builtin.get_url:
+        url: "https://snapshot.ubuntu.com/ubuntu/20261224T000000Z/{{ item.path }}"
+        dest: "{{ guildhall_lx01_stage.path }}/{{ item.path | basename }}"
+        checksum: "sha256:{{ item.sha256 }}"
+        mode: "0600"
+        timeout: 45
+      delegate_to: localhost
+      become: false
+      loop: "{{ guildhall_lx01_packages }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      register: guildhall_lx01_download
+      retries: 3
+      delay: 2
+      until: guildhall_lx01_download is succeeded
+
+    - name: Allocate private space in the Ubuntu guest
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: lx01-
+      register: guildhall_lx01_guest
+
+    - name: Deliver the verified files to the member
+      ansible.builtin.copy:
+        src: "{{ guildhall_lx01_stage.path }}/"
+        dest: "{{ guildhall_lx01_guest.path }}/"
+        mode: "0644"
+
+    - name: Install from the supplied files with no network repositories or removals
+      ansible.builtin.shell: |
+        set -eu
+        mkdir sources
+        apt-get -y --no-install-recommends --no-remove \
+          -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$PWD/sources" \
+          -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= install ./*.deb
+      args:
+        chdir: "{{ guildhall_lx01_guest.path }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        NEEDRESTART_MODE: l
+  always:
+    - name: Discard the transfer directory on the member
+      ansible.builtin.file:
+        path: "{{ guildhall_lx01_guest.path }}"
+        state: absent
+      when: guildhall_lx01_guest.path is defined
+    - name: Discard the staging directory on the controller
+      ansible.builtin.file:
+        path: "{{ guildhall_lx01_stage.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false

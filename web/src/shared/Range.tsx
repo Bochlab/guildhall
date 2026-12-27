@@ -16,7 +16,7 @@ import { useMe } from "./me"
 
 /** One Range: how to get in, then what else can be done with it. compact: one column for a side panel, as on a Range Unit's page, with the rest folded away. art: a banner across its top.
  * lead: the way in is the step to take now, so its button is the primary one. onOpen says it was taken. */
-export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onOpen, stale }: { r: Range; stale?: ReactNode; showOwner: boolean; canExtend: boolean; compact?: boolean; art?: ReactNode; lead?: boolean; onOpen?: () => void }) {
+export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onOpen, stale, showInstructions = true }: { r: Range; stale?: ReactNode; showOwner: boolean; canExtend: boolean; compact?: boolean; art?: ReactNode; lead?: boolean; onOpen?: () => void; showInstructions?: boolean }) {
   const locked = !!stale
   const qc = useQueryClient()
   const { pathname } = useLocation()
@@ -83,7 +83,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {showOwner && ` · ${r.owner}`}
           {topology.data && ` · ${resources(topology.data)}`}
         </p>
-        {r.course && !r.courseClosed && !pathname.endsWith(at) && (
+        {showInstructions && r.course && !r.courseClosed && !pathname.endsWith(at) && (
           <p className="text-small text-muted">
             {r.unitTitle ?? "Range Unit"} of {r.courseTitle || r.course}: <Link to={`/courses${at}`} className="text-accent hover:underline">open its instructions</Link>
           </p>

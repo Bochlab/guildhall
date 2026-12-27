@@ -1,0 +1,4 @@
+workstation:
+  vm: "{{ range_id }}-DC01"
+  default: win2022-server-x64-template
+  allowed: [win2022-server-x64-template]

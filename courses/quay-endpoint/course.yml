@@ -1,0 +1,303 @@
+title: GOAD - Assure endpoints and updates
+tags: [active-directory, "path:9/9:GOAD specialist studies", "path:5/6:System administration with GOAD"]
+description: Decide when a ferry operator can reopen dispatch, authorize a partner report and extend security maintenance using supplied Windows and directory records.
+style: course
+objectives:
+  - Reconcile endpoint policy, service permissions and runtime evidence before release.
+  - Specify credential and session controls with evidence of their effective scope.
+  - Validate cross-forest authentication and resource authorization as separate decisions.
+  - Build a phased update decision using applicability, effective state and workflow receipts.
+units:
+  - kind: page
+    key: desk
+    title: Receive the handover
+    page: desk.md
+  - kind: page
+    key: morning
+    title: Read the morning exhibits
+    page: morning.md
+  - kind: page
+    key: execution
+    title: Protect the intake service
+    page: execution.md
+  - kind: knowledge_check
+    key: endpoint-check
+    title: Decide on application policy
+    questions:
+      - key: target
+        prompt: Policy ran in audit mode on a boarding server and enforced on its canary. What would verify enforcement on the boarding server?
+        choices:
+          - key: approval
+            text: A signed baseline for the boarding server and its canary
+            feedback: This establishes what the change board approved. Ask what the boarding server applied.
+          - key: server
+            text: The server’s effective policy and code integrity events
+            feedback: These records tie the enforced policy to the named server and observation time.
+          - key: upload
+            text: A fresh receipt for a timetable upload accepted by the server
+            feedback: The receipt shows that a permitted function works. Enforcement needs its own evidence.
+        answer: server
+  - kind: page
+    key: sign-in
+    title: Review credential protections
+    page: sign-in.md
+  - kind: page
+    key: sessions
+    title: Verify support session closure
+    page: sessions.md
+  - kind: knowledge_check
+    key: identity-check
+    title: Decide what a session record proves
+    questions:
+      - key: logoff
+        prompt: An approved administrator closed the Remote Desktop window. The host lists the session as disconnected. What closes the assurance row?
+        choices:
+          - key: host
+            text: A matching session end event on the host
+            feedback: The host record can show that the specific session ended.
+          - key: guard
+            text: A current health report for Credential Guard
+            feedback: Credential Guard health describes protection for certain credentials. Check session state with the host.
+          - key: ticket
+            text: The approved request for remote maintenance
+            feedback: Authorization for the task leaves its completion open. Request a session end record.
+        answer: host
+      - key: blank
+        prompt: Local administrator rotation succeeded on one canary and Credential Guard is blank on another workstation. What should the owner record?
+        choices:
+          - key: complete
+            text: Both controls verified across the workstation group
+            feedback: The rotation result is scoped to one device. Ask for Credential Guard running-state evidence on the other.
+          - key: failed
+            text: Rotation verified on the canary and Credential Guard failed on the workstation
+            feedback: The blank field leaves its running state unknown. Ask the owner to reconcile reporting and local health.
+          - key: scoped
+            text: Canary rotation verified and Credential Guard status unknown on the workstation
+            feedback: This records the observed result and preserves the independent verification gap.
+        answer: scoped
+  - kind: page
+    key: handover
+    title: Read the midday exhibits
+    page: handover.md
+  - kind: page
+    key: trust
+    title: Govern partner access
+    page: trust.md
+  - kind: knowledge_check
+    key: trust-check
+    title: Decide which gate needs evidence
+    questions:
+      - key: scope
+        prompt: An approved partner reviewer can read a roster. Which receipt most directly tests the requirement that the reviewer cannot authenticate to an unrelated host?
+        choices:
+          - key: remote
+            text: The other host refused the reviewer’s sign-in
+            feedback: This directly tests the scope of permitted authentication.
+          - key: write
+            text: The roster application's refusal of a roster edit
+            feedback: This tests application authorization. Check the host authentication boundary separately.
+          - key: database
+            text: The report database's approval of the service login
+            feedback: This covers the downstream database identity. The partner's authentication scope needs its own receipt.
+        answer: remote
+  - kind: page
+    key: updates
+    title: Match issues to controls
+    page: updates.md
+  - kind: page
+    key: release
+    title: Stage maintenance and verification
+    page: release.md
+  - kind: knowledge_check
+    key: update-check
+    title: Decide what closes maintenance
+    questions:
+      - key: print
+        prompt: A print queue works after maintenance. Its board row for CVE-2021-1675 is complete. How should the reviewer handle PrintNightmare?
+        choices:
+          - key: worked
+            text: Close it using the post-maintenance boarding slip as evidence
+            feedback: The print receipt verifies continuity only. Reconcile the applicable fix and effective safeguards.
+          - key: separate
+            text: Check CVE-2021-34527 and effective print policy
+            feedback: Microsoft uses CVE-2021-34527 for PrintNightmare. Policy and running update coverage each need evidence.
+          - key: same
+            text: Close it using the completed CVE-2021-1675 record
+            feedback: CVE-2021-1675 is a separate Print Spooler issue. Check CVE-2021-34527 against the serviced build.
+        answer: separate
+  - kind: page
+    key: transfer
+    title: Compare two operators
+    page: transfer.md
+  - kind: page
+    key: brief
+    title: Write the duty brief
+    page: brief.md
+  - kind: page
+    key: sheet
+    title: Organize endpoint evidence
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: flashcards
+    key: cards
+    title: Recall the evidence gates
+    cards:
+      - key: audit
+        front: What does App Control audit mode establish?
+        back: It records what covered execution would have been blocked. Verify enforcement separately on the target.
+      - key: session
+        front: What verifies that a disconnected support session ended?
+        back: A relevant session-end result on the host, correlated to the named session.
+      - key: trust
+        front: Which two receipts distinguish authentication scope from read-only authorization?
+        back: An authentication result on a named host and an operation-specific authorization result at the resource.
+      - key: certificate
+        front: Which owners verify issuance and strong binding?
+        back: The issuing CA owner verifies enrollment and templates. The directory owner verifies effective strong account mapping.
+      - key: printnightmare
+        front: Which CVE does Microsoft identify as PrintNightmare?
+        back: CVE-2021-34527. Track CVE-2021-1675 as a separate Print Spooler issue.
+      - key: patch
+        front: What is the minimum context for a green update receipt?
+        back: Named asset, applicable fix, running serviced build, effective policy and verified scoped workflow.
+  - kind: quiz
+    key: quiz
+    title: Review a new duty packet
+    pass_mark: 0.8
+    questions:
+      - key: file
+        prompt: A ticket kiosk accepts a timetable upload. Its worker can also write the published application files. Which change best protects the publication boundary?
+        choices:
+          - key: storage
+            text: Store uploads separately and reserve code writes for the release account
+            feedback: This preserves the upload and narrows code modification to the approved identity.
+          - key: filter
+            text: Keep worker access and restrict uploads to approved file extensions
+            feedback: Request filtering helps with inputs. The worker still has unnecessary code write access.
+          - key: antivirus
+            text: Keep worker access and verify that behavior monitoring is active
+            feedback: Monitoring helps detect activity. Use effective write permissions to enforce the publication boundary.
+        answer: storage
+      - key: rdp
+        prompt: A named administrator needs an approved downstream read as their own user from a supported direct Remote Desktop connection. Kerberos is available. Which option fits?
+        choices:
+          - key: restricted
+            text: Restricted Admin on the approved session
+            feedback: Restricted Admin uses the remote computer's identity for downstream access.
+          - key: remote
+            text: Remote Credential Guard for the connection
+            feedback: This supports downstream Kerberos access as the user with requests redirected to the originating device.
+          - key: laps
+            text: Windows LAPS on the originating workstation
+            feedback: Windows LAPS handles managed local administrator passwords. Review the credential protection for the remote session.
+        answer: remote
+      - key: boundary
+        prompt: A partner can read a ledger as intended. Effective authentication permits their forest at more computers than the signed contract allows. Which evidence is needed to close the gap?
+        choices:
+          - key: acl
+            text: The ledger permissions and a successful read by the partner reviewer
+            feedback: These check the resource's permissions. The authentication scope at other computers remains open.
+          - key: print
+            text: The original scope agreement signed again by both forest owners
+            feedback: This confirms intent. Compare effective authentication scope and test a refusal outside the contract.
+          - key: effective
+            text: Narrowed authentication scope and a refusal outside that scope
+            feedback: These cover the changed authentication relationship alongside the separate ledger grant.
+        answer: effective
+      - key: issuance
+        prompt: All controllers now validate strong certificate bindings. The issuing CA still has a queued applicable CVE-2024-49019 fix and a broadly available retired template. What closes the issuance row?
+        choices:
+          - key: controller
+            text: A successful badge test on every participating controller
+            feedback: Controller sign-in verifies mapping and availability. The issuing CA and template need their own records.
+          - key: issuer
+            text: An installed CA fix and verified limits on who can enroll through the template
+            feedback: These address the issuing CA and its effective issuance scope. Confirm the approved badge workflow still works.
+          - key: scheduler
+            text: The next CA maintenance date and the badge timeout policy
+            feedback: Scheduling describes intended work. Use installed update and effective enrollment evidence.
+        answer: issuer
+      - key: sequence
+        kind: ordering
+        prompt: Put the team's gated rollout in order. Each later decision depends on evidence from the preceding gate.
+        choices:
+          - key: match
+            text: Match the bulletin to inventory and approve canary scope
+          - key: apply
+            text: Complete approved canary maintenance and any required restart
+          - key: verify
+            text: Verify running build, effective policy and canary workflow receipts
+          - key: widen
+            text: Authorize the next cohort based on those receipts
+        feedback: Establish applicability and approve scope, then use post-change canary evidence to decide on the next cohort.
+  - kind: range
+    key: practice
+    title: Review a no-print controller
+    move_on: NotApplicable
+    blueprint: quay-mini
+    instructions: practice.md
+    minutes: 15
+    summary: Capture the Print Spooler running state and startup mode on the controller and assess the no-print gate.
+    debrief: |
+      Current service state and start mode answer separate questions. A stopped service configured for manual or automatic start leaves the approved disabled condition open. A running service configured as disabled leaves the stopped condition open. A correct Hold based on either discrepancy earns credit.
+
+      The receipt supports a decision about Spooler on this controller at the observation time. If the result calls for a change, send both fields to the controller owner for a scoped maintenance decision. After an approved change, repeat the read and verify directory health through the agreed workflow.
+
+      A queue with a print duty has a different acceptance rule. Ask for the applicable running update, effective driver restrictions and a successful ordinary print. Keep that evidence with the named queue. The two Spooler fields supply no fleet-wide or servicing result.
+    checks:
+      - key: service-receipt
+        kind: state
+        required: true
+        points: 65
+        vm: '{{ range_id }}-dc01'
+        description: The recent receipt agrees with both current service fields on the assigned controller.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $path = 'C:\QuaySpoolerReview.csv'
+          $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          if ($null -eq $file -or $file.PSIsContainer) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].Computer -ne $env:COMPUTERNAME) { exit 1 }
+          $r = $rows[0]
+          $utc = [datetime]::ParseExact($r.ObservedUtc, 'o', [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+          $age = [datetime]::UtcNow - $utc
+          if ($utc.Kind -ne [DateTimeKind]::Utc -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2 -or
+              $file.LastWriteTimeUtc -lt $utc) { exit 1 }
+
+          $s = Get-CimInstance -ClassName Win32_Service -Filter "Name='Spooler'"
+          if ($null -eq $s -or $r.Service -ne $s.Name -or $r.State -ne $s.State -or $r.StartMode -ne $s.StartMode) { exit 1 }
+          exit 0
+        hints:
+          - Read the one named Spooler service and keep State and StartMode as separate columns.
+          - Run the capture again if the service changed or the receipt is over two hours old.
+      - key: service-gate
+        kind: state
+        required: true
+        points: 35
+        vm: '{{ range_id }}-dc01'
+        description: The gate decision follows the approved stopped and disabled conditions.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'kingslanding') { exit 1 }
+          $path = 'C:\QuaySpoolerReview.csv'
+          $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          if ($null -eq $file -or $file.PSIsContainer) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].Computer -ne $env:COMPUTERNAME) { exit 1 }
+          $r = $rows[0]
+          $utc = [datetime]::ParseExact($r.ObservedUtc, 'o', [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+          $age = [datetime]::UtcNow - $utc
+          if ($utc.Kind -ne [DateTimeKind]::Utc -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2 -or
+              $file.LastWriteTimeUtc -lt $utc) { exit 1 }
+
+          $s = Get-CimInstance -ClassName Win32_Service -Filter "Name='Spooler'"
+          if ($null -eq $s -or $r.Service -ne $s.Name -or $r.State -ne $s.State -or $r.StartMode -ne $s.StartMode) { exit 1 }
+
+          $expected = if ($s.State -eq 'Stopped' -and $s.StartMode -eq 'Disabled') { 'Meets' } else { 'Hold' }
+          if ($r.Gate -ne $expected) { exit 1 }
+          exit 0
+        hints:
+          - Compare the two service fields with the two conditions in the signed rule.
+          - A correct Hold also passes. Save your decision in the Gate field after capturing the current state.

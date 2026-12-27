@@ -1,0 +1,296 @@
+title: SCCM training
+tags: [active-directory, "path:2/9:GOAD specialist studies", "path:6/6:System administration with GOAD"]
+description: Use a ferry fleet's Configuration Manager evidence to review delegated authority, device membership, update windows and client readiness.
+style: course
+objectives:
+  - Determine which administrator may deploy an update group to a target by tracing role, scope and collection assignments.
+  - Predict and verify the device target from collection limits, rules and evaluated membership.
+  - Compare the client's permitted update time with the approved operational period and review the release gates.
+  - Correlate pilot client, site and dispatch records to justify expansion or a hold.
+units:
+  - {kind: page, key: desk, title: Route the release question, page: desk.md}
+  - {kind: page, key: roles, title: Trace the operator's authority, page: roles.md}
+  - kind: knowledge_check
+    key: check-authority
+    title: Check the grant
+    questions:
+      - key: combine
+        prompt: >-
+          Dev has deploy permission tied to Wharf Updates and Trial PCs. Dev also
+          has read permission tied to Wharf Updates and Wharf PCs. Update group U-9
+          is in Wharf Updates. These are Dev's only grants, with separate per-role
+          associations. What can Dev do with U-9?
+        choices:
+          - key: vis
+            text: Deploy it to either collection.
+            feedback: Access from the read grant gives visibility. Look for a deploy action associated with each proposed target.
+          - key: scope
+            text: Read the group but deploy to neither collection.
+            feedback: The deploy grant covers Trial PCs and matches the update group's security scope.
+          - key: pilot
+            text: Deploy it to Trial PCs only.
+            feedback: The deploy permission, object scope and target align for Trial PCs.
+        answer: pilot
+  - {kind: page, key: membership, title: Compute the target, page: membership.md}
+  - {kind: page, key: packet, title: Read the request exhibits, page: packet.md}
+  - kind: knowledge_check
+    key: check-target
+    title: Reconcile a target export
+    questions:
+      - key: same-count
+        prompt: >-
+          A ramp collection should contain KITE-1. After rule changes it still has
+          one member, but the evaluated export lists KITE-2. What will establish
+          whether KITE-1 is actually targeted?
+        choices:
+          - key: new
+            text: Match the target ID and compare the fresh member names to the approved roster.
+            feedback: Device identities and the target evaluation time let you check for a substitution.
+          - key: total
+            text: Compare the count with the count before the changes.
+            feedback: Both populations can have the same size. Compare device identities in a current export.
+          - key: scope
+            text: Compare the security scope of the update group to the collection name.
+            feedback: Object access answers an authority question. Device membership comes from collection evaluation.
+        answer: new
+  - {kind: page, key: windows, title: Compare the available time, page: windows.md}
+  - {kind: page, key: validate, title: Correlate client and site records, page: validate.md}
+  - kind: knowledge_check
+    key: check-window
+    title: Test the late start
+    questions:
+      - key: extra-time
+        prompt: >-
+          An already overdue Required update needs 20 minutes maximum runtime.
+          The client has Software updates windows at 01:00–01:35 and 01:20–02:00.
+          Outside-window deadline options are off. Dispatch needs the desk at 01:40.
+          What is true about a proposed 01:35 start?
+        choices:
+          - key: yes
+            text: It fits both the client window and the time allowed by dispatch.
+            feedback: The windows combine, but only five minutes remain before the dispatch handback.
+          - key: split
+            text: It fits the client window and misses the dispatch cut-off.
+            feedback: The combined window lasts through 02:00. Even the 20-minute update budget alone runs past 01:40.
+          - key: none
+            text: It falls outside the client's permitted maintenance time.
+            feedback: Read both memberships. Overlap makes the effective interval 01:00–02:00.
+        answer: split
+  - {kind: page, key: pilot, title: Check the pilot evidence, page: pilot.md}
+  - kind: knowledge_check
+    key: check-release
+    title: Decide what is still pending
+    questions:
+      - key: reboot
+        prompt: >-
+          An endpoint has a record for an update that installed and needs a restart.
+          The latest site status is in progress. Dispatch has never tested this
+          endpoint after the update. What can the review team conclude?
+        choices:
+          - key: success
+            text: The endpoint is cleared because the installation step completed.
+            feedback: A pending restart leaves technical completion open. Dispatch still owes a service check.
+          - key: failed
+            text: The endpoint failed installation because site status is in progress.
+            feedback: In progress can describe a successful install step awaiting restart. Check newer correlated records.
+          - key: pending
+            text: Installation is recorded and the endpoint still needs verification.
+            feedback: Obtain restart evidence, a fresh update result, site status and the dispatch test for this device.
+        answer: pending
+  - {kind: page, key: transfer, title: Compare the partner quay, page: transfer.md}
+  - {kind: page, key: handoff, title: Write the shift decision, page: handoff.md}
+  - kind: flashcards
+    key: cards
+    title: Recall the review evidence
+    cards:
+      - key: authority
+        front: Which three parts of a Configuration Manager grant affect whether an operator can deploy an update group to a target?
+        back: The role permits the operation, the security scope covers the update group and the associated collection covers the target.
+      - key: limit
+        front: What wins when a device qualifies for both an include collection and an exclude collection rule?
+        back: The exclusion takes priority. Compare your prediction to the evaluated target membership.
+      - key: membership
+        front: What evidence distinguishes two equally sized target exports?
+        back: The collection ID, evaluation timestamp and device identities.
+      - key: merge
+        front: What happens to overlapping Software updates windows that apply to the same device?
+        back: They form one effective interval covering both windows.
+      - key: overrides
+        front: Which two actions have independent outside-window settings for a Required update deadline?
+        back: Software update installation and system restart.
+      - key: stages
+        front: What follows a recorded install that requires a restart before a pilot desk is cleared?
+        back: Confirm the restart, fresh client update state, matching site receipt and the supervisor's functional test.
+  - kind: quiz
+    key: final
+    title: Decide on a fresh request
+    pass_mark: 0.8
+    questions:
+      - key: read-grant
+        prompt: >-
+          Ada's only deploy grant associates Lab Updates with Dock Spares. Ada can
+          read status for Service Updates in Dock Spares. Proposed group G-7 has
+          only the Service Updates scope. Which result should the reviewer expect?
+        choices:
+          - key: can
+            text: Ada can deploy G-7 to Dock Spares through the deploy grant.
+            feedback: The collection and action match, but the deploy grant's Lab Updates scope omits G-7.
+          - key: deny
+            text: Ada can view status for G-7 but lacks authority to deploy it.
+            feedback: The read association covers G-7. A deploy grant for this scope and target is required to deploy.
+          - key: invisible
+            text: Ada cannot view G-7 status because the deploy grant omits it.
+            feedback: The applicable read association separately covers that status.
+        answer: deny
+      - key: actual-target
+        prompt: >-
+          Slip Desks limits a target to SLIP-1 and SLIP-2. An include rule brings in
+          SLIP-1, SLIP-2 and OFFICE-9. An exclude collection now evaluates to SLIP-2.
+          The only target export predates that evaluation. What should the reviewer record?
+        choices:
+          - key: expect
+            text: Expect SLIP-1 and confirm a fresh target export.
+            feedback: OFFICE-9 is outside the limit and the exclusion takes precedence for SLIP-2. Check that the target reflects those inputs.
+          - key: assume
+            text: Approve SLIP-1 because the updated exclusion establishes target state.
+            feedback: The exclusion shows the intended input. A later target evaluation is needed to establish current members.
+          - key: outside
+            text: Expect SLIP-1 and OFFICE-9 and confirm a fresh target export.
+            feedback: The include rule cannot admit a device outside the limiting collection.
+        answer: expect
+      - key: window-override
+        prompt: >-
+          A Required update is due at 00:40, before the desk's only window
+          from 01:00 to 01:30. Its deadline settings disallow installation outside
+          the window and allow restart outside it. Restart suppression is off.
+          What should the board flag?
+        choices:
+          - key: both
+            text: The settings confine both installation and restart to the window.
+            feedback: Read the two options separately. The restart override permits a restart outside the window.
+          - key: install
+            text: The settings permit a new automatic install outside the window after the deadline.
+            feedback: The enabled override applies to restart. The install option remains off.
+          - key: restart
+            text: The settings allow a required restart outside the approved window.
+            feedback: The installation restriction does not constrain restart when that independent override is enabled.
+        answer: restart
+      - key: reconcile
+        prompt: >-
+          For an ordered evidence review, the departure board requires the named
+          update's install with restart required, a subsequent boot, a fresh client
+          result for that update and a functional dispatch check performed after
+          technical verification. Order these records for one device.
+        kind: ordering
+        choices:
+          - key: apply
+            text: The update handler records install requiring restart.
+          - key: boot
+            text: System records show the subsequent boot.
+          - key: state
+            text: The client reports installed from a fresh scan after boot.
+          - key: desk
+            text: The supervisor records the manifest takeover test.
+        feedback: >-
+          The handler ties the restart requirement to the named install. A later
+          boot supplies restart evidence. A fresh client result verifies the update
+          after boot. The supervisor's manifest test follows technical verification.
+      - key: partner
+        prompt: >-
+          A review board requires both named pilots to have post-restart compliance,
+          matching fresh site status and a passed dispatch check. One pilot is complete.
+          The second has the dispatch check and current client compliance, but the site
+          report predates its restart. The operator, target and window are cleared.
+          What decision follows?
+        choices:
+          - key: approve
+            text: Expand because the current client and dispatch checks both passed.
+            feedback: Those records support two gates. The board still needs matching site status for the second pilot.
+          - key: hold
+            text: Hold expansion and verify receipt of the second pilot's fresh status.
+            feedback: The last site record cannot confirm the post-restart client result. Verify by device and update before reconsidering.
+          - key: restart
+            text: Hold expansion and repeat the whole pilot because the site report is old.
+            feedback: The old report alone establishes a reporting gap. Preserve the current client and dispatch evidence while reconciling the site receipt.
+        answer: hold
+  - kind: page
+    key: sheet
+    title: Organize update-wave evidence
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: range
+    key: practice
+    title: Verify a pilot desk handback
+    move_on: NotApplicable
+    blueprint: minilab
+    instructions: practice.md
+    minutes: 20
+    summary: Corroborate the workstation boot and verify a synthetic dispatch workflow on the same guest.
+    debrief: |
+      A boot receipt places the device's latest startup on the timeline. In a real deployment, compare it to a named client's pending-restart record and then verify the specific update's resulting state. A boot alone cannot attribute the restart to an update.
+
+      Your workflow receipt ties an expected result to a particular manifest. Cancelled rows test whether you applied the dispatch rule. A current file hash distinguishes the manifest version, while the boarding totals demonstrate what you could read and reconcile on this guest.
+
+      This stand-in has no Configuration Manager site or client history. A real handback still needs evidence for the authorized target, the permitted client window, the post-restart update result, the associated site report and the duty owner's observed workflow.
+    checks:
+      - key: running-boot
+        kind: state
+        required: true
+        points: 40
+        vm: '{{ range_id }}-WS01'
+        description: The recent receipt matches the currently running Windows boot on WS01.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'ws') { exit 1 }
+          $path = 'C:\QuayPilotBoot.csv'
+          $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+          if ($null -eq $file -or $file.PSIsContainer) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].Computer -ne $env:COMPUTERNAME) { exit 1 }
+          $r = $rows[0]
+          $utc = [datetime]::ParseExact($r.SeenUtc, 'o', [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+          $age = [datetime]::UtcNow - $utc
+          if ($utc.Kind -ne [DateTimeKind]::Utc -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2 -or
+              $file.LastWriteTimeUtc -lt $utc) { exit 1 }
+
+          $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
+          if ($r.BootUtc -cne $boot.ToString('o') -or $boot -gt $utc) { exit 1 }
+          exit 0
+        hints:
+          - Use LastBootUpTime from the operating system and preserve all the UTC timestamp digits.
+          - If the guest restarted or the receipt is over two hours old, recapture it before regenerating the manifest.
+      - key: dispatch-workflow
+        kind: state
+        required: true
+        points: 60
+        vm: '{{ range_id }}-WS01'
+        description: The receipt matches the current manifest and reconciles only boarding routes.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'ws') { exit 1 }
+          $path = 'C:\QuayPilotManifest.csv'
+          $manifest = Get-Item -LiteralPath $path
+          $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
+          $age = [datetime]::UtcNow - $manifest.LastWriteTimeUtc
+          if ($manifest.LastWriteTimeUtc -lt $boot -or $age.TotalMinutes -lt 0 -or $age.TotalHours -gt 2) { exit 1 }
+          $routes = @(Import-Csv -LiteralPath $path)
+          if ($routes.Count -ne 3) { exit 1 }
+          $expected = @{ East = 'Boarding'; West = 'Cancelled'; South = 'Boarding' }
+          foreach ($route in $routes) {
+              if ([string]::IsNullOrEmpty($route.Route) -or !$expected.ContainsKey($route.Route) -or
+                  $expected[$route.Route] -ne $route.Status -or $route.Vehicles -notmatch '^(?:[4-9]|1[0-6])$') { exit 1 }
+              $expected.Remove($route.Route)
+          }
+          $receipts = @(Import-Csv -LiteralPath 'C:\QuayPilotWorkflow.csv')
+          if ($receipts.Count -ne 1) { exit 1 }
+          $r = $receipts[0]
+          $boarding = @($routes | Where-Object Status -eq 'Boarding')
+          $count = ($boarding | ForEach-Object { [int]$_.Vehicles } | Measure-Object -Sum).Sum
+          if ($r.Computer -ne $env:COMPUTERNAME -or
+              $r.ManifestHash -cne (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -or
+              $r.BoardingRows -ne [string]$boarding.Count -or $r.Vehicles -ne [string]$count) { exit 1 }
+          exit 0
+        hints:
+          - Review the same manifest that was hashed in the workflow receipt.
+          - Count the Boarding rows and sum their vehicle counts. Exclude the Cancelled row.

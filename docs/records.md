@@ -45,6 +45,8 @@ One event ends it:
 
 They stay until an Admin erases the person. **Delete** does not take a person with any history, and People says what they hold. Disable them: they can no longer sign in, and their records stay.
 
+Campaign portfolios and grades are stored with their Campaign. Removing the Campaign deletes its rubric and portfolios. Learners keep their Course records and Campaign completion receipts. The audit records rubric attachment and staff marking actions under `campaign.`, without portfolio text, marks or feedback.
+
 ### Export
 
 **Admin > Records > Exports** makes an export, lists those kept and downloads each as a file with one JSON record to a line. An export is a snapshot. Guildhall serves it for 24 hours, then deletes it from the database within 10 minutes, so a later backup does not hold it.
@@ -58,8 +60,10 @@ A script can do the same as an Admin:
 
 | Kind | What it holds | Filters |
 |---|---|---|
-| `results` | every Attempt, signed Exam, Course standing and completed Campaign, with people by ID only | `person`, `course`, `version`, `since`, `until` |
+| `results` | Attempts, signed Exams, Course standings and Campaign completion receipts, with people by ID only | `person`, `course`, `version`, `since`, `until` |
 | `statements` | every xAPI statement of one person, as stored | `person` (required), `version`, `since`, `until` |
+
+`results` omits portfolio submissions and grades. Staff read them in [Campaign assessment](authoring.md#assess-a-campaign-portfolio).
 
 `GET /api/records/actors` gives the email and xAPI actor for each ID. Treat it and a `statements` export as personal data, and share `results` without them.
 
@@ -76,7 +80,7 @@ It deletes their Ludus user first, so while Ludus does not answer they stay ther
 | Goes | Stays |
 |---|---|
 | the account, its logins and API keys | what they made that others use, as by an "erased person": Forge saves, releases, approvals, Assignments, sign-offs |
-| their Attempts, Exam results, Course registrations, statements, Campaign receipts and reports on units | the audit of what they did, as by an "erased person"; what was done to them, by their ID |
+| their Attempts, Exam results, Course registrations, statements, Campaign receipts, portfolios and grades, and reports on units | the audit of what they did, as by an "erased person"; what was done to them, by their ID |
 | their places in Classes, Assignments and Scoreboards | that they were erased, when and by whom, with their ID |
 | every export kept, as any may hold them | |
 

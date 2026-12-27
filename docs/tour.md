@@ -1,0 +1,87 @@
+# A tour of Guildhall
+
+These examples use fictional accounts and simulated Class activity and the [GOAD Course projects](../courses/README.md). Your catalog depends on what your team publishes. Choose a picture to enlarge it.
+
+## Learn at your own pace
+
+Open **Learn > Courses**. Each card shows the topic, progress and whether a Range is required or optional.
+
+![Course cards for GOAD, DRACARYS and other directory labs with Range labels](assets/courses.webp)
+
+Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** puts the Course on Home without starting it.
+
+![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
+
+**Home** brings you back to your current lesson. The calendar shows upcoming deadlines. Your Classes and assigned work appear alongside your own choices.
+
+![Home with a lesson to continue, two assigned Campaigns, a Class and the monthly calendar](assets/home.webp)
+
+## Keep a private notebook
+
+Choose **Notebook** to write beside a lesson. **Notes** and **Report** save to your account. **Add to report** copies all your notes into a separate draft.
+
+At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, then **Add Course report**. Review the copy and remove private details. **Unsubmitted changes** means staff still see the previous submission, if any. Choose **Submit portfolio** and confirm. Wait for **Portfolio submitted.** before leaving.
+
+![A GOAD lesson beside the private notebook, with a saved observation and two open questions](assets/notebook.webp)
+
+## Follow a Path
+
+**Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from Home.
+
+![Two assigned Campaigns above self-paced paths for developers and security assessment](assets/paths.webp)
+
+In an assigned Campaign, expand a Course to see the next lesson. Later Courses show what needs to happen before they open. Switch to **Path** to see the whole sequence.
+
+![Two GOAD Courses passed and Course 3 expanded to show the next lesson](assets/path.webp)
+
+![The Path map shows two completed Courses, the current Course and three locked Courses](assets/map.webp)
+
+If your Campaign has a rubric, follow **Grading criteria** and expand **Campaign rubric**. Check the pass mark and required checks. Open a section to see how each item earns points.
+
+![A Campaign rubric with a 75% pass mark, three required checks and the weight of each section](assets/rubric.webp)
+
+## Work in a Range
+
+Open **Range** from the outline or a lesson to choose an environment. Check its resource requirements before you launch. Watch the Range start in the panel. Click outside it or choose **Minimize** to keep reading. The Range button shows progress.
+
+![Optional MINILAB practice open above the Range button beside a directory rights lesson](assets/range-panel.webp)
+
+The Range Unit holds the practical instructions and Checks. An optional exercise gives you feedback without holding up Course completion.
+
+![MINILAB instructions with a network map control and Launch Range button](assets/range-unit.webp)
+
+## Teach a Class
+
+Open **Teach > Classes**. Use **Assign** to give work to the selected Class. On **Progress**, choose a Course or Campaign to see each learner’s next step. Open **People** for membership changes.
+
+![Six learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
+
+Use **Compare all** to see progress across assignments, then **Return to focus** to work through one at a time.
+
+![The same Class with two Campaigns side by side](assets/compare.webp)
+
+**Review portfolio** takes you to the submission. Other reviewers for this Class can see a saved draft. Share feedback or release the grade when ready. To let someone revise a graded submission, return the mark to draft while the Campaign is open. See [portfolio assessment](authoring.md#assess-a-campaign-portfolio).
+
+![Submitted work and its rubric in the Campaign assessment view](assets/portfolio.webp)
+
+## Check what learners will see
+
+In **Forge > Projects**, open a Course and select **Learner view**. Check the saved card and preview. Use **Try Course** for a separate practice run.
+
+![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
+
+## Edit a Range beside its YAML
+
+Open a Range design in **Forge > Ranges** and expand **YAML**. Select a machine on the map to highlight its configuration. In this GOAD design, the five machines share one VLAN. Check the selected machine’s template, CPU and memory before saving.
+
+![The first of five GOAD machines selected on the network map with its YAML highlighted alongside](assets/goad-design.webp)
+
+For an eligible Range design, **Network > Preview a variant** shows how a round changes guest addresses. Applying the change edits the draft. Check the instructions and role files for fixed addresses before you approve it.
+
+![Network variant dialog comparing current and proposed addresses for five hosts](assets/variant.webp)
+
+## Check Ludus requirements
+
+An Admin can open **Admin > Ludus > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
+
+![A registered training Source showing a blueprint, template and collection with installation states](assets/sources.webp)

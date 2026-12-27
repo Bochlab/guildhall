@@ -374,6 +374,7 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 	slugs := map[int64][]string{}
 	var opens campaignOpenings
 	var receipts campaignReceipts
+	var portfolios map[[2]int64]string
 	f := faces{course: p.face}
 	steps, err := q.ListCampaignCourses(ctx)
 	if err != nil {
@@ -388,6 +389,24 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 		}
 		if receipts, err = readCampaignReceipts(ctx, q, 0); err != nil {
 			return out, err
+		}
+		if out.Yours {
+			rows, err := q.ClassPortfolioMarks(ctx, db.ClassPortfolioMarksParams{ClassID: id, Admin: viewer.IsAdmin, Viewer: viewer.ID})
+			if err != nil {
+				return out, err
+			}
+			portfolios = make(map[[2]int64]string, len(rows))
+			for _, row := range rows {
+				var mark struct{ Released bool }
+				if err := json.Unmarshal([]byte(row.Mark), &mark); err != nil {
+					return out, err
+				}
+				status := "submitted"
+				if mark.Released {
+					status = "released"
+				}
+				portfolios[[2]int64{row.PersonID, row.AssignmentID}] = status
+			}
 		}
 		// Removal cascades to the steps. Never show a removed Campaign as 0/0 finished.
 		campaigns = slices.DeleteFunc(campaigns, func(r db.Assignment) bool { return len(slugs[r.ID]) == 0 })
@@ -436,7 +455,9 @@ func (c *Catalog) ClassProgress(ctx context.Context, viewer db.Person, id int64,
 			}
 		}
 		for _, r := range campaigns {
-			row.Campaigns = append(row.Campaigns, p.staffCampaign(m.ID, r, slugs[r.ID], opens, receipts, f.titleOf, today))
+			progress := p.staffCampaign(m.ID, r, slugs[r.ID], opens, receipts, f.titleOf, today)
+			progress.Portfolio = portfolios[[2]int64{m.ID, r.ID}]
+			row.Campaigns = append(row.Campaigns, progress)
 		}
 		for slug := range cols {
 			if k := (taker{m.ID, slug}); p.taking(k) {

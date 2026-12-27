@@ -13,7 +13,7 @@ import { ConfirmWindow } from "@/components/Window"
 
 /** What a launch deploys, how to get in, what it costs, and the one Launch button. choose: the person picks the
  * Workstation. big: it fills a big window, with the map beside it. */
-export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, big }: {
+export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, error, choose, big, compact }: {
   b: Blueprint
   usage?: Usage
   /** Why it may not launch, apart from the person's own limits. */
@@ -26,6 +26,7 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
   error: Error | null
   choose?: boolean
   big?: boolean
+  compact?: boolean
 }) {
   const [asking, setAsking] = useState(false)
   const [workstation, setWorkstation] = useState(b.workstation?.default ?? "")
@@ -88,7 +89,14 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
           <div className="min-w-0"><BlueprintArt b={b} className="mb-3.5 rounded-md" />{about}<div className="my-4 border-t" />{costs}</div>
           <div className="min-w-0 *:first:mt-0"><NetworkMap vms={b.vms} network={b.network} /></div>
         </div>
-      ) : <>
+      ) : compact ? <>
+        {costs}
+        <details className="mt-2 text-small">
+          <summary className="cursor-pointer py-1 font-semibold">Range details and map</summary>
+          {about}
+          <NetworkMap vms={b.vms} network={b.network} />
+        </details>
+      </> : <>
         {about}
         <details className="mt-3 rounded-md border bg-control px-3 py-2">
           <summary className="cursor-pointer text-small font-semibold">Network map</summary>
@@ -97,7 +105,8 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
         <div className="mt-4">{costs}</div>
       </>}
       {/* -bottom-px: a sticky foot would else leave a line of what scrolls behind it. */}
-      <div className={big ? "sticky -bottom-px -mx-4.5 mt-4.5 -mb-4.5 flex flex-wrap items-center justify-end gap-3 border-t bg-panel px-4.5 py-3 *:min-w-0" : "mt-3"}>
+      <div className={big ? "sticky -bottom-px -mx-4.5 mt-4.5 -mb-4.5 flex flex-wrap items-center justify-end gap-3 border-t bg-panel px-4.5 py-3 *:min-w-0"
+        : compact ? "sticky bottom-0 z-10 bg-panel py-2" : "mt-3"}>
         {(blocked || waits) && <Note tone="warn" className={big ? "flex-1 basis-80" : "mb-3"}>
           {blocked || waits}
           {away && <Button variant="normal" size="sm" className="mt-2 flex" disabled={status.isFetching} onClick={() => status.refetch()}>{status.isFetching ? "Checking..." : "Check again"}</Button>}

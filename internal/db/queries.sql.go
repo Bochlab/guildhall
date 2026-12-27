@@ -1318,6 +1318,23 @@ func (q *Queries) AssignmentReach(ctx context.Context, id int64) ([]AssignmentRe
 	return items, nil
 }
 
+const attachCampaignRubric = `-- name: AttachCampaignRubric :execrows
+INSERT INTO campaign_rubrics (assignment_id, rubric) VALUES ($1, $2) ON CONFLICT (assignment_id) DO NOTHING
+`
+
+type AttachCampaignRubricParams struct {
+	AssignmentID int64
+	Rubric       string
+}
+
+func (q *Queries) AttachCampaignRubric(ctx context.Context, arg AttachCampaignRubricParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, attachCampaignRubric, arg.AssignmentID, arg.Rubric)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const attachments = `-- name: Attachments :many
 SELECT sha2, content_type, content FROM cmi5_attachments WHERE statement_id = $1 ORDER BY sha2
 `
@@ -1723,6 +1740,33 @@ func (q *Queries) BringBackCourse(ctx context.Context, id int64) (int64, error) 
 	return result.RowsAffected()
 }
 
+const campaignCourseSlugs = `-- name: CampaignCourseSlugs :many
+SELECT slug FROM campaign_courses WHERE assignment_id = $1 ORDER BY position
+`
+
+func (q *Queries) CampaignCourseSlugs(ctx context.Context, assignmentID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, campaignCourseSlugs, assignmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		items = append(items, slug)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const campaignCoursesOf = `-- name: CampaignCoursesOf :many
 SELECT cc.assignment_id, cc.position, cc.slug, cp.id AS stay
 FROM campaign_courses cc JOIN assignment_classes ac ON ac.assignment_id = cc.assignment_id
@@ -1829,6 +1873,63 @@ func (q *Queries) CampaignOpensOf(ctx context.Context, arg CampaignOpensOfParams
 	return items, nil
 }
 
+const campaignReviewAccess = `-- name: CampaignReviewAccess :one
+SELECT (CAST($1 AS boolean) OR EXISTS (
+    SELECT 1 FROM class_instructors ci WHERE ci.class_id = ac.class_id AND ci.person_id = $2
+)) AND NOT EXISTS (
+    SELECT 1 FROM class_people cp WHERE cp.class_id = ac.class_id AND cp.person_id = $2
+) AS permitted
+FROM assignment_classes ac JOIN assignments a ON a.id = ac.assignment_id
+WHERE a.id = $3 AND a.kind = 'campaign'
+`
+
+type CampaignReviewAccessParams struct {
+	Admin        bool
+	Viewer       int64
+	AssignmentID int64
+}
+
+// One Class owns a Campaign. A reviewer cannot be a learner on the same roster.
+func (q *Queries) CampaignReviewAccess(ctx context.Context, arg CampaignReviewAccessParams) (sql.NullBool, error) {
+	row := q.db.QueryRowContext(ctx, campaignReviewAccess, arg.Admin, arg.Viewer, arg.AssignmentID)
+	var permitted sql.NullBool
+	err := row.Scan(&permitted)
+	return permitted, err
+}
+
+const campaignRosterAssignment = `-- name: CampaignRosterAssignment :one
+SELECT a.id, a.kind, a.slug, a.opens_on, a.closes_on, a.due_on, a.created_by, a.created_at, a.title, a.goal, a.course_id FROM assignments a
+JOIN assignment_classes ac ON ac.assignment_id = a.id
+JOIN class_people cp ON cp.class_id = ac.class_id
+JOIN people p ON p.id = cp.person_id
+WHERE a.id = $1 AND a.kind = 'campaign' AND p.id = $2
+  AND NOT (p.disabled OR p.deleting OR p.erasing)
+`
+
+type CampaignRosterAssignmentParams struct {
+	AssignmentID int64
+	PersonID     int64
+}
+
+func (q *Queries) CampaignRosterAssignment(ctx context.Context, arg CampaignRosterAssignmentParams) (Assignment, error) {
+	row := q.db.QueryRowContext(ctx, campaignRosterAssignment, arg.AssignmentID, arg.PersonID)
+	var i Assignment
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Slug,
+		&i.OpensOn,
+		&i.ClosesOn,
+		&i.DueOn,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.Title,
+		&i.Goal,
+		&i.CourseID,
+	)
+	return i, err
+}
+
 const carryLMSStatement = `-- name: CarryLMSStatement :exec
 UPDATE lms_statements SET session_id = $1, seq = 0 WHERE id = $2
 `
@@ -1861,6 +1962,56 @@ func (q *Queries) ClassMemberIDs(ctx context.Context, classID int64) ([]int64, e
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const classPortfolioMarks = `-- name: ClassPortfolioMarks :many
+SELECT cp.assignment_id, cp.person_id, cp.mark
+FROM assignment_classes ac
+JOIN campaign_portfolios cp ON cp.assignment_id = ac.assignment_id
+JOIN class_people m ON m.class_id = ac.class_id AND m.person_id = cp.person_id
+WHERE ac.class_id = $1 AND cp.submission <> ''
+AND (CAST($2 AS boolean) OR EXISTS (
+    SELECT 1 FROM class_instructors ci WHERE ci.class_id = ac.class_id AND ci.person_id = $3
+)) AND NOT EXISTS (
+    SELECT 1 FROM class_people p WHERE p.class_id = ac.class_id AND p.person_id = $3
+)
+`
+
+type ClassPortfolioMarksParams struct {
+	ClassID int64
+	Admin   bool
+	Viewer  int64
+}
+
+type ClassPortfolioMarksRow struct {
+	AssignmentID int64
+	PersonID     int64
+	Mark         string
+}
+
+// Apply CampaignReviewAccess to the whole Class in one read. Only current learners
+// with a submission count. A mark can exist before the learner submits.
+func (q *Queries) ClassPortfolioMarks(ctx context.Context, arg ClassPortfolioMarksParams) ([]ClassPortfolioMarksRow, error) {
+	rows, err := q.db.QueryContext(ctx, classPortfolioMarks, arg.ClassID, arg.Admin, arg.Viewer)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClassPortfolioMarksRow
+	for rows.Next() {
+		var i ClassPortfolioMarksRow
+		if err := rows.Scan(&i.AssignmentID, &i.PersonID, &i.Mark); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -2474,7 +2625,7 @@ func (q *Queries) CountUngraded(ctx context.Context, backAfter Time) (CountUngra
 }
 
 const courseByKey = `-- name: CourseByKey :one
-SELECT c.id, c.slug, c.version, c.digest, c.title, c.description, c.style, c.units, c.status, c.submitted_by, c.created_at, c.approved_at, c.objectives, c.automatic FROM courses c JOIN course_packages p ON p.course_id = c.id WHERE p.activity_key = $1
+SELECT c.id, c.slug, c.version, c.digest, c.title, c.description, c.style, c.units, c.status, c.submitted_by, c.created_at, c.approved_at, c.objectives, c.automatic, c.tags FROM courses c JOIN course_packages p ON p.course_id = c.id WHERE p.activity_key = $1
 `
 
 func (q *Queries) CourseByKey(ctx context.Context, activityKey string) (Course, error) {
@@ -2495,6 +2646,7 @@ func (q *Queries) CourseByKey(ctx context.Context, activityKey string) (Course, 
 		&i.ApprovedAt,
 		&i.Objectives,
 		&i.Automatic,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -4327,7 +4479,7 @@ func (q *Queries) ExtendRange(ctx context.Context, arg ExtendRangeParams) (int64
 }
 
 const faceCourse = `-- name: FaceCourse :one
-SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY status = 'approved' DESC, approved_at DESC LIMIT 1
+SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic, tags FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY status = 'approved' DESC, approved_at DESC LIMIT 1
 `
 
 // The Course's face, which people see: its active Approved version, else the one approved last (as baseline in
@@ -4350,6 +4502,7 @@ func (q *Queries) FaceCourse(ctx context.Context, slug string) (Course, error) {
 		&i.ApprovedAt,
 		&i.Objectives,
 		&i.Automatic,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -4737,6 +4890,47 @@ func (q *Queries) GetBlueprintBanner(ctx context.Context, id int64) (GetBlueprin
 	return i, err
 }
 
+const getCampaignPortfolio = `-- name: GetCampaignPortfolio :one
+SELECT revision, submission, mark, previous_mark, shared_feedback FROM campaign_portfolios WHERE assignment_id = $1 AND person_id = $2
+`
+
+type GetCampaignPortfolioParams struct {
+	AssignmentID int64
+	PersonID     int64
+}
+
+type GetCampaignPortfolioRow struct {
+	Revision       int32
+	Submission     string
+	Mark           string
+	PreviousMark   string
+	SharedFeedback string
+}
+
+func (q *Queries) GetCampaignPortfolio(ctx context.Context, arg GetCampaignPortfolioParams) (GetCampaignPortfolioRow, error) {
+	row := q.db.QueryRowContext(ctx, getCampaignPortfolio, arg.AssignmentID, arg.PersonID)
+	var i GetCampaignPortfolioRow
+	err := row.Scan(
+		&i.Revision,
+		&i.Submission,
+		&i.Mark,
+		&i.PreviousMark,
+		&i.SharedFeedback,
+	)
+	return i, err
+}
+
+const getCampaignRubric = `-- name: GetCampaignRubric :one
+SELECT rubric FROM campaign_rubrics WHERE assignment_id = $1
+`
+
+func (q *Queries) GetCampaignRubric(ctx context.Context, assignmentID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getCampaignRubric, assignmentID)
+	var rubric string
+	err := row.Scan(&rubric)
+	return rubric, err
+}
+
 const getClass = `-- name: GetClass :one
 SELECT id, name, key, created_at FROM classes WHERE id = $1
 `
@@ -4794,7 +4988,7 @@ func (q *Queries) GetCopy(ctx context.Context, now Time) (GetCopyRow, error) {
 }
 
 const getCourse = `-- name: GetCourse :one
-SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic FROM courses WHERE id = $1
+SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic, tags FROM courses WHERE id = $1
 `
 
 func (q *Queries) GetCourse(ctx context.Context, id int64) (Course, error) {
@@ -4815,6 +5009,7 @@ func (q *Queries) GetCourse(ctx context.Context, id int64) (Course, error) {
 		&i.ApprovedAt,
 		&i.Objectives,
 		&i.Automatic,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -4833,6 +5028,28 @@ func (q *Queries) GetCourseFile(ctx context.Context, arg GetCourseFileParams) ([
 	var data []byte
 	err := row.Scan(&data)
 	return data, err
+}
+
+const getCourseNotebook = `-- name: GetCourseNotebook :one
+SELECT revision, notes, report FROM course_notebooks WHERE course_id = $1 AND person_id = $2
+`
+
+type GetCourseNotebookParams struct {
+	CourseID int64
+	PersonID int64
+}
+
+type GetCourseNotebookRow struct {
+	Revision int64
+	Notes    string
+	Report   string
+}
+
+func (q *Queries) GetCourseNotebook(ctx context.Context, arg GetCourseNotebookParams) (GetCourseNotebookRow, error) {
+	row := q.db.QueryRowContext(ctx, getCourseNotebook, arg.CourseID, arg.PersonID)
+	var i GetCourseNotebookRow
+	err := row.Scan(&i.Revision, &i.Notes, &i.Report)
+	return i, err
 }
 
 const getCoursePackage = `-- name: GetCoursePackage :one
@@ -5944,9 +6161,9 @@ func (q *Queries) InsertBlueprint(ctx context.Context, arg InsertBlueprintParams
 }
 
 const insertCourse = `-- name: InsertCourse :one
-INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, objectives, automatic)
+INSERT INTO courses (slug, version, digest, title, description, style, units, submitted_by, objectives, automatic, tags)
 VALUES ($1, (SELECT coalesce(max(o.version), 0) + 1 FROM courses o WHERE o.slug = $1 AND o.approved_at IS NOT NULL),
-    $2, $3, $4, $5, $6, $7, $8, $9)
+    $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id, version
 `
 
@@ -5960,6 +6177,7 @@ type InsertCourseParams struct {
 	SubmittedBy string
 	Objectives  Strings
 	Automatic   bool
+	Tags        Strings
 }
 
 type InsertCourseRow struct {
@@ -5979,6 +6197,7 @@ func (q *Queries) InsertCourse(ctx context.Context, arg InsertCourseParams) (Ins
 		arg.SubmittedBy,
 		arg.Objectives,
 		arg.Automatic,
+		arg.Tags,
 	)
 	var i InsertCourseRow
 	err := row.Scan(&i.ID, &i.Version)
@@ -6953,6 +7172,34 @@ func (q *Queries) LaunchOutcome(ctx context.Context, launchID sql.NullInt64) (At
 		&i.GivenBack,
 	)
 	return i, err
+}
+
+const learnerClassNames = `-- name: LearnerClassNames :many
+SELECT c.name FROM class_people p JOIN classes c ON c.id = p.class_id
+WHERE p.person_id = $1 ORDER BY c.key
+`
+
+func (q *Queries) LearnerClassNames(ctx context.Context, personID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, learnerClassNames, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lend = `-- name: Lend :exec
@@ -7982,7 +8229,7 @@ func (q *Queries) ListCourseFilesIn(ctx context.Context, arg ListCourseFilesInPa
 }
 
 const listCourses = `-- name: ListCourses :many
-SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic FROM courses ORDER BY slug, id
+SELECT id, slug, version, digest, title, description, style, units, status, submitted_by, created_at, approved_at, objectives, automatic, tags FROM courses ORDER BY slug, id
 `
 
 func (q *Queries) ListCourses(ctx context.Context) ([]Course, error) {
@@ -8009,6 +8256,7 @@ func (q *Queries) ListCourses(ctx context.Context) ([]Course, error) {
 			&i.ApprovedAt,
 			&i.Objectives,
 			&i.Automatic,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}
@@ -12439,6 +12687,36 @@ func (q *Queries) SaveArchive(ctx context.Context, arg SaveArchiveParams) error 
 	return err
 }
 
+const saveCampaignPortfolio = `-- name: SaveCampaignPortfolio :exec
+INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback)
+VALUES ($1, $2, 1, $3, $4, 'null', $5)
+ON CONFLICT (assignment_id, person_id) DO UPDATE SET
+    revision = campaign_portfolios.revision + 1, submission = excluded.submission, mark = excluded.mark,
+    shared_feedback = excluded.shared_feedback,
+    previous_mark = CASE WHEN excluded.mark = 'null' AND campaign_portfolios.mark <> 'null'
+                         THEN campaign_portfolios.mark ELSE campaign_portfolios.previous_mark END
+`
+
+type SaveCampaignPortfolioParams struct {
+	AssignmentID   int64
+	PersonID       int64
+	Submission     string
+	Mark           string
+	SharedFeedback string
+}
+
+// The caller checks the shared revision in the same write transaction.
+func (q *Queries) SaveCampaignPortfolio(ctx context.Context, arg SaveCampaignPortfolioParams) error {
+	_, err := q.db.ExecContext(ctx, saveCampaignPortfolio,
+		arg.AssignmentID,
+		arg.PersonID,
+		arg.Submission,
+		arg.Mark,
+		arg.SharedFeedback,
+	)
+	return err
+}
+
 const saveCourseFile = `-- name: SaveCourseFile :exec
 INSERT INTO course_files (course_id, path, data) VALUES ($1, $2, $3)
 `
@@ -12451,6 +12729,31 @@ type SaveCourseFileParams struct {
 
 func (q *Queries) SaveCourseFile(ctx context.Context, arg SaveCourseFileParams) error {
 	_, err := q.db.ExecContext(ctx, saveCourseFile, arg.CourseID, arg.Path, arg.Data)
+	return err
+}
+
+const saveCourseNotebook = `-- name: SaveCourseNotebook :exec
+INSERT INTO course_notebooks (course_id, person_id, revision, notes, report)
+VALUES ($1, $2, 1, $3, $4)
+ON CONFLICT (course_id, person_id) DO UPDATE SET
+    revision = course_notebooks.revision + 1, notes = excluded.notes, report = excluded.report
+`
+
+type SaveCourseNotebookParams struct {
+	CourseID int64
+	PersonID int64
+	Notes    string
+	Report   string
+}
+
+// The caller checks the expected revision in the same write transaction.
+func (q *Queries) SaveCourseNotebook(ctx context.Context, arg SaveCourseNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, saveCourseNotebook,
+		arg.CourseID,
+		arg.PersonID,
+		arg.Notes,
+		arg.Report,
+	)
 	return err
 }
 

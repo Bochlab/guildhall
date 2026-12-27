@@ -46,20 +46,28 @@ A -> B: goes
 
 [ref]: https://example.com
 `
-const pages = Object.entries({ ...files, "odd.md": ODD })
 const schema = getSchema(blocks)
+// Edits produce new documents. Both checks can start from the same original, in either order.
+const pages = Object.entries({ ...files, "odd.md": ODD }).map(([name, text]) => {
+  let original: ReturnType<typeof open> | undefined
+  return { name, text, read: () => original ??= open(text, schema) }
+})
 const lines = (a: string, b: string) => { const x = a.split("\n"), y = b.split("\n"); return Math.max(x.length, y.length) - x.filter((l, i) => l === y[i] || l === y.at(i - x.length)).length }
 
-test("every page of the repository comes back as it was", () => {
+test("the Markdown corpus includes the repository pages", () => {
   expect(pages.length).toBeGreaterThan(40)
-  for (const [name, text] of pages) { const page = open(text, schema); expect(save(page.doc, page), name).toBe(text) }
+})
+
+test.each(pages)("$name comes back as it was", ({ name, text, read }) => {
+  const page = read()
+  expect(save(page.doc, page), name).toBe(text)
 })
 
 test("a word more in a block changes the line it is in, and no other", () => {
   let raw = 0, edits = 0
   const wide: string[] = []
-  for (const [name, text] of pages) {
-    const page = open(text, schema)
+  for (const { name, text, read } of pages) {
+    const page = read()
     page.kept.forEach(({ node, src }, i) => {
       if (node.type.name === "raw") return void raw++
       // After the last text of the block.

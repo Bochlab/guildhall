@@ -75,7 +75,11 @@ func (c *Catalog) Export(ctx context.Context, id int64, base string) (co db.Cour
 	cs.Course.ID = publisherBase + url.PathEscape(co.Slug)
 	cs.Course.Title, cs.Course.Description = lang(co.Title), lang(cmpOr(co.Description, co.Title))
 	for _, u := range us {
-		cs.AUs = append(cs.AUs, xmlAU{ID: exportedAU(co.Slug, u.Key, key), MoveOn: MoveOnPassed, MasteryScore: strconv.FormatFloat(u.PassMark, 'f', -1, 64),
+		moveOn, mastery := MoveOnPassed, strconv.FormatFloat(u.PassMark, 'f', -1, 64)
+		if u.MoveOn == MoveOnNotApplicable {
+			moveOn, mastery = MoveOnNotApplicable, ""
+		}
+		cs.AUs = append(cs.AUs, xmlAU{ID: exportedAU(co.Slug, u.Key, key), MoveOn: moveOn, MasteryScore: mastery,
 			// Guildhall lets no other site frame it.
 			LaunchMethod: "OwnWindow", Title: lang(cmpOr(u.Title, u.Key)), Description: lang(cmpOr(u.Summary, cmpOr(u.Title, u.Key))),
 			URL: base + "/launch/" + key + "/" + url.PathEscape(u.Key)})

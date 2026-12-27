@@ -115,6 +115,57 @@ units:
 	return filepath.Join(root, "courses/mixed"), map[string][]byte{"kali-desktop": append(kaliConfig(t)["kali-desktop"], []byte("# CANARY7f3a-config\n")...)}
 }
 
+func TestPracticeRangePackage(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		style     string
+		checks    bool
+		wantError string
+	}{
+		{"course", true, ""},
+		{"course", false, "has no checks"},
+		{"exam", true, "only an ordinary Course"},
+		{"ctf", true, "only an ordinary Course"},
+	} {
+		t.Run(tc.style+tc.wantError, func(t *testing.T) {
+			dir, cfg := mixedCourse(t, tc.style, "Mixed")
+			yml := filepath.Join(dir, "course.yml")
+			b, err := os.ReadFile(yml)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := strings.Replace(string(b), "    key: two", "    move_on: NotApplicable\n    key: two", 1)
+			if !tc.checks {
+				body, _, _ = strings.Cut(body, "    checks:")
+			}
+			if err := os.WriteFile(yml, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			p, err := catalog.FolderPackage(dir, cfg)
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("build error = %v, want %q", err, tc.wantError)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			au := p.Manifest.AUs[5]
+			if au.Kind != "range" || au.MoveOn != "NotApplicable" || au.EffectiveMoveOn != "NotApplicable" {
+				t.Fatalf("practice AU: %+v", au)
+			}
+			files := unzipped(t, p.Zip)
+			if got := cmi5Of(t, files).AUs[5].MoveOn; got != "NotApplicable" {
+				t.Fatalf("cmi5 moveOn = %q", got)
+			}
+			if strings.Contains(files[au.Data], canary) {
+				t.Fatal("practice AU leaked a Check")
+			}
+		})
+	}
+}
+
 // The same files make the same package, whatever their times, and what a Range design runs is no part of it.
 func TestACoursePackageIsTheSameBytesOnEveryBuild(t *testing.T) {
 	t.Parallel()

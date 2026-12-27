@@ -713,27 +713,24 @@ func TestAResultReachesTheLMSOnceWhateverHappens(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, root := a.unitRange(kim, "flags", "one")
-	tries := func(n int) {
-		t.Helper()
-		was := l.calls()
-		eventually(t, "Guildhall tries", func() bool { return l.calls() >= was+n })
-	}
 	away := func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(503); return true }
 	l.setAnswer(away)
+	before := l.calls()
 	a.submitFlags(kim, allFlags(root))
-	tries(1)
 	state := func() map[string]any {
 		_, all := a.list(admin, "/api/lms/1/launches")
 		return all[0]
 	}
-	eventually(t, "the Admin sees it wait", func() bool { s := state(); return s["state"] == "waiting" && s["problem"] == "the LMS answered 503" })
+	eventually(t, "the Admin sees it wait", func() bool {
+		s := state()
+		return l.calls() > before && s["state"] == "waiting" && s["problem"] == "the LMS answered 503"
+	})
 	// It takes the next one and loses the answer; then Guildhall starts again.
-	lost := false
+	lost := make(chan int, 1)
 	l.setAnswer(func(w http.ResponseWriter, r *http.Request) bool {
-		if lost || r.Method != "PUT" {
-			return lost
+		if r.Method != "PUT" {
+			return false
 		}
-		lost = true
 		rec := httptest.NewRecorder()
 		l.answer = nil
 		l.mu.Unlock()
@@ -741,10 +738,19 @@ func TestAResultReachesTheLMSOnceWhateverHappens(t *testing.T) {
 		l.mu.Lock()
 		l.answer = away
 		w.WriteHeader(504)
+		lost <- rec.Code
 		return true
 	})
 	a.start()
-	tries(1)
+	// The retry can finish before start returns. Observe that PUT, not a later request.
+	select {
+	case code := <-lost:
+		if code < 200 || code >= 300 {
+			t.Fatalf("the LMS did not accept the PUT before losing the reply: %d", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the LMS never received the retried PUT")
+	}
 	l.setAnswer(nil)
 	a.start()
 	l.waitTold("kim", []string{"initialized", "completed", "passed"})

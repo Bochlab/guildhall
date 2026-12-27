@@ -8,6 +8,9 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 | check content from CI | [`guildhall check`](ai-agents.md#check-a-folder-from-ci) | an API key |
 | work on drafts, releases and Test runs from a script | [the Forge API](#forge-api) | an API key |
 | read learning records from another system | [xAPI](#learning-records) | a record reader |
+| browse registered Ludus content | [Ludus Sources](#ludus-sources) | an Admin's login |
+| save private notes and reports | [Course notebooks](#private-course-notebooks) | a learner’s own login |
+| submit or mark a Campaign portfolio | [Campaign portfolios](#campaign-portfolios) | a Guildhall login |
 | see who did what, or export results | [the audit and exports](#audit-and-exports) | an Admin's own login |
 | open Range Units from another LMS | [cmi5](#launch-from-another-lms) | an LMS an Admin listed |
 | watch that Guildhall runs | [health](#health) | nothing |
@@ -39,7 +42,7 @@ Send a key over https only. When the certificate is one Guildhall made itself, n
 
 `GET /api/me`
 
-Try a new key with it. `isAdmin` and `isAuthor` say what its person may do. A key that ended answers 401.
+Try a new key with it. The response includes the person's numeric `id`. `isAdmin` and `isAuthor` say what its person may do. A key that ended answers 401.
 
 ```bash
 hall /api/me
@@ -47,6 +50,7 @@ hall /api/me
 
 ```json
 {
+  "id": 17,
   "email": "sam@example.com",
   "roles": ["learner", "author"],
   "isAdmin": false,
@@ -89,7 +93,7 @@ A refusal says why in `error`, in words for people. Go by the status, and by `co
 | an archive | 64 MB packed, 128 MB unpacked, 5,000 files |
 | a file of a Course, and all files of one | 30 MB, and 60 MB |
 | uploads, saves over 1 MB and Git pulls at once, for everyone | 2 |
-| a request over MCP | 1 MB |
+| a request over MCP | 1,048,576 bytes |
 | a page of statements | 100, or 10 with attachments |
 | a page of the audit, an export or the actors | 500 |
 | one export | 200,000 items, readable for 24 hours |
@@ -249,6 +253,8 @@ hall '/api/forge/archives?base=courses/first-steps@3' \
 `GET /api/forge/projects/{id}`
 
 Its files, its releases, and what Check finds in the newest revision. Without `problems` it can be released. `warnings` stop nothing. `needs` names a Range design to publish first. `comments` are what reviewers said of the releases they sent back, each with its answer and, once it is done, `doneBy`; people answer them in the Forge.
+
+For a valid authored Course, `learnerView` is the saved revision's card and outline, with `tags` when set and `moveOn` on each unit. `NotApplicable` identifies units that are optional for completion. If `learnerView.banner` is true, [read `banner.png` from that revision](#read-a-file). The outline contains no launch links, answers or grading commands. `learnerView` is omitted for imported cmi5 Courses. When `project.live` names a published Course release, `livePublic` tells whether that release is Public.
 
 ```bash
 hall /api/forge/projects/12
@@ -473,6 +479,8 @@ hall /api/forge/releases/7
 |---|---|---|
 | `unit` | string | the key of the Course's Range Unit to test; empty for a Range design |
 
+A Test run grades Checks directly. To verify `require_domain`, [try learner Submit](windows-checks.md#check-a-domain-member). An unavailable domain connection returns 409 before grading and uses no Attempt.
+
 Then read the release every few minutes. Its Test run goes from `launching` over `grading` to `solve`, where every Check failed on the untouched Range as it should, and ends as `passed` or `failed`.
 
 ```bash
@@ -560,17 +568,19 @@ hall /mcp -H 'Content-Type: application/json' -d '{
 | Tool | Arguments | What it does |
 |---|---|---|
 | `read_instructions` | optional: `from` | how to write content here. An agent reads it first |
-| `read_guide` | `about`: course or range-design; optional: `from` | how to make a good one: the same text as the skill |
+| `read_guide` | `about` (course, range-design or art), optional `from` | how to make a good one: the same text as the skill |
 | `list_projects` | optional: `search` | the Courses and Range designs, with their ids |
 | `read_project` | `project` | its files, what Check finds, and its releases |
 | `read_file` | `project`, `path`; optional: `revision`, `from` | a text file of a project |
 | `create_project` | `kind`, `name`, `title` | begins a Course, CTF, Exam or Range design |
-| `save_files` | `project`, `revision`, `files`; optional: `deleted`, `note` | saves text files as one new revision, and answers with what Check finds |
+| `save_files` | `project`, `revision`, `files`, optional `images`, `deleted`, `note` | saves text and pictures together and reports Check results |
 | `make_release` | `project`, `revision` | fixes the newest revision as a release |
 | `start_test_run` | `release`; optional: `unit` | deploys a real Range, so an agent asks its person first |
 | `read_release` | `release` | where a release is, and how its Test runs go |
 | `send_test_answers` | `test_run`; optional: `answers` | has the solved Range graded |
 | `destroy_test_range` | `range` | removes the Range of a Test run |
+
+For `save_files`, pass `files` as a list of objects with `path` and `text`. Map each project-relative path in `images` to standard base64 without a data URL prefix. The extension must match the image format (`.png`, `.jpg`, `.jpeg`, `.gif` or `.webp`). Use `files: []` for pictures alone, and put each path in only one of the two fields. The [request limit](#limits) includes the encoded data and JSON. The call saves one draft revision using the supplied `revision` as its base. If the tool reports that it saved a revision but could not check it, read the project again before retrying.
 
 ## Learning records
 
@@ -683,6 +693,92 @@ The identifiers you gave, as an xAPI Person. Guildhall adds no name or email: th
 
 To have records come to you instead, an Admin turns on **Forward to another LRS** beside the readers and gives an https address, a key and a secret. Guildhall then sends each new statement there with `PUT <address>/statements` and HTTP Basic, in order, and tries again while the other store is away. Older statements are not sent. Grades never wait for it.
 
+## Ludus Sources
+
+### Browse the catalog
+
+`GET /api/ludus/sources`
+
+Use an Admin session. Without a query, `sources` lists the registered Sources with IDs and sync status. With `source` set, `sourceId` identifies the catalog and `assets` lists entries by `kind`, with `version`, `installedVersion`, `state` and `requires`. Dependencies in `requires` can include templates, roles and collections. The route is read-only and omits repository URL and raw sync error fields.
+
+| Query | Type | What it is |
+|---|---|---|
+| `source` | string | a Source ID from `sources` |
+
+An invalid ID returns 400, an unknown Source returns 404, and a catalog read failure from Ludus can return 502.
+
+## Private Course notebooks
+
+`GET /api/learn/courses/{slug}/notebook`
+
+Returns the signed-in person's private notebook for the ordinary Course release they can see in Learn. The response contains `viewer` (the signed-in person's numeric ID), `version` (the Course version's numeric ID), `revision`, `notes` and `report`. A new notebook has revision zero and two empty strings. An unavailable Course, Exam or CTF returns 404. An external LMS login receives 403.
+
+`POST /api/learn/courses/{slug}/notebook`
+
+Send all five fields from the read, with the updated `notes` and `report`. Each text field accepts up to 32,000 Unicode characters and excludes NUL. Send an empty string to clear a field. A successful save returns 204 and increases the revision by one. An invalid body returns 400, an account change returns 403, and a stale version or revision returns 409. Read the current notebook before retrying a conflicting save.
+
+Each account saves its own draft. Instructors and Admins see only their own notebooks through Learn. Notebook drafts stay out of Course progress, grades, rosters and learning record exports. Whole-database backups include drafts. Protect them accordingly.
+
+## Campaign portfolios
+
+These routes use a signed-in Guildhall session. An Admin or an Instructor of the Campaign's Class can review portfolios if they are outside that Class's learner roster. An unauthorized staff request receives 403. Learners use the Learn route for their own portfolios. Reviewers and learners can still read a portfolio after the Campaign closes while the learner remains on its roster. In these routes, `{id}` is the Campaign assignment ID and `{person}` is the learner's numeric person ID.
+
+### Read a Campaign rubric
+
+`GET /api/assignments/{id}/rubric`
+
+Returns the attached rubric in `rubric`, which is omitted if the Campaign has none.
+
+### Attach a Campaign rubric
+
+`POST /api/assignments/{id}/rubric`
+
+Send a rubric with `instructions`, a `passMark` from 1 to 100, `sections` and `gates`. Each section has a `title`, a positive `weight`, a percentage `minimum` from 0 to 100, and at least one entry in `criteria`. Weights add to 100. Each gate is a distinct sentence for the reviewer to verify.
+
+Each criterion has a unique `key` of up to 64 lowercase letters, digits, underscores or hyphens, starting with a letter or digit. Include a `title`, a learner-visible `guide`, an integer `max` from 1 to 10,000, and a `source` of `manual`, `quiz` or `range`. Each automatic criterion names a distinct Unit using its Campaign Course slug in `course` and its key in `unit`. Optional practice Range Units cannot be scored. Set `required` on an automatic criterion if passing the portfolio requires full points backed by a pass on that Unit.
+
+The rubric becomes visible to the Class as soon as it is attached. A successful write returns 204. A second attachment returns 409.
+
+### Find submitted portfolios
+
+`GET /api/classes/{id}/progress`
+
+The grid covers work assigned to this Class directly or through a Campaign. A Course appears once at least one member is taking it. `courses[].assigned` indicates a direct assignment. `courses[].units` counts required Units in the latest approved version. For an individual learner, use `members[].courses[slug].units` for the version they are taking.
+
+For a [Class roster](tour.md#teach-a-class), match each entry in `members[].campaigns` to `campaigns[]` by `id`. Show `stepsDone` out of the length of `steps`. For example, a learner with two passed Courses in a six-Course Campaign has `stepsDone: 2` even if they have started Course 3. Use `steps[].locked` to distinguish a later Course from one the learner can open.
+
+Eligible reviewers see `members[].campaigns[].portfolio` as `submitted` or `released`. The field is absent before submission and for other viewers. Course completion is independent of submission. Use the Campaign and member IDs to read the work.
+
+### Read a portfolio for marking
+
+`GET /api/assignments/{id}/portfolios/{person}`
+
+Returns the portfolio's `rubric`, `text`, `revision` and `mark` for the named Class member. A new portfolio starts at revision 0. If there is no rubric, both `rubric` and `mark` are omitted. Until release, automatic marks use the best comparable result from the learner's applicable Course release. A measured zero appears as `0` in `marks`. A criterion with no available evidence has no entry. After resubmission, `previous` can hold the prior draft for staff review.
+
+### Save a mark or release feedback
+
+`POST /api/assignments/{id}/portfolios/{person}`
+
+Send the last read `revision` and manual `marks` keyed by criterion. Use quarter-point increments from zero to the criterion's maximum. Send `gates` as booleans in rubric order and `feedback` as plain text of up to 4,000 characters.
+
+- Set `release` to `false` to save a private draft or return a released mark to draft.
+- With `release` false and `shareFeedback` true, save the draft and replace the dated `sharedFeedback` visible to the learner. Sharing requires submitted work, nonblank feedback and a mark still in draft. Return a released mark to draft in a separate request first.
+- Set `release` to `true` to publish a snapshot of the mark and feedback to the learner. Release requires submitted text and one boolean per gate. A second release returns 409 until the reviewer returns the mark to draft. `mark.complete` is false when any criterion is unscored, and a pending mark can be released. `mark.passed` requires a complete mark, the overall pass mark, each section minimum, any required Unit passes and every sign-off.
+
+A successful write returns 204 and advances the revision.
+
+### Read your portfolio
+
+`GET /api/learn/campaigns/{id}/portfolio`
+
+Returns your portfolio and its current revision. Before a rubric is attached, the response omits `rubric`. The `mark` appears only while it is released. A separately shared `sharedFeedback` note remains visible on return to draft and after resubmission.
+
+### Save your portfolio
+
+`POST /api/learn/campaigns/{id}/portfolio`
+
+The portfolio contains only the submitted Markdown. Guildhall never looks up a notebook on the reviewer’s behalf. Send the last read `revision` and the full replacement `text`, nonblank and up to 32,000 characters. Submitting requires an attached rubric, an open Campaign and no released mark. The Campaign's due date is a reminder. Saving moves draft marks to the staff-only previous review and advances the revision. A successful write returns 204. If either a submission or a mark save fails with 409 and code `moved`, read the portfolio again for its current revision.
+
 ## Audit and exports
 
 For an Admin signed in to Guildhall in a browser. No API key opens them. A `GET` opens by its address. To start an export, open the browser's console on a page of Guildhall, as the example shows. Each read is itself in the audit.
@@ -692,6 +788,8 @@ For an Admin signed in to Guildhall in a browser. No API key opens them. A `GET`
 `GET /api/audit`
 
 Who did what, newest first. [Audit and records](records.md#the-audit) says what is kept, and what the events of a Range mean.
+
+Use `action=campaign.` to find rubric attachments, draft saves, feedback sharing and grade releases. These events contain identifiers and omit portfolio text, feedback and marks.
 
 | Query | Type | What it is |
 |---|---|---|
@@ -840,7 +938,7 @@ The email and xAPI actor of each ID. This is personal data: share results withou
 Another cmi5 LMS can open Guildhall's Range Units. The work and the grading stay here, and the LMS gets the result.
 
 1. An Admin lists the LMS on **Settings > Other LMSs**, with the addresses its launches name. Guildhall calls no other.
-2. Download a published Course for it with **For another LMS**. The package holds a `cmi5.xml` and no answers. An Exam has none.
+2. Download a published Course for it with **For another LMS**. The package holds a `cmi5.xml` and no answers. Required Range Units export with `moveOn="Passed"` and a mastery score. Optional practice exports with `moveOn="NotApplicable"` and no mastery score. An Exam has no package.
 3. Import it in the LMS, and leave the pass marks as they are.
 
 A newer release is another package, and the old one goes on working. When a launch is refused, see [Troubleshooting](troubleshooting.md#another-lmss-launch-is-refused-or-its-result-does-not-arrive).

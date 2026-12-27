@@ -1,0 +1,348 @@
+.campaign {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campaign-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 34%);
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 10.5rem;
+  padding: 1rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--fill);
+}
+
+.campaign .campaign-hero-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  height: 100%;
+  border-radius: inherit;
+  mask-image: linear-gradient(90deg, transparent 18%, var(--ink) 64%, transparent);
+  opacity: 0.55;
+}
+
+.campaign :is(.campaign-hero-art, .campaign-thumbnail) .cat {
+  display: none;
+}
+
+.campaign-hero-title {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.campaign-hero-title .btn {
+  margin-top: 0.5rem;
+  max-width: 100%;
+}
+
+.campaign-progress {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--bg);
+}
+
+.campaign-progress-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin-top: 0.1875rem;
+}
+
+.campaign-progress-counts > span {
+  display: flex;
+  flex-direction: column-reverse;
+  color: var(--muted);
+}
+
+.campaign-progress-counts b {
+  color: var(--ink);
+}
+
+.campaign-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 1.25rem;
+  padding-inline: 0.125rem;
+}
+
+.campaign-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.campaign-topics li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--fill);
+}
+
+.campaign-topics svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--accent);
+}
+
+.campaign-path-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.375rem;
+}
+
+.campaign-path-heading .pick button:focus-visible {
+  outline-offset: -3px;
+}
+
+.campaign-step {
+  --marker: var(--border);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.9375rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.campaign-step[data-state="passed"] {
+  --marker: var(--green);
+}
+
+.campaign-step[data-state="current"] {
+  --marker: var(--accent);
+}
+
+.campaign-step:not(:last-child)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1.25rem auto -1.25rem 0.9375rem;
+  border-left: 2px solid var(--line);
+  content: "";
+}
+
+.campaign-step[data-state="passed"]::before {
+  border-color: var(--green);
+}
+
+.campaign-marker {
+  display: grid;
+  place-items: center;
+  width: 1.9375rem;
+  height: 1.9375rem;
+  margin-top: 0.3125rem;
+  border: 2px solid var(--marker);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.campaign-marker svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.campaign-step[data-state="passed"] .campaign-marker {
+  background: var(--green);
+  color: var(--on-primary);
+  box-shadow: 0 0 var(--halo) var(--green);
+}
+
+.campaign-step[data-state="current"] .campaign-marker {
+  margin-top: 1.25rem;
+  color: var(--accent);
+}
+
+.campaign-step[data-state="locked"] .campaign-marker {
+  color: var(--muted);
+}
+
+.campaign-step-line,
+.campaign-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.campaign-step-line {
+  justify-content: space-between;
+  min-height: 2.625rem;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.campaign-step-title {
+  font-family: var(--font-display);
+}
+
+.campaign-current,
+.campaign-path-preview {
+  min-width: 0;
+  margin-block: 0.375rem;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--fill);
+}
+
+.campaign-current-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  list-style: none;
+}
+
+.campaign-current-heading::-webkit-details-marker {
+  display: none;
+}
+
+.campaign-current[open] .campaign-current-chevron {
+  transform: rotate(-90deg);
+}
+
+.campaign .campaign-thumbnail {
+  width: 9rem;
+  height: 4.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.campaign-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.625rem;
+  color: var(--muted);
+}
+
+.campaign-facts span + span::before {
+  padding-inline-end: 0.625rem;
+  content: "·";
+}
+
+.campaign-current-body {
+  margin-inline: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.campaign-path-preview {
+  margin-top: 0.75rem;
+  padding-inline: 0.875rem;
+}
+
+.campaign-next,
+.campaign-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.campaign-next {
+  padding-block: 0.625rem;
+}
+
+.campaign-next-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.campaign-next-copy:empty {
+  display: none;
+}
+
+.campaign-next-copy b {
+  display: block;
+  font-family: var(--font-display);
+}
+
+.campaign-path-preview .campaign-thumbnail {
+  width: 6.25rem;
+  height: 3.375rem;
+}
+
+.campaign-units-button {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.campaign-units-button:hover {
+  text-decoration: underline;
+}
+
+.campaign-units-button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.campaign-units {
+  padding: 0 0 0.625rem 1.5rem;
+  list-style: decimal;
+}
+
+.campaign-units li {
+  padding: 0.3125rem 0.375rem;
+  border-top: 1px solid var(--line);
+}
+
+.campaign-units li span {
+  display: inline-block;
+  margin-inline-end: 0.625rem;
+}
+
+.campaign-units li[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (width < 900px) {
+  .campaign-hero,
+  .campaign-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 540px) {
+  .campaign-hero,
+  .campaign-current-heading {
+    padding: 0.75rem;
+  }
+
+  .campaign-step {
+    gap: 0.5rem;
+  }
+
+  .campaign-current-body {
+    margin-inline: 0.75rem;
+  }
+
+  .campaign .campaign-thumbnail {
+    display: none;
+  }
+}

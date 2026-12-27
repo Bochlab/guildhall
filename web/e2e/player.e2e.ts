@@ -455,6 +455,8 @@ test("a lesson with a diagram, flashcards that come back, and a sheet to print",
   const paper = page.locator("body > article.sheet")
   await expect(paper).toBeHidden()
   await page.emulateMedia({ media: "print" })
+  // Chromium colors the page margins from the root scheme when backgrounds are printed.
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light")
   await expect(paper.getByText(/^File permissions, version \d+$/)).toBeVisible()
   await expect(paper.getByRole("cell", { name: "Read its contents" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden()
@@ -466,6 +468,13 @@ test("a lesson with a diagram, flashcards that come back, and a sheet to print",
     return Math.min(...c.getImageData(0, 0, 1, 1).data)
   }).filter((light) => light < 200))).toEqual([])
   await shots(page, "print-sheet")
+  // A reader can scroll a long command on screen. On paper the entire cell must fit.
+  const table = paper.locator(".table-scroll").first()
+  await table.evaluate((el) => {
+    el.style.width = "180mm"
+    el.querySelector("td code")!.textContent = "Get-NetFirewallProfile -Name Domain -PolicyStore ActiveStore | Select-Object Name,Enabled"
+  })
+  expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   await page.emulateMedia({ media: null })
 })
 

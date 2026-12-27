@@ -737,8 +737,8 @@ func TestTheImportLimitsHoldForTheZipAndForWhatIsComposed(t *testing.T) {
 	refused("composed over the cmi5.xml limit", importFolder(t, near, appendix("course")), kaliConfig(t), "the composed cmi5.xml would be")
 }
 
-// The sidecar beside a ZIP only adds: style, provenance and Range Units. Anything that would say again what the ZIP
-// says, or add a unit that is not a Range Unit, is refused with the path and the fix.
+// A sidecar can add style, provenance, card tags and Range Units. It cannot override the ZIP's metadata or append
+// other kinds of units.
 func TestASidecarThatOverridesTheZipOrIsNotAnAppendixIsRefused(t *testing.T) {
 	t.Parallel()
 	with := func(old, new string) map[string]string {

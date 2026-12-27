@@ -1,0 +1,14 @@
+{
+  "kind": "campaign",
+  "title": "Active Directory security with GOAD",
+  "goal": "Reconstruct, investigate and recover an enterprise directory.",
+  "courses": [
+    "quay-directory",
+    "quay-session",
+    "quay-boundaries",
+    "quay-evidence",
+    "quay-recovery",
+    "quay-board"
+  ],
+  "classIds": []
+}

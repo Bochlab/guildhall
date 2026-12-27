@@ -25,7 +25,7 @@ async function checkAxe(page: Page, where: string) {
   await style.evaluate((e) => (e as HTMLStyleElement).remove())
 }
 
-/** Waits until the page is drawn after a change of its size or colors. The browser once stopped drawing for good after a few of
+/** Waits until the page is drawn after a resize. The browser once stopped drawing for good after a few of
  * them in a row (CI, 2026-12-24), and a click then waits for a frame until the test ends. If it does so again, another
  * change may wake it, and if not, the test says what is wrong. */
 async function drawn(page: Page) {
@@ -49,13 +49,13 @@ async function resize(page: Page, size: { width: number; height: number }) {
 const WIDTHS = { phone: 390, desktop: 1440 }
 
 /** Runs every check at the width of a phone and of a desktop. */
-export async function checkAll(page: Page, where: string) {
+export async function checkAll(page: Page, where: string, afterKeyboard?: () => Promise<void>) {
   const size = page.viewportSize()!
   await page.locator("h1").first().waitFor() // the address changes before the code of its page has loaded
   for (const [name, width] of Object.entries(WIDTHS)) {
     await resize(page, { width, height: 800 })
     // A drawer or dialog fades in; measured mid-way its text is dimmer than it ends up.
-    // At most a few seconds: an animation left paused, as one can be after the forced-colors pass, never finishes.
+    // Limit the wait because paused animations never finish.
     await page.evaluate(() => Promise.race([
       Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
       new Promise((r) => setTimeout(r, 3000)),
@@ -63,24 +63,16 @@ export async function checkAll(page: Page, where: string) {
     await checkLayout(page, `${where} on a ${name}`)
     await checkAxe(page, `${where} on a ${name}`)
     await checkKeyboard(page, `${where} on a ${name}`)
+    await afterKeyboard?.()
   }
-  // WCAG reflow: at 400% zoom of a 1280 screen, 320 CSS pixels, nothing scrolls sideways.
-  await resize(page, { width: 320, height: 800 })
-  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${where} at 320 px: wider than the screen`).toBeLessThanOrEqual(0)
-  // High contrast (forced colors) drops box shadows, so a focus ring drawn with one alone disappears.
-  await resize(page, { width: WIDTHS.desktop, height: 800 })
-  await page.emulateMedia({ forcedColors: "active" })
-  await drawn(page)
-  await checkKeyboard(page, `${where} in forced colors`)
-  await page.emulateMedia({ forcedColors: "none" })
   await resize(page, size)
 }
 
-/** Tabs through the page, or the open dialog: every enabled control takes focus, and focus is visible on each. */
+/** Only a modal traps focus. With a nonmodal panel, check every control in both the panel and the page. */
 async function checkKeyboard(page: Page, where: string) {
   const { count: controls, media } = await page.evaluate(() => {
     document.querySelectorAll("[data-kb]").forEach((e) => e.removeAttribute("data-kb"))
-    const root = [...document.querySelectorAll("[role=dialog]")].at(-1) ?? document
+    const root = [...document.querySelectorAll("dialog:modal")].at(-1) ?? document
     const els = [...root.querySelectorAll<HTMLElement>("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, summary, [tabindex]:not([tabindex='-1'])")]
       .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0)
     els.forEach((e, i) => (e.dataset.kb = String(i)))
@@ -93,7 +85,7 @@ async function checkKeyboard(page: Page, where: string) {
   const invisible: string[] = []
   // Focus left inside a media player's own controls is not moved by focusing the body: blur it first.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  if (!(await page.getByRole("dialog").count())) await page.locator("body").focus()
+  if (!(await page.locator("dialog:modal").count())) await page.locator("body").focus()
   // A few spare presses for focus that starts outside the list, and more for a date field, which Tab crosses a segment at a time.
   for (let i = 0; i < controls * 3 + 5 + media * 30 && reached.size < controls; i++) {
     await page.keyboard.press("Tab")

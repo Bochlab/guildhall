@@ -1,0 +1,46 @@
+# GOAD-Light directory topology. The native Ludus collection performs child creation and member join.
+network:
+  inter_vlan_default: REJECT
+  external_default: REJECT
+ludus:
+  - vm_name: "{{ range_id }}-DC01"
+    hostname: kingslanding
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 10
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: false}
+    domain: {fqdn: sevenkingdoms.local, role: primary-dc}
+  - vm_name: "{{ range_id }}-DC02"
+    hostname: winterfell
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 11
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_child_domain
+    role_vars:
+      ludus_child_domain_fqdn: north.sevenkingdoms.local
+      ludus_parent_domain_fqdn: sevenkingdoms.local
+      ludus_parent_dc_ip: "10.{{ range_second_octet }}.10.10"
+  - vm_name: "{{ range_id }}-SRV02"
+    hostname: castelblack
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 12
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+        depends_on:
+          - vm_name: "{{ range_id }}-DC02"
+            role: badsectorlabs.ludus_windows_utils.ludus_child_domain
+    role_vars:
+      ludus_child_domain_fqdn: north.sevenkingdoms.local
+      ludus_parent_domain_fqdn: sevenkingdoms.local
+      ludus_child_dc_ip: "10.{{ range_second_octet }}.10.11"
+      ludus_child_dc_hostname: winterfell

@@ -18,6 +18,8 @@ import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
+import { CampaignPlan } from "./CampaignPlan"
+import { TeachCampaignAssessment } from "./CampaignAssessment"
 
 
 const STATUS: Record<string, [string, "ok" | "warn" | "dim"]> = {
@@ -100,7 +102,7 @@ export function Assignments() {
           })}
         </Table>
       </Listing>
-      {making && (kind === "campaign" ? <CampaignWindow onClose={() => navigate("/teach/assignments")} /> : <AssignmentWindow onClose={() => navigate(back)} />)}
+      {making && (kind === "campaign" ? <CampaignWindow initialClass={from.get("class") ?? ""} onClose={made => navigate(made && from.has("class") ? `/teach/assignments/${made}` : back)} /> : <AssignmentWindow onClose={() => navigate(back)} />)}
     </>
   )
 }
@@ -533,6 +535,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
           })}
         </Table>
       )}
+      <TeachCampaignAssessment key={a.id} assignment={a} locked={locked} />
       <Remove what="Campaign" locked={locked} onRemove={onRemove} />
     </>
   )
@@ -545,11 +548,14 @@ const Remove = ({ what, locked, onRemove }: { what: string; locked: boolean; onR
 
 /** New Campaign: a title, a goal, at least two live Courses or CTFs in order, one Class, and its days. With from, one
  * that starts as a copy of another. With a, a change to that one: its Class and the Courses it has stay as they are. */
-function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignment; onClose: (made?: number) => void }) {
+function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?: string; a?: Assignment; from?: Assignment; onClose: (made?: number) => void }) {
   const qc = useQueryClient()
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes"), enabled: !a })
+  const [classId, setClassId] = useState(initialClass)
   const start = a ?? from
+  const [title, setTitle] = useState(start?.title ?? "")
+  const [goal, setGoal] = useState(start?.goal ?? "")
   const [picked, setChosen] = useState<string[]>(start?.steps?.flatMap((s) => s.slug ?? []) ?? [])
   const [adding, setAdding] = useState("")
   const save = useMutation({
@@ -583,10 +589,17 @@ function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignmen
       line={a ? "Members see the change at once. What they opened, passed and completed stays."
         : "Members of one Class take these Courses in order. Each later Course stays locked until they finish the preceding Courses. Once saved, the order and the Class stay; a Course can only be added at the end."}>
       <form className="mt-3" onSubmit={submit}>
+            {!start && <CampaignPlan fits={fits} locked={!courses.isSuccess || save.isPending} apply={plan => {
+              setTitle(plan.title)
+              setGoal(plan.goal)
+              setChosen(plan.courses)
+              setAdding("")
+              save.reset()
+            }} />}
             <label htmlFor="cmp-title" className="mb-1 block text-small font-semibold">Title</label>
-            <Input id="cmp-title" name="title" required maxLength={200} defaultValue={start?.title} className="mb-3" />
+            <Input id="cmp-title" name="title" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} className="mb-3" />
             <label htmlFor="cmp-goal-text" className="mb-1 block text-small font-semibold">Goal</label>
-            <textarea id="cmp-goal-text" name="goal" required maxLength={2000} rows={3} defaultValue={start?.goal} aria-describedby="cmp-goal-help" className="input mb-1 py-1.5" />
+            <textarea id="cmp-goal-text" name="goal" required maxLength={2000} rows={3} value={goal} onChange={e => setGoal(e.target.value)} aria-describedby="cmp-goal-help" className="input mb-1 py-1.5" />
             <p id="cmp-goal-help" className="mb-3 text-small text-muted">Every member reads the goal. Leave out Private titles that only some members may see.</p>
             <fieldset className="mb-3">
               <legend className="mb-1 text-small font-semibold">Courses, in order <span className="font-normal text-muted">({chosen.length} chosen, at least 2)</span></legend>
@@ -623,7 +636,7 @@ function CampaignWindow({ a, from, onClose }: { a?: Assignment; from?: Assignmen
             {a ? <p className="mb-3 text-small"><b className="font-semibold">Class</b> {a.classes[0]?.name ?? "Deleted"}</p> : (
               <>
                 <label htmlFor="cmp-class" className="mb-1 block text-small font-semibold">Class</label>
-                <select id="cmp-class" name="class" required defaultValue="" className="input mb-3">
+                <select id="cmp-class" name="class" required value={classId} onChange={event => setClassId(event.target.value)} className="input mb-3">
                   <option value="">{classes.isPending ? "Loading Classes..." : classes.isError && !classes.data ? "Classes unavailable" : classes.data?.length ? "Choose one Class" : "No Classes yet: an Admin makes one under Classes"}</option>
                   {(classes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({peopleWord(c.members.length)})</option>)}
                 </select>

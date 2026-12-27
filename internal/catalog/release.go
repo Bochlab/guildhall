@@ -148,7 +148,7 @@ func (c *Catalog) freezeCourse(ctx context.Context, slug string, files source.Fi
 	rel.Digest = digest(parts...)
 	return func(ctx context.Context, q *db.Queries) error {
 		row, err := q.InsertCourse(ctx, db.InsertCourseParams{Slug: slug, Digest: m.InputDigest, Title: co.Title, Description: co.Description, Style: co.Style,
-			Units: units, SubmittedBy: rel.Email, Objectives: co.Objectives, Automatic: allAutomatic(m)})
+			Units: units, SubmittedBy: rel.Email, Objectives: co.Objectives, Automatic: allAutomatic(m), Tags: co.tags})
 		if err != nil {
 			return err
 		}

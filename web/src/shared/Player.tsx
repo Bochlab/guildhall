@@ -3,14 +3,16 @@ import { ArrowDown, ArrowRight, ArrowUp, Check, LogIn, RotateCcw, Save, Send, X 
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AUMedia, AUQuestion, AUView } from "@/api/types"
+import { useNotebook } from "./useNotebook"
+import type { AUMedia, AUQuestion, AUView, LearnCourse } from "@/api/types"
 import { Badge, Button, Input, Note } from "@/components/ui"
 import { duration, plural } from "@/lib/course"
 import { draftKey, dropDraft, keepDraft, readDraft, sameAnswers } from "@/lib/draft"
-import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
+import { ActivityHead, ActivityNav, ActivityOutline, Around, LearnerOutline, LearnerOutlineButton, Reading, useLearnerOutline } from "./Activity"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { useMe } from "./me"
 import { Also, Units } from "./ToUnit"
+import "./learner-activity.css"
 
 const Flashcards = lazy(() => import("./Flashcards"))
 const Sheet = lazy(() => import("./Sheet"))
@@ -39,6 +41,7 @@ export type PlayTarget = {
   /** the Course's name and version, as a printed sheet says them */
   course: string
   edition: string
+  notebook?: LearnCourse
   preview?: boolean
   /** what to do once this unit is done: the Course's next step, or its result once nothing is left */
   after?: { title: string; to: string; result?: boolean }
@@ -57,7 +60,9 @@ export type PlayTarget = {
 }
 
 /** The activity player, on a learner's Course or a staff Preview. */
-export function Player({ review, target }: { review: boolean; target: PlayTarget }) {
+export function Player({ review, target, rangeShortcut }: {
+  review: boolean; target: PlayTarget; rangeShortcut?: (locked: boolean) => ReactNode
+}) {
   const navigate = useNavigate()
   const [view, setView] = useState<AUView>()
   const [base, setBase] = useState("")
@@ -105,7 +110,7 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
 
   return (
     <>
-      <ActivityNav around={target.around} lock={lock} />
+      {(target.preview || held || !view) && <ActivityNav around={target.around} lock={lock} />}
       {held ? (
         <div className="grid max-w-xl gap-3">
           <h1>Open this activity?</h1>
@@ -130,7 +135,7 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
         </>
       ) : (
         <Activity v={view} base={base} target={target} again={round > 0} onView={setView} onAgain={() => setRound((n) => n + 1)}
-          onWait={setLock}
+          onWait={setLock} rangeShortcut={rangeShortcut}
           onNext={async (to) => {
             // A close Guildhall did not take throws, and the page stays, for another try.
             await api(`${base}/close`, {})
@@ -139,6 +144,7 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
             navigate(to, { state: { back: true } })
           }} />
       )}
+      {(held || !view) && rangeShortcut?.(lock)}
     </>
   )
 }
@@ -146,10 +152,11 @@ export function Player({ review, target }: { review: boolean; target: PlayTarget
 /** How a failed action left the activity: its reply lost (it may be recorded), signed out, or its launch closed here. */
 type Trouble = "" | "unknown" | "signedOut" | "closed"
 
-function Activity({ v, base, target, again, onView, onAgain, onWait, onNext }: {
+function Activity({ v, base, target, again, onView, onAgain, onWait, onNext, rangeShortcut }: {
   v: AUView; base: string; target: PlayTarget; /** opened once more, by a button that is gone now */ again: boolean; onView: (v: AUView) => void; onAgain: () => void
   /** an action is on its way, or a Submit is in doubt */
   onWait: (waiting: boolean) => void; onNext: (to: string) => Promise<void>
+  rangeShortcut?: (locked: boolean) => ReactNode
 }) {
   const qc = useQueryClient()
   const me = useMe()
@@ -293,9 +300,20 @@ function Activity({ v, base, target, again, onView, onAgain, onWait, onNext }: {
       )}
     </>
   )
+  const notebook = useNotebook(target.notebook, v.sheet ? v.text : undefined)
+  const savedOutline = useLearnerOutline()
+  const outline = notebook.open ? { ...savedOutline, open: false, toggle: () => {
+    notebook.close()
+    if (!savedOutline.open) savedOutline.toggle()
+  } } : savedOutline
+  const learnerOutline = !target.preview && target.around.units.length > 1
   return (
     <>
-      <ActivityHead title={v.title} line={review ? `Review: ${preview ? "the Preview's" : "your"} saved work, to read. Nothing you do here is recorded.` : [practice && quiz ? "Submit to see your score: it is feedback for you." : line, practice].filter(Boolean).join(" ")}>
+      <ActivityHead title={v.title} actions={(learnerOutline || notebook.button) &&
+        <div className="flex flex-wrap gap-2">
+          {learnerOutline && <LearnerOutlineButton around={target.around} outline={outline} />}
+          {notebook.button}
+        </div>} line={review ? `Review: ${preview ? "the Preview's" : "your"} saved work, to read. Nothing you do here is recorded.` : [practice && quiz ? "Submit to see your score: it is feedback for you." : line, practice].filter(Boolean).join(" ")}>
         <li>{kind}</li>
         {!!v.questions?.length && <li>{plural(v.questions.length, "question")}</li>}
         {quiz && <li>pass at {pct(v.passMark ?? 1)}</li>}
@@ -315,7 +333,14 @@ function Activity({ v, base, target, again, onView, onAgain, onWait, onNext }: {
       )}
 
       <Units.Provider value={waiting ? undefined : target.around}>
-      <div ref={box} className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.3fr)]">
+      <div ref={box} data-notebook={notebook.open || undefined} data-outline-open={learnerOutline && outline.open ? true : undefined}
+        className={target.preview ? "grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.3fr)]" : "learner-activity-layout"}>
+        {!target.preview && <div className="learner-activity-side">
+          {rangeShortcut?.(waiting)}
+          {notebook.panel}
+          {learnerOutline && <LearnerOutline around={target.around} outline={outline} lock={waiting} />}
+          {target.report && <div className="learner-activity-report">{target.report}</div>}
+        </div>}
         <div className="grid min-w-0 gap-5">
           {v.sheet && <Suspense><Sheet course={target.course} edition={target.edition} title={v.title} courseId={v.courseId} files={target.files} path={v.page ?? ""} text={v.text ?? ""} /></Suspense>}
           {v.cards && <Suspense><Flashcards cards={v.cards} review={review} calm={!!after} disabled={!!busy || !v.open} onSay={(k, knew) => act("responses", { responses: { [k]: knew ? "knew" : "missed" } })} /></Suspense>}
@@ -368,10 +393,10 @@ function Activity({ v, base, target, again, onView, onAgain, onWait, onNext }: {
           {!v.questions?.length && notices}
         </div>
 
-        <div className="grid gap-5 lg:sticky lg:top-19">
-        <ActivityOutline around={target.around} lock={waiting} />
-        {target.report}
-        </div>
+        {target.preview && <div className="grid gap-5 lg:sticky lg:top-19">
+          <ActivityOutline around={target.around} lock={waiting} />
+          {target.report}
+        </div>}
       </div>
       </Units.Provider>
     </>
@@ -461,8 +486,9 @@ function Question({ q, n, quiz, value, disabled, feedback, onPick, onCheck }: {
     <li>
       <fieldset className="grid gap-2 rounded-md border bg-control p-3">
         <legend className="float-left px-1 text-body font-bold">
-          <span className="mr-2 text-muted">{n}</span>{q.prompt}
-          {quiz && !!q.weight && q.weight > 1 && <span className="ml-2 text-small font-normal text-muted">counts {q.weight}</span>}
+          <span className="mr-2 text-muted" aria-hidden="true">{n}</span>
+          <span className="sr-only">Question {n}. </span>{q.prompt}
+          {quiz && !!q.weight && q.weight > 1 && <span className="ml-2 text-small font-normal text-muted"> counts {q.weight}</span>}
         </legend>
         {q.kind === "fill_in" ? (
           <Input aria-label={`Answer to question ${n}`} className="font-mono" value={value ?? ""} disabled={disabled} maxLength={200} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}

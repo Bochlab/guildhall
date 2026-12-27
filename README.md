@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.webp" alt="Guildhall. Pixel art of a guild hall at night: people walk up to its open door, and four flags hang between the lit windows." width="100%">
+  <img src="docs/assets/banner.webp" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags." width="100%">
 </p>
 
 <h1 align="center">A cyber university in a box</h1>
@@ -24,17 +24,21 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
 
-Five Courses teach the basics of running systems: Linux, Windows, networks, SSH with tunnels, and Active Directory.
+Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
 
-![A Course on Linux basics drawn as a path of ten stops: four are done, and the fifth says You are here](docs/assets/path.webp)
+**Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Projects → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
+
+**Follow a Path.** Continue the next lesson from Home or switch to the [Course map](docs/tour.md#follow-a-path) to see what opens next. Keep a private notebook and share a report when you’re ready.
+
+![Two GOAD Courses passed and Course 3 expanded to show the next lesson](docs/assets/path.webp)
 
 **Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
 
 ![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of four people](docs/assets/scoreboard.webp)
 
-**Teach.** Put people into Classes, assign Courses and Campaigns with dates, and see where everyone stands. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
+**Teach.** See where each learner is in a Class, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
-![A Class of four people in Teach, with each person's progress on five Courses](docs/assets/class.webp)
+![Six learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
 
 **Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
 
@@ -47,13 +51,13 @@ Five Courses teach the basics of running systems: Linux, Windows, networks, SSH 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
 <details>
-<summary>More pictures: a lesson with its Range, the Course catalog and what comes with Guildhall</summary>
+<summary>More pictures of a Range Unit, the Course catalog and the Forge Library</summary>
 
-![A lesson: seven numbered jobs on a server, and beside them the learner's running Range with its login](docs/assets/range-unit.webp)
+![MINILAB instructions with a network map control and Launch Range button](docs/assets/range-unit.webp)
 
-![The Course catalog, with a pixel-art banner and the learner's progress on each Course](docs/assets/courses.webp)
+![Course cards for GOAD, DRACARYS and other directory labs with Range labels](docs/assets/courses.webp)
 
-![The Forge's Library: the Courses, the CTF and the Range designs that come with Guildhall, ready to publish](docs/assets/ready.webp)
+![The Forge Library with 20 published GOAD Courses and their Range Unit counts](docs/assets/ready.webp)
 
 </details>
 
@@ -94,7 +98,8 @@ For access from other machines, [configure an address and a certificate](docs/in
 
 | Guide | What it covers |
 | --- | --- |
-| [Connect Ludus](docs/ludus.md) | the admin user, the certificate, the tunnel, a new key or server |
+| [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios and Ludus Sources |
+| [Connect Ludus](docs/ludus.md) | the admin user, certificate, tunnel and optional [GOAD Source](docs/ludus.md#browse-sources) |
 | [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
 | [Behind your own proxy](docs/proxy.md) | Traefik, Caddy and others |

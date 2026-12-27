@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=https://docs.ludus.cloud/schemas/range-config.json
+# GOAD directory services with a bidirectional trust between the forest roots.
+network:
+  inter_vlan_default: REJECT
+  external_default: REJECT
+ludus:
+  - vm_name: "{{ range_id }}-DC01"
+    hostname: kingslanding
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 10
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: false}
+    domain: {fqdn: sevenkingdoms.local, role: primary-dc}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_ad_forest_trust
+    role_vars:
+      ludus_trust_partner_domain: essos.local
+      ludus_trust_partner_dc_ip: "10.{{ range_second_octet }}.10.13"
+      ludus_dns_forward_zone: essos.local
+      ludus_dns_forward_server: "10.{{ range_second_octet }}.10.13"
+      ludus_enable_sid_history: false
+  - vm_name: "{{ range_id }}-DC02"
+    hostname: winterfell
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 11
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_child_domain
+    role_vars:
+      ludus_child_domain_fqdn: north.sevenkingdoms.local
+      ludus_parent_domain_fqdn: sevenkingdoms.local
+      ludus_parent_dc_ip: "10.{{ range_second_octet }}.10.10"
+  - vm_name: "{{ range_id }}-SRV02"
+    hostname: castelblack
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 12
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+        depends_on:
+          - vm_name: "{{ range_id }}-DC02"
+            role: badsectorlabs.ludus_windows_utils.ludus_child_domain
+    role_vars:
+      ludus_child_domain_fqdn: north.sevenkingdoms.local
+      ludus_parent_domain_fqdn: sevenkingdoms.local
+      ludus_child_dc_ip: "10.{{ range_second_octet }}.10.11"
+      ludus_child_dc_hostname: winterfell
+  - vm_name: "{{ range_id }}-DC03"
+    hostname: meereen
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 13
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    domain: {fqdn: essos.local, role: primary-dc}
+    roles:
+      - name: badsectorlabs.ludus_windows_utils.ludus_ad_forest_trust
+    role_vars:
+      ludus_trust_partner_domain: sevenkingdoms.local
+      ludus_trust_partner_dc_ip: "10.{{ range_second_octet }}.10.10"
+      ludus_dns_forward_zone: sevenkingdoms.local
+      ludus_dns_forward_server: "10.{{ range_second_octet }}.10.10"
+      ludus_enable_sid_history: false
+  - vm_name: "{{ range_id }}-SRV03"
+    hostname: braavos
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 14
+    cpus: 2
+    ram_gb: 4
+    windows: {sysprep: true}
+    domain: {fqdn: essos.local, role: member}

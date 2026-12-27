@@ -120,7 +120,6 @@ main > section > h2 { margin: 5rem 0 2rem; font-size: clamp(1.625rem, 3.5vw, 2.2
   .doors .door:nth-of-type(even) > div { order: 1; }
 }
 @media (max-width: 40rem) {
-  .hall { height: 15rem; object-fit: cover; object-position: 100% 50%; } /* the hall, as the header has the name */
   .door > a > span { display: block; position: absolute; right: 0; bottom: 0; padding: 0.25rem 0.625rem; border-top-left-radius: 6px; background: var(--control); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
   .top nav .hub, .find span, .find kbd { display: none; }
   .top { gap: 0.5rem; }

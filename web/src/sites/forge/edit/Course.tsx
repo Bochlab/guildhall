@@ -87,6 +87,7 @@ export function NewUnit({ y, after, onClose }: { y: Yaml; after: number; onClose
 }
 
 const RULES: Record<string, [string, string][]> = {
+  range: [["Passed", "They earn a passing score"], ["NotApplicable", "Optional practice"]],
   page: [["Completed", "They mark it as read"], ["NotApplicable", "Nothing: it is there to read"]],
   flashcards: [["Completed", "They see every card once"], ["NotApplicable", "Nothing: it is practice"]],
   knowledge_check: [["Completed", "They answer every question"], ["NotApplicable", "Nothing: it is practice"]],
@@ -100,7 +101,7 @@ function settingsLine(kind: string, u: unknown) {
   return [
     (kind === "quiz" || kind === "range") && Math.round(Number(v.pass_mark ?? 1) * 100) + "% to pass",
     kind === "range" && !!v.minutes && "about " + plural(Number(v.minutes), "minute"),
-    rule && (rule[0] === "NotApplicable" ? "nothing to complete" : "done when t" + rule[1].slice(1)),
+    rule && (rule[0] === "NotApplicable" ? (kind === "range" ? "optional practice" : "nothing to complete") : "done when t" + rule[1].slice(1)),
   ].filter(Boolean).join(", ")
 }
 // What is under a unit's settings: a problem in one of them opens them.
@@ -118,6 +119,8 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
   const page = useText(w, root + file)
   const own = typeof page.text === "string" && !rows(y.get(["units"])).some((o, k) => k !== i && (str(o, "page") === file || str(o, "instructions") === file))
   const media = rows(y.get([...at, "media"])).length
+  const course = (y.get(["style"]) || "course") === "course"
+  const rules = !old && (kind !== "range" || course || str(u, "move_on")) ? RULES[kind] : undefined
   const [open] = useState(!written && (!title.trim() || SETTINGS.includes(problem?.field?.split("/")[2] ?? "")))
   return (
     <div className="@container min-w-0">
@@ -142,7 +145,7 @@ export function UnitView({ y, i, n }: { y: Yaml; i: number; n: number }) {
               {kind === "range" && <RangeSettings y={y} at={at} />}
               {kind === "quiz" && <NumberField y={y} at={[...at, "pass_mark"]} label="Score to pass, in percent" min={1} max={100} of={0.01} />}
               {!old && kind === "page" && <CheckField y={y} at={[...at, "sheet"]} label="A cheat sheet" hint="Learners get buttons to copy it as text, download it and print it." />}
-              {!old && RULES[kind] && <SelectField y={y} at={[...at, "move_on"]} label="It is done when" options={RULES[kind].slice(1)} none={RULES[kind][0][1]} />}
+              {rules && <SelectField y={y} at={[...at, "move_on"]} label={kind === "range" ? "Course completion" : "It is done when"} options={kind === "range" && !course ? [] : rules.slice(1)} none={rules[0][1]} />}
               {!old && <KeyField y={y} at={[...at, "key"]} />}
             </div>}
             {!w.linked && <ItemActions y={y} list={["units"]} i={i} n={n} what="unit" go={go} also={own ? { files: () => [[root + file, page.text!, null]] } : undefined} />}
@@ -414,7 +417,7 @@ function RangeSettings({ y, at }: { y: Yaml; at: Path }) {
 
 const CourseMarkdown = lazy(() => import("@/shared/CourseMarkdown").then((m) => ({ default: m.CourseMarkdown })))
 
-/** What a learner reads once they passed, while their Range is still there. */
+/** A passing Attempt unlocks this explanation even after the Range is gone. */
 function Debrief({ y, at }: { y: Yaml; at: Path }) {
   const text = useDeferredValue(String(y.get(at) ?? ""))
   if (y.get(["style"]) === "exam") return null
@@ -440,9 +443,18 @@ function Checks({ y, at: unit }: { y: Yaml; at: Path }) {
   const at = [...unit, "checks"], all = rows(y.get(at)), ids = useIds(keysOf(all))
   const vms = useVMs(String(y.get([...unit, "blueprint"]) ?? ""))
   const key = String(y.get([...unit, "key"]) ?? "")
+  const domain = [...unit, "require_domain"]
+  const members = vms.filter((v) => v.windows && v.domainRole === "member" && v.domain)
+  const course = (y.get(["style"]) || "course") === "course"
   return (
     <Panel id="checks-title" title="Checks">
       <p className="mb-3 text-small text-muted">What Guildhall grades when the learner submits. A Check has to fail on the untouched Range, or it proves nothing: a test run tells.</p>
+      {(!!y.get(domain) || (course && members.length > 0)) && (
+        <SelectField y={y} at={domain} label="Domain connection before Submit" none="No domain check"
+          options={members.map((v) => [v.name, shortName(v.name) + " · " + v.domain])}
+          className="mb-4"
+          hint="Choose a Windows member with a state Check in this unit. If Guildhall cannot confirm its domain connection, the learner can retry without using a Submit." />
+      )}
       <ol className="grid gap-4" aria-label="Checks">
         {all.map((c, i) => <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" /><li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>{c === BY_HAND ? <p className="text-small">Check {i + 1} is written by hand: change it in the file.</p> : <OneCheck y={y} at={[...at, i]} i={i} n={all.length} list={at} vms={vms} within={key + "/"} />}</li></Fragment>)}
         <Undo y={y} list={at} i={all.length} as="li" />

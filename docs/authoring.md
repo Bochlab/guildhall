@@ -16,6 +16,61 @@ Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to 
 
 They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
 
+## Check the learner view
+
+Open a Course project in **Forge → Projects → Learner view**. The card reflects the saved revision. The status above it tells you who can find the live release. Save edits before checking them.
+
+- **Open Course preview** shows the description, objectives, outline and Range requirements.
+- **Try Course** plays a temporary Preview. It records no learner progress. Range results are simulated. Use **Test runs** to check a real Range.
+
+For optional practice, check the optional label in the outline and finish the required Units without launching a Range. In a real rehearsal, pass the practice Unit and check that its Debrief is still available after destroying the Range.
+
+For an imported publisher ZIP, review its package outline in the Library. Publisher activities run only after publication.
+
+## Offer one Course or a Campaign
+
+### Study at your own pace
+
+In **Learn > Courses**, open a card to see the description, outline and Range requirements. Choose **Start Course** to open the first available Unit, or **Save for later** to bookmark that release under **My learning** on Home in this browser. A bookmark records no progress and launches no Range. Home also shows the next lesson and keeps passed Courses under **Completed**.
+
+In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link on Home.
+
+### Keep notes and draft a report
+
+Open **Notebook** in a Course or lesson. **Notes** and **Report** save separately in your account for that Course version. Start blank, use an optional template or open a Sheet and choose **Add this Sheet to notes**. Check for **Saved** before closing the tab.
+
+**Add to report** appends all your notes once. Edit the copy in **Write** or **Markdown** and check **Preview**. Leave credentials and personal data out. Instructors can review only the text you submit in a Campaign. Exams, CTFs and external LMS launches have no notebook.
+
+### Design Courses for independent study
+
+Publish the Course and give learners access. For an ordinary Course with an optional lab, choose **Optional practice** under the Range Unit’s **Course completion** setting in Forge, or set `move_on: NotApplicable` in YAML. Learners can finish the required Units without launching the lab. The optional Unit still needs Checks. It gives feedback and can unlock a Debrief, and earns no Course credit, XP or Campaign portfolio marks. Range Units default to `Passed`, which is required in Exams and CTFs.
+
+Approve the Range designs before publishing the Course. If there are several labs, name each Range Unit after its environment and task. Learners choose one from **Range** on the outline or in a lesson. The panel stays open to show progress and connection options. Click outside it to minimize it, or choose **Open Range Unit** for the instructions and **Submit**.
+
+Set `tags: [active-directory]` in `course.yml` to show **Active Directory** on the Course card in Learn. Recognized tags use the same categories as Range designs and work for reading and quiz Courses too. When no Course tag matches a category, the card uses the category of its first Range design, if it has one. Tag changes take effect for learners on the release that includes them.
+
+To offer a self-paced path, include an ordered tag in each Course. For example, use `tags: [active-directory, "path:1/2:Directory basics"]` in the first Course and `tags: [active-directory, "path:2/2:Directory basics"]` in the second. Keep the title and total identical. The path appears when each position has one distinct, open Public Course. A Course can belong to several paths.
+
+The [GOAD Course projects](../courses/README.md) are independent Forge imports. Review their author files with staff and publish the Courses you intend to offer. The optional labs work with the corresponding approved designs. For a Class with ordered unlocks, dates or assessment, use a Campaign.
+
+### Assign work to a Class
+
+Open a Class with learners in **Teach > Classes** and choose **Assign**. Choose **Course or Range design** for a single Assignment or **Campaign** for an ordered sequence. The form keeps that Class selected. Check the selected content, order and dates before selecting **Assign** or **Assign Campaign**. You can also start under **Teach > Assignments**.
+
+To reuse a sequence, choose **Load a Campaign plan** in **New Campaign**. A JSON plan holds `kind: "campaign"`, a title, a goal and an ordered `courses` array of distinct Course slugs. **Use plan** fills the form after every Course is available in the picker. Choose the Class and dates in Teach, then check the order before assigning.
+
+Learners open the Campaign from **Learn > Paths** or Home. The next Course opens as they finish the required work in the current one. In **Teach > Classes**, use **Progress** to focus on one Course or Campaign, **Compare all** for the full grid, or **People** to manage membership. The grid shows work assigned to this Class. If learners started a Public Course independently, assign it to the Class to follow their progress here. For a Course, **Missed items** shows what to revisit for the selected Class and version.
+
+### Assess a Campaign portfolio
+
+In **Teach > Assignments**, open the Campaign. Under **Campaign assessment**, choose the [rubric JSON](api.md#attach-a-campaign-rubric), select **Review rubric**, then **Attach rubric**. The rubric is visible to the Class and attaches once. Keep answer keys out of it. An Admin or an Instructor who teaches the Class can assess its portfolios. Reviewers must stay off the Class’s learner roster.
+
+- In Learn, find **Campaign assessment** after the last Course. Choose **Open portfolio** if it’s closed, then **Add Course report** to review a saved report. Use **Edit copy** to remove private details or shorten it to fit the 32,000-character portfolio. **Reset copy** restores the saved text. Your notebook stays unchanged. Choose **Add to portfolio**, check **Preview**, then **Submit portfolio** and confirm. Edits here stay in this tab until submission. A later submission replaces the current text. Choose **Check for feedback** to refresh feedback while editing.
+- In **Class > Progress**, select the Campaign and choose **Review portfolio** on the learner’s row, or select the learner from the Campaign assessment in Teach. Guildhall fills automatic criteria from comparable Quiz and required Range attempts on the learner’s Course release. Check earlier scores against any replacement submission and repeat the verification checks.
+- **Save draft** lets reviewers for the Class see each other’s work. **Share feedback** sends the learner a note while they can still edit. **Release grade** freezes the grade and locks the portfolio, even if scores are pending. **Return to draft** hides the grade and keeps the latest separately shared note visible. The learner can resubmit during the Campaign’s open window. Due is a reminder.
+
+A Campaign receipt records Course completion independently of the portfolio grade.
+
 ## Use the same content on several installations
 
 Keep your team's content in a Git repository with the folders above at its root. In **Forge > Projects**, link it with a read-only credential if needed. Use a branch to follow ongoing work with **Pull**. For a fixed revision, enter the full 40-character commit ID on each installation. Some Git servers only allow branches and tags. In that case, compare the fetched commit with the one you reviewed. For disconnected installations, upload the same verified archive to each.
@@ -62,13 +117,15 @@ What a Course can be made of, and when to use what, is in the skill [guildhall-c
 
 A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Choose some words, and a small bar offers bold, italic, code and a link. Code is in color as you type it. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
 
-A link whose address is `#` and the key of a unit, such as `[Take over the server](#take-over)`, leads to that unit of the Course, and Check says when there is none with that key. Use it to have people launch a Range from the first lesson: the Range Unit then shows the way back to the place in the lesson they came from, and they read on while it builds.
+A link whose address is `#` and a Unit key, such as `[Open the practice instructions](#practice)`, leads to that Unit. Check flags missing keys. For early deployment, point learners to the **Range** button so they can keep reading as the Range builds.
 
 The page is a Markdown file, and only the lines you change are written anew. **Markdown** shows the file itself, and **As a learner** the finished page. Escape leaves the text, so that Tab goes on to the next button.
 
 ## The map and the YAML of a Range design
 
 The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or pull the small arrow at the corner of a VLAN to another one for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
+
+For a reproducible address variant, open **Network > Preview a variant** on a draft copy. This requires one VLAN with explicit guest addresses, both network defaults set to `REJECT`, and no custom network rules or router overrides. The same design and round number give the same addresses. Review the proposed address changes and any fixed addresses in separate roles or Course instructions. Choose **Apply to draft**, then save and test the variant before approving it.
 
 ## The path
 
@@ -140,13 +197,13 @@ The first line says what the diagram shows. `->` draws an arrow and `--` a plain
       - {key: ls, front: "Which command lists files?", back: ls}
 ```
 
-**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
+**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. In an ordinary Course, **Notebook > Add this Sheet to notes** appends the Sheet to private notes. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
 
 ## Hints and the debrief
 
 A Check takes up to five `hints`. Write them from the general to the exact: the first says what to look at, the last may name the command. A learner opens them one at a time after a Submit that did not pass the Check, and loses no points. You see how many they opened on their page under Trainees. Many opened hints at one Check mean that the lesson before it leaves something out.
 
-A Range Unit takes a `debrief` in Markdown, without images. A learner reads it once they passed, while their Range is still there: say why it worked, what a defender would have seen and what to try next. An Exam shows neither.
+A Range Unit takes a `debrief` in Markdown, without images. A passing Attempt unlocks it, including on optional practice. Learners can return to it after destroying the Range. Explain why the change worked, what a defender would have seen and what to try next. Exams show neither Hints nor Debriefs.
 
 ```yaml
     debrief: |

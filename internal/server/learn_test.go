@@ -139,6 +139,8 @@ func TestATraineeSeesAndTakesACourseOnlyWhileItIsPublic(t *testing.T) {
 	// Its images, and only its images: course.yml holds the answers.
 	if status, body, h := a.raw("GET", image, trainee); status != 200 || body != testPNG || h.Get("Content-Type") != "image/png" {
 		t.Fatalf("a Trainee loads the image: %d %q %v", status, body, h)
+	} else if !strings.Contains(h.Get("Cache-Control"), "no-store") {
+		t.Fatal("the browser can keep a Course image after access ends")
 	}
 	for _, p := range []string{"course.yml", "pages/intro.md", "one.md"} {
 		if status, body, _ := a.raw("GET", fmt.Sprintf("/api/courses/%v/files/%s", id, p), trainee); status != 404 {

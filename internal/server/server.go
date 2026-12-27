@@ -365,7 +365,7 @@ func notConnected(err error, admin bool) error {
 }
 
 func me(p identity.Person) api.Me {
-	return api.Me{Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar}
+	return api.Me{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar}
 }
 
 func setCookie(w http.ResponseWriter, token string, maxAge int) {

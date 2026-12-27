@@ -123,6 +123,10 @@ var allowlist = map[string]rule{
 	"assignment.create":            {key: "assignment", kind: "assignment"},
 	"assignment.change":            {key: "assignment", kind: "assignment", why: true}, // what changed
 	"assignment.remove":            {key: "assignment", kind: "assignment"},
+	"campaign.rubric_attach":       {key: "assignment", kind: "assignment"},
+	"campaign.portfolio_feedback":  {key: "portfolio", kind: "portfolio"},
+	"campaign.portfolio_draft":     {key: "portfolio", kind: "portfolio"},
+	"campaign.portfolio_release":   {key: "portfolio", kind: "portfolio"},
 	// Approvals.
 	"catalog.retire_blueprint": {key: "blueprint", kind: "blueprint"},
 	"catalog.retire_course":    {key: "course", kind: "course"},

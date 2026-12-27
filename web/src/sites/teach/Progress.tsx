@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Activity, Check, Clock, ListChecks, Target, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api } from "@/api/client"
-import type { Course, CourseMisses, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
+import type { Course, Miss, CourseMisses, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ShowToo } from "@/components/more"
 import { STANDING } from "@/lib/course"
@@ -16,14 +16,15 @@ import { OpenCourse } from "@/shared/Course"
 import { useLocation, Link } from "react-router"
 import { useKept } from "@/shared/place"
 import { useMe } from "@/shared/me"
+import { oneEach } from "@/lib/versions"
 
 /** A person's status in a Course, as a word in its tone, past due when they are, and on the roster the version it measures. */
-export function StandingBadges({ s, version }: { s: CourseStanding; version?: number }) {
+export function StandingBadges({ s, version, hidePastDue }: { s: CourseStanding; version?: number; hidePastDue?: boolean }) {
   const [label, tone] = STANDING[s.status] ?? [s.status, "dim"]
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className={`bdg ${tone}`}>{s.status === "passed" && <Check aria-hidden />}{label}</span>
-      {s.pastDue && <span className="bdg bad">Past due</span>}
+      {s.pastDue && !hidePastDue && <span className="bdg bad">Past due</span>}
       {version !== undefined && <span className="text-small text-muted">Measured on v{version}</span>}
     </span>
   )
@@ -72,7 +73,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
       {/* Two scopes, each titled: this version's report, then the people across every version. */}
       <h3 className="section-title mb-1.5">This version, v{c.version}</h3>
       <VersionReport courseId={c.id} titleOf={(k) => titles.get(k) ?? k} />
-      <Misses k={k} c={c} />
+      <Misses key={c.id} k={k} c={c} />
       {approved && (
         <p className="mb-3 text-small text-muted">
           People take v{approved.version}, the published version. <Link to={k.at("/people", String(approved.id))} className="text-accent hover:underline">Open v{approved.version}</Link>
@@ -125,49 +126,106 @@ function VersionReport({ courseId, titleOf }: { courseId: number; titleOf: (key:
 }
 
 const FEW = 8
+/** From how many people a share says something. */
+const RATE = 10
 
-/** The Checks and questions of a version that people have not got yet, the most missed first: what to explain again. */
+function useMisses(courseId: number, group: string) {
+  return useQuery({
+    queryKey: ["course-misses", courseId, group],
+    queryFn: () => api<CourseMisses>(`/api/courses/${courseId}/misses${group ? `?class=${encodeURIComponent(group)}` : ""}`),
+  })
+}
+
+/** What to explain again, for a published Course version and one Class. */
+export function ClassMissedItems({ slug, classId }: { slug: string; classId: number }) {
+  const list = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
+  const [pickedVersion, setVersion] = useState(0)
+  const live = (list.data ?? []).filter((c) => c.slug === slug && c.wasLive)
+  const entry = oneEach(live, (c) => c.slug)[0]
+  const version = entry?.versions.find((c) => c.id === pickedVersion) ?? entry?.shown
+  return (
+    <section className="panel mb-4 grid gap-3" id="class-missed-items" aria-labelledby="missed-title">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="missed-title" className="mr-auto text-ui font-semibold">Missed items{list.isSuccess && version && ` · v${version.version}`}</h2>
+        {list.isSuccess && version && entry.versions.length > 1 && (
+          <label className="flex flex-wrap items-center gap-2 text-small text-muted">
+            Version
+            <select className="input w-auto max-w-full" value={version.id} onChange={(e) => setVersion(Number(e.target.value))}>
+              {entry.versions.map((c) => <option key={c.id} value={c.id}>v{c.version}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {list.isError ? <ReadError what="The Course versions" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />
+        : list.isPending ? <Loading what="the Course versions" />
+          : version ? <ClassMissedRows key={`${version.id}:${classId}`} course={version} group={classId} />
+            : <p className="text-small text-muted">No published version is available.</p>}
+    </section>
+  )
+}
+
+function ClassMissedRows({ course, group }: { course: Course; group: number }) {
+  const q = useMisses(course.id, String(group))
+  return (
+    <>
+      <p className="text-small text-muted">Of those who tried each Check or question on v{course.version}, how many still need help?{course.style === "exam" && " An Exam counts once it is signed off."}</p>
+      {q.isError ? <ReadError what="Missed items" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} />
+        : q.data ? <MissedRows rows={q.data.rows} unitHref={`/teach/courses/${encodeURIComponent(course.slug)}?release=${course.id}`} label="Missed items" />
+          : <Loading what="missed items" />}
+    </>
+  )
+}
+
+/** The Course report can also include learners who are not in a Class. */
 function Misses({ k, c }: { k: OpenCourse; c: Course }) {
-  const [group, setGroup] = useKept("class", "")
-  const [all, setAll] = useState(false)
-  const q = useQuery({ queryKey: ["course-misses", c.id, group], queryFn: () => api<CourseMisses>(`/api/courses/${c.id}/misses${group && "?class=" + group}`), placeholderData: (was) => was })
-  if (q.isError && !q.data) return <ReadError what="What people get wrong" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} className="mb-3" />
-  if (!q.data) return <Loading what="what people get wrong" className="mb-3" />
-  const { classes, rows } = q.data
-  if (!classes.length && !rows.length) {
+  const [group, setGroup] = useKept(`missed-items-class:${c.id}`, "")
+  const [knownClasses, setKnownClasses] = useState<CourseMisses["classes"]>()
+  const q = useMisses(c.id, group)
+  const classes = q.data?.classes ?? knownClasses ?? []
+  if (!q.isError && !q.data && !knownClasses) return <Loading what="what people get wrong" className="mb-3" />
+  if (q.data && !classes.length && !q.data.rows.length && !q.isError) {
     return c.style === "exam" ? <p className="mb-3 text-small text-muted">What people get wrong shows here once an Exam is signed off.</p> : null
   }
-  const missed = rows.filter((r) => r.missing), shown = all ? rows : missed.slice(0, FEW)
   return (
     <section className="mb-4" aria-label="What people get wrong">
       <h3 className="section-title mb-1">What people get wrong</h3>
       <p className="mb-2 text-small text-muted">Learners who tried it and never got it right on this version, the most missed first.{c.style === "exam" && " An Exam counts once it is signed off."}</p>
-      {classes.length > 0 && (
+      {(classes.length > 0 || group) && (
         <label className="mb-2 flex w-fit items-center gap-2 text-small">Class
-          <select className="input w-auto" value={group} onChange={(e) => setGroup(e.target.value)}>
+          <select className="input w-auto max-w-full" value={group} onChange={(e) => { setKnownClasses(classes); setGroup(e.target.value) }}>
             <option value="">Everyone</option>
             {classes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             {!!group && !classes.some((x) => String(x.id) === group) && <option value={group}>Another Class</option>}
           </select>
         </label>
       )}
-      {shown.length === 0 ? <p className="text-small text-muted">{rows.length ? "Everyone who tried got everything right in the end." : "Nobody in this Class has tried anything yet."}</p> : (
-        <Table label="What people get wrong" head={["Check or question", "Not yet right", "Unit"]}>
+      {q.isError ? <ReadError what="What people get wrong" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} className="mb-3" />
+        : q.data ? <MissedRows key={group} rows={q.data.rows} unitHref={k.at("", String(c.id))} label="What people get wrong" />
+          : <Loading what="what people get wrong" />}
+    </section>
+  )
+}
+
+function MissedRows({ rows, unitHref, label }: { rows: Miss[]; unitHref: string; label: string }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? rows : rows.filter((r) => r.missing).slice(0, FEW)
+  return (
+    <div className="min-w-0">
+      {shown.length === 0 ? <p className="text-small text-muted">{rows.length ? "Everyone who tried got everything right in the end." : "No recorded results for this selection yet."}</p> : (
+        <Table label={label} head={["Check or question", "Not yet right", "Unit"]}>
           {shown.map((r) => (
             <tr key={r.unit + "/" + r.key}>
-              <td className="[overflow-wrap:anywhere]"><span className="line-clamp-3">{r.text}</span><span className="mt-0.5 flex flex-wrap gap-1.5 text-small text-muted">{r.check ? "Check" : "Question"}{r.practice && <Badge tone="dim">Practice</Badge>}</span></td>
+              <td className="[overflow-wrap:anywhere]"><span>{r.text}</span><span className="mt-0.5 flex flex-wrap gap-1.5 text-small text-muted">{r.check ? "Check" : "Question"}{r.practice && <Badge tone="dim">Practice</Badge>}</span></td>
               <Cell label="Not yet right" className="sm:w-44"><b>{r.missing}</b> of {r.tried} {r.tried === 1 ? "person" : "people"}{r.tried >= RATE && <span className="text-muted"> · {Math.round((100 * r.missing) / r.tried)}%</span>}</Cell>
-              <Cell label="Unit" className="sm:w-56"><Link to={k.at("", String(c.id)) + `#unit-${encodeURIComponent(r.unit)}`} className="text-accent hover:underline">{r.unitTitle}</Link></Cell>
+              <Cell label="Unit" className="sm:w-56"><Link to={unitHref + `#unit-${encodeURIComponent(r.unit)}`} className="text-accent hover:underline [overflow-wrap:anywhere]">{r.unitTitle}</Link></Cell>
             </tr>
           ))}
         </Table>
       )}
       {rows.length > (all ? 0 : shown.length) && <Button variant="normal" size="sm" className="mt-2" onClick={() => setAll(!all)}>{all ? "Show only the most missed" : `Show all ${rows.length} that people tried`}</Button>}
-    </section>
+    </div>
   )
 }
-/** From how many people on a share says something. */
-const RATE = 10
 
 const EVENT: Record<string, string> = {
   launch: "Launch", attempt: "Attempt", review: "Review", statement: "Statement",

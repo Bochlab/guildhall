@@ -137,7 +137,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
         </div>
       </header>
       <div className="shell">
-        <div className="menu">
+        <aside className="menu" aria-label={SITES[site].name}>
           <p className="site-name">{SITES[site].name}</p>
           <nav aria-label="Main" className="nav">
             {menu.map((m) => (
@@ -153,7 +153,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             </Link>
             {signOut}
           </div>
-        </div>
+        </aside>
         {logout.asks}
         <main className={page?.wide && "wide"}>
           {below && from && (

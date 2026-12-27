@@ -1,0 +1,352 @@
+title: GOAD - Audit certificate issuance
+tags: [active-directory, "path:7/9:GOAD specialist studies", "path:3/4:Application identity for developers"]
+description: Decide whether North Quay can approve a relief badge using supplied GOAD case evidence about certificate issuance, account binding and manifest access.
+style: course
+objectives:
+  - Correlate business approval, CA disposition, account binding and application authorization using source evidence and an explicit cutoff.
+  - Recommend least-privilege controls for issuance policy, trust custody, enrollment channels and account credential governance.
+  - Set observable validation criteria for legitimate renewal, rejection of out-of-scope activity and audit or certificate-status coverage.
+  - Transfer the review to renamed evidence and revise the release decision when a privilege relationship changes.
+units:
+  - kind: page
+    key: desk
+    title: Route the badge decision
+    page: desk.md
+  - kind: page
+    key: case-file
+    title: Join the handoff records
+    page: case-file.md
+  - kind: knowledge_check
+    key: record-check
+    title: Test the evidence join
+    questions:
+      - key: duplicate
+        prompt: West Issuer lists request 76 as pending. East Issuer lists request 76 as issued. The business ticket names West. What result is supported for that ticket?
+        answer: west
+        choices:
+          - key: east
+            text: The certificate was issued, based on East's 76.
+            feedback: Request numbers are issuer-local. Start with the issuer named in the ticket.
+          - key: west
+            text: West's request 76 was pending at its export cutoff.
+            feedback: Issuer and request ID join the ticket to West's pending record. Obtain a newer disposition if the decision cutoff moves.
+          - key: both
+            text: Both issuers worked on one badge and disagree.
+            feedback: Matching numbers across two issuers give no shared request key. Look for a separate approved correlation reference.
+      - key: silence
+        prompt: A central search is empty at 13:55. The affected source clock is verified and central delivery is confirmed only through 13:42. What should the reviewer request?
+        answer: local
+        choices:
+          - key: local
+            text: The source interval and delivery coverage through 13:55.
+            feedback: This distinguishes an empty result at the source from an incomplete view at the collector.
+          - key: target
+            text: An approval to close the report on the basis of the empty search.
+            feedback: Search silence has the collector's cutoff. A closure decision needs records covering the requested interval.
+          - key: name
+            text: A new display name for the issuer in the central filter.
+            feedback: A filter change leaves the delivery gap open. Establish coverage for this source first.
+  - kind: page
+    key: templates
+    title: Review the issuance rules
+    page: templates.md
+  - kind: page
+    key: custody
+    title: Review issuer authority
+    page: custody.md
+  - kind: knowledge_check
+    key: policy-check
+    title: Match evidence to controls
+    questions:
+      - key: editing
+        prompt: A template gives a maintenance assistant view access. An effective-rights review shows the assistant can edit the template through team membership. What needs review?
+        answer: effective
+        choices:
+          - key: view
+            text: The display name of the assistant's view role.
+            feedback: A label can state intent. Check the actual effective permission and the group that grants it.
+          - key: approval
+            text: The certificate holder's application approval.
+            feedback: The evidence concerns authority to maintain issuance rules. Inspect the template's change rights.
+          - key: effective
+            text: Effective template change rights and the approved delegation.
+            feedback: This compares actual authority with the assigned job. Preserve the assistant's approved read access.
+      - key: custody
+        prompt: A CA device attestation is current and a recovery-copy custody attestation is missing. Where should the reviewer seek assurance?
+        answer: witness
+        choices:
+          - key: controller
+            text: The controller's recent successful sign-in results.
+            feedback: They show authentication outcomes. Ask the custodians for current evidence about the recovery copy.
+          - key: witness
+            text: The recovery custodian's access record and signed witness evidence.
+            feedback: Verify those records for the copy in question and the relevant period.
+          - key: device
+            text: A new copy of the same CA device attestation.
+            feedback: The signed device evidence covers the HSM. Confirm that the separate copy meets its own custody requirement.
+  - kind: page
+    key: channels
+    title: Verify the enrollment channel
+    page: channels.md
+  - kind: knowledge_check
+    key: channel-check
+    title: Test channel assurance
+    questions:
+      - key: endpoint
+        prompt: Web enrollment meets its HTTPS and EPA requirements. Which evidence addresses a separate RPC enrollment interface?
+        answer: transport
+        choices:
+          - key: web
+            text: A second website connection with an approved server certificate.
+            feedback: That concerns web transport. Check the RPC interface's own policy and results.
+          - key: app
+            text: The manifest service's successful reader request.
+            feedback: A reader can succeed with an existing certificate. Check how the enrollment request is protected.
+          - key: transport
+            text: Effective packet privacy and approved and rejected RPC receipts.
+            feedback: This tests the protection required by that interface alongside supported use.
+  - kind: page
+    key: binding
+    title: Verify account binding
+    page: binding.md
+  - kind: page
+    key: privilege
+    title: Trace authority after sign-in
+    page: privilege.md
+  - kind: knowledge_check
+    key: binding-check
+    title: Test mapping and policy conclusions
+    questions:
+      - key: installed
+        prompt: The issuer's fix is verified. One controller is confirmed current and a second has only an open order. What release statement can the reviewer support?
+        answer: scope
+        choices:
+          - key: large
+            text: Issuance and domain authentication are verified for all servers.
+            feedback: The order records intent. Require evidence of actual state and enforcement on the second controller.
+          - key: scope
+            text: Update evidence covers the issuer and one controller.
+            feedback: State that scope. Obtain the other controller's installation, restart and binding outcomes before widening it.
+          - key: remove
+            text: The issuer update covers both controllers' binding requirements.
+            feedback: The issuer and verifier make separate decisions. Verify the participating controller outcomes individually.
+      - key: membership
+        prompt: A badge's approved purpose is viewing the slate. Its issuance policy links to a group that can approve changes. What best establishes the effect for this workflow?
+        answer: session
+        choices:
+          - key: roster
+            text: The account's standing directory membership.
+            feedback: That shows standing memberships. Obtain effective session groups and the app's decisions.
+          - key: session
+            text: Fresh session group evidence and the app's approval decision.
+            feedback: This connects the issuance-policy link to an effective permission for the observed session.
+          - key: intake
+            text: The badge desk's approval for the view-only role.
+            feedback: The desk record supplies the expected scope. Compare that expectation with the session and application receipts.
+  - kind: page
+    key: key-records
+    title: Reconcile key credential changes
+    page: key-records.md
+  - kind: knowledge_check
+    key: identity-check
+    title: Choose the identity evidence
+    questions:
+      - key: reconcile
+        prompt: An audited public-key registration change names the normal sync identity. What evidence supports concluding it was approved?
+        answer: device
+        choices:
+          - key: expire
+            text: The user's badge remains within its validity period.
+            feedback: Badge validity addresses a separate certificate. Reconcile the key registration to approved device enrollment.
+          - key: actor
+            text: The change record names a permitted service.
+            feedback: Actor evidence matters. Add the approved case, device association and matching key reference.
+          - key: device
+            text: The approved device case and sync record name the same key reference.
+            feedback: That connects the recorded write to a documented enrollment. Verify the current account state and review the writer's scope.
+  - kind: page
+    key: validation
+    title: Set conditions for reopening
+    page: validation.md
+  - kind: page
+    key: transfer
+    title: Compare two release desks
+    page: transfer.md
+  - kind: knowledge_check
+    key: release-check
+    title: Test the release criterion
+    questions:
+      - key: retest
+        prompt: A viewing badge is issued to the intended employee and its fresh session can view and amend a slate. A designated approver can still amend. Which release criterion remains unmet?
+        answer: restricted
+        choices:
+          - key: normal
+            text: Whether the designated approver kept authorized access.
+            feedback: The approver trial confirms that action. Identify the business right exercised by the viewer in the other trial.
+          - key: restricted
+            text: A reader's fresh session receives a denial to amend.
+            feedback: The pilot recorded an unauthorized permission. Correct and retest the reader's effective role before reopening.
+          - key: issued
+            text: Whether the issuer could produce the intended badge.
+            feedback: That portion of the pilot is supported. Resolve the application authorization result before reopening.
+  - kind: page
+    key: decision
+    title: Write the clearance memo
+    page: decision.md
+  - kind: page
+    key: sheet
+    title: Organize certificate evidence
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable
+  - kind: flashcards
+    key: cards
+    title: Recall the evidence boundaries
+    cards:
+      - key: join
+        front: Which fields join a desk ticket to a CA disposition?
+        back: Issuer and issuer-local request ID. Use the export cutoff and issuer plus certificate serial once issued.
+      - key: template
+        front: Which authorities should a template review distinguish?
+        back: Reading the template, enrolling under it, changing its policy, and changing who can administer it. Check effective rights.
+      - key: proof
+        front: What evidence answers whether a badge grants release authority?
+        back: Join a fresh session's effective group evidence to the application's decision for the release action.
+      - key: transport
+        front: Which protection belongs to which enrollment channel?
+        back: For web enrollment require HTTPS and applicable Extended Protection for Authentication. On the RPC enrollment interface require packet privacy.
+      - key: map
+        front: Which fields provide one common explicit strong account mapping?
+        back: Issuer plus certificate serial with approved directory mapping and verifier evidence.
+      - key: keys
+        front: What connects a directory key-registration event to legitimate enrollment?
+        back: A matching device and provisioning record, authorized actor and reference, and reconciled current account state.
+      - key: policy
+        front: What makes an issuance policy link material to authorization?
+        back: The linked group appears in the applicable session and a relying application grants the group a relevant right.
+      - key: patch
+        front: What changes a patch order into evidence for a release decision?
+        back: Records of the applicable update actually installed and effective, followed by tested behavior on each in-scope issuer or verifier.
+      - key: old
+        front: What should accompany review of old certificates after an issuance change?
+        back: Issuer and serial scope, disposition and relied-on status verification, with a responsible owner and decision deadline.
+  - kind: quiz
+    key: final
+    title: Decide what can be cleared
+    pass_mark: 0.8
+    questions:
+      - key: correlation
+        prompt: The desk ticket names South Issuer request 54. At 11:09 South records a receipt, while North Issuer records 54 as issued. Central forwarding from South is incomplete after 11:09. What can you report?
+        answer: received
+        choices:
+          - key: received
+            text: South received request 54. Its final disposition remains unknown.
+            feedback: South's receipt proves intake at the stated time. The later South source window is still needed.
+          - key: both
+            text: North’s issuance of 54 completes the desk request.
+            feedback: A CA request ID is local to its issuer. Use the South record or obtain separately approved cross-issuer evidence.
+          - key: pending
+            text: South still has request 54 pending at the cutoff.
+            feedback: The packet shows receipt. Pending and issued are recorded disposition outcomes that require further evidence.
+      - key: delegation
+        prompt: Tidewatch Agents may obtain agent certificates for supervised starters. The CA's current review shows approval scope for all departments. Which plan addresses the mismatch?
+        answer: narrow
+        choices:
+          - key: name
+            text: Rename the agent certificate to identify the supervised starter workflow.
+            feedback: Descriptive names help review. Effective agent scope and approvals determine what the CA will permit.
+          - key: narrow
+            text: Limit subjects and templates, then test approval and refusal.
+            feedback: This matches the approved workflow and provides observable proof of enforcement.
+          - key: audit
+            text: Retain the existing scope and review agent use each month.
+            feedback: Monitoring can expose decisions after they occur. Correct the issuer's overbroad authority as well.
+      - key: patch-scope
+        prompt: An issuer patch is verified and one controller accepts a strongly bound badge. The service also uses another controller whose update status is unknown. What is still required?
+        answer: second
+        choices:
+          - key: renewal
+            text: Renew the badge and repeat the sign-in on the verified controller.
+            feedback: Repetition on the first controller adds evidence for that scope. The other controller remains open.
+          - key: second
+            text: Verify the second controller’s update and test which bindings it accepts and rejects.
+            feedback: This tests the unverified decision point and supports broadening the assurance statement.
+          - key: ticket
+            text: Obtain the account owner’s approval of the renewal ticket for the same badge.
+            feedback: That supports the business request. It leaves the second controller's effective policy and decisions open.
+      - key: group
+        prompt: A viewing badge's linked group carries view-only rights in the application. A fresh observer can view and receives a denial to approve. The separate duty lead can approve. What do those facts support?
+        answer: meets
+        choices:
+          - key: broad
+            text: Move approval rights to the observer group to simplify operation.
+            feedback: That would expand authority past the approved need. Keep duty lead approval separate.
+          - key: remove
+            text: Remove the issuance policy link because a linked group appears.
+            feedback: The existence of a link is one condition. Evaluate its effective rights against the approved role.
+          - key: meets
+            text: The observed role separation meets the stated application policy.
+            feedback: The viewer's allowed and denied outcomes and duty lead's allowed result cover the observed use.
+      - key: evidence-order
+        kind: ordering
+        prompt: Arrange the records for a fresh approved certificate sign-in and ensuing app action in dependency order.
+        feedback: The work approval specifies the intended identity and action. The CA must issue before this certificate can be bound during sign-in. The application evaluates the resulting session. Use the records of each independent decision.
+        choices:
+          - key: requisition
+            text: The business owner approves the work order.
+          - key: issuer
+            text: The CA records issuance for that work order.
+          - key: authentication
+            text: The verifier recognizes the bound account in a new session.
+          - key: decision
+            text: The application records its authorization decision for that session.
+  - kind: range
+    key: practice
+    title: Reconcile a badge issuance cutoff
+    move_on: NotApplicable
+    blueprint: quay-mini
+    instructions: practice.md
+    minutes: 25
+    summary: Resolve a collision between two simulated issuer records and preserve the decision that was supported at the cutoff.
+    debrief: |
+      Request IDs belong to their issuer's namespace. A matching request number at another issuer cannot change the approved issuer's disposition. A newer event at the right issuer may change a later decision while the earlier cutoff still has its own record.
+
+      The approval and the qualifying issuer row support the hold in your saved reconciliation. An issuance result at a later cutoff would move the case to the next review. Account binding, certificate status and the manifest application's authorization still need evidence from their respective owners.
+
+      This replay used locally generated CSV exhibits. In an operational review, preserve the approval and issuer exports with evidence of their origin and coverage, and ask the issuer owner to explain gaps before treating a missing event as a refusal.
+    checks:
+      - key: cutoff-join
+        kind: state
+        required: true
+        points: 100
+        vm: '{{ range_id }}-dc01'
+        description: The reconciliation matches the ticket and latest eligible issuer row on this guest and records the supported hold.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'KINGSLANDING') { exit 1 }
+          $root = 'C:\QuayPkiPractice'
+          foreach ($name in 'Approval.csv', 'IssuerHistory.csv', 'Reconciliation.csv') {
+            if (!(Test-Path -LiteralPath (Join-Path $root $name) -PathType Leaf)) { exit 1 }
+          }
+          $approval = @(Import-Csv -LiteralPath (Join-Path $root 'Approval.csv'))
+          $history = @(Import-Csv -LiteralPath (Join-Path $root 'IssuerHistory.csv'))
+          $receipt = @(Import-Csv -LiteralPath (Join-Path $root 'Reconciliation.csv'))
+          if ($approval.Count -ne 1 -or $history.Count -ne 3 -or $receipt.Count -ne 1) { exit 1 }
+          $a = $approval[0]
+          $r = $receipt[0]
+          if ($a.RequestId -notmatch '^[1-9][0-9]{4}$' -or $a.Issuer -cne 'Harbor Desk A' -or
+              $a.CutoffUtc -cne '2026-12-01T14:00:00Z') { exit 1 }
+          $covered = @($history | Where-Object {
+            $_.Issuer -ceq $a.Issuer -and $_.RequestId -ceq $a.RequestId -and
+            [string]::CompareOrdinal($_.ObservedUtc, $a.CutoffUtc) -le 0
+          } | Sort-Object ObservedUtc -Descending)
+          if ($covered.Count -ne 1 -or $covered[0].ObservedUtc -cne '2026-12-01T13:40:00Z' -or
+              $covered[0].Disposition -cne 'Pending') { exit 1 }
+          $e = $covered[0]
+          if ($r.Issuer -cne $e.Issuer -or $r.RequestId -cne $e.RequestId -or
+              $r.ObservedUtc -cne $e.ObservedUtc -or $r.Disposition -cne $e.Disposition -or
+              $r.CutoffUtc -cne $a.CutoffUtc -or $r.Decision -cne 'Hold') { exit 1 }
+          exit 0
+        hints:
+          - Match the issuing desk and request number together. Keep the later event as evidence for a later decision.
+          - Compare your one-row export with the selected history row and the approval. Use UTC values exactly as supplied.

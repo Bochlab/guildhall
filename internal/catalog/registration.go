@@ -262,7 +262,7 @@ func (c *Catalog) record(ctx context.Context, q *db.Queries, r result) error {
 	why := ""
 	if r.signedOff != "" {
 		why = "Administrative: the Exam was signed off as passed, statement " + r.signedOff
-	} else if r.passed && r.sitting == 0 {
+	} else if r.passed && r.sitting == 0 && p.m.AUs[au].EffectiveMoveOn != MoveOnNotApplicable {
 		why = "Guildhall assessed pass, fact " + fact
 	}
 	if why != "" {

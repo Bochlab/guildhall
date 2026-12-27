@@ -8,6 +8,9 @@ and in the image, and at /licenses.txt of a running Guildhall. In the source, th
 docs/assets, test/demo and starter was made for Guildhall with an image generation tool and is under the same licence as the
 rest.
 
+The credit strip in docs/assets/banner.webp and banner-small.webp includes the Ludus and Proxmox logos.
+These marks belong to their respective owners.
+
 The grader role in internal/grader/guildhall_grader holds two files based on the work of others:
 - files/sysmonconfig.xml: olafhartong/sysmon-modular, MIT License (LICENSE-sysmon-modular.txt in the role directory).
 - files/guildhall.rules: Neo23x0/auditd, Apache License 2.0, Florian Roth.

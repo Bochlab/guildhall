@@ -1,0 +1,196 @@
+title: GOAD-Light training - Investigating directory changes
+tags: [active-directory, "path:4/6:Active Directory security with GOAD", "path:3/5:GOAD security assessment"]
+description: Reconstruct a Windows security incident, distinguish an approved editor change from an unapproved grant, and brief the sailing supervisor.
+style: course
+objectives:
+  - Select the Windows audit subcategories and source computers for directory membership and file activity.
+  - Interpret actor, group, member, session and provenance fields in supplied Windows events.
+  - Normalize and deduplicate events and build a timeline with explicit coverage limits.
+  - Match changes to approvals and test a detection rule against routine and anomalous cases.
+  - Report confirmed facts, potential business impact and unresolved questions with evidence.
+units:
+  - {kind: page, key: desk, title: "Follow the edit permission", page: desk.md}
+  - {kind: page, key: audit, title: "Choose the audit evidence", page: audit.md}
+  - kind: knowledge_check
+    key: choose-evidence
+    title: Test the audit plan
+    questions:
+      - key: directory
+        prompt: Which evidence best establishes a successful addition to a global security group in north?
+        choices:
+          - {key: file, text: "A 4663 on castelblack naming the manifest and access used", feedback: "A file operation cannot identify a directory membership change."}
+          - {key: dc, text: "A 4728 on winterfell naming the group and member", feedback: "The controller records the directory operation. Check its group and member identifiers."}
+          - {key: login, text: "A 4624 on winterfell naming the new member", feedback: "A logon creates a session. The event does not describe a group membership change."}
+        answer: dc
+      - key: attribute
+        prompt: "Directory Service Changes is enabled, but 5136 is absent. Exhibit P gives which explanation?"
+        choices:
+          - {key: sacl, text: "No audit entry covers writes to the group's member attribute", feedback: "The subcategory and an appropriate audit entry are both needed."}
+          - {key: approve, text: "No approved ticket covers the change to the group", feedback: "Windows audit generation is independent of the business approval ledger."}
+          - {key: conflict, text: "The 4728 record suppresses 5136 for the same change", feedback: "Each event has its own generation conditions. One change can have more than one evidence source."}
+        answer: sacl
+  - {kind: page, key: fields, title: "Read the membership event", page: fields.md}
+  - {kind: page, key: normalize, title: "Normalize the deliveries", page: normalize.md}
+  - kind: knowledge_check
+    key: validate-records
+    title: Verify the source records
+    questions:
+      - key: member
+        prompt: Which field identifies the account that received the group membership in W4?
+        choices:
+          - {key: subject, text: "SubjectUserSid", feedback: "This field identifies the security context that requested the change."}
+          - {key: target, text: "TargetSid", feedback: "The target of a membership addition is the group."}
+          - {key: member, text: "MemberSid", feedback: "This identifies the principal added to the target group."}
+        answer: member
+      - key: duplicate
+        prompt: "D1 and D3 share the same verified source record and event content. What should the timeline show?"
+        choices:
+          - {key: two, text: "Two additions, each dated by its collector receipt", feedback: "Two receipts can describe one operation. Compare the original records."}
+          - {key: one, text: "One addition at 10:48 UTC, with both receipts kept", feedback: "Event time orders the operation. Both receipts explain its delivery."}
+          - {key: late, text: "One addition dated by the later receipt, with that receipt kept", feedback: "The later receipt describes collector delivery. The source event time and both receipts still matter."}
+        answer: one
+  - {kind: page, key: timeline, title: "Reconstruct the shift", page: timeline.md}
+  - {kind: page, key: impact, title: "Assess the manifest risk", page: impact.md}
+  - kind: knowledge_check
+    key: bound-findings
+    title: Test the findings
+    questions:
+      - key: join
+        prompt: Which record adds logon context to W4?
+        choices:
+          - {key: x2, text: "X2, which has the same logon ID as W4", feedback: "X2 is on a different computer and names a different account."}
+          - {key: w1, text: "W1, which matches W4's host and actor", feedback: "W1 names A and is on winterfell. It records a different session ID."}
+          - {key: w3, text: "W3, which matches W4's host, actor and logon ID", feedback: "The matching local session predates W4 and supports the join. It still cannot identify the human or job behind the account."}
+        answer: w3
+      - key: file
+        prompt: What does X3 support?
+        choices:
+          - {key: lead, text: "The lead editor used WriteData on the production manifest", feedback: "The subject SID and the object and access fields establish that limited fact."}
+          - {key: relief, text: "The relief clerk used WriteData on the production manifest", feedback: "The subject SID in X3 belongs to lead.park."}
+          - {key: intact, text: "The production manifest stayed accurate throughout the shift", feedback: "Comparing file versions or dispatch records is needed. X3 does not contain file contents."}
+        answer: lead
+  - {kind: page, key: detect, title: "Design the detection", page: detect.md}
+  - {kind: page, key: report, title: "Brief the sailing supervisor", page: report.md}
+  - kind: knowledge_check
+    key: choose-response
+    title: Decide what to escalate
+    questions:
+      - key: ledger
+        prompt: What should the detector do with a matching 4728 when the approval feed is unavailable?
+        choices:
+          - {key: discard, text: "Drop the event if the service account is the usual actor", feedback: "The same service context made both case additions. Keep the evidence and check the approval when available."}
+          - {key: verify, text: "Keep the event, mark approval unverified and retry the lookup", feedback: "This preserves the event and distinguishes missing context from a verified approval decision."}
+          - {key: confirmed, text: "Keep the event and notify dispatch of a confirmed unapproved addition", feedback: "A failed lookup cannot establish what the owner approved."}
+        answer: verify
+      - key: report
+        prompt: Which action should the supervisor consider before loading the 06:10?
+        choices:
+          - {key: compare, text: "Reconcile the current manifest against the approved copy", feedback: "This addresses the unresolved business question directly while the directory owner investigates the grant."}
+          - {key: trust, text: "Use the current manifest because no relief write was logged", feedback: "A known coverage gap and limited audit selection prevent that conclusion."}
+          - {key: discard, text: "Discard the current manifest because the grant establishes tampering", feedback: "The membership event proves a directory change. It supplies no file contents."}
+        answer: compare
+  - {kind: page, key: worksheet, title: "Organize investigation evidence", page: sheet.md, sheet: true, move_on: NotApplicable}
+  - kind: flashcards
+    key: cards
+    title: Recall the evidence fields
+    move_on: NotApplicable
+    cards:
+      - {key: global-add, front: "Which audit subcategory records event 4728?", back: "Audit Security Group Management with Success auditing on the relevant domain controller."}
+      - {key: roles, front: "What do SubjectUserSid, TargetSid and MemberSid identify in 4728?", back: "The actor account, target group and added member, respectively."}
+      - {key: receipt, front: "Which timestamp orders the timeline and which shows delivery?", back: "Use source TimeCreated for the timeline. Collector receipt time describes delivery."}
+      - {key: session, front: "How can you join 4728 to 4624?", back: "Match SubjectLogonId to the New Logon ID on the same host and session, with matching account SID and plausible time."}
+      - {key: audit-entry, front: "For 4663 on a file, what else is needed when File System Success auditing is enabled?", back: "A matching system access control list audit entry for the account and access right used."}
+      - {key: approval, front: "What makes a successful group addition routine in this case?", back: "An authoritative preapproval matching the action, target group, member, required actor and event-time window."}
+      - {key: uncertainty, front: "What does a 4728 leave open about a sailing manifest?", back: "Whether a session obtained effective write access, whether the member used it, and whether the file contents changed."}
+  - kind: quiz
+    key: final
+    title: Complete the investigation quiz
+    pass_mark: 0.8
+    questions:
+      - key: source
+        prompt: Which configuration could yield useful evidence that a write right was used on the 06:10 manifest?
+        choices:
+          - {key: group, text: "Security Group Management auditing on winterfell with event forwarding", feedback: "This can record the membership change. Use evidence from the machine that hosts the file for its audited writes."}
+          - {key: forward, text: "Security log forwarding on castelblack with a manifest event filter", feedback: "Forwarding can only deliver events that are generated. Inspect effective policy and the file auditing entry."}
+          - {key: file, text: "File System Success auditing on castelblack with a matching file audit entry", feedback: "Together these can generate a record when the account uses the audited write right. Verify collection separately."}
+        answer: file
+      - key: identities
+        prompt: Which statement correctly describes W4?
+        choices:
+          - {key: correct, text: "svc.quayops added relief.temp to the north ManifestEditors group", feedback: "The subject identifies the actor context, the target identifies the group and the member field identifies who was added."}
+          - {key: inverted, text: "relief.temp added svc.quayops to the north ManifestEditors group", feedback: "The member field names the relief account. The subject field names the acting account."}
+          - {key: local, text: "file.ops added lead.park to the castelblack ManifestEditors group", feedback: "That describes X1. Compare the event ID and target and member SIDs in W4."}
+        answer: correct
+      - key: sequence
+        kind: ordering
+        prompt: Order these events on winterfell by source time.
+        feedback: "W1 at 10:45:50 precedes W2 at 10:46:00. W3 at 10:47:45 precedes W4 at 10:48:00. Collector receipts do not change those positions."
+        choices:
+          - {key: routine-logon, text: "Network logon with ID 0x2a03"}
+          - {key: lead-added, text: "Addition of lead.park to the north group"}
+          - {key: later-logon, text: "Network logon with ID 0x2b14"}
+          - {key: relief-added, text: "Addition of relief.temp to the north group"}
+      - key: scope
+        prompt: Which case should produce an unapproved-change alert for the protected north group?
+        choices:
+          - {key: local, text: "X1, because its target has the protected group's name", feedback: "X1 targets C, a different SID and a local group. It is outside this rule's scope."}
+          - {key: approved, text: "W2, because the actor is the service account", feedback: "CHG-181 explicitly approves the matched actor, member, group, action and time. Keep the record as routine."}
+          - {key: alert, text: "W4, because the approved member differs", feedback: "The change is in scope, but CHG-181 covers L rather than R. Record one alert for W4 across both deliveries."}
+        answer: alert
+      - key: impact
+        prompt: Which finding belongs in the dispatch brief?
+        choices:
+          - {key: proven, text: "The relief clerk changed the vehicle list, as shown by the unapproved group addition", feedback: "Membership documents the grant route. Evidence of an actual file operation and its contents would be needed to establish a change."}
+          - {key: qualified, text: "The unapproved grant put the list at risk. Relief account activity remains unresolved.", feedback: "The controller and approval records establish the grant, while the file server gap and limits keep the impact open."}
+          - {key: safe, text: "The vehicle list is accurate because the packet shows a write by the approved editor", feedback: "That event identifies one write right that was used. The packet has a gap and gives no file versions."}
+        answer: qualified
+  - kind: range
+    key: acquire
+    title: Corroborate two logon records on GOAD-Light
+    blueprint: goad-light
+    instructions: acquire.md
+    minutes: 35
+    summary: Preserve and corroborate local Security event references from the child domain member.
+    debrief: |
+      The member's log documents acceptance of a session on that computer. A controller record can answer a separate ticket or validation question. Neither record on its own proves an edit.
+
+      A second ingestion time for the same original computer, channel and record number is consistent with redelivery within one log generation. Preserve both receipts and count one original. After a clear or rebuild, recover the generation boundary and compare the event bodies before merging.
+
+      Your export is a locator. It cannot substitute for preservation of the source log. Name who would secure that original, how long it must remain available and what you would report if the older event no longer existed.
+    checks:
+      - key: distinct
+        kind: state
+        required: true
+        points: 35
+        vm: "{{ range_id }}-SRV02"
+        description: The joined member has two distinct local Security record references.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $m = Get-CimInstance Win32_ComputerSystem
+          if ($m.DomainRole -ne 3 -or $m.Domain -ne 'north.sevenkingdoms.local' -or $m.Name -ne 'castelblack') { exit 1 }
+          $rows = @(Import-Csv C:\ShiftEvidence.csv)
+          if ($rows.Count -ne 2 -or [long]$rows[0].RecordId -eq [long]$rows[1].RecordId) { exit 1 }
+          foreach ($r in $rows) {
+            if ($r.LogName -ne 'Security' -or $r.Id -ne '4624' -or [long]$r.RecordId -le 0) { exit 1 }
+          }
+        hints:
+          - Check the host role and inspect the file using Import-Csv.
+          - Select two different original RecordId values. Preserve LogName and Id as separate columns.
+      - key: corroborate
+        kind: state
+        required: true
+        points: 65
+        vm: "{{ range_id }}-SRV02"
+        description: Both rows agree with original events on source, channel, identifier and UTC time.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $rows = @(Import-Csv C:\ShiftEvidence.csv)
+          if ($rows.Count -ne 2) { exit 1 }
+          foreach ($r in $rows) {
+            $n = [long]$r.RecordId
+            $e = Get-WinEvent -LogName Security -FilterXPath "*[System[EventRecordID=$n and EventID=4624]]" -MaxEvents 1
+            if (!$e -or $r.LogName -ne $e.LogName -or $r.Id -ne $e.Id -or $r.MachineName -ne $e.MachineName -or $r.Utc -cne $e.TimeCreated.ToUniversalTime().ToString('o')) { exit 1 }
+          }
+        hints:
+          - Compare the older row with its origin using the Details view.
+          - Export the PowerShell event object before formatting. Keep the full UTC precision and the original computer field.

@@ -1,0 +1,237 @@
+{
+  "instructions": "Draft your Course work in Notebook → Report. At the end of your assigned Path, choose Open portfolio if closed. Select Add Course report, review the copy and choose Add to portfolio. Redact the combined text. Choose Submit portfolio to share that text with staff. Keep earlier sections when you update it. Use the criterion titles as headings. Cite case IDs, UTC times and redacted observations. Represent maps as labeled relationships in text. Include your executive decision, technical appendix and defense or typed response. Exclude credentials, connection details and raw logs. Submit updates before the deadline. A new submission clears any draft review. Grade release locks your portfolio, even if the result is pending. To resubmit, ask your instructor to return the grade to draft and check that the Campaign is open. Opens and Closes set the submission window. Due is a reminder.",
+  "passMark": 75,
+  "sections": [
+    {
+      "title": "Cumulative Quizzes",
+      "weight": 15,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "quiz-directory",
+          "title": "Directory foundations",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-directory",
+          "unit": "crossing"
+        },
+        {
+          "key": "quiz-session",
+          "title": "Authentication and access",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-session",
+          "unit": "quiz"
+        },
+        {
+          "key": "quiz-boundaries",
+          "title": "Scope and delegation",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-boundaries",
+          "unit": "boundary-quiz"
+        },
+        {
+          "key": "quiz-evidence",
+          "title": "Investigation",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-evidence",
+          "unit": "final"
+        },
+        {
+          "key": "quiz-recovery",
+          "title": "Recovery",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-recovery",
+          "unit": "signoff"
+        },
+        {
+          "key": "quiz-board",
+          "title": "New testimony",
+          "max": 5,
+          "guide": "Your best graded attempt counts. Revisit any missed decision before retrying.",
+          "source": "quiz",
+          "course": "quay-board",
+          "unit": "defense"
+        }
+      ]
+    },
+    {
+      "title": "Map and access trace",
+      "weight": 10,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "map",
+          "title": "Directory map",
+          "max": 5,
+          "guide": "Label the forests, domains and data owners. Predict which dependency could explain the help ticket. Earn two points for the relationships, two for a supported prediction and one for a limit.",
+          "source": "manual"
+        },
+        {
+          "key": "trace",
+          "title": "Access trace",
+          "max": 5,
+          "guide": "Label the principal, group and permission chain. Predict one allowed operation and one denied operation. Earn two points for the relationships, two for a supported prediction and one for a limit.",
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "Scope and investigation",
+      "weight": 20,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "scope",
+          "title": "Authority review",
+          "max": 10,
+          "guide": "Bound the approved change by actor, object and time. Earn three points for scope or chronology, three for linked evidence, two for an alternative and two for your recommendation.",
+          "source": "manual"
+        },
+        {
+          "key": "timeline",
+          "title": "Incident timeline",
+          "max": 10,
+          "guide": "Order the records by event time and explain any gaps or duplicate observations. Earn three points for scope or chronology, three for linked evidence, two for an alternative and two for your recommendation.",
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "Practical work",
+      "weight": 20,
+      "minimum": 0,
+      "criteria": [
+        {
+          "key": "restore",
+          "title": "Membership recovery Checks",
+          "max": 3,
+          "guide": "Complete every required Check in your assigned Range. Report a technical interruption to your instructor.",
+          "source": "range",
+          "course": "quay-boundaries",
+          "unit": "restore",
+          "required": true
+        },
+        {
+          "key": "record-restore",
+          "title": "Membership recovery record",
+          "max": 3,
+          "guide": "Show dated, authorized before and after observations for half credit. For the other half, document a separate continuity test and explain its limits.",
+          "source": "manual"
+        },
+        {
+          "key": "acquire",
+          "title": "Event references Checks",
+          "max": 3,
+          "guide": "Complete every required Check in your assigned Range. Report a technical interruption to your instructor.",
+          "source": "range",
+          "course": "quay-evidence",
+          "unit": "acquire",
+          "required": true
+        },
+        {
+          "key": "record-acquire",
+          "title": "Event references record",
+          "max": 3,
+          "guide": "Show dated, authorized before and after observations for half credit. For the other half, document a separate continuity test and explain its limits.",
+          "source": "manual"
+        },
+        {
+          "key": "repair",
+          "title": "NQ-41 Checks",
+          "max": 4,
+          "guide": "Complete every required Check in your assigned Range. Report a technical interruption to your instructor.",
+          "source": "range",
+          "course": "quay-recovery",
+          "unit": "repair",
+          "required": true
+        },
+        {
+          "key": "record-repair",
+          "title": "NQ-41 record",
+          "max": 4,
+          "guide": "Show dated, authorized before and after observations for half credit. For the other half, document a separate continuity test and explain its limits.",
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "title": "Capstone",
+      "weight": 35,
+      "minimum": 75,
+      "criteria": [
+        {
+          "key": "architecture",
+          "title": "Architecture",
+          "max": 15,
+          "guide": "Map both forests and service roles. Distinguish administration, trust and business flows. Include a text equivalent, evidence owners and transfer limits. Each part earns five points.",
+          "source": "manual"
+        },
+        {
+          "key": "evidence",
+          "title": "Evidence",
+          "max": 20,
+          "guide": "Earn five points each for a normalized C1–C8 timeline, record scope and duplicate handling, distinctions between observed operations, and uncertainty with a decisive follow-up.",
+          "source": "manual"
+        },
+        {
+          "key": "priorities",
+          "title": "Priorities",
+          "max": 15,
+          "guide": "Earn five points each for immediate preservation and business protection, a feasible risk order with owners and deadlines, and a temporary approval process with an expiry.",
+          "source": "manual"
+        },
+        {
+          "key": "handover",
+          "title": "Handover Checks",
+          "max": 5,
+          "guide": "Complete the approved Q-72 Range Checks. Preserve only redacted references in the portfolio.",
+          "source": "range",
+          "course": "quay-board",
+          "unit": "handover",
+          "required": true
+        },
+        {
+          "key": "bounded",
+          "title": "Scope and attribution",
+          "max": 10,
+          "guide": "Give the authority, baseline and ordered plan for five points. Corroborate the actor, member, group and time window and document exceptions for five more.",
+          "source": "manual"
+        },
+        {
+          "key": "validation",
+          "title": "Validation and recovery",
+          "max": 15,
+          "guide": "Earn five points each for independent positive and negative tests, session handling and reconciliation, and a safe reversal and release decision.",
+          "source": "manual"
+        },
+        {
+          "key": "written",
+          "title": "Written decision",
+          "max": 10,
+          "guide": "Write an actionable executive recommendation with confidence and a fact that could change it. Supply a reproducible redacted appendix. Each part earns five points.",
+          "source": "manual"
+        },
+        {
+          "key": "oral",
+          "title": "Evidence defense",
+          "max": 10,
+          "guide": "Defend a claim with source limits for four points. Respond to changed testimony for three. Explain how to protect continuity and stay within authority for three. A typed defense is equivalent.",
+          "source": "manual"
+        }
+      ]
+    }
+  ],
+  "gates": [
+    "Practical changes stayed within documented authority and were independently corroborated.",
+    "The evidence defense respects uncertainty and makes reopening conditional on independent validation."
+  ]
+}

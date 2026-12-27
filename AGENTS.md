@@ -30,11 +30,13 @@ npm --prefix web run build
 go build ./cmd/guildhall
 ```
 
+Test common workflows in Guildhall’s one theme. Skip OS appearance and motion settings in local checks, CI and release reviews. Keep shared browser checks to phone and desktop. Cover a specific layout regression in the affected flow.
+
 Pick the [tests that cover the change](CONTRIBUTING.md#tests) and adjust these example filters.
 
 ```sh
 scripts/test.sh go ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v
-scripts/test.sh web theme.test
+scripts/test.sh web look.test
 scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"
 scripts/test.sh site
 ```

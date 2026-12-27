@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, BookOpen, Check, Clock, Lightbulb, ListChecks, Send, X } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation } from "react-router"
@@ -12,6 +12,7 @@ import { day, until } from "@/lib/format"
 import { levelOf } from "@/lib/level"
 import { within } from "@/lib/sites"
 import { shortHost } from "@/lib/theme"
+import { useNotebook } from "./useNotebook"
 import { ActivityHead, ActivityNav, ActivityOutline, Around, Reading } from "./Activity"
 import { Attempts } from "./Attempts"
 import { CourseMarkdown } from "./CourseMarkdown"
@@ -36,6 +37,8 @@ export const useLearnCourse = (slug: string, enabled = true) => useLive<LearnCou
 /** One that is read. */
 export type OpenCourse = ReturnType<typeof useLearnCourse> & { data: LearnCourse }
 
+export const useRangeStatus = (enabled = true) => useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled })
+
 /** What leads on to a Course's own site, to the same page and with all its address says, when it was opened at the other's:
  * an address made without knowing its style, such as an LMS's or an old link, begins with /courses. */
 export function useOwnSite(c?: LearnCourse) {
@@ -55,19 +58,28 @@ export function NoCourse({ course }: { course: ReturnType<typeof useLearnCourse>
   )
 }
 
-/**
- * Launches the Range Unit's Range for the Course and Blueprint versions the page shows: a launch of either one moved on
- * from is refused, and the Course read again.
- */
-function useLaunch(slug: string, key: string, version: number, blueprint: number) {
+const rangeLaunchKey = (slug: string) => ["learn", slug, "range-launch"]
+export const useRangeLaunchPending = (slug: string) => useIsMutating({ mutationKey: rangeLaunchKey(slug) }) > 0
+
+/** Launches with the Course and Blueprint versions the page shows. If either moved on, the server refuses and the Course is read again. */
+function useLaunch(slug: string, key: string, version: number, blueprint: number, onResult?: (error?: Error) => void) {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: rangeLaunchKey(slug),
     mutationFn: () => api<Range>(`/api/learn/courses/${encodeURIComponent(slug)}/units/${encodeURIComponent(key)}/launch`, { version, blueprint }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["learn", slug] })
-      qc.invalidateQueries({ queryKey: ["status"] })
+    onSuccess: (_, done: () => void) => {
+      done()
+      onResult?.()
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ["learn", slug] }),
+        qc.invalidateQueries({ queryKey: ["status"] }),
+      ])
     },
-    onError: (e) => { if (e instanceof ApiError && e.code === "changed") qc.invalidateQueries({ queryKey: ["learn", slug] }) },
+    onError: (e, done) => {
+      done()
+      onResult?.(e)
+      if (e instanceof ApiError && e.code === "changed") qc.invalidateQueries({ queryKey: ["learn", slug] })
+    },
   })
 }
 
@@ -89,7 +101,8 @@ export function RangeUnit({ course, u, around, launched }: {
 }) {
   const c = course.data
   const slug = c.slug
-  const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status"), enabled: !launched }).data
+  const notebook = useNotebook(launched || course.isError ? undefined : c)
+  const status = useRangeStatus(!launched).data
   const usage = status?.usage
   // Taken away while it was open: what is written stays, and the Range is under Ranges.
   const gone = !launched && course.error instanceof ApiError && course.error.status === 404
@@ -100,7 +113,7 @@ export function RangeUnit({ course, u, around, launched }: {
   // The one next step: Launch; then the way in; then Submit, once the Workstation was opened, an answer was written or
   // this Range was submitted before; then the next unit, once this one is passed.
   const r = u.range
-  const [worked, setWorked] = useWorked() // the Range it was worked in here
+  const [worked, setWorked] = useWorkedRange() // the Range it was worked in here
   const next = launched || course.isError ? undefined : nextStep(c, u)
   const also = next && around && !c.exam && <Also what="Optional:" units={leftOut(c, u)} />
   // Where a lesson sent the person here to launch the Range: the way back to it, for while the Range comes up.
@@ -114,7 +127,8 @@ export function RangeUnit({ course, u, around, launched }: {
     <>
       {around && <ActivityNav around={around} />}
       <LudusAway status={status} />
-      <ActivityHead title={u.title} line={summaryOf(u)}>
+      <ActivityHead title={u.title} actions={notebook.button} line={summaryOf(u)}>
+        {u.moveOn === "NotApplicable" && <li>Optional practice · no Course credit or XP</li>}
         <li className="inline-flex items-center gap-1">{u.blueprint && <span className="mr-2 inline-flex"><RankGem rank={u.blueprint.rank} small /></span>}<ListChecks className="size-3.5" aria-hidden />{plural(checks.length, "Check")}, {points} pts</li>
         <li>{u.passMark !== undefined && u.passMark < 1 ? `pass at ${passAt(u.passMark, points)} pts` : "pass: every Check"}{required > 0 && `, ${required} required`}</li>
         {!!u.submits && <li className="inline-flex items-center gap-1"><Send className="size-3.5" aria-hidden />{c.exam?.state === "open" ? `${submitsLeft(u)} of ${plural(u.submits, "Submit")} left` : plural(u.submits, "Submit")}</li>}
@@ -137,7 +151,8 @@ export function RangeUnit({ course, u, around, launched }: {
       {/* Instructions, then the Range, then the Checks on a phone; the Range on the right of both on a wide screen. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 gap-y-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.5fr)] lg:grid-rows-[auto_1fr]">
         <Reading heading="Instructions" title={u.title} courseId={c.id} path={u.instructions ?? ""} text={u.text ?? ""} />
-        <div className="grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className={`grid min-w-0 gap-4.5 lg:col-start-2 lg:row-span-2 lg:row-start-1${notebook.open ? " max-lg:contents" : ""}`}>
+          {notebook.panel}
           {read && !u.passedAt && <Button asChild variant="normal" className="h-auto w-fit py-2"><Link to={read.to}><BookOpen aria-hidden /> {u.range ? "Read on" : "Back to"}: {read.title}</Link></Button>}
           {!looking && (u.range ? (
             <>
@@ -161,7 +176,7 @@ export function RangeUnit({ course, u, around, launched }: {
 }
 
 /** The Range the person opened or answered in this tab, which a reload keeps. */
-function useWorked() {
+export function useWorkedRange() {
   const key = "guildhall-worked"
   const [worked, setWorked] = useState(() => { try { return Number(sessionStorage.getItem(key)) } catch { return 0 } })
   return [worked, (id = 0) => {
@@ -172,26 +187,28 @@ function useWorked() {
 }
 
 /** Before launch: the lab this Range Unit deploys, what it costs, and the one Launch button. */
-function UnitLaunch({ slug, version, u, usage, stale, gone }: { slug: string; version: number; u: LearnUnit; usage?: Usage; stale: boolean; gone: boolean }) {
+export function UnitLaunch({ slug, version, u, usage, stale = false, gone = false, withArt = true, locked = false, onLaunchResult }: {
+  slug: string; version: number; u: LearnUnit; usage?: Usage; stale?: boolean; gone?: boolean; withArt?: boolean; locked?: boolean; onLaunchResult?: (error?: Error) => void
+}) {
   const b = u.blueprint
-  const launch = useLaunch(slug, u.key!, version, b?.id ?? 0)
+  const launch = useLaunch(slug, u.key!, version, b?.id ?? 0, onLaunchResult)
   return (
-    <section className="panel" aria-labelledby="launch-title">
-      {b && <BlueprintArt b={b} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />}
-      <h2 id="launch-title" className="section-title mb-3">Your Range</h2>
+    <section className={withArt ? "panel" : "course-range-launch"} aria-labelledby="launch-title">
+      {b && withArt && <BlueprintArt b={b} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />}
+      <h2 id="launch-title" className={withArt ? "section-title mb-3" : "sr-only"}>Your Range</h2>
       {!b ? <Note tone="warn">{u.blocked || "This Range Unit cannot be launched."}</Note> : <>
         <h3 className="mb-1 flex items-center gap-2 text-lead font-bold"><RankGem rank={b.rank} decorative />{b.name}</h3>
         {/* A Course read that failed again launches nothing from what was last read, until a read succeeds. */}
-        <LaunchPreview key={version} b={b} usage={usage} stale={stale} busy={launch.isPending || launch.isSuccess /* until the refetch brings the Range */} error={launch.error}
-          blocked={gone ? "This Course is no longer open to you." : stale ? "This Range Unit is as it was last read: Launch waits until the Course is read again (Retry above)." : u.blocked}
-          launch={(_, done) => launch.mutate(undefined, { onSettled: done })} />
+        <LaunchPreview compact={!withArt} key={version} b={b} usage={usage} stale={stale} busy={launch.isPending || launch.isSuccess /* until the refetch brings the Range */} error={launch.error}
+          blocked={gone ? "This Course is no longer open to you." : stale ? "This Range Unit is as it was last read: Launch waits until the Course is read again (Retry above)." : locked ? "Launch waits until the current action is finished." : u.blocked}
+          launch={(_, done) => launch.mutate(done)} />
       </>}
     </section>
   )
 }
 
 /** While a Range comes up: how far it is, and that the page may be left. */
-function DeployProgress({ r }: { r: Range }) {
+export function DeployProgress({ r }: { r: Range }) {
   if (!r.progress && r.state !== "queued" || !busy(r.state)) return null
   return (
     <section className="panel" aria-labelledby="progress-title">
@@ -298,19 +315,19 @@ export function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, nex
     <section className="panel mb-4.5" aria-labelledby="checks-title">
       <h2 id="checks-title" className="section-title mb-2.5">Checks</h2>
       <form onSubmit={(e) => { e.preventDefault(); if (exam) setAsking(true); else submit.mutate() }}>
-        <ul className="chk checks">
+        <ul className="chk checks @container">
           {(u.checks ?? []).map((k) => {
             const r = result(k.key)
             const id = `answer-${k.key}`
             return (
-              <li key={k.key} className="flex-wrap" data-result={r && (r.passed ? "passed" : "failed")}>
+              <li key={k.key} className="flex-wrap @max-md:items-start" data-result={r && (r.passed ? "passed" : "failed")}>
                 {r ? (
                   r.passed ? <Check className="size-4 flex-none text-green" aria-label="Passed" /> : <X className="size-4 flex-none text-danger" aria-label="Failed" />
                 ) : (
                   <span className="w-4 flex-none text-center text-muted" aria-hidden>◇</span>
                 )}
                 <div className="min-w-48 flex-1 [overflow-wrap:anywhere]">
-                  <Label htmlFor={onVM(k.kind) ? undefined : id}>{k.description}{k.required && <Badge tone="warn">Required</Badge>}</Label>
+                  <Label className="@max-md:flex-col @max-md:items-start" htmlFor={onVM(k.kind) ? undefined : id}>{k.description}{k.required && <Badge tone="warn">Required</Badge>}</Label>
                   {r?.reason && <p className="text-small text-muted">{r.reason}</p>}
                   {!exam && <Hints slug={slug} version={version} unit={u.key!} k={k} off={gone} />}
                   {k.command && (

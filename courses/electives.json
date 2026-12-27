@@ -1,0 +1,17 @@
+{
+  "kind": "campaign",
+  "title": "GOAD specialist studies",
+  "goal": "Defend decisions under changed deployment, identity and service conditions.",
+  "courses": [
+    "quay-minilab",
+    "quay-sccm",
+    "quay-nha",
+    "quay-dracarys",
+    "quay-template",
+    "quay-protocols",
+    "quay-pki",
+    "quay-authority",
+    "quay-endpoint"
+  ],
+  "classIds": []
+}

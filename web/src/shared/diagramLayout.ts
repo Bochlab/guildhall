@@ -72,10 +72,10 @@ export type Drawn = {
   lines: { path: string; /** a place on it */ mid: { x: number; y: number }; head?: { x: number; y: number; up: boolean }; label?: { x: number; y: number; w: number; text: string } }[]
 }
 
-const GAP = 28, CHAR = 7.6, SMALL = 6.8
+const CHAR = 7.6, SMALL = 6.8
 
 /** Boxes in rows, from what comes first down to what it leads to; each line passes the rows between by a place of its own. */
-export function drawDiagram({ boxes, links }: Read): Drawn {
+export function drawDiagram({ boxes, links }: Read, gap = 28): Drawn {
   // A line back to an earlier box is laid out the other way round, so the rows have an order.
   const state: number[] = boxes.map(() => 0), back = new Set<Link>()
   const visit = (b: number) => {
@@ -114,7 +114,7 @@ export function drawDiagram({ boxes, links }: Read): Drawn {
     for (let r = rows.length - 2; r >= 0; r--) sort(r, r + 1)
   }
   // Each goes as near the middle of what it is joined to as its neighbours in the row let it.
-  const apart = (a: number, b: number) => (spots[a].w + spots[b].w) / 2 + GAP
+  const apart = (a: number, b: number) => (spots[a].w + spots[b].w) / 2 + gap
   const place = (row: number[], want: number[]) => {
     const left = [...want], right = [...want]
     for (let k = 1; k < row.length; k++) left[k] = Math.max(want[k], left[k - 1] + apart(row[k - 1], row[k]))

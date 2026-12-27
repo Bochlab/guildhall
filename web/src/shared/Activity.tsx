@@ -1,5 +1,6 @@
-import { Check } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { Check, ChevronDown, List } from "lucide-react"
+import { type ReactNode, useId, useState, useSyncExternalStore } from "react"
+import { Button } from "@/components/ui"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { OutlineLines } from "./Outline"
 
@@ -8,7 +9,7 @@ import { OutlineLines } from "./Outline"
 
 /** The Course around an activity: the page to go back to, and its units, each with where it leads unless it cannot be
  * opened now. */
-export type Around = { back: string; label: string; here: string; units: { key: string; kind: string; title: string; to?: string; done?: boolean }[] }
+export type Around = { back: string; label: string; pages?: ReadonlyMap<string, string | undefined>; here: string; units: { key: string; kind: string; title: string; to?: string; done?: boolean }[] }
 
 /** The line above an activity: where it is in its Course, and on a phone the way to its other units. The way back is the
  * breadcrumb. lock: something is on its way, so nothing else may open under it. */
@@ -44,6 +45,51 @@ export function ActivityOutline({ around: a, lock = false }: { around: Around; l
   )
 }
 
+const outlinePreference = "guildhall-learner-outline"
+const wideOutline = "(min-width: 1280px)"
+const watchOutlineWidth = (changed: () => void) => {
+  const query = matchMedia(wideOutline)
+  query.addEventListener("change", changed)
+  return () => query.removeEventListener("change", changed)
+}
+
+export function useLearnerOutline() {
+  const id = useId()
+  const wide = useSyncExternalStore(watchOutlineWidth, () => matchMedia(wideOutline).matches, () => false)
+  const [preference, setPreference] = useState<boolean | undefined>(() => {
+    try {
+      const saved = localStorage.getItem(outlinePreference)
+      if (saved === "open" || saved === "closed") return saved === "open"
+    } catch { /* the preference can still hold for this page */ }
+  })
+  const open = preference ?? wide
+  return {
+    id, open, toggle: () => {
+      setPreference(!open)
+      try { localStorage.setItem(outlinePreference, open ? "closed" : "open") } catch { /* storage may be unavailable */ }
+    },
+  }
+}
+
+export function LearnerOutlineButton({ around, outline }: { around: Around; outline: ReturnType<typeof useLearnerOutline> }) {
+  return (
+    <Button type="button" variant="normal" className="learner-outline-toggle self-start" aria-expanded={outline.open} aria-controls={outline.id} onClick={outline.toggle}>
+      <List aria-hidden className="text-accent" /> <span className="text-accent">Outline</span>
+      <span className="font-normal text-muted">{place(around)}</span>
+      <ChevronDown aria-hidden className={outline.open ? "rotate-180 text-accent" : "text-accent"} />
+    </Button>
+  )
+}
+
+export function LearnerOutline({ around, outline, lock }: { around: Around; outline: ReturnType<typeof useLearnerOutline>; lock: boolean }) {
+  return (
+    <nav id={outline.id} aria-label="Outline" hidden={!outline.open} className="learner-outline panel">
+      <h2 className="section-title mb-1.5">{place(around)}</h2>
+      <UnitList around={around} lock={lock} />
+    </nav>
+  )
+}
+
 function UnitList({ around: a, lock }: { around: Around; lock: boolean }) {
   return (
     <div className="max-h-[45dvh] overflow-y-auto text-ink">
@@ -55,10 +101,10 @@ function UnitList({ around: a, lock }: { around: Around; lock: boolean }) {
   )
 }
 
-export function ActivityHead({ title, line, children }: { title: string; line: ReactNode; children: ReactNode }) {
+export function ActivityHead({ title, line, children, actions }: { title: string; line: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return (
     <>
-      <h1>{title}</h1>
+      {actions ? <div className="learner-activity-heading"><h1>{title}</h1>{actions}</div> : <h1>{title}</h1>}
       {line && <p className="mt-0.5 text-muted">{line}</p>}
       <ul className="mt-2 mb-4.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted max-sm:grid max-sm:grid-cols-[auto_auto] max-sm:justify-start" aria-label="At a glance">{children}</ul>
     </>
@@ -67,12 +113,12 @@ export function ActivityHead({ title, line, children }: { title: string; line: R
 
 type ReadingFrom = { title: string; text: string; courseId: number; files?: string; path: string }
 /** The Markdown of an activity, without the title it often opens with, which the page shows already. */
-export const ReadingText = ({ title, text, ...from }: ReadingFrom) => <CourseMarkdown {...from} text={text.replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "")} />
+export const ReadingText = ({ title, text, headingStart = 3, ...from }: ReadingFrom & { headingStart?: 2 | 3 }) => <CourseMarkdown {...from} headingStart={headingStart} text={text.replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "")} />
 
 /** What an activity gives to read. */
 export const Reading = ({ heading, ...from }: ReadingFrom & { heading: string }) => (
   <section className="panel" aria-label={heading || "Page"}>
     {heading && <h2 className="section-title mb-2">{heading}</h2>}
-    <ReadingText {...from} />
+    <ReadingText {...from} headingStart={heading ? 3 : 2} />
   </section>
 )

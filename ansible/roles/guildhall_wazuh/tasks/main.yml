@@ -1,0 +1,396 @@
+- name: Check both dedicated guests before staging
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == range_id ~ '-WAZUH'
+      - (range_id ~ '-DC01') in hostvars
+      - hostvars[range_id ~ '-DC01'].ansible_host != ansible_host
+
+- name: Verify the Ubuntu guest and free installation space
+  become: true
+  ansible.builtin.shell: |
+    set -eu
+    . /etc/os-release
+    test "$ID" = ubuntu
+    test "$VERSION_ID" = "22.04"
+    test "$(dpkg --print-architecture)" = amd64
+    # The manager package, its installed files and space for the local alert log.
+    test "$(df -Pm /var | awk 'NR==2{print $4}')" -ge 4096
+    marker=/var/lib/guildhall-monitor
+    if dpkg-query -W -f='${Version}' wazuh-manager 2>/dev/null; then
+      test -f "$marker"
+      test "$(dpkg-query -W -f='${Status}' wazuh-manager)" = 'install ok installed'
+      test "$(dpkg-query -W -f='${Version}' wazuh-manager)" = 4.14.12-1
+    else
+      test ! -d /var/ossec
+    fi
+  register: gh_monitor_package
+  changed_when: false
+
+- name: Check the Windows identity and directory before installation
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      if ($env:COMPUTERNAME -ne 'kingslanding' -or (Get-ADDomain).DNSRoot -ne 'sevenkingdoms.local') { throw 'Wrong controller' }
+      $Ansible.Changed = $false
+      $existing = [bool](Get-Service WazuhSvc -ErrorAction SilentlyContinue)
+      if ($existing) {
+        $mark = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\GuildhallMonitor' -Name 'Version'
+        if ($mark -ne '4.14.12-1') { throw 'Existing sensor outside this exercise' }
+      }
+      $Ansible.Result = $existing
+  register: gh_monitor_installed
+  retries: 12
+  delay: 5
+  until: gh_monitor_installed is succeeded
+
+- name: Make a private staging directory on the controller
+  delegate_to: localhost
+  become: false
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: monitor-
+  register: gh_monitor_stage
+
+- name: Deliver the verified manager and agent packages
+  block:
+    - name: Download the signed archive manager package
+      delegate_to: localhost
+      become: false
+      ansible.builtin.get_url:
+        url: https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-manager/wazuh-manager_4.14.12-1_amd64.deb
+        dest: "{{ gh_monitor_stage.path }}/manager.deb"
+        mode: "0600"
+        checksum: sha256:119c2fdba1bd4f7618f61cee1e6ee4681c9527a5c52016a03d23b84b8440d3fd
+        timeout: 180
+      when: gh_monitor_package.stdout == ''
+
+    - name: Allocate guest staging space
+      become: true
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: monitor-
+        path: /var/tmp
+      register: gh_monitor_guest
+
+    - name: Transfer the manager to Ubuntu
+      become: true
+      ansible.builtin.copy:
+        src: "{{ gh_monitor_stage.path }}/manager.deb"
+        dest: "{{ gh_monitor_guest.path }}/manager.deb"
+        mode: "0600"
+      when: gh_monitor_package.stdout == ''
+
+    - name: Install the manager from the checked local file
+      become: true
+      ansible.builtin.shell: |
+        set -eu
+        echo '119c2fdba1bd4f7618f61cee1e6ee4681c9527a5c52016a03d23b84b8440d3fd  manager.deb' | sha256sum -c -
+        install -o root -g root -m 0600 /dev/null /var/lib/guildhall-monitor
+        mkdir sources
+        apt-get -y --no-install-recommends --no-remove \
+          -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$PWD/sources" \
+          -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= install ./manager.deb
+      args:
+        chdir: "{{ gh_monitor_guest.path }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        NEEDRESTART_MODE: l
+      when: gh_monitor_package.stdout == ''
+
+    - name: Download the signed Windows installer
+      delegate_to: localhost
+      become: false
+      ansible.builtin.get_url:
+        url: https://packages.wazuh.com/4.x/windows/wazuh-agent-4.14.12-1.msi
+        dest: "{{ gh_monitor_stage.path }}/agent.msi"
+        mode: "0600"
+        checksum: sha256:771889b0e84b40cef96a4c68aa449ab383423f4950c876a74991fa5399da80ef
+        timeout: 90
+      when: not gh_monitor_installed.result
+
+    - name: Install the agent on this disposable controller
+      delegate_to: "{{ range_id }}-DC01"
+      become: false
+      when: not gh_monitor_installed.result
+      block:
+        - name: Create a temporary installer path
+          ansible.windows.win_tempfile:
+            state: directory
+          register: gh_monitor_windows
+        - name: Copy the Windows agent
+          ansible.windows.win_copy:
+            src: "{{ gh_monitor_stage.path }}/agent.msi"
+            dest: '{{ gh_monitor_windows.path }}\agent.msi'
+        - name: Check and install the agent
+          ansible.windows.win_powershell:
+            parameters:
+              Installer: '{{ gh_monitor_windows.path }}\agent.msi'
+              Manager: "{{ hostvars[inventory_hostname].ansible_host }}"
+            script: |
+              param([string]$Installer, [ipaddress]$Manager)
+              $ErrorActionPreference = 'Stop'
+              if ((Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash -ne '771889b0e84b40cef96a4c68aa449ab383423f4950c876a74991fa5399da80ef') { throw 'Package changed' }
+              $path = 'HKLM:\SOFTWARE\GuildhallMonitor'
+              New-Item -Path $path -Force | Out-Null
+              Set-ItemProperty -Path $path -Name Version -Value '4.14.12-1'
+              $p = Start-Process msiexec.exe -ArgumentList "/i `"$Installer`" /qn /norestart WAZUH_MANAGER=$Manager" -PassThru -Wait
+              if ($p.ExitCode -eq 3010) { throw 'Installer requires a reboot. Hold this copy for staff.' }
+              if ($p.ExitCode -ne 0) { throw 'Installer failed' }
+      always:
+        - name: Remove the Windows installation files
+          ansible.windows.win_file:
+            path: "{{ gh_monitor_windows.path }}"
+            state: absent
+          when: gh_monitor_windows.path is defined
+  always:
+    - name: Remove the Ubuntu installation files
+      become: true
+      ansible.builtin.file:
+        path: "{{ gh_monitor_guest.path }}"
+        state: absent
+      when: gh_monitor_guest.path is defined
+    - name: Remove the controller staging area
+      delegate_to: localhost
+      become: false
+      ansible.builtin.file:
+        path: "{{ gh_monitor_stage.path }}"
+        state: absent
+
+- name: Configure a single manager for local alert review
+  become: true
+  block:
+    - name: Restrict the management API to this guest
+      ansible.builtin.lineinfile:
+        path: /var/ossec/api/configuration/api.yaml
+        regexp: '^host:'
+        line: "host: ['127.0.0.1']"
+
+    - name: Use local alert files and a single preconfigured endpoint
+      ansible.builtin.replace:
+        path: /var/ossec/etc/ossec.conf
+        regexp: '{{ item.pattern }}'
+        replace: '{{ item.value }}'
+      loop:
+        - pattern: '(<auth>\s*<disabled>)no(</disabled>)'
+          value: '\g<1>yes\g<2>'
+        - pattern: '(<(?:indexer|vulnerability-detection)>\s*<enabled>)yes(</enabled>)'
+          value: '\g<1>no\g<2>'
+
+    - name: Confirm the dedicated configuration
+      ansible.builtin.shell: |
+        set -eu
+        python3 - <<'PY'
+        import re
+        config = open('/var/ossec/etc/ossec.conf').read()
+        for section,field,value in [('auth','disabled','yes'),('indexer','enabled','no'),('vulnerability-detection','enabled','no')]:
+            if not re.search(fr'<{section}>\s*<{field}>{value}</{field}>',config):
+                raise SystemExit('Unexpected Wazuh configuration')
+        PY
+      changed_when: false
+
+    - name: Register only the assigned controller
+      ansible.builtin.shell: |
+        set -eu
+        file=/var/ossec/etc/client.keys
+        if [ ! -s "$file" ]; then
+          /var/ossec/bin/manage_agents -a "$DC_ADDRESS" -n kingslanding >/dev/null
+        fi
+        awk -v ip="$DC_ADDRESS" 'NF {if ($2!="kingslanding" || $3!=ip || NF!=4) exit 1; n++} END {if(n!=1) exit 1}' "$file"
+      environment:
+        DC_ADDRESS: "{{ hostvars[range_id ~ '-DC01'].ansible_host }}"
+      no_log: true
+
+    - name: Read the local enrollment for the designated endpoint
+      ansible.builtin.slurp:
+        src: /var/ossec/etc/client.keys
+      register: gh_monitor_registration
+      no_log: true
+
+    - name: Start the local manager
+      ansible.builtin.systemd:
+        name: wazuh-manager
+        daemon_reload: true
+        enabled: true
+        state: restarted
+
+- name: Verify the dedicated audit objects before selecting the event stream
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $domain = Get-ADDomain
+      if ($domain.DNSRoot -ne 'sevenkingdoms.local') {throw 'Wrong directory'}
+      $path = $domain.UsersContainer
+      $tag = 'Guildhall monitoring practice'
+      if (-not (Get-ADGroup -Filter "SamAccountName -eq 'ReceiptReview'")) {
+        New-ADGroup -Name ReceiptReview -SamAccountName ReceiptReview -GroupCategory Security -GroupScope Global -Path $path -Description $tag
+      }
+      if (-not (Get-ADUser -Filter "SamAccountName -eq 'sample.reader'")) {
+        New-ADUser -Name sample.reader -SamAccountName sample.reader -Path $path -Enabled $false -Description $tag
+      }
+      $g = Get-ADGroup ReceiptReview -Properties Description,MemberOf
+      $u = Get-ADUser sample.reader -Properties Description
+      if ($g.Description -ne $tag -or $g.GroupScope -ne 'Global' -or $g.GroupCategory -ne 'Security' -or $g.MemberOf -or (Get-ADGroupMember $g)) {throw 'Unexpected group'}
+      if ($u.Enabled -or $u.Description -ne $tag) {throw 'Unexpected principal'}
+      $Ansible.Result = @{Member=$u.SID.Value; Group=$g.SID.Value}
+  register: gh_monitor_filter
+  no_log: true
+
+- name: Prepare the assigned Windows sensor
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  block:
+    - name: Stop the new service for initial configuration
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: stopped
+    - name: Place the private registration in the protected agent directory
+      ansible.windows.win_copy:
+        dest: 'C:\Program Files (x86)\ossec-agent\client.keys'
+        content: "{{ gh_monitor_registration.content | b64decode }}"
+      no_log: true
+      diff: false
+    - name: Keep the sensor registration with SYSTEM and local administrators
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'C:\Program Files (x86)\ossec-agent\client.keys'
+          $acl = Get-Acl -LiteralPath $file
+          $acl.SetAccessRuleProtection($true, $false)
+          foreach ($entry in @($acl.Access)) { $acl.RemoveAccessRuleSpecific($entry) }
+          foreach ($sid in 'S-1-5-18','S-1-5-32-544') {
+            $who = [Security.Principal.SecurityIdentifier]::new($sid)
+            $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($who, 'FullControl', 'Allow'))
+          }
+          Set-Acl -LiteralPath $file -AclObject $acl
+      no_log: true
+    - name: Limit this new sensor to the two global group events
+      ansible.windows.win_copy:
+        dest: 'C:\Program Files (x86)\ossec-agent\ossec.conf'
+        content: |
+          <ossec_config>
+            <client>
+              <server>
+                <address>{{ hostvars[inventory_hostname].ansible_host }}</address>
+                <port>1514</port>
+                <protocol>tcp</protocol>
+              </server>
+              <enrollment><enabled>no</enabled></enrollment>
+            </client>
+            <localfile>
+              <location>Security</location>
+              <log_format>eventchannel</log_format>
+              <query>Event[System[(EventID=4728 or EventID=4729)] and EventData[Data[@Name='MemberSid']='{{ gh_monitor_filter.result.Member }}' and Data[@Name='TargetSid']='{{ gh_monitor_filter.result.Group }}']]</query>
+            </localfile>
+          </ossec_config>
+      diff: false
+      no_log: true
+    - name: Start the classroom sensor
+      ansible.windows.win_service:
+        name: WazuhSvc
+        start_mode: auto
+        state: started
+
+- name: Confirm that the agent is connected
+  become: true
+  ansible.builtin.command: /var/ossec/bin/agent_control -lc
+  register: gh_monitor_status
+  changed_when: false
+  retries: 24
+  delay: 5
+  until: "'kingslanding' in gh_monitor_status.stdout"
+
+- name: Record a reversible change to an empty practice group
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $domain = Get-ADDomain
+      if ($domain.DNSRoot -ne 'sevenkingdoms.local' -or $env:COMPUTERNAME -ne 'kingslanding') {throw 'Wrong domain'}
+      $audit = auditpol.exe /get /subcategory:"Security Group Management"
+      if ($LASTEXITCODE -ne 0 -or !($audit -match 'Success')) {throw 'Audit policy unavailable'}
+      $g = Get-ADGroup ReceiptReview
+      $u = Get-ADUser sample.reader
+      if ((Get-Service WazuhSvc).Status -ne 'Running') {throw 'Sensor is unavailable'}
+      $start = (Get-WinEvent -LogName Security -MaxEvents 1).RecordId
+      try {
+        Add-ADGroupMember $g -Members $u
+        Start-Sleep -Seconds 4
+      } finally {
+        if ($u.SID.Value -in (Get-ADGroupMember $g).SID.Value) {
+          Remove-ADGroupMember $g -Members $u -Confirm:$false
+        }
+      }
+      if (Get-ADGroupMember $g) {throw 'Restore failed'}
+      $list = foreach ($id in 4728,4729) {
+        $xpath = "*[System[EventID=$id] and EventData[Data[@Name='MemberSid']='$($u.SID.Value)' and Data[@Name='TargetSid']='$($g.SID.Value)']]"
+        for ($i=0; $i -lt 10; $i++) {
+          $ev = Get-WinEvent -LogName Security -FilterXPath $xpath -MaxEvents 1 -ErrorAction SilentlyContinue
+          if ($ev -and $ev.RecordId -gt $start) {break}
+          Start-Sleep -Seconds 1
+        }
+        if (!$ev -or $ev.RecordId -le $start -or $ev.ProviderName -ne 'Microsoft-Windows-Security-Auditing') {throw 'Missing audit record'}
+        [ordered]@{Id=$id; Record=$ev.RecordId; Source=$ev.TimeCreated.ToUniversalTime().ToString('o')}
+      }
+      $Ansible.Result = @{Group=$g.SID.Value; Member=$u.SID.Value; Records=$list}
+  register: gh_monitor_change
+  no_log: true
+
+- name: Match both new Windows records against the local alert log
+  become: true
+  ansible.builtin.shell: |
+    python3 - <<'PY'
+    import json, os
+    case=json.loads(os.environ['CASE'])
+    times={int(row['Record']):row['Source'] for row in case['Records']}
+    matches={}
+    wanted={int(row['Record']):int(row['Id']) for row in case['Records']}
+    with open('/var/ossec/logs/alerts/alerts.json') as f:
+        for line in f:
+            try:
+                entry=json.loads(line)
+            except ValueError:
+                continue
+            if entry.get('agent',{}).get('name')!='kingslanding':
+                continue
+            win=entry.get('data',{}).get('win',{})
+            system=win.get('system',{})
+            data=win.get('eventdata',{})
+            if system.get('channel')!='Security' or system.get('computer','').lower()!='kingslanding.sevenkingdoms.local':
+                continue
+            record=int(system.get('eventRecordID',0))
+            if record not in wanted or int(system.get('eventID',0))!=wanted[record]:
+                continue
+            if data.get('memberSid')!=case['Member'] or data.get('targetSid')!=case['Group']:
+                continue
+            if system.get('providerName')!='Microsoft-Windows-Security-Auditing' or system.get('systemTime','')[:23]!=times[record][:23]:
+                continue
+            rule=int(entry['rule']['id'])
+            if rule!={4728:60141,4729:60142}[wanted[record]]:
+                continue
+            matches[record]=dict(Record=record,Event=wanted[record],Rule=rule,SourceUtc=system['systemTime'],AlertTime=entry['timestamp'])
+    if len(matches)!=2:
+        raise SystemExit(1)
+    print(json.dumps([matches[n] for n in sorted(matches)]))
+    PY
+  environment:
+    CASE: "{{ gh_monitor_change.result | to_json }}"
+  register: gh_monitor_receipts
+  changed_when: false
+  retries: 24
+  delay: 5
+  until: gh_monitor_receipts.rc == 0
+  no_log: true
+
+- name: Write only the correlated fields to the exercise desk
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  ansible.windows.win_copy:
+    dest: 'C:\ProgramData\ReceiptReview.json'
+    content: "{{ gh_monitor_receipts.stdout }}"
+  diff: false
+  no_log: true

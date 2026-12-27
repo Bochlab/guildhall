@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -103,14 +104,24 @@ func TestTwoProcessesTakeTurnsToWrite(t *testing.T) {
 	}
 }
 
-// twoSchemas is this Guildhall's schema and a later one, whose second file is step.
+// twoSchemas is this Guildhall's schema and a later one, with step appended to the current files.
 func twoSchemas(t *testing.T, step string) fstest.MapFS {
 	t.Helper()
-	first, err := os.ReadFile("../db/schema/0001_start.sql")
+	dir := os.DirFS("../db/schema")
+	files, err := fs.Glob(dir, "*.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fstest.MapFS{"0001_start.sql": {Data: first}, "0002_next.sql": {Data: []byte(step)}}
+	schema := fstest.MapFS{}
+	for _, file := range files {
+		data, err := fs.ReadFile(dir, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schema[file] = &fstest.MapFile{Data: data}
+	}
+	schema[fmt.Sprintf("%04d_next.sql", len(files)+1)] = &fstest.MapFile{Data: []byte(step)}
+	return schema
 }
 
 // A later release's steps run at its first start, all of them or none, and only once.
@@ -118,11 +129,12 @@ func TestALaterSchemaIsReachedInOneStepOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	a := newUnstartedApp(t)
 	a.sql("INSERT INTO classes (name, key) VALUES ('SOC', 'soc')")
-	a.pool.UseSchema(twoSchemas(t, "ALTER TABLE classes ADD COLUMN room text NOT NULL DEFAULT 'B12';\nINSERT INTO nowhere VALUES (1);"))
+	broken := twoSchemas(t, "ALTER TABLE classes ADD COLUMN room text NOT NULL DEFAULT 'B12';\nINSERT INTO nowhere VALUES (1);")
+	a.pool.UseSchema(broken)
 	if err := a.pool.Migrate(t.Context()); err == nil {
 		t.Fatal("a broken step passed")
 	}
-	if got := a.dbRows("SELECT * FROM schema_version"); !slices.Equal(got, []string{"1"}) {
+	if got := a.dbRows("SELECT * FROM schema_version"); !slices.Equal(got, []string{fmt.Sprint(len(broken) - 1)}) {
 		t.Fatalf("the version after a broken step: %v", got)
 	}
 	a.pool.UseSchema(twoSchemas(t, "ALTER TABLE classes ADD COLUMN room text NOT NULL DEFAULT 'B12';"))
@@ -175,14 +187,15 @@ func TestABackupRestoresIntoALaterSchema(t *testing.T) {
 	}
 	b := newEmptyApp(t)
 	b.open()
-	b.pool.UseSchema(twoSchemas(t, "ALTER TABLE classes ADD COLUMN room text NOT NULL DEFAULT '';\nUPDATE classes SET room = name || ' room';"))
+	next := twoSchemas(t, "ALTER TABLE classes ADD COLUMN room text NOT NULL DEFAULT '';\nUPDATE classes SET room = name || ' room';")
+	b.pool.UseSchema(next)
 	if _, err := backup.Restore(t.Context(), b.pool, b.dataDir, bytes.NewReader(file)); err != nil {
 		t.Fatal(err)
 	}
 	if got := b.dbRows("SELECT room FROM classes"); len(got) != 1 || !holds(got[0], "SOC room") {
 		t.Fatalf("the Classes: %v", got)
 	}
-	if got := b.dbRows("SELECT * FROM schema_version"); !slices.Equal(got, []string{"2"}) {
+	if got := b.dbRows("SELECT * FROM schema_version"); !slices.Equal(got, []string{fmt.Sprint(len(next))}) {
 		t.Fatalf("the version: %v", got)
 	}
 }

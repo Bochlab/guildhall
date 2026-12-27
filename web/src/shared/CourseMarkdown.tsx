@@ -1,8 +1,9 @@
 import { isValidElement, lazy, Suspense, type ReactNode } from "react"
-import type { Root } from "mdast"
+import type { Nodes, Root } from "mdast"
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { CopyButton } from "@/components/more"
+import { headingOutline } from "./headingOutline"
 import { ToUnit } from "./ToUnit"
 
 const Highlight = lazy(() => import("./Highlight"))
@@ -29,6 +30,26 @@ function callouts() {
   }
 }
 
+type HeadingStart = 2 | 3 | 4
+
+function markdownHeadings(start: HeadingStart) {
+  return (tree: Root) => {
+    function visit(node: Nodes, levelFor: (depth: number) => number) {
+      if (node.type === "heading") {
+        const level = levelFor(node.depth)
+        node.data = { ...node.data, hName: `h${level}`, hProperties: { "data-md-heading": Math.min(node.depth, 3) } }
+      } else if (node.type === "footnoteDefinition") {
+        // Footnotes render after the body, under the generated h2 label.
+        const note = headingOutline(3)
+        for (const child of node.children) visit(child, note)
+      } else if ("children" in node) {
+        for (const child of node.children) visit(child, levelFor)
+      }
+    }
+    visit(tree, headingOutline(start))
+  }
+}
+
 type El = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: El[] }
 const wordsOf = (n: El): string => n.value ?? n.children?.map(wordsOf).join("") ?? ""
 const inside = (n: El, tag: string): El[] => (n.children ?? []).flatMap((c) => (c.tagName === tag ? [c] : inside(c, tag)))
@@ -36,8 +57,14 @@ const inside = (n: El, tag: string): El[] => (n.children ?? []).flatMap((c) => (
 /** Each cell of a table with three columns or more knows its heading: on a phone such a table is a card for each row. */
 function headings() {
   return (tree: El) => {
-    for (const table of inside(tree, "table")) {
+    const tables = inside(tree, "table")
+    const diagrams = inside(tree, "pre").filter((pre) => String(pre.children?.[0]?.properties?.className).toLowerCase() === "language-diagram")
+    for (const [i, pre] of diagrams.entries()) {
+      if (diagrams.length > 1) pre.properties = { ...pre.properties, ariaLabel: `Scrollable diagram ${i + 1} of ${diagrams.length}` }
+    }
+    for (const [i, table] of tables.entries()) {
       const heads = inside(table, "th").map(wordsOf)
+      if (tables.length > 1) table.properties = { ...table.properties, ariaLabel: `Scrollable table ${i + 1} of ${tables.length}` }
       if (heads.length < 3) continue
       table.properties = { ...table.properties, className: ["wide"] }
       for (const row of inside(table, "tr")) inside(row, "td").forEach((td, i) => { td.properties = { ...td.properties, "data-label": heads[i] } })
@@ -73,12 +100,12 @@ function consoleSession(source: string) {
   return { body, commands }
 }
 
-const CodeBlock: Components["pre"] = ({ node, children }) => {
+const CodeBlock: Components["pre"] = ({ node, children, "aria-label": label }) => {
   const code = node?.children[0]
   if (code?.type !== "element" || code.children[0]?.type !== "text") return <pre tabIndex={0}>{children}</pre>
   const source = code.children[0].value.replace(/\n$/, "")
   const language = String(code.properties.className ?? "").replace(/^language-/, "").toLowerCase()
-  if (language === "diagram") return <Suspense fallback={<pre tabIndex={0}>{source}</pre>}><Diagram source={source} /></Suspense>
+  if (language === "diagram") return <Suspense fallback={<pre tabIndex={0}>{source}</pre>}><Diagram source={source} label={label} /></Suspense>
   const session = language === "console" || language === "shell-session"
   const { body, commands } = session ? consoleSession(source) : { body: highlight(source, language), commands: [] }
   return (
@@ -112,15 +139,13 @@ export function imageUrl(files: string, path: string, url: string) {
  * served from the copy stored at Submit (or, in a staff Preview, files: the Preview's snapshot), by its path in the
  * Course folder; anything else is not shown.
  */
-export function CourseMarkdown({ courseId, files, path, text }: { courseId: number; files?: string; path: string; text: string }) {
+export function CourseMarkdown({ courseId, files, path, text, headingStart = 4 }: { courseId: number; files?: string; path: string; text: string; headingStart?: HeadingStart }) {
   return (
     <div className="md">
       <Markdown
-        remarkPlugins={[remarkGfm, callouts]} rehypePlugins={[headings]}
+        remarkPlugins={[remarkGfm, callouts, [markdownHeadings, headingStart]]} rehypePlugins={[headings]}
         urlTransform={(url, key) => key === "src" ? imageUrl(files ?? `/api/courses/${courseId}/files`, path, url) : defaultUrlTransform(url)}
-        // A page's headings sit under the drawer's own, so they start at h4.
         components={{
-          h1: "h4", h2: "h5", h3: "h6", h4: "h6", h5: "h6",
           // The notes at the foot of a page have links of their own; any other # is a unit of the Course.
           a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? <ToUnit unit={unitKey(rest.href)}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
           p: ({ children }) => {
@@ -130,7 +155,7 @@ export function CourseMarkdown({ courseId, files, path, text }: { courseId: numb
               : children}</p>
           },
           pre: CodeBlock,
-          table: ({ children, className }) => <div className="table-scroll" role="region" aria-label="Scrollable table" tabIndex={0}><table className={className}>{children}</table></div>,
+          table: ({ children, className, "aria-label": label }) => <div className="table-scroll" role="region" aria-label={label ?? "Scrollable table"} tabIndex={0}><table className={className}>{children}</table></div>,
           input: ({ checked }) => <input type="checkbox" disabled checked={checked} aria-label={checked ? "Done" : "To do"} />,
         }}
       >

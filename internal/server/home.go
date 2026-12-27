@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
@@ -12,6 +13,11 @@ import (
 func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	v := s.viewer(p)
 	assigned, err := s.cat.MyAssignments(r.Context(), v)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	classes, err := s.cat.LearnerClassNames(r.Context(), p.ID)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -36,6 +42,20 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 		return
 	}
 	if s.progress(w, r, p, ptrs) {
-		reply(w, http.StatusOK, api.Home{Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Today: v.Today, Cards: cards})
+		var courses []api.HomeCourse
+		for _, c := range cs {
+			if c.Style == "course" && !c.Retired && c.Progress != nil {
+				item := api.HomeCourse{Banner: c.Banner, ID: c.ID, Slug: c.Slug, Title: c.Title, Status: c.Progress.Status}
+				if c.Public && c.State == "open" {
+					for _, tag := range c.Tags {
+						if strings.HasPrefix(tag, "path:") {
+							item.PathTags = append(item.PathTags, tag)
+						}
+					}
+				}
+				courses = append(courses, item)
+			}
+		}
+		reply(w, http.StatusOK, api.Home{Courses: courses, Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Classes: classes, Today: v.Today, Cards: cards})
 	}
 }

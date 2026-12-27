@@ -21,7 +21,7 @@ const read = (path) => readFileSync(path, "utf8")
 
 /** The guides, by group: the file in docs/ and its name in the menu. The first one is made from the README. */
 const groups = {
-  Start: [["", "Try it"]],
+  Start: [["", "Try it"], ["tour", "Visual tour"]],
   Install: [["install-docker", "Docker"], ["install-kubernetes", "Kubernetes"], ["install-linux", "Linux"], ["install-proxmox", "Proxmox VE"]],
   Run: [["ludus", "Connect Ludus"], ["single-sign-on", "Single sign-on"], ["database", "The database"], ["proxy", "Behind your own proxy"], ["packages", "Publisher packages"], ["records", "Audit and records"], ["troubleshooting", "Troubleshooting"]],
   Content: [["first-ctf", "Your first CTF"], ["authoring", "Write content"], ["ai-agents", "AI agents and CI"], ["windows-checks", "Windows classes"]],
@@ -106,6 +106,12 @@ function render(markdown, from, root, ...plugins) {
       h2: heading("h2"),
       h3: heading("h3"),
       a: ({ href, children }) => h("a", { href: link(href, from, root) }, children),
+      img: ({ src, alt }) => {
+        if (!/^assets\/[\w-]+\.webp$/.test(src)) throw new Error("Unknown guide image: " + src)
+        const file = basename(src)
+        copyFileSync(join("docs/assets", file), join(out, file))
+        return h("a", { href: root + file }, h("img", { src: root + file, alt, loading: "lazy" }))
+      },
       pre: ({ children }) => h(Code, { source: text(children).trimEnd(), language: children.props.className?.replace("language-", "") }),
       table: ({ children }) => h("div", { className: "table", tabIndex: 0, role: "region", "aria-label": "Table" }, h("table", null, children)),
     },
@@ -146,7 +152,7 @@ const home = fill(read("site/home.html"), {
   quick: shell(quick),
   proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
-for (const [, file] of home.matchAll(/src="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
+for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
   const art = file.endsWith(".png")
   mkdirSync(join(out, "art"), { recursive: true })
   copyFileSync((art ? "web/public/art/" : "docs/assets/") + file, join(out, art ? "art" : "", file))

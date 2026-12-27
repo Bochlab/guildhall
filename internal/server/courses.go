@@ -167,7 +167,7 @@ func (s *Server) courseFile(w http.ResponseWriter, r *http.Request, who identity
 		return
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable") // a version's files never change
+	w.Header().Set("Cache-Control", "private, no-store") // access can end even though this version never changes
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(b)
@@ -361,7 +361,7 @@ func (s *Server) progress(w http.ResponseWriter, r *http.Request, p identity.Per
 	for _, c := range cs {
 		for i, u := range c.Units {
 			xp, ok := passes[c.Slug][u.Key]
-			if u.Kind != catalog.KindRange || !ok {
+			if u.Kind != catalog.KindRange || u.MoveOn == catalog.MoveOnNotApplicable || !ok {
 				continue
 			}
 			earned := 0

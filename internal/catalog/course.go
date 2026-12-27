@@ -60,6 +60,7 @@ var (
 // course is one Course folder read into memory and checked.
 type course struct {
 	api.Course
+	tags       []string          // topic tags from course.yml, for the Course card
 	files      map[string][]byte // what Submit stores, by path in the Course folder
 	imp        *imported         // an imported cmi5.zip, read and checked
 	provenance *Provenance       // what the sidecar of an imported Course says of where it came from
@@ -188,7 +189,7 @@ func (c *Catalog) Courses(ctx context.Context) ([]api.Course, error) {
 			}
 			co.Warnings = append(co.Warnings, lostKeys(were[r.Slug], co.Units)...)
 			if r.Automatic {
-				co.Warnings = append(co.Warnings, "Every unit is NotApplicable, so a person has nothing to do to finish this Course: add a Range Unit, or a unit they must complete.")
+				co.Warnings = append(co.Warnings, "Every unit is NotApplicable, so a person has nothing to do to finish this Course: add a unit they must complete or pass.")
 			}
 		}
 		out = append(out, co)
@@ -374,11 +375,9 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		return nil, err
 	}
 	// The person's standing, the same as every other read shows it.
-	proj := acc.proj // read already when the person has a Campaign
-	if proj == nil {
-		if proj, err = project(ctx, q, v.ID, v.Today); err != nil {
-			return nil, err
-		}
+	proj, err := acc.standing(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	latest := proj.face
 	if slug != "" {
@@ -457,7 +456,7 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		}
 		co := api.LearnCourse{ID: r.ID, Slug: r.Slug, Version: r.Version, Title: r.Title, Description: r.Description,
 			Style: r.Style, Public: pub, Retired: retired, Banner: banners[r.ID], Units: []api.LearnUnit{}, Objectives: r.Objectives, Signed: signed,
-			Scoreboard: r.Style == "ctf" && slices.Contains(scoreboard, r.Slug)}
+			Tags: r.Tags, Scoreboard: r.Style == "ctf" && slices.Contains(scoreboard, r.Slug)}
 		if slug != "" {
 			co.Campaigns = acc.campaignsOf(slug)
 		}
@@ -474,6 +473,7 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 			take, co.Exam, co.Public = &t, &t, false
 			if !inWindow(take, v.Today) {
 				co.Description, co.Objectives = "", []string{}
+				co.Tags = nil
 				out = append(out, co)
 				continue
 			}
@@ -596,7 +596,7 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 				case closed != "":
 					lu.Blocked = closed
 				}
-				if lu.Blueprint != nil {
+				if lu.Blueprint != nil && u.MoveOn != MoveOnNotApplicable {
 					lu.XP = XP[lu.Blueprint.Rank]
 					co.XP += lu.XP
 				}
@@ -733,6 +733,7 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 	var file struct {
 		Title, Description, Style string
 		Objectives                []string
+		Tags                      []string
 		Units                     []api.CourseUnit
 		Provenance                *Provenance
 	}
@@ -778,6 +779,16 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 	// Everything after this is said together: the first problem of the settings, and of each unit.
 	var found []*FolderError
 	settings := func() error {
+		if len(file.Tags) > 16 {
+			return on("tags", "a Course lists at most 16 tags")
+		}
+		for i, tag := range file.Tags {
+			tag = strings.TrimSpace(tag)
+			if !oneLine(tag) || len(tag) > 64 {
+				return on(fmt.Sprintf("tags/%d", i), "tag %d must be one line of at most 64 bytes", i+1)
+			}
+			co.tags = append(co.tags, tag)
+		}
 		if len(file.Objectives) > maxObjectives {
 			return on("objectives", "%d objectives; a Course lists at most %d", len(file.Objectives), maxObjectives)
 		}
@@ -839,6 +850,10 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 		if u.Kind != KindRange {
 			continue
 		}
+		if u.MoveOn == MoveOnNotApplicable && co.Style != "course" {
+			bad(i, on("move_on", "only an ordinary Course can make a Range Unit optional practice"))
+			continue
+		}
 		bvms := vms
 		if only != "" {
 			if u.Key != only {
@@ -851,6 +866,8 @@ func readCourse(snap fstest.MapFS, zip []byte, imported bool, dir, folder string
 			continue
 		}
 		switch {
+		case u.RequireDomain != "" && co.Style != "course":
+			bad(i, on("require_domain", "only an ordinary Course can require a domain connection before Submit"))
 		case co.Style != "exam" && styled && u.Submits != 0:
 			bad(i, on("submits", "Range Unit %q sets submits, which only an Exam (style: exam) takes", u.Key))
 		case u.Submits < 0 || u.Submits > maxSubmits:
@@ -985,6 +1002,14 @@ func checkRangeUnit(u *api.CourseUnit, keys map[string]bool, bvms map[string][]a
 	var err error
 	if u.Instructions, err = markdown(u.Instructions); err != nil {
 		return on("instructions", "Range Unit %q: %v", u.Key, err)
+	}
+	if name := u.RequireDomain; name != "" {
+		if !slices.ContainsFunc(bvms[u.Blueprint], func(vm api.VM) bool {
+			return vm.Name == name && vm.Windows && vm.DomainRole == "member" && vm.Domain != "" && !vm.Router
+		}) ||
+			!slices.ContainsFunc(u.Checks, func(k api.Check) bool { return k.Kind == "state" && k.VM == name }) {
+			return on("require_domain", "Range Unit %q: require_domain must name a Windows domain member with a state Check in this unit", u.Key)
+		}
 	}
 	checks := map[string]bool{}
 	seeded := map[string]string{} // a seeded flag's VM and file, normalized, to the Check that writes it

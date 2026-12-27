@@ -16,6 +16,7 @@ import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 import { useForgeAct } from "./act"
 import { Brought, ProjectSection } from "./Rows"
 import { useKept } from "@/shared/place"
+import { useMe } from "@/shared/me"
 import { READY } from "./Offer"
 
 const PAGE = 50
@@ -32,6 +33,7 @@ const groupOf = (p: Project) => (p.live ? "Published" : p.state === "retired" ? 
 
 function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: string; line?: string }) {
   const navigate = useNavigate()
+  const me = useMe()
   const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<ForgeData>("/api/forge") })
   const [search, setSearch] = useKept("search", "")
   const [max, setMax] = useKept("max", PAGE)
@@ -55,6 +57,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   return (
     <>
       <PageHeader title={title} line={line}>
+        {kind === "design" && me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/ludus/sources">Browse Ludus Sources</Link></Button>}
         <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>
         <input ref={file} type="file" hidden aria-label="Archive" accept=".zip,.tar,.tar.gz,.tgz" onChange={(e) => {
           const f = e.currentTarget.files?.[0]

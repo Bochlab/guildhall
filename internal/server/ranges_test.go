@@ -27,6 +27,11 @@ func (a *app) addPerson(email string, admin, instructor bool) string {
 		a.t.Fatalf("login as the Admin: %d %v", r.status, r.body)
 	}
 	adminCookie := "__Host-Http-guildhall_session=" + sessionCookie(a.t, r).Value
+	return a.addPersonAs(adminCookie, email, admin, instructor)
+}
+
+func (a *app) addPersonAs(adminCookie, email string, admin, instructor bool) string {
+	a.t.Helper()
 	cookie, id := a.invited(adminCookie, email)
 	if admin || instructor {
 		if r := a.do("POST", fmt.Sprintf("/api/people/%v", id), map[string]any{"isAdmin": admin, "isInstructor": instructor}, "Cookie", adminCookie); r.status != 200 {

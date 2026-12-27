@@ -131,6 +131,7 @@ const courseRules = "## A Course\n\n" +
 	"```yaml\n" +
 	"title: Linux first steps\n" +
 	"description: What the Course teaches.\n" +
+	"tags: [linux]                      # optional: a recognized Range design tag gives the Learn card its category\n" +
 	"objectives:                        # optional: what people learn, one line each (at most 12), shown before they start\n" +
 	"  - Find your way around a Linux desktop\n" +
 	"style: course                      # course, ctf for a CTF, or exam for an Exam (below)\n" +
@@ -178,13 +179,15 @@ const courseRules = "## A Course\n\n" +
 	"        pattern: 'proctitle=.*cat /root/flag\\.txt'  # a regular expression\n" +
 	"```\n\n" +
 	"**A Check needs the Range.** An answer that people can know without it proves nothing. To teach `find`, do not ask for the path of a file every Debian has, which its package list gives away: hide a `seeded_flag` at a path such as `/srv/old/2019/notes.txt`, tell the learner only the file's name, and ask for the secret in it. On Linux every account of the VM can read that file, unless its folder keeps them out as `/root` does: where getting the right account is the point, have a role of the Range design make such a folder first. Or check with `state` what they did.\n\n" +
-	"**Hints and the debrief.** Write hints from the general to the exact: the first says what to look at, the last may name the command. They cost no points, and an Instructor sees how many a learner opened. The debrief is for after the pass, while the Range is still there: why it worked, what a defender would have seen, what to try next. Without one, a Course asks three questions to think about after each graded Submit. An Exam shows neither hints nor a debrief.\n\n" +
+	"**Hints and the debrief.** Write hints from the general to the exact: the first says what to look at, the last may name the command. They cost no points, and an Instructor sees how many a learner opened. A passing Attempt unlocks the debrief even on optional practice. Learners can read it after destroying the Range. Explain why it worked, what a defender would have seen and what to try next. Without one, a Course asks three questions to think about after each graded Submit. An Exam shows neither hints nor a debrief.\n\n" +
 	"**Say how to get in.** Beside the Range a learner sees its number, a map with each VM's address, the WireGuard config, and the login of the Workstation, which also opens in the browser. No other VM's login is ever shown, so the unit's page must give each one the learner needs, and how to use it, such as `ssh debian@<address of the server on the map>` with the password `debian`. A Range design without a Workstation shows no login at all. Tell them too when `sudo` asks for a password.\n\n" +
 	"Rules: every Range Unit and every Check has a key, unique in its Course and its unit, of letters, digits, '.', '_', and '-'. " +
 	"Every Check has a kind, a description, and points of at least 1. `expect: no_match` turns a Check around, so it passes when the answer or the command does not match (`expect: match` when left out). " +
 	"A Check's `vm` is a `vm_name` of its Range design's range config exactly as written there, listed below. " +
 	"A seeded_flag path may not hold braces or line breaks. " +
 	"At Submit a typed answer matches when it equals the answer or the Range's flag, spaces at the ends ignored; a blank answer fails either way. " +
+	"An ordinary Course can set `require_domain` on a Range Unit to the exact VM name of a Windows domain member with a state Check in that unit. " +
+	"Guildhall confirms its domain and secure channel before taking a Submit. If it cannot, the learner can try again without an Attempt or new Hint. " +
 	"A state Check's command runs on its VM as the grader account guildhallgrader, which Guildhall makes in every Range: on Linux over SSH through the account's shell, where it may use sudo without a password (so write `sudo test -f /root/x` for a root-only file); " +
 	"on Windows over WinRM as PowerShell, as a member of Administrators, where the exit code is only 0 or 1 (`exit 5` gives 1, and a cmdlet that prints False still exits 0, so write `if (-not (Test-Path C:\\x)) { exit 1 }`). " +
 	"Its output is compared with spaces at the ends ignored. A command that cannot run (the VM is off or out of reach, or it takes over 30 seconds) fails the Check with the reason. " +
@@ -260,7 +263,7 @@ const activityRules = "### Media, knowledge checks, and quizzes\n\n" +
 	"A quiz passes when the share of weight answered right, rounded to two decimals, is at least its pass mark. " +
 	"`move_on` says what satisfies a unit: `Completed`, `Passed`, `CompletedAndPassed`, `CompletedOrPassed`, or `NotApplicable` (nothing to do). " +
 	"A learner turns each flashcard and says whether they knew it. One they missed comes back in the same round and again the next day, one they knew after 3, 7, 21, and then 60 days. A new release starts them afresh. " +
-	"A page, a knowledge check, and flashcards take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit only `Passed`, its graded pass, which is its default. " +
+	"A page, a knowledge check, and flashcards take `Completed` (the default) or `NotApplicable`, a quiz any of them (`CompletedAndPassed` when left out), and a Range Unit defaults to `Passed`. In an ordinary Course, use `move_on: NotApplicable` for an optional practice Range Unit. It still needs Checks, gives results and Debriefs, and earns no Course credit, XP or Campaign portfolio marks. Exams and CTFs require `Passed` for every Range Unit. " +
 	"A learner completes a page in the Course player, which records it; write `move_on: NotApplicable` for a page that is only there to read. " +
 	"Write course.yml out in full: it may not use YAML anchors, aliases, or merge keys (`&name`, `*name`, `<<`). " +
 	"A learner never sees a question's answer before answering it. " +

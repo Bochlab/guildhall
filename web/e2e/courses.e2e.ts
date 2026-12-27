@@ -73,6 +73,9 @@ test("group people in a Class and assign a Course to it", async () => {
   await shots(page, "classes-summary")
   // An Admin also changes who is in a class on its own page.
   await classes.getByRole("link", { name: /^SOC 2026-Q4/ }).click()
+  const tabs = page.getByRole("navigation", { name: "Parts of this Class" })
+  await expect(tabs.getByRole("link", { name: "Progress" })).toHaveAttribute("aria-current", "page")
+  await tabs.getByRole("link", { name: /^People/ }).click()
   const members = page.getByRole("list", { name: "People in SOC 2026-Q4" })
   await members.getByRole("button", { name: "Remove admin@example.com" }).click()
   await expect(page.getByText("Nobody learns in this Class yet")).toBeVisible()
@@ -136,13 +139,25 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   // The Course page previews; nothing on it deploys. Its one call to action opens the first unit to read.
   await expect(page.getByRole("button", { name: /^Launch/ })).toHaveCount(0)
   await expect(page.getByRole("list", { name: "Outline" }).getByText(/^4 Checks · /)).toBeVisible()
-  await page.getByRole("link", { name: /^Start: Find your way around/ }).click()
+  await page.getByRole("link", { name: /^Start Course: Find your way around/ }).click()
   await expect(page).toHaveURL(/\/courses\/linux-first-steps\/find-your-way$/)
   await expect(page.getByRole("heading", { level: 1, name: "Find your way around" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Instructions" })).toBeVisible()
   // Before launch the unit shows the lab it deploys and what that uses.
   await expect(page.getByRole("region", { name: "Your Range" }).getByRole("heading", { name: "Kali desktop" })).toBeVisible()
   await checkAll(page, "Range Unit before launch")
+  // A required Check needs room for its description even in a narrow panel.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 390, height: 844 })
+  const required = page.getByRole("region", { name: "Checks" }).getByText("Required", { exact: true }).first()
+  await expect(required).toBeVisible()
+  expect(await required.evaluate((badge) => {
+    const text = document.createRange()
+    text.selectNodeContents(badge.closest("label")!)
+    text.setEndBefore(badge)
+    return text.getBoundingClientRect().bottom <= badge.getBoundingClientRect().top
+  })).toBe(true)
+  await page.setViewportSize(size)
   // The unit shows no deploy log, not even to an Admin: it can print the answers. Under Ranges it is folded and asks for
   // nothing until opened; a finished deploy's log then comes once, with no reconnects.
   const logReads: string[] = []
@@ -188,6 +203,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   await expect(panel.getByRole("tab", { name: "Checks (4)" })).toHaveAttribute("aria-selected", "true") // where they were
   await expect(panel.getByLabel(codename)).toHaveValue("kali-r")
   await checkAll(machine, "Console with its Checks")
+  await shots(machine, "desktop-checks")
   await machine.close()
   // Submit grades every Check; the hints open after a fail, and the state Check fails on what the VM holds.
   const checks = page.getByRole("region", { name: "Checks" })
@@ -205,6 +221,7 @@ test("take a Course: read its pages and launch a Range Unit", async () => {
   await expect(checks.getByText("proctitle=.*cat /root/flag\\.txt")).toBeVisible() // and an events Check's pattern
   await expect(checks.getByRole("list", { name: "Attempts" }).getByText("Not passed")).toBeVisible()
   await checkAll(page, "Range Unit with an Attempt")
+  await shots(page, "range-checks")
   // Reset asks first, rolls the Range back to right after deploy, and keeps the Attempt.
   await page.getByRole("button", { name: "Reset", exact: true }).click()
   await checkAll(page, "Reset confirmation")

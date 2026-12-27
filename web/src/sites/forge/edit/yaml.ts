@@ -341,3 +341,24 @@ export function onOneLine(text: string, path: Path) {
   const d = read(text)
   return path.some((_, k) => { const n = nodeAt(d, path.slice(0, k + 1)); return (isMap(n) || isSeq(n)) && !!n.flow && n.items.length > 0 })
 }
+
+/** Replace existing, distinct scalar values in one parse and verification pass. */
+export function replaceScalars(text: string, edits: { path: Path; value: string | number }[]) {
+  return change(text, (s) => {
+    const spans = edits.map(({ path, value }) => {
+      const node = scalarAt(s, path)
+      if (!node?.range || node.anchor || node.tag) return no("an address cannot be edited here")
+      const start = node.range[0], stop = endOf(s, node)
+      return { start, stop, out: scalar(value, { was: s.slice(start, stop), flow: true }) }
+    }).sort((a, b) => a.start - b.start)
+    let from = 0, result = ""
+    for (const { start, stop, out } of spans) {
+      if (start < from) return no("overlapping addresses")
+      result += s.slice(from, start) + out
+      from = stop
+    }
+    return result + s.slice(from)
+  }, (o) => {
+    for (const { path, value } of edits) inside(o, path.slice(0, -1))[path.at(-1)!] = value
+  })
+}

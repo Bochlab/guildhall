@@ -1,0 +1,8 @@
+manifest_version: 1
+id: goad-light
+name: GOAD-Light - Directory services
+description: Three Windows guests using the Ludus GOAD collection for the north child domain and member join. Defensive directory exercises only. Excludes the upstream application and vulnerability fixtures.
+version: 1.0.0
+tags: [active-directory, windows]
+config: range-config.yml
+min_ludus_version: 2.3.11

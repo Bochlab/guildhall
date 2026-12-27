@@ -31,6 +31,8 @@ type LoginRequest struct {
 }
 
 type Me struct {
+	// ID scopes browser preferences without storing an email address.
+	ID    int64  `json:"id"`
 	Email string `json:"email"`
 	// Roles are the roles the person has, of learner, instructor, author and admin. Everyone is a learner, and an
 	// Admin has all four.
@@ -643,6 +645,15 @@ type Course struct {
 	Activities int `json:"activities,omitempty"`
 }
 
+// CourseNotebook is a person's private draft on one Course release.
+type CourseNotebook struct {
+	Viewer   int64  `json:"viewer"`   // the signed-in person, echoed on save to detect a changed login
+	Version  int64  `json:"version"`  // the Course version's ID
+	Revision int64  `json:"revision"` // zero before the first save
+	Notes    string `json:"notes"`
+	Report   string `json:"report"`
+}
+
 // LearnCourse is a Course as a person taking it sees it: its latest Approved version, without what grades it.
 type LearnCourse struct {
 	// ID is the version shown; its images are at /api/courses/{id}/files/{path}.
@@ -665,6 +676,8 @@ type LearnCourse struct {
 	Minutes    int      `json:"minutes"`
 	// Banner is true when the version brought its own banner.png, served at /api/courses/{id}/files/banner.png.
 	Banner bool `json:"banner"`
+	// Tags give the Course card a category independently of the Range Units.
+	Tags []string `json:"tags,omitempty"`
 	// Scoreboard is true for a CTF whose Scoreboard is switched on: its Assignments' Scoreboards are at
 	// /api/learn/courses/{slug}/scoreboards.
 	Scoreboard bool `json:"scoreboard"`
@@ -1068,7 +1081,7 @@ type StaffCheckResult struct {
 	Command string `json:"command,omitempty"`
 }
 
-// ClassProgress is a Class's members against the Courses they are taking, as its grid shows them.
+// ClassProgress shows members' progress on work assigned to this Class.
 type ClassProgress struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -1077,7 +1090,8 @@ type ClassProgress struct {
 	Instructors []ClassMember `json:"instructors"`
 	// Campaigns are the Campaigns naming the Class, oldest first.
 	Campaigns []ClassCampaign `json:"campaigns"`
-	// Courses are every Course a member is taking, by title.
+	// Courses lists the Courses taken by at least one member and assigned to this Class
+	// directly or through a Campaign, sorted by title.
 	Courses []ClassCourse         `json:"courses"`
 	Members []ClassMemberProgress `json:"members"`
 }
@@ -1086,13 +1100,13 @@ type ClassProgress struct {
 type ClassCourse struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
-	// Units is how many Range Units its latest Approved version has.
+	// Units counts the Units required by the latest Approved version.
 	Units int `json:"units"`
-	// Assigned is true when an Assignment of it names the Class.
+	// Assigned is true for a direct Course assignment, even if a Campaign also includes it.
 	Assigned bool `json:"assigned"`
 }
 
-// ClassMemberProgress is one row of a Class's grid: the person's standing in each Course they are taking, by slug.
+// ClassMemberProgress is one row of a Class's grid.
 type ClassMemberProgress struct {
 	ID      int64                     `json:"id"`
 	Email   string                    `json:"email"`
@@ -1146,6 +1160,8 @@ type CourseUnit struct {
 	PassMark float64 `json:"pass_mark,omitempty" yaml:"pass_mark,omitempty"`
 	// Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
 	Submits int `json:"submits,omitempty" yaml:"submits,omitempty"`
+	// RequireDomain is the Windows member VM whose domain connection must work before Submit.
+	RequireDomain string `json:"require_domain,omitempty" yaml:"require_domain,omitempty"`
 	// Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
 	Debrief string  `json:"debrief,omitempty" yaml:"debrief,omitempty"`
 	Checks  []Check `json:"checks,omitempty" yaml:"checks,omitempty"`
@@ -1668,6 +1684,9 @@ type CampaignStep struct {
 // CampaignProgress is how far one person is in a Campaign, as their Home shows it; staff's roster and the
 // Class grid show the same, with every Course named.
 type CampaignProgress struct {
+	// Portfolio is submitted or released on Class progress for eligible reviewers only.
+	// It is independent of Course completion and carries no assessment content.
+	Portfolio string `json:"portfolio,omitempty"`
 	// ID is the Campaign's Assignment.
 	ID int64 `json:"id"`
 	// StepsDone, Steps, Waiting and Status are as on MyAssignment.
@@ -1831,11 +1850,26 @@ type ScoreSource struct {
 	Points    int    `json:"points"`
 }
 
-// Home is a person's own Home page: the one Range Unit to pick up next, and what is assigned to them.
+// HomeCourse lets Home match saved versions to the Courses still visible to the learner.
+// A local bookmark never grants access or changes a Course standing.
+type HomeCourse struct {
+	Banner bool `json:"banner,omitempty"`
+	// PathTags carries the ordering tags of open Public Courses only.
+	PathTags []string `json:"pathTags,omitempty"`
+	ID       int64    `json:"id"`
+	Slug     string   `json:"slug"`
+	Title    string   `json:"title"`
+	Status   string   `json:"status"`
+}
+
+// Home gives a learner their next Unit, assignments, Classes and cards due for review.
 type Home struct {
+	Courses []HomeCourse `json:"courses,omitempty"`
 	// Continue is absent when nothing can be launched today.
 	Continue *Continue      `json:"continue,omitempty"`
 	Assigned []MyAssignment `json:"assigned"`
+	// Classes lists the names of Classes the person learns in, in alphabetical order.
+	Classes []string `json:"classes,omitempty"`
 	// Today is Guildhall's local day, YYYY-MM-DD, the day Open and PastDue are reckoned on.
 	Today string `json:"today"`
 	// Cards are the flashcards that come again by now, by unit, the most first; absent when none does.
@@ -1853,7 +1887,7 @@ type DueCards struct {
 	Count       int    `json:"count"`
 }
 
-// Continue is the Range Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
+// Continue is the Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
 // worked on or assigned. Only a unit that can be launched today is offered.
 type Continue struct {
 	// Course is the Course's slug; Unit the unit's key, of Kind. AU is the index of an activity's AU, which the Course
@@ -1872,6 +1906,9 @@ type Continue struct {
 	XP   int    `json:"xp"`
 	// Started is true when this is the unit the person last launched or submitted.
 	Started bool `json:"started"`
+	// Units and UnitsPassed count required Units on the offered version when its standing is available.
+	Units       *int `json:"units,omitempty"`
+	UnitsPassed *int `json:"unitsPassed,omitempty"`
 }
 
 // MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
@@ -2524,13 +2561,17 @@ type Project struct {
 
 // ProjectDetail is a project's page.
 type ProjectDetail struct {
-	Project  Project       `json:"project"`
-	Source   *Source       `json:"source"`
-	Files    []ProjectFile `json:"files"`    // of the newest revision
-	Problems []Problem     `json:"problems"` // what Check found in it; empty when it can be released
-	Warnings []string      `json:"warnings"` // what Check says that stops nothing
-	Releases []Release     `json:"releases"` // newest first
-	Bytes    int64         `json:"bytes"`    // what its revisions take
+	// LearnerView describes a valid authored revision as a new learner would see it. No launch IDs, answers or Checks.
+	// Its banner belongs to the project revision. LivePublic describes the published release separately from this draft.
+	LearnerView *LearnCourse  `json:"learnerView,omitempty"`
+	LivePublic  bool          `json:"livePublic"`
+	Project     Project       `json:"project"`
+	Source      *Source       `json:"source"`
+	Files       []ProjectFile `json:"files"`    // of the newest revision
+	Problems    []Problem     `json:"problems"` // what Check found in it; empty when it can be released
+	Warnings    []string      `json:"warnings"` // what Check says that stops nothing
+	Releases    []Release     `json:"releases"` // newest first
+	Bytes       int64         `json:"bytes"`    // what its revisions take
 	// Keys are those any revision or release of a Course has, and Released those a release had: a unit's, and under it
 	// unit/check, unit/question and unit/question/choice. A new thing takes none of them, as records are kept by key.
 	Keys     []string `json:"keys"`
@@ -2950,4 +2991,95 @@ type LMSSession struct {
 	// ReturnHost is ReturnURL's; ReturnKnown is whether an Admin's entry for the LMS names it.
 	ReturnHost  string `json:"returnHost"`
 	ReturnKnown bool   `json:"returnKnown"`
+}
+
+// LudusSource identifies a registered source. Omit repository URLs, credentials, owners and raw sync errors.
+type LudusSource struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Type           string `json:"type"`
+	Description    string `json:"description"`
+	License        string `json:"license"`
+	LastSyncedAt   string `json:"lastSyncedAt"`
+	LastSyncStatus string `json:"lastSyncStatus"`
+}
+
+// LudusAsset is a catalog entry, never the configuration, installer or repository address.
+type LudusAsset struct {
+	Kind             string   `json:"kind"`
+	Name             string   `json:"name"`
+	ID               string   `json:"id"`
+	Description      string   `json:"description"`
+	Version          string   `json:"version"`
+	InstalledVersion string   `json:"installedVersion"`
+	State            string   `json:"state"`
+	Requires         []string `json:"requires"`
+}
+
+// LudusSources lists sources or the catalog of the selected source, read on demand.
+type LudusSources struct {
+	Sources  []LudusSource `json:"sources"`
+	SourceID string        `json:"sourceId"`
+	Assets   []LudusAsset  `json:"assets"`
+}
+
+// CampaignRubric is public to the assigned class. Staff notes and answers never belong here.
+// Each section contributes Weight points out of 100. Minimum is a percentage within that section.
+type CampaignRubric struct {
+	Instructions string          `json:"instructions"`
+	PassMark     int             `json:"passMark"`
+	Sections     []RubricSection `json:"sections"`
+	Gates        []string        `json:"gates"`
+}
+
+type RubricSection struct {
+	Title    string            `json:"title"`
+	Weight   int               `json:"weight"`
+	Minimum  int               `json:"minimum"`
+	Criteria []RubricCriterion `json:"criteria"`
+}
+
+// Source is manual, quiz or range. An automatic criterion uses the best comparable attempt.
+type RubricCriterion struct {
+	Key      string `json:"key"`
+	Title    string `json:"title"`
+	Guide    string `json:"guide"`
+	Max      int    `json:"max"`
+	Source   string `json:"source"`
+	Course   string `json:"course,omitempty"`
+	Unit     string `json:"unit,omitempty"`
+	Required bool   `json:"required,omitempty"`
+}
+
+type PortfolioRequest struct {
+	Revision int    `json:"revision"`
+	Text     string `json:"text"`
+}
+
+type MarkingRequest struct {
+	ShareFeedback bool               `json:"shareFeedback,omitempty"`
+	Revision      int                `json:"revision"`
+	Marks         map[string]float64 `json:"marks"`
+	Gates         []bool             `json:"gates"`
+	Feedback      string             `json:"feedback"`
+	Release       bool               `json:"release"`
+}
+
+type CampaignMark struct {
+	Marks    map[string]float64 `json:"marks"`
+	Gates    []bool             `json:"gates"`
+	Feedback string             `json:"feedback"`
+	Released bool               `json:"released"`
+	Complete bool               `json:"complete"`
+	Passed   bool               `json:"passed"`
+	Total    float64            `json:"total"`
+}
+
+type CampaignPortfolio struct {
+	Previous       *CampaignMark   `json:"previous,omitempty"`
+	SharedFeedback string          `json:"sharedFeedback,omitempty"`
+	Rubric         *CampaignRubric `json:"rubric,omitempty"`
+	Revision       int             `json:"revision"`
+	Text           string          `json:"text"`
+	Mark           *CampaignMark   `json:"mark,omitempty"`
 }

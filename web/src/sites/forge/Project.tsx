@@ -24,6 +24,7 @@ import { useTrail } from "@/shared/trail"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
 
+const LearnerView = lazy(() => import("./LearnerView"))
 const Reports = lazy(() => import("./Reports"))
 const Changes = lazy(() => import("@/shared/Changes"))
 // The YAML reader and the forms load with the Edit tab alone.
@@ -62,7 +63,8 @@ export function ForgeProject() {
 }
 
 const TABS = [["edit", "Edit"], ["test-runs", "Test runs"], ["review", "Review"], ["releases", "Releases"]] as const
-type Tab = (typeof TABS)[number][0]
+const COURSE_TABS = [...TABS, ["learner", "Learner view"]] as const
+type Tab = (typeof COURSE_TABS)[number][0]
 
 /** The project's page, once it is read. */
 function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; detail: UseQueryResult<ProjectDetail> }) {
@@ -73,7 +75,8 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
   const remarks = useRemarks(me.email, d)
   const p = d.project
   // Without a tab in the address the page shows the one its next step is on.
-  const view: Tab = TABS.find(([t]) => t === params.get("tab"))?.[0] ?? (p.state === "review" || p.state === "approved" ? "review" : p.testing ? "test-runs" : "edit")
+  const tabs = p.kind === "course" ? COURSE_TABS : TABS
+  const view: Tab = tabs.find(([t]) => t === params.get("tab"))?.[0] ?? (p.state === "review" || p.state === "approved" ? "review" : p.testing ? "test-runs" : "edit")
   const show = (tab?: string) => setParams(tab ? { tab } : {})
   const edit: Go = ({ at, file, line }) => setParams({ tab: "edit", ...(at ? { at } : {}), ...(file ? { file } : {}), ...(line ? { line: String(line) } : {}) })
   const open = d.releases.find(isOpen)
@@ -88,14 +91,19 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
       <PageHeader title={p.title} line={<>{KIND[p.kind]} · saved by <span className="[overflow-wrap:anywhere]">{nameOf(p.savedBy)}</span>{p.savedByKey && " with an API key"}, <span className="whitespace-nowrap">{minute(p.savedAt)}</span></>}>
         {p.reports > 0 && <Button variant="normal" onClick={() => setReading("reports")}><Flag aria-hidden /> {plural(p.reports, "report")}</Button>}
         {d.comments.length > 0 && view !== "review" && <Button variant="normal" onClick={() => setReading("comments")}><MessageSquare aria-hidden /> {unanswered ? plural(unanswered, "open comment") : "Comments"}</Button>}
-        {p.kind === "course" && <Button variant="normal" disabled={preview.isPending || w.save.isPending || (!w.dirty && d.problems.length > 0)} onClick={() => (w.dirty ? w.save.mutate("", { onSuccess: (r) => { if (r) preview.mutate(p.id) } }) : preview.mutate(p.id))}><FlaskConical aria-hidden /> {preview.isPending ? "Opening..." : w.dirty ? "Save and preview" : "Preview"}</Button>}
+        {p.kind === "course" && view !== "learner" && <Button variant="normal" disabled={preview.isPending || w.save.isPending || (!w.dirty && d.problems.length > 0)} onClick={() => (w.dirty ? w.save.mutate("", { onSuccess: (r) => { if (r) preview.mutate(p.id) } }) : preview.mutate(p.id))}><FlaskConical aria-hidden /> {preview.isPending ? "Opening..." : w.dirty ? "Save and preview" : "Preview"}</Button>}
       </PageHeader>
       {detail.isError && <ReadError what="The project" error={detail.error} onRetry={() => detail.refetch()} retrying={detail.isFetching} stale className="mb-4" />}
       {preview.isError && <Note tone="bad" role="alert" className="mb-4">{preview.error.message}</Note>}
       <Way d={d} me={me} at={at} w={w} remarks={remarks} view={view} show={show} fix={() => goTo(d.problems[0])} />
       <nav aria-label="Parts of the project" className="mb-4.5 flex flex-wrap gap-1.5">
-        {TABS.map(([t, label]) => <button key={t} type="button" className="chip" aria-pressed={view === t} onClick={() => show(t)}>{label}</button>)}
+        {tabs.map(([t, label]) => <button key={t} type="button" className="chip" aria-pressed={view === t} onClick={() => show(t)}>{label}</button>)}
       </nav>
+      {view === "learner" && (
+        <Suspense fallback={<Loading what="the learner view" />}>
+          <LearnerView key={p.revision} d={d} dirty={w.dirty} busy={preview.isPending || w.save.isPending || detail.isError} start={() => preview.mutate(p.id)} edit={() => show("edit")} />
+        </Suspense>
+      )}
       {view === "edit" && (
         <>
           <Found d={d} dirty={w.dirty} goTo={goTo} />

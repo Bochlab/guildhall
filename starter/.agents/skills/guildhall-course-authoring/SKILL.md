@@ -13,7 +13,15 @@ A Course is a folder `courses/<id>/`: a `course.yml` and the Markdown and media 
 2. For each, choose what proves it: a Check on a Range for what is done on a machine, a question for a decision.
 3. Then write only the lessons that lead there. Leave out what no proof needs.
 
-A small Course is often: a page, a knowledge check, a Range Unit, a quiz. Say how long each takes (`minutes`). Use a Range design that the instructions list as published. If none fits, make that first, with the guide on Range designs. To start from a finished example, read `courses/file-permissions` or `courses/linux-first-steps`, which come with Guildhall.
+For a semester, give each independently assignable lab a Course. Lead the title with the lab name. Put a fictional case in the lesson and label supplied evidence, captured observations and hypothetical changes separately. Reuse the same case for practice. For transfer, first change only the labels, then change one relationship that should change the decision. Keep an instructor key and rubric outside the project. For a reusable order, supply a separate Campaign plan JSON file beside the rubric. For example, `{"kind":"campaign","title":"Directory review","goal":"Explain and validate an access decision.","courses":["directory","permissions"]}`. Use each live Course or CTF slug once. Leave out Class IDs, dates and staff notes. In Teach, open New Campaign, preview the plan and verify the order before selecting Use plan. Choose the Class locally. Test that an unavailable release blocks loading the entire order. Attach the matching rubric only after assignment.
+
+Give the Course its own topic when it matters to a learner picking a card. For example, put `tags: [active-directory]` beside `title` in course.yml. A tag names the subject independently of the first Range design.
+
+For an optional self-paced path, use a quoted tag such as `"path:1/3:Directory administration"` in each Course with its own position. Keep the title and count identical, use every position once and check the actual learner view. Explore shows only complete sets of distinct, open Public Courses. Changing visibility requires explicit permission. Use a Class Campaign for gated steps or a portfolio. Confirm that preview and Save leave progress untouched.
+
+Learners can launch from **Range** on the outline or a lesson. For a choice of labs, name each Range Unit by environment and task. Test each choice from the first lesson. A successful launch folds the panel into the status button. Reopen it and verify the chosen Unit and Workstation. A refused launch should keep the explanation visible. State any safety or change approval boundary before learners act. Keep Checks and Submit in the Range Unit. For optional practice in an ordinary Course use `move_on: NotApplicable`. Check a clean and a solved Attempt, the passing Debrief and completion without a launch. Practice contributes no XP or Campaign marks. Leave the default Passed for required work, Exams and CTFs.
+
+A small Course is often: a page, a knowledge check, a Range Unit, a quiz. Only a Range Unit takes `minutes`, for work after deployment. Put reading and practice times in the opening page or syllabus. Use a Range design that the instructions list as published. If none fits, make that first, with the guide on Range designs. To start from a finished example, read `courses/file-permissions` or `courses/linux-first-steps`, which come with Guildhall.
 
 ### Choose what to build with
 
@@ -80,7 +88,11 @@ Use a top-level quote with a marker alone on the first line for an exception or 
 > Read the owner column first.
 ```
 
+Link to a reading by its unit key, for example `[compare the records](#records)`. In Learn, an optional page with no media and no `sheet: true` sits inside the Course outline. Its link returns to that section and moves keyboard focus there. A printable Sheet opens in the player. Test both links in Learn with the keyboard after reopening the draft in Forge. Use a normal required page when the next step should wait for the learner to mark it read.
+
 Give an optional reference page (`move_on: NotApplicable`) a short glossary, a lookup table and a checklist. Use a header, a separator row and one answer per row. Escape a literal pipe as `\|`. Use numbered steps when order matters. Task boxes are static reminders and record no progress.
+
+For a printable Sheet, check the actual print preview in A4 and US Letter. Follow the longest command through its last argument. A cell that scrolls on screen can lose a field on paper. Keep labels beside the spaces they describe, and keep the graded submission in Guildhall.
 
 ```md
 ## Quick reference
@@ -105,7 +117,7 @@ Give an optional reference page (`move_on: NotApplicable`) a short glossary, a l
 | know what comes first | `kind: ordering` | every right order is listed, and no step says "first" |
 | can do it | a Check on a Range | see below |
 
-- Give every practice choice a `feedback` line. A wrong choice says why it is wrong and what to look at next, for example "No: r lets them read it. Which letter is for running?" Later in the Course, come back to the idea with new facts.
+- Give every practice choice a `feedback` line. For ordering and fill-in, put one `feedback` on the question. An ordering step cannot have feedback of its own. A wrong choice says why it is wrong and what to look at next, for example "No: r lets them read it. Which letter is for running?" Later in the Course, come back to the idea with new facts.
 - A **knowledge check** is practice and counts for nothing. A **quiz** is scored: ask about new facts, never the same question again.
 - No "all of the above", no trick, no question whose longest choice is the right one.
 
@@ -131,14 +143,28 @@ A Check is good when it fails for everybody who has not done the work, and passe
 ## 5. Hints and the debrief
 
 - **Hints**: two or three for each Check, from the general to the exact. The first says what to look at, the next narrows it down, the last may name the command. They must help somebody who is stuck, so do not repeat the task in other words. A learner opens them one at a time after a Submit that did not pass the Check, at no cost in points, and staff see how many they opened.
-- **The debrief** (`debrief` of the Range Unit) is read after the pass, while the Range is still there: why it worked, how to fix or prevent it, what a defender would have seen and in which log, and one thing to try now. Keep it out of `instructions`. In an ordinary Course without one, a graded Submit asks what they expected, which evidence changed their view and what they will check first next time. Guildhall collects no answers.
+- **The debrief** (`debrief` of the Range Unit) opens after a passing Attempt, including on optional practice. It stays available after the learner destroys the Range. Explain why the result occurred, how to fix or prevent it, where a defender could see it and one thing to try next. Keep it out of `instructions`. In an ordinary Course without one, a graded Submit asks what they expected, which evidence changed their view and what they will check first next time. Guildhall collects no answers.
 - An Exam shows neither hints nor a debrief.
+
+### Assess evidence across Courses
+
+Use the Campaign assessment in Learn and Teach for graded submissions, reviews, corrections and grade release. Printed resources are for study. Supply the public rubric JSON separately from the Forge projects. Keep solutions, instructor scoring anchors and private evidence outside the learner package. A rubric has instructions, a pass mark, verification checks and weighted sections totaling 100. Each automatic criterion names one Course slug and Quiz or Range Unit key. Check them against the releases before attaching the immutable rubric.
+
+Exercise a wrong answer and a corrected retry, an unavailable Check, an edited portfolio and a released grade. Verify that a draft stays private, Share feedback leaves work open, resubmission requires fresh verification, and returning the grade to draft restores editing within the window. Keep Campaign progress distinct from the weighted assessment result.
 
 ## 6. Check it, prove it, hand it off
 
 The instructions say how to save, check and test: with Guildhall's tools, or with `guildhall check` for a folder of files. Never print the key or write it to a file here. Keep each unit's and Check's `key` once people may have taken it.
 
-1. **Check** finds nothing wrong. It names the first thing wrong in each part, so correct it and check again. When it names a Range design that must be published first, a person does that: tell them.
-2. **Prove each Range Unit** with a test run. Ask the person you work for before you start one: it deploys a real Range. On the untouched Range every Check must fail; after you solve it as a learner would, only with what the page says, every Check must pass. A Check that passes on the untouched Range proves nothing: change it. Only one with `expect: no_match` may pass there.
+1. A saved draft can still have errors. Read the result of **Check** and confirm it finds nothing wrong. It names the first thing wrong in each part, so correct it and check again. When it names a Range design that must be published first, a person does that: tell them.
+2. **Prove each Range Unit** with a test run. Ask the person you work for before you start one: it deploys a real Range. On the untouched Range every Check must fail; after you solve it as a learner would, only with what the page says, every Check must pass. A Check that passes on the untouched Range proves nothing: change it. Only one with `expect: no_match` may pass there. Try partial work too. For example, remove an expired assignment while leaving its account enabled. Only the membership criterion should pass if the other criterion requires disablement. Pair a denial with a test that approved work still succeeds.
 3. **Read it once as a beginner**: is every word explained, every login given, every step possible with what came before? Ask the person to work through it in **Preview**, with only the keyboard and at phone width too.
 4. **Tell the person** the Course's title, what each unit teaches, the release's number, and what each test run showed. They send it to review, and someone else approves it. If they ask for a change, go back to step 1.
+
+## Teaching event correlation
+
+Show an occurrence twice, once at its source and once at the receiver. Have the learner name the actor and affected identity, then change one identifier while keeping the display name. Ask which comparison fails. Label time zones and precision. Compare intervals on one clock before asking about delivery delay across clocks. Require an independent receipt for a human acknowledgement.
+
+When an exercise depends on a working Windows domain connection, choose **Domain connection before Submit** in Checks. In YAML, set `require_domain` on the Range Unit to the exact `vm_name` of a Windows member with a state Check there. Only ordinary Courses accept it. Leave it unset for a controller, for local-only work or when diagnosing the disconnected state is the task. Rehearse a failed connection and a retry. A refusal preserves the learner’s existing result and opens no Hint. The probe checks readiness at Submit and earns no points. Keep the evidence in separate Checks.
+
+Use distinct state Checks when source reconstruction and a second observation each earn credit. Verify both partial scores, a mismatched reference, a corrected retry and the Debrief. Keep local records inside the assigned Range. Keep private examples and scoring guidance out of learner files.

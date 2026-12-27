@@ -581,6 +581,7 @@ func (c *Catalog) Revisions(ctx context.Context, id int64, below int32) ([]api.R
 // checked is what Check found in a revision, which holds while the same Range designs are live, and for a design, whose
 // templates Ludus answers for, until at.
 type checked struct {
+	card     *api.LearnCourse
 	revision int64
 	designs  []int64
 	at       time.Time
@@ -611,7 +612,8 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 		return out, err
 	}
 	out = checked{revision: r.ID, designs: designs, at: c.Now().Add(time.Minute), keys: maps.Clone(out.keys)}
-	if out.problems, err = c.Check(ctx, pr, files); err != nil {
+	var built course
+	if out.problems, err = c.checkProjectFiles(ctx, pr, files, &built); err != nil {
 		return out, err
 	}
 	if at := root(pr.Kind, pr.Slug); pr.Kind == KindCourse {
@@ -621,8 +623,9 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 		}
 		_ = yaml.Unmarshal(files[at+"course.yml"], &course) // what is wrong with it is a problem already
 		out.units, out.exam = course.Units, course.Style == "exam"
+		designs := make(map[string]*api.Blueprint)
 		for _, u := range out.units {
-			if u.Blueprint == "" {
+			if u.Blueprint == "" || designs[u.Blueprint] != nil {
 				continue
 			}
 			b, err := q.ApprovedBlueprint(ctx, u.Blueprint)
@@ -631,8 +634,20 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 			} else if err != nil {
 				return out, err
 			}
-			ram, _ := RAMGB(b.RangeConfig)
-			out.ram = max(out.ram, ram)
+			face := api.Blueprint{RangeConfig: b.RangeConfig}
+			if err := describe(&face); err != nil {
+				return out, err
+			}
+			out.ram = max(out.ram, face.RAMGB)
+			// Only the templates affect the artwork. Leave guest names, addresses and the configuration out.
+			card := &api.Blueprint{ID: b.ID, Slug: b.Slug, Name: b.Name, Rank: b.Rank.String, Tags: b.Tags, Banner: len(b.Banner) > 0, VMs: []api.VM{}}
+			for _, vm := range face.VMs {
+				card.VMs = append(card.VMs, api.VM{Template: vm.Template})
+			}
+			designs[b.Slug] = card
+		}
+		if len(out.problems) == 0 && built.imp == nil {
+			out.card = learnerCard(pr.Slug, built, designs)
 		}
 		if err := out.history(ctx, q, pr.ID, at+"course.yml"); err != nil {
 			return out, err
@@ -645,6 +660,31 @@ func (c *Catalog) checkOf(ctx context.Context, q *db.Queries, pr db.Project, r d
 	}
 	c.checks.Store(pr.ID, out)
 	return out, nil
+}
+
+// learnerCard uses the normalized Course from Check. Keep only what the card and outline show.
+func learnerCard(slug string, co course, designs map[string]*api.Blueprint) *api.LearnCourse {
+	card := &api.LearnCourse{Slug: slug, Title: co.Title, Description: co.Description, Style: co.Style,
+		Tags: co.tags, Banner: co.files["banner.png"] != nil, Objectives: co.Objectives,
+		Progress: &api.CourseStanding{Status: "not_started"}}
+	for _, u := range co.Units {
+		unit := api.LearnUnit{Key: u.Key, Kind: u.Kind, Title: cmpOr(u.Title, u.Key), MoveOn: u.MoveOn, Minutes: u.Minutes}
+		if co.Style != "course" && u.Kind != KindRange {
+			unit.MoveOn = MoveOnNotApplicable
+		}
+		if u.Kind == KindRange {
+			unit.Blueprint = designs[u.Blueprint]
+			if unit.Blueprint != nil && unit.MoveOn != MoveOnNotApplicable {
+				card.XP += XP[unit.Blueprint.Rank]
+			}
+		}
+		if unit.MoveOn != MoveOnNotApplicable {
+			card.Progress.Units++
+		}
+		card.Minutes += unit.Minutes
+		card.Units = append(card.Units, unit)
+	}
+	return card
 }
 
 // history adds the keys of each version of a project's course.yml that x has not read yet.
@@ -745,6 +785,14 @@ func (c *Catalog) Project(ctx context.Context, p db.Person, id int64) (api.Proje
 	out.Problems, out.Warnings = found.problems, append(out.Warnings, found.warnings...)
 	out.TestUnits, out.TestRAMGB, out.Exam = 1, found.ram, found.exam
 	if pr.Kind == KindCourse {
+		out.LearnerView = found.card
+		if out.Project.Live != 0 {
+			public, err := q.ListPublicCourses(ctx)
+			if err != nil {
+				return out, err
+			}
+			out.LivePublic = slices.Contains(public, pr.Slug)
+		}
 		out.TestUnits = len(slices.DeleteFunc(slices.Clone(found.units), func(u api.CourseUnit) bool { return u.Blueprint == "" }))
 	}
 	set, err := q.GetSettings(ctx)
@@ -877,12 +925,16 @@ func (c *Catalog) Compare(ctx context.Context, id int64, from, to int32) ([]api.
 
 // Check says what keeps files from being a release of project pr: nothing when it is empty.
 func (c *Catalog) Check(ctx context.Context, pr db.Project, files source.Files) ([]api.Problem, error) {
+	return c.checkProjectFiles(ctx, pr, files, &course{})
+}
+
+func (c *Catalog) checkProjectFiles(ctx context.Context, pr db.Project, files source.Files, built *course) ([]api.Problem, error) {
 	out := []api.Problem{}
 	var err error
 	if pr.Kind == KindCourse {
 		var vms map[string][]api.VM
 		if vms, err = c.blueprintVMs(ctx); err == nil {
-			_, _, err = buildCourse(files, pr.Slug, vms)
+			*built, _, err = buildCourse(files, pr.Slug, vms)
 		}
 	} else {
 		_, _, _, err = c.design(ctx, files, pr.Slug)

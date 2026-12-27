@@ -1,0 +1,115 @@
+title: GOAD elective - Verify a forest trust
+tags: [active-directory, "path:2/5:GOAD security assessment"]
+description: Review one approved North Quay Ferries directory relationship on the Seven Kingdoms root controller and record what the local evidence supports.
+style: course
+objectives:
+  - Distinguish a parent-child trust, a cross-forest trust, and a resource permission in an access decision.
+  - Record the local domain and forest and verify the single approved trust against the ticket using evidence from DC01.
+units:
+  - kind: page
+    key: read-the-ticket
+    title: Decide what the trust review can prove
+    page: ticket.md
+  - kind: knowledge_check
+    key: separate-permissions
+    title: Decide what to report
+    questions:
+      - key: inventory-read
+        prompt: >-
+          In a fictional follow-up case, the North child domain owns an inventory file.
+          The two forest roots have a bidirectional forest trust. The inventory server
+          accepts an Essos scheduler's sign-in, and the file owner confirms that
+          the scheduler has no read permission. What should the reviewer report?
+        choices:
+          - key: direction
+            text: The two-way trust supplies the missing read permission.
+            feedback: Direction describes which side can accept the other's identities. The file still applies its own read permissions.
+          - key: child
+            text: The North child needs its own direct trust with Essos.
+            feedback: Eligible domains in the two forests can use the forest trust through their roots. This case already shows a successful sign-in.
+          - key: permission
+            text: Sign-in succeeded and the file read remains unauthorized.
+            feedback: The server accepted the scheduler's identity. The file's read permission governs the requested action.
+        answer: permission
+  - kind: range
+    key: verify-trust
+    title: Verify the Essos trust on DC01
+    blueprint: goad-forest
+    instructions: verify.md
+    minutes: 15
+    pass_mark: 1
+    summary: Read the approved local directory records and save one evidence row.
+    debrief: |
+      Both Checks compared your evidence with what DC01 returned at Submit. The domain object reference ties the first observation to this directory, and the trust object reference identifies the exact local record alongside its direction and forest setting.
+
+      This supports a local configuration finding for the approved Essos trust. The partner's view, live authentication, and permission to open a manifest remain unverified. A matching object reference identifies an object. It cannot establish when the evidence was captured or who ran the commands.
+
+      Before leaving, write one sentence for the North Quay reviewer that names the controller, the partner, and the limit of the finding. Use the [review Sheet](#review-sheet) to check your wording.
+    checks:
+      - key: local-context
+        kind: state
+        required: true
+        points: 40
+        vm: "{{ range_id }}-DC01"
+        description: One evidence row identifies this controller, its local domain and forest, and the current domain object.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $path = 'C:\TrustReview.csv'
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+            $rows = @(Import-Csv -LiteralPath $path)
+            $computer = [Environment]::MachineName
+            if ($rows.Count -ne 1 -or $computer -ne 'kingslanding') { exit 1 }
+
+            $domain = Get-ADDomain -Current LocalComputer -Server $computer
+            if ($domain.DNSRoot -ne 'sevenkingdoms.local' -or $domain.Forest -ne 'sevenkingdoms.local') { exit 1 }
+
+            $row = $rows[0]
+            $domainId = [guid]$domain.ObjectGUID
+            if ($row.ComputerName -ne $computer -or $row.LocalDomain -ne $domain.DNSRoot -or
+                $row.LocalForest -ne $domain.Forest -or $domainId -eq [guid]::Empty -or
+                [guid]$row.DomainObjectGuid -ne $domainId) { exit 1 }
+            exit 0
+          } catch {
+            exit 1
+          }
+        hints:
+          - Check the Workstation name before collecting the local domain record.
+          - Run the entire Stage 1 block on kingslanding. It captures the domain object reference from this Range.
+      - key: named-trust
+        kind: state
+        required: true
+        points: 60
+        vm: "{{ range_id }}-DC01"
+        description: The row matches the current local Essos trust object and confirms the approved direction and forest transitivity.
+        command: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $path = 'C:\TrustReview.csv'
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+            $rows = @(Import-Csv -LiteralPath $path)
+            $computer = [Environment]::MachineName
+            if ($rows.Count -ne 1 -or $computer -ne 'kingslanding') { exit 1 }
+
+            $trust = Get-ADTrust -Identity essos.local -Server $computer -Properties ObjectGUID
+            if ($trust.Target -ne 'essos.local' -or $trust.Direction -ne 'BiDirectional' -or
+                $trust.ForestTransitive -ne $true) { exit 1 }
+
+            $row = $rows[0]
+            $trustId = [guid]$trust.ObjectGUID
+            if ($row.TrustPartner -ne $trust.Target -or $row.TrustDirection -ne [string]$trust.Direction -or
+                $row.ForestTransitive -ne [string]$trust.ForestTransitive -or
+                $trustId -eq [guid]::Empty -or [guid]$row.TrustObjectGuid -ne $trustId) { exit 1 }
+            exit 0
+          } catch {
+            exit 1
+          }
+        hints:
+          - Stage 1 records only the local context. Stage 2 fills the same row from DC01's named trust object.
+          - Compare the observed direction and forest setting with the ticket. If either differs, report the discrepancy to the instructor.
+  - kind: page
+    key: review-sheet
+    title: Keep a trust review Sheet
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable

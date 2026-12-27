@@ -32,6 +32,10 @@ export interface LoginRequest {
   password: string;
 }
 export interface Me {
+  /**
+   * ID scopes browser preferences without storing an email address.
+   */
+  id: number /* int64 */;
   email: string;
   /**
    * Roles are the roles the person has, of learner, instructor, author and admin. Everyone is a learner, and an
@@ -870,6 +874,16 @@ export interface Course {
   activities?: number /* int */;
 }
 /**
+ * CourseNotebook is a person's private draft on one Course release.
+ */
+export interface CourseNotebook {
+  viewer: number /* int64 */; // the signed-in person, echoed on save to detect a changed login
+  version: number /* int64 */; // the Course version's ID
+  revision: number /* int64 */; // zero before the first save
+  notes: string;
+  report: string;
+}
+/**
  * LearnCourse is a Course as a person taking it sees it: its latest Approved version, without what grades it.
  */
 export interface LearnCourse {
@@ -905,6 +919,10 @@ export interface LearnCourse {
    * Banner is true when the version brought its own banner.png, served at /api/courses/{id}/files/banner.png.
    */
   banner: boolean;
+  /**
+   * Tags give the Course card a category independently of the Range Units.
+   */
+  tags?: string[];
   /**
    * Scoreboard is true for a CTF whose Scoreboard is switched on: its Assignments' Scoreboards are at
    * /api/learn/courses/{slug}/scoreboards.
@@ -1488,7 +1506,7 @@ export interface StaffCheckResult {
   command?: string;
 }
 /**
- * ClassProgress is a Class's members against the Courses they are taking, as its grid shows them.
+ * ClassProgress shows members' progress on work assigned to this Class.
  */
 export interface ClassProgress {
   id: number /* int64 */;
@@ -1503,7 +1521,8 @@ export interface ClassProgress {
    */
   campaigns: ClassCampaign[];
   /**
-   * Courses are every Course a member is taking, by title.
+   * Courses lists the Courses taken by at least one member and assigned to this Class
+   * directly or through a Campaign, sorted by title.
    */
   courses: ClassCourse[];
   members: ClassMemberProgress[];
@@ -1515,16 +1534,16 @@ export interface ClassCourse {
   slug: string;
   title: string;
   /**
-   * Units is how many Range Units its latest Approved version has.
+   * Units counts the Units required by the latest Approved version.
    */
   units: number /* int */;
   /**
-   * Assigned is true when an Assignment of it names the Class.
+   * Assigned is true for a direct Course assignment, even if a Campaign also includes it.
    */
   assigned: boolean;
 }
 /**
- * ClassMemberProgress is one row of a Class's grid: the person's standing in each Course they are taking, by slug.
+ * ClassMemberProgress is one row of a Class's grid.
  */
 export interface ClassMemberProgress {
   id: number /* int64 */;
@@ -1613,6 +1632,10 @@ export interface CourseUnit {
    * Submits is how many Submits a Range Unit of an Exam allows, 1 unless set; only an Exam takes it.
    */
   submits?: number /* int */;
+  /**
+   * RequireDomain is the Windows member VM whose domain connection must work before Submit.
+   */
+  require_domain?: string;
   /**
    * Debrief is Markdown a learner reads beside their result once they passed the Range Unit.
    */
@@ -2369,6 +2392,11 @@ export interface CampaignStep {
  */
 export interface CampaignProgress {
   /**
+   * Portfolio is submitted or released on Class progress for eligible reviewers only.
+   * It is independent of Course completion and carries no assessment content.
+   */
+  portfolio?: string;
+  /**
    * ID is the Campaign's Assignment.
    */
   id: number /* int64 */;
@@ -2616,14 +2644,34 @@ export interface ScoreSource {
   points: number /* int */;
 }
 /**
- * Home is a person's own Home page: the one Range Unit to pick up next, and what is assigned to them.
+ * HomeCourse lets Home match saved versions to the Courses still visible to the learner.
+ * A local bookmark never grants access or changes a Course standing.
+ */
+export interface HomeCourse {
+  banner?: boolean;
+  /**
+   * PathTags carries the ordering tags of open Public Courses only.
+   */
+  pathTags?: string[];
+  id: number /* int64 */;
+  slug: string;
+  title: string;
+  status: string;
+}
+/**
+ * Home gives a learner their next Unit, assignments, Classes and cards due for review.
  */
 export interface Home {
+  courses?: HomeCourse[];
   /**
    * Continue is absent when nothing can be launched today.
    */
   continue?: Continue;
   assigned: MyAssignment[];
+  /**
+   * Classes lists the names of Classes the person learns in, in alphabetical order.
+   */
+  classes?: string[];
   /**
    * Today is Guildhall's local day, YYYY-MM-DD, the day Open and PastDue are reckoned on.
    */
@@ -2646,7 +2694,7 @@ export interface DueCards {
   count: number /* int */;
 }
 /**
- * Continue is the Range Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
+ * Continue is the Unit Home offers: the one last worked on, if not passed, or else the next one, in a Course
  * worked on or assigned. Only a unit that can be launched today is offered.
  */
 export interface Continue {
@@ -2674,6 +2722,11 @@ export interface Continue {
    * Started is true when this is the unit the person last launched or submitted.
    */
   started: boolean;
+  /**
+   * Units and UnitsPassed count required Units on the offered version when its standing is available.
+   */
+  units?: number /* int */;
+  unitsPassed?: number /* int */;
 }
 /**
  * MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
@@ -3495,6 +3548,12 @@ export interface Project {
  * ProjectDetail is a project's page.
  */
 export interface ProjectDetail {
+  /**
+   * LearnerView describes a valid authored revision as a new learner would see it. No launch IDs, answers or Checks.
+   * Its banner belongs to the project revision. LivePublic describes the published release separately from this draft.
+   */
+  learnerView?: LearnCourse;
+  livePublic: boolean;
   project: Project;
   source?: Source;
   files: ProjectFile[]; // of the newest revision
@@ -4018,4 +4077,95 @@ export interface LMSSession {
    */
   returnHost: string;
   returnKnown: boolean;
+}
+/**
+ * LudusSource identifies a registered source. Omit repository URLs, credentials, owners and raw sync errors.
+ */
+export interface LudusSource {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  license: string;
+  lastSyncedAt: string;
+  lastSyncStatus: string;
+}
+/**
+ * LudusAsset is a catalog entry, never the configuration, installer or repository address.
+ */
+export interface LudusAsset {
+  kind: string;
+  name: string;
+  id: string;
+  description: string;
+  version: string;
+  installedVersion: string;
+  state: string;
+  requires: string[];
+}
+/**
+ * LudusSources lists sources or the catalog of the selected source, read on demand.
+ */
+export interface LudusSources {
+  sources: LudusSource[];
+  sourceId: string;
+  assets: LudusAsset[];
+}
+/**
+ * CampaignRubric is public to the assigned class. Staff notes and answers never belong here.
+ * Each section contributes Weight points out of 100. Minimum is a percentage within that section.
+ */
+export interface CampaignRubric {
+  instructions: string;
+  passMark: number /* int */;
+  sections: RubricSection[];
+  gates: string[];
+}
+export interface RubricSection {
+  title: string;
+  weight: number /* int */;
+  minimum: number /* int */;
+  criteria: RubricCriterion[];
+}
+/**
+ * Source is manual, quiz or range. An automatic criterion uses the best comparable attempt.
+ */
+export interface RubricCriterion {
+  key: string;
+  title: string;
+  guide: string;
+  max: number /* int */;
+  source: string;
+  course?: string;
+  unit?: string;
+  required?: boolean;
+}
+export interface PortfolioRequest {
+  revision: number /* int */;
+  text: string;
+}
+export interface MarkingRequest {
+  shareFeedback?: boolean;
+  revision: number /* int */;
+  marks: { [key: string]: number /* float64 */};
+  gates: boolean[];
+  feedback: string;
+  release: boolean;
+}
+export interface CampaignMark {
+  marks: { [key: string]: number /* float64 */};
+  gates: boolean[];
+  feedback: string;
+  released: boolean;
+  complete: boolean;
+  passed: boolean;
+  total: number /* float64 */;
+}
+export interface CampaignPortfolio {
+  previous?: CampaignMark;
+  sharedFeedback?: string;
+  rubric?: CampaignRubric;
+  revision: number /* int */;
+  text: string;
+  mark?: CampaignMark;
 }

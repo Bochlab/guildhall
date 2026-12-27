@@ -266,6 +266,9 @@ needed() {
 
 # ci runs what GitHub will run, so that a pull request is green the first time.
 ci() {
+  # The pass record covers every shard, both databases and fake services only.
+  unset GUILDHALL_E2E_SHARD GUILDHALL_TEST_DATABASE_URL GUILDHALL_LIVE GUILDHALL_LIVE_CHECK GUILDHALL_LIVE_CONTRACT
+  unset GUILDHALL_RELEASE GUILDHALL_STACK GUILDHALL_LOAD GUILDHALL_E2E_LISTEN GUILDHALL_ADL_LMS GUILDHALL_ADL_LRS
   local main suites tree log s start failed='' interrupted=''
   [ -z "$(git status --porcelain)" ] || { echo "Commit or remove this first: GitHub sees commits only." >&2; git status --short >&2; return 1; }
   git fetch -q https://github.com/Bochlab/guildhall.git main

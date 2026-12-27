@@ -21,13 +21,13 @@ A local build prints `dev`. Include the output of `git rev-parse --short HEAD` i
 
 ## Tests
 
-Pick the checks that cover your change. The examples below run from the repository root in Bash. The browser test script installs Chromium.
+Pick the checks that cover your change. Follow the [browser test scope](docs/dev/testing.md#browser-test-scope) when adding coverage. The examples below run from the repository root in Bash. The browser test script installs Chromium.
 
 | Change | Example check |
 | --- | --- |
 | Go server with SQLite | `scripts/test.sh go ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v` |
 | Same test on disposable PostgreSQL | `scripts/test.sh go-postgres ./internal/server -run '^TestALearnerReadsNoDeployLog$' -v` |
-| UI helpers | `scripts/test.sh web theme.test` |
+| UI helpers | `scripts/test.sh web look.test` |
 | Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
 | README, guides, API reference or public site | `scripts/test.sh site`, `scripts/test.sh web` and `scripts/test.sh guides` |
 | Container and Compose setup | `scripts/test.sh stack` |

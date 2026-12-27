@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go
       - uses: ./.github/actions/web
+      - run: npm --prefix web exec -- playwright install chromium --only-shell
       - id: pinned
         run: echo "commits=$(grep -oE '\b[0-9a-f]{40}\b' scripts/test.sh | paste -sd-)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

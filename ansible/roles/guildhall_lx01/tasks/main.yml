@@ -1,0 +1,173 @@
+- name: Check the target and directory controller
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == range_id ~ '-LX01'
+      - (range_id ~ '-DC01') in hostvars
+      - defaults.ad_domain_user is match('^[a-zA-Z0-9._-]+$')
+      - defaults.ad_domain_admin is defined
+      - defaults.ad_domain_admin_password is defined
+    quiet: true
+  no_log: true
+
+- name: Enroll only the designated Ubuntu guest
+  become: true
+  block:
+    - name: Verify the Jammy amd64 package baseline
+      ansible.builtin.shell: |
+        . /etc/os-release
+        test "$ID" = ubuntu && test "$VERSION_ID" = "22.04" && test "$(dpkg --print-architecture)" = amd64
+      changed_when: false
+
+    - name: Check for the identity client
+      ansible.builtin.command: dpkg-query -W -f=${db:Status-Status} adcli libnss-sss sssd-ad
+      register: guildhall_lx01_ready
+      changed_when: false
+      failed_when: guildhall_lx01_ready.rc not in [0, 1]
+
+    - name: Install the identity client if missing
+      ansible.builtin.include_tasks: packages.yml
+      when: guildhall_lx01_ready.stdout != 'installedinstalledinstalled'
+
+    - name: Use the guest name from the GOAD extension
+      ansible.builtin.hostname:
+        name: dragonstone
+
+    - name: Check the A record directly with the assigned controller
+      ansible.builtin.command:
+        argv: [dig, +short, +time=3, +tries=1, "@{{ hostvars[range_id ~ '-DC01'].ansible_host }}", kingslanding.sevenkingdoms.local., A]
+      changed_when: false
+      register: guildhall_lx01_direct
+      until: guildhall_lx01_direct.rc == 0 and guildhall_lx01_direct.stdout == hostvars[range_id ~ '-DC01'].ansible_host
+      retries: 6
+      delay: 5
+
+    - name: Use the assigned controller as the sole resolver for this dedicated training VM
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        follow: false
+        mode: "0644"
+        content: |
+          search sevenkingdoms.local
+          nameserver {{ hostvars[range_id ~ '-DC01'].ansible_host }}
+
+    - name: Verify that the expected server resolves before enrollment
+      ansible.builtin.command: getent ahostsv4 kingslanding.sevenkingdoms.local
+      changed_when: false
+      register: guildhall_lx01_controller
+      until: guildhall_lx01_controller.rc == 0 and guildhall_lx01_controller.stdout.split()[0] == hostvars[range_id ~ '-DC01'].ansible_host
+      retries: 6
+      delay: 5
+
+    - name: Use the private realm and its controller for Kerberos
+      ansible.builtin.copy:
+        dest: /etc/krb5.conf
+        mode: "0644"
+        content: |
+          [libdefaults]
+            default_realm = SEVENKINGDOMS.LOCAL
+            rdns = false
+          [realms]
+            SEVENKINGDOMS.LOCAL = {
+              kdc = kingslanding.sevenkingdoms.local
+            }
+          [domain_realm]
+            .sevenkingdoms.local = SEVENKINGDOMS.LOCAL
+            sevenkingdoms.local = SEVENKINGDOMS.LOCAL
+
+    - name: Enroll the computer once with the Range's own directory
+      ansible.builtin.command:
+        argv:
+          - adcli
+          - join
+          - sevenkingdoms.local
+          - --domain-controller=kingslanding.sevenkingdoms.local
+          - --host-fqdn=dragonstone.sevenkingdoms.local
+          - --computer-name=DRAGONSTONE
+          - "--login-user={{ defaults.ad_domain_admin }}"
+          - --stdin-password
+        stdin: "{{ defaults.ad_domain_admin_password }}"
+        stdin_add_newline: false
+        creates: /etc/krb5.keytab
+      no_log: true
+
+    - name: Authenticate this computer without attempting any user sign-in
+      ansible.builtin.command: adcli testjoin --domain=sevenkingdoms.local --domain-controller=kingslanding.sevenkingdoms.local
+      changed_when: false
+      register: guildhall_lx01_join
+      retries: 5
+      delay: 5
+      until: guildhall_lx01_join.rc == 0
+
+    - name: Configure directory name resolution without granting interactive access
+      ansible.builtin.copy:
+        dest: /etc/sssd/sssd.conf
+        mode: "0600"
+        owner: root
+        group: root
+        content: |
+          [sssd]
+          domains = sevenkingdoms.local
+          services = nss
+          config_file_version = 2
+
+          [domain/sevenkingdoms.local]
+          id_provider = ad
+          ad_domain = sevenkingdoms.local
+          ad_hostname = dragonstone.sevenkingdoms.local
+          ad_server = kingslanding.sevenkingdoms.local
+          access_provider = deny
+          cache_credentials = false
+          dyndns_update = false
+          use_fully_qualified_names = true
+      register: guildhall_lx01_identity
+
+    - name: Start the identity service
+      ansible.builtin.systemd:
+        name: sssd
+        enabled: true
+        state: "{{ 'restarted' if guildhall_lx01_identity.changed else 'started' }}"
+
+    - name: Resolve only the assigned training principal
+      ansible.builtin.command:
+        argv: [id, -u, "{{ defaults.ad_domain_user }}@sevenkingdoms.local"]
+      register: guildhall_lx01_uid
+      changed_when: false
+      retries: 12
+      delay: 5
+      until: guildhall_lx01_uid.rc == 0 and guildhall_lx01_uid.stdout is match('^[0-9]+$')
+
+    - name: Date the completed Linux checks in UTC
+      ansible.builtin.command: date -u +%Y-%m-%dT%H:%M:%SZ
+      register: guildhall_lx01_time
+      changed_when: false
+
+- name: Register one address and leave a scoped enrollment record at the review desk
+  delegate_to: "{{ range_id }}-DC01"
+  become: false
+  ansible.windows.win_powershell:
+    parameters:
+      Address: "{{ hostvars[inventory_hostname].ansible_host }}"
+      Account: "{{ defaults.ad_domain_user }}"
+      LinuxId: "{{ guildhall_lx01_uid.stdout }}"
+      Observed: "{{ guildhall_lx01_time.stdout }}"
+    script: |
+      param([string]$Address, [string]$Account, [string]$LinuxId, [string]$Observed)
+      $ErrorActionPreference = 'Stop'
+      $zone = 'sevenkingdoms.local'
+      $computer = Get-ADComputer -Identity 'dragonstone'
+      if (-not $computer.Enabled -or $computer.DNSHostName -ne "dragonstone.$zone") { throw 'Wrong computer record' }
+      $records = @(Get-DnsServerResourceRecord -ZoneName $zone -RRType A | Where-Object HostName -eq 'dragonstone')
+      if ($records.Count -eq 0) {
+        Add-DnsServerResourceRecordA -ZoneName $zone -Name dragonstone -IPv4Address $Address
+      } elseif ($records.Count -ne 1 -or $records[0].RecordData.IPv4Address.IPAddressToString -ne $Address) {
+        throw 'Address conflict'
+      }
+      $receipt = [ordered]@{
+        ObservedUtc = $Observed
+        Computer = $computer.DNSHostName
+        Address = $Address
+        MachineTest = 'Succeeded'
+        Principal = "$Account@$zone"
+        LinuxUid = $LinuxId
+      }
+      $receipt | ConvertTo-Json | Set-Content -LiteralPath 'C:\ProgramData\LX01.json' -Encoding UTF8

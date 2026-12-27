@@ -70,8 +70,8 @@ Those Guildhall names itself. What they bring along is in `go.sum` and `web/pack
 | `highlight.js` | colors in the code of a Course page |
 | `@devolutions/iron-remote-desktop`, `@devolutions/iron-remote-desktop-rdp` | the remote desktop of a Workstation in the browser (IronRDP, Rust as WebAssembly): any window size and a clipboard. Only the console loads it |
 | `@novnc/novnc` | the console while remote desktop does not answer: the VM's own screen |
-| `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. The build fails if a page other than the editor would load this, Tiptap or CodeMirror |
-| `@tiptap/*` (on ProseMirror) | the surface a page is written on: what is typed, pasted, dragged and undone in a document is years of work of theirs |
+| `yaml` | the Forge's forms: it alone tells where each value of a file is written, so a form can change that one and leave the rest. Only the Forge editor can load YAML and CodeMirror |
+| `@tiptap/*` (on ProseMirror) | rich editing and undo in the Forge and the private notebook and portfolio writer. The build checks that Tiptap loads only behind these editors |
 | `mdast-util-*`, `micromark-extension-gfm`, `node-diff3` | between a page's Markdown and that surface: the parser `react-markdown` uses, its writer, and the merge that keeps the lines nobody touched |
 | `@codemirror/*`, `@lezer/highlight` | the text of a file: line numbers, search, folding, and marks and offers at the place that is typed at |
 | `@xyflow/react` | the map of a Range, the way through a Course and the diagram editor: arrows between boxes, pressing and dragging them. The places are our own ([rich-ui.md](rich-ui.md)) |

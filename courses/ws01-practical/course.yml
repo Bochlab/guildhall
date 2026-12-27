@@ -1,0 +1,131 @@
+title: GOAD WS01 · Investigate computer policy
+tags: [active-directory, "path:3/6:System administration with GOAD"]
+description: Compare a Windows workstation's current firewall profile with one completed Group Policy startup cycle on the GOAD-Mini WS01 extension.
+style: course
+objectives:
+  - Establish the workstation's reported domain membership and current Domain firewall profile configuration.
+  - Correlate two workstation events by activity, source, record number and UTC time to document a completed computer startup policy cycle.
+units:
+  - kind: page
+    key: evidence
+    title: Separate a policy run from a current setting
+    page: guide.md
+    move_on: Completed
+  - kind: knowledge_check
+    key: correlate
+    title: Review the shift lead’s conclusions
+    questions:
+      - key: cycle
+        prompt: The workstation log contains computer startup event 4000 for activity J. One second later it records 8000 for K. Six seconds later it records 8000 for J. What should go in the report?
+        choices:
+          - key: first
+            text: Use the first completion because its timestamp is closest.
+            feedback: The earlier completion belongs to K. Nearby timestamps can describe different runs.
+          - key: both
+            text: Use both completions because they share an event type.
+            feedback: An event type can recur across many runs. Preserve one activity per pair.
+          - key: last
+            text: Use the later completion because it belongs to J.
+            feedback: Match the full activity identifier on this source and keep the two record numbers and times.
+        answer: last
+      - key: attribution
+        prompt: A computer policy summary lists Ticket Desks. The Domain profile currently reads Enabled. Can the shift lead attribute that value to Ticket Desks?
+        choices:
+          - key: yes
+            text: Yes, the summary establishes which object set each value.
+            feedback: The summary shows applied objects. Several settings and sources can contribute to the resulting configuration.
+          - key: verify
+            text: Ask for the winning setting and its source on this device.
+            feedback: A matching current value and a named policy are separate observations. Review setting-level results before assigning credit.
+          - key: network
+            text: Confirm that the network currently uses the Domain profile.
+            feedback: The active network matters to enforcement. It still cannot identify the source of a configured setting.
+        answer: verify
+  - kind: range
+    key: policy-cycle
+    title: Verify the workstation evidence
+    require_domain: "{{ range_id }}-WS01"
+    blueprint: goad-ws01
+    instructions: practical.md
+    minutes: 30
+    summary: Preserve a current workstation observation and the two records of a successful computer policy startup run. Leave policy unchanged.
+    pass_mark: 1
+    debrief: |
+      ## Two findings, two clocks
+
+      The first record documents how the assigned workstation reports its join and its effective Domain profile configuration when queried. A disabled value can be a correct observation. If the required baseline says enabled, escalate that discrepancy before reopening. Do not change an isolated training machine to make the finding more comfortable.
+
+      The second record ties a computer startup policy start to its successful completion in the same local channel. Two record numbers make the entries findable. The shared activity identifies the run. The difference in timestamps describes that interval only. It cannot measure the whole boot or an individual policy’s cost.
+
+      ## The handoff
+
+      Report the observed profile value separately from the completed run. A successful run could have processed a different set of policies. A later refresh or a local rule could also affect the current result. Ask for the policy source for this particular setting, the active network profile and a separately approved test of the application’s required traffic.
+
+      In the earlier example with activities C and D, keep C open. The summary supports the claim that the named object applied. It leaves the source of the firewall setting unresolved.
+    checks:
+      - key: profile
+        kind: state
+        description: The observation matches WS01's current join, boot and effective Domain firewall profile.
+        required: true
+        points: 40
+        vm: "{{ range_id }}-WS01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\WS01Profile.csv'
+          if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 1 -or $rows[0].PSObject.Properties.Name.Count -ne 6) { exit 1 }
+          $r = $rows[0]
+          $pc = Get-CimInstance Win32_ComputerSystem
+          $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+          $fw = Get-NetFirewallProfile -Name Domain -PolicyStore ActiveStore
+          if ($pc.Name -ne 'casterlyrock' -or $pc.Domain -ne 'sevenkingdoms.local' -or
+              -not $pc.PartOfDomain -or $null -eq $fw.Enabled -or $fw.Name -ne 'Domain') { exit 1 }
+          if ($r.Computer -ne $pc.Name -or $r.Domain -ne $pc.Domain -or
+              $r.Joined -ne [string]$pc.PartOfDomain -or $r.Profile -ne $fw.Name -or
+              $r.Enabled -ne [string]$fw.Enabled -or $r.BootUtc -cne $boot.ToUniversalTime().ToString('o')) { exit 1 }
+          exit 0
+        hints:
+          - Check the workstation name and the scope of the firewall query. An active network category answers a different question.
+          - Compare the saved boot time to the current boot in UTC. A restart can invalidate a previous observation.
+          - Read C:\WS01Profile.csv with Import-Csv. Recollect the six fields on WS01 using ActiveStore for the Domain profile, preserving the observed value.
+      - key: pair
+        kind: state
+        description: The two references identify the latest recorded successful computer startup policy completion and its matching start on WS01.
+        required: true
+        points: 60
+        vm: "{{ range_id }}-WS01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\WS01Cycle.csv'
+          if ($env:COMPUTERNAME -ne 'casterlyrock' -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 2) { exit 1 }
+          $log = 'Microsoft-Windows-GroupPolicy/Operational'
+          $source = 'Microsoft-Windows-GroupPolicy'
+          $finish = Get-WinEvent -FilterHashtable @{LogName=$log;ProviderName=$source;Id=8000} -MaxEvents 1
+          if (-not $finish.ActivityId -or $finish.ActivityId -eq [guid]::Empty) { exit 1 }
+          $starts = @(Get-WinEvent -FilterHashtable @{LogName=$log;ProviderName=$source;Id=4000} |
+              Where-Object { $_.ActivityId -eq $finish.ActivityId })
+          if ($starts.Count -ne 1 -or $starts[0].RecordId -ge $finish.RecordId -or
+              $starts[0].TimeCreated -gt $finish.TimeCreated -or $starts[0].MachineName -ne $finish.MachineName) { exit 1 }
+          foreach ($event in @($starts[0],$finish)) {
+              $hits = @($rows | Where-Object { $_.EventId -eq [string]$event.Id })
+              if ($hits.Count -ne 1) { exit 1 }
+              $row = $hits[0]
+              if ($row.PSObject.Properties.Name.Count -ne 7 -or
+                  $row.Computer -ne $event.MachineName -or $row.Channel -ne $log -or $row.Provider -ne $source -or
+                  $row.Activity -ne $event.ActivityId.ToString('B') -or $row.Record -ne [string]$event.RecordId -or
+                  $row.Utc -cne $event.TimeCreated.ToUniversalTime().ToString('o')) { exit 1 }
+          }
+          exit 0
+        hints:
+          - Start with the latest successful computer boot policy completion in the workstation's Group Policy Operational log.
+          - Compare the full ActivityID on the 4000 and 8000 entries. A record number identifies one event within a log.
+          - Inspect both rows in C:\WS01Cycle.csv. Use the record number of the matching start and the newest 8000 completion. Export both event times in round-trip UTC format.
+  - kind: page
+    key: reference
+    title: Keep the policy evidence Sheet
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable

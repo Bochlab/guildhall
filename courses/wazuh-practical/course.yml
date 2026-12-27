@@ -1,0 +1,139 @@
+title: GOAD Wazuh · Trace a group change
+tags: [active-directory, "path:4/5:GOAD security assessment"]
+description: Compare two Security events with Wazuh alerts from the same GOAD-Mini copy and decide what the duty supervisor can sign.
+style: course
+objectives:
+  - Reconstruct a temporary membership from the correct Windows records, distinguishing the affected member from the actor.
+  - Match both changes to manager alerts and distinguish an observed alert time from evidence of human acknowledgement.
+units:
+  - kind: page
+    key: trail
+    title: Did anyone see the change?
+    page: guide.md
+    move_on: Completed
+  - kind: knowledge_check
+    key: decide
+    title: Decide which evidence closes the ticket
+    questions:
+      - key: group
+        prompt: The removal alert names the expected group, but its group SID differs from the addition record. The member SID agrees. What can the supervisor report?
+        choices:
+          - key: distinct
+            text: Keep the addition and seek removal for the original group.
+            feedback: Correct. The two groups have different identifiers. A matching name and member cannot establish reversal of the original change.
+          - key: closed
+            text: Use the two alert times to close the membership interval.
+            feedback: A duration requires the same group and member. Even then, use the two source times to estimate the membership interval.
+          - key: clear
+            text: Retract the addition based on the empty roster of the new group.
+            feedback: A current roster describes a later state of a different group. The original addition still has its own evidence.
+        answer: distinct
+      - key: actor
+        prompt: A supervisor asks which account gained membership. The Subject field identifies an operator and Member identifies a disabled training account. Which evidence answers the question?
+        choices:
+          - key: subject
+            text: Name the operator who requested the membership change.
+            feedback: The operator is the actor. The operator can add another account without becoming a member.
+          - key: access
+            text: Report no membership because the account is disabled.
+            feedback: A disabled account can still be a member. Whether it can start a session is a separate question.
+          - key: member
+            text: Name the training account and leave access unproven.
+            feedback: Correct. Member identifies whose membership changed. The record does not describe a successful session or resource use.
+        answer: member
+      - key: receipt
+        prompt: A removal occurred at 16:20:05 UTC. Wazuh generated its alert at 16:20:12. The duty desk acknowledged the matching record at 16:21:08. Clocks agree within one second. The target is 60 seconds from removal. What follows?
+        choices:
+          - key: met
+            text: The desk met the target with seven seconds elapsed.
+            feedback: Seven seconds separates source and alert. The service owner asks when the desk acknowledged the change.
+          - key: late
+            text: The acknowledgement arrived about three seconds late.
+            feedback: Correct. The deadline was 16:21:05. The linked acknowledgement arrived about 63 seconds after removal.
+          - key: offset
+            text: The desk met the target with 56 seconds elapsed.
+            feedback: That interval begins at the manager. Starting the clock there would exclude the seven seconds before the alert.
+        answer: late
+  - kind: range
+    key: receipts
+    title: Reconcile a temporary membership with two alerts
+    blueprint: goad-wazuh
+    instructions: practical.md
+    minutes: 35
+    pass_mark: 1
+    summary: Reconstruct the temporary membership and link both Windows records to the alerts on this copy.
+    debrief: |
+      ## What survived the reversal?
+
+      The final group is empty. The controller still has a Security record for each change. A disabled account belonged to the group between those two operations. The operator's identity, a logon by the account and access to a protected resource would answer three other questions.
+
+      The Range installer verified the group and member identifiers before keeping the manager extracts. You joined those extracts to the original log using this computer, channel, record number and event type. A display name can be reused. Record numbers also recur on different computers or in different log histories.
+
+      ## How far can you follow the alert?
+
+      One matching pair demonstrates that two changes reached the manager during preparation. It leaves the notification service and the duty desk untested. The saved extract can survive a later outage. If the same service must work now, ask staff for a fresh approved test and an independently timed receipt from the assigned responder.
+
+      While the Range is open, compare the two source times with the two alert times. If an apparent delay is negative, start with clock offsets, precision and the original event reference. Preserve the discrepancy. Never change a system clock to make a row fit.
+    checks:
+      - key: trail
+        kind: state
+        description: Two source rows identify the correct log entries, affected account and global group in change order.
+        required: true
+        points: 40
+        vm: "{{ range_id }}-DC01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\MonitorSource.csv'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          if ($rows.Count -ne 2 -or $rows[0].PSObject.Properties.Name.Count -ne 4) { exit 1 }
+          $group = Get-ADGroup ReceiptReview
+          $user = Get-ADUser sample.reader
+          if ($user.Enabled -or $group.GroupScope -ne 'Global' -or $group.GroupCategory -ne 'Security' -or (Get-ADGroupMember $group)) { exit 1 }
+          $last = 0
+          foreach ($i in 0,1) {
+            $r = $rows[$i]
+            $id = 4728 + $i
+            $query = "*[System[EventID=$id] and EventData[Data[@Name='MemberSid']='$($user.SID.Value)' and Data[@Name='TargetSid']='$($group.SID.Value)']]"
+            $e = Get-WinEvent -LogName Security -FilterXPath $query -MaxEvents 1
+            if ($e.RecordId -le $last -or $r.Record -ne [string]$e.RecordId -or $r.Event -ne [string]$e.Id -or
+                $r.Member -ne $user.SID.Value -or $r.Group -ne $group.SID.Value) { exit 1 }
+            $last = $e.RecordId
+          }
+          exit 0
+        hints:
+          - The empty group is the last state. Look for a record for each earlier operation.
+          - Match MemberSid to the training user and TargetSid to the group. The Subject identifies the operator.
+          - Read MonitorSource.csv back. Put the addition first and the removal second. Record uses the individual log number, while Event uses the type.
+      - key: alerts
+        kind: state
+        description: Each manager row preserves the matching Windows record number, rule, original time and alert time with its offset.
+        required: true
+        points: 60
+        vm: "{{ range_id }}-DC01"
+        command: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'C:\MonitorAlerts.csv'
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { exit 1 }
+          $rows = @(Import-Csv -LiteralPath $path)
+          $notes = @(Get-Content -LiteralPath 'C:\ProgramData\ReceiptReview.json' -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+          if ($rows.Count -ne 2 -or $rows[0].PSObject.Properties.Name.Count -ne 4 -or $notes.Count -ne 2) { exit 1 }
+          foreach ($i in 0,1) {
+            $r = $rows[$i]
+            $a = $notes[$i]
+            if ($r.Record -ne [string]$a.Record -or $r.Rule -ne [string]$a.Rule -or $a.Rule -ne (60141+$i) -or
+                $r.SourceUtc -cne $a.SourceUtc -or $r.AlertTime -cne $a.AlertTime -or $r.Record -notmatch '^[0-9]+$') { exit 1 }
+            $e = Get-WinEvent -LogName Security -FilterXPath "*[System[EventRecordID=$($r.Record)]]" -MaxEvents 1
+            if ($e.Id -ne (4728+$i) -or $e.Id -ne $a.Event -or $e.ProviderName -ne 'Microsoft-Windows-Security-Auditing') { exit 1 }
+          }
+          exit 0
+        hints:
+          - Match each manager row to an actual local occurrence. The rule number is shared by many occurrences.
+          - Both times come from the manager extract. SourceUtc preserves the Windows event time. AlertTime belongs to the manager.
+          - Compare the saved strings exactly, including fractional seconds, the Z or offset and the order of the rows. Retain only the two matching records.
+  - kind: page
+    key: reference
+    title: Keep the event correlation card
+    page: sheet.md
+    sheet: true
+    move_on: NotApplicable

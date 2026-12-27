@@ -85,13 +85,14 @@ var (
 // Unit names the Range Unit of a Course a Range is launched for; the zero Unit is a Range launched by itself.
 // Checks are the unit's, as stored: the launch makes a Range's secrets for those that name a VM.
 type Unit struct {
-	Course, Key string
-	CourseID    int64 // the Course version launched from, when known
-	Sitting     int64 // the Exam sitting (its Assignment) launched in; 0 outside an Exam
-	Checks      []api.Check
-	Release     int64                       // the release this launch tests: with a Key, that Range Unit of it; else its Range design
-	Exam        bool                        // the Course is an Exam
-	Recheck     func(context.Context) error // recheck a Range Unit launch after waiting for limits
+	Course, Key   string
+	CourseID      int64 // the Course version launched from, when known
+	Sitting       int64 // the Exam sitting (its Assignment) launched in; 0 outside an Exam
+	Checks        []api.Check
+	RequireDomain string                      // VM to verify before recording a Submit
+	Release       int64                       // the release this launch tests: with a Key, that Range Unit of it; else its Range design
+	Exam          bool                        // the Course is an Exam
+	Recheck       func(context.Context) error // recheck a Range Unit launch after waiting for limits
 }
 
 // LimitError refuses a launch over a limit, saying what is in use.

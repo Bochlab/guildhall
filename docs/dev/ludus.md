@@ -51,6 +51,10 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 
 ## Sources, roles and collections
 
+Admin → Ludus → Sources reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
+
+The repository root provides a native Source for the [directory course drafts](../../courses/README.md). Register a clean archive with the Source picker before testing installation.
+
 - A source holds `source.yml`, `blueprints/<id>/`, `ansible/` and `templates/`. Ludus ignores files it does not know.
 - A Git source takes a tag on the first add, not a commit, and moving it to another tag fails. An upload (`POST /sources`, up to 50 MB) needs no Git host.
 - `PUT /ansible/role/fromtar` names the role after the **file**, not the folder in it, and answers 500 without `meta/main.yml`.
