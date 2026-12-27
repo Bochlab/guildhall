@@ -45,7 +45,7 @@ Open **Notebook** in a Course or lesson. **Notes** and **Report** save separatel
 
 Publish the Course and give learners access. For an ordinary Course with an optional lab, choose **Optional practice** under the Range Unit’s **Course completion** setting in Forge, or set `move_on: NotApplicable` in YAML. Learners can finish the required Units without launching the lab. The optional Unit still needs Checks. It gives feedback and can unlock a Debrief, and earns no Course credit, XP or Campaign portfolio marks. Range Units default to `Passed`, which is required in Exams and CTFs.
 
-Approve the Range designs before publishing the Course. If there are several labs, name each Range Unit after its environment and task. Learners choose one from **Range** on the outline or in a lesson. After a successful launch request the panel minimizes and the button shows progress. Open it again to connect, or choose **Open Range Unit** for the instructions and **Submit**.
+Approve the Range designs before publishing the Course. If there are several labs, name each Range Unit after its environment and task. Learners choose one from **Range** on the outline or in a lesson. The panel stays open to show progress and connection options. Click outside it to minimize it, or choose **Open Range Unit** for the instructions and **Submit**.
 
 Set `tags: [active-directory]` in `course.yml` to show **Active Directory** on the Course card in Learn. Recognized tags use the same categories as Range designs and work for reading and quiz Courses too. When no Course tag matches a category, the card uses the category of its first Range design, if it has one. Tag changes take effect for learners on the release that includes them.
 

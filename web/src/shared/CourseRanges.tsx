@@ -49,6 +49,16 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
       if (document.activeElement === document.body) trigger.current?.focus({ preventScroll: true })
     })
   }
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event: PointerEvent) {
+      const target = event.target
+      // A confirmation dialog may be outside the Range panel.
+      if (target instanceof Element && !trigger.current?.contains(target) && !target.closest("dialog")) setOpen(false)
+    }
+    document.addEventListener("pointerdown", dismiss)
+    return () => document.removeEventListener("pointerdown", dismiss)
+  }, [open])
   useLayoutEffect(() => {
     if (dialog.current?.open && focusCard.current) {
       focusCard.current = false
@@ -113,11 +123,8 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
                     <UnitLaunch key={unit.key} slug={c.slug} version={c.id} u={unit} usage={status.data.usage} withArt={false}
                       locked={locked || status.isError} onLaunchResult={(error) => {
                         setRefused(!!error)
-                        if (!error) close()
-                        else {
-                          if (document.activeElement === document.body) focusCard.current = true
-                          if (dialog.current?.open && focusCard.current) { focusCard.current = false; minimize.current?.focus({ preventScroll: true }) }
-                          setOpen(true)
+                        if (dialog.current?.open && document.activeElement === document.body) {
+                          minimize.current?.focus({ preventScroll: true })
                         }
                       }} />
                   ) : !status.isError && <Loading what="Range availability" />}

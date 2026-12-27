@@ -42,7 +42,7 @@ If your Campaign has a rubric, follow **Grading criteria** and expand **Campaign
 
 ## Work in a Range
 
-Open **Range** from the outline or a lesson to choose an environment. Check its resource requirements before you launch. The panel minimizes while the Range starts, so you can keep reading.
+Open **Range** from the outline or a lesson to choose an environment. Check its resource requirements before you launch. Watch the Range start in the panel. Click outside it or choose **Minimize** to keep reading. The Range button shows progress.
 
 ![A lesson on directory rights with the optional MINILAB Range selected in the side panel](assets/range-panel.webp)
 
