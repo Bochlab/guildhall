@@ -133,7 +133,7 @@ jobs:
           case "$TAG" in *-*) how=(--prerelease --generate-notes) ;; *) how=(--notes-file "docs/releases/$TAG.md") ;; esac
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag "${how[@]}"
           gh release upload "$TAG" dist/* --clobber # into the draft: published, it is never touched again
-          gh release edit "$TAG" --draft=false
+          gh release edit "$TAG" --title "Guildhall $TAG" --draft=false
 
   # Once the release is out it is never made again, so what follows is a job of its own: "Re-run failed jobs" repeats it alone.
   # Last, so that whoever takes latest, or reads the site, gets a release that is out. A tag with a hyphen is a prerelease
