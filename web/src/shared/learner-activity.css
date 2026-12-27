@@ -111,6 +111,8 @@ html:has(.course-range-dock) {
 
   .learner-activity-layout[data-outline-open] > .learner-activity-side {
     position: sticky;
+    /* The sticky outline contains the dock. Keep its panel above the lesson. */
+    z-index: 6;
     top: calc(var(--top) + 1.25rem);
     grid-column: 2;
     grid-row: 1;
@@ -119,28 +121,6 @@ html:has(.course-range-dock) {
   .learner-activity-layout[data-outline-open] > .learner-activity-side + div {
     grid-column: 1;
     grid-row: 1;
-  }
-
-  /* On short laptops the sticky column can push the panel above the screen
-     at the end of a lesson. Keep it over the outline, clear of the reading. */
-  @media (height < 55rem) {
-    .learner-activity-layout[data-outline-open] .course-range-card {
-      width: 16.25rem;
-      right: 1.625rem;
-    }
-  }
-
-  @media (height >= 55rem) {
-    .learner-activity-layout[data-outline-open] .course-range-card {
-      position: static;
-      width: auto;
-      /* Leave room for the outline, its heading, Report and the dock. */
-      max-height: min(34rem, calc(100dvh - var(--top) - 26rem));
-    }
-
-    .learner-activity-side:has(.course-range-card[open]) .learner-outline > div {
-      max-height: min(20dvh, 12rem);
-    }
   }
 }
 

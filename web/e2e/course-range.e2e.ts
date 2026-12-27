@@ -208,9 +208,15 @@ test("launch the chosen Range from the first lesson and grade on its Unit", asyn
   await range.click()
   const unit = dialog.getByLabel("Range Unit")
   await unit.selectOption("second")
-  for (const width of [390, 1180, 1440, 2560]) {
-    await learner.setViewportSize({ width, height: width === 1180 ? 740 : 844 })
+  for (const [width, height] of [[390, 844], [1180, 740], [1440, 900], [2560, 1440]]) {
+    await learner.setViewportSize({ width, height })
     await expect(dialog.getByRole("button", { name: "Launch Range" })).toBeInViewport({ ratio: 1 })
+    const button = (await range.boundingBox())!
+    const panel = (await dialog.boundingBox())!
+    const gap = button.y - (panel.y + panel.height)
+    expect(gap).toBeGreaterThanOrEqual(0)
+    expect(gap).toBeLessThan(button.height)
+    expect(panel.x + panel.width).toBeCloseTo(button.x + button.width, 0)
   }
   await learner.setViewportSize(viewport)
   await expect(dialog.getByRole("link", { name: "Open Range Unit" })).toHaveAttribute("href", "/courses/range-practice/second")
