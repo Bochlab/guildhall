@@ -9,6 +9,7 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 | work on drafts, releases and Test runs from a script | [the Forge API](#forge-api) | an API key |
 | read learning records from another system | [xAPI](#learning-records) | a record reader |
 | browse registered Ludus content | [Ludus Sources](#ludus-sources) | an Admin's login |
+| save private notes and reports | [Course notebooks](#private-course-notebooks) | a learner’s own login |
 | submit or mark a Campaign portfolio | [Campaign portfolios](#campaign-portfolios) | a Guildhall login |
 | see who did what, or export results | [the audit and exports](#audit-and-exports) | an Admin's own login |
 | open Range Units from another LMS | [cmi5](#launch-from-another-lms) | an LMS an Admin listed |
@@ -743,6 +744,8 @@ The rubric becomes visible to the Class as soon as it is attached. A successful 
 `GET /api/classes/{id}/progress`
 
 The grid covers work assigned to this Class directly or through a Campaign. A Course appears once at least one member is taking it. `courses[].assigned` indicates a direct assignment. `courses[].units` counts required Units in the latest approved version. For an individual learner, use `members[].courses[slug].units` for the version they are taking.
+
+For a [Class roster](tour.md#teach-a-class), match each entry in `members[].campaigns` to `campaigns[]` by `id`. Show `stepsDone` out of the length of `steps`. For example, a learner with two passed Courses in a six-Course Campaign has `stepsDone: 2` even if they have started Course 3. Use `steps[].locked` to distinguish a later Course from one the learner can open.
 
 Eligible reviewers see `members[].campaigns[].portfolio` as `submitted` or `released`. The field is absent before submission and for other viewers. Course completion is independent of submission. Use the Campaign and member IDs to read the work.
 

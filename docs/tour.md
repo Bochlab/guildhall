@@ -1,6 +1,6 @@
 # A tour of Guildhall
 
-These examples use fictional accounts and the [GOAD Course projects](../courses/README.md). Your catalog depends on what your team publishes. Choose a picture to enlarge it.
+These examples use fictional accounts and simulated Class activity and the [GOAD Course projects](../courses/README.md). Your catalog depends on what your team publishes. Choose a picture to enlarge it.
 
 ## Learn at your own pace
 
@@ -32,9 +32,9 @@ At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, 
 
 In an assigned Campaign, expand a Course to see the next lesson. Later Courses show what needs to happen before they open. Switch to **Path** to see the whole sequence.
 
-![Six Courses in sequence with the current Course expanded and its first lesson ready to open](assets/path.webp)
+![Two GOAD Courses passed and Course 3 expanded to show the next lesson](assets/path.webp)
 
-![The same Campaign as a map with the selected Course and its next lesson below](assets/map.webp)
+![The Path map shows two completed Courses, the current Course and three locked Courses](assets/map.webp)
 
 If your Campaign has a rubric, follow **Grading criteria** and expand **Campaign rubric**. Check the pass mark and required checks. Open a section to see how each item earns points.
 
@@ -44,7 +44,7 @@ If your Campaign has a rubric, follow **Grading criteria** and expand **Campaign
 
 Open **Range** from the outline or a lesson to choose an environment. Check its resource requirements before you launch. Watch the Range start in the panel. Click outside it or choose **Minimize** to keep reading. The Range button shows progress.
 
-![A lesson on directory rights with the optional MINILAB Range selected in the side panel](assets/range-panel.webp)
+![Optional MINILAB practice open above the Range button beside a directory rights lesson](assets/range-panel.webp)
 
 The Range Unit holds the practical instructions and Checks. An optional exercise gives you feedback without holding up Course completion.
 
@@ -54,7 +54,7 @@ The Range Unit holds the practical instructions and Checks. An optional exercise
 
 Open **Teach > Classes**. Use **Assign** to give work to the selected Class. On **Progress**, choose a Course or Campaign to see each learner’s next step. Open **People** for membership changes.
 
-![Class roster focused on one Campaign with a Review portfolio link beside a learner](assets/class.webp)
+![Six learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
 
 Use **Compare all** to see progress across assignments, then **Return to focus** to work through one at a time.
 
@@ -69,6 +69,12 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 In **Forge > Projects**, open a Course and select **Learner view**. Check the saved card and preview. Use **Try Course** for a separate practice run.
 
 ![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
+
+## Edit a Range beside its YAML
+
+Open a Range design in **Forge > Ranges** and expand **YAML**. Select a machine on the map to highlight its configuration. In this GOAD design, the five machines share one VLAN. Check the selected machine’s template, CPU and memory before saving.
+
+![The first of five GOAD machines selected on the network map with its YAML highlighted alongside](assets/goad-design.webp)
 
 For an eligible Range design, **Network > Preview a variant** shows how a round changes guest addresses. Applying the change edits the draft. Check the instructions and role files for fixed addresses before you approve it.
 

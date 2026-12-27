@@ -28,15 +28,17 @@ Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual t
 
 **Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Projects → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
 
-![Six Courses in sequence with the current Course expanded and its first lesson ready to open](docs/assets/path.webp)
+**Follow a Path.** Continue the next lesson from Home or switch to the [Course map](docs/tour.md#follow-a-path) to see what opens next. Keep a private notebook and share a report when you’re ready.
+
+![Two GOAD Courses passed and Course 3 expanded to show the next lesson](docs/assets/path.webp)
 
 **Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
 
 ![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of four people](docs/assets/scoreboard.webp)
 
-**Teach.** Offer one Course on its own or assign a sequence to a Class. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
+**Teach.** See where each learner is in a Class, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
-![Class roster focused on one Campaign with a Review portfolio link beside a learner](docs/assets/class.webp)
+![Six learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
 
 **Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
 
