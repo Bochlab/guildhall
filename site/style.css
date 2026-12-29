@@ -253,3 +253,13 @@ article .path code { padding: 0; border: 0; background: none; font-size: 0.9375r
   .btn.primary { border: 2px solid; clip-path: none; }
   .guide details a[aria-current] { border-left-width: 4px; }
 }
+
+/* Keep the page still while the larger screenshot scrolls independently. */
+html:has(.viewer[open]) { overflow: hidden; }
+main a[aria-haspopup="dialog"] img { cursor: zoom-in; }
+.viewer { background: transparent; color: var(--ink); padding: 0; border: 0; width: 96vw; max-width: none; max-height: none; }
+.viewer::backdrop { background: rgb(3 5 18 / 94%); }
+.viewer > div:first-child { display: flex; justify-content: end; gap: 0.5rem; margin: 0.25rem 0.25rem 0.75rem; }
+.viewer .stage { overflow: auto; max-height: calc(94dvh - 4rem); }
+.viewer img { display: block; margin: auto; max-width: 100%; max-height: calc(94dvh - 4rem); cursor: zoom-in; }
+.viewer.large img { max-width: none; max-height: none; min-width: 125%; cursor: zoom-out; }

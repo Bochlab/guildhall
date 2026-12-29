@@ -26,6 +26,28 @@ export async function interactions(context, base, width) {
       "Home screenshot " + index + " at " + width)
   }
 
+  for (const path of ["", "docs/tour/"]) {
+    await visit(path)
+    const link = page.locator('main a[href$=".webp"]').first()
+    await link.focus()
+    const before = page.url()
+    await key("Enter")
+    const viewer = page.getByRole("dialog", { name: "Screenshot" })
+    await viewer.waitFor()
+    assert.equal(await viewer.locator("img").getAttribute("src"), await link.getAttribute("href"))
+    await viewer.getByRole("button", { name: "Zoom in" }).click()
+    assert.ok(await viewer.locator(".stage").evaluate(el => el.scrollWidth > el.clientWidth))
+    await viewer.getByRole("button", { name: "Fit to screen" }).click()
+    await key("Escape")
+    await viewer.waitFor({ state: "hidden" })
+    assert.ok(await link.evaluate(el => el === document.activeElement))
+    await link.click()
+    await viewer.waitFor()
+    await page.mouse.click(2, 2)
+    await viewer.waitFor({ state: "hidden" })
+    assert.equal(page.url(), before)
+  }
+
   await visit("docs/ludus/")
   await toggle()
   const group = page.locator('[data-group="Install"]')
