@@ -18,7 +18,7 @@ export async function interactions(context, base, width) {
   await visit("")
   const tour = page.locator("#features .door")
   assert.deepEqual(await tour.locator("img").evaluateAll(images => images.slice(0, 2).map(img => img.getAttribute("src"))),
-    ["map.webp", "goad-design.webp"])
+    ["path.webp", "goad-design.webp"])
   for (const [index, row] of (await tour.all()).entries()) {
     const copy = await row.locator("h3").boundingBox()
     const shot = await row.locator("img").boundingBox()
