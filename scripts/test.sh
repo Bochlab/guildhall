@@ -19,6 +19,7 @@
 #   ci                           all that a pull request runs on GitHub, before the first push. It takes what is committed,
 #                                keeps the logs in .git, and runs no suite again that passed on the same files
 #   needed [commit]              the suites a pull request runs: for what changed since a commit, or all
+#   guards <commit>              what changed since a commit in the checks themselves, for whoever reviews it
 #   run <command>                any other Docker-based suite, from the repository root
 #   adl cmi5|lrs                 print the path of an ADL suite, downloaded once at its pinned commit; copy it to build in it
 #   clean                        remove what ended runs left (every run starts with this)
@@ -257,8 +258,10 @@ pinned() { # name, GitHub repository, commit
 
 # needed prints the suites a pull request runs, for ci.yml and for ci: all of them without a commit, or for what changed since
 # that one. Text needs the site's checks and the tests that read it: the UI's, whose editor is tried on every page here, and
-# the Go tests of the guides. The holes are for a change of what we depend on or of how they are looked for, and for a new
-# version, before its tag. A new hole is in the public list, not in a change, so the weekly run finds it.
+# the Go tests of the guides. Pages of the UI and their browser tests leave out Postgres and the ADL suites, which run without
+# the built UI; internal/catalog reads files of the Forge's editor, so the Go tests on SQLite stay. The holes are for a change
+# of what we depend on or of how they are looked for, and for a new version, before its tag. A new hole is in the public list,
+# not in a change, so the weekly run finds it.
 needed() {
   local changed
   if [ "$#" = 0 ]; then
@@ -267,12 +270,36 @@ needed() {
     changed=$(git diff --name-only --no-renames "$1" HEAD) || return
   fi
   if grep -qvE '^(docs|site)/|^[^/]*\.md$|^\.github/([^/]*\.md|ISSUE_TEMPLATE/.*)$' <<<"$changed"; then
-    printf '%s\n' lint go go-postgres e2e adl-all adl-postgres stack package
+    printf '%s\n' lint go e2e stack package
+    if grep -qvE '^(docs|site|web/src|web/e2e)/|^[^/]*\.md$|^\.github/([^/]*\.md|ISSUE_TEMPLATE/.*)$' <<<"$changed"; then
+      printf '%s\n' go-postgres adl-all adl-postgres
+    fi
   else
     echo guides
   fi
   printf '%s\n' web site
   ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/(test|build-inputs|scan-bases)\.sh|Dockerfile|test/adl/.*|deploy/build-inputs\.txt|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
+}
+
+# guards lists, in Markdown, what a change does to the checks that judge it: the files that decide what runs, tests that are gone,
+# and tests that are now skipped or run alone. A test that moved or was renamed is listed too. Names come from the change, so
+# they stay in a code block.
+guards() {
+  local files tests skips
+  files=$(git diff --name-status --no-renames "$1" HEAD -- .github/workflows .github/actions scripts deploy/ci_test.go web/playwright.config.ts web/vite.config.ts test/adl) || return
+  tests=$(git diff --no-renames -U0 "$1" HEAD -- '*_test.go' '*.test.ts' '*.test.tsx' '*.e2e.ts' |
+    awk '/^--- a\//{file=substr($0,7)} /^-func (Test|Fuzz)|^-[ \t]*(test|it)\(/{print file ": " substr($0,2)}') || return
+  skips=$(git diff --no-renames -U0 "$1" HEAD -- '*_test.go' '*.test.ts' '*.test.tsx' '*.e2e.ts' |
+    awk '/^\+\+\+ b\//{file=substr($0,7)} /^\+.*([tb]\.Skip(f|Now)?\(|(test|it|describe)\.(skip|fixme|only|todo)\()/{print file ": " substr($0,2)}') || return
+  echo "### What this changes in the checks themselves"
+  [ -n "$files$tests$skips" ] || { echo; echo "Nothing."; return; }
+  section "Files that decide what runs" "$files"
+  section "Tests taken out, moved or renamed" "$tests"
+  section "Tests now skipped or run alone" "$skips"
+}
+section() {
+  [ -n "$2" ] || return 0
+  printf '\n**%s**\n\n```text\n%s\n```\n' "$1" "$(head -n 100 <<<"$2" | cut -c1-200 | tr -d '`')"
 }
 
 # ci runs what GitHub will run, so that a pull request is green the first time.
@@ -374,6 +401,7 @@ holes)
   (cd web && npm audit --audit-level=high)
   ;;
 needed) needed "$@" ;;
+guards) guards "${1:?name the commit to compare with}" ;;
 ci) ci ;;
 run) suite "$@" ;;
 adl-all) suite bash -c adl ;;
