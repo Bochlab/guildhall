@@ -48,6 +48,12 @@ export async function interactions(context, base, width) {
     assert.equal(page.url(), before)
   }
 
+  await visit("docs/troubleshooting/")
+  if (phone) await page.locator(".contents > summary").press("Enter")
+  const symptoms = page.locator(".contents details").filter({ hasText: "Someone forgot their password" })
+  await symptoms.locator("summary").press("Enter")
+  await symptoms.getByRole("link", { name: "Someone forgot their password" }).press("Enter")
+  await page.waitForURL(base + "docs/troubleshooting/#someone-forgot-their-password")
   await visit("docs/ludus/")
   await toggle()
   const group = page.locator('[data-group="Install"]')

@@ -2,9 +2,15 @@
 
 Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). Use the verified copies in place of the download commands below. Keep the existing installation if verification fails.
 
-A Helm chart: one pod, one volume, one Ingress. Before it, [make a Ludus admin user](ludus.md).
+A Helm chart: one pod, one volume, one Ingress. You can [connect Ludus](ludus.md) during setup or later.
 
-You need an ingress controller, a storage class whose volumes are on a local or block disk (SQLite does not work on NFS), and two host names that lead to the ingress controller: one for Guildhall, and one for packages of other publishers, whose scripts must not run on Guildhall's own. k3s has the first two. Talos has neither: Guildhall ran there with local-path-provisioner on a user volume and Traefik on the node's own ports, each in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's own namespace needs no label.
+Before you install, check the cluster for:
+
+- An ingress controller.
+- A storage class backed by local or block storage. SQLite does not work on NFS.
+- Two host names pointing to the controller. Packages from other publishers need their own host so their scripts cannot run on Guildhall's host.
+
+k3s includes ingress and storage. Talos needs both. The tested Talos setup used local-path-provisioner on a user volume and Traefik on the node's own ports. Each ran in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's namespace needs no such label.
 
 **To run a change of your own**, in a checkout, build the image for your nodes and push it to a registry they can read:
 
@@ -31,7 +37,11 @@ ingress:
   tlsSecret: guildhall-tls # a certificate for both names; without it the controller shows its own
 ```
 
-Make that Secret with `kubectl -n guildhall create secret tls guildhall-tls --cert=cert.pem --key=key.pem` once the namespace is there, or let cert-manager do it, with `ingress.annotations`.
+Once the namespace exists, let cert-manager create the Secret using `ingress.annotations`, or create it yourself.
+
+```bash
+kubectl -n guildhall create secret tls guildhall-tls --cert=cert.pem --key=key.pem
+```
 
 The chart ends HTTPS at the ingress controller. It handles renewal there. If you write your own Deployment and have Guildhall serve HTTPS itself, mount the whole TLS Secret as a read-only directory. For a mount at `/certs`, set `GUILDHALL_TLS_CERT=/certs/tls.crt` and `GUILDHALL_TLS_KEY=/certs/tls.key`. Use HTTPS for the probes and both upstream ports. A `subPath` mount keeps the old files. Once the volume changes, both ports [take the new pair within a minute](troubleshooting.md#health-says-renewal-refused-or-browsers-still-get-the-old-certificate).
 
@@ -42,7 +52,14 @@ helm upgrade --install guildhall guildhall-0.2.0.tgz -n guildhall -f values.yaml
 kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
 ```
 
-Open the address, enter the token, choose the first Admin's email and password, and choose self-publishing or required peer review. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Choose from [the Courses that come with Guildhall](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to make them available to everyone who signs in. **File permissions** needs no Ludus. Press **Go to Guildhall** to finish or skip this step. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+## Finish setup
+
+1. **Admin**. Open Guildhall and enter the setup token. Choose your email, password and publishing policy (self-publishing or required peer review).
+2. **Ludus**. Enter the [Ludus URL and key](ludus.md) or choose **Skip for now**.
+3. **Courses**. Select [starter Courses](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to share them with everyone who signs in. **File permissions** works without Ludus.
+4. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Library > Ready-made**.
+
+Lost the Admin password? [Make a reset link](troubleshooting.md#someone-forgot-their-password).
 
 - **Networks**: a Range is a `10.N.0.0/16`, and none may be one your cluster uses. `reservedNetworks` has the defaults of k3s and Talos. If your LAN is in `10.0.0.0/8`, add it. If your cluster has others, set it, and `trustedProxies` to the network the ingress controller connects from.
 - **Trusted proxies**: every pod in `trustedProxies` can name any address as a person's, and so get around the limit on failed logins. By default that is the whole pod network. If other people's pods run in the cluster, narrow it to the ingress controller: its node's part of the pod network, or the nodes' addresses when it uses the host's network.

@@ -12,7 +12,7 @@ Guildhall uses a Postgres (tested with 18) when `DATABASE_URL` names one. It nee
 - **On Kubernetes**: [CloudNativePG](install-kubernetes.md#postgres-with-cloudnativepg), or a Secret with the URL of any other.
 - **Elsewhere**: set the URL, with TLS:
 
-  ```bash
+  ```env
   DATABASE_URL=postgres://user:password@db.example.com:5432/guildhall?sslmode=verify-full&sslrootcert=/certs/db-ca.pem
   ```
 

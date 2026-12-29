@@ -233,7 +233,7 @@ article .path code { padding: 0; border: 0; background: none; font-size: 0.9375r
   .guide .contents { grid-column: 2; grid-row: 1 / span 999; position: sticky; top: calc(var(--top) + 1.5rem); align-self: start; max-height: calc(100dvh - var(--top) - 3rem); overflow-y: auto; scrollbar-width: thin; background: none; border: 0; }
   .guide .contents nav { padding: 0; }
   .guide .contents a { font-size: 0.875rem; }
-  .guide .contents summary { display: none; }
+  .guide .contents > summary { display: none; }
   .contents nav::before { content: "On this page"; display: block; margin-bottom: 0.75rem; font-weight: 600; }
   .api { display: grid; grid-template-columns: minmax(0,1fr) minmax(21rem,43%); gap: clamp(1.5rem,3vw,3rem); max-width: 82rem; }
   .jump { display: none; }
@@ -263,3 +263,21 @@ main a[aria-haspopup="dialog"] img { cursor: zoom-in; }
 .viewer .stage { overflow: auto; max-height: calc(94dvh - 4rem); }
 .viewer img { display: block; margin: auto; max-width: 100%; max-height: calc(94dvh - 4rem); cursor: zoom-in; }
 .viewer.large img { max-width: none; max-height: none; min-width: 125%; cursor: zoom-out; }
+
+/* Reading guides. Keep the reference sample layout independent. */
+.guide:not(.api) article { color: #cbd3ec; }
+.guide:not(.api) article :is(h1,h2,strong,summary) { color: var(--ink); }
+.guide:not(.api) article h3 { color: var(--accent); }
+.guide:not(.api) article :not(pre) > code { color: #c9b5ff; }
+.guide:not(.api) article pre code { font-size: inherit; }
+.guide:not(.api) article .code > div span { color: var(--accent); }
+.guide:not(.api) article :is(ol,ul):not(nav *) { padding-left: 1.5rem; }
+.guide:not(.api) article li::marker { font-weight: 700; }
+.guide:not(.api) article li > strong:first-child { color: #9edcff; }
+.guide:not(.api) article blockquote { margin: 0 0 1.25rem; padding: 0.875rem 1rem; background: var(--panel); border-left: 3px solid var(--gold); border-radius: 0 6px 6px 0; }
+.guide:not(.api) article blockquote strong:first-child { color: var(--gold); }
+.guide:not(.api) article blockquote > :last-child { margin-bottom: 0; }
+.guide:not(.api) article p:has(img) + p > em:only-child { display: block; color: var(--muted); font-size: 0.9375rem; }
+@media (max-width: 1160px) {
+  .guide .contents a { display: flex; align-items: center; min-height: 2.75rem; }
+}

@@ -18,7 +18,15 @@ Read it in **Admin > Records > Audit**, newest first, by person, kind of event a
 | `since`, `until` | `since=2026-12-18T00:00:00Z` |
 | `limit`, up to 500, and `before` for the next page | `before=<next of the last answer>` |
 
-It keeps 1,000,000 events of what was done, about 200 MB, and `oldest` is the time of the first. Past that number the oldest events of whoever has the most go, so what one account does in a loop pushes out only its own. Refusals are kept apart, the newest 100,000, so however many there are they push out nothing that was done. The same refusal of the same person within an hour is one event: `times` says how often it came and `last` when. So are a person's sign-ins, sign-outs, Course launches and reads of the audit, each kind by itself: the event names the first launch, and the learning records have them all. It is a record for operators, not proof: whoever has the database can change it.
+### How long events stay in the audit
+
+- **Activity**. Guildhall keeps 1,000,000 events (about 200 MB). The `oldest` field gives the first timestamp. At capacity, Guildhall drops the oldest events from the busiest account first.
+- **Refusals**. The latest 100,000 refusals are stored separately so they cannot displace activity.
+- **Repeated events**. Within an hour, the same refusal for one person appears once. Check `times` for the count and `last` for the latest occurrence. Sign-ins, sign-outs, Course launches and audit reads are grouped separately in the same way.
+
+For every Course launch, check the learning records. The audit names only the first in a group.
+
+> **Audit integrity.** Anyone with write access to the database can change the audit.
 
 ### What happened to a Range
 

@@ -36,3 +36,17 @@ test("the transport example pairs a call with its own result", () => {
   assert.equal(reply.id, message.id)
   assert.equal(reply.result.content[0].text, "No project.")
 })
+
+test("the guides separate setup steps, warnings and copyable examples", () => {
+  for (const platform of ["docker", "kubernetes", "linux", "proxmox"]) {
+    const html = read("docs/install-" + platform + "/index.html")
+    assert.ok(html.includes('id="finish-setup"'), platform)
+    assert.match(html, /id="finish-setup"[\s\S]*?<ol>[\s\S]*?Publish selected[\s\S]*?Go to Guildhall[\s\S]*?<\/ol>/)
+  }
+  const docker = read("docs/install-docker/index.html")
+  assert.match(docker, /<blockquote>[\s\S]*?down -v[\s\S]*?<\/blockquote>/)
+  assert.match(docker, /Environment[\s\S]*?<span class="hljs-attr">COMPOSE_PROFILES<\/span>/)
+  const author = read("docs/authoring/index.html")
+  assert.match(author, /<pre[^>]*><code>tar czf file-permissions\.tar\.gz <span class="hljs-attr">-C<\/span>/)
+  assert.ok(author.includes("learner-view.webp"))
+})

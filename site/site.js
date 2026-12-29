@@ -91,6 +91,8 @@ if (outline) {
     current = next
     current?.setAttribute("aria-current", "location")
     if (current && wide.matches) {
+      const group = current.closest(".contents details")
+      if (group) group.open = true
       const rect = current.getBoundingClientRect()
       const rail = outline.getBoundingClientRect()
       if (rect.bottom > rail.bottom || rect.top < rail.top) outline.scrollTop += rect.top - rail.top

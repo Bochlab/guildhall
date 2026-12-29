@@ -14,7 +14,7 @@ A health probe asks for `/api/ready` under `GUILDHALL_URL`'s name.
 
 The examples run the proxy in the same Compose project, on a network with a fixed address, and stop publishing Guildhall's own ports, so nobody can go around the proxy. Each is a whole `compose.override.yaml`, a file of your own that Compose reads beside `compose.yaml`. In `.env`:
 
-```bash
+```env
 GUILDHALL_URL=https://guildhall.example.com
 GUILDHALL_TRUSTED_PROXIES=172.30.0.10
 GUILDHALL_TLS_CERT=
@@ -31,7 +31,7 @@ Guildhall takes a client's address, by which it limits failed logins, from `X-Fo
 
 With the proxy on the same machine, have Guildhall listen there alone, in `/etc/guildhall/guildhall.env`:
 
-```bash
+```env
 GUILDHALL_LISTEN=127.0.0.1:8080
 GUILDHALL_DELIVERY_LISTEN=127.0.0.1:18444
 GUILDHALL_TRUSTED_PROXIES=127.0.0.1

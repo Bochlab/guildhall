@@ -10,7 +10,7 @@ By default the publisher site is **port 8444 of `GUILDHALL_URL`'s address**, wit
 
 A name on another domain is better, when you have one: it keeps packages furthest from Guildhall, and every browser opens them ([below](#what-a-host-name-of-its-own-changes)). Set it in Guildhall's settings:
 
-```bash
+```env
 GUILDHALL_DELIVERY_URL=https://content.example.net
 ```
 
