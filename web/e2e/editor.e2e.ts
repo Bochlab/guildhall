@@ -1161,3 +1161,33 @@ test("a network variant previews, cancels, applies and saves the forest referenc
     }
   }
 })
+
+test("a newer project update wins while the previous revision is still loading", async () => {
+  const c = await course("in-flight")
+  const yml = await read(c.id, 1, c.yml)
+  const at = `**/api/forge/projects/${c.id}`
+  await dana.goto(c.at)
+  await expect(outline(dana).getByRole("button", { name: "Start here" })).toBeVisible()
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  let captured!: () => void
+  const loading = new Promise<void>(resolve => { captured = resolve })
+  await dana.route(at, async route => {
+    const response = await route.fetch()
+    captured()
+    await held
+    await route.fulfill({ response })
+  }, { times: 1 })
+  try {
+    await put(c.id, 1, c.yml, yml.replace("Start here", "Intermediate"))
+    await loading
+    const latest = dana.waitForResponse(async response => response.url().endsWith(`/projects/${c.id}/progress`) &&
+      response.status() === 200 && (await response.json()).project.revision === 3)
+    await put(c.id, 2, c.yml, yml.replace("Start here", "Newest"))
+    await latest
+    await expect(outline(dana).getByRole("button", { name: "Newest" })).toBeVisible()
+  } finally {
+    release()
+    await dana.unrouteAll({ behavior: "wait" })
+  }
+})

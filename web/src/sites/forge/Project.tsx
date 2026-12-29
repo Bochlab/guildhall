@@ -48,7 +48,9 @@ export function ForgeProject() {
   const shown = useRef(d)
   useEffect(() => { shown.current = d })
   useEffect(() => {
-    if (progress.isError || (progress.data && shown.current && !isNewest(shown.current, progress.data))) refetch({ cancelRefetch: false })
+    // A newer event can arrive while the previous detail is in flight. Joining that read would lose the update.
+    if (progress.isError) refetch({ cancelRefetch: false })
+    else if (progress.data && shown.current && !isNewest(shown.current, progress.data)) refetch({ cancelRefetch: true })
   }, [progress.data, progress.isError, progress.errorUpdatedAt, refetch])
   useTrail(d?.project.kind === "design" ? { name: "Ranges", to: "/forge/ranges" } : undefined, d?.project.title)
   if (!d || !me) {
