@@ -38,7 +38,7 @@ A **project** is one Course (a CTF or an Exam too) or one Range design. Several 
 
 ### Ready-made content
 
-The program holds the Courses and Range designs of `starter/` (`ready.go`). An Admin publishes what is ready of them with one button, in the setup or under Library.
+The program holds the Courses and Range designs of `starter/` (`ready.go`). In setup, an Admin chooses Courses. The server checks every selection against the current plan before publishing the required Range designs first, then the Courses. The Library still publishes everything ready at once.
 
 - **What it skips**: the Test run on this Ludus, and the second person where that rule is on. Both were done where Guildhall is built, for these files, and whoever runs this program already trusts what is in it. The audit has a line for the button, and one for each release.
 - **What it does not skip**: it takes an Admin, signed in, as a design brings a role to the Ludus host. The page names that code and what it takes the place of there. The button names the digest of what was shown, and anything else is refused. Check runs, the release is frozen, and it goes live by the same steps as any other.

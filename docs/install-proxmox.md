@@ -25,7 +25,7 @@ The download is compared with the release's checksum list, which finds a damaged
 
 1. The wizard ends with Guildhall’s address and a command to show the setup token. Run the command on the Proxmox host.
 2. Open the address. The browser warns once, as Guildhall made its own certificate. Enter the token, choose the first Admin’s email and password, and choose self-publishing or required peer review.
-3. Enter [the Ludus URL and key](ludus.md) or choose **Skip for now**. On **Your first Courses**, publish what is ready, or return later to [Forge > Library > Ready-made](authoring.md#ready-made-courses). **File permissions** needs no Ludus.
+3. Enter [the Ludus URL and key](ludus.md) or choose **Skip for now**. On **Your first Courses**, select the Courses to publish or press **Go to Guildhall** and return later to [Forge > Library > Ready-made](authoring.md#ready-made-courses). **File permissions** needs no Ludus.
 
 The address is in Guildhall's settings, so give the container a fixed one in your router. To use a name, change `GUILDHALL_URL` in `/etc/guildhall/guildhall.env`, [put in a certificate for it](install-linux.md#install), and run `systemctl restart guildhall`.
 
@@ -67,7 +67,7 @@ It prints the container's number and address. With `105` as the number, show the
 pct exec 105 -- /usr/local/bin/guildhall setup-token
 ```
 
-Open the address, enter the token, choose the first Admin's email and password, and choose self-publishing or required peer review. Enter [the Ludus URL and key](ludus.md) or skip that step for now. The last page offers [the Courses that come with Guildhall](authoring.md#ready-made-courses): **Publish** makes those that are ready available to everyone, and **File permissions** needs no Ludus. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, choose the first Admin's email and password, and choose self-publishing or required peer review. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Choose from [the Courses that come with Guildhall](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to make them available to everyone who signs in. **File permissions** needs no Ludus. Press **Go to Guildhall** to finish or skip this step. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 The address comes from DHCP and is in Guildhall's settings, so give the container a fixed one. Set what you need in front of `bash`:
 

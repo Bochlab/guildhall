@@ -43,17 +43,29 @@ function Group({ title, line, of, children }: { title: string; line?: ReactNode;
   )
 }
 
-/** What there is, in groups by what can be done with it. wide: the button takes the whole width, as in setup. */
-export function Ready({ me, wide }: { me: Me; wide?: boolean }) {
+export function Templates({ d, admin }: { d: ReadyMade; admin: boolean }) {
+  const build = useForgeAct(() => api<ReadyMade>("/api/forge/ready/templates", {}))
+  const unbuilt = d.templates.filter((t) => t.state !== "building")
+  return (
+    <>
+      <Note tone={unbuilt.length ? "warn" : "info"} className="mt-3">
+        <ul className="grid gap-1">
+          {d.templates.map((t) => <li key={t.name}><span className="font-mono text-small [overflow-wrap:anywhere]">{t.name}</span>: {t.state === "building" ? "Ludus is building it now." : t.state === "unbuilt" ? "not built yet." : "Ludus does not have it. Add it there first."}</li>)}
+        </ul>
+        {admin && d.templates.some((t) => t.state === "unbuilt") && <Button variant="normal" size="sm" className="mt-2" disabled={build.isPending} onClick={() => build.mutate(undefined)}>{build.isPending ? "Starting..." : "Build now"}</Button>}
+      </Note>
+      {build.isError && <Note tone="bad" role="alert" className="mt-3">{build.error.message}</Note>}
+    </>
+  )
+}
+
+function Ready({ me }: { me: Me }) {
   const ready = useReady()
   const publish = useForgeAct((digest: string) => api<ReadyMade>("/api/forge/ready", { digest } satisfies ReadyPublish))
-  const build = useForgeAct(() => api<ReadyMade>("/api/forge/ready/templates", {}))
   const d = ready.data
   const on = (...states: string[]) => d?.items.filter((x) => states.includes(x.state)) ?? []
   const now = on("ready")
-  const large = wide ? "h-11 w-full" : ""
   const courses = now.some((x) => x.kind !== "design")
-  const unbuilt = d?.templates.filter((t) => t.state !== "building") ?? []
   const some = d && now.length < d.items.length - on("other").length
   return (
     <>
@@ -67,19 +79,13 @@ export function Ready({ me, wide }: { me: Me; wide?: boolean }) {
           </div>
         )}
         <Replaces of={d?.replaces ?? []} />
-        {me.isAdmin ? <Button className={`mt-3 ${large}`} disabled={publish.isPending} onClick={() => publish.mutate(d!.digest)}>{publish.isPending ? "Publishing..." : now.length === 1 ? `Publish ${now[0].title}` : some ? `Publish these ${now.length}` : `Publish all ${now.length}`}</Button>
+        {me.isAdmin ? <Button className="mt-3" disabled={publish.isPending} onClick={() => publish.mutate(d!.digest)}>{publish.isPending ? "Publishing..." : now.length === 1 ? `Publish ${now[0].title}` : some ? `Publish these ${now.length}` : `Publish all ${now.length}`}</Button>
           : <p className="mt-3 text-small">An Admin publishes these.</p>}
       </Group>
-      <Group title="Needs Ludus" of={on("ludus")} line={d?.ludus === "down" ? `Ludus does not answer: ${d.problem}` : me.isAdmin ? <>Come back here once <Link to={wide ? "/setup/ludus" : "/admin/ludus"} className="text-accent underline">Ludus is connected</Link>.</> : "An Admin connects Ludus first."} />
+      <Group title="Needs Ludus" of={on("ludus")} line={d?.ludus === "down" ? `Ludus does not answer: ${d.problem}` : me.isAdmin ? <>Come back here once <Link to="/admin/ludus" className="text-accent underline">Ludus is connected</Link>.</> : "An Admin connects Ludus first."} />
       {on("template").length > 0 && (
         <Group title="Waits for a template" of={on("template")} line="A template is what Ludus makes the VMs from. Building one takes about an hour.">
-          <Note tone={unbuilt.length ? "warn" : "info"} className="mt-3">
-            <ul className="grid gap-1">
-              {d!.templates.map((t) => <li key={t.name}><span className="font-mono text-small [overflow-wrap:anywhere]">{t.name}</span>: {t.state === "building" ? "Ludus is building it now." : t.state === "unbuilt" ? "not built yet." : "Ludus does not have it. Add it there first."}</li>)}
-            </ul>
-            {me.isAdmin && d!.templates.some((t) => t.state === "unbuilt") && <Button variant="normal" size="sm" className="mt-2" disabled={build.isPending} onClick={() => build.mutate(undefined)}>{build.isPending ? "Starting..." : "Build now"}</Button>}
-          </Note>
-          {build.isError && <Note tone="bad" role="alert" className="mt-3">{build.error.message}</Note>}
+          <Templates d={d!} admin={me.isAdmin} />
         </Group>
       )}
       <Group title="Waits for its Range design" of={on("design")} line="Publish these once it is live. This page follows it." />

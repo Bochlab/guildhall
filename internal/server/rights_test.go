@@ -148,6 +148,8 @@ var rights = map[string]string{
 	"POST /api/forge/archives":                                "- x x o o o x",
 	"GET /api/forge/ready":                                    "- x x o o x x",
 	"POST /api/forge/ready":                                   "- x x x o x x",
+	"POST /api/forge/ready/courses":                           "- x x x o x x",
+	"GET /api/forge/ready/{slug}/banner":                      "- x x x o x x",
 	"POST /api/forge/ready/templates":                         "- x x x o x x",
 	"GET /api/forge/projects/{id}":                            "- x x o o o x",
 	"GET /api/forge/projects/{id}/progress":                   "- x x o o o x",

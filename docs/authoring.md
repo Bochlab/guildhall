@@ -12,7 +12,7 @@ One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<i
 
 ## Ready-made Courses
 
-Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to start with, and five on the basics of running systems, which are Linux, Windows, networks, SSH with tunnels, and Active Directory. The Range designs that they launch come with them. An Admin publishes them with one button, at the end of the setup or later under **Forge > Library > Ready-made**. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
+Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to start with, and five on the basics of running systems, which are Linux, Windows, networks, SSH with tunnels, and Active Directory. The Range designs that they launch come with them. At the end of setup, an Admin selects Course cards and presses **Publish selected** to review the selection and its Range designs before confirming. **Go to Guildhall** finishes setup even if you skip publishing. Later, **Forge > Library > Ready-made** publishes everything ready at once. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
 
 They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
 

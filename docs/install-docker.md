@@ -37,7 +37,7 @@ To let a proxy do HTTPS instead, see [Behind your own proxy](proxy.md). Then sta
 docker compose up -d --wait && docker compose exec guildhall /guildhall setup-token
 ```
 
-Open the address, enter the token, choose the first Admin's email and password, and choose self-publishing or required peer review. Enter [the Ludus URL and key](ludus.md) or skip that step for now. The last page offers [the Courses that come with Guildhall](authoring.md#ready-made-courses): **Publish** makes those that are ready available to everyone, and **File permissions** needs no Ludus. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+Open the address, enter the token, choose the first Admin's email and password, and choose self-publishing or required peer review. Enter [the Ludus URL and key](ludus.md) or skip that step for now. Choose from [the Courses that come with Guildhall](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to make them available to everyone who signs in. **File permissions** needs no Ludus. Press **Go to Guildhall** to finish or skip this step. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
 
 - **Only a browser on this machine**: leave the certificate out, and everything in `.env` but `GUILDHALL_IMAGE`. Guildhall is then at http://localhost:8080.
 - **Port 8080 is taken**: publish another in a `compose.override.yaml` of your own beside `compose.yaml`, and put it into `GUILDHALL_URL`:

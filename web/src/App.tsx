@@ -87,7 +87,7 @@ function SignedIn({ me }: { me: Me }) {
   if (pathname === "/reset") return <Reset />
   if (me.launched) return <Launched />
   if (pathname === "/setup/ludus" && me.isAdmin) return <SetupLudus />
-  if (pathname === "/setup/courses" && me.isAdmin) return <SetupCourses me={me} />
+  if (pathname === "/setup/courses" && me.isAdmin) return <SetupCourses />
   // Just signed in: back to the page asked for while signed out, else Learn's home. Marked restored: a page that would
   // start something on its own (an activity's launch) waits for a click.
   if (pathname === "/login") return <Navigate to={returnTo(new URLSearchParams(search).get("next")) ?? "/"} replace state={{ restored: true }} />

@@ -120,3 +120,16 @@ test("an Admin publishes the ready-made Courses with one button, and learners fi
   await expect(learner.getByRole("link", { name: /Sort the inbox/ })).toBeVisible()
   await learner.context().close()
 })
+
+test("Course setup keeps the exit in view even after publishing", async () => {
+  await page.goto("/setup/courses")
+  await expect(page.getByRole("list", { name: "Published" })).toBeVisible()
+  const exit = page.getByRole("link", { name: /Go to Guildhall/ })
+  for (const [width, height] of [[3840, 2160], [1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(exit).toBeInViewport({ ratio: 1 })
+  }
+  await shots(page, "setup-finished")
+  await exit.click()
+  await expect(page).toHaveURL(/:\d+\/$/)
+})

@@ -79,7 +79,7 @@ Keep the setup token private. It lets the first person who uses it create an Adm
 
 1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password. Choose self-publishing to decide on each release, or require peer review.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
-3. Press **Publish** on the page with your first Courses. **File permissions**, a lesson with a quiz, needs no Ludus: take it under **Learn > Courses**. See [how to bring your own content](docs/authoring.md#the-files).
+3. On **Your first Courses**, choose a card, press **Publish selected**, and confirm. Press **Go to Guildhall** to finish or skip this step. **File permissions**, a lesson with a quiz, needs no Ludus: take it under **Learn > Courses**. See [how to bring your own content](docs/authoring.md#the-files).
 
 Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line.
 

@@ -43,6 +43,7 @@ const seconds: Record<string, number> = {
   recovery: 60,
   review: 10,
   signoff: 10,
+  "setup-courses": 10,
   sites: 50,
   starter: 20,
   trainee: 70,
