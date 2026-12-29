@@ -254,7 +254,7 @@ func TestATestDeployOfAnotherGalaxyVersionDoesNotVerifyThePinnedOne(t *testing.T
 	a := newApp(t)
 	admin := a.adminCookie()
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	if r := a.submit(admin, "colls"); r.status != 200 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
@@ -354,7 +354,7 @@ func TestATestDeployWhoseVersionsCouldNotBeReadVerifiesNoPin(t *testing.T) {
 	a := newApp(t)
 	admin := a.adminCookie()
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	if r := a.submit(admin, "colls"); r.status != 200 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}

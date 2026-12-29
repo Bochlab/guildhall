@@ -157,7 +157,9 @@ func TestAPublishedReleaseIsNeverReplaced(t *testing.T) {
 	step := releaseStep(t, "This version is not out yet")
 	for gh, builds := range map[string]bool{"echo false": false, "echo true": true, "echo release not found >&2; exit 1": true, "echo HTTP 502 >&2; exit 1": false} {
 		dir := t.TempDir()
-		os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\n"+gh+"\n"), 0o755)
+		if err := os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\n"+gh+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		cmd := exec.Command("bash", "-e", "-c", step)
 		cmd.Env = append(os.Environ(), "TAG="+releaseTarget, "PATH="+dir+":"+os.Getenv("PATH"))
 		if out, err := cmd.CombinedOutput(); (err == nil) != builds {
@@ -228,8 +230,12 @@ func yamlAfter(t *testing.T, marker string) string {
 func TestTheFilledTemplateRenders(t *testing.T) {
 	dir := t.TempDir()
 	filled := regexp.MustCompile("(?m)^([A-Z0-9_]+)=$").ReplaceAllString(read(t, ".env.example"), "${1}=Filled-1")
-	os.WriteFile(filepath.Join(dir, ".env"), []byte(filled), 0o600)
-	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(filled), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	render(t, dir, "config", "-q")
 }
 
@@ -238,9 +244,15 @@ func TestTheFilledTemplateRenders(t *testing.T) {
 func TestBehindTheProxyOnlyTheProxyPublishes(t *testing.T) {
 	for _, proxy := range []string{"Traefik", "Caddy"} {
 		dir := t.TempDir()
-		os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_URL=https://guildhall.example.com\n"), 0o600)
-		os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
-		os.WriteFile(filepath.Join(dir, "compose.override.yaml"), []byte(yamlAfter(t, "### "+proxy)), 0o644)
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_URL=https://guildhall.example.com\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "compose.override.yaml"), []byte(yamlAfter(t, "### "+proxy)), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		var c struct {
 			Services map[string]struct {
 				Ports []struct{ Target, Published any }
@@ -279,8 +291,12 @@ func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
 		{"DATABASE_URL=postgres://a:b@db.example.com/c\n", "postgres://a:b@db.example.com/c", []string{"guildhall"}},
 	} {
 		dir := t.TempDir()
-		os.WriteFile(filepath.Join(dir, ".env"), []byte(c.env), 0o600)
-		os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(c.env), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		var got struct {
 			Services map[string]struct {
 				Ports       []any
@@ -303,8 +319,12 @@ func TestThePostgresProfileGivesGuildhallItsURL(t *testing.T) {
 
 func TestThePostgresProfileNeedsAPassword(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_PROFILES=postgres\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_PROFILES=postgres\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if out, err := compose(t, dir, "config", "-q"); err == nil || !strings.Contains(out, "set POSTGRES_PASSWORD in .env") {
 		t.Errorf("a Postgres without a password: %v %s", err, out)
 	}
@@ -313,8 +333,12 @@ func TestThePostgresProfileNeedsAPassword(t *testing.T) {
 // A checkout that names its image runs the image built there.
 func TestACheckoutRunsItsOwnImage(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_IMAGE=guildhall:dev\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("GUILDHALL_IMAGE=guildhall:dev\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(read(t, "compose.yaml")), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if got := strings.TrimSpace(render(t, dir, "config", "--images")); got != "guildhall:dev" {
 		t.Errorf("a checkout runs %q", got)
 	}
@@ -373,10 +397,16 @@ case "$2" in
 esac | sed "s/HEAD/$head/" | jq -r "$4"
 `
 			pulls, checks := cmp.Or(c.pulls, `[{"merged_at":"2027-01-01T00:00:00Z","base":{"ref":"main"},"head":{"sha":"HEAD"}}]`), cmp.Or(c.checks, `{"check_runs":[{"conclusion":"success","app":{"slug":"github-actions"}}]}`)
-			os.WriteFile(filepath.Join(dir, "pulls"), []byte(pulls), 0o644)
-			os.WriteFile(filepath.Join(dir, "checks"), []byte(checks), 0o644)
+			if err := os.WriteFile(filepath.Join(dir, "pulls"), []byte(pulls), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "checks"), []byte(checks), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			os.Mkdir(filepath.Join(dir, "bin"), 0o755)
-			os.WriteFile(filepath.Join(dir, "bin/gh"), []byte(fake), 0o755)
+			if err := os.WriteFile(filepath.Join(dir, "bin/gh"), []byte(fake), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			if out, err := sh(dir, `git init -q -b main origin && cd origin && git config uploadpack.allowAnySHA1InWant true
 				echo one >file && git add . && git commit -qm one && git switch -qc pr && echo two >file && git commit -qam two && echo three >file && git commit -qam three
 				git rev-parse HEAD >../head && git switch -q main && `+c.merge+` && git branch -D pr >/dev/null

@@ -16,11 +16,19 @@ func TestTemplateTarIsComplete(t *testing.T) {
 	for _, f := range []struct{ name, body string }{
 		{"source.yml", "x"}, {"templates/n/a.pkr.hcl", "abc"}, {"templates/n/http/b", "def"},
 	} {
-		tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg})
-		tw.Write([]byte(f.body))
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(f.body)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	tw.Close()
-	gz.Close()
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
 	out, err := templateTar("n", "root", src.Bytes())
 	if err != nil {
 		t.Fatal(err)

@@ -59,7 +59,9 @@ func makeTar(t testing.TB, entries ...entry) []byte {
 		if err := w.WriteHeader(h); err != nil {
 			t.Fatal(err)
 		}
-		io.WriteString(w, e.body)
+		if _, err := io.WriteString(w, e.body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
@@ -70,8 +72,12 @@ func makeTar(t testing.TB, entries ...entry) []byte {
 func gz(raw []byte) []byte {
 	var b bytes.Buffer
 	w := gzip.NewWriter(&b)
-	w.Write(raw)
-	w.Close()
+	if _, err := w.Write(raw); err != nil {
+		panic(err)
+	}
+	if err := w.Close(); err != nil {
+		panic(err)
+	}
 	return b.Bytes()
 }
 

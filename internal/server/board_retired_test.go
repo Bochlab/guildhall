@@ -72,9 +72,9 @@ func TestARangeLaunchOfAReplacedBlueprintIsRefused(t *testing.T) {
 	// A compatible revision of the same Blueprint, with more RAM, is approved: the Course holds the one it has, and its
 	// next version the revision.
 	p := filepath.Join(a.content, "blueprints", "box")
-	os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: box\nname: box\nversion: 1.1.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: box\nname: box\nversion: 1.1.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644))
 	cfg, _ := os.ReadFile(filepath.Join(p, "range-config.yml"))
-	os.WriteFile(filepath.Join(p, "range-config.yml"), []byte(strings.Replace(string(cfg), "ram_gb: 2", "ram_gb: 4", 1)), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(p, "range-config.yml"), []byte(strings.Replace(string(cfg), "ram_gb: 2", "ram_gb: 4", 1)), 0o644))
 	if r := a.submit(admin, "box"); r.status != 200 {
 		t.Fatalf("submit box 1.1.0: %d %v", r.status, r.body)
 	}

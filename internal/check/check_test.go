@@ -201,7 +201,9 @@ func TestCheckSavesTheFolderAndSaysWhatIsWrong(t *testing.T) {
 
 	// The key also comes from a file, and --json gives the same as data.
 	at := filepath.Join(t.TempDir(), "key")
-	os.WriteFile(at, []byte(key+"\n"), 0o600)
+	if err := os.WriteFile(at, []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	code, out, errs = command(t, map[string]string{"GUILDHALL_URL": f.URL, "GUILDHALL_API_KEY_FILE": at}, "--json", dir)
 	var found []Result
 	if err := json.Unmarshal([]byte(out), &found); err != nil || code != ExitProblems || errs != "" {
@@ -301,7 +303,9 @@ func TestCheckTakesTheKeyNowhereElse(t *testing.T) {
 // name, and Guildhall gets no archive.
 func TestCheckRefusesLinksAndPipesAtOnce(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "secret")
-	os.WriteFile(outside, []byte("a canary"), 0o600)
+	if err := os.WriteFile(outside, []byte("a canary"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for name, make := range map[string]func(string) error{
 		"link":        func(at string) error { return os.Symlink(outside, at) },
 		"folder link": func(at string) error { return os.Symlink(filepath.Dir(outside), at) },

@@ -131,7 +131,7 @@ func (a *app) role(name, tasks string) {
 	a.t.Helper()
 	for f, s := range map[string]string{"meta/main.yml": "galaxy_info: {}\n", "tasks/main.yml": tasks} {
 		p := filepath.Join(a.content, "ansible", "roles", name, f)
-		os.MkdirAll(filepath.Dir(p), 0o755)
+		checkFixture(a.t, os.MkdirAll(filepath.Dir(p), 0o755))
 		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
 			a.t.Fatal(err)
 		}
@@ -303,7 +303,7 @@ func TestCodeForTheLudusHostTakesAnAdmin(t *testing.T) {
 		if !strings.Contains(string(b), from) {
 			t.Fatalf("the config has no %q", from)
 		}
-		os.WriteFile(f, []byte(strings.Replace(string(b), from, to, 1)), 0o644)
+		checkFixture(t, os.WriteFile(f, []byte(strings.Replace(string(b), from, to, 1)), 0o644))
 	}
 	reset := func() { a.boxWith("    roles: [tool]\n    role_vars: {port: 1}\n") }
 	set("ram_gb: 2", "ram_gb: 3")
@@ -322,7 +322,7 @@ func TestCodeForTheLudusHostTakesAnAdmin(t *testing.T) {
 	a.must(200, a.approve(ann, other["id"], "E"))
 
 	requirements := func(s string) {
-		os.WriteFile(filepath.Join(a.content, "blueprints", "box", "requirements.yml"), []byte(s), 0o644)
+		checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "box", "requirements.yml"), []byte(s), 0o644))
 	}
 	for name, change := range map[string]func(){
 		"a role of the same name with other content": func() { a.role("tool", "- name: two\n  ansible.builtin.debug:\n") },
@@ -1039,10 +1039,16 @@ func TestAnUploadOrAKeyDoesNotRunOverAColleague(t *testing.T) {
 		var buf bytes.Buffer
 		w := tar.NewWriter(&buf)
 		for f, s := range pages(page) {
-			w.WriteHeader(&tar.Header{Name: "courses/pages/" + f, Mode: 0o644, Size: int64(len(s))})
-			io.WriteString(w, s)
+			if err := w.WriteHeader(&tar.Header{Name: "courses/pages/" + f, Mode: 0o644, Size: int64(len(s))}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.WriteString(w, s); err != nil {
+				t.Fatal(err)
+			}
 		}
-		w.Close()
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
 		status, b := a.post(cookie, "/api/forge/archives"+query, buf.Bytes())
 		r := resp{status: status}
 		if json.Unmarshal(b, &r.body) != nil {
@@ -1231,7 +1237,7 @@ func (a loans) design(cookie, slug, tasks string) map[string]any {
 	a.writeBlueprint(slug, "debian-13-x64-server-template")
 	f := filepath.Join(a.content, "blueprints", slug, "range-config.yml")
 	b, _ := os.ReadFile(f)
-	os.WriteFile(f, append(b, "    roles: [tool]\n"...), 0o644)
+	checkFixture(a.t, os.WriteFile(f, append(b, "    roles: [tool]\n"...), 0o644))
 	return a.must(200, a.freeze(cookie, "blueprints/"+slug))
 }
 

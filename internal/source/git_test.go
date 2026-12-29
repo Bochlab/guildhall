@@ -481,8 +481,12 @@ func parts(list ...part) []byte {
 			b.Write(e.base[:])
 		}
 		w := zlib.NewWriter(&b)
-		io.WriteString(w, e.data)
-		w.Close()
+		if _, err := io.WriteString(w, e.data); err != nil {
+			panic(err)
+		}
+		if err := w.Close(); err != nil {
+			panic(err)
+		}
 	}
 	return b.Bytes()
 }

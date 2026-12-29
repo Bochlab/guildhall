@@ -217,8 +217,12 @@ func upload(t *testing.T, admin string, files map[string]string, follows ...stri
 	var buf bytes.Buffer
 	w := tar.NewWriter(&buf)
 	add := func(name string, body []byte) {
-		w.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body))})
-		w.Write(body)
+		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for name, body := range files {
 		add(name, []byte(body))
@@ -236,7 +240,9 @@ func upload(t *testing.T, admin string, files map[string]string, follows ...stri
 			t.Fatal(err)
 		}
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	req, _ := http.NewRequest("POST", base+"/api/forge/archives?"+url.Values{"base": follows}.Encode(), &buf)
 	req.Header.Set("Cookie", admin)
 	res, err := http.DefaultClient.Do(req)

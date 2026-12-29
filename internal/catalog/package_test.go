@@ -39,8 +39,13 @@ func rezip(t *testing.T, z []byte, change func(name string, b []byte) []byte, ad
 	all := map[string][]byte{}
 	for _, f := range zr.File {
 		rc, _ := f.Open()
-		b, _ := io.ReadAll(rc)
-		rc.Close()
+		b, readErr := io.ReadAll(rc)
+		if err := rc.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
 		if b = change(f.Name, b); b != nil {
 			all[f.Name] = b
 		}
@@ -55,9 +60,13 @@ func rezip(t *testing.T, z []byte, change func(name string, b []byte) []byte, ad
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Write(all[name])
+		if _, err := w.Write(all[name]); err != nil {
+			t.Fatal(err)
+		}
 	}
-	zw.Close()
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return buf.Bytes()
 }
 
@@ -131,9 +140,15 @@ func TestTheStructuralCheckRefusesATamperedPackage(t *testing.T) {
 func writeCourse(t *testing.T, yml string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "courses", "big")
-	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "course.yml"), []byte(yml), 0o644)
-	os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n"), 0o644)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "course.yml"), []byte(yml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 

@@ -39,7 +39,9 @@ func pubZip(t testing.TB, entries ...entry) []byte {
 		if err != nil {
 			t.Fatal(err)
 		}
-		io.WriteString(w, e.body)
+		if _, err := io.WriteString(w, e.body); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
@@ -51,13 +53,19 @@ func pubZip(t testing.TB, entries ...entry) []byte {
 func importFolder(t *testing.T, z []byte, sidecar map[string]string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "courses", "imported")
-	os.MkdirAll(dir, 0o755)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "cmi5.zip"), z, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for p, s := range sidecar {
-		os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755)
-		os.WriteFile(filepath.Join(dir, p), []byte(s), 0o644)
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return dir
 }
@@ -234,7 +242,9 @@ func schemaValid(t *testing.T, x string) {
 			t.Skip("xmllint is not installed")
 		}
 		f := filepath.Join(t.TempDir(), "cmi5.xml")
-		os.WriteFile(f, []byte(x), 0o600)
+		if err := os.WriteFile(f, []byte(x), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if out, err := exec.Command(xmllint, "--noout", "--nonet", "--schema", "testdata/CourseStructure.xsd", f).CombinedOutput(); err != nil {
 			t.Fatalf("cmi5.xml does not validate: %v\n%s\n%s", err, out, x)
 		}
@@ -399,7 +409,9 @@ func raw(h zip.FileHeader, data []byte) func(*zip.Writer) {
 		if err != nil {
 			panic(err)
 		}
-		w.Write(data)
+		if _, err := w.Write(data); err != nil {
+			panic(err)
+		}
 	}
 }
 
@@ -414,16 +426,25 @@ func file(name, body string, mode os.FileMode) func(*zip.Writer) {
 		if err != nil {
 			panic(err)
 		}
-		io.WriteString(w, body)
+		if _, err := io.WriteString(w, body); err != nil {
+			panic(err)
+		}
 	}
 }
 
 func deflated(t *testing.T, b []byte) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	w, _ := flate.NewWriter(&buf, flate.BestCompression)
-	w.Write(b)
-	w.Close()
+	w, err := flate.NewWriter(&buf, flate.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return buf.Bytes()
 }
 
@@ -632,8 +653,13 @@ func stored(t *testing.T, entries ...entry) []byte {
 	var fs []func(*zip.Writer)
 	for _, e := range entries {
 		fs = append(fs, func(zw *zip.Writer) {
-			w, _ := zw.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Store})
-			io.WriteString(w, e.body)
+			w, err := zw.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Store})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.WriteString(w, e.body); err != nil {
+				t.Fatal(err)
+			}
 		})
 	}
 	return rawZip(t, fs...)
@@ -709,7 +735,9 @@ func TestTheImportLimitsHoldForTheZipAndForWhatIsComposed(t *testing.T) {
 		}
 	}
 	dir := importFolder(t, geology(t), nil)
-	os.Truncate(filepath.Join(dir, "cmi5.zip"), 64<<20+1)
+	if err := os.Truncate(filepath.Join(dir, "cmi5.zip"), 64<<20+1); err != nil {
+		t.Fatal(err)
+	}
 	refused("over 64 MiB", dir, nil, "cmi5.zip is over 64 MB")
 
 	many := []entry{{"cmi5.xml", minimal}, {"index.html", "x"}}
@@ -963,7 +991,9 @@ func TestTheEffectivePackageHasItsOwnValidHeaders(t *testing.T) {
 		}
 		if python, err := exec.LookPath("python3"); err == nil {
 			f := filepath.Join(t.TempDir(), "effective.zip")
-			os.WriteFile(f, p.Zip, 0o600)
+			if err := os.WriteFile(f, p.Zip, 0o600); err != nil {
+				t.Fatal(err)
+			}
 			out, err := exec.Command(python, "-I", "-m", "zipfile", "-l", f).CombinedOutput()
 			if err != nil || !strings.Contains(string(out), "café.html") || !strings.Contains(string(out), "1980-01-01 00:00:00") || strings.Contains(string(out), "1980-00-00") {
 				t.Errorf("%s: python's zipfile lists:\n%s %v", name, out, err)
@@ -1101,7 +1131,9 @@ func TestTheXMLCheckAgreesWithThePinnedSchema(t *testing.T) {
 			continue
 		}
 		f := filepath.Join(t.TempDir(), "cmi5.xml")
-		os.WriteFile(f, []byte(c.x), 0o600)
+		if err := os.WriteFile(f, []byte(c.x), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		out, err := exec.Command(xmllint, "--noout", "--nonet", "--schema", "testdata/CourseStructure.xsd", f).CombinedOutput()
 		if (c.ok || c.lax) != (err == nil) {
 			t.Errorf("%s: xmllint says %v %s, want valid=%v", c.name, err, out, c.ok || c.lax)
@@ -1229,8 +1261,13 @@ func TestAPackageFileIsReadInParts(t *testing.T) {
 	body := strings.Repeat("0123456789abcdef", 1<<16)
 	for _, method := range []uint16{zip.Store, zip.Deflate} {
 		raw := rawZip(t, func(zw *zip.Writer) {
-			w, _ := zw.CreateHeader(&zip.FileHeader{Name: "big.mp4", Method: method})
-			io.WriteString(w, body)
+			w, err := zw.CreateHeader(&zip.FileHeader{Name: "big.mp4", Method: method})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.WriteString(w, body); err != nil {
+				t.Fatal(err)
+			}
 		})
 		zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 		if err != nil {

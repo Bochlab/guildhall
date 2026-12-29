@@ -40,7 +40,9 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 		server.Store(&tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key})
 		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	}
-	os.WriteFile(file, renew(), 0o600)
+	if err := os.WriteFile(file, renew(), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -95,7 +97,9 @@ func TestARenewedCAOfPostgresCountsWithoutARestart(t *testing.T) {
 		other.Close()
 		t.Fatal("connected to a server the CA does not vouch for")
 	}
-	os.WriteFile(file, ca, 0o600)
+	if err := os.WriteFile(file, ca, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	// The first read makes the first connection for reading, and the server's own refusal says that it got through.
 	var refused *pgconn.PgError
 	if _, err := d.QueryContext(t.Context(), "SELECT 1"); !errors.As(err, &refused) {

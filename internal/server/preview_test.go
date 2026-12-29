@@ -191,7 +191,7 @@ func TestAPreviewEndsWhenTheDraftOrAnApprovedConfigChanges(t *testing.T) {
 
 	dir := filepath.Join(a.content, "courses", "draft")
 	// The draft changes: the next action ends the Preview.
-	os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Files, v2\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Files, v2\n"), 0o644))
 	a.must(200, a.upload(admin, "courses/draft"))
 	if s := a.pvDo(admin, id, n, "state", map[string]any{"responses": map[string]string{"q1": "a"}}); s.status != 409 {
 		t.Fatalf("after a draft edit: %d %v", s.status, s.body)
@@ -204,9 +204,9 @@ func TestAPreviewEndsWhenTheDraftOrAnApprovedConfigChanges(t *testing.T) {
 	id = a.pvStart(admin, "draft").body["id"].(string)
 	bp := filepath.Join(a.content, "blueprints", "kali-desktop")
 	cfg, _ := os.ReadFile(filepath.Join(bp, "range-config.yml"))
-	os.WriteFile(filepath.Join(bp, "range-config.yml"), append(cfg, "# a comment\n"...), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(bp, "range-config.yml"), append(cfg, "# a comment\n"...), 0o644))
 	yml, _ := os.ReadFile(filepath.Join(bp, "blueprint.yml"))
-	os.WriteFile(filepath.Join(bp, "blueprint.yml"), bytes.Replace(yml, []byte("version: 1.0.0"), []byte("version: 1.0.1"), 1), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(bp, "blueprint.yml"), bytes.Replace(yml, []byte("version: 1.0.0"), []byte("version: 1.0.1"), 1), 0o644))
 	next := a.submit(admin, "kali-desktop")
 	a.testDeploy(admin, next.body["blueprintId"])
 	if r := a.approveBlueprint(admin, next.body["blueprintId"], "E"); r.status != 200 {

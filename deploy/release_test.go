@@ -260,10 +260,12 @@ func newGuest(t *testing.T) guest {
 		t.Fatal("this needs podman: ", err)
 	}
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "Containerfile"), []byte(`FROM docker.io/library/debian:13@sha256:44d3090379a2b9c3035efbb6c4176fcd8f10c4ee8cb929b545126f6dc320b02f
+	if err := os.WriteFile(filepath.Join(dir, "Containerfile"), []byte(`FROM docker.io/library/debian:13@sha256:44d3090379a2b9c3035efbb6c4176fcd8f10c4ee8cb929b545126f6dc320b02f
 RUN apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y --no-install-recommends systemd systemd-sysv openssl curl ca-certificates
 CMD ["/sbin/init"]
-`), 0o600)
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	run(t, "podman", "build", "-q", "-t", "localhost/guildhall-test-guest", dir)
 	g := guest{t, "guildhall-guest-" + strings.ToLower(rand.Text())}
 	// The service gets a view of its own of the file system, for which systemd mounts, as in a container of Proxmox VE.

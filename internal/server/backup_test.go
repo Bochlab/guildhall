@@ -98,10 +98,16 @@ func rewrite(t *testing.T, file []byte, change func(name string, body []byte) (s
 		if err := tw.WriteHeader(h); err != nil {
 			t.Fatal(err)
 		}
-		tw.Write(body)
+		if _, err := tw.Write(body); err != nil {
+			t.Fatal(err)
+		}
 	}
-	tw.Close()
-	zw.Close()
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return out.Bytes()
 }
 
@@ -241,15 +247,15 @@ func TestARestoreThatFailsChangesNothing(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	a.adminCookie()
-	os.WriteFile(filepath.Join(a.dataDir, "session.key"), []byte("the backup's"), 0o600)
-	os.WriteFile(filepath.Join(a.dataDir, "zz-last"), []byte("another file"), 0o600)
+	checkFixture(t, os.WriteFile(filepath.Join(a.dataDir, "session.key"), []byte("the backup's"), 0o600))
+	checkFixture(t, os.WriteFile(filepath.Join(a.dataDir, "zz-last"), []byte("another file"), 0o600))
 	code, file, errs := a.backupCmd(nil, "backup")
 	if code != 0 {
 		t.Fatalf("backup: %d %s", code, errs)
 	}
 	b := newEmptyApp(t)
 	key := filepath.Join(b.dataDir, "session.key")
-	os.WriteFile(key, []byte("mine"), 0o600)
+	checkFixture(t, os.WriteFile(key, []byte("mine"), 0o600))
 	fails := func(what string, file []byte) {
 		t.Helper()
 		data := files(t, b.dataDir)
@@ -267,7 +273,7 @@ func TestARestoreThatFailsChangesNothing(t *testing.T) {
 		return name, body
 	}))
 	// The second of two files has a folder's place under a file: the first, in its place already, goes back.
-	os.WriteFile(filepath.Join(b.dataDir, "zz"), []byte("a file where a folder goes"), 0o600)
+	checkFixture(t, os.WriteFile(filepath.Join(b.dataDir, "zz"), []byte("a file where a folder goes"), 0o600))
 	fails("a folder that cannot be made", rewrite(t, file, func(name string, body []byte) (string, []byte) {
 		if name == "data/zz-last" {
 			name = "data/zz/last"
@@ -289,7 +295,7 @@ func TestARestoreKeepsTheFilesThatGoWithTheRows(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	a.adminCookie()
-	os.WriteFile(filepath.Join(a.dataDir, "session.key"), []byte("the backup's"), 0o600)
+	checkFixture(t, os.WriteFile(filepath.Join(a.dataDir, "session.key"), []byte("the backup's"), 0o600))
 	code, file, errs := a.backupCmd(nil, "backup")
 	if code != 0 {
 		t.Fatalf("backup: %d %s", code, errs)
@@ -311,7 +317,7 @@ func TestARestoreKeepsTheFilesThatGoWithTheRows(t *testing.T) {
 			t.Parallel()
 			b := newEmptyApp(t)
 			key := filepath.Join(b.dataDir, "session.key")
-			os.WriteFile(key, []byte("mine"), 0o600)
+			checkFixture(t, os.WriteFile(key, []byte("mine"), 0o600))
 			b.open()
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -324,7 +330,7 @@ func TestARestoreKeepsTheFilesThatGoWithTheRows(t *testing.T) {
 				}
 				if tc.block {
 					os.Remove(key)
-					os.MkdirAll(filepath.Join(key, "in the way"), 0o700)
+					checkFixture(t, os.MkdirAll(filepath.Join(key, "in the way"), 0o700))
 				}
 				if tc.at == "committed" && b.pool.Postgres() { // the connection is gone too
 					other, _ := b.openDB()
@@ -373,7 +379,7 @@ func TestARestoreRefusesWhatItCannotRestore(t *testing.T) {
 	a.adminCookie()
 	key := make([]byte, 64<<10) // big enough that half of the backup ends inside it
 	rand.Read(key)
-	os.WriteFile(filepath.Join(a.dataDir, "session.key"), key, 0o600)
+	checkFixture(t, os.WriteFile(filepath.Join(a.dataDir, "session.key"), key, 0o600))
 	code, file, errs := a.backupCmd(nil, "backup")
 	if code != 0 {
 		t.Fatalf("backup: %d %s", code, errs)

@@ -16,9 +16,15 @@ import (
 // AU, is refused even though cmi5.xml and the learner data are as built.
 func TestLoadEntryRefusesAnEntryThatIsNotTheShippedOne(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "basics")
-	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Basics\nunits:\n  - kind: page\n    key: intro\n    title: Intro\n    page: intro.md\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n"), 0o644)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Basics\nunits:\n  - kind: page\n    key: intro\n    title: Intro\n    page: intro.md\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	p, err := catalog.FolderPackage(dir, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -34,15 +40,27 @@ func TestLoadEntryRefusesAnEntryThatIsNotTheShippedOne(t *testing.T) {
 	zw := zip.NewWriter(&buf)
 	for _, f := range zr.File {
 		rc, _ := f.Open()
-		b, _ := io.ReadAll(rc)
-		rc.Close()
+		b, readErr := io.ReadAll(rc)
+		if err := rc.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
 		if f.Name == au.URL {
 			b = []byte(strings.Replace(string(b), "records nothing", "records everything", 1))
 		}
-		w, _ := zw.CreateHeader(&zip.FileHeader{Name: f.Name, Method: zip.Store})
-		w.Write(b)
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: f.Name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(b); err != nil {
+			t.Fatal(err)
+		}
 	}
-	zw.Close()
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err := catalog.VerifyPackage(buf.Bytes()); err != nil {
 		t.Fatalf("the changed package should still pass the structural check: %v", err)
 	}
