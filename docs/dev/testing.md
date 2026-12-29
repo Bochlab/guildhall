@@ -197,3 +197,7 @@ Then run the check again. The live tests use the same fingerprint or CA, includi
 - The cmi5 suite skips tests for what an adapter says it does not have (`hasWaive`, `hasAbandon`), so a green run counts only when all 87 ran.
 - Its Chromium 92 needs `--no-sandbox`, `--disable-gpu` and no `devtools`, and its webpack needs `NODE_OPTIONS=--openssl-legacy-provider`.
 - A failed navigation puts the launch URL, with its one-use fetch link, into the log. `test/adl` filters it.
+
+## Rehearse an assessment rollback
+
+For a release rehearsal, supply the absolute path of a trusted, verified previous Guildhall executable in `GUILDHALL_TEST_PREVIOUS`. Run `scripts/test.sh go ./internal/server -run '^TestAssessmentRestore$' -v` and repeat with `go-postgres`. Use a previous release that supports the assessment schema. The test runs its backup and restore commands against disposable data, keeps a pre-upgrade backup, writes to the upgraded copy and recovers into another empty installation with the previous program. Check the reported previous version. Ordinary CI runs the fixture without an external executable. Its packaging test uses two version labels to exercise interruption, retry and recovery in guests.

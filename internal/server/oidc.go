@@ -46,7 +46,7 @@ func (s *Server) ssoStart(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, err.Error())
 		return
 	} else if err != nil {
-		s.log.Error("single sign-on failed", "err", err)
+		s.log.Error("single sign-on failed", "request", requestID(r), "err", diagnosticKind(err))
 		loginError(w, r, "failed")
 		return
 	}
@@ -76,7 +76,7 @@ func (s *Server) ssoFinish(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: nextCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	q := r.URL.Query()
 	if e := q.Get("error"); e != "" {
-		s.log.Warn("single sign-on refused by the provider", "error", e, "description", q.Get("error_description"))
+		s.log.Warn("single sign-on refused by the provider", "request", requestID(r))
 		s.audit(r, "login.oidc_refused", "", "reason", "provider")
 		loginError(w, r, "failed")
 		return
@@ -106,7 +106,7 @@ func (s *Server) ssoFinish(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, "login.oidc_refused", "", "reason", "setup-needed")
 		loginError(w, r, "failed") // expected, so not logged as an error
 	case err != nil:
-		s.log.Error("single sign-on failed", "err", err)
+		s.log.Error("single sign-on failed", "request", requestID(r), "err", diagnosticKind(err))
 		s.audit(r, "login.oidc_refused", "", "reason", "failed")
 		loginError(w, r, "failed")
 	default:

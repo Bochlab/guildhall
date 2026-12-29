@@ -4169,3 +4169,14 @@ export interface CampaignPortfolio {
   text: string;
   mark?: CampaignMark;
 }
+/**
+ * RemovalImpact counts portfolios, including those of former members.
+ */
+export interface RemovalImpact {
+  rubric: boolean;
+  submissions: number /* int */;
+  feedback: number /* int */;
+  grades: number /* int */;
+  drafts: number /* int */;
+  review: string;
+}

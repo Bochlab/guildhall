@@ -241,12 +241,19 @@ func (c *Catalog) UpdateAssignment(ctx context.Context, id int64, req api.Assign
 
 // DeleteAssignment removes an Assignment, and returns what it granted. Attempts, passes, and Ranges stay. One
 // through which someone started an Exam stays too (ErrExamStarted), as it holds their sitting and its sign-off.
-func (c *Catalog) DeleteAssignment(ctx context.Context, id int64) (kind, slug string, err error) {
+func (c *Catalog) DeleteAssignment(ctx context.Context, id int64, review string) (kind, slug string, err error) {
 	err = c.pool.Write(ctx, func(q *db.Queries) error {
 		if started, err := q.ExamStarted(ctx, id); err != nil {
 			return err
 		} else if started {
 			return ErrExamStarted
+		}
+		var impact api.RemovalImpact
+		if err := removalImpact(ctx, q, id, &impact); err != nil {
+			return err
+		}
+		if impact.Review != review {
+			return ErrReviewRemoval
 		}
 		r, err := q.DeleteAssignment(ctx, id)
 		if err != nil {

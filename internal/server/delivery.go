@@ -99,7 +99,7 @@ func (s *Server) deliveryWho(ctx context.Context, login []byte) (catalog.Viewer,
 func (s *Server) refused(w http.ResponseWriter, r *http.Request, err error, launch int64) {
 	var de *catalog.DeliveryError
 	if !errors.As(err, &de) {
-		s.log.Error("publisher delivery", "route", route(r), "launch", launch, "err", err)
+		s.log.Error("publisher delivery", "route", route(r), "launch", launch, "err", diagnosticKind(err))
 		if db.IsBusy(err) {
 			busy(w, errors.New("Guildhall is busy; try again in a few seconds"))
 			return
@@ -211,7 +211,7 @@ func (s *Server) deliverFetch(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, new(*catalog.DeliveryError)):
 		s.refused(w, r, err, d.Launch) // the launch ended meanwhile
 	case err != nil:
-		s.log.Error("publisher delivery fetch", "launch", d.Launch, "err", err)
+		s.log.Error("publisher delivery fetch", "launch", d.Launch, "err", diagnosticKind(err))
 		fetchAnswer(w, map[string]string{"error-code": "3", "error-text": "The launch could not start. Launch the AU again."})
 	default:
 		s.log.Info("publisher delivery fetched", "launch", d.Launch)

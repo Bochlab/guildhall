@@ -12276,6 +12276,52 @@ func (q *Queries) ReleaseState(ctx context.Context, arg ReleaseStateParams) (int
 	return result.RowsAffected()
 }
 
+const removalPortfolios = `-- name: RemovalPortfolios :many
+SELECT person_id, revision, submission <> '' AS submitted, mark, previous_mark,
+       shared_feedback <> '' AS shared
+FROM campaign_portfolios WHERE assignment_id = $1 ORDER BY person_id
+`
+
+type RemovalPortfoliosRow struct {
+	PersonID     int64
+	Revision     int32
+	Submitted    bool
+	Mark         string
+	PreviousMark string
+	Shared       bool
+}
+
+// Former members retain work too. Never fetch submission text for a removal review.
+func (q *Queries) RemovalPortfolios(ctx context.Context, assignmentID int64) ([]RemovalPortfoliosRow, error) {
+	rows, err := q.db.QueryContext(ctx, removalPortfolios, assignmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RemovalPortfoliosRow
+	for rows.Next() {
+		var i RemovalPortfoliosRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Revision,
+			&i.Submitted,
+			&i.Mark,
+			&i.PreviousMark,
+			&i.Shared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeClassInstructor = `-- name: RemoveClassInstructor :execrows
 DELETE FROM class_instructors WHERE class_id = $1 AND person_id = $2
 `

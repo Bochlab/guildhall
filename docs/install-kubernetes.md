@@ -1,5 +1,7 @@
 # Guildhall on Kubernetes
 
+Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). Use the verified copies in place of the download commands below. Keep the existing installation if verification fails.
+
 A Helm chart: one pod, one volume, one Ingress. Before it, [make a Ludus admin user](ludus.md).
 
 You need an ingress controller, a storage class whose volumes are on a local or block disk (SQLite does not work on NFS), and two host names that lead to the ingress controller: one for Guildhall, and one for packages of other publishers, whose scripts must not run on Guildhall's own. k3s has the first two. Talos has neither: Guildhall ran there with local-path-provisioner on a user volume and Traefik on the node's own ports, each in a namespace labelled `pod-security.kubernetes.io/enforce=privileged`. Guildhall's own namespace needs no label.
@@ -94,7 +96,7 @@ Guildhall then checks the server's certificate and name, and takes a renewed CA 
 (umask 077 && kubectl -n guildhall exec deploy/guildhall -- /guildhall backup > guildhall-backup.tar.gz)
 ```
 
-To upgrade, back up and run the `helm upgrade` above with the new chart.
+To upgrade, back up, verify the new release, update `image.tag` in `values.yaml` to the new version and verified digest, and run the `helm upgrade` above with the new chart.
 
 `helm uninstall guildhall -n guildhall` keeps the volume, and the same install takes it up again. To delete the data too: `kubectl -n guildhall delete pvc guildhall`.
 

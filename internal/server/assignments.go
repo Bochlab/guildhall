@@ -47,10 +47,14 @@ func (s *Server) changeAssignment(w http.ResponseWriter, r *http.Request, p iden
 	}
 }
 
-// removeAssignment removes an Assignment; what its people did and the Ranges they hold stay.
+func (s *Server) removalImpact(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.RemovalImpact(r.Context(), pathID(r))
+}
+
+// removeAssignment rechecks assessment revisions in the deletion transaction.
 func (s *Server) removeAssignment(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	id := pathID(r)
-	kind, slug, err := s.cat.DeleteAssignment(r.Context(), id)
+	kind, slug, err := s.cat.DeleteAssignment(r.Context(), id, r.URL.Query().Get("review"))
 	if s.assignmentErr(w, err) {
 		s.audit(r, "assignment.remove", p.Email, "assignment", id, "kind", kind, "slug", slug)
 		w.WriteHeader(http.StatusNoContent)
@@ -75,7 +79,7 @@ func (s *Server) assignmentErr(w http.ResponseWriter, err error) bool {
 		return true
 	case errors.Is(err, catalog.ErrNoAssignment), errors.Is(err, catalog.ErrNotOnAssignment):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, catalog.ErrNotExam), errors.Is(err, catalog.ErrExamEnded), errors.Is(err, catalog.ErrExamStarted),
+	case errors.Is(err, catalog.ErrReviewRemoval), errors.Is(err, catalog.ErrNotExam), errors.Is(err, catalog.ErrExamEnded), errors.Is(err, catalog.ErrExamStarted),
 		errors.Is(err, catalog.ErrCampaignKind), errors.Is(err, catalog.ErrCampaignClass), errors.Is(err, catalog.ErrCampaignOrder), errors.Is(err, catalog.ErrCampaignEarned):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &bad):

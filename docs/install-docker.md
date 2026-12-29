@@ -1,5 +1,7 @@
 # Guildhall on Docker
 
+Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). Use the verified copies in place of the download commands below. Keep the existing installation if verification fails.
+
 One container, with its records in a SQLite file on one volume. It needs Docker Engine 28 or later with Compose. Before it, [make a Ludus admin user](ludus.md).
 
 ## Install
@@ -73,6 +75,6 @@ docker compose run --rm -T guildhall restore < guildhall-backup.tar.gz && docker
 
 What a backup holds, what a restore undoes and how to go back to an older release is in [The database](database.md).
 
-To upgrade, back up, replace `compose.yaml` with the new release's, and run `docker compose up -d --wait`. In a checkout, run `git pull`, `docker build -t guildhall:dev .` and `docker compose up -d --wait`.
+To upgrade, back up, verify the new release, replace `compose.yaml`, update `GUILDHALL_IMAGE` in `.env` to the new verified digest, and run `docker compose up -d --wait`. In a checkout, run `git pull`, `docker build -t guildhall:dev .` and `docker compose up -d --wait`.
 
 `docker compose down` removes the container and keeps the data. `docker compose down -v` deletes the data too.

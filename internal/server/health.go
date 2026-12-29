@@ -32,7 +32,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), readyWithin)
 	defer cancel()
 	if err := within(ctx, s.ranges.Ready); err != nil {
-		s.log.Warn("not ready: the database does not answer", "err", err)
+		s.log.Warn("not ready: the database does not answer", "err", diagnosticKind(err))
 		reply(w, http.StatusServiceUnavailable, map[string]string{"status": "not ready"})
 		return
 	}

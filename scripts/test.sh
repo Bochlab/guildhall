@@ -166,7 +166,7 @@ suite() {
 on_postgres() {
   local id at
   id=$(docker run -d --rm --label "guildhall.test=$GUILDHALL_TEST_RUN" --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=test \
-    -p 127.0.0.1::5432 postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500) || return
+    -p 127.0.0.1::5432 postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500) || return
   for _ in {1..300}; do ! docker exec "$id" pg_isready -q -h 127.0.0.1 2>/dev/null || break; sleep 0.1; done
   at=$(docker port "$id" 5432/tcp)
   for _ in {1..300}; do ! (: <"/dev/tcp/${at/://}") 2>/dev/null || break; sleep 0.1; done # Docker in a VM opens the port late
@@ -272,13 +272,13 @@ needed() {
     echo guides
   fi
   printf '%s\n' web site
-  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/test\.sh|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
+  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/(test|build-inputs|scan-bases)\.sh|Dockerfile|test/adl/.*|deploy/build-inputs\.txt|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
 }
 
 # ci runs what GitHub will run, so that a pull request is green the first time.
 ci() {
   # The pass record covers every shard, both databases and fake services only.
-  unset GUILDHALL_E2E_SHARD GUILDHALL_TEST_DATABASE_URL GUILDHALL_LIVE GUILDHALL_LIVE_CHECK GUILDHALL_LIVE_CONTRACT
+  unset GUILDHALL_TEST_PREVIOUS GUILDHALL_E2E_SHARD GUILDHALL_TEST_DATABASE_URL GUILDHALL_LIVE GUILDHALL_LIVE_CHECK GUILDHALL_LIVE_CONTRACT
   unset GUILDHALL_RELEASE GUILDHALL_STACK GUILDHALL_LOAD GUILDHALL_E2E_LISTEN GUILDHALL_ADL_LMS GUILDHALL_ADL_LRS
   local main suites tree log s start failed='' interrupted=''
   [ -z "$(git status --porcelain)" ] || { echo "Commit or remove this first: GitHub sees commits only." >&2; git status --short >&2; return 1; }
@@ -369,6 +369,7 @@ lint)
   generated
   ;;
 holes)
+  scripts/build-inputs.sh | diff -u deploy/build-inputs.txt -
   go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   (cd web && npm audit --audit-level=high)
   ;;

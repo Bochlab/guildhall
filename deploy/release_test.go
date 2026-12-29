@@ -174,7 +174,7 @@ func TestTheReleaseFilesAreWhole(t *testing.T) {
 	needsRelease(t)
 	dir := packed(t)
 	chart := "guildhall-" + strings.TrimPrefix(madeRelease, "v") + ".tgz"
-	want := []string{"checksums.txt", "compose.yaml", "env.example", chart, "guildhall_linux_amd64.tar.gz", "guildhall_linux_arm64.tar.gz", "proxmox.sh", "starter.tar.gz"}
+	want := append(releaseFiles(madeRelease), "checksums.txt")
 	var got []string
 	files, _ := os.ReadDir(dir)
 	for _, f := range files {
@@ -406,6 +406,8 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	same("the same build again")
 
 	g.stage(next)
+	g.refused("EXPECTED_VERSION="+madeRelease+" update", "unexpected release version")
+	same("a mismatched release")
 	g.do("cd " + staged + " && printf x >>guildhall_linux_amd64.tar.gz")
 	g.refused("update", "FAILED")
 	same("a package that is not the one of its checksum")
@@ -438,6 +440,8 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 		t.Error("Guildhall stopped with the update")
 	}
 	backups := g.do("ls -d /root/guildhall-backup.*")
+	rollback := filepath.Join(t.TempDir(), "backup")
+	run(t, "podman", "cp", g.name+":"+backups, rollback)
 	if g.do("ls -A /root | grep -c '^.guildhall'") != "1" {
 		t.Error("the killed update left nothing for the next one to delete")
 	}
@@ -471,8 +475,21 @@ func TestAnUpdateKeepsWhatIsThere(t *testing.T) {
 	if h.logsIn() {
 		t.Fatal("a new install knows the Admin")
 	}
-	h.do("systemctl stop guildhall && rm -r /var/lib/guildhall/* && tar -xzf /root/backup/settings.tar.gz -C /etc && guildhall restore </root/backup/data.tar.gz && systemctl start guildhall && for _ in {1..120}; do ! guildhall healthcheck >/dev/null 2>&1 || exit 0; sleep 0.5; done; journalctl -u guildhall -n 30 --no-pager; exit 1")
+	const restoreGuest = "systemctl stop guildhall && rm -r /var/lib/guildhall/* && tar -xzf /root/backup/settings.tar.gz -C /etc && guildhall restore </root/backup/data.tar.gz && systemctl start guildhall && for _ in {1..120}; do ! guildhall healthcheck >/dev/null 2>&1 || exit 0; sleep 0.5; done; journalctl -u guildhall -n 30 --no-pager; exit 1"
+	h.do(restoreGuest)
 	if !h.logsIn() || h.do("tail -1 /etc/guildhall/guildhall.env") != "# a line of the operator" {
 		t.Error("the restore lost the records or the settings")
+	}
+
+	// Roll back offline in another isolated guest. Only the first build reads
+	// its own pre-upgrade backup, never a database opened by the second build.
+	h.do("systemctl stop guildhall")
+	old := newGuest(t)
+	old.install(first, "https://guildhall.example.com:8080")
+	run(t, "podman", "cp", rollback, old.name+":/root/backup")
+	old.do(restoreGuest)
+	old.do("systemctl restart guildhall && for _ in {1..120}; do guildhall healthcheck >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1")
+	if old.version() != madeRelease || !old.logsIn() || old.do("tail -1 /etc/guildhall/guildhall.env") != "# a line of the operator" {
+		t.Fatal("rollback did not restore the previous installation")
 	}
 }

@@ -1,5 +1,7 @@
 # Guildhall on Proxmox VE
 
+Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). For a verified installation, go directly to [Install from files](#install-from-files) and use the verified copies instead of downloading them again. The quick-install wizard is outside the signed release files. Keep the existing installation if verification fails.
+
 One command makes an unprivileged Debian 13 container with [Guildhall for Linux](install-linux.md) in it. To launch Ranges, [make a Ludus admin user](ludus.md).
 
 Use another Proxmox host than the Ludus server's: Ludus manages its own.

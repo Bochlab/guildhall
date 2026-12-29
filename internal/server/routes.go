@@ -218,6 +218,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/teach", instructor, shows(s.assignmentErr, s.teachHome)},
 		{"GET /api/assignments/page", instructor, shows(s.assignmentErr, s.assignmentsPage)},
 		{"GET /api/assignments/{id}", instructor, shows(s.assignmentErr, s.assignment)},
+		{"GET /api/assignments/{id}/impact", instructor, shows(s.assignmentErr, s.removalImpact)},
 		{"GET /api/assignments/{id}/rubric", instructor, shows(s.portfolioErr, s.campaignRubric)},              // reference
 		{"POST /api/assignments/{id}/rubric", instructor, sent(s.attachCampaignRubric)},                        // reference
 		{"GET /api/assignments/{id}/portfolios/{person}", instructor, shows(s.portfolioErr, s.staffPortfolio)}, // reference

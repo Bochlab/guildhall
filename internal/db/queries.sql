@@ -2470,3 +2470,9 @@ WHERE s.lms_id = @lms_id AND s.id < @before ORDER BY s.id DESC LIMIT 50;
 -- The person goes on with release id, which the package they were launched from names.
 INSERT INTO course_people (person_id, slug, course_id) VALUES ($1, $2, $3)
 ON CONFLICT (person_id, slug) DO UPDATE SET course_id = EXCLUDED.course_id;
+
+-- name: RemovalPortfolios :many
+-- Former members retain work too. Never fetch submission text for a removal review.
+SELECT person_id, revision, submission <> '' AS submitted, mark, previous_mark,
+       shared_feedback <> '' AS shared
+FROM campaign_portfolios WHERE assignment_id = $1 ORDER BY person_id;

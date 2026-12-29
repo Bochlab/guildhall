@@ -41,3 +41,11 @@ A restore goes only into an installation without accounts, of the same release o
 ## Go back to an older release
 
 Guildhall brings its database up to date at the first start of a new release, and an older release never runs on a newer database. So back up before each upgrade. To go back, install the old release with an empty database and restore that backup.
+
+### Move or rehearse recovery on another machine
+
+1. Record the exact running release and verify its installation files. Keep the last known good backup and its matching settings untouched. Protect both as credentials. Transfer the backup separately from the settings, environment file, database access details, TLS keys, certificate chain and trusted CA files. Check transfer hashes through a trusted channel.
+2. Start with an empty database and a fresh data directory. Isolate the destination from users, outbound integrations and Ludus. Keep it fenced during inspection. Never point it at the original database or share a writable volume. Stop Guildhall before restoring. A failed or interrupted restore needs a clean destination and the intact backup.
+3. Restore on the matching release first. Review hostnames for both origins, certificates, proxy trust, sign-in callbacks and database TLS. Check learner notebooks and reports, former members, reviewer drafts, released marks and completion receipts. Restart and repeat the checks. Use test accounts for the rehearsal.
+4. Before reopening, reconcile changes made since the backup against an independent record. Reapply erasures, disabled accounts, removed memberships, withdrawn invitations and record-reader revocations. Confirm old sessions and API keys fail. Revoke or rotate external credentials separately. Reissue only the access still approved. Keep the copy closed if you cannot account for later changes.
+5. Stop the original before enabling jobs or routing traffic to the replacement. Keep one active installation per service identity. If the upgrade fails, restore the pre-upgrade backup and settings with the matching older program in fresh storage. Reconcile changes again before switching traffic back.

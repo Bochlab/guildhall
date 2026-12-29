@@ -357,7 +357,7 @@ func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.
 		return s.ranges.Tunnel().Dial(ctx, "tcp", d.Address)
 	})
 	if err != nil {
-		s.log.Info("no remote desktop", "range", id, "err", err)
+		s.log.Info("no remote desktop", "request", requestID(r), "err", diagnosticKind(err))
 	}
 }
 

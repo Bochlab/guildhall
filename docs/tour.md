@@ -64,6 +64,10 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 
 ![Submitted work and its rubric in the Campaign assessment view](assets/portfolio.webp)
 
+### End a Campaign without deleting work
+
+In **Teach > Assignments**, open the Campaign and change **Closes** to end its launch window. This keeps submissions and grading records. **Remove Campaign** permanently deletes the rubric, submitted portfolios, previous reviews, feedback and grades even for people who left the Class. The results export omits these assessment records. Attempts, passes, Ranges and completion receipts remain. If work changes during confirmation, cancel and reopen the review to see the new counts.
+
 ## Check what learners will see
 
 In **Forge > Projects**, open a Course and select **Learner view**. Check the saved card and preview. Use **Try Course** for a separate practice run.
