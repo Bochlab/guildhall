@@ -39,13 +39,15 @@ The SQLite and web unit tests work without Docker. Start Docker for the PostgreS
 
 ### Before you push
 
-Commit, then run everything that a pull request runs on GitHub:
+Run the checks from the table that cover your change, and say in the pull request what you ran. That is enough for a contribution: GitHub runs every suite your change needs, on a clean machine, once a maintainer has approved the run.
+
+Maintainers and their agents commit first and then run everything that GitHub will run, so that a pull request is green the first time:
 
 ```sh
 scripts/test.sh ci
 ```
 
-It needs the tools of all the suites: Docker with Buildx and Compose, Helm, ShellCheck, `sshd`, `xmllint` and [Podman](https://podman.io), which runs its guests without root. It goes on after a failure, so that you see them all at once, and it does not run a suite again that passed on the same files. A change of text alone takes the short way: the site's checks, the UI's tests and the tests that read the guides. If you cannot run it all, run what covers your change and say in the pull request what you left out: GitHub runs the rest.
+You are welcome to do the same. It needs the tools of all the suites: Docker with Buildx and Compose, Helm, ShellCheck, `sshd`, `xmllint` and [Podman](https://podman.io), which runs its guests without root. It goes on after a failure, so that you see them all at once, and it does not run a suite again that passed on the same files. A change of text alone takes the short way: the site's checks, the UI's tests and the tests that read the guides.
 
 `git config core.hooksPath scripts/hooks` adds a reminder to `git push`. See the [testing notes](docs/dev/testing.md) for platform dependencies, CI and troubleshooting.
 
@@ -83,4 +85,4 @@ The public site's search index is generated at `dist/site/search.json`. Edit the
 1. Fork the repository and create a branch from `main`. Keep each pull request focused on one change.
 2. Include tests for the behavior you changed. Update the relevant guide in the same commit. Use [Conventional Commits](https://www.conventionalcommits.org), for example `fix(learn): restore focus after closing a lesson`.
 3. Review the diff, logs and screenshots for credentials and personal data. Use fictional examples. Explain who benefits, how to verify the change and any effect on permissions, grading or stored data.
-4. Open the pull request against `main`. A maintainer approves workflow runs from outside contributors. The required `test` check collects the results of all CI jobs.
+4. Open the pull request against `main`. A maintainer reads the change and approves workflow runs from outside contributors. When `main` has moved on, press **Update branch** on the pull request. The required `test` check collects the results of all CI jobs.

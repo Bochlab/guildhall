@@ -41,7 +41,7 @@ func TestTheLocalCommandRunsWhatCIRuns(t *testing.T) {
 	local := strings.Fields(string(out))
 	call := regexp.MustCompile(`^scripts/test\.sh (\S+)( --shard=\S+)?$`)
 	// Steps that only prepare the runner, or tell the suites which there are.
-	setup := regexp.MustCompile(`^(sudo apt-get |docker buildx create |sudo loginctl enable-linger |echo "commits=|suites=\$\(scripts/test\.sh needed )`)
+	setup := regexp.MustCompile(`^(sudo apt-get |docker buildx create |sudo loginctl enable-linger |echo "commits=|suites=\$\(scripts/test\.sh needed |scripts/test\.sh guards )`)
 	matrix := regexp.MustCompile(`\$\{\{ matrix\.(\w+) \}\}`)
 	var called []string
 	ci := readWorkflow(t, ".github/workflows/ci.yml")
@@ -103,7 +103,8 @@ func TestTheLocalCommandRunsWhatCIRuns(t *testing.T) {
 	}
 }
 
-// Only text leaves suites out, and never the UI's tests, which read all of it.
+// Text leaves out most suites, and pages of the UI those that never see the built UI. Nothing leaves out the UI's tests, which
+// read all text here, and only text leaves out the Go tests on SQLite, which read files of the editor.
 func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 	repo := t.TempDir()
 	git := func(args ...string) {
@@ -139,18 +140,24 @@ func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 		name        string
 		files       []string
 		code, holes bool
+		engines     bool // Postgres and the ADL suites
 	}{
-		{"guides", []string{"README.md", "docs/ludus.md", "docs/assets/a.webp", "site/build.mjs", ".github/PULL_REQUEST_TEMPLATE.md"}, false, false},
-		{"a Course's page", []string{"starter/courses/a/start.md"}, true, false},
-		{"the authoring rules", []string{"starter/AGENTS.md"}, true, false},
-		{"a guide and code", []string{"docs/ludus.md", "internal/server/a.go"}, true, false},
-		{"a file nobody knows", []string{"new"}, true, false},
-		{"a workflow", []string{".github/workflows/ci.yml"}, true, false},
-		{"how holes are looked for", []string{"scripts/test.sh"}, true, true},
-		{"a new version", []string{"charts/guildhall/Chart.yaml"}, true, true},
-		{"a Go module", []string{"go.sum"}, true, true},
-		{"a package of the UI", []string{"web/package-lock.json"}, true, true},
-		{"nothing", nil, true, false},
+		{"guides", []string{"README.md", "docs/ludus.md", "docs/assets/a.webp", "site/build.mjs", ".github/PULL_REQUEST_TEMPLATE.md"}, false, false, false},
+		{"a Course's page", []string{"starter/courses/a/start.md"}, true, false, true},
+		{"the authoring rules", []string{"starter/AGENTS.md"}, true, false, true},
+		{"a guide and code", []string{"docs/ludus.md", "internal/server/a.go"}, true, false, true},
+		{"a file nobody knows", []string{"new"}, true, false, true},
+		{"a workflow", []string{".github/workflows/ci.yml"}, true, false, true},
+		{"how holes are looked for", []string{"scripts/test.sh"}, true, true, true},
+		{"a new version", []string{"charts/guildhall/Chart.yaml"}, true, true, true},
+		{"a Go module", []string{"go.sum"}, true, true, true},
+		{"a package of the UI", []string{"web/package-lock.json"}, true, true, true},
+		{"a page of the UI", []string{"web/src/App.tsx"}, true, false, false},
+		{"a browser test and a guide", []string{"web/e2e/learn.e2e.ts", "docs/ludus.md"}, true, false, false},
+		{"a page of the UI and code", []string{"web/src/App.tsx", "internal/server/a.go"}, true, false, true},
+		{"how the UI is built", []string{"web/vite.config.ts"}, true, false, true},
+		{"how the UI is embedded", []string{"web/embed.go"}, true, false, true},
+		{"nothing", nil, true, false, true},
 	} {
 		git("checkout", "-q", "-B", "change", "base")
 		for _, f := range c.files {
@@ -166,5 +173,73 @@ func TestAChangeRunsTheSuitesItNeeds(t *testing.T) {
 		if code, holes := slices.Contains(suites, "go"), slices.Contains(suites, "holes"); code != c.code || holes != c.holes || !slices.Contains(suites, "site") || !slices.Contains(suites, "web") || slices.Contains(suites, "guides") == c.code {
 			t.Errorf("%s runs %v", c.name, suites)
 		}
+		for _, suite := range []string{"go-postgres", "adl-all", "adl-postgres"} {
+			if slices.Contains(suites, suite) != c.engines {
+				t.Errorf("%s runs %v, and %s should be %v", c.name, suites, suite, c.engines)
+			}
+		}
+	}
+}
+
+// What a pull request does to its own checks is on the page of its run, and what it writes there stays in its code block.
+func TestAReviewerSeesWhatAChangeDoesToTheChecks(t *testing.T) {
+	repo := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(path, text string) {
+		t.Helper()
+		full := filepath.Join(repo, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	guards := func() string {
+		t.Helper()
+		out, err := exec.Command(filepath.Join(repo, "scripts", "test.sh"), "guards", "base").CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q")
+	write("scripts/test.sh", read(t, "scripts/test.sh"))
+	write("internal/a_test.go", "package a\n\nfunc TestStays(t *testing.T) {\n}\n\nfunc TestGoes(t *testing.T) {\n}\n")
+	write("internal/b_test.go", "package a\n\nfunc TestGoesWithItsFile(t *testing.T) {\n}\n")
+	write("web/e2e/a.e2e.ts", "test(\"goes too\", async () => {})\n")
+	write("web/src/a.tsx", "a\n")
+	git("add", "-A")
+	git("commit", "-qm", "base")
+	git("branch", "base")
+
+	write("web/src/a.tsx", "b\n")
+	git("commit", "-qam", "a page")
+	if out := guards(); !strings.Contains(out, "Nothing.") {
+		t.Errorf("a change of a page alone says\n%s", out)
+	}
+
+	write(".github/workflows/ci.yml", "a\n")
+	write("internal/a_test.go", "package a\n\nfunc TestStays(t *testing.T) {\n\tt.Skip(\"```later\")\n}\n")
+	write("web/e2e/a.e2e.ts", "test.only(\"another\", async () => {})\n")
+	git("rm", "-q", "internal/b_test.go")
+	git("add", "-A")
+	git("commit", "-qm", "the checks")
+	out := guards()
+	for _, want := range []string{"A\t.github/workflows/ci.yml", "internal/a_test.go: func TestGoes(", "internal/b_test.go: func TestGoesWithItsFile(", "web/e2e/a.e2e.ts: test(\"goes too\"", "t.Skip(\"later", "web/e2e/a.e2e.ts: test.only("} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+	if n := strings.Count(out, "```"); n != 6 {
+		t.Errorf("%d marks of a code block, not 6, in\n%s", n, out)
+	}
+	if strings.Contains(out, "TestStays") {
+		t.Errorf("a test that stays is listed in\n%s", out)
 	}
 }

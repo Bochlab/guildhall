@@ -1,5 +1,5 @@
-name: Set up Go and cache only module downloads
-description: Set up Go and cache only module downloads
+name: Set up Go with its module downloads and compiled code from main
+description: Set up Go with its module downloads and compiled code from main
 runs:
   using: composite
   steps:
@@ -9,8 +9,17 @@ runs:
         cache: false
     - shell: bash
       id: modules
-      run: echo "path=$(go env GOMODCACHE)/cache/download" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "path=$(go env GOMODCACHE)/cache/download" >> "$GITHUB_OUTPUT"
+        echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.modules.outputs.path }}
         key: modules-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+    # Compiled code, which only cache.yml on main writes. Go looks each piece up by what it was made from. It holds no result of a
+    # test, and no release: the Dockerfile compiles that from nothing. After a change of go.mod the older one still has most of it.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.modules.outputs.build }}
+        key: build-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+        restore-keys: build-${{ runner.os }}-

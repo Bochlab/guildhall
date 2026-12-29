@@ -98,10 +98,12 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      # Without a name: it gets its tag once its signature is checked, so that a tag never names an image nobody verified.
       - name: Build and push the image
         id: image
         run: |
-          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" --tag "$IMAGE:$TAG" --metadata-file image.json --push .
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$TAG" --metadata-file image.json \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" .
           echo "digest=$(jq -r '."containerimage.digest"' image.json)" >> "$GITHUB_OUTPUT"
       - if: env.PRIVATE == 'true'
         run: echo "::warning::the files and the image are not signed while the repository is private."
@@ -124,6 +126,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.image.outputs.digest }}
         run: scripts/verify-release.sh dist "$TAG" "$(git rev-parse HEAD)" "$DIGEST"
+      - name: The image gets its tag
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:$TAG" "$IMAGE@$DIGEST"
+          tagged=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{.Manifest.Digest}}')
+          [ "$tagged" = "$DIGEST" ] || { echo "::error::$IMAGE:$TAG is $tagged, not $DIGEST"; exit 1; }
       # An install pulls without logging in. GitHub makes a new package private: make it public once in its settings, then
       # rerun this job. Checked before the release, so that never points at an image no one can pull.
       - name: Anyone can pull the image

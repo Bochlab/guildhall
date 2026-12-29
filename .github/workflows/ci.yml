@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.needed.outputs.code }}
+      engines: ${{ steps.needed.outputs.engines }}
       holes: ${{ steps.needed.outputs.holes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,10 +31,13 @@ jobs:
         run: |
           suites=$(scripts/test.sh needed ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }})
           echo "$suites"
-          for of in code:go holes:holes; do
+          for of in code:go engines:go-postgres holes:holes; do
             grep -qx "${of#*:}" <<<"$suites" && needed=true || needed=false
             echo "${of%:*}=$needed" >> "$GITHUB_OUTPUT"
           done
+      # On the page of the run, for whoever reviews. A help and no lock: the pull request brings this script too.
+      - if: github.event_name == 'pull_request'
+        run: scripts/test.sh guards HEAD^1 >> "$GITHUB_STEP_SUMMARY"
 
   # Side by side: none needs another's result. The slow suites are split, each part a job, and count their own parts.
   go:
@@ -41,7 +45,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { part: [1] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go
@@ -52,10 +56,10 @@ jobs:
 
   go-postgres:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.engines == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go
@@ -99,7 +103,7 @@ jobs:
 
   adl:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.engines == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { suite: [adl-all, adl-postgres] } }
@@ -165,5 +169,5 @@ jobs:
           jq -er '.changes.outputs as $needed | [to_entries[]
             | select(.value.result != "success")
             | select((.value.result == "skipped" and .key != "changes" and .key != "web"
-                and $needed[if .key == "holes" then "holes" else "code" end] == "false") | not)
+                and $needed[{"holes": "holes", "go-postgres": "engines", "adl": "engines"}[.key] // "code"] == "false") | not)
             | "\(.key): \(.value.result)"] | if . == [] then "all passed" else (join("\n") | halt_error(1)) end' <<<"$NEEDS"

@@ -1,6 +1,6 @@
 name: Cache
-# Fills the caches of downloads on main, where every pull request can read them, as one pull request cannot read
-# another's. It runs no tests. A cache nobody read for a week is gone: run this by hand then.
+# Fills the caches of downloads and of compiled Go code on main, where every pull request can read them, as one pull request
+# cannot read another's. It runs no tests, so it keeps no result of one. A cache nobody read for a week is gone: run this by hand then.
 on:
   push:
     branches: [main]
@@ -26,3 +26,14 @@ jobs:
           key: adl-${{ steps.pinned.outputs.commits }}
       - run: scripts/test.sh adl cmi5 && scripts/test.sh adl lrs
       - run: go mod download
+      # Begun from nothing, so that it never grows from one version of go.mod to the next.
+      - id: build
+        run: |
+          go clean -cache
+          go test -count=1 -run '^$' ./...
+          go generate ./...
+          echo "path=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.build.outputs.path }}
+          key: build-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}

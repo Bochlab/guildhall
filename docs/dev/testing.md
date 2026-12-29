@@ -20,11 +20,13 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 | --- | --- |
 | Before a push, on your machine | `scripts/test.sh ci`: every suite a pull request runs |
 | A pull request | The same suites, side by side. The check `test` passes when each passed, or was not needed |
-| A merge to `main` | No tests: the ruleset asks for an up-to-date branch, so these files passed. `cache.yml` fills the caches of downloads when they change. `pages.yml` publishes the site, until there is a release |
+| A merge to `main` | No tests: the ruleset asks for an up-to-date branch, so these files passed. `cache.yml` fills the caches of downloads and compiled Go code when `go.mod`, the UI's packages or the caches themselves change. `pages.yml` publishes the site, until there is a release |
 | Each week | `holes.yml`: known holes in what we depend on. `weekly.yml`: all Go tests with the race detector, and five minutes of made-up input for each fuzz test |
-| A version tag | `release.yml`: that `test` passed on these files, the known holes, and that what it built starts. [How to make one](operations.md#make-a-release) |
+| A version tag | `release.yml`: that `test` passed on these files, the known holes, that what it built starts, and its signatures, before the image gets its tag. [How to make one](operations.md#make-a-release) |
 
-`scripts/test.sh needed` holds the one list of suites, and says which of them a change needs. Text alone (`docs/`, `site/`, Markdown at the top) needs the site's checks, the UI's tests, which try the editor on every page of text here, and the Go tests that read the guides. The holes are looked for when a dependency or that look itself changes, and for a new version. A path it does not know runs everything. `deploy/ci_test.go` fails when a job in `ci.yml` runs something that is not on the list, so a new check is a new suite in `scripts/test.sh`.
+`scripts/test.sh needed` holds the one list of suites, and says which of them a change needs. Text alone (`docs/`, `site/`, Markdown at the top) needs the site's checks, the UI's tests, which try the editor on every page of text here, and the Go tests that read the guides. Pages of the UI and browser tests (`web/src/`, `web/e2e/`) leave out Postgres and the ADL suites, which run without the built UI. The Go tests on SQLite stay, as `internal/catalog` reads files that the Forge's editor wrote. The holes are looked for when a dependency or that look itself changes, and for a new version. A path it does not know runs everything. `deploy/ci_test.go` fails when a job in `ci.yml` runs something that is not on the list, so a new check is a new suite in `scripts/test.sh`.
+
+The job `changes` writes on the page of its run what a pull request does to the checks themselves: workflows, scripts, tests that are gone, moved, renamed or skipped (`scripts/test.sh guards <commit>`). Read it, and the diff of those files, before you approve a run from a fork and before you merge. It helps a reviewer and locks nothing, as a pull request brings its own copy of the workflow and the script.
 
 A browser test that fails on GitHub leaves its trace, its picture and the server's log in the run's artifacts, for two weeks: `gh run download <run> -n e2e-<part>`, then `cd web && npx playwright show-trace <folder>/<test>/trace.zip`. Read them before anything is run again. A failure that comes and goes gets an issue with its trace. There are no automatic retries: they hide what is wrong.
 
@@ -34,7 +36,7 @@ Run shared checks once at 390 px and once at 1440 px in Guildhall’s single the
 
 ## How CI splits the work
 
-Only the server tests change database engines. Each engine runs all of them, spread across its jobs. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs eight server tests at a time, as many as the test harness allows: they mostly wait. `scripts/test.sh ci` does the same in one go each.
+Only the server tests change database engines. Each engine runs all of them: SQLite in one job and Postgres, which takes longer, in two. More jobs would each prepare the same things again and would not end before the browser tests. The first SQLite job also runs every other Go package, including the OpenSSH and XML checks. A failure in those packages still leaves the server tests a chance to report. Each job runs eight server tests at a time, as many as the test harness allows: they mostly wait. `scripts/test.sh ci` does the same in one go each.
 
 The browser tests are type-checked by `scripts/test.sh web`, as Playwright runs them without a look at the types. An answer that a test makes up whole says what it is, as in `satisfies Range`, so a change of the API breaks it.
 
@@ -42,7 +44,7 @@ Playwright's usual `--shard` counts tests. A single test can check twenty pages.
 
 The local `ci` command clears browser shard, external database and live-test settings before recording a pass. Use individual suites for those options. The web action restores the browser cache. Each browser suite installs Chromium if needed.
 
-The cache on main holds downloads only. Cache warming downloads Go modules without starting the test database. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
+The caches on main hold downloads and compiled Go code, never a test result, a database or a trace. Only `cache.yml` writes the compiled code, from nothing each time; pull requests read it. A server test's compile took 43 seconds without it and 3 with it (four cores of a busy machine, December 2026). A release is compiled without it, by the Dockerfile. To rule it out as the cause of a failure, delete its entry (`gh cache delete`) and run the job again. A test result belongs to its code and platform. The release workflow requires a successful `test` check for the same files, including when the tag names the merge of a tested pull request.
 
 ## Traps in the tests
 
