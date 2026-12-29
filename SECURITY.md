@@ -18,7 +18,7 @@ Verify **before** extracting files, running a wizard, installing or upgrading. U
 
 ```bash
 set -euo pipefail
-tag=v0.2.0
+tag=v0.3.0-rc.1
 commit=$(git rev-parse "$tag^{commit}")
 test "$commit" = "${APPROVED_COMMIT:?set this to the reviewed 40-character revision}"
 stage=$(mktemp -d)
@@ -30,7 +30,7 @@ scripts/verify-release.sh "$stage" "$tag" "$commit" "$digest"
 
 The [verification script](scripts/verify-release.sh) checks the signed origin of checksums.txt and every file against the exact tag, commit and `Bochlab/guildhall/.github/workflows/release.yml`. It checks the payload checksums and verifies the image by digest. A checksum alone only detects damage. Stop on any mismatch, missing evidence or unavailable verifier. Keep the current service and data untouched. Recheck the release with its publisher through a trusted channel. Private builds can lack public attestations.
 
-Install only from that verified directory. For Linux and Proxmox, use its archive and scripts instead of downloading them again. For Compose, copy env.example to a private .env and set `GUILDHALL_IMAGE=ghcr.io/bochlab/guildhall@sha256:…` with the verified digest. For Helm, use the verified chart and set image.tag to the version followed by @ and the digest, for example `v0.2.0@sha256:…`.
+Install only from that verified directory. For Linux and Proxmox, use its archive and scripts instead of downloading them again. For Compose, copy env.example to a private .env and set `GUILDHALL_IMAGE=ghcr.io/bochlab/guildhall@sha256:…` with the verified digest. For Helm, use the verified chart and set image.tag to the version followed by @ and the digest, for example `v0.3.0-rc.1@sha256:…`.
 
 For offline staging, carry the verified files and image in an OCI archive that preserves the manifest index. Record the approved revision, tag, checksum of checksums.txt and image digest separately on a trusted channel. At the destination verify that checksum first, then run `sha256sum --strict --check checksums.txt` inside the transferred directory. Check the imported index digest in the destination registry before using it. Never substitute a fresh tag lookup or a different platform image. Installation and normal operation need no ongoing connection to the verification service.
 

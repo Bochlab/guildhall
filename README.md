@@ -40,7 +40,7 @@ Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual t
 
 ![Six learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
 
-**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
 
 ![A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked](docs/assets/range-design.webp)
 
