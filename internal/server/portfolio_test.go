@@ -239,7 +239,13 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	call(404, learner, "POST", learnerPath, api.PortfolioRequest{Revision: 6, Text: "Former member"})
 	call(404, instructor, "GET", staffPath, nil)
 	call(404, instructor, "POST", staffPath, review)
-	call(204, instructor, "POST", fmt.Sprintf("/api/assignments/%v/delete", id), nil)
+	remove := fmt.Sprintf("/api/assignments/%v/delete", id)
+	call(409, instructor, "POST", remove, nil)
+	impact := call(200, instructor, "GET", fmt.Sprintf("/api/assignments/%v/impact", id), nil)
+	if impact["submissions"] != float64(1) {
+		t.Fatal("removal missed former member")
+	}
+	call(204, instructor, "POST", remove+"?review="+impact["review"].(string), nil)
 	if n := a.count("SELECT count(*) FROM campaign_portfolios WHERE assignment_id = $1", id); n != 0 {
 		t.Fatalf("deleted assignment retained %d portfolios", n)
 	}

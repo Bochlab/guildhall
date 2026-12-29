@@ -437,7 +437,7 @@ function RemoveWindow({ a, locked, onDone, onCancel, onEdit }: { onEdit: () => v
       <ConfirmWindow title={`The Assignment of ${a.title} stays`} action="Remove" busy onConfirm={() => {}} onCancel={onCancel}>
         Someone has started this Exam through it, and it holds their sitting and its sign-off, so it cannot be removed. Change its people or days instead.
       </ConfirmWindow>
-    ) : <ConfirmWindow safeFirst title={campaign ? `Remove Campaign “${a.title}”?` : `Remove the Assignment of ${a.title}?`} action="Remove"
+    ) : <ConfirmWindow safeFirst title={`Remove the Assignment of ${a.title}?`} action="Remove"
       extra={campaign && <Button variant="plain" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
       disabled={locked || (campaign && (!result || impact.isError || remove.isError))} busy={remove.isPending} onConfirm={() => remove.mutate()} onCancel={onCancel}>
       <p>This one is for {peopleWord(a.people.length)} now, {windowText(a) || "always open"}:</p>
