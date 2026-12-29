@@ -1,0 +1,38 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { commands } from "./reference.mjs"
+import { contract } from "./contract.mjs"
+
+const read = path => readFileSync("dist/site/" + path, "utf8")
+const index = JSON.parse(read("search.json"))
+
+test("guides have a persistent search field, chapter art, groups and outline", () => {
+  const page = read("docs/index.html")
+  for (const item of ["<form", "data-group", "banner-", "API and MCP", "On this page"]) assert.ok(page.includes(item), item)
+  assert.ok(!page.includes("<dialog"))
+})
+test("every operation and tool has a distinct searchable page with examples", () => {
+  const urls = new Set()
+  for (const name of [...Object.keys(contract), ...commands.map(t => t.name)]) {
+    const hits = index.filter(([section, , , body]) => ["REST API", "MCP tools"].includes(section) && body.split("\n")[0] === name)
+    assert.equal(hits.length, 1, name)
+    const url = hits[0][1].split("#")[0]
+    assert.ok(!urls.has(url), url)
+    urls.add(url)
+    const page = read(url + "index.html")
+    for (const text of ["REST API", "MCP tools", "Copy request", "Jump to examples", "Result"]) assert.ok(page.includes(text), url + text)
+  }
+})
+
+test("the transport example pairs a call with its own result", () => {
+  const page = read("api/call-a-tool/index.html")
+  const [request, result] = [...page.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)].map(m =>
+    m[1].replace(/<[^>]+>/g, "").replaceAll("&quot;", '"'))
+  const message = JSON.parse(request.split("\n\n")[1])
+  const reply = JSON.parse(result)
+  assert.equal(message.method, "tools/call")
+  assert.equal(message.params.name, "list_projects")
+  assert.equal(reply.id, message.id)
+  assert.equal(reply.result.content[0].text, "No project.")
+})

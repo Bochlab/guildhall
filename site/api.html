@@ -1,10 +1,32 @@
 <div class="guide api">
-  <details class="menu">
-    <summary>On this page</summary>
-    <nav aria-label="API reference">{{menu}}</nav>
-  </details>
+  <aside class="rail">
+    <nav class="switch" aria-label="Reference">
+      <a href="{{root}}api/"{{rest}}>REST API</a>
+      <a href="{{root}}api/mcp/"{{mcp}}>MCP tools</a>
+    </nav>
+    <details class="menu">
+      <summary>{{bars}} {{kind}}</summary>
+      <nav aria-label="{{kind}}">
+        <a href="{{root}}docs/api/{{setup}}">{{plug}} {{connect}}</a>
+        {{menu}}
+      </nav>
+    </details>
+  </aside>
   <article>
-    <h1>API reference</h1>
+    <header>
+      <p class="kicker">{{section}} / {{group}}</p>
+      <h1>{{title}}</h1>
+    </header>
+    <p class="path"><b class="{{badge}}">{{method}}</b> <code>{{path}}</code></p>
+    <div class="access">{{key}} <div>{{access}} <a href="{{root}}docs/api/{{setup}}">Setup</a></div></div>
+    <a class="jump" href="#examples">Jump to examples ↓</a>
     {{body}}
+    <h2>Result</h2>
+    <p>{{result}}</p>
+    <h2>Errors</h2>
+    <p>{{errors}}</p>
+    <a href="{{root}}docs/api/">API and MCP guide →</a>
   </article>
+  <aside class="samples" id="examples" tabindex="-1" aria-label="Examples">{{samples}}</aside>
+  {{legacy}}
 </div>

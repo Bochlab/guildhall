@@ -1,10 +1,15 @@
 <div class="guide">
-  <details class="menu">
-    <summary>Guides: {{label}}</summary>
-    <nav aria-label="Guides">{{menu}}</nav>
-  </details>
+  <aside class="rail">
+    <details class="menu">
+      <summary>{{bars}} Guides</summary>
+      <nav aria-label="Guides">{{menu}}</nav>
+    </details>
+  </aside>
   <article>
-    <h1>{{title}}</h1>
+    <header class="chapter" style="--art:url({{art}})">
+      <p class="kicker">{{group}}</p>
+      <h1>{{title}}</h1>
+    </header>
     <details class="contents">
       <summary>On this page</summary>
       <nav aria-label="On this page"><ul>{{contents}}</ul></nav>

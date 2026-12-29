@@ -308,7 +308,10 @@ ci() {
 
 shift || true
 case $cmd in
-guides) scripts/test.sh go ./deploy ;; # what the Go tests read of the documentation
+guides)
+  scripts/test.sh go ./deploy
+  scripts/test.sh go ./internal/server -run '^TestDocumentedMCPRequests$'
+  ;;
 web)
   web_deps
   [ "$#" -gt 0 ] || (cd web && npx tsc --noEmit -p e2e) # Playwright runs them without looking at the types

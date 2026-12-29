@@ -74,15 +74,16 @@ func sitesOf(p identity.Person) []string {
 	return out
 }
 
+// The reference marker identifies supported integrations beyond keyRoutes and the record reader. It grants no access.
 // routes is every route of Guildhall's own address, and the one place that says who may use each: a route without a guard
 // stops Guildhall at its start, and one without a row in rights_test.go fails that test. What a handler refuses beyond it
 // depends on whose thing it is asked for. The one exception is the publisher site (delivery.go): its /{label}/ routes
 // have an address of their own, know no login, and check a launch's one-use link and session.
 func (s *Server) routes(ui fs.FS) []endpoint {
 	all := []endpoint{
-		{"GET /api/audit", admin, s.auditEvents},
-		{"GET /api/live", open, public(s.live)},
-		{"GET /api/ready", open, public(s.ready)},
+		{"GET /api/audit", admin, s.auditEvents},  // reference
+		{"GET /api/live", open, public(s.live)},   // reference
+		{"GET /api/ready", open, public(s.ready)}, // reference
 		{"GET /api/health", adminInTime, s.health},
 		{"POST /api/health/{action}", admin, s.healthAction},
 		{"GET /api/setup", open, public(s.setupStatus)},
@@ -115,20 +116,20 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/people/{id}/delete", admin, onID(s.deletePerson)},
 		{"POST /api/people/{id}/erase", admin, onID(s.erasePerson)},
 		{"GET /api/people/{id}/impact", admin, onID(s.personImpact)},
-		{"POST /api/records/exports", admin, s.startExport},
-		{"GET /api/records/exports", admin, shows(s.readErr, s.exports)},
-		{"GET /api/records/exports/{id}", admin, s.exportPage},
-		{"GET /api/records/exports/{id}/file", admin, onID(s.exportFile)},
-		{"GET /api/records/actors", admin, s.exportActors},
+		{"POST /api/records/exports", admin, s.startExport},               // reference
+		{"GET /api/records/exports", admin, shows(s.readErr, s.exports)},  // reference
+		{"GET /api/records/exports/{id}", admin, s.exportPage},            // reference
+		{"GET /api/records/exports/{id}/file", admin, onID(s.exportFile)}, // reference
+		{"GET /api/records/actors", admin, s.exportActors},                // reference
 		{"GET /api/classes", instructor, shows(s.classErr, s.classes)},
 		{"POST /api/classes", instructor, sent(s.createClass)},
 		{"POST /api/classes/{id}", admin, onID(s.renameClass)},
 		{"POST /api/classes/{id}/learners", instructor, onID(s.setLearner)},
 		{"POST /api/classes/{id}/instructors", instructor, onID(s.setInstructor)},
 		{"POST /api/classes/{id}/delete", admin, onID(s.deleteClass)},
-		{"GET /api/classes/{id}/progress", instructor, shows(s.classErr, s.classProgress)},
+		{"GET /api/classes/{id}/progress", instructor, shows(s.classErr, s.classProgress)}, // reference
 		{"GET /api/ludus", admin, s.ludusLink},
-		{"GET /api/ludus/sources", admin, s.ludusSources},
+		{"GET /api/ludus/sources", admin, s.ludusSources}, // reference
 		{"POST /api/ludus", admin, sent(s.connectLudus)},
 		{"POST /api/ludus/look", admin, sent(s.lookAtLudus)},
 		{"POST /api/ludus/trust", admin, sent(s.trustCertificate)},
@@ -194,12 +195,12 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/courses/{id}/trainees/{person}/timeline", instructor, s.timeline},
 		{"GET /api/courses/{id}/report", instructor, shows(s.catalogErr, s.courseReport)},
 		{"GET /api/courses/{id}/misses", instructor, shows(s.catalogErr, s.courseMisses)},
-		{"GET /api/learn/campaigns/{id}/portfolio", everyone, shows(s.portfolioErr, s.learnerPortfolio)},
-		{"POST /api/learn/campaigns/{id}/portfolio", everyone, sent(s.submitCampaignPortfolio)},
+		{"GET /api/learn/campaigns/{id}/portfolio", everyone, shows(s.portfolioErr, s.learnerPortfolio)}, // reference
+		{"POST /api/learn/campaigns/{id}/portfolio", everyone, sent(s.submitCampaignPortfolio)},          // reference
 		{"GET /api/learn/courses", everyone, s.learnCourses},
 		{"GET /api/learn/courses/{slug}", everyone, s.learnCourse},
-		{"GET /api/learn/courses/{slug}/notebook", everyone, s.courseNotebook},
-		{"POST /api/learn/courses/{slug}/notebook", everyone, s.saveCourseNotebook},
+		{"GET /api/learn/courses/{slug}/notebook", everyone, s.courseNotebook},      // reference
+		{"POST /api/learn/courses/{slug}/notebook", everyone, s.saveCourseNotebook}, // reference
 		{"GET /api/learn/courses/{slug}/scoreboards", everyone, shows(s.catalogErr, s.scoreboards)},
 		{"POST /api/learn/courses/{slug}/units/{key}/launch", everyone, s.launchUnit},
 		{"POST /api/learn/courses/{slug}/aus/{index}/launch", everyone, sent(s.launchAU)},
@@ -217,10 +218,10 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/teach", instructor, shows(s.assignmentErr, s.teachHome)},
 		{"GET /api/assignments/page", instructor, shows(s.assignmentErr, s.assignmentsPage)},
 		{"GET /api/assignments/{id}", instructor, shows(s.assignmentErr, s.assignment)},
-		{"GET /api/assignments/{id}/rubric", instructor, shows(s.portfolioErr, s.campaignRubric)},
-		{"POST /api/assignments/{id}/rubric", instructor, sent(s.attachCampaignRubric)},
-		{"GET /api/assignments/{id}/portfolios/{person}", instructor, shows(s.portfolioErr, s.staffPortfolio)},
-		{"POST /api/assignments/{id}/portfolios/{person}", instructor, sent(s.markCampaignPortfolio)},
+		{"GET /api/assignments/{id}/rubric", instructor, shows(s.portfolioErr, s.campaignRubric)},              // reference
+		{"POST /api/assignments/{id}/rubric", instructor, sent(s.attachCampaignRubric)},                        // reference
+		{"GET /api/assignments/{id}/portfolios/{person}", instructor, shows(s.portfolioErr, s.staffPortfolio)}, // reference
+		{"POST /api/assignments/{id}/portfolios/{person}", instructor, sent(s.markCampaignPortfolio)},          // reference
 		{"POST /api/assignments", instructor, sent(s.createAssignment)},
 		{"POST /api/assignments/{id}", instructor, sent(s.changeAssignment)},
 		{"POST /api/assignments/{id}/delete", instructor, s.removeAssignment},

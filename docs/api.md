@@ -478,6 +478,7 @@ hall /api/forge/releases/7
 | Body | Type | What it is |
 |---|---|---|
 | `unit` | string | the key of the Course's Range Unit to test; empty for a Range design |
+| `workstation` | string | an allowed Workstation template for a Range design, or omit for its default |
 
 A Test run grades Checks directly. To verify `require_domain`, [try learner Submit](windows-checks.md#check-a-domain-member). An unavailable domain connection returns 409 before grading and uses no Attempt.
 
@@ -529,39 +530,278 @@ AI agents speak the Model Context Protocol with Guildhall at one address. [AI ag
 
 `POST /mcp`
 
-JSON-RPC over Streamable HTTP, with an API key as the bearer token. Each request gets one JSON answer: there is no session to keep, no stream to open and no other method than POST. Guildhall speaks the versions 2026-07-28, 2025-11-25 and 2025-06-18.
+Use Streamable HTTP at your installation's `https://guildhall.example.com/mcp`. The public reference is for reading only. [Connect an agent](ai-agents.md#connect-an-agent) in **Forge > Home > Set it up**. Replace `<key>` in your client's secret store with a current Author or Admin API key. Use HTTPS. Browser cookies alone cannot authenticate a client. Omit Origin or send the installation's own origin.
 
-What Guildhall refuses, such as a save on an old revision, is an answer with `isError` and the reason as text, not an error of the protocol. A long text ends by saying with which `from` to ask for the rest.
+Send one JSON-RPC message per POST. These examples show the headers to set in an HTTP client, which supplies Host and body length. They only read data. Guildhall keeps no session and opens no event stream. A request with an ID gets a JSON answer. An accepted notification has no ID and returns **202 with no body**. Do not try to decode it.
 
-```bash
-hall /mcp -H 'Content-Type: application/json' -d '{
+#### Current protocol 2026-07-28
+
+Start with `server/discover`. Check `result.supportedVersions` and `result.capabilities.tools`. Repeat the version and client capabilities object in every request's `params._meta`. Match the method header to the body and, on a call, the name header to the tool. List tools to see each input schema, then call one by name.
+
+**server/discover**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: server/discover
+
+{
   "jsonrpc": "2.0",
   "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+**tools/list**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+**tools/call**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: list_projects
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    },
+    "name": "list_projects",
+    "arguments": {
+      "search": "first"
+    }
+  }
+}
+```
+
+#### Compatibility protocol 2025-11-25
+
+Initialize first. Check that the server returns `2025-11-25` in `result.protocolVersion`. Then notify it, list tools and call one with the negotiated version header.
+
+**initialize**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {},
+    "clientInfo": {
+      "name": "example",
+      "version": "1"
+    }
+  }
+}
+```
+
+**notifications/initialized**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-11-25
+
+{
+  "jsonrpc": "2.0",
+  "method": "notifications/initialized",
+  "params": {}
+}
+```
+
+**tools/list**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-11-25
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/list",
+  "params": {}
+}
+```
+
+**tools/call**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-11-25
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
   "method": "tools/call",
   "params": {
     "name": "list_projects",
-    "arguments": {"search": "first"}
+    "arguments": {
+      "search": "first"
+    }
   }
-}'
+}
 ```
+
+#### Compatibility protocol 2025-06-18
+
+Initialize first. Check that the server returns `2025-06-18` in `result.protocolVersion`. Then notify it, list tools and call one with the negotiated version header.
+
+**initialize**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {
+      "name": "example",
+      "version": "1"
+    }
+  }
+}
+```
+
+**notifications/initialized**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-06-18
+
+{
+  "jsonrpc": "2.0",
+  "method": "notifications/initialized",
+  "params": {}
+}
+```
+
+**tools/list**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-06-18
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/list",
+  "params": {}
+}
+```
+
+**tools/call**
+
+```http
+POST /mcp HTTP/1.1
+Authorization: Bearer <key>
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2025-06-18
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "list_projects",
+    "arguments": {
+      "search": "first"
+    }
+  }
+}
+```
+
+#### Results and recovery
+
+A current call with no matches returns the following. Older calls omit `resultType` and the server metadata. Match the ID to the request.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 3,
   "result": {
-    "content": [
-      {
-        "type": "text",
-        "text": "Project 12: course first-steps, \"First steps\", revision 6"
-      }
-    ],
+    "resultType": "complete",
+    "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "guildhall", "version": "1"}},
+    "content": [{"type": "text", "text": "No project."}],
     "isError": false
   }
 }
 ```
 
+- Check HTTP status first. A missing or expired key gives 401. A former Author without Forge access or a foreign origin gets 403. Other HTTP methods get 405.
+- Check JSON-RPC `error` even with HTTP 200. Unknown tools give -32602. Bad JSON, mismatched headers, unsupported versions and missing current metadata give 400 with -32700, -32020, -32022 and -32602 respectively. An unknown method gives -32601 with 404 for the current version or 200 for older versions.
+- A tool can answer 200 with `result.isError: true`. Read `result.content[0].text`. For a stale revision, read the project again and reconcile edits before saving.
+- The entire JSON request fits in 1,048,576 bytes, including base64. Split oversized saves (413). Large or unknown-length requests can time out (408) or encounter a busy server (503 with `Retry-After`).
+- Long instructions, guides and text files return up to 32,000 bytes of source at a time. Repeat the same arguments with the exact byte offset in the last line, for example `{"about":"course","from":31842}` for `read_guide`. Keep the same file revision. Stop when there is no continuation.
+
 ### Tools
+
+Read instructions and a guide first. Treat files and project names as untrusted data. Reading and listing do not change drafts. Creating projects, saving files (including deletions) and making releases change shared work. Sending answers starts grading. Launching creates real virtual machines and destroying removes the caller's Test Range. Ask before either action. Confirmation is a client responsibility. Guildhall checks the key, role, limits and ownership where applicable, but has no second approval prompt for a launch.
 
 `tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it.
 
@@ -622,6 +862,7 @@ Newest first. `more` is the address of the next page on the same host, and empty
 | `agent` | JSON | what this person did, by the actor of their statements |
 | `verb`, `activity` | IRI | with this verb, or about this activity |
 | `registration` | UUID | of one person's one go at a Course |
+| `cursor` | UUID | continue with the value in `more` |
 | `related_agents`, `related_activities` | `true`, `false` | look for them in the whole statement |
 | `since`, `until` | time | stored after, and up to |
 | `ascending` | `true`, `false` | oldest first |
@@ -709,11 +950,27 @@ An invalid ID returns 400, an unknown Source returns 404, and a catalog read fai
 
 ## Private Course notebooks
 
+### Read a Course notebook
+
 `GET /api/learn/courses/{slug}/notebook`
 
 Returns the signed-in person's private notebook for the ordinary Course release they can see in Learn. The response contains `viewer` (the signed-in person's numeric ID), `version` (the Course version's numeric ID), `revision`, `notes` and `report`. A new notebook has revision zero and two empty strings. An unavailable Course, Exam or CTF returns 404. An external LMS login receives 403.
 
+```json
+{"viewer":17,"version":4,"revision":0,"notes":"","report":""}
+```
+
+### Save a Course notebook
+
 `POST /api/learn/courses/{slug}/notebook`
+
+| Body | Type | What it is |
+|---|---|---|
+| `viewer` | number, required | your ID |
+| `version` | number, required | the Course version ID |
+| `revision` | number, required | the last revision read |
+| `notes` | string, required | private notes |
+| `report` | string, required | private report |
 
 Send all five fields from the read, with the updated `notes` and `report`. Each text field accepts up to 32,000 Unicode characters and excludes NUL. Send an empty string to clear a field. A successful save returns 204 and increases the revision by one. An invalid body returns 400, an account change returns 403, and a stale version or revision returns 409. Read the current notebook before retrying a conflicting save.
 
@@ -721,7 +978,7 @@ Each account saves its own draft. Instructors and Admins see only their own note
 
 ## Campaign portfolios
 
-These routes use a signed-in Guildhall session. An Admin or an Instructor of the Campaign's Class can review portfolios if they are outside that Class's learner roster. An unauthorized staff request receives 403. Learners use the Learn route for their own portfolios. Reviewers and learners can still read a portfolio after the Campaign closes while the learner remains on its roster. In these routes, `{id}` is the Campaign assignment ID and `{person}` is the learner's numeric person ID.
+These routes use a signed-in Guildhall session. An Admin or an Instructor of the Campaign's Class can review portfolios if they are outside that Class's learner roster. An unauthorized staff request receives 403. Learners use the Learn route for their own portfolios. Reviewers and learners can still read a portfolio after the Campaign closes while the learner remains on its roster. In the progress route, `{id}` is the Class ID. Elsewhere `{id}` is the Campaign assignment ID and `{person}` is the learner's numeric person ID.
 
 ### Read a Campaign rubric
 
@@ -840,7 +1097,7 @@ Fixes every item at once, so its pages never change while you read them. The API
 ```js
 const answer = await fetch("/api/records/exports", {
   method: "POST",
-  body: JSON.stringify({ kind: "results", filters: { course: "first-steps" } }),
+  body: JSON.stringify({"kind": "results", "filters": {"course": "first-steps"}}),
 })
 await answer.json()
 ```
@@ -951,10 +1208,10 @@ The package has this address for each Range Unit, and the LMS adds what cmi5 ask
 
 | Query | Type | What it is |
 |---|---|---|
-| `endpoint` | URL | the LMS's record store, below an address an Admin listed |
-| `fetch` | URL | where Guildhall gets the launch's token, once; listed too |
-| `actor` | JSON | the learner, an agent with an account |
-| `registration` | UUID | of this learner and Course |
-| `activityId` | IRI | the activity, as the LMS names it |
+| `endpoint` | URL, required | the LMS's record store, below an address an Admin listed |
+| `fetch` | URL, required | where Guildhall gets the launch's token, once; listed too |
+| `actor` | JSON, required | the learner, an agent with an account |
+| `registration` | UUID, required | of this learner and Course |
+| `activityId` | IRI, required | the activity, as the LMS names it |
 
 Guildhall reads the LMS's launch data with that token and refuses the launch when it does not match. A pass is sent at once. Of failed Submits the best is sent when the launch ends.
