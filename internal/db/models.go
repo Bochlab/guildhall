@@ -708,6 +708,11 @@ type Release struct {
 	Bytes         int64
 }
 
+type ReleaseReviewer struct {
+	ReleaseID int64
+	PersonID  int64
+}
+
 type ReviewComment struct {
 	ID         int64
 	ReleaseID  int64

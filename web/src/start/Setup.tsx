@@ -64,9 +64,9 @@ export function Setup() {
       ]}
       after={
         <fieldset className="mt-4">
-          <legend className="text-small font-semibold">Who publishes Courses here?</legend>
-          <Who value="alone" icon={User} title="I work alone" line="I publish what I make." />
-          <Who value="team" icon={Users} title="We are a team" line="Someone else approves each release first." />
+          <legend className="text-small font-semibold">How should content be published?</legend>
+          <Who value="alone" icon={User} title="Self-publishing" line="Working alone or on a team, Authors can publish now or request peer review." />
+          <Who value="team" icon={Users} title="We are a team that requires peer review" line="Another Author or Admin must approve our work before it goes live." />
           <p className="mt-1.5 text-small text-muted">You can change this later in Settings.</p>
         </fieldset>
       }

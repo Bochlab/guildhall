@@ -590,7 +590,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	var err error
 	switch step {
 	case "submit":
-		rel, err = s.cat.Submit(r.Context(), p, id, note.Note)
+		rel, err = s.cat.Submit(r.Context(), p, id, note)
 	case "return":
 		rel, err = s.cat.Return(r.Context(), p.Email, id, note)
 	case "code":

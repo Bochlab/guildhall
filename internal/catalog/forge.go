@@ -533,8 +533,8 @@ func (c *Catalog) DeleteProject(ctx context.Context, p db.Person, id int64) erro
 	return err
 }
 
-// Projects lists every project, one entry each, with where it stands and whether it waits for by. A release in review
-// waits for everyone but who sent it there, or for them too when second is off: nobody else need approve it then.
+// Projects lists every project, one entry each, with where it stands and whether it waits for by. A named reviewer
+// gets the queue entry. Other qualified reviewers keep their existing rights.
 func (c *Catalog) Projects(ctx context.Context, by identity.Person, second bool) ([]api.Project, error) {
 	rows, err := db.Or(ctx, c.pool).ListProjects(ctx, 0)
 	out := make([]api.Project, 0, len(rows))
@@ -542,7 +542,7 @@ func (c *Catalog) Projects(ctx context.Context, by identity.Person, second bool)
 		p, own := toProject(r), r.Submitter == by.Email
 		switch p.State {
 		case stateReview:
-			p.Waits = !own || !second
+			p.Waits = (!own || !second) && (r.Reviewer == "" || r.Reviewer == by.Email)
 		case stateApproved:
 			p.Waits = own || by.IsAdmin
 		case stateReturned: // until a new revision answers it

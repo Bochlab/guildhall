@@ -3693,6 +3693,7 @@ export interface FileText {
  * Release is one fixed version of a project. Its content never changes.
  */
 export interface Release {
+  reviewer?: string; // Optional Forge queue recipient. Does not grant approval rights.
   id: number /* int64 */;
   projectId: number /* int64 */;
   kind: string;
@@ -3824,6 +3825,7 @@ export interface ReleaseTest {
  * ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
  */
 export interface ReleaseNote {
+  reviewer?: string; // Optional Forge queue recipient. Does not grant approval rights.
   note: string;
   comments?: ReviewRemark[];
 }

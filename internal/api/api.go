@@ -2682,6 +2682,7 @@ type FileText struct {
 
 // Release is one fixed version of a project. Its content never changes.
 type Release struct {
+	Reviewer    string `json:"reviewer,omitempty"` // Optional Forge queue recipient. Does not grant approval rights.
 	ID          int64  `json:"id"`
 	ProjectID   int64  `json:"projectId"`
 	Kind        string `json:"kind"`
@@ -2782,6 +2783,7 @@ type ReleaseTest struct {
 
 // ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
 type ReleaseNote struct {
+	Reviewer string         `json:"reviewer,omitempty"` // Optional Forge queue recipient. Does not grant approval rights.
 	Note     string         `json:"note"`
 	Comments []ReviewRemark `json:"comments,omitempty"`
 }

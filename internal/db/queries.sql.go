@@ -2384,7 +2384,9 @@ func (q *Queries) CountExamSubmits(ctx context.Context, arg CountExamSubmitsPara
 
 const countForgeWaits = `-- name: CountForgeWaits :one
 SELECT count(*) FROM releases l WHERE l.id = (SELECT max(x.id) FROM releases x WHERE x.project_id = l.project_id) AND (
-    (l.state = 'review' AND (l.email <> $1 OR NOT CAST($2 AS boolean)))
+    (l.state = 'review' AND (l.email <> $1 OR NOT CAST($2 AS boolean))
+        AND NOT EXISTS (SELECT 1 FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+            WHERE rr.release_id = l.id AND u.email <> $1 AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting))
     OR (l.state = 'approved' AND (l.email = $1 OR CAST($3 AS boolean)))
     OR (l.state = 'returned' AND l.email = $1 AND l.revision = (SELECT max(r.number) FROM revisions r WHERE r.project_id = l.project_id)))
 `
@@ -9141,6 +9143,8 @@ SELECT p.id, p.kind, p.slug, p.source_id, p.created_at, p.bytes, CAST(coalesce(r
     CAST(coalesce(l.id, 0) AS bigint) AS release_id, CAST(CASE WHEN l.state = 'published' AND EXISTS (SELECT 1 FROM courses c WHERE c.id = l.course_id AND c.status = 'retired'
         UNION ALL SELECT 1 FROM blueprints b WHERE b.id = l.blueprint_id AND b.status = 'retired') THEN 'retired' ELSE coalesce(l.state, '') END AS text) AS state, CAST(coalesce(l.number, 0) AS integer) AS number,
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
+    CAST(coalesce((SELECT u.email FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+        WHERE rr.release_id = l.id AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting), '') AS text) AS reviewer,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
     CAST(coalesce(l.state, '') = 'testing' AND EXISTS (SELECT 1 FROM test_runs t JOIN ranges g ON g.id = t.range_id AND g.state NOT IN ('failed', 'destroying')
@@ -9170,6 +9174,7 @@ type ListProjectsRow struct {
 	Number          int32
 	ReleaseRevision int32
 	Submitter       string
+	Reviewer        string
 	Live            int32
 	Testing         bool
 	Reports         int32
@@ -9202,6 +9207,7 @@ func (q *Queries) ListProjects(ctx context.Context, projectID int64) ([]ListProj
 			&i.Number,
 			&i.ReleaseRevision,
 			&i.Submitter,
+			&i.Reviewer,
 			&i.Live,
 			&i.Testing,
 			&i.Reports,
@@ -12452,6 +12458,32 @@ type ReplaceOtherVersionsParams struct {
 func (q *Queries) ReplaceOtherVersions(ctx context.Context, arg ReplaceOtherVersionsParams) error {
 	_, err := q.db.ExecContext(ctx, replaceOtherVersions, arg.Kind, arg.Name, arg.ID)
 	return err
+}
+
+const requestReviewer = `-- name: RequestReviewer :exec
+INSERT INTO release_reviewers (release_id, person_id) VALUES ($1, $2)
+`
+
+type RequestReviewerParams struct {
+	ReleaseID int64
+	PersonID  int64
+}
+
+func (q *Queries) RequestReviewer(ctx context.Context, arg RequestReviewerParams) error {
+	_, err := q.db.ExecContext(ctx, requestReviewer, arg.ReleaseID, arg.PersonID)
+	return err
+}
+
+const requestedReviewer = `-- name: RequestedReviewer :one
+SELECT u.email FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+WHERE rr.release_id = $1 AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting
+`
+
+func (q *Queries) RequestedReviewer(ctx context.Context, releaseID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, requestedReviewer, releaseID)
+	var email string
+	err := row.Scan(&email)
+	return email, err
 }
 
 const resetOpen = `-- name: ResetOpen :one

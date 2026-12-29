@@ -404,6 +404,7 @@ function Reviewing({ d, at, open, me, show, w, edit, remarks, read, setRead }: {
             <dt>Digest</dt><dd><LongId id={r.digest} what="the digest" keep={16} /></dd>
             <dt>Made by</dt><dd>{r.makers.join(", ")}</dd>
             <dt>Sent by</dt><dd>{r.submittedBy}</dd>
+            {r.reviewer && <><dt>Requested reviewer</dt><dd>{r.reviewer}</dd></>}
             {r.note && <><dt>Note</dt><dd className="whitespace-pre-wrap">{r.note}</dd></>}
             <dt>Test runs</dt><dd>{r.untested ? <span className="text-gold">{r.untested}</span> : r.kind === "design" || r.tests.length ? `all passed, run by ${[...new Set(r.tests.filter((t) => t.counts).map((t) => nameOf(t.by)))].join(", ")}` : "none needed"}</dd>
             {r.approvedBy && <><dt>Approved by</dt><dd>{r.approvedBy}{r.reason && <>: {r.reason}</>}</dd></>}

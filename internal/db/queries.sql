@@ -1317,7 +1317,9 @@ WHERE c.style = 'exam' GROUP BY c.id, c.slug, c.version, c.units, x.ended, x.sub
 -- name: CountForgeWaits :one
 -- The projects whose newest release waits for the person: Projects (internal/catalog) marks the same ones.
 SELECT count(*) FROM releases l WHERE l.id = (SELECT max(x.id) FROM releases x WHERE x.project_id = l.project_id) AND (
-    (l.state = 'review' AND (l.email <> @email OR NOT CAST(@second AS boolean)))
+    (l.state = 'review' AND (l.email <> @email OR NOT CAST(@second AS boolean))
+        AND NOT EXISTS (SELECT 1 FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+            WHERE rr.release_id = l.id AND u.email <> @email AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting))
     OR (l.state = 'approved' AND (l.email = @email OR CAST(@admin AS boolean)))
     OR (l.state = 'returned' AND l.email = @email AND l.revision = (SELECT max(r.number) FROM revisions r WHERE r.project_id = l.project_id)));
 
@@ -2015,6 +2017,8 @@ SELECT p.*, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.
     CAST(coalesce(l.id, 0) AS bigint) AS release_id, CAST(CASE WHEN l.state = 'published' AND EXISTS (SELECT 1 FROM courses c WHERE c.id = l.course_id AND c.status = 'retired'
         UNION ALL SELECT 1 FROM blueprints b WHERE b.id = l.blueprint_id AND b.status = 'retired') THEN 'retired' ELSE coalesce(l.state, '') END AS text) AS state, CAST(coalesce(l.number, 0) AS integer) AS number,
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
+    CAST(coalesce((SELECT u.email FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+        WHERE rr.release_id = l.id AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting), '') AS text) AS reviewer,
     CAST(coalesce((SELECT max(x.number) FROM releases x LEFT JOIN courses c ON c.id = x.course_id LEFT JOIN blueprints b ON b.id = x.blueprint_id
         WHERE x.project_id = p.id AND (c.status = 'approved' OR b.status = 'approved')), 0) AS integer) AS live,
     CAST(coalesce(l.state, '') = 'testing' AND EXISTS (SELECT 1 FROM test_runs t JOIN ranges g ON g.id = t.range_id AND g.state NOT IN ('failed', 'destroying')
@@ -2196,6 +2200,13 @@ UPDATE courses SET status = 'replaced' WHERE id = $1 AND status = 'candidate';
 
 -- name: DropBlueprint :exec
 UPDATE blueprints SET status = 'replaced' WHERE id = $1 AND status = 'candidate';
+
+-- name: RequestReviewer :exec
+INSERT INTO release_reviewers (release_id, person_id) VALUES ($1, $2);
+
+-- name: RequestedReviewer :one
+SELECT u.email FROM release_reviewers rr JOIN people u ON u.id = rr.person_id
+WHERE rr.release_id = $1 AND (u.is_admin OR u.is_author) AND NOT u.disabled AND NOT u.deleting;
 
 -- name: ListApprovers :many
 SELECT id, email, is_admin FROM people WHERE (is_admin OR is_author) AND NOT disabled AND NOT deleting ORDER BY id;
