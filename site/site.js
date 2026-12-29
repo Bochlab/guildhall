@@ -1,11 +1,11 @@
-// Copy buttons and the search, which are of no use without this script and so hidden until it runs. The menu in older browsers
-// is below them. Everything else is HTML and CSS.
 const said = document.createElement("p") // tells a screen reader what a press did
 said.className = "said"
 said.setAttribute("role", "status")
 document.body.append(said)
 for (const button of document.querySelectorAll(".code button")) {
   const code = button.closest(".code").querySelector("code")
+  const label = button.textContent
+  let timer
   button.hidden = false
   button.addEventListener("click", async () => {
     try {
@@ -16,40 +16,152 @@ for (const button of document.querySelectorAll(".code button")) {
       button.textContent = "Selected"
     }
     said.textContent = button.textContent
-    setTimeout(() => { button.textContent = "Copy"; said.textContent = "" }, 2000)
+    clearTimeout(timer)
+    timer = setTimeout(() => { button.textContent = label; said.textContent = "" }, 2000)
   })
 }
 
-// Beside the text the menu and the contents are open. A browser that does not know ::details-content has to open them.
-if (!CSS.supports("selector(::details-content)")) {
-  for (const [folded, width] of [[".menu", "60rem"], [".contents, .contents details", "80rem"]]) {
-    if (matchMedia("(min-width: " + width + ")").matches) for (const d of document.querySelectorAll(folded)) d.open = true
+// Older bookmarks landed on the combined reference.
+function followBookmark() {
+  const link = document.getElementById(location.hash.slice(1))
+  if (link?.matches("nav[hidden] a")) location.replace(link.href)
+}
+followBookmark()
+window.addEventListener("hashchange", followBookmark)
+
+const menu = document.querySelector(".menu")
+const outline = document.querySelector(".contents")
+const desktop = matchMedia("(min-width: 901px)")
+const wide = matchMedia("(min-width: 1161px)")
+if (menu) {
+  const position = "guildhall:" + menu.querySelector("nav").ariaLabel
+  const groups = document.querySelectorAll("[data-group]")
+  function restore() {
+    for (const group of groups) {
+      try { group.open = localStorage.getItem("guildhall:" + group.dataset.group) !== "closed" } catch {}
+    }
+    menu.open = desktop.matches
+    if (outline) outline.open = wide.matches
+    if (menu.open) {
+      try { menu.scrollTop = Number(sessionStorage.getItem(position)) } catch {}
+      const active = menu.querySelector('[aria-current="page"]')
+      if (active?.offsetHeight) {
+        const rect = active.getBoundingClientRect()
+        const rail = menu.getBoundingClientRect()
+        if (rect.bottom > rail.bottom) menu.scrollTop += rect.bottom - rail.bottom
+        if (rect.top < rail.top) menu.scrollTop -= rail.top - rect.top
+      }
+    }
+  }
+  restore()
+  window.addEventListener("pageshow", restore)
+  desktop.addEventListener("change", restore)
+  wide.addEventListener("change", restore)
+  for (const group of groups) {
+    new MutationObserver(() => {
+      try { localStorage.setItem("guildhall:" + group.dataset.group, group.open ? "open" : "closed") } catch {}
+    }).observe(group, { attributeFilter: ["open"] })
+  }
+  window.addEventListener("pagehide", () => {
+    if (desktop.matches) {
+      try { sessionStorage.setItem(position, menu.scrollTop) } catch {}
+    }
+  })
+  for (const fold of [menu, outline].filter(Boolean)) {
+    fold.addEventListener("keydown", e => {
+      const summary = fold.querySelector("summary")
+      if (e.key === "Escape" && summary.offsetHeight) {
+        fold.open = false
+        summary.focus()
+      }
+    })
   }
 }
 
-// The search. What it looks through is one file of the site, search.json, read when the search is first opened.
+const header = document.querySelector(".top")
+if (outline) {
+  const links = [...outline.querySelectorAll("a")]
+  const headings = links.map(a => document.getElementById(a.hash.slice(1)))
+  let current
+  function highlight() {
+    const bottom = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+    const next = bottom ? links.at(-1) : links[headings.findLastIndex(h => h.getBoundingClientRect().top <= header.offsetHeight + 32)]
+    if (next === current) return
+    current?.removeAttribute("aria-current")
+    current = next
+    current?.setAttribute("aria-current", "location")
+    if (current && wide.matches) {
+      const rect = current.getBoundingClientRect()
+      const rail = outline.getBoundingClientRect()
+      if (rect.bottom > rail.bottom || rect.top < rail.top) outline.scrollTop += rect.top - rail.top
+    }
+  }
+  outline.addEventListener("click", e => {
+    const link = e.target.closest("a")
+    if (!link || wide.matches) return
+    outline.open = false
+    document.getElementById(link.hash.slice(1)).querySelector("a").focus({ preventScroll: true })
+  })
+  window.addEventListener("scroll", highlight, { passive: true })
+  window.addEventListener("resize", highlight)
+  window.addEventListener("pageshow", highlight)
+  new ResizeObserver(highlight).observe(document.body)
+  highlight()
+}
+
 const site = new URL(".", import.meta.url)
-const find = document.querySelector(".find")
 const box = document.querySelector("#search")
+const results = box.querySelector(".results")
 const field = box.querySelector("input")
 const state = box.querySelector("[role=status]")
 const list = box.querySelector("ul")
 const most = 20
-let entries // each [page, address, heading, text], and the first, third and fourth in small letters
-find.hidden = false
+let entries, loading, opener
+box.hidden = false
 
-async function open() {
-  if (!box.open) box.showModal()
-  field.select()
-  if (entries) return
-  try {
-    const answer = await fetch(new URL("search.json", site))
-    if (!answer.ok) throw new Error(answer.status)
-    entries = (await answer.json()).map((e) => [...e, ...[e[0], e[2], e[3]].map((x) => x.toLowerCase())])
-    look()
-  } catch {
-    state.textContent = "The search did not load. Close this and try again."
+async function show() {
+  results.hidden = false
+  if (!entries) {
+    state.textContent = "Loading…"
+    loading ??= fetch(new URL("search.json", site)).then(async response => {
+      if (!response.ok) throw Error(response.status)
+      return (await response.json()).map(e => [...e, ...[e[0], e[2], e[3]].map(x => x.toLowerCase())])
+    })
+    try {
+      entries = await loading
+    } catch {
+      loading = undefined
+      state.textContent = "Search could not load. Type or press Enter to retry."
+      return
+    }
   }
+  if (!results.hidden) look()
+}
+
+function close() {
+  results.hidden = true
+}
+
+// Allow one insertion, deletion or substitution in a longer search word.
+function near(word, candidate) {
+  if (word.length < 4 || Math.abs(word.length - candidate.length) > 1) return false
+  let i = 0
+  while (i < word.length && word[i] === candidate[i]) i++
+  return word.slice(i + Number(word.length >= candidate.length)) === candidate.slice(i + Number(word.length <= candidate.length))
+}
+
+function rank(words, fuzzy) {
+  return entries.map(e => {
+    const [, , , , page, heading, body] = e
+    let score = heading.startsWith(words.join(" ")) ? 30 : 0
+    for (const word of words) {
+      if (heading.includes(word)) score += 10
+      else if (page.includes(word)) score += 4
+      else if (body.includes(word)) score++
+      else if (!fuzzy || !(heading + " " + page).split(/\W+/).some(x => near(word, x))) return [e, 0]
+    }
+    return [e, score || 1]
+  }).filter(([, score]) => score).sort((a, b) => b[1] - a[1])
 }
 
 /** The text around the first word found in it, with the words marked. */
@@ -66,17 +178,15 @@ function look() {
   const words = field.value.toLowerCase().split(/\s+/).filter(Boolean)
   list.replaceChildren()
   state.textContent = ""
-  if (!entries || !words.length) return
-  // Every word is somewhere in it. One in the heading counts most, then one in the page's name.
-  const found = entries.map((e) => [e, words.reduce((sum, w) => sum && (e[5].includes(w) ? sum + 9 : e[4].includes(w) ? sum + 3 : e[6].includes(w) ? sum + 1 : 0), 1)])
-    .filter(([, score]) => score).sort((a, b) => b[1] - a[1])
+  let found = words.length ? rank(words, false) : entries.filter(e => e[1].startsWith("docs/") && !e[2]).map(e => [e])
+  if (!found.length) found = rank(words, true)
   state.textContent = !found.length ? "Nothing found. Try fewer or other words."
     : found.length > most ? "The first " + most + " of " + found.length + " results" : found.length + (found.length > 1 ? " results" : " result")
   for (const [[page, address, heading, text]] of found.slice(0, most)) {
     const a = Object.assign(document.createElement("a"), { href: new URL(address, site) })
-    a.append(Object.assign(document.createElement("b"), { textContent: heading || page }), Object.assign(document.createElement("small"), { textContent: heading ? page : "" }))
+    a.append(Object.assign(document.createElement("b"), { textContent: heading || page }), Object.assign(document.createElement("small"), { textContent: address.startsWith("docs/") ? "Guide · " + page : page }))
     const p = document.createElement("span")
-    p.append(...around(text, words))
+    if (words.length) p.append(...around(text, words))
     a.append(p)
     const li = document.createElement("li")
     li.append(a)
@@ -84,19 +194,37 @@ function look() {
   }
 }
 
-find.addEventListener("click", open)
-field.addEventListener("input", look)
-box.querySelector("button").addEventListener("click", () => box.close())
-list.addEventListener("click", (e) => { if (e.target.closest("a")) box.close() }) // the heading may be on this page
-box.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); list.querySelector("a")?.click() })
-box.addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-  const stops = [field, ...list.querySelectorAll("a")]
-  const to = stops[stops.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1)]
-  if (to) { e.preventDefault(); to.focus() }
-})
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || box.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return
+field.addEventListener("focus", show)
+field.addEventListener("click", () => { if (results.hidden) show() })
+field.addEventListener("input", show)
+list.addEventListener("click", close)
+box.addEventListener("submit", async e => {
   e.preventDefault()
-  open()
+  const query = field.value
+  if (!query.trim()) return
+  await show()
+  if (!results.hidden && field.value === query) list.querySelector("a")?.click()
+})
+for (const event of ["focusin", "pointerdown"]) document.addEventListener(event, e => {
+  if (!box.contains(e.target)) close()
+})
+box.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    e.preventDefault()
+    close()
+    if (opener) opener.focus()
+    else field.blur()
+    opener = null
+  }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+  e.preventDefault()
+  const stops = [field, ...list.querySelectorAll("a")]
+  stops[(stops.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length].focus()
+})
+document.addEventListener("keydown", e => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,textarea,select,[contenteditable]")) return
+  e.preventDefault()
+  opener = document.activeElement === document.body ? null : document.activeElement
+  field.focus()
+  field.select()
 })

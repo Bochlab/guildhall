@@ -118,6 +118,12 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
           create-storage-record: false # a list of an organization's images, which takes one more right
+      - name: Verify the signed release files and image before publishing
+        if: env.PRIVATE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: scripts/verify-release.sh dist "$TAG" "$(git rev-parse HEAD)" "$DIGEST"
       # An install pulls without logging in. GitHub makes a new package private: make it public once in its settings, then
       # rerun this job. Checked before the release, so that never points at an image no one can pull.
       - name: Anyone can pull the image

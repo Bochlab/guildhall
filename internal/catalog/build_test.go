@@ -273,7 +273,9 @@ func TestAMixedCoursePackageIsValidCmi5WithExplicitRulesStableIRIsAndEscapedText
 	before, quiz, _ := strings.Cut(s, "  - kind: quiz\n")
 	quiz, after, _ := strings.Cut(quiz, "  - kind: range\n")
 	s = strings.Replace(before, "units:\n", "units:\n  - kind: quiz\n"+quiz, 1) + "  - kind: range\n" + after
-	os.WriteFile(yml, []byte(s), 0o644)
+	if err := os.WriteFile(yml, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	r2, _ := pkg(t, course, cfg)
 	if r2.AUs[0].Key != "final" {
 		t.Fatalf("the quiz did not move first: %+v", r2.AUs)
@@ -346,9 +348,13 @@ func TestAPackageRefusesActiveOrMislabelledMedia(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			course, cfg := mixedCourse(t, "course", "Mixed")
-			os.WriteFile(filepath.Join(course, tc.file), []byte(tc.body), 0o644)
+			if err := os.WriteFile(filepath.Join(course, tc.file), []byte(tc.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			if !strings.HasPrefix(tc.file, "media/") {
-				os.WriteFile(filepath.Join(course, "watch.md"), []byte("Watch this.\n\n![a picture]("+tc.file+")\n"), 0o644)
+				if err := os.WriteFile(filepath.Join(course, "watch.md"), []byte("Watch this.\n\n![a picture]("+tc.file+")\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if _, err := catalog.FolderPackage(course, cfg); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v", err)
@@ -361,9 +367,15 @@ func TestAPackageRefusesActiveOrMislabelledMedia(t *testing.T) {
 func TestAPackageTakesMarkdownByWhatTheUnitNamesIt(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "courses", "pages")
-	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Pages\nunits:\n  - {kind: page, key: intro, title: Intro, page: intro.markdown}\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "intro.markdown"), []byte("# Übung\n\n| Mode | Meaning |\n| --- | :-: |\n| 600 | owner only |\n"), 0o644)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Pages\nunits:\n  - {kind: page, key: intro, title: Intro, page: intro.markdown}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "intro.markdown"), []byte("# Übung\n\n| Mode | Meaning |\n| --- | :-: |\n| 600 | owner only |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, z := pkg(t, dir, nil); unzipped(t, z)["content/intro.markdown"] == "" {
 		t.Fatal("the page is not in the package")
 	}
@@ -373,10 +385,18 @@ func TestAPackageTakesMarkdownByWhatTheUnitNamesIt(t *testing.T) {
 func TestAnImageIsCheckedAsAnImageWhateverElseNamesIt(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "courses", "two")
-	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Two\nunits:\n  - {kind: page, key: intro, title: Intro, page: intro.md}\n  - {kind: page, key: notes, title: Notes, page: notes.html}\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n\n![notes](notes.html)\n"), 0o644)
-	os.WriteFile(filepath.Join(dir, "notes.html"), []byte("<html><body><script>alert(1)</script></body></html>"), 0o644)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "course.yml"), []byte("title: Two\nunits:\n  - {kind: page, key: intro, title: Intro, page: intro.md}\n  - {kind: page, key: notes, title: Notes, page: notes.html}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "intro.md"), []byte("# Intro\n\n![notes](notes.html)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "notes.html"), []byte("<html><body><script>alert(1)</script></body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := catalog.FolderPackage(dir, nil); err == nil || !strings.Contains(err.Error(), "notes.html: a page may show only") {
 		t.Fatalf("got %v", err)
 	}

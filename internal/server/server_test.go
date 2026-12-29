@@ -527,6 +527,13 @@ func (a *app) restart() {
 	a.start()
 }
 
+func checkFixture(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("prepare fixture: %v", err)
+	}
+}
+
 // newApp starts Guildhall; opts change its Ludus settings, as the LUDUS_* variables would.
 func newApp(t *testing.T, opts ...func(*ludus.Config)) *app {
 	t.Helper()

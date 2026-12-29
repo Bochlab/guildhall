@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, Copy, Pencil, Plus, X } from "lucide-react"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useLocation, useSearchParams, useParams, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Created, Person } from "@/api/types"
+import type { RemovalImpact, AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Created, Person } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { courseHref, examState } from "@/lib/course"
 import { day, isoDay, kindOf, windowText } from "@/lib/format"
@@ -135,7 +135,7 @@ export function AssignmentPage() {
         stale={one.isError && <ReadError what={a.kind === "campaign" ? "This Campaign" : "This Assignment"} error={one.error} onRetry={() => one.refetch()} retrying={one.isFetching} stale className="mb-4" />} />
       {editing && (a.kind === "campaign" ? <CampaignWindow a={a} onClose={() => setEditing(false)} /> : <AssignmentWindow a={a} onClose={() => setEditing(false)} />)}
       {again && <CampaignWindow from={a} onClose={(made) => { setAgain(false); if (made) navigate(`/teach/assignments/${made}`) }} />}
-      {removing && <RemoveWindow a={a} locked={one.isError} onDone={() => navigate("/teach/assignments")} onCancel={() => setRemoving(false)} />}
+      {removing && <RemoveWindow onEdit={() => { setRemoving(false); setEditing(true) }} a={a} locked={one.isError} onDone={() => navigate("/teach/assignments")} onCancel={() => setRemoving(false)} />}
     </>
   )
 }
@@ -418,11 +418,18 @@ function AssignmentWindow({ a, onClose }: { a?: Assignment; onClose: () => void 
 const NAMED = 5
 
 /** Asks before an Assignment goes. A Course may have several, so it says whose this one is and when it runs. */
-function RemoveWindow({ a, locked, onDone, onCancel }: { a: Assignment; locked: boolean; onDone: () => void; onCancel: () => void }) {
+function RemoveWindow({ a, locked, onDone, onCancel, onEdit }: { onEdit: () => void; a: Assignment; locked: boolean; onDone: () => void; onCancel: () => void }) {
   const qc = useQueryClient()
   const named = [...a.classes.map((c) => `Class ${c.name}`), ...a.people.filter((p) => p.direct).map((p) => p.email)]
+  const campaign = a.kind === "campaign"
+  // Keep the review fixed until the user cancels, even if a live refresh invalidates the Assignment.
+  const impact = useQuery({
+    queryKey: ["removal", a.id], enabled: campaign, staleTime: "static", gcTime: 0, retry: false,
+    queryFn: () => api<RemovalImpact>(`/api/assignments/${a.id}/impact`),
+  })
+  const result = impact.data
   const remove = useMutation({
-    mutationFn: () => api(`/api/assignments/${a.id}/delete`, {}),
+    mutationFn: () => api(`/api/assignments/${a.id}/delete${result?.review ? "?review=" + result.review : ""}`, {}),
     onSuccess: () => { qc.invalidateQueries(); onDone() },
   })
   return (
@@ -430,11 +437,27 @@ function RemoveWindow({ a, locked, onDone, onCancel }: { a: Assignment; locked: 
       <ConfirmWindow title={`The Assignment of ${a.title} stays`} action="Remove" busy onConfirm={() => {}} onCancel={onCancel}>
         Someone has started this Exam through it, and it holds their sitting and its sign-off, so it cannot be removed. Change its people or days instead.
       </ConfirmWindow>
-    ) : <ConfirmWindow title={`Remove the Assignment of ${a.title}?`} action="Remove" disabled={locked} busy={remove.isPending} onConfirm={() => remove.mutate()} onCancel={onCancel}>
+    ) : <ConfirmWindow safeFirst title={`Remove the Assignment of ${a.title}?`} action="Remove"
+      extra={campaign && <Button variant="plain" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
+      disabled={locked || (campaign && (!result || impact.isError || remove.isError))} busy={remove.isPending} onConfirm={() => remove.mutate()} onCancel={onCancel}>
       <p>This one is for {peopleWord(a.people.length)} now, {windowText(a) || "always open"}:</p>
       <ul className="my-1.5 list-disc pl-5 font-semibold text-ink [overflow-wrap:anywhere]">
         {named.slice(0, NAMED).map((x) => <li key={x}>{x}</li>)}
         {named.length > NAMED && <li>and {named.length - NAMED} more</li>}      </ul>      They keep their Attempts, passes, and Ranges. {a.kind === "campaign" ? "Its Courses no longer open through it: a Private one shows for them only if something else gives it." : <>{a.kind === "course" ? "A Private Course" : "A Private Range design"} no longer shows for them unless another Assignment gives it.</>}
+      {campaign && <div className="my-2 space-y-2">
+        <p>Completion receipts stay. Change Closes to stop new launches and keep the work.</p>
+        {impact.isError ? <p role="alert">Could not check saved work. Cancel and reopen to review it.</p> : !result ? <p>Checking saved work…</p> :
+          result.rubric && <>
+            <p className="font-semibold text-danger">Removal permanently deletes the rubric and all portfolio work, including previous reviews and work by former members.</p>
+            <ul>
+              <li>Submissions: {result.submissions}</li>
+              <li>Portfolios with feedback: {result.feedback}</li>
+              <li>Draft marks: {result.drafts}</li>
+              <li>Released grades: {result.grades}</li>
+            </ul>
+            <p>The results export omits the rubric, submissions, feedback and grades.</p>
+          </>}
+      </div>}
       {locked && <p role="alert" className="mt-2 text-gold">The Assignment could not be refreshed. Cancel and retry the read before removing it.</p>}
       {remove.isError && <p role="alert" className="mt-2 text-danger">{remove.error.message}</p>}
     </ConfirmWindow>

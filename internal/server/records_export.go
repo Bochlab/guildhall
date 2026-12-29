@@ -214,7 +214,7 @@ func (s *Server) exportFile(w http.ResponseWriter, r *http.Request, p identity.P
 	switch {
 	case err == nil:
 	case begun:
-		s.log.Warn("an export's download stopped", "export", id, "err", err)
+		s.log.Warn("an export's download stopped", "export", id, "err", diagnosticKind(err))
 		panic(http.ErrAbortHandler)
 	default:
 		s.audit(r, "records.export_read", p.Email, "export", id, "outcome", exportOutcome(err))

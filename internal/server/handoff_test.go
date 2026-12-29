@@ -29,10 +29,10 @@ func (a *app) deployingRange(seen ...string) string {
 func (a *app) writeTwoWorkstations(id string) {
 	a.t.Helper()
 	p := filepath.Join(a.content, "blueprints", id)
-	os.MkdirAll(p, 0o755)
-	os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: "+id+"\nname: "+id+"\nversion: 1.0.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644)
-	os.WriteFile(filepath.Join(p, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-desk\"\n    hostname: desk\n    template: win11-22h2-x64-enterprise-template\n    vlan: 10\n    ip_last_octet: 10\n    ram_gb: 4\n    cpus: 2\n"), 0o644)
-	os.WriteFile(filepath.Join(p, "guildhall.yml"), []byte("workstation:\n  vm: \"{{ range_id }}-desk\"\n  default: win11-22h2-x64-enterprise-template\n  allowed: [win11-22h2-x64-enterprise-template, win2022-server-x64-template]\n"), 0o644)
+	checkFixture(a.t, os.MkdirAll(p, 0o755))
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: "+id+"\nname: "+id+"\nversion: 1.0.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644))
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-desk\"\n    hostname: desk\n    template: win11-22h2-x64-enterprise-template\n    vlan: 10\n    ip_last_octet: 10\n    ram_gb: 4\n    cpus: 2\n"), 0o644))
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, "guildhall.yml"), []byte("workstation:\n  vm: \"{{ range_id }}-desk\"\n  default: win11-22h2-x64-enterprise-template\n  allowed: [win11-22h2-x64-enterprise-template, win2022-server-x64-template]\n"), 0o644))
 }
 
 // A passing test deploy verifies only the Workstation template it ran; the other allowed one stays unverified.
@@ -69,7 +69,7 @@ func TestALaunchIsRefusedWhileTheLudusUserHoldsItsOwnCopyOfACollection(t *testin
 	first := a.launch(cookie, map[string]any{"blueprintId": bs["ad-basic"]["id"]})["id"].(float64) // makes the person's Ludus user
 	a.waitState(cookie, first, "deploying")
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	if r := a.submit(cookie, "colls"); r.status != 200 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
@@ -98,7 +98,7 @@ func TestAQueuedTestDeployIsCheckedAgainForOwnCopiesWhenItStarts(t *testing.T) {
 	cookie := a.adminCookie()
 	bs := a.submitted(cookie)
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	if r := a.submit(cookie, "colls"); r.status != 200 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}

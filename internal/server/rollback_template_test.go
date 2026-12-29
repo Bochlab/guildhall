@@ -706,7 +706,7 @@ func boxHCL(source string) string {
 }
 
 // boxArchive is a stored template archive of box-x64-template as Submit makes it, with packer file hcl.
-func boxArchive(hcl, preseed string) []byte {
+func boxArchive(t *testing.T, hcl, preseed string) []byte {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
@@ -715,11 +715,19 @@ func boxArchive(hcl, preseed string) []byte {
 		{"templates/box-x64-template/box.pkr.hcl", hcl},
 		{"templates/box-x64-template/http/preseed.cfg", preseed},
 	} {
-		tw.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg})
-		tw.Write([]byte(f[1]))
+		if err := tw.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(f[1])); err != nil {
+			t.Fatal(err)
+		}
 	}
-	tw.Close()
-	gz.Close()
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return buf.Bytes()
 }
 
@@ -743,14 +751,14 @@ func TestAComputedTemplateNameIsRefusedBeforeAnyDelete(t *testing.T) {
 			a.ludus.FinishBuild("box-x64-template")
 			hcl := filepath.Join(a.content, "templates", "box", "box.pkr.hcl")
 			plain, _ := os.ReadFile(hcl)
-			os.WriteFile(hcl, []byte(boxHCL(source)), 0o644)
+			checkFixture(t, os.WriteFile(hcl, []byte(boxHCL(source)), 0o644))
 			if r := a.submit(admin, "boxed"); r.status == 200 || !strings.Contains(fmt.Sprint(r.body), "vm_name") {
 				t.Fatalf("submit with a computed name: %d %v", r.status, r.body)
 			}
 			// A version stored before Guildhall refused such a name.
-			os.WriteFile(hcl, plain, 0o644)
+			checkFixture(t, os.WriteFile(hcl, plain, 0o644))
 			v2 := a.boxedNext(admin, "v2\n")
-			a.sql("UPDATE dependency_archives SET archive = $1 WHERE dependency_id = $2", boxArchive(boxHCL(source), "v2\n"), v2["id"])
+			a.sql("UPDATE dependency_archives SET archive = $1 WHERE dependency_id = $2", boxArchive(t, boxHCL(source), "v2\n"), v2["id"])
 			before := len(a.ludus.Calls())
 			if r := a.do("POST", fmt.Sprintf("/api/dependencies/%v/install", v2["id"]), reviewedBody(a.row(admin, v2["id"])), "Cookie", admin); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "vm_name") {
 				t.Fatalf("install of a stored computed name: %d %v", r.status, r.body)
@@ -782,7 +790,7 @@ func TestAStoredReferenceToTheDefaultRestores(t *testing.T) {
 			admin := a.adminCookie()
 			v1 := a.boxedV1(admin)
 			stored := boxHCL(source)
-			a.sql("UPDATE dependency_archives SET archive = $1 WHERE dependency_id = $2", boxArchive(stored, "v1\n"), v1["id"])
+			a.sql("UPDATE dependency_archives SET archive = $1 WHERE dependency_id = $2", boxArchive(t, stored, "v1\n"), v1["id"])
 			if r := a.install(admin, v1["id"]); r.status != 204 {
 				t.Fatalf("install v1: %d %v", r.status, r.body)
 			}

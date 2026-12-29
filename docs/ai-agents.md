@@ -6,6 +6,8 @@ A key can read and change drafts, make a release and start its Test run. It can 
 
 ## Connect an agent
 
+Ask your client to wait for your confirmation before `start_test_run` or `destroy_test_range`. Starting a Test run uses real Ludus capacity. Guildhall checks permissions and ownership but does not pause for a second approval. Keep human review and publication in the Forge. See [protocol examples](api.md#call-a-tool) and [tool permissions](api.md#tools).
+
 On the Forge's Home, press **Set it up** at "Let an AI agent help". It makes a key and shows the two things any agent needs to add Guildhall as a remote MCP server: the address and the key, which it shows once. **Show me the commands** gives the lines for a terminal. Use those there, as a key typed into a command stays in the shell's history.
 
 By hand, in bash or zsh, first keep the key in your home. This asks for it, so that it lands in no shell history:
@@ -52,7 +54,7 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 
 - To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and guide, and make something with you.
 - To add an illustration, ask the agent to open the art guide with `read_guide` and save the image with the page in one draft revision. The limit includes the encoded image and the rest of the request. Add larger pictures, recordings and packages in the Forge. See the [MCP tool reference](api.md#tools) for formats and the size limit.
-- It asks you before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
+- Confirm the project, release and Unit with the agent before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
 

@@ -4,6 +4,8 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, relative } from "node:path"
+import { sections, commands, fields, label as typeLabel, reference } from "./reference.mjs"
+import { operationExamples, toolExamples, formats } from "./examples.mjs"
 import { slug } from "./slug.mjs"
 
 process.chdir(join(import.meta.dirname, ".."))
@@ -21,33 +23,34 @@ const read = (path) => readFileSync(path, "utf8")
 
 /** The guides, by group: the file in docs/ and its name in the menu. The first one is made from the README. */
 const groups = {
-  Start: [["", "Try it"], ["tour", "Visual tour"]],
-  Install: [["install-docker", "Docker"], ["install-kubernetes", "Kubernetes"], ["install-linux", "Linux"], ["install-proxmox", "Proxmox VE"]],
-  Run: [["ludus", "Connect Ludus"], ["single-sign-on", "Single sign-on"], ["database", "The database"], ["proxy", "Behind your own proxy"], ["packages", "Publisher packages"], ["records", "Audit and records"], ["troubleshooting", "Troubleshooting"]],
-  Content: [["first-ctf", "Your first CTF"], ["authoring", "Write content"], ["ai-agents", "AI agents and CI"], ["windows-checks", "Windows classes"]],
+  Start: [["", "Try it", "Rocket"], ["tour", "Visual tour", "Images"], ["api", "API and MCP", "Cable"]],
+  Install: [["install-docker", "Docker", "Container"], ["install-kubernetes", "Kubernetes", "Boxes"], ["install-linux", "Linux", "Terminal"], ["install-proxmox", "Proxmox VE", "Server"]],
+  Run: [["ludus", "Connect Ludus", "Network"], ["single-sign-on", "Single sign-on", "KeyRound"], ["database", "The database", "Database"], ["proxy", "Behind your own proxy", "Globe"], ["packages", "Publisher packages", "Package"], ["records", "Audit and records", "ScrollText"], ["troubleshooting", "Troubleshooting", "Wrench"]],
+  Content: [["first-ctf", "Your first CTF", "Flag"], ["authoring", "Write content", "PenLine"], ["ai-agents", "AI agents and CI", "Bot"], ["windows-checks", "Windows classes", "Monitor"]],
 }
 const guides = Object.values(groups).flat()
 
 /** Where a link in a file of the repository leads from a page of the site. */
 function link(href, from, root) {
+  if (from === "docs/api.md" && href.startsWith("#")) return root + destination(href.slice(1))
   if (/^(https?:|#)/.test(href)) return href
   const [path, anchor] = join(dirname(from), href).split("#")
   const to = anchor ? "#" + anchor : ""
   const guide = path.match(/^docs\/([\w-]+)\.md$/)?.[1]
-  if (guide === "api") return root + "api/" + to
+  if (guide === "api") return root + (anchor ? destination(anchor) : "api/")
   if (guides.some(([name]) => name && name === guide)) return root + "docs/" + guide + "/" + to
   return REPO + "/blob/" + REF + "/" + path + to
 }
 
 const text = (node) => (Array.isArray(node) ? node.map(text).join("") : node?.props ? text(node.props.children) : String(node ?? ""))
-const LANGUAGES = { sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console", json: "JSON", js: "JavaScript", text: "Text" }
+const LANGUAGES = { http: "HTTP", sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console", json: "JSON", js: "JavaScript", text: "Text" }
 
 /** A block of code with its language and a Copy button, which site.js shows. */
-function Code({ source, language = "" }) {
+function Code({ source, language = "", action = "" }) {
   const known = hljs.getLanguage(language)
   const code = known ? { dangerouslySetInnerHTML: { __html: hljs.highlight(source, { language }).value } } : { children: source }
   return h("div", { className: "code" },
-    h("div", null, h("span", null, LANGUAGES[language] ?? (language || "Text")), h("button", { type: "button", hidden: true }, "Copy")),
+    h("div", null, h("span", null, LANGUAGES[language] ?? (language || "Text")), h("button", { type: "button", hidden: true }, "Copy" + action)),
     h("pre", { tabIndex: 0 }, h("code", code)))
 }
 
@@ -63,30 +66,6 @@ const indexed = (title, url) => () => (tree) => {
     if (/^h[23]$/.test(node.tagName)) index.push(entry = [title, url + "#" + slug(words(node)), words(node), ""])
     else entry[3] = (entry[3] + " " + words(node)).replace(/\s+/g, " ").trim()
   }
-}
-
-/** Makes a section of each address of the reference, the h3 followed by `METHOD /path`: what it is, and the examples beside it. */
-const addresses = () => (tree) => {
-  const element = (tagName, className, children) => ({ type: "element", tagName, properties: { className }, children })
-  const out = []
-  let into = out
-  for (const node of tree.children) {
-    const [, method, path] = node.tagName === "p" && node.children.length === 1 && node.children[0].tagName === "code" && words(node).match(/^(GET|POST) (\/\S+)$/) || []
-    if (method) {
-      const title = out.pop() // the h3, or white space after it
-      const h3 = title.tagName ? title : out.pop()
-      h3.properties.verb = method
-      const about = element("div", ["about"], [])
-      const samples = element("div", ["samples"], [])
-      out.push(element("section", ["address"], [h3, element("p", ["path"], [element("b", [method.toLowerCase()], [{ type: "text", value: method }]),
-        { type: "text", value: " " }, element("code", [], [{ type: "text", value: path }])]), about, samples]))
-      into = { push: (x) => (x.tagName === "pre" ? samples : about).children.push(x) }
-      continue
-    }
-    if (/^h[23]$/.test(node.tagName)) into = out
-    into.push(node)
-  }
-  tree.children = out
 }
 
 /** One guide as HTML, with the headings its page lists. */
@@ -134,7 +113,7 @@ function page(path, { title, description, body }) {
   const folder = join(out, path)
   mkdirSync(folder, { recursive: true })
   const root = path ? relative(path, "") + "/" : "./"
-  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, ref: REF, docs: here(path.startsWith("docs")), api: here(path === "api") }))
+  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, ref: REF, docs: here(path.startsWith("docs")), api: here(path.startsWith("api")) }))
 }
 
 rmSync(out, { recursive: true, force: true })
@@ -159,39 +138,152 @@ for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|pn
 }
 page("", { title: "Guildhall - a cyber university in a box", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
 
+const api = read("docs/api.md")
+const problems = reference(api)
+if (problems.length) throw Error(problems.join("\n"))
+const parts = sections(api)
+const ops = parts.filter(x => x.address)
+const transport = ops.find(x => x.address === "POST /mcp")
+const restURL = op => op.address === "GET /api/me" ? "api/" : "api/" + op.id + "/"
+const toolURL = tool => "api/mcp/" + (tool.name === "list_projects" ? "" : tool.name.replaceAll("_", "-") + "/")
+function destination(id) {
+  const op = ops.find(op => op.id === id)
+  if (op) return restURL(op)
+  if (id === "tools" || id === "mcp") return "api/mcp/"
+  return "docs/api/#" + id
+}
+
+// Keep setup and background together, with a direct route to each operation.
+const overview = ["# API and MCP", "For a home lab, try [a health check](#is-it-ready) or [set up an agent](ai-agents.md#connect-an-agent). For internal training, [check shared drafts in CI](ai-agents.md#check-a-folder-from-ci) or [read team records](#learning-records). Browse the [REST API](api.md) and [MCP tools](#tools).",
+  ...parts.map(x => {
+    if (x === transport) return "### Client protocol\n\n" + x.body
+    if (x.address) return "- [" + x.title + "](#" + x.id + ")"
+    return (x.title === x.group || !x.group ? "## " : "### ") + x.title + "\n\n" + x.body
+  })].join("\n\n")
+const icons = web("lucide-react")
+const icon = name => renderToStaticMarkup(h(icons[name], { size: 17, "aria-hidden": true }))
+const bars = icon("Menu")
+const art = { Start: "generic", Install: "network", Run: "blue", Content: "web" }
+for (const name of Object.values(art)) {
+  const file = "art/banner-" + name + ".png"
+  copyFileSync("web/public/" + file, join(out, file))
+}
+
 guides.forEach(([name, label], i) => {
   const path = name ? "docs/" + name : "docs"
   const root = name ? "../../" : "../"
   const from = name ? path + ".md" : "README.md"
-  const source = name ? read(from) : [quick, part("Install"), part("Guides"), part("State of the project")].join("\n")
+  const source = name === "api" ? overview : name ? read(from) : [quick, part("Install"), part("Guides"), part("State of the project")].join("\n")
   const title = name ? source.match(/^# (.+)$/m)[1] : "Try it"
   // The page has that title already.
   const { body, headings } = render(name ? source : source.replace("## Try it\n", ""), from, root, indexed(title, path + "/"))
-  const menu = Object.entries(groups).map(([group, entries]) => "<p>" + group + '</p><ul aria-label="' + group + '">' + entries.map(([n, l]) =>
-    '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + here(n === name) + ">" + l + "</a></li>").join("") + "</ul>").join("")
-  // The sections, each with its own parts folded below it.
-  const sections = []
-  for (const x of headings) if (x.sub && sections.length) sections.at(-1).parts.push(x); else sections.push({ ...x, parts: [] })
-  const entry = (x, below = "") => '<li><a href="#' + x.id + '">' + escape(x.name) + "</a>" + below + "</li>"
-  const contents = sections.map((x) => entry(x, x.parts.length ? "<details><summary>" + x.parts.length + (x.parts.length > 1 ? " parts" : " part") + '<span class="said"> of ' + escape(x.name) + "</span></summary><ul>" + x.parts.map((y) => entry(y)).join("") + "</ul></details>" : "")).join("")
+  const group = Object.keys(groups).find(g => groups[g].some(([n]) => n === name))
+  const menu = Object.entries(groups).map(([group, entries]) =>
+    '<details open data-group="' + group + '"><summary>' + group + '</summary><ul>' + entries.map(entry => {
+      const [n, l, symbol] = entry
+      return '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + here(n === name) + ">" + icon(symbol) + l + "</a></li>"
+    }).join("") + "</ul></details>").join("")
+  const contents = headings.map(x => '<li><a class="' + (x.sub ? "sub" : "") + '" href="#' + x.id + '">' + escape(x.name) + "</a></li>").join("")
   const near = (entry, word) => entry ? '<a href="' + root + "docs/" + (entry[0] && entry[0] + "/") + '"><small>' + word + "</small>" + entry[1] + "</a>" : "<span></span>"
   const first = source.replace(/^#.+\n+/, "").split("\n\n")[0].replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "")
   page(path, {
     title: title + " - Guildhall",
     description: name ? first : "Start Guildhall with Docker, connect your Ludus server, and find the guides.",
-    body: fill(read("site/guide.html"), { title: escape(title), body, menu, contents, label, pager: near(guides[i - 1], "Before") + near(guides[i + 1], "Next") }),
+    body: fill(read("site/guide.html"), { title: escape(title), body, menu, contents, group, bars, art: "art/banner-" + art[group] + ".png", pager: near(guides[i - 1], "Before") + near(guides[i + 1], "Next") }),
   })
 })
 
-const { body: reference, headings } = render(read("docs/api.md"), "docs/api.md", "../", indexed("API reference", "api/"), addresses)
-page("api", {
-  title: "API reference - Guildhall",
-  description: "What programs, AI agents and other systems may use of Guildhall: the Forge API, MCP, xAPI records, the audit and cmi5 launches.",
-  body: fill(read("site/api.html"), {
-    body: reference,
-    menu: headings.map((x, i) => (x.sub ? "" : (i ? "</ul>" : "") + '<p><a href="#' + x.id + '">' + escape(x.name) + '</a></p><ul aria-label="' + escape(x.name) + '">') +
-      (x.sub ? '<li><a href="#' + x.id + '">' + escape(x.name) + (x.verb ? ' <b class="' + x.verb.toLowerCase() + '">' + x.verb + "</b>" : "") + "</a></li>" : "")).join("") + "</ul>",
-  }),
-})
+const protocol = "2026-07-28"
+const errors = {
+  400: "invalid request", 404: "unavailable or unknown resource", 405: "use POST", 408: "request timed out",
+  409: "state changed or conflicts with this action", 413: "body too large", 422: "invalid archive",
+  502: "Ludus failed to return the catalog", 503: "temporarily unavailable",
+}
+function permissions(op) {
+  if (op.access === "public") return "Public. No credentials."
+  if (op.access === "reader") return "Record reader using HTTP Basic and X-Experience-API-Version: 1.0.3. Use the records helper."
+  if (op.access === "LMS") return "Browser launch from an LMS configured by an Admin."
+  if (op.address === "GET /api/me") return "Bearer API key or signed-in session. The hall helper sends the key."
+  if (op.access === "key" || op.name) return "Author or Admin · Bearer API key." + (op.name || op === transport ? "" : " Use the hall helper.")
+  if (op.address.includes("/learn/")) return "Your own signed-in learner session."
+  if (op.group === "Campaign portfolios") return "Admin or Class Instructor session. Reviewers must be outside the Class learner roster."
+  return "Admin session on the installation."
+}
+
+function toolGroup(tool) {
+  if (tool.hint === "reads") return "Read"
+  if (tool.hint === "destroys") return "Destroy"
+  if (tool.name === "start_test_run") return "Launch"
+  return tool.name === "send_test_answers" ? "Grade" : "Edit"
+}
+
+function navigation(item, root) {
+  const tools = !!item.name
+  const groups = Object.groupBy(tools ? commands : ops, x => tools ? toolGroup(x) : x.group)
+  return Object.entries(groups).map(([name, entries]) => "<p>" + escape(name) + "</p><ul>" + entries.map(x => {
+    const method = tools ? "MCP" : x.address.split(" ")[0]
+    return '<li><a href="' + root + (tools ? toolURL(x) : restURL(x)) + '"' + here(x === item) + ">" + escape(x.title) +
+      ' <b class="' + method.toLowerCase() + '">' + method + "</b></a></li>"
+  }).join("") + "</ul>").join("")
+}
+
+function argumentsTable(op) {
+  const rows = fields(op).map(f => {
+    const type = /^int/.test(f.type) ? "integer" : f.type === "[]file" ? "list of {path: string, text: string}" : f.type === "map[string]string" ? "string map" : typeLabel(f.type)
+    return "| `" + f.key + "` | " + type + (f.required ? ", required" : ", optional") + " | " + (f.about ?? "") +
+      (f.values ? " (" + f.values.join(", ") + ")" : "") + " |"
+  })
+  return "## Arguments\n\n| Name | Type | Use |\n|---|---|---|\n" + rows.join("\n")
+}
+
+function describe(op) {
+  if (op.name) {
+    const caution = ["Launch", "Destroy"].includes(toolGroup(op)) ? "\n\n**Ask for confirmation in your client first.** The server does not require a separate approval. Only use your own Test run." : ""
+    const more = op.name === "save_files" ? "\n\n" + parts.find(x => x.id === "tools").body.split("\n\n").at(-1) : ""
+    const continuation = fields(op).some(f => f.key === "from") ? "\n\nFor a long result, repeat the call with the byte offset shown at the end in `from`." : ""
+    return op.description + continuation + caution + "\n\n" + argumentsTable(op) + more
+  }
+  if (op === transport) return "Send one JSON-RPC message to the installation. This example calls list_projects with the current protocol. [See discovery, initialization and all supported versions](#client-protocol)."
+  const path = [...op.address.matchAll(/\{([^}]+)\}/g)].map(([, k]) => "`" + k + "` (" + (k === "release" ? "UUID" : ["slug", "name", "path...", "unit"].includes(k) ? "string" : "integer") + ", required)")
+  return [op.body.replace(/^```\w+\n[\s\S]*?^```/gm, "").trim(), path.length && "**Path** " + path.join(", "),
+    op.example && !op.body.includes("| Body |") && argumentsTable(op)].filter(Boolean).join("\n\n")
+}
+
+const legacy = '<nav hidden aria-label="Previous addresses">' + parts.map(x =>
+  '<a id="' + x.id + '" href="../' + destination(x.id) + '">' + escape(x.title) + "</a>").join("") + "</nav>"
+for (const op of [...ops, ...commands]) {
+  const tool = !!op.name
+  const section = tool ? "MCP tools" : "REST API"
+  const url = tool ? toolURL(op) : restURL(op)
+  const root = relative(url, "") + "/"
+  const [method, endpoint] = tool ? ["MCP", op.name] : op.address.split(" ")
+  const body = describe(op)
+  const [request, response] = tool ? toolExamples(op, transport) : operationExamples(op)
+  const code = (example, action) => renderToStaticMarkup(h(Code, { ...example, action: " " + action }))
+  const group = tool ? toolGroup(op) : op.group
+  const name = op.name ?? op.address
+  const access = permissions(op)
+  const result = tool ? "200 · JSON-RPC text in result.content. Check isError before using the text. Examples show fictional or shortened text."
+    : op.status + " · " + (formats[op.result] ?? "JSON. Examples may show only part of the response.")
+  const failures = tool || op === transport ? "401 for an invalid key, 403 for denied access. Check JSON-RPC error, then result.isError for a tool refusal. " +
+    '<a href="' + root + 'docs/api/#client-protocol">Protocol errors and limits</a>'
+    : [!["public", "LMS"].includes(op.access) && "401 missing or expired credentials", !op.access || op.access === "key" ? "403 insufficient permission" : "",
+      ...op.errors.map(n => n + " " + errors[n])].filter(Boolean).join(". ") || (op.access === "LMS" ? "The browser reports a refused launch if the launch data does not match." : "If the service is unreachable, check the installation and proxy.")
+  const setup = tool || op === transport ? "#mcp" : op.access === "reader" ? "#make-a-record-reader" : op.access === "key" ? "#make-an-api-key" : "#" + slug(group)
+  index.push([section, url, tool ? name + " · " + op.title : op.title, name + "\n" + body.replace(/[#`|*]/g, "").replace(/\s+/g, " ")])
+  page(url.slice(0, -1), {
+    title: (tool ? name : op.title) + " - " + section + " - Guildhall",
+    description: op.title + ". " + access,
+    body: fill(read("site/api.html"), {
+      section, group, root, bars, key: icon("KeyRound"), plug: icon("Plug"), setup, kind: tool ? "Tools" : "Endpoints",
+      connect: tool ? "Connect an MCP client" : "API and MCP guide", rest: here(!tool), mcp: here(tool),
+      menu: navigation(op, root), method, badge: method.toLowerCase(), path: escape(endpoint), title: escape(op.title),
+      access: escape(access), body: render(body, "docs/api.md", root).body, result, errors: failures,
+      samples: "<h2>Request" + (tool || op === transport ? " · " + protocol : "") + "</h2>" + code(request, "request") +
+        "<h2>Result · " + (op.status ?? 200) + "</h2>" + (response ? code(response, "result") : "<p>" + result + "</p>"),
+      legacy: url === "api/" ? legacy : "",
+    }),
+  })
+}
 writeFileSync(join(out, "search.json"), JSON.stringify(index.filter(([, , heading, words]) => heading || words)))
-console.log("Made " + (guides.length + 2) + " pages in " + out)
+console.log("Made " + (guides.length + ops.length + commands.length + 1) + " pages in " + out)

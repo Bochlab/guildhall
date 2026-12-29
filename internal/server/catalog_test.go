@@ -199,24 +199,26 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 	a := newApp(t)
 	cookie := a.adminCookie()
 	outside := filepath.Join(t.TempDir(), "secret.yml")
-	os.WriteFile(outside, []byte("ludus: []\n"), 0o644)
+	checkFixture(t, os.WriteFile(outside, []byte("ludus: []\n"), 0o644))
 	bp := func(name string) string { return filepath.Join(a.content, "blueprints", name) }
 	// copy makes a new Blueprint folder from kali-desktop with its id, and returns its path.
 	copyKali := func(name string) string {
 		dir := bp(name)
-		os.MkdirAll(dir, 0o755)
+		checkFixture(t, os.MkdirAll(dir, 0o755))
 		for _, f := range []string{"blueprint.yml", "range-config.yml", "guildhall.yml"} {
-			b, _ := os.ReadFile(filepath.Join(bp("kali-desktop"), f))
+			b, err := os.ReadFile(filepath.Join(bp("kali-desktop"), f))
+			checkFixture(t, err)
 			if f == "blueprint.yml" {
 				b = []byte(strings.Replace(string(b), "id: kali-desktop", "id: "+name, 1))
 			}
-			os.WriteFile(filepath.Join(dir, f), b, 0o644)
+			checkFixture(t, os.WriteFile(filepath.Join(dir, f), b, 0o644))
 		}
 		return dir
 	}
-	write := func(path, s string) { os.WriteFile(path, []byte(s), 0o644) }
+	write := func(path, s string) { checkFixture(t, os.WriteFile(path, []byte(s), 0o644)) }
 	edit := func(path, old, new string) {
-		b, _ := os.ReadFile(path)
+		b, err := os.ReadFile(path)
+		checkFixture(t, err)
 		write(path, strings.Replace(string(b), old, new, 1))
 	}
 
@@ -238,7 +240,7 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 	edit(filepath.Join(d, "blueprint.yml"), "id: wrong-id", "id: other")
 	d = copyKali("role-without-meta")
 	edit(filepath.Join(d, "range-config.yml"), "- guildhall_xrdp", "- guildhall_xrdp\n      - nometa")
-	os.MkdirAll(filepath.Join(a.content, "ansible/roles/nometa/tasks"), 0o755)
+	checkFixture(t, os.MkdirAll(filepath.Join(a.content, "ansible/roles/nometa/tasks"), 0o755))
 	write(filepath.Join(a.content, "ansible/roles/nometa/tasks/main.yml"), "- ansible.builtin.debug: {}\n")
 	// Guildhall installs its grader role from its own copy; a Blueprint must not bring one.
 	d = copyKali("grader-role")
@@ -248,7 +250,7 @@ func TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason(t *testing.T) {
 	// Ludus installs this role as acme.web, so a deploy naming its folder fails (seen live on 2.3.11).
 	d = copyKali("role-by-folder")
 	edit(filepath.Join(d, "range-config.yml"), "- guildhall_xrdp", "- guildhall_xrdp\n      - webrole")
-	os.MkdirAll(filepath.Join(a.content, "ansible/roles/webrole/meta"), 0o755)
+	checkFixture(t, os.MkdirAll(filepath.Join(a.content, "ansible/roles/webrole/meta"), 0o755))
 	write(filepath.Join(a.content, "ansible/roles/webrole/meta/main.yml"), "galaxy_info:\n  author: acme\n  role_name: web\n")
 
 	want := map[string]string{
@@ -297,7 +299,7 @@ func TestARangeDesignUsesARoleOfItsCollection(t *testing.T) {
 			return strings.Replace(s, "- guildhall_xrdp", "- guildhall_xrdp\n      - acme.windows.users\n      - name: acme.windows.shares", 1)
 		},
 	})
-	os.WriteFile(filepath.Join(a.content, "blueprints/kali-desktop/requirements.yml"), []byte("collections:\n  - name: acme.windows\n    version: 1.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints/kali-desktop/requirements.yml"), []byte("collections:\n  - name: acme.windows\n    version: 1.0.0\n"), 0o644))
 	got := []string{}
 	for _, d := range a.submitted(cookie)["kali-desktop"]["dependencies"].([]any) {
 		d := d.(map[string]any)
@@ -340,11 +342,11 @@ func TestALinkInAnArchiveRefusesItAndLooseFilesAreNoProject(t *testing.T) {
 	pack := func(links ...*tar.Header) []byte {
 		var buf bytes.Buffer
 		w := tar.NewWriter(&buf)
-		w.AddFS(os.DirFS(a.content))
+		checkFixture(t, w.AddFS(os.DirFS(a.content)))
 		for _, h := range links {
-			w.WriteHeader(h)
+			checkFixture(t, w.WriteHeader(h))
 		}
-		w.Close()
+		checkFixture(t, w.Close())
 		return buf.Bytes()
 	}
 	for at, to := range map[string]string{"blueprints/kali-desktop/more.yml": "/etc/passwd", "ansible/roles/more": "../../elsewhere", "blueprints/linked": "kali-desktop"} {
@@ -358,7 +360,7 @@ func TestALinkInAnArchiveRefusesItAndLooseFilesAreNoProject(t *testing.T) {
 	if status, body, _ := a.raw("GET", "/api/forge", cookie); status != 200 || strings.Contains(body, "kali-desktop") {
 		t.Fatalf("a refused archive saved something: %d %s", status, body)
 	}
-	os.WriteFile(filepath.Join(a.content, "blueprints", "README.md"), []byte("notes\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "README.md"), []byte("notes\n"), 0o644))
 	status, body := a.post(cookie, "/api/forge/archives", pack())
 	var got []map[string]any
 	json.Unmarshal(body, &got)
@@ -433,8 +435,8 @@ func TestTheReviewShowsEveryFileOfARoleAndWhatChanged(t *testing.T) {
 	a.editContent(map[string]func(string) string{
 		"ansible/roles/guildhall_xrdp/tasks/main.yml": func(s string) string { return s + "\n- name: One more step\n  ansible.builtin.debug: {}\n" },
 	})
-	os.MkdirAll(filepath.Join(a.content, "ansible/roles/guildhall_xrdp/files"), 0o755)
-	os.WriteFile(filepath.Join(a.content, "ansible/roles/guildhall_xrdp/files/logo.bin"), []byte{0xff, 0xfe, 0}, 0o644)
+	checkFixture(t, os.MkdirAll(filepath.Join(a.content, "ansible/roles/guildhall_xrdp/files"), 0o755))
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "ansible/roles/guildhall_xrdp/files/logo.bin"), []byte{0xff, 0xfe, 0}, 0o644))
 	next := a.must(200, a.submit(cookie, "kali-desktop"))
 	if next["since"] != 1.0 || next["revision"] != 2.0 {
 		t.Fatalf("what the review compares with: %v", next)
@@ -470,12 +472,12 @@ func TestTheReviewShowsEveryFileOfARoleAndWhatChanged(t *testing.T) {
 func (a *app) writeTemplate(dir, name string, files map[string]string) {
 	a.t.Helper()
 	p := filepath.Join(a.content, "templates", dir)
-	os.MkdirAll(p, 0o755)
+	checkFixture(a.t, os.MkdirAll(p, 0o755))
 	hcl := "variable \"vm_name\" {\n  type    = string\n  default = \"" + name + "\"\n}\n\nsource \"proxmox-iso\" \"vm\" {\n  vm_name = var.vm_name\n  http_directory = \"http\"\n}\n\nbuild {\n  sources = [\"source.proxmox-iso.vm\"]\n}\n"
-	os.WriteFile(filepath.Join(p, dir+".pkr.hcl"), []byte(hcl), 0o644)
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, dir+".pkr.hcl"), []byte(hcl), 0o644))
 	for f, s := range files {
-		os.MkdirAll(filepath.Dir(filepath.Join(p, f)), 0o755)
-		os.WriteFile(filepath.Join(p, f), []byte(s), 0o644)
+		checkFixture(a.t, os.MkdirAll(filepath.Dir(filepath.Join(p, f)), 0o755))
+		checkFixture(a.t, os.WriteFile(filepath.Join(p, f), []byte(s), 0o644))
 	}
 }
 
@@ -483,9 +485,9 @@ func (a *app) writeTemplate(dir, name string, files map[string]string) {
 func (a *app) writeBlueprint(id, template string) {
 	a.t.Helper()
 	p := filepath.Join(a.content, "blueprints", id)
-	os.MkdirAll(p, 0o755)
-	os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: "+id+"\nname: "+id+"\nversion: 1.0.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644)
-	os.WriteFile(filepath.Join(p, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-box\"\n    hostname: box\n    template: "+template+"\n    vlan: 10\n    ip_last_octet: 10\n    ram_gb: 2\n    cpus: 2\n"), 0o644)
+	checkFixture(a.t, os.MkdirAll(p, 0o755))
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, "blueprint.yml"), []byte("id: "+id+"\nname: "+id+"\nversion: 1.0.0\nconfig: range-config.yml\ndescription: A test.\n"), 0o644))
+	checkFixture(a.t, os.WriteFile(filepath.Join(p, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-box\"\n    hostname: box\n    template: "+template+"\n    vlan: 10\n    ip_last_octet: 10\n    ram_gb: 2\n    cpus: 2\n"), 0o644))
 }
 
 func TestAFolderTemplateIsStoredAtSubmitAndApprovalInstallsAndBuildsTheStoredCopy(t *testing.T) {
@@ -657,8 +659,8 @@ func TestARoleFolderLudusWouldRenameRefusesTheFolder(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	cookie := a.adminCookie()
-	os.MkdirAll(filepath.Join(a.content, "ansible/roles/my role/meta"), 0o755)
-	os.WriteFile(filepath.Join(a.content, "ansible/roles/my role/meta/main.yml"), []byte("galaxy_info: {}\n"), 0o644)
+	checkFixture(t, os.MkdirAll(filepath.Join(a.content, "ansible/roles/my role/meta"), 0o755))
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "ansible/roles/my role/meta/main.yml"), []byte("galaxy_info: {}\n"), 0o644))
 	if r := a.submit(cookie, "kali-desktop"); r.status != 422 || !strings.Contains(r.body["error"].(string), "ansible/roles/my role: a role folder's name may hold only") {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
@@ -684,7 +686,7 @@ func TestABlueprintFolderMayBringItsOwnBannerFrozenAtSubmit(t *testing.T) {
 	a.writeBlueprint("bannered", "debian-13-x64-server-template")
 	banner := filepath.Join(a.content, "blueprints", "bannered", "banner.png")
 	first := pngOf(t, 384, 128, color.RGBA{0x4d, 0xa3, 0xff, 0xff})
-	os.WriteFile(banner, first, 0o644)
+	checkFixture(t, os.WriteFile(banner, first, 0o644))
 	if r := a.submit(cookie, "bannered"); r.status != 200 || r.body["state"] != "review" {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
@@ -705,7 +707,7 @@ func TestABlueprintFolderMayBringItsOwnBannerFrozenAtSubmit(t *testing.T) {
 
 	// A new banner in the folder changes nothing submitted, until it is submitted as a new version.
 	second := pngOf(t, 384, 128, color.RGBA{0xff, 0x9a, 0x2e, 0xff})
-	os.WriteFile(banner, second, 0o644)
+	checkFixture(t, os.WriteFile(banner, second, 0o644))
 	if _, body, _ := a.raw("GET", path, cookie); body != string(first) {
 		t.Fatal("the stored banner changed with the folder")
 	}
@@ -714,11 +716,11 @@ func TestABlueprintFolderMayBringItsOwnBannerFrozenAtSubmit(t *testing.T) {
 	}
 
 	// What is not a PNG, or too big to be a banner, is refused with the reason.
-	os.WriteFile(banner, []byte("not a picture"), 0o644)
+	checkFixture(t, os.WriteFile(banner, []byte("not a picture"), 0o644))
 	if r := a.submit(cookie, "bannered"); r.status != 422 || !strings.Contains(fmt.Sprint(r.body["error"]), "banner.png") {
 		t.Fatalf("not a PNG: %d %v", r.status, r.body)
 	}
-	os.WriteFile(banner, pngOf(t, 4000, 4000, color.Black), 0o644)
+	checkFixture(t, os.WriteFile(banner, pngOf(t, 4000, 4000, color.Black), 0o644))
 	if r := a.submit(cookie, "bannered"); r.status != 422 || !strings.Contains(fmt.Sprint(r.body["error"]), "banner.png") {
 		t.Fatalf("too big: %d %v", r.status, r.body)
 	}

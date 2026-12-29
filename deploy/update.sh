@@ -14,6 +14,8 @@ apply_package() {
   version=$(./guildhall version)
   [[ -n $version ]] || fail "could not read the new version"
 
+  [[ -z ${EXPECTED_VERSION:-} || $version == "$EXPECTED_VERSION" ]] || fail "unexpected release version"
+
   if [[ -x $cmd ]]; then
     [[ -f /etc/guildhall/guildhall.env ]] || fail "missing settings"
     if [[ -f $stamp ]] && sha256sum --check --status "$stamp" &&

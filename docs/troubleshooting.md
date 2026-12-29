@@ -10,7 +10,15 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 ### "Something went wrong in Guildhall", with a code
 
 - **Cause**: a fault of Guildhall's own, or of its database. The person cannot do anything about it, so they read a code only.
-- **Fix**: look for the code in the log, such as `journalctl -u guildhall | grep K7QX2M5P`. The line says in `err` what it was. When it is not clear from that, [open an issue](https://github.com/Bochlab/guildhall/issues) with the line, without names or addresses.
+- **Fix**: look for the code in the log, such as `journalctl -u guildhall | grep K7QX2M5P`. The line gives a failure category in `err`. Correlate it with the request ID and the time of the operation. Keep the original line private.
+
+## Share a support summary
+
+Start with the version, installation method, database engine, approximate time, operation, status, generated request ID or short error code, and whether retrying helped. Reproduce with fictional data. Type the summary into a new document and review it before sharing. For example, “Opening Classes on SQLite returned 500 at 14:05 UTC, code K7QX2M5P. The next request succeeded.”
+
+Raw application logs and Admin audit views can identify people and their actions. Record exports contain private learning data. Neither is a support bundle. Keep those views and downloads with authorized administrators. Never attach a backup, setup link, browser trace, HAR, console recording, Range log, proxy log, settings or headers. Remove addresses, names, paths, query values, tokens, invitations, credentials, submissions, grades and feedback from any excerpt. Check screenshots for open tabs and notifications.
+
+[Check both proxy hosts](proxy.md#keep-diagnostics-private) and restrict the original evidence to the incident team. Set a local expiry, rotate logs and remove copies from tickets and shared storage when no longer needed. If a secret may have escaped, revoke it and [report privately](../SECURITY.md). Keep real logs out of public issues.
 
 ## Setup and sign-in
 

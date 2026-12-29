@@ -2,8 +2,8 @@ package server_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// TestLoad measures a full install while one Range deploys: 300 learners, 30 Courses and 100 open pages. It proves
-// nothing, so it runs only when asked for, alone, and prints what it measured (docs/dev/testing.md):
+// TestLoad verifies notifications during concurrent changes and measures HTTP requests.
+// Run it alone on each engine as described in docs/dev/testing.md.
 //
 //	GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v
 func TestLoad(t *testing.T) {
@@ -42,14 +42,14 @@ func TestLoad(t *testing.T) {
 	// Reuse the Admin's login. Signing in for each invite would end the login used for assignments and staff pages.
 	learners := make([]string, 90)
 	for i := range learners {
-		learners[i] = a.addPersonAs(admin, fmt.Sprintf("p%03d@example.com", i), false, false)
+		learners[i] = a.addPersonAs(admin, loadEmail(i), false, false)
 	}
 	teachers := make([]string, 5)
 	for i := range teachers {
 		teachers[i] = a.addPersonAs(admin, fmt.Sprintf("t%d@example.com", i), false, true)
 	}
 	for i := len(learners); i < people; i++ {
-		a.sql("INSERT INTO people (email, password_hash) VALUES ($1, '')", fmt.Sprintf("p%03d@example.com", i))
+		a.sql("INSERT INTO people (email, password_hash) VALUES ($1, '')", loadEmail(i))
 	}
 	for i, class := range in {
 		a.sql("INSERT INTO class_people (class_id, person_id) SELECT CAST($1 AS bigint), id FROM people WHERE email LIKE 'p%' AND id % $2 = $3", class, classes, i)
@@ -87,6 +87,7 @@ func TestLoad(t *testing.T) {
 		pages = append(pages, page{c, []string{loadLists[i%2], "/api/ranges", "/api/waiting"}}, page{admin, []string{loadLists[i%2], "/api/ranges", "/api/waiting"}})
 	}
 
+	campaign := a.loadCampaign(admin, teachers[0], learners)
 	id := a.launch(learners[0], map[string]any{"blueprintId": a.publishedDesign(admin, "kali-desktop")["id"]})["id"].(float64)
 	a.waitState(learners[0], id, "deploying")
 	a.sweep, a.poll = time.Minute, 10*time.Second // from here on as Guildhall runs
@@ -94,77 +95,126 @@ func TestLoad(t *testing.T) {
 
 	ctx, stop := context.WithCancel(t.Context())
 	var wg sync.WaitGroup
-	var told, sent atomic.Int64
-	read := func(path, cookie string) time.Duration {
-		req, _ := http.NewRequestWithContext(ctx, "GET", a.url+path, nil)
-		req.Header.Set("Cookie", cookie)
-		began := time.Now()
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return 0
+	defer func() { stop(); wg.Wait() }()
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	var current atomic.Pointer[loadStats]
+	warm := newLoadStats()
+	warmStart := time.Now()
+	t.Cleanup(func() {
+		if warm.completed != warm.attempts {
+			warm.report(t, time.Since(warmStart).Seconds())
 		}
-		n, _ := io.Copy(io.Discard, res.Body)
-		res.Body.Close()
-		if res.StatusCode != 200 {
-			t.Errorf("GET %s: %d", path, res.StatusCode)
-		}
-		sent.Add(n)
-		return time.Since(began)
-	}
+	})
+	current.Store(warm)
+	var told atomic.Int64
+	ready := make(chan struct{}, len(pages))
 	for _, p := range pages {
 		news := a.events("/api/events?on="+strings.Join(p.on, "&on="), p.cookie)
 		wg.Go(func() {
+			seen := map[string]bool{}
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case m := <-news:
-					told.Add(1)
-					for _, path := range p.on {
-						if strings.Contains(m, `"`+path+`"`) {
-							read(path, p.cookie)
+				case m, ok := <-news:
+					if !ok {
+						t.Error("page stream closed")
+						return
+					}
+					var event struct{ Path string }
+					if json.Unmarshal([]byte(m), &event) != nil || !slices.Contains(p.on, event.Path) {
+						t.Error("invalid page event")
+						return
+					}
+					if seen[event.Path] {
+						told.Add(1)
+					}
+					current.Load().request(client, a.url, event.Path, p.cookie, nil)
+					if !seen[event.Path] {
+						seen[event.Path] = true
+						if len(seen) == len(p.on) {
+							ready <- struct{}{}
 						}
 					}
 				}
 			}
 		})
 	}
-	time.Sleep(10 * time.Second) // every page has read what it shows, and is quiet
+	timeout := time.After(30 * time.Second)
+	for range pages {
+		select {
+		case <-ready:
+		case <-timeout:
+			t.Fatal("pages did not finish initial reads")
+		}
+	}
+	observers := []string{teachers[0], admin}
+	watches := make([]progressWatch, len(observers))
+	connect := func() {
+		for i, cookie := range observers {
+			if watches[i].cancel != nil {
+				watches[i].cancel()
+				for range watches[i].tags {
+				}
+			}
+			watches[i] = watchProgress(t, a.url, campaign.progress, cookie)
+		}
+	}
+	connect()
+	time.Sleep(10 * time.Second)
 	runtime.GC()
 	var was, now runtime.MemStats
 	runtime.ReadMemStats(&was)
 	a.queries.take()
-	toldAt, sentAt, began := told.Load(), sent.Load(), time.Now()
-	took, top := map[string][]time.Duration{}, uint64(0)
-	probes := map[string]string{"/api/home": learners[1], loadLists[0]: admin, loadLists[1]: admin}
-	for time.Since(began) < window {
-		for path, cookie := range probes {
-			took[path] = append(took[path], read(path, cookie))
+	stats := newLoadStats()
+	current.Store(stats)
+	toldAt, began := told.Load(), time.Now()
+	// Cleanup runs even after a fatal verification error, once all workers have stopped.
+	var spent float64
+	t.Cleanup(func() {
+		if spent == 0 {
+			spent = time.Since(began).Seconds()
+			t.Log("partial measurement")
+		}
+		stats.report(t, spent)
+	})
+	top := was.HeapInuse
+	send := func(path, cookie string, body any) { stats.request(client, a.url, path, cookie, body) }
+	round, updates := 0, 0
+	for time.Since(began) < window || round < loadRounds {
+		if round < loadRounds && time.Since(began) >= time.Duration(round)*window/loadRounds {
+			if round == loadRounds/2 {
+				connect()
+			}
+			campaign.change(a, round, admin, teachers[0], learners[round], send)
+			for i, cookie := range observers {
+				updates += watches[i].verify(t, round, func() ([]byte, string, bool) { return stats.request(client, a.url, campaign.progress, cookie, nil) })
+			}
+			round++
+		}
+		send("/api/home", learners[1], nil)
+		for _, path := range loadLists {
+			send(path, admin, nil)
 		}
 		runtime.ReadMemStats(&now)
 		top = max(top, now.HeapInuse)
 		time.Sleep(time.Second)
 	}
-	spent := time.Since(began).Seconds()
+	stop()
+	wg.Wait()
+	spent = time.Since(began).Seconds()
+	runtime.ReadMemStats(&now)
 	n, all := a.queries.take(), 0
 	for _, x := range n {
 		all += x
 	}
-	t.Logf("%d learners, %d staff, %d Courses, %d open pages, %.0f s", people, len(teachers)+1, courses, len(pages), spent)
-	t.Logf("queries per second: %.0f", float64(all)/spent)
-	t.Logf("memory: %.0f MB of heap at most, %.1f MB allocated per second", float64(top)/1e6, float64(now.TotalAlloc-was.TotalAlloc)/1e6/spent)
-	t.Logf("pages told of news: %d; answers sent: %.1f MB", told.Load()-toldAt, float64(sent.Load()-sentAt)/1e6)
-	for _, path := range slices.Sorted(maps.Keys(took)) {
-		d := slices.Sorted(slices.Values(took[path]))
-		t.Logf("time to answer %s: %s in the middle, %s at worst", path, d[len(d)/2].Round(100*time.Microsecond), d[len(d)-1].Round(100*time.Microsecond))
-	}
+	t.Logf("%d learners, %d staff, %d Courses, %d open pages + 2 progress streams, 10s warm-up, %.2fs measured, %s/%s GOMAXPROCS=%d", people, len(teachers)+1, courses, len(pages), spent, runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0))
+	t.Logf("%d rounds of submission, release and roster change with 100ms query delay; 2 reconnects; notifications: %d page, %d progress (%d verified session updates)", round, told.Load()-toldAt, updates, round*len(observers))
+	t.Logf("queries=%d (%.1f/s), peak sampled heap=%.1f MB, allocated=%.1f MB/s", all, float64(all)/spent, float64(max(top, now.HeapInuse))/1e6, float64(now.TotalAlloc-was.TotalAlloc)/1e6/spent)
 	names := slices.SortedFunc(maps.Keys(n), func(a, b string) int { return n[b] - n[a] })
 	for _, name := range names[:min(12, len(names))] {
 		t.Logf("  %6d %s", n[name], name)
 	}
-	stop()
-	wg.Wait()
 }
 
-// loadLists are the two long lists that staff keep open.
 var loadLists = []string{"/api/people/page", "/api/assignments/page"}

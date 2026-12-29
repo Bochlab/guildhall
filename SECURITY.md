@@ -14,15 +14,25 @@ Only the [newest release](https://github.com/Bochlab/guildhall/releases/latest) 
 
 ## Check what you downloaded
 
-`checksums.txt` of a release finds a file that was damaged or mixed up on its way. It does not say who made it, as whoever could replace a file could replace the list. For that, each file and the image carry a signed statement that this repository's release workflow made them, and from which commit. Check it with the [GitHub CLI](https://cli.github.com), signed in to any account:
+Verify **before** extracting files, running a wizard, installing or upgrading. Use a trusted checkout and a connected staging machine with Bash, GNU coreutils, Docker Buildx and a signed-in [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) supporting source ref and digest checks. Get the approved full commit independently from the reviewed release change. Check the tag against it. Choose an empty directory for the downloads.
 
-```sh
-by=https://github.com/Bochlab/guildhall/.github/workflows/release.yml@refs/tags/v0.2.0
-gh attestation verify guildhall_linux_amd64.tar.gz --repo Bochlab/guildhall --cert-identity $by
-gh attestation verify oci://ghcr.io/bochlab/guildhall:v0.2.0 --repo Bochlab/guildhall --cert-identity $by
+```bash
+set -euo pipefail
+tag=v0.2.0
+commit=$(git rev-parse "$tag^{commit}")
+test "$commit" = "${APPROVED_COMMIT:?set this to the reviewed 40-character revision}"
+stage=$(mktemp -d)
+gh release download "$tag" --repo Bochlab/guildhall --dir "$stage"
+image=ghcr.io/bochlab/guildhall
+digest=$(docker buildx imagetools inspect "$image:$tag" | awk '/^Digest:/ {print $2}')
+scripts/verify-release.sh "$stage" "$tag" "$commit" "$digest"
 ```
 
-It fails for a file that another workflow or version made. `docker pull` prints the digest of the image it got, which must be the one named there.
+The [verification script](scripts/verify-release.sh) checks the signed origin of checksums.txt and every file against the exact tag, commit and `Bochlab/guildhall/.github/workflows/release.yml`. It checks the payload checksums and verifies the image by digest. A checksum alone only detects damage. Stop on any mismatch, missing evidence or unavailable verifier. Keep the current service and data untouched. Recheck the release with its publisher through a trusted channel. Private builds can lack public attestations.
+
+Install only from that verified directory. For Linux and Proxmox, use its archive and scripts instead of downloading them again. For Compose, copy env.example to a private .env and set `GUILDHALL_IMAGE=ghcr.io/bochlab/guildhall@sha256:…` with the verified digest. For Helm, use the verified chart and set image.tag to the version followed by @ and the digest, for example `v0.2.0@sha256:…`.
+
+For offline staging, carry the verified files and image in an OCI archive that preserves the manifest index. Record the approved revision, tag, checksum of checksums.txt and image digest separately on a trusted channel. At the destination verify that checksum first, then run `sha256sum --strict --check checksums.txt` inside the transferred directory. Check the imported index digest in the destination registry before using it. Never substitute a fresh tag lookup or a different platform image. Installation and normal operation need no ongoing connection to the verification service.
 
 The licences of what is in a release are in `THIRD_PARTY_NOTICES.txt` of the archive, under `/usr/share/doc/guildhall` in the image, and at `/licenses.txt` of a running Guildhall.
 

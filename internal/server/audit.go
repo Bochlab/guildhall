@@ -180,7 +180,7 @@ func (s *Server) audit(r *http.Request, action, actor string, args ...any) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 	defer cancel()
 	if err := s.audits.Record(ctx, e); err != nil {
-		s.log.Error("audit event not kept", "action", action, "request", requestID(r), "err", err)
+		s.log.Error("audit event not kept", "action", action, "request", requestID(r), "err", diagnosticKind(err))
 	}
 }
 

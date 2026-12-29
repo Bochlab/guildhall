@@ -238,8 +238,10 @@ func zipOf(t *testing.T, files map[string]string) string {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		w, _ := zw.Create(name)
-		io.WriteString(w, files[name])
+		w, err := zw.Create(name)
+		checkFixture(t, err)
+		_, err = io.WriteString(w, files[name])
+		checkFixture(t, err)
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
@@ -294,7 +296,7 @@ func TestAnAuthorReadsEveryReleaseAndNobodysResults(t *testing.T) {
 	id := a.submitFolder(admin, "pub")
 	banner := pngOf(t, 384, 128, color.RGBA{0x4d, 0xa3, 0xff, 0xff})
 	a.writeBlueprint("bannered", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "bannered", "banner.png"), banner, 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "bannered", "banner.png"), banner, 0o644))
 	a.submit(admin, "bannered")
 	_, designs := a.blueprints(admin)
 	reads := []string{"/api/courses", "/api/blueprints", fmt.Sprintf("/api/blueprints/%v/banner", designs["bannered"]["id"])}

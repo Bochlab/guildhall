@@ -1,5 +1,5 @@
 # The ADL LMS test suite (lts/ at the pinned commit, the build context) with the Chromium its Puppeteer pins.
-FROM node:18
+FROM node:18@sha256:c6ae79e38498325db67193d391e6ec1d224d96c693a8a4d943498556716d3783
 RUN apt-get update && apt-get install -y --no-install-recommends libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
     libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libxshmfence1 \
     libx11-xcb1 libxss1 libgtk-3-0 && rm -rf /var/lib/apt/lists/*

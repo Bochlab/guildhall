@@ -95,8 +95,8 @@ func TestE2EServer(t *testing.T) {
 	if err := os.MkdirAll(broken, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(broken, "blueprint.yml"), []byte("manifest_version: 1\nid: broken-lab\nname: Broken lab\nversion: 0.1.0\nconfig: range-config.yml\n"), 0o644)
-	os.WriteFile(filepath.Join(broken, "range-config.yml"), []byte("ludus: [\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(broken, "blueprint.yml"), []byte("manifest_version: 1\nid: broken-lab\nname: Broken lab\nversion: 0.1.0\nconfig: range-config.yml\n"), 0o644))
+	checkFixture(t, os.WriteFile(filepath.Join(broken, "range-config.yml"), []byte("ludus: [\n"), 0o644))
 	// A CTF, so the flows see its Scoreboard.
 	a.writeCourse("first-flag", map[string]string{
 		"course.yml": "title: First flag\ndescription: A one-flag CTF.\nstyle: ctf\nunits:\n  - key: flag\n    title: Capture it\n    blueprint: kali-desktop\n    instructions: flag.md\n    checks:\n      - {key: answer, kind: flag, description: The flag, points: 10, answer: guildhall}\n",

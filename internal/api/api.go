@@ -3083,3 +3083,13 @@ type CampaignPortfolio struct {
 	Text           string          `json:"text"`
 	Mark           *CampaignMark   `json:"mark,omitempty"`
 }
+
+// RemovalImpact counts portfolios, including those of former members.
+type RemovalImpact struct {
+	Rubric      bool   `json:"rubric"`
+	Submissions int    `json:"submissions"`
+	Feedback    int    `json:"feedback"`
+	Grades      int    `json:"grades"`
+	Drafts      int    `json:"drafts"`
+	Review      string `json:"review"`
+}

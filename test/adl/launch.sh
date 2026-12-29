@@ -17,10 +17,10 @@ docker network create --label "$label" "$net" >/dev/null
 # Databases in memory; MySQL's own place would be a volume.
 mysql=$(docker run -d --label "$label" --network "$net" --network-alias rdbms --tmpfs /var/lib/mysql \
   -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_USER=catapult -e MYSQL_PASSWORD=quartz -e MYSQL_DATABASE=catapult_player \
-  mysql:8.0.31 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password)
+  mysql:8.0.31@sha256:3d7ae561cf6095f6aca8eb7830e1d14734227b1fb4748092f2be2cfbccf7d614 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password)
 store=$(docker run -d --label "$label" --network "$net" --network-alias lrs --tmpfs /db -e LRSQL_DB_NAME=/db/lrs.db \
   -e LRSQL_API_KEY_DEFAULT=suite -e LRSQL_API_SECRET_DEFAULT=suite -e LRSQL_ADMIN_USER_DEFAULT=suite -e LRSQL_ADMIN_PASS_DEFAULT=suitesuite \
-  -p 127.0.0.1::8080 --platform linux/amd64 yetanalytics/lrsql:v0.9.13)
+  -p 127.0.0.1::8080 --platform linux/amd64 yetanalytics/lrsql:v0.9.13@sha256:a2efcda6fe864721d0ae28a5b788d24903082090d98f82c9e809b6cdea98c864)
 wait_for() { # container, command...
   local id=$1
   shift

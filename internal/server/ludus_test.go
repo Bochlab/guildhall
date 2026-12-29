@@ -209,7 +209,7 @@ func TestCAFileAndFingerprintReplaceTheConfirmation(t *testing.T) {
 	caFile := func(f *fakeludus.Server) func(*ludus.Config) {
 		return func(c *ludus.Config) {
 			path := filepath.Join(t.TempDir(), "ca.pem")
-			os.WriteFile(path, f.CertificatePEM(), 0o600)
+			checkFixture(t, os.WriteFile(path, f.CertificatePEM(), 0o600))
 			c.CAFile = path
 		}
 	}

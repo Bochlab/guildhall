@@ -348,7 +348,7 @@ func TestASkippedCollectionIsComparedWithTheInstalledVersion(t *testing.T) {
 	admin := a.adminCookie()
 	collection := func(slug, version string) any {
 		a.writeBlueprint(slug, "debian-13-x64-server-template")
-		os.WriteFile(filepath.Join(a.content, "blueprints", slug, "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: "+version+"\n"), 0o644)
+		checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", slug, "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: "+version+"\n"), 0o644))
 		if r := a.submit(admin, slug); r.status != 200 {
 			t.Fatalf("submit %s: %d %v", slug, r.status, r.body)
 		}

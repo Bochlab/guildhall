@@ -2,8 +2,10 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -329,7 +331,7 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 	}
 	request := w.Header().Get("X-Request-Id")
 	code := request[:min(8, len(request))]
-	s.log.Error("request failed", "code", code, "request", request, "err", err)
+	s.log.Error("request failed", "code", code, "request", request, "err", diagnosticKind(err))
 	if db.IsBusy(err) { // nothing of the write was kept
 		tryAgain(w, "Guildhall is busy. Try again in a few seconds.")
 		return
@@ -399,4 +401,19 @@ func fail(w http.ResponseWriter, status int, msg string) { reply(w, status, api.
 func busy(w http.ResponseWriter, err error) {
 	w.Header().Set("Retry-After", "5")
 	fail(w, http.StatusServiceUnavailable, err.Error())
+}
+
+// Errors can embed the full URL, remote response or a database value. Keep
+// the request ID and failure class without rendering untrusted text.
+func diagnosticKind(err error) string {
+	switch {
+	case db.IsBusy(err):
+		return "database busy"
+	case errors.Is(err, context.Canceled):
+		return "request cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline exceeded"
+	default:
+		return fmt.Sprintf("%T", err)
+	}
 }

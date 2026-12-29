@@ -273,9 +273,15 @@ func TestCourseSubmitRefusesWhatItCannotReadOrTrustWithTheReason(t *testing.T) {
 	// that is not there is 404.
 	var buf bytes.Buffer
 	w := tar.NewWriter(&buf)
-	w.WriteHeader(&tar.Header{Name: "courses/bad/course.yml", Mode: 0o644})
-	w.WriteHeader(&tar.Header{Name: "courses/bad/one.md", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"})
-	w.Close()
+	if err := w.WriteHeader(&tar.Header{Name: "courses/bad/course.yml", Mode: 0o644}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WriteHeader(&tar.Header{Name: "courses/bad/one.md", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if status, body := a.post(admin, "/api/forge/archives", buf.Bytes()); status != 422 || !strings.Contains(string(body), "link") {
 		t.Fatalf("a link: %d %s", status, body)
 	}

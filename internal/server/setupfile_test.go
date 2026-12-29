@@ -218,36 +218,45 @@ func TestAStartRefusesASetupFileItCannotProtect(t *testing.T) {
 		}
 		return err
 	}
+	writeToken := func(dir string, mode os.FileMode) {
+		t.Helper()
+		path := filepath.Join(dir, "setup-token")
+		checkFixture(t, os.WriteFile(path, []byte(token+"\n"), 0o600))
+		// Exercise the requested exposure even under a restrictive umask.
+		checkFixture(t, os.Chmod(path, mode))
+	}
 	for name, prepare := range map[string]func(dir string){
-		"read-only, empty": func(dir string) { os.Chmod(dir, 0o500) },
+		"read-only, empty": func(dir string) { checkFixture(t, os.Chmod(dir, 0o500)) },
 		"read-only, with token": func(dir string) {
-			os.WriteFile(filepath.Join(dir, "setup-token"), []byte(token+"\n"), 0o600)
-			os.Chmod(dir, 0o500)
+			writeToken(dir, 0o600)
+			checkFixture(t, os.Chmod(dir, 0o500))
 		},
-		"token readable by all":   func(dir string) { os.WriteFile(filepath.Join(dir, "setup-token"), []byte(token+"\n"), 0o644) },
-		"token readable by group": func(dir string) { os.WriteFile(filepath.Join(dir, "setup-token"), []byte(token+"\n"), 0o640) },
+		"token readable by all":   func(dir string) { writeToken(dir, 0o644) },
+		"token readable by group": func(dir string) { writeToken(dir, 0o640) },
 	} {
 		dir := t.TempDir()
 		prepare(dir)
-		t.Cleanup(func() { os.Chmod(dir, 0o700) })
+		t.Cleanup(func() { checkFixture(t, os.Chmod(dir, 0o700)) })
 		if err := use(dir); err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "setup-token")) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "setup-token"), []byte(token+"\n"), 0o600)
+	writeToken(dir, 0o600)
 	if err := use(dir); err != nil {
 		t.Fatalf("a private token: %v", err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "setup-token")); strings.TrimSpace(string(b)) != token {
+	b, err := os.ReadFile(filepath.Join(dir, "setup-token"))
+	checkFixture(t, err)
+	if strings.TrimSpace(string(b)) != token {
 		t.Fatalf("the private token was replaced: %q", b)
 	}
 
 	// An exposed token: the start names the recovery, and following it (the command with --rotate, as the image's
 	// entrypoint runs it) writes a new private token, and the next start takes it.
 	dir = t.TempDir()
-	os.WriteFile(filepath.Join(dir, "setup-token"), []byte(token+"\n"), 0o644)
-	err := use(dir)
+	writeToken(dir, 0o644)
+	err = use(dir)
 	if err == nil || !strings.Contains(err.Error(), identity.SetupCommand+" --rotate") {
 		t.Fatalf("the exposed file's recovery: %v", err)
 	}
@@ -255,7 +264,9 @@ func TestAStartRefusesASetupFileItCannotProtect(t *testing.T) {
 	if err != nil || fresh == token {
 		t.Fatalf("rotate: %q %v", fresh, err)
 	}
-	if fi, _ := os.Stat(filepath.Join(dir, "setup-token")); fi.Mode().Perm() != 0o600 {
+	fi, err := os.Stat(filepath.Join(dir, "setup-token"))
+	checkFixture(t, err)
+	if fi.Mode().Perm() != 0o600 {
 		t.Fatalf("the replacement's mode: %v", fi.Mode())
 	}
 	if err := use(dir); err != nil {

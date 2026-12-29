@@ -1,5 +1,7 @@
 # Guildhall on Linux
 
+Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). Use the verified copies in place of the download commands below. Keep the existing installation if verification fails.
+
 One program and a systemd service, for a machine with systemd on amd64 or arm64. Before it, [make a Ludus admin user](ludus.md).
 
 ## Install

@@ -136,3 +136,11 @@ Caddy gets the certificate itself, passes WebSockets and streams by default, and
 ### Envoy and others
 
 Envoy needs three settings beside the usual ones, on both listeners: `upgrade_configs: [{ upgrade_type: websocket }]`, `timeout: 0s` on the route, as its default cuts an answer after 15 seconds, and `use_remote_address: true`. For any other proxy, see what it must do above.
+
+## Keep diagnostics private
+
+Leave access logging off for **both** the Guildhall and publisher hosts. The Traefik example omits access logs and the Caddy example has no site log directive. Check inherited settings at the ingress, load balancer and CDN too. On an NGINX proxy use `access_log off;` in each server block. Error logs, debug traces and upstream retries can still contain complete URLs.
+
+If access records are necessary, allow only time, numeric status, duration and the upstream response’s generated X-Request-Id where present. Avoid raw paths, query strings, client addresses, cookies, authorization, referrers, WebSocket details and bodies. Restrict logs to operators and rotate them on a short local schedule.
+
+In an isolated test, send a request to each host with a different fictional marker in the path, query and a dummy header. Include a successful health probe on Guildhall and a missing resource on the publisher. Repeat after a retry. Check every proxy layer, its error log and any trace collector for both markers. Remove the test captures and fix any disclosure before opening access. See [safe support summaries](troubleshooting.md#share-a-support-summary).

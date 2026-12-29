@@ -24,22 +24,21 @@
       <a href="{{root}}api/"{{api}}>API</a>
       <a class="hub" href="{{repo}}">GitHub</a>
     </nav>
-    <button class="find" type="button" aria-label="Search the docs" aria-keyshortcuts="/" aria-haspopup="dialog" hidden>
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="m10.5 10.5 5 5"/></svg>
-      <span>Search</span> <kbd>/</kbd>
-    </button>
+    <form id="search" role="search" hidden>
+      <label class="find">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="m10.5 10.5 5 5"/></svg>
+        <input type="search" aria-label="Search the docs and the API" aria-keyshortcuts="/" placeholder="Search docs and API" maxlength="100" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </label>
+      <div class="results" hidden>
+        <p role="status"></p>
+        <ul aria-label="Search results"></ul>
+      </div>
+    </form>
   </header>
   <main id="main" tabindex="-1">
 {{body}}
   </main>
-  <dialog id="search" aria-label="Search the docs" closedby="any">
-    <form role="search">
-      <input type="search" aria-label="Search the docs and the API" placeholder="Search the docs and the API" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
-      <button type="button">Close</button>
-    </form>
-    <p role="status"></p>
-    <ul aria-label="Found"></ul>
-  </dialog>
   <footer>
     <p>Guildhall is open source under the <a href="{{repo}}/blob/{{ref}}/LICENSE">Apache License 2.0</a>.</p>
     <p><a href="{{root}}docs/">Docs</a> <a href="{{root}}api/">API</a> <a href="{{repo}}">GitHub</a> <a href="{{repo}}/issues">Issues</a> <a href="{{root}}licenses.txt">Fonts and notices</a></p>

@@ -26,7 +26,7 @@ func TestApprovalInstallsOnlyTheReleasesOwnNewCode(t *testing.T) {
 	cookie := a.adminCookie()
 	before := len(a.ludus.Calls())
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	bs := a.submitted(cookie)
 	if got := changes(a.ludus.Calls()[before:]); len(got) != 0 {
 		t.Fatalf("a release changed Ludus: %v", got)
@@ -313,9 +313,9 @@ func TestDriftFromWhatWasApprovedIsShown(t *testing.T) {
 	a := newApp(t)
 	admin := a.adminCookie()
 	// A folder role whose meta/version.yml gives Ludus a version to report: never comparable with its content digest.
-	os.WriteFile(filepath.Join(a.content, "ansible", "roles", "guildhall_xrdp", "meta", "version.yml"), []byte("version: 1.2.3\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "ansible", "roles", "guildhall_xrdp", "meta", "version.yml"), []byte("version: 1.2.3\n"), 0o644))
 	a.writeBlueprint("colls", "debian-13-x64-server-template")
-	os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "blueprints", "colls", "requirements.yml"), []byte("collections:\n  - name: community.general\n    version: 9.0.0\n"), 0o644))
 	if r := a.submit(admin, "colls"); r.status != 200 {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}

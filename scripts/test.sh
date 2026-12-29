@@ -23,14 +23,13 @@
 #   adl cmi5|lrs                 print the path of an ADL suite, downloaded once at its pinned commit; copy it to build in it
 #   clean                        remove what ended runs left (every run starts with this)
 #   trim                         cut Docker's build cache to 10 GB
-# Each run has a folder in $BASE, locked while the run lives, and one of the same name in $TMP as its TMPDIR. A suite
+# Each run holds a lock on its private folder in $BASE and puts temporary files inside it. A suite
 # labels each container, network and image it makes guildhall.test=$GUILDHALL_TEST_RUN, and makes no volume.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-BASE=/var/tmp/guildhall-test-$(id -u) # it outlives a reboot, as a container can
-TMP=/tmp
-cmd=${1:-} RUN='' before='' docker=yes
-case $cmd in go | races | fuzz) docker='' ;; esac # they start no container, and Docker need not be there
+TMP=/var/tmp # normally disk-backed and survives a reboot
+cmd=${1:-} RUN='' docker=yes before=''
+case $cmd in go | races | fuzz | web | site | lint | holes) docker='' ;; esac # they start no container, and Docker need not be there
 
 # owned <run>: the processes of a run, by their environment.
 owned() { grep -lszx "GUILDHALL_TEST_RUN=$1" /proc/[0-9]*/environ | cut -d/ -f3; }
@@ -40,10 +39,21 @@ if [ "$(uname)" = Darwin ]; then
   # ps does not show the environment of Apple's own programs, bash among them: those hold the run's folder open (suite).
   owned() {
     ps -axEww -o pid=,command= | awk -v run="$1" '{ for (i = 2; i <= NF; i++) if ($i == "GUILDHALL_TEST_RUN=" run) { print $1; next } }'
-    lsof -t "$TMP/$1" 2>/dev/null
+    lsof -t "$BASE/$1/tmp" 2>/dev/null
   }
   flock() { lockf -s -t 0 "$2"; } # flock -n <descriptor>
 fi
+
+TMP=${GUILDHALL_TEST_TMPDIR:-${TMPDIR:-$TMP}}
+TMP=$(cd -- "$TMP" && pwd -P)
+BASE=$TMP/guildhall-test-$(id -u)
+case $cmd in
+  go|races|fuzz|web|site|lint|holes|go-postgres|e2e|stack|package|run|adl-all|adl-postgres|clean)
+    (umask 077; mkdir -p "$BASE")
+    [ -O "$BASE" ] && [ ! -L "$BASE" ] || { echo "unsafe test root $BASE" >&2; exit 1; }
+    chmod 700 "$BASE"
+    ;;
+esac
 
 # remove <run>: kill what still runs of it, then delete its Docker objects and files.
 remove() {
@@ -54,8 +64,9 @@ remove() {
     kill -KILL $pids 2>/dev/null || true
     sleep 0.1
   done
+  [ -z "$pids" ] || return 1
   if [ -z "$docker" ]; then
-    rm -rf "$TMP/${1:?}" && rmdir "$BASE/$1"
+    rm -rf "$BASE/${1:?}/tmp" && rmdir "$BASE/$1"
     return
   fi
   for _ in {1..50}; do
@@ -65,74 +76,77 @@ remove() {
   done
   ids=$(docker network ls -q --filter "$filter") || return 1
   [ -z "$ids" ] || docker network rm $ids >/dev/null || return 1
+  ids=$(docker volume ls -q --filter "$filter") || return 1
+  [ -z "$ids" ] || docker volume rm $ids >/dev/null || return 1
   # -a: an image that lost its tag to another run is listed only so.
   ids=$(docker image ls -aq --filter "$filter" | sort -u) || return 1
   [ -z "$ids" ] || docker image rm -f $ids >/dev/null || return 1
-  [ -z "$(docker ps -aq --filter "$filter")" ] && rm -rf "$TMP/${1:?}" /dev/shm/"$1"-* && rmdir "$BASE/$1"
+  local kind flags
+  for kind in container volume network image; do
+    flags=-q
+    case $kind in image|container) flags=-aq ;; esac
+    ids=$(docker "$kind" ls "$flags" --filter "$filter") || return 1
+    [ -z "$ids" ] || { echo "$1 left $kind $ids" >&2; return 1; }
+  done
+  rm -rf "/dev/shm/${1:?}-volumes" && rm -rf "$BASE/$1/tmp" && rmdir "$BASE/$1"
 }
 
 # sweep removes the runs whose lock is free: the kernel frees it however a run ends.
 sweep() {
-  local d
+  local d rc=0
   find "$BASE" -maxdepth 1 -name 'new.*' -mmin +5 -exec rmdir {} + 2>/dev/null || true
   for d in "$BASE"/guildhall-*; do
-    [ -d "$d" ] || continue
+    [[ -d "$d" && ! -L "$d" && -O "$d" && ${d##*/} =~ ^guildhall-[a-zA-Z0-9]{6}$ ]] || continue
     (
       flock -n 8 || exit 0
       echo "removing what ${d##*/} left" >&2
-      remove "${d##*/}" || echo "could not remove all of ${d##*/}" >&2
-    ) 8<"$d" || true
+      remove "${d##*/}" || { echo "could not remove all of ${d##*/}" >&2; exit 1; }
+    ) 8<"$d" || { [ ! -d "$d" ] || rc=1; }
   done
+  return "$rc"
+}
+
+# Hosted runners are exclusive. Also catch a missing label there, without
+# claiming or removing anything unlabelled on shared hosts.
+unlabelled() {
+  { docker volume ls --format '{{.Label "guildhall.test"}}/volume {{.Name}}' &&
+    docker ps -a --format '{{.Label "guildhall.test"}}/container {{.ID}}' &&
+    docker network ls --format '{{.Label "guildhall.test"}}/network {{.ID}}'; } | sed -n 's|^/||p' | sort
 }
 
 begin() {
-  (umask 077; mkdir -p "$BASE")
-  [ -O "$BASE" ] || { echo "$BASE belongs to someone else" >&2; exit 1; }
-  [ -z "$docker" ] || sweep
+  [ -z "$docker" ] || sweep || echo "stale run cleanup incomplete" >&2
+  if [ -n "$docker" ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then
+    before=$(unlabelled)
+  fi
   local d
   d=$(mktemp -d "$BASE/new.XXXXXX")
   exec 9<"$d"
   flock -n 9
   RUN=guildhall-${d##*.}
+  [ ! -e "$BASE/$RUN" ] || { rmdir "$d"; exit 1; }
+  mv "$d" "$BASE/$RUN" # locked before a sweep can see it
   trap finish EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
-  mv "$d" "$BASE/$RUN" # locked before a sweep can see it
-  mkdir -m 700 "$TMP/$RUN"
-}
-
-# snapshot lists what is there, without what other live runs of ours hold: each of them answers for its own.
-snapshot() {
-  { docker volume ls --format '{{.Label "guildhall.test"}}/volume {{.Name}}' &&
-    docker ps -a --format '{{.Label "guildhall.test"}}/container {{.Names}} {{.Image}}' &&
-    docker network ls --format '{{.Label "guildhall.test"}}/network {{.Name}}'; } | sed -n "s|^\($RUN\)\{0,1\}/||p" | sort
-}
-
-counts() {
-  local kind
-  for kind in volume container network; do printf '%s: %s  ' "${kind}s" "$(grep -c "^$kind " <<<"$1" || true)"; done
+  export TMPDIR=$BASE/$RUN/tmp GOTMPDIR=$BASE/$RUN/tmp
+  export TMP=$TMPDIR TEMP=$TMPDIR
+  mkdir -m 700 "$TMPDIR"
 }
 
 finish() {
-  local rc=$? after
+  local rc=$?
   trap - EXIT
   trap '' INT TERM HUP
   disown -a # no "Killed" message for a suite that was interrupted
   remove "$RUN" || { echo "could not remove all of $RUN" >&2; rc=1; }
-  if [ -n "$before" ]; then
-    after=$(snapshot) || exit 1
-    echo "before  $(counts "$before")"
-    echo "after   $(counts "$after")"
-    diff <(echo "$before") <(echo "$after") | sed -n 's/^</  went:/p; s/^>/  appeared:/p' || true
-    if [ "$(counts "$before")" != "$(counts "$after")" ]; then
-      if [ -n "${GITHUB_ACTIONS:-}" ]; then # where nobody else has any
-        echo "FAILED: the counts differ, so a test left the objects above behind."
-        [ "$rc" != 0 ] || rc=1
-      else
-        echo "The counts differ. If the objects above are not another project's, a test left them behind."
-      fi
+  if [ -n "$docker" ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then
+    local after
+    after=$(unlabelled)
+    if ! diff <(echo "$before") <(echo "$after"); then
+      echo "Unlabelled Docker resources changed on the hosted runner" >&2
+      rc=1
     fi
-    docker system df
   fi
   exit "$rc"
 }
@@ -140,12 +154,9 @@ finish() {
 # suite runs a command as one run. In the background, so that a signal is handled at once; without the lock, so that
 # it is free as soon as this script is gone.
 suite() {
-  begin
-  if [ -n "$docker" ]; then
-    before=$(snapshot)
-    echo "$RUN  $(counts "$before")"
-  fi
-  GUILDHALL_TEST_RUN=$RUN TMPDIR=$TMP/$RUN "$@" 9<&- 7<"$TMP/$RUN" & # 7: for owned
+  [ -n "$RUN" ] || begin
+  [ -z "$docker" ] || echo "$RUN"
+  GUILDHALL_TEST_RUN=$RUN "$@" 9<&- 7<"$TMPDIR" & # 7: for owned
   wait $!
 }
 
@@ -155,7 +166,7 @@ suite() {
 on_postgres() {
   local id at
   id=$(docker run -d --rm --label "guildhall.test=$GUILDHALL_TEST_RUN" --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=test \
-    -p 127.0.0.1::5432 postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500) || return
+    -p 127.0.0.1::5432 postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=500) || return
   for _ in {1..300}; do ! docker exec "$id" pg_isready -q -h 127.0.0.1 2>/dev/null || break; sleep 0.1; done
   at=$(docker port "$id" 5432/tcp)
   for _ in {1..300}; do ! (: <"/dev/tcp/${at/://}") 2>/dev/null || break; sleep 0.1; done # Docker in a VM opens the port late
@@ -261,13 +272,13 @@ needed() {
     echo guides
   fi
   printf '%s\n' web site
-  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/test\.sh|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
+  ! grep -qE '^(all|go\.mod|go\.sum|web/package(-lock)?\.json|scripts/(test|build-inputs|scan-bases)\.sh|Dockerfile|test/adl/.*|deploy/build-inputs\.txt|charts/guildhall/Chart\.yaml|\.github/workflows/holes\.yml)$' <<<"$changed" || echo holes
 }
 
 # ci runs what GitHub will run, so that a pull request is green the first time.
 ci() {
   # The pass record covers every shard, both databases and fake services only.
-  unset GUILDHALL_E2E_SHARD GUILDHALL_TEST_DATABASE_URL GUILDHALL_LIVE GUILDHALL_LIVE_CHECK GUILDHALL_LIVE_CONTRACT
+  unset GUILDHALL_TEST_PREVIOUS GUILDHALL_E2E_SHARD GUILDHALL_TEST_DATABASE_URL GUILDHALL_LIVE GUILDHALL_LIVE_CHECK GUILDHALL_LIVE_CONTRACT
   unset GUILDHALL_RELEASE GUILDHALL_STACK GUILDHALL_LOAD GUILDHALL_E2E_LISTEN GUILDHALL_ADL_LMS GUILDHALL_ADL_LRS
   local main suites tree log s start failed='' interrupted=''
   [ -z "$(git status --porcelain)" ] || { echo "Commit or remove this first: GitHub sees commits only." >&2; git status --short >&2; return 1; }
@@ -292,7 +303,6 @@ ci() {
         return 1
       fi
       echo "$s: passed in $((SECONDS - start)) s"
-      grep "^The counts differ" "$log/$s.log" || true # which fails the run on GitHub
       [ "$s" = holes ] || mv "$log/$s.log" "$log/$s.passed" # the list of holes changes without us
     else
       [ "$?" -lt 128 ] || interrupted=1
@@ -307,8 +317,12 @@ ci() {
 }
 
 shift || true
+case $cmd in web|site|lint|holes|e2e) begin ;; esac
 case $cmd in
-guides) scripts/test.sh go ./deploy ;; # what the Go tests read of the documentation
+guides)
+  scripts/test.sh go ./deploy
+  scripts/test.sh go ./internal/server -run '^TestDocumentedMCPRequests$'
+  ;;
 web)
   web_deps
   [ "$#" -gt 0 ] || (cd web && npx tsc --noEmit -p e2e) # Playwright runs them without looking at the types
@@ -355,6 +369,7 @@ lint)
   generated
   ;;
 holes)
+  scripts/build-inputs.sh | diff -u deploy/build-inputs.txt -
   go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   (cd web && npm audit --audit-level=high)
   ;;

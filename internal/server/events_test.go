@@ -360,9 +360,9 @@ func TestCourseSubmitTakesWindowsEventsChecksAndRefusesSysmonWhereItCannotRun(t 
 	// A Windows 10 VM, from a template Sysmon no longer supports.
 	a.ludus.AddTemplate("win10-21h2-x64-enterprise-template")
 	old := filepath.Join(a.content, "blueprints", "win10-box")
-	os.MkdirAll(old, 0o755)
-	os.WriteFile(filepath.Join(old, "blueprint.yml"), []byte("manifest_version: 1\nid: win10-box\nname: Win 10 box\ndescription: One old Windows VM.\nversion: 1.0.0\nconfig: range-config.yml\n"), 0o644)
-	os.WriteFile(filepath.Join(old, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-win10\"\n    hostname: \"{{ range_id }}-WIN10\"\n    template: win10-21h2-x64-enterprise-template\n    vlan: 10\n    ip_last_octet: 31\n    ram_gb: 4\n    cpus: 2\n"), 0o644)
+	checkFixture(t, os.MkdirAll(old, 0o755))
+	checkFixture(t, os.WriteFile(filepath.Join(old, "blueprint.yml"), []byte("manifest_version: 1\nid: win10-box\nname: Win 10 box\ndescription: One old Windows VM.\nversion: 1.0.0\nconfig: range-config.yml\n"), 0o644))
+	checkFixture(t, os.WriteFile(filepath.Join(old, "range-config.yml"), []byte("ludus:\n  - vm_name: \"{{ range_id }}-win10\"\n    hostname: \"{{ range_id }}-WIN10\"\n    template: win10-21h2-x64-enterprise-template\n    vlan: 10\n    ip_last_octet: 31\n    ram_gb: 4\n    cpus: 2\n"), 0o644))
 	a.published(admin, "win10-box")
 	with := func(old, new string) map[string]string {
 		f := winEventsCourse()

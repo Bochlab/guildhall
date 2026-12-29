@@ -49,10 +49,16 @@ func TestTheWizardTakesOnlyWhatTheReleaseNames(t *testing.T) {
 	} {
 		dir := t.TempDir()
 		opt, unpack := filepath.Join(dir, "opt"), filepath.Join(dir, "guildhall-v1.2.3-linux-amd64")
-		os.MkdirAll(filepath.Join(opt, "guildhall"), 0o755)
-		os.WriteFile(filepath.Join(opt, "guildhall", "old"), nil, 0o644)
+		if err := os.MkdirAll(filepath.Join(opt, "guildhall"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(opt, "guildhall", "old"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
 		os.Mkdir(unpack, 0o755)
-		os.WriteFile(filepath.Join(unpack, "install.sh"), []byte("new"), 0o755)
+		if err := os.WriteFile(filepath.Join(unpack, "install.sh"), []byte("new"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		archive := filepath.Join(dir, "archive")
 		if out, err := exec.Command("tar", "-czf", archive, "-C", dir, filepath.Base(unpack)).CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, out)
@@ -66,7 +72,9 @@ func TestTheWizardTakesOnlyWhatTheReleaseNames(t *testing.T) {
 		default:
 			line = c.sum + "  guildhall_linux_amd64.tar.gz\n"
 		}
-		os.WriteFile(filepath.Join(dir, "sums"), []byte(line), 0o644)
+		if err := os.WriteFile(filepath.Join(dir, "sums"), []byte(line), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		script := strings.ReplaceAll(function(t, wizardCT, "fetch_guildhall"), "/opt/guildhall", opt+"/guildhall") + `
 arch_resolve() { echo amd64; }
 msg_info() { echo "$1"; }; msg_ok() { echo "$1"; }; msg_error() { echo "$1"; }
@@ -123,7 +131,9 @@ func TestTheWizardsUpdateBacksUpFirst(t *testing.T) {
 	} {
 		dir := t.TempDir()
 		for _, d := range []string{"root", "run", "etc/guildhall", "opt/guildhall", "usr/local/bin", "usr/local/libexec"} {
-			os.MkdirAll(filepath.Join(dir, d), 0o755)
+			if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+				t.Fatal(err)
+			}
 		}
 		for file, text := range map[string]string{
 			"root/.guildhall":             "1.0.0\n",
@@ -134,7 +144,9 @@ func TestTheWizardsUpdateBacksUpFirst(t *testing.T) {
 			"opt/guildhall/guildhall":     "the new program",
 			"root/.guildhall.abcdefgh":    "of a killed run",
 		} {
-			os.WriteFile(filepath.Join(dir, file), []byte(text), 0o755)
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o755); err != nil {
+				t.Fatal(err)
+			}
 		}
 		script := regexp.MustCompile(`/(root|run|etc|opt|usr)\b`).ReplaceAllString(function(t, wizardCT, "update_script"), dir+"/$1") + `
 header_info() { :; }; check_container_storage() { :; }; check_container_resources() { :; }

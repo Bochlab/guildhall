@@ -43,7 +43,7 @@ func TestACourseVersionKeepsThePackageItsReleaseBuilt(t *testing.T) {
 	if want, _ := a.packageOf(admin, id); want["fingerprint"] != saved.Manifest.Fingerprint || sha(string(saved.Zip)) != saved.Manifest.ZipSHA256 {
 		t.Fatalf("the stored package: %+v", saved.Manifest)
 	}
-	os.WriteFile(filepath.Join(a.content, "courses/mixed/intro.md"), []byte("# Changed\n"), 0o644)
+	checkFixture(t, os.WriteFile(filepath.Join(a.content, "courses/mixed/intro.md"), []byte("# Changed\n"), 0o644))
 	other := a.submitFolder(admin, "mixed")
 	if !bytes.Equal(a.builtPackage(id).Zip, saved.Zip) {
 		t.Fatal("a newer release changed the older one's package")

@@ -65,7 +65,9 @@ func (a *app) upload(cookie, project string) resp {
 			if err != nil {
 				return err
 			}
-			w.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(b))})
+			if err := w.WriteHeader(&tar.Header{Name: p, Mode: 0o644, Size: int64(len(b))}); err != nil {
+				return err
+			}
 			_, err = w.Write(b)
 			return err
 		})
@@ -73,7 +75,9 @@ func (a *app) upload(cookie, project string) resp {
 			a.t.Fatal(err)
 		}
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		a.t.Fatal(err)
+	}
 	archive := buf.Bytes()
 	status, b := a.post(cookie, "/api/forge/archives", archive)
 	out := resp{status: status}

@@ -17,11 +17,15 @@ func proxmoxHost(t *testing.T, have, guest, sum string, env []string, args ...st
 	dir := t.TempDir()
 	log := filepath.Join(dir, "ran")
 	archive := filepath.Join(dir, "guildhall_linux_amd64.tar.gz")
-	os.WriteFile(archive, []byte("a release"), 0o600)
+	if err := os.WriteFile(archive, []byte("a release"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if sum == "" {
 		sum = fmt.Sprintf("%x", sha256.Sum256([]byte("a release")))
 	}
-	os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(sum+"  guildhall_linux_amd64.tar.gz\n"), 0o600)
+	if err := os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(sum+"  guildhall_linux_amd64.tar.gz\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	bin := filepath.Join(dir, "bin")
 	os.Mkdir(bin, 0o700)
 	for name, script := range map[string]string{
@@ -37,7 +41,9 @@ esac`,
 		// The guest's IPv4 address comes after its IPv6 address, or never.
 		"hostname": `n=$(grep -c ^hostname ` + log + `); echo fd00::1 $([ $n -lt 3 ] || [ -n "$NEVER" ] || echo 192.0.2.5)`,
 	} {
-		os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/bash\necho \"${0##*/} $*\" >>"+log+"\n"+script+"\n"), 0o700)
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/bash\necho \"${0##*/} $*\" >>"+log+"\n"+script+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cmd := exec.Command("bash", append([]string{"deploy/proxmox.sh", archive}, args...)...)
 	cmd.Env = append(env, "PATH="+bin+":"+os.Getenv("PATH"))

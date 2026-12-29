@@ -12,7 +12,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 ## The site
 
-`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `scripts/test.sh site` builds it and checks it.
+`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `scripts/test.sh site` builds it and checks it. Give each public method and path its own level-three heading in `docs/api.md`. Keep the heading stable for old links. The checks mutate the Markdown in memory, check the generated pages against the contract and exercise navigation, copy and search under a subpath. The server test `TestDocumentedMCPRequests` replays the read-only HTTP examples with a disposable key. It also runs in `scripts/test.sh guides` for changes to text alone.
 
 ## What runs where
 
@@ -56,7 +56,6 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **An LMS retry appears to be missing after restart.** A queued request can finish before `start` returns. Have the test LMS signal when it accepts the retried PUT. Counting calls after startup can miss that request and wait for an extra one.
 - **A fixed wait in a Go test**: wait for the event instead. `rounds` waits for whole rounds of a sweep or a waiting job, `worked` for the jobs due on the runner's own clock, `waitsForWriter` for a new HTTP request waiting to write, and `triesFor` counts the tries for a claim (`internal/server/server_test.go`, `sessions_test.go`). Advancing the app's clock leaves the job runner's clock alone. Keep a timed check when silence is what it proves, time has to pass, or no hook sees a lock or connection.
 - **Sign-ins in a server test never wait for one another**: `TestMain` lowers the cost of a password hash, and `internal/identity` tests the real one. Call `a.realCost()` once the people are there (`internal/server/signin_test.go`). A run with `GUILDHALL_TEST_SLOW_WRITE` keeps the real cost.
-- **`scripts/test.sh` says "the counts differ"**: a test left a Docker object behind, or another project started one meanwhile. The list names it. Only on GitHub, where nobody else has any, does it fail the run. Label what is ours `guildhall.test=$GUILDHALL_TEST_RUN`.
 - **Browser flows fail with "Unknown system error -122"**: the checkout is on a `/tmp` with a quota, and traces filled it. Use a folder on a disk.
 - **A click on Retry times out, though the button was there**: the page reads again by itself after an error of the server, so a failure that a test ends before the click can heal first, and Retry is gone. `failUntilRetry` in `web/e2e/staff.ts` ends it with the press.
 - **A click waits "to be visible, enabled and stable" until the test ends**: the browser draws no frames, and Playwright compares two. It happened once on CI, after `checkAll` had changed the page's size and colors, and 700 rounds of those changes on two busy cores did not bring it back. `checkAll` now waits for a frame after each change, tries to wake a browser that draws none, and fails at once with the reason.
@@ -70,13 +69,53 @@ The cache on main holds downloads only. Cache warming downloads Go modules witho
 - **The live stack depends on an undefined service "postgres"**: Compose can leave the optional dependency in its output after it leaves out the disabled profile. The test stack drops that reference before Compose reads it again.
 - **The live suite says "the Ludus user guildhallp1 exists"**: another Guildhall uses that Ludus. Use one that no other does.
 
-## Measure a busy day
+## Temporary space and cleanup
 
-`TestLoad` creates 300 learners, five instructors and one Admin. It checks that all 30 Course assignments succeed, then holds 100 pages open during a simulated Range deployment. It reports database queries per second, heap use and response times. Allow about 40 seconds. Run it alone before and after a change to what pages read.
+A full disk or quota can leave an incomplete archive, a failed Go build or a browser trace that ends early. Check free space, inodes and the account quota on the filesystem hosting the run. Choose an existing disk-backed directory with room for builds and fixtures. Docker needs its own free space too. Keep the checkout on disk for artifacts written under the checkout.
 
 ```sh
-GUILDHALL_LOAD=1 go test ./internal/server -run '^TestLoad$' -count=1 -v
+mkdir -p "$HOME/.cache/guildhall-tests"
+export GUILDHALL_TEST_TMPDIR="$HOME/.cache/guildhall-tests"
+df -h "$GUILDHALL_TEST_TMPDIR"
+df -i "$GUILDHALL_TEST_TMPDIR"
+scripts/test.sh clean
+scripts/test.sh ci
 ```
+
+Each suite makes a locked private folder there and sets both TMPDIR and GOTMPDIR for children. Without an override it uses TMPDIR, falling back to /var/tmp on Linux or the user's temporary folder on macOS. Colima must share the selected directory. After a crash, use the same root with `clean`. It skips active runs. A cleanup error names the run. Check its containers with `docker ps -a --filter label=guildhall.test=RUN`, substituting the reported name. Use the same filter with `docker volume ls`, `docker network ls` and `docker image ls -a`. Restore Docker access and retry cleanup. Never prune shared resources to fix a test.
+
+On Linux with Docker, `scripts/test-isolation.sh` checks success, failure and termination, starts two independent fake stacks together and checks that separate Docker objects survive. To exercise the setup refusal cases with both creation masks, run the following from the root.
+
+```sh
+for mask in 022 077; do
+  (umask "$mask"; scripts/test.sh go ./internal/server -v -run '^TestAStartRefusesASetupFileItCannotProtect$')
+done
+```
+
+To reproduce a failed fixture write without filling the disk, build the server tests first. In Bash the subshell limits individual files to 16 MiB. Expect a failure preparing big.iso, before the server evaluates the folder.
+
+```sh
+scripts/test.sh go ./internal/server -c -o "$GUILDHALL_TEST_TMPDIR/server.test"
+(cd internal/server && trap '' XFSZ && ulimit -f 16384 && "$GUILDHALL_TEST_TMPDIR/server.test" -test.run '^TestSubmitRefusesAFolderItCannotReadOrTrustWithTheReason$')
+rm "$GUILDHALL_TEST_TMPDIR/server.test"
+```
+
+Report the commit, the suites selected by `scripts/test.sh needed` against the base, and any reused passes printed by `ci` for the same Git tree. After recovery, rerun `ci` on unchanged files. Check suite logs under the common Git directory in `guildhall-ci/<tree>`. Report skipped cases with reasons, including opt-in checks run separately. Use verbose Go output to see individual skips. A filter matching no tests provides no coverage.
+
+## Measure a busy day
+
+Run each engine alone with the same checkout, CPU budget and scratch disk. Record the commit, CPU, memory, Go version, GOMAXPROCS and other activity. Repeat on both revisions with the same measurement code and alternate their order. Compare successful request counts and latency distributions alongside failures and notifications. A single sample does not establish capacity.
+
+```sh
+GUILDHALL_LOAD=1 scripts/test.sh go ./internal/server -run '^TestLoad$' -v
+GUILDHALL_LOAD=1 scripts/test.sh go-postgres ./internal/server -run '^TestLoad$' -v
+```
+
+The disposable SQLite database uses WAL with synchronous FULL. The PostgreSQL 18 test container uses memory storage with fsync, synchronous_commit and full_page_writes off. These settings make the two samples unsuitable for comparing durable production databases.
+
+The fixture has 300 learners, five instructors, one Admin, 30 Courses and a simulated Range deployment. After 100 pages read their initial answers and two progress streams connect, allow ten seconds of warm-up. Over at least 25 seconds, four learners submit work while an instructor releases marks for four others and an Admin changes the roster. Each round holds a database write for 100 ms. Both observers reconnect halfway through. Each must receive the tag of the updated progress page and see the expected members and portfolio states.
+
+HTTP totals cover probes, page refreshes, progress reads and writes. Streaming subscriptions are counted separately. Initial snapshots do not count as changes. Only complete answers with the expected status enter throughput and latency percentiles. Check attempts, status codes, failure stages, timeouts and short reads before interpreting timings. Query counts cover the server, while sampled heap use and allocation rate cover the entire test process, including clients.
 
 ## Measure what an AI agent makes of our guidance
 
@@ -158,3 +197,7 @@ Then run the check again. The live tests use the same fingerprint or CA, includi
 - The cmi5 suite skips tests for what an adapter says it does not have (`hasWaive`, `hasAbandon`), so a green run counts only when all 87 ran.
 - Its Chromium 92 needs `--no-sandbox`, `--disable-gpu` and no `devtools`, and its webpack needs `NODE_OPTIONS=--openssl-legacy-provider`.
 - A failed navigation puts the launch URL, with its one-use fetch link, into the log. `test/adl` filters it.
+
+## Rehearse an assessment rollback
+
+For a release rehearsal, supply the absolute path of a trusted, verified previous Guildhall executable in `GUILDHALL_TEST_PREVIOUS`. Run `scripts/test.sh go ./internal/server -run '^TestAssessmentRestore$' -v` and repeat with `go-postgres`. Use a previous release that supports the assessment schema. The test runs its backup and restore commands against disposable data, keeps a pre-upgrade backup, writes to the upgraded copy and recovers into another empty installation with the previous program. Check the reported previous version. Ordinary CI runs the fixture without an external executable. Its packaging test uses two version labels to exercise interruption, retry and recovery in guests.

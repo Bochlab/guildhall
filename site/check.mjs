@@ -6,10 +6,12 @@ import { execFileSync } from "node:child_process"
 import { existsSync, globSync, readFileSync, statSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
+import { interactions } from "./interactions.mjs"
 import { reference } from "./reference.mjs"
 import { slug } from "./slug.mjs"
 
 process.chdir(join(import.meta.dirname, ".."))
+execFileSync(process.execPath, ["--test", "site/reference.test.mjs", "site/pages.test.mjs"], { stdio: "inherit" })
 const read = (path) => readFileSync(path, "utf8")
 const problems = []
 const wrong = (where, what) => problems.push(where + ": " + what)
@@ -100,6 +102,7 @@ await context.route("**/*", (route) => {
   wrong("the site", "asks for " + url)
   return route.abort()
 })
+for (const width of [390, 1440]) await interactions(context, base, width)
 await Promise.all([390, 1024, 1440].map(async (width) => {
   const page = await context.newPage()
   page.on("console", (m) => m.type() === "error" && wrong(page.url(), m.text()))
@@ -128,7 +131,7 @@ await Promise.all([390, 1024, 1440].map(async (width) => {
     }
     await axe(where)
     if (path !== "docs/ludus/index.html") continue
-    // The search, by the keyboard alone, from two folders down to a heading of the API reference.
+    // The search, by the keyboard alone, from two folders down to the archive operation.
     const search = "The search at " + width + " px"
     await page.keyboard.press("/")
     await page.keyboard.type("<b> nothing has this")
@@ -137,7 +140,7 @@ await Promise.all([390, 1024, 1440].map(async (width) => {
     await page.locator("#search li a").first().waitFor()
     await axe(search)
     await page.keyboard.press("Enter")
-    await page.waitForURL(base + "api/#upload-an-archive", { timeout: 5000 }).catch(() => wrong(search, "leads to " + page.url()))
+    await page.waitForURL(base + "api/upload-an-archive/", { timeout: 5000 }).catch(() => wrong(search, "leads to " + page.url()))
   }
 }))
 await browser.close()

@@ -78,10 +78,16 @@ func TestASlowUploadArrives(t *testing.T) {
 	var pack bytes.Buffer
 	w := tar.NewWriter(&pack)
 	for name, text := range quizCourse("Slow") {
-		w.WriteHeader(&tar.Header{Name: "courses/slow/" + name, Mode: 0o644, Size: int64(len(text))})
-		io.WriteString(w, text)
+		if err := w.WriteHeader(&tar.Header{Name: "courses/slow/" + name, Mode: 0o644, Size: int64(len(text))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(w, text); err != nil {
+			t.Fatal(err)
+		}
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	body, in := io.Pipe()
 	go func() {
 		const pieces = 8
