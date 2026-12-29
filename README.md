@@ -2,7 +2,7 @@
   <img src="docs/assets/banner.webp" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags." width="100%">
 </p>
 
-<h1 align="center">A cyber university in a box</h1>
+<h1 align="center">Hands-on security training you host yourself</h1>
 
 <p align="center">Learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each person.</p>
 

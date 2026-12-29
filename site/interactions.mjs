@@ -15,6 +15,17 @@ export async function interactions(context, base, width) {
   const visit = path => page.goto(base + path)
   const first = page.locator("#search li a").first()
 
+  await visit("")
+  const tour = page.locator("#features .door")
+  assert.deepEqual(await tour.locator("img").evaluateAll(images => images.slice(0, 2).map(img => img.getAttribute("src"))),
+    ["map.webp", "goad-design.webp"])
+  for (const [index, row] of (await tour.all()).entries()) {
+    const copy = await row.locator("h3").boundingBox()
+    const shot = await row.locator("img").boundingBox()
+    assert.ok(phone ? copy.y + copy.height < shot.y : (index % 2 ? copy.x + copy.width <= shot.x : shot.x + shot.width <= copy.x),
+      "Home screenshot " + index + " at " + width)
+  }
+
   await visit("docs/ludus/")
   await toggle()
   const group = page.locator('[data-group="Install"]')

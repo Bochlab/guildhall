@@ -136,7 +136,7 @@ for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|pn
   mkdirSync(join(out, "art"), { recursive: true })
   copyFileSync((art ? "web/public/art/" : "docs/assets/") + file, join(out, art ? "art" : "", file))
 }
-page("", { title: "Guildhall - a cyber university in a box", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
+page("", { title: "Guildhall - Self-hosted security training", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
 
 const api = read("docs/api.md")
 const problems = reference(api)
