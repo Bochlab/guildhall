@@ -229,7 +229,7 @@ func New(pool *db.DB, lc *ludus.Client, cfg Config, log *slog.Logger) (*Ranges, 
 	r.held = held
 	r.jobs = jobs.New(pool, log, cfg.Poll, []jobs.Kind{
 		{Name: jobRange, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.gaveUp, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, false) }},
-		{Name: jobDestroy, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.destroyGaveUp, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, true) }},
+		{Name: jobDestroy, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.destroyGaveUp, RetryChanged: seatRetry, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, true) }},
 		{Name: jobGrade, Limit: workers, Timeout: 2 * time.Minute, Run: r.grade}, // an events query may take 90 seconds
 		{Name: jobTest, Limit: workers, Timeout: 2 * time.Minute, Run: r.gradeTest},
 		{Name: jobLudusUser, Limit: workers, Timeout: 3 * time.Minute, Run: r.deleteLudusUser},
@@ -1408,8 +1408,15 @@ func (r *Ranges) gaveUp(ctx context.Context, q *db.Queries, id int64, err error)
 	return r.endTest(ctx, q, id, err.Error())
 }
 
+func seatRetry(ctx context.Context, q *db.Queries, id int64, at db.Time) error {
+	return q.SeatRetry(ctx, db.SeatRetryParams{Equipment: id, RetryAt: at})
+}
+
 // destroyGaveUp says in the audit that a Range's destroy was given up. It stays destroying, for a later Destroy to retry.
 func (r *Ranges) destroyGaveUp(ctx context.Context, q *db.Queries, id int64, _ error) error {
+	if err := q.SeatRetry(ctx, db.SeatRetryParams{Equipment: id, RemovalStalled: true}); err != nil {
+		return err
+	}
 	return r.stillDestroying(ctx, q, id, "range.destroy_gave_up")
 }
 

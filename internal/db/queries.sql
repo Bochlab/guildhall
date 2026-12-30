@@ -1996,7 +1996,7 @@ SELECT * FROM jobs ORDER BY run_at, target;
 -- name: EndJob :execrows
 DELETE FROM jobs WHERE kind = $1 AND target = $2 AND asked = $3;
 
--- name: PutOffJob :exec
+-- name: PutOffJob :execrows
 UPDATE jobs SET run_at = @run_at, attempts = @attempts, error = @error WHERE kind = @kind AND target = @target AND asked = @asked;
 
 -- name: CountUngraded :one
@@ -2561,7 +2561,7 @@ SELECT z.simulation_id,z.person_id,z.last_range FROM simulation_seats z
 WHERE z.simulation_id = @simulation_id AND z.person_id = @person_id AND z.range_id IS NULL AND z.last_range <> 0;
 
 -- name: BindSeat :execrows
-UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = CAST(@new_range AS bigint), problem = ''
+UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = CAST(@new_range AS bigint), problem = '', retry_at = NULL, removal_stalled = false
 WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL
 AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state IN ('preparing','live'));
 
@@ -2589,8 +2589,7 @@ AND s.state IN ('preparing','live') AND r.state = 'deployed';
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
- CAST(coalesce(j.kind,'') AS text) AS cleanup_job, j.run_at AS retry_at,
- CAST(coalesce(j.error,'') <> '' AS boolean) AS retrying,
+ z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
@@ -2598,7 +2597,6 @@ FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
-LEFT JOIN jobs j ON j.kind='destroy' AND j.target=r.id
 LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
     (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
  AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
@@ -2625,3 +2623,7 @@ WHERE s.id = @simulation AND r.id = @equipment AND z.last_range = r.id
 AND (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
 AND ((CAST(@retry AS boolean) AND s.state='ended') OR (NOT @retry AND s.state IN ('preparing','live') AND r.state='failed'))
 AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id);
+
+-- name: SeatRetry :exec
+UPDATE simulation_seats SET retry_at = @retry_at, removal_stalled = @removal_stalled
+WHERE range_id = CAST(@equipment AS bigint);

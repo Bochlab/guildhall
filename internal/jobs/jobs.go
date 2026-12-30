@@ -30,6 +30,9 @@ type Kind struct {
 	// Run does the job: nil when it is done, Later to look again after a while, another error to try again after a
 	// growing pause. It may be run again from the start at any time.
 	Run func(ctx context.Context, j Job) error
+	// RetryChanged records a failed run’s next try in the transaction that schedules it.
+	// A new request or return to normal polling clears it. Routine polls stay quiet.
+	RetryChanged func(ctx context.Context, q *db.Queries, target int64, at db.Time) error
 	// GaveUp, unless nil, says that the job of target is given up over err, in the transaction that deletes its row: when it
 	// fails, the job stays.
 	GaveUp func(ctx context.Context, q *db.Queries, target int64, err error) error
@@ -102,6 +105,11 @@ func (r *Runner) Add(ctx context.Context, q *db.Queries, kind string, targets ..
 	for _, t := range targets {
 		if err := q.AddJob(ctx, db.AddJobParams{Kind: kind, Target: t, Now: db.At(r.now())}); err != nil {
 			return err
+		}
+		if changed := r.kinds[kind].RetryChanged; changed != nil {
+			if err := changed(ctx, q, t, db.Time{}); err != nil {
+				return err
+			}
 		}
 	}
 	q.After(r.Wake)
@@ -281,8 +289,20 @@ func (r *Runner) run(ctx context.Context, k Kind, j db.Job, early bool) {
 			}
 			return k.GaveUp(kctx, q, j.Target, cause)
 		})
+	} else if k.RetryChanged != nil && (put.Error != "" || j.Error != "") {
+		err = r.pool.Write(kctx, func(q *db.Queries) error {
+			n, err := q.PutOffJob(kctx, put)
+			if err != nil || n == 0 { // a newer request superseded this run
+				return err
+			}
+			var at db.Time
+			if put.Error != "" {
+				at = put.RunAt
+			}
+			return k.RetryChanged(kctx, q, j.Target, at)
+		})
 	} else {
-		err = db.New(r.pool).PutOffJob(kctx, put)
+		_, err = db.New(r.pool).PutOffJob(kctx, put)
 	}
 	if err != nil {
 		r.log.Error("cannot keep what came of a job; it runs again", "kind", j.Kind, "target", j.Target, "err", err)

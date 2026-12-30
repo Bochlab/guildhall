@@ -1535,7 +1535,7 @@ func (q *Queries) BeingGraded(ctx context.Context, course string) ([]int64, erro
 }
 
 const bindSeat = `-- name: BindSeat :execrows
-UPDATE simulation_seats SET range_id = CAST($1 AS bigint), last_range = CAST($1 AS bigint), problem = ''
+UPDATE simulation_seats SET range_id = CAST($1 AS bigint), last_range = CAST($1 AS bigint), problem = '', retry_at = NULL, removal_stalled = false
 WHERE simulation_id = $2 AND person_id = $3 AND range_id IS NULL
 AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = $2 AND s.state IN ('preparing','live'))
 `
@@ -12256,7 +12256,7 @@ func (q *Queries) PutLMSResult(ctx context.Context, arg PutLMSResultParams) erro
 	return err
 }
 
-const putOffJob = `-- name: PutOffJob :exec
+const putOffJob = `-- name: PutOffJob :execrows
 UPDATE jobs SET run_at = $1, attempts = $2, error = $3 WHERE kind = $4 AND target = $5 AND asked = $6
 `
 
@@ -12269,8 +12269,8 @@ type PutOffJobParams struct {
 	Asked    int64
 }
 
-func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) error {
-	_, err := q.db.ExecContext(ctx, putOffJob,
+func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, putOffJob,
 		arg.RunAt,
 		arg.Attempts,
 		arg.Error,
@@ -12278,7 +12278,10 @@ func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) error {
 		arg.Target,
 		arg.Asked,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const queueCopy = `-- name: QueueCopy :exec
@@ -13436,6 +13439,22 @@ func (q *Queries) SeatProblem(ctx context.Context, arg SeatProblemParams) error 
 	return err
 }
 
+const seatRetry = `-- name: SeatRetry :exec
+UPDATE simulation_seats SET retry_at = $1, removal_stalled = $2
+WHERE range_id = CAST($3 AS bigint)
+`
+
+type SeatRetryParams struct {
+	RetryAt        Time
+	RemovalStalled bool
+	Equipment      int64
+}
+
+func (q *Queries) SeatRetry(ctx context.Context, arg SeatRetryParams) error {
+	_, err := q.db.ExecContext(ctx, seatRetry, arg.RetryAt, arg.RemovalStalled, arg.Equipment)
+	return err
+}
+
 const seenLMSSession = `-- name: SeenLMSSession :exec
 UPDATE lms_sessions SET seen_at = $2 WHERE id = $1
 `
@@ -14185,8 +14204,7 @@ func (q *Queries) SimulationEquipment(ctx context.Context, simulationID int64) (
 const simulationRoster = `-- name: SimulationRoster :many
 SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
- CAST(coalesce(j.kind,'') AS text) AS cleanup_job, j.run_at AS retry_at,
- CAST(coalesce(j.error,'') <> '' AS boolean) AS retrying,
+ z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
@@ -14194,7 +14212,6 @@ FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
-LEFT JOIN jobs j ON j.kind='destroy' AND j.target=r.id
 LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
     (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
  AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
@@ -14213,30 +14230,29 @@ type SimulationRosterParams struct {
 }
 
 type SimulationRosterRow struct {
-	ID           int64
-	ScenarioID   int64
-	InstructorID sql.NullInt64
-	Name         string
-	Description  string
-	StartsAt     Time
-	State        string
-	PersonID     int64
-	RangeID      sql.NullInt64
-	LastRange    int64
-	Problem      string
-	Email        string
-	Removal      string
-	CleanupJob   string
-	RetryAt      Time
-	Retrying     bool
-	Unavailable  bool
-	BlueprintID  int64
-	CourseID     int64
-	Unit         string
-	RangeState   string
-	Slug         string
-	Points       int32
-	Total        int32
+	ID             int64
+	ScenarioID     int64
+	InstructorID   sql.NullInt64
+	Name           string
+	Description    string
+	StartsAt       Time
+	State          string
+	PersonID       int64
+	RangeID        sql.NullInt64
+	LastRange      int64
+	Problem        string
+	Email          string
+	Removal        string
+	RetryAt        Time
+	RemovalStalled bool
+	Unavailable    bool
+	BlueprintID    int64
+	CourseID       int64
+	Unit           string
+	RangeState     string
+	Slug           string
+	Points         int32
+	Total          int32
 }
 
 func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterParams) ([]SimulationRosterRow, error) {
@@ -14267,9 +14283,8 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.Problem,
 			&i.Email,
 			&i.Removal,
-			&i.CleanupJob,
 			&i.RetryAt,
-			&i.Retrying,
+			&i.RemovalStalled,
 			&i.Unavailable,
 			&i.BlueprintID,
 			&i.CourseID,

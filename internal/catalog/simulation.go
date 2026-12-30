@@ -251,10 +251,10 @@ func cleanup(r db.SimulationRosterRow) string {
 		return ""
 	}
 	if r.RangeID.Valid {
-		if r.RangeState != "destroying" || r.CleanupJob == "" {
+		if r.RangeState != "destroying" || r.RemovalStalled {
 			return "stalled"
 		}
-		if r.Retrying {
+		if r.RetryAt.Valid {
 			return "retrying"
 		}
 		return "removing"

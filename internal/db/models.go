@@ -829,11 +829,13 @@ type SimulationRemoval struct {
 }
 
 type SimulationSeat struct {
-	SimulationID int64
-	PersonID     int64
-	RangeID      sql.NullInt64
-	LastRange    int64
-	Problem      string
+	SimulationID   int64
+	PersonID       int64
+	RangeID        sql.NullInt64
+	LastRange      int64
+	Problem        string
+	RetryAt        Time
+	RemovalStalled bool
 }
 
 type Source struct {
