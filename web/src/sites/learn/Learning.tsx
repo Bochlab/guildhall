@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router"
 import type { Home } from "@/api/types"
 import { EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
-import { courseHref } from "@/lib/course"
+import { Results } from "./Results"
 import { Current } from "./Current"
 import { useLive } from "@/shared/live"
 import { Saved } from "@/shared/SavedCourses"
@@ -15,25 +15,21 @@ export function Simulations() {
       <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} /> :
       list.data.length ? <SimulationNotice home /> :
         <EmptyState small title="No invitations yet">Your instructor’s invitations will appear here.</EmptyState>}
-    <Link to="/learning/results" className="text-accent underline">View results</Link>
+    <Link to="/learning/results?only=simulation" className="text-accent underline">View results</Link>
   </>
 }
 
 export function Learning() {
   const { pathname } = useLocation()
-  const home = useLive<Home>(["home"], "/api/home")
-  const current = pathname === "/learning"
-  const later = pathname.endsWith("/saved")
-  const rows =
-    home.data?.courses?.filter(c => c.status === "passed").map(c => ({ href: courseHref(c.slug), title: c.title })) ?? []
   return <>
     <PageHeader title="My Learning" />
-    {home.isPending ? <Loading what="your learning" /> : home.isError ?
-      <ReadError what="My Learning" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} /> :
-      current ? <Current home={home.data} /> : later ? <Saved courses={home.data.courses} /> : rows.length ? <ul className="rows">{rows.map((r,i) => <li key={i}><Link className="way" to={r.href}>{r.title}</Link></li>)}</ul> :
-        <EmptyState small title={current ? "No current work" : later ? "Nothing saved yet" : "No results yet"}>
-          {current ? "Start a Course or check back for assignments." : later ? "Save a Course or Path to preview it later." : "Your completed work will appear here."}
-          {" "}<Link to="/courses" className="text-accent underline">Browse Courses</Link>
-        </EmptyState>}
+    {pathname.endsWith("/results") ? <Results /> : <Study section={pathname} />}
   </>
+}
+
+function Study({ section }: { section: string }) {
+  const home = useLive<Home>(["home"], "/api/home")
+  if (home.isPending) return <Loading what="your learning" />
+  if (home.isError) return <ReadError what="My Learning" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} />
+  return section.endsWith("/saved") ? <Saved courses={home.data.courses} /> : <Current home={home.data} />
 }

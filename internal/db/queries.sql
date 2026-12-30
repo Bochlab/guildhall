@@ -1881,11 +1881,11 @@ SELECT revision, submission, mark, previous_mark, shared_feedback FROM campaign_
 
 -- name: SaveCampaignPortfolio :exec
 -- The caller checks the shared revision in the same write transaction.
-INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback)
-VALUES (@assignment_id, @person_id, 1, @submission, @mark, 'null', @shared_feedback)
+INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback, released_at)
+VALUES (@assignment_id, @person_id, 1, @submission, @mark, 'null', @shared_feedback, @released_at)
 ON CONFLICT (assignment_id, person_id) DO UPDATE SET
     revision = campaign_portfolios.revision + 1, submission = excluded.submission, mark = excluded.mark,
-    shared_feedback = excluded.shared_feedback,
+    shared_feedback = excluded.shared_feedback, released_at = excluded.released_at,
     previous_mark = CASE WHEN excluded.mark = 'null' AND campaign_portfolios.mark <> 'null'
                          THEN campaign_portfolios.mark ELSE campaign_portfolios.previous_mark END;
 
@@ -2676,13 +2676,17 @@ WITH grants AS (
         r.assignment_id AS activity, CAST(0 AS integer) AS xp
  FROM campaign_receipts r WHERE r.person_id = @person
  UNION ALL
+ SELECT 'portfolio',p.assignment_id,p.released_at,a.title,0,'released',0,p.assignment_id,0
+ FROM campaign_portfolios p JOIN assignments a ON a.id=p.assignment_id JOIN grants g ON g.assignment_id=p.assignment_id
+ WHERE p.person_id = @person AND strpos(p.mark,'"released":true')>0
+ UNION ALL
  SELECT c.style,g.id,g.satisfied_at,'',c.id,'passed',0,0,0
  FROM registrations g JOIN courses c ON c.id=g.course_id
  WHERE g.person_id = @person AND g.sitting=0 AND c.style <> 'exam' AND g.satisfied_at IS NOT NULL
  UNION ALL
  SELECT 'exam',e.assignment_id,coalesce(e.signed_at,e.ended_at),'',e.course_id,
         CASE WHEN e.signed_at IS NULL THEN 'pending' ELSE e.result END,0,e.assignment_id,0
- FROM exam_takes e WHERE e.person_id = @person AND e.ended_at IS NOT NULL AND e.course_id IS NOT NULL
+ FROM exam_takes e WHERE e.person_id = @person AND (e.ended_at IS NOT NULL OR e.signed_at IS NOT NULL) AND e.course_id IS NOT NULL
  UNION ALL
  SELECT 'simulation',s.id,s.starts_at,s.name,sc.course_id,CASE WHEN z.last_range=0 OR z.problem<>'' THEN 'unavailable' ELSE 'ungraded' END,
         coalesce((SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
@@ -2706,7 +2710,7 @@ WITH grants AS (
  AND (NOT CAST(@earned AS boolean) OR n.outcome IN ('completed','passed'))
  AND (CAST(@search AS text)='' OR strpos(lower(n.display_name),lower(@search))>0)
 ), part AS (
- SELECT * FROM matching ORDER BY happened DESC,record_key LIMIT @take OFFSET @skip
+ SELECT * FROM matching ORDER BY happened DESC NULLS LAST,record_key LIMIT @take OFFSET @skip
 )
 SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT count(*) FROM matching) AS bigint) AS found,
  CAST(coalesce(p.record_key,'') AS text) AS record_key, CAST(coalesce(p.kind,'') AS text) AS kind,
@@ -2716,10 +2720,20 @@ SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT c
  CAST(coalesce(p.activity,0) AS bigint) AS activity, CAST(coalesce(p.xp,0) AS integer) AS xp,
  CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
  CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
- CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled
+ CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled,
+ CAST(coalesce(pass.attempt_id,0) AS bigint) AS counted,
+ CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
+ CAST(coalesce(checks.results,'[]') AS text) AS checks,
+ CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
+ CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note
 FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
-LEFT JOIN au_sessions u ON p.kind='quiz' AND u.launch_id=p.ref
-ORDER BY p.happened DESC,p.record_key;
+LEFT JOIN attempts checks ON checks.id=t.id AND checks.person_id = @person
+LEFT JOIN unit_passes pass ON pass.person_id = @person AND pass.attempt_id IN
+ (SELECT x.id FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run) AND pass.unit=t.unit
+LEFT JOIN campaign_portfolios cp ON p.kind='portfolio' AND cp.assignment_id=p.activity AND cp.person_id = @person
+LEFT JOIN exam_takes e ON p.kind='exam' AND e.assignment_id=p.activity AND e.person_id = @person
+LEFT JOIN au_sessions u ON p.kind='quiz'  AND u.launch_id=p.ref
+ORDER BY p.happened DESC NULLS LAST,p.record_key;
 
 -- name: PersonalReceipt :many
 SELECT CAST(coalesce(c.version,0) AS integer) AS version FROM campaign_receipts r

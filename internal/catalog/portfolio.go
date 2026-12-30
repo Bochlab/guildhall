@@ -303,7 +303,12 @@ func (c *Catalog) MarkCampaignPortfolio(ctx context.Context, viewer db.Person, a
 		if err != nil {
 			return err
 		}
+		var released db.Time
+		if input.Release {
+			released = db.At(c.Now())
+		}
 		if err := q.SaveCampaignPortfolio(ctx, db.SaveCampaignPortfolioParams{
+			ReleasedAt:   released,
 			AssignmentID: assignment, PersonID: person, Submission: current.Text, Mark: string(data), SharedFeedback: current.SharedFeedback,
 		}); err != nil {
 			return err

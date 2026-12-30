@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 
 	"github.com/Bochlab/guildhall/internal/api"
@@ -23,7 +24,32 @@ func (c *Catalog) History(ctx context.Context, args db.PersonalHistoryParams) (a
 			continue
 		}
 		x := api.LearningResult{Key: r.RecordKey, Kind: r.Kind, Title: r.DisplayName, At: r.Happened.Time, Outcome: r.Outcome, Release: r.ReleaseID, Version: int(r.Edition), Activity: r.Activity, Attempt: r.Evidence, XP: int(r.Xp)}
+		if args.Record != "" {
+			x.Feedback = r.ExamNote
+		}
+		if x.Kind == "portfolio" {
+			var mark api.CampaignMark
+			if err := json.Unmarshal([]byte(r.ReleasedMark), &mark); err != nil {
+				return out, err
+			}
+			if !mark.Released {
+				continue
+			}
+			if args.Record != "" {
+				x.Feedback = mark.Feedback
+			}
+			x.Grade = &mark.Total
+			switch {
+			case !mark.Complete:
+				x.Outcome = "pending"
+			case mark.Passed:
+				x.Outcome = "passed"
+			default:
+				x.Outcome = "unsuccessful"
+			}
+		}
 		if r.Evidence > 0 {
+			x.Counted, x.Latest = r.Counted, r.Latest
 			switch {
 			case r.Returned:
 				x.Outcome = "returned"
@@ -32,6 +58,16 @@ func (c *Catalog) History(ctx context.Context, args db.PersonalHistoryParams) (a
 			default:
 				x.Points, x.Total = int(r.Points), int(r.Total)
 				x.Outcome = "unsuccessful"
+				var checks []struct{ Reason string }
+				if err := json.Unmarshal([]byte(r.Checks), &checks); err != nil {
+					return out, err
+				}
+				for _, check := range checks {
+					if check.Reason != "" && check.Reason != "No answer was given." {
+						x.Outcome = "technical"
+						x.Points, x.Total = 0, 0
+					}
+				}
 				if r.Passed {
 					x.Outcome = "passed"
 				}

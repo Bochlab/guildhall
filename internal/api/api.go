@@ -3287,6 +3287,11 @@ type SimulationRow struct {
 
 // LearningResult is personal evidence, never permission to reopen the activity.
 type LearningResult struct {
+	Counted  int64    `json:"counted,omitempty"`
+	Latest   int64    `json:"latest,omitempty"`
+	Feedback string   `json:"feedback,omitempty"`
+	Grade    *float64 `json:"grade,omitempty"`
+
 	Key      string    `json:"key"`
 	Kind     string    `json:"kind"`
 	Title    string    `json:"title"`

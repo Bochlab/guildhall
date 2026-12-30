@@ -4374,6 +4374,10 @@ export interface SimulationRow {
  * LearningResult is personal evidence, never permission to reopen the activity.
  */
 export interface LearningResult {
+  counted?: number /* int64 */;
+  latest?: number /* int64 */;
+  feedback?: string;
+  grade?: number /* float64 */;
   key: string;
   kind: string;
   title: string;

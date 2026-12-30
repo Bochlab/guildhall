@@ -174,6 +174,7 @@ type CampaignPortfolio struct {
 	Mark           string
 	PreviousMark   string
 	SharedFeedback string
+	ReleasedAt     Time
 }
 
 type CampaignReceipt struct {

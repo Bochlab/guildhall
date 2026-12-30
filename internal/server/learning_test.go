@@ -62,6 +62,21 @@ func TestPersonalHistoryIsBoundedAndDoesNotRestoreAccess(t *testing.T) {
 	if !strings.Contains(history, "Old exercise") || !strings.Contains(history, "points:9") || strings.Contains(history, "hidden") || strings.Contains(history, "secret") || strings.Contains(history, "Two Units") {
 		t.Fatal(history)
 	}
+	a.sql("INSERT INTO unit_passes(person_id,course,unit,attempt_id,passed_at) VALUES ($1,'restricted','one',1,$2)", id, time.Now())
+	a.sql("INSERT INTO attempts(person_id,course,course_id,unit,range_id,answers,graded_at,points,total) VALUES ($1,'restricted',$2,'one',88,'{}',$3,2,10)", id, course, time.Now())
+	retry := read(learner, "?record=attempt-2")["items"].([]any)[0].(map[string]any)
+	if retry["counted"] != float64(1) || retry["latest"] != float64(2) || retry["outcome"] != "unsuccessful" {
+		t.Fatal(retry)
+	}
+	a.sql(`UPDATE attempts SET results='[{"reason":"not compared","expected":"private"}]' WHERE id=2`)
+	technical := fmt.Sprint(read(learner, "?record=attempt-2"))
+	if !strings.Contains(technical, "technical") || strings.Contains(technical, "private") || strings.Contains(technical, "total:10") {
+		t.Fatal(technical)
+	}
+	a.sql("UPDATE attempts SET given_back=true WHERE id=2")
+	if got := fmt.Sprint(read(learner, "?record=attempt-2")); !strings.Contains(got, "returned") {
+		t.Fatal(got)
+	}
 	a.must(404, a.do("GET", "/api/learn/courses/restricted", nil, "Cookie", learner))
 	if got := read(learner, "?search=Two"); got["found"] != float64(0) {
 		t.Fatal(got)
