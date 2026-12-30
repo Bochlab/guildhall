@@ -4314,6 +4314,8 @@ export interface SimulationLimits {
   hours?: number /* int32 */;
 }
 export interface Simulation {
+  previousStart?: string /* RFC 3339 */;
+  cancelled?: boolean;
   review?: string;
   limits?: SimulationLimits;
   id: number /* int64 */;
@@ -4347,6 +4349,7 @@ export interface SimulationPerson {
   classes: string[];
 }
 export interface SimulationRow {
+  cancelled?: boolean;
   id: number /* int64 */;
   name: string;
   state: string;

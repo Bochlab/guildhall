@@ -3224,17 +3224,19 @@ type SimulationLimits struct {
 	Hours      int32 `json:"hours,omitempty"`
 }
 type Simulation struct {
-	Review      string            `json:"review,omitempty"`
-	Limits      *SimulationLimits `json:"limits,omitempty"`
-	ID          int64             `json:"id"`
-	ScenarioID  int64             `json:"scenarioId"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	StartsAt    time.Time         `json:"startsAt"`
-	State       string            `json:"state"`
-	Slug        string            `json:"slug,omitempty"`
-	Unit        string            `json:"unit,omitempty"`
-	Seats       []SimulationSeat  `json:"seats"`
+	PreviousStart *time.Time        `json:"previousStart,omitempty"`
+	Cancelled     bool              `json:"cancelled,omitempty"`
+	Review        string            `json:"review,omitempty"`
+	Limits        *SimulationLimits `json:"limits,omitempty"`
+	ID            int64             `json:"id"`
+	ScenarioID    int64             `json:"scenarioId"`
+	Name          string            `json:"name"`
+	Description   string            `json:"description"`
+	StartsAt      time.Time         `json:"startsAt"`
+	State         string            `json:"state"`
+	Slug          string            `json:"slug,omitempty"`
+	Unit          string            `json:"unit,omitempty"`
+	Seats         []SimulationSeat  `json:"seats"`
 }
 type SimulationSeat struct {
 	StateSince *time.Time `json:"stateSince,omitempty"`
@@ -3258,6 +3260,7 @@ type SimulationPerson struct {
 }
 
 type SimulationRow struct {
+	Cancelled    bool      `json:"cancelled,omitempty"`
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`
 	State        string    `json:"state"`

@@ -23,7 +23,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 
 ### Ordered Paths and Simulation rosters
 
-A Path has one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a roster with progress and an expandable machine list. Neither task needs graph editing or an additional canvas dependency.
+A Path has one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a comparison table and an adjacent read-only machine panel. On narrow screens the table becomes cards and the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
 
 ## React Flow
 

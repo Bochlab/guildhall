@@ -1990,6 +1990,19 @@ func (q *Queries) CampaignRosterAssignment(ctx context.Context, arg CampaignRost
 	return i, err
 }
 
+const cancelSimulation = `-- name: CancelSimulation :execrows
+UPDATE simulations SET state = 'ended', cancelled = true
+WHERE id = $1 AND state IN ('scheduled','preparing')
+`
+
+func (q *Queries) CancelSimulation(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, cancelSimulation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const carryLMSStatement = `-- name: CarryLMSStatement :exec
 UPDATE lms_statements SET session_id = $1, seq = 0 WHERE id = $2
 `
@@ -12952,6 +12965,24 @@ func (q *Queries) RequestedReviewer(ctx context.Context, releaseID int64) (strin
 	return email, err
 }
 
+const rescheduleSimulation = `-- name: RescheduleSimulation :execrows
+UPDATE simulations SET previous_start = starts_at, starts_at = $1, schedule_revision = schedule_revision + 1
+WHERE id = $2 AND state IN ('scheduled','preparing')
+`
+
+type RescheduleSimulationParams struct {
+	StartsAt Time
+	ID       int64
+}
+
+func (q *Queries) RescheduleSimulation(ctx context.Context, arg RescheduleSimulationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rescheduleSimulation, arg.StartsAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const resetOpen = `-- name: ResetOpen :one
 SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = $1 AND reset_expires_at > $2 AND NOT disabled AND NOT deleting)
 `
@@ -14159,7 +14190,7 @@ func (q *Queries) SignedInFrom(ctx context.Context, arg SignedInFromParams) (Tim
 }
 
 const simulationDirectory = `-- name: SimulationDirectory :many
-SELECT s.id,s.name,s.starts_at,s.state,z.range_id,z.last_range,z.problem,
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
  CAST(coalesce(r.state,'') AS text) AS range_state
@@ -14175,6 +14206,7 @@ type SimulationDirectoryRow struct {
 	Name           string
 	StartsAt       Time
 	State          string
+	Cancelled      bool
 	RangeID        sql.NullInt64
 	LastRange      int64
 	Problem        string
@@ -14200,6 +14232,7 @@ func (q *Queries) SimulationDirectory(ctx context.Context, instructor int64) ([]
 			&i.Name,
 			&i.StartsAt,
 			&i.State,
+			&i.Cancelled,
 			&i.RangeID,
 			&i.LastRange,
 			&i.Problem,
@@ -14266,7 +14299,7 @@ func (q *Queries) SimulationEquipment(ctx context.Context, simulationID int64) (
 }
 
 const simulationRoster = `-- name: SimulationRoster :many
-SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
+SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, s.schedule_revision, s.previous_start, s.cancelled, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
@@ -14281,7 +14314,7 @@ LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_
  AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
 WHERE (CAST($1 AS bigint) = 0 OR s.id = $1)
 AND z.person_id BETWEEN CAST($2 AS bigint) AND CAST($3 AS bigint)
-AND ($2 <> $3 OR s.state <> 'ended')
+AND ($2 <> $3 OR s.state <> 'ended' OR s.cancelled)
 AND (CAST($4 AS bigint) = 0 OR s.instructor_id = $4)
 ORDER BY s.starts_at DESC,s.id DESC,p.email
 `
@@ -14294,30 +14327,33 @@ type SimulationRosterParams struct {
 }
 
 type SimulationRosterRow struct {
-	ID             int64
-	ScenarioID     int64
-	InstructorID   sql.NullInt64
-	Name           string
-	Description    string
-	StartsAt       Time
-	State          string
-	PersonID       int64
-	RangeID        sql.NullInt64
-	LastRange      int64
-	Problem        string
-	Email          string
-	StateSince     Time
-	Removal        string
-	RetryAt        Time
-	RemovalStalled bool
-	Unavailable    bool
-	BlueprintID    int64
-	CourseID       int64
-	Unit           string
-	RangeState     string
-	Slug           string
-	Points         int32
-	Total          int32
+	ID               int64
+	ScenarioID       int64
+	InstructorID     sql.NullInt64
+	Name             string
+	Description      string
+	StartsAt         Time
+	State            string
+	ScheduleRevision int64
+	PreviousStart    Time
+	Cancelled        bool
+	PersonID         int64
+	RangeID          sql.NullInt64
+	LastRange        int64
+	Problem          string
+	Email            string
+	StateSince       Time
+	Removal          string
+	RetryAt          Time
+	RemovalStalled   bool
+	Unavailable      bool
+	BlueprintID      int64
+	CourseID         int64
+	Unit             string
+	RangeState       string
+	Slug             string
+	Points           int32
+	Total            int32
 }
 
 func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterParams) ([]SimulationRosterRow, error) {
@@ -14342,6 +14378,9 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.Description,
 			&i.StartsAt,
 			&i.State,
+			&i.ScheduleRevision,
+			&i.PreviousStart,
+			&i.Cancelled,
 			&i.PersonID,
 			&i.RangeID,
 			&i.LastRange,

@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 import type { Simulation } from "@/api/types"
 import { Button } from "@/components/ui"
-import { minute } from "@/lib/format"
+import { minute, until } from "@/lib/format"
 import { useLive } from "./live"
 
 export const useSimulations = (enabled = true) => useLive<Simulation[]>(["my-simulations"], "/api/learn/simulations", { enabled })
@@ -13,6 +13,9 @@ export function SimulationNotice({ home = false }: { home?: boolean }) {
   if (!sims.length) return null
   return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
     {sims.map(s => {
+      if (s.cancelled) return <p key={s.id} id={`simulation-${s.id}`} className="rounded-md border border-line bg-panel p-3 [overflow-wrap:anywhere]">
+        <b>Cancelled · {s.name}</b> <span className="text-small text-muted">Previously scheduled for {until(s.startsAt)}</span>
+      </p>
       const live = s.state === "live"
       const seat = s.seats[0]
       const ready = live && seat?.rangeId && seat.state === "deployed"
@@ -21,6 +24,7 @@ export function SimulationNotice({ home = false }: { home?: boolean }) {
         <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
           <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {minute(s.startsAt)}</p>
           <h2 className="mt-1 text-lead">{s.name}</h2>
+          {!live && s.previousStart && <p className="text-small">Rescheduled from {until(s.previousStart)} to {until(s.startsAt)}.</p>}
           {home && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
           {!live ? <p className="text-small text-muted">Your instructor will open access here.</p> : !ready &&
             <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}

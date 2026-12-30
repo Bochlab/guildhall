@@ -806,13 +806,16 @@ type SignInPlace struct {
 }
 
 type Simulation struct {
-	ID           int64
-	ScenarioID   int64
-	InstructorID sql.NullInt64
-	Name         string
-	Description  string
-	StartsAt     Time
-	State        string
+	ID               int64
+	ScenarioID       int64
+	InstructorID     sql.NullInt64
+	Name             string
+	Description      string
+	StartsAt         Time
+	State            string
+	ScheduleRevision int64
+	PreviousStart    Time
+	Cancelled        bool
 }
 
 type SimulationPriorRange struct {

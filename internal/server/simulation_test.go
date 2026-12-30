@@ -566,3 +566,94 @@ func TestSimulationDirectory(t *testing.T) {
 		t.Fatal("failed seats", rows)
 	}
 }
+
+func TestSimulationScheduleChanges(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	var alex, bea string
+	path := a.practicePair(admin, admin, &alex, &bea)
+	other := a.addPerson("another@example.com", false, true)
+	const before = "2027-03-13T23:30:00-05:00"
+	const after = "2027-03-14T03:30:00-04:00"
+	move := func(when string) map[string]any {
+		body := a.reviewPair(admin)
+		body["startsAt"] = when
+		return body
+	}
+	first := move(before)
+	a.must(400, a.do("POST", path+"reschedule", a.reviewPair(admin), "Cookie", admin))
+	a.must(409, a.do("POST", path+"reschedule", first, "Cookie", other))
+	a.must(409, a.do("POST", path+"reschedule", map[string]any{"startsAt": before}, "Cookie", admin))
+	a.must(200, a.do("POST", path+"reschedule", first, "Cookie", admin))
+	stale := a.reviewPair(admin)
+	second := move(after)
+	a.must(200, a.do("POST", path+"reschedule", second, "Cookie", admin))
+	a.must(409, a.do("POST", path+"reschedule", second, "Cookie", admin))
+	a.must(409, a.do("POST", path+"cancel", stale, "Cookie", admin))
+	for _, who := range []string{alex, bea} {
+		_, list := a.list(who, "/api/learn/simulations")
+		if len(list) != 1 || list[0]["startsAt"] != "2027-03-14T07:30:00Z" || list[0]["previousStart"] != "2027-03-14T04:30:00Z" {
+			t.Fatal("wrong invitation", list)
+		}
+	}
+	a.must(200, a.do("POST", path+"reschedule", move(before), "Cookie", admin))
+	a.must(409, a.do("POST", path+"cancel", stale, "Cookie", admin))
+	review := a.reviewPair(admin)
+	a.must(200, a.do("POST", path+"deploy", review, "Cookie", admin))
+	a.must(409, a.do("POST", path+"cancel", review, "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	for i, seat := range []map[string]any{x, y} {
+		id := seat["rangeId"].(float64)
+		a.waitState(admin, id, "deploying")
+		a.ludus.FinishDeploy(rangeOf(t, a.ludus, fmt.Sprintf("guildhallp%d", i+2)).RangeID, "SUCCESS")
+		a.waitState(admin, id, "deployed")
+	}
+	a.must(200, a.do("POST", path+"reschedule", move(after), "Cookie", admin))
+	left, right := a.pairSeats(admin)
+	if left["rangeId"] != x["rangeId"] || right["rangeId"] != y["rangeId"] {
+		t.Fatal("changed equipment")
+	}
+	cancel := a.reviewPair(admin)
+	a.must(409, a.do("POST", path+"cancel", cancel, "Cookie", other))
+	a.must(403, a.do("POST", path+"cancel", cancel, "Cookie", alex))
+	a.must(409, a.do("POST", path+"cancel", nil, "Cookie", admin))
+	a.must(200, a.do("POST", path+"cancel", cancel, "Cookie", admin))
+	a.must(409, a.do("POST", path+"cancel", cancel, "Cookie", admin))
+	a.must(409, a.do("POST", path+"launch", cancel, "Cookie", admin))
+	for i, who := range []string{alex, bea} {
+		_, list := a.list(who, "/api/learn/simulations")
+		if len(list) != 1 || list[0]["cancelled"] != true || list[0]["state"] != "ended" || list[0]["description"] != "" || len(list[0]["seats"].([]any)) != 0 || list[0]["slug"] != nil {
+			t.Fatal("unsafe cancellation notice", list)
+		}
+		id := []map[string]any{x, y}[i]["rangeId"].(float64)
+		a.must(404, a.do("GET", fmt.Sprintf("/api/ranges/%v", id), nil, "Cookie", who))
+		a.waitGone(admin, id)
+	}
+	x, y = a.pairSeats(admin)
+	if x["cleanup"] != "removed" || y["cleanup"] != "removed" {
+		t.Fatal("unconfirmed cleanup", x, y)
+	}
+}
+
+func TestSimulationCancelRacesRelease(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path := a.practicePair(admin, admin)
+	a.must(200, a.do("POST", path+"deploy", a.reviewPair(admin), "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	for i, seat := range []map[string]any{x, y} {
+		id := seat["rangeId"].(float64)
+		a.waitState(admin, id, "deploying")
+		a.ludus.FinishDeploy(rangeOf(t, a.ludus, fmt.Sprintf("guildhallp%d", i+2)).RangeID, "SUCCESS")
+		a.waitState(admin, id, "deployed")
+	}
+	review := a.reviewPair(admin)
+	result := make(chan int, 2)
+	for _, op := range []string{"cancel", "launch"} {
+		go func() { result <- a.do("POST", path+op, review, "Cookie", admin).status }()
+	}
+	if x, y := <-result, <-result; !(x == 200 && y == 409 || x == 409 && y == 200) {
+		t.Fatalf("race returned %d and %d", x, y)
+	}
+	a.must(409, a.do("POST", path+"cancel", a.reviewPair(admin), "Cookie", admin))
+}

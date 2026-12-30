@@ -99,7 +99,7 @@ func (s *Server) simulationAction(action string) asked {
 		if !s.simulationOK(w, err) {
 			return
 		}
-		if action == "end" {
+		if action == "end" || action == "cancel" {
 			ids := make(map[int64]bool, len(sim.Seats))
 			for _, seat := range sim.Seats {
 				if seat.RangeID > 0 {
@@ -114,7 +114,7 @@ func (s *Server) simulationAction(action string) asked {
 			})
 		}
 		s.audit(r, "simulation."+action, p.Email, "simulation", sim.ID)
-		if action == "end" {
+		if action == "end" || action == "cancel" || action == "reschedule" {
 			reply(w, 200, map[string]int{"failed": 0})
 			return
 		}

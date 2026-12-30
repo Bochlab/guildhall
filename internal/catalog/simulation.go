@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -311,15 +312,24 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 	out := []api.Simulation{}
 	review := sha256.New()
 	for i, r := range rows {
+		if learn && r.Cancelled {
+			// A cancellation replaces the invitation, without instructions, equipment or grants.
+			out = append(out, api.Simulation{ID: r.ID, Name: r.Name, StartsAt: r.StartsAt.Time, State: r.State, Cancelled: true, Seats: []api.SimulationSeat{}})
+			continue
+		}
 		if len(out) == 0 || out[len(out)-1].ID != r.ID {
 			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
+			s.Cancelled = r.Cancelled
+			if r.PreviousStart.Valid {
+				s.PreviousStart = &r.PreviousStart.Time
+			}
 			if learn && r.State != "live" {
 				s.Slug, s.Unit = "", ""
 			}
 			if !learn {
 				s.Limits = &limits
 				review.Reset()
-				fmt.Fprintf(review, "%d %s %v", s.ID, s.State, limits)
+				fmt.Fprintf(review, "%d %s %v %d %d", s.ID, s.State, limits, r.ScheduleRevision, s.StartsAt.UnixMicro())
 			}
 			out = append(out, s)
 		}
@@ -361,9 +371,10 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 }
 
 type SimulationDecision struct {
-	Review   string `json:"review"`
-	PersonID int64  `json:"personId"`
-	Partial  bool   `json:"partial"`
+	StartsAt time.Time `json:"startsAt"`
+	Review   string    `json:"review"`
+	PersonID int64     `json:"personId"`
+	Partial  bool      `json:"partial"`
 }
 
 func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Context) (db.Person, error), id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
@@ -383,7 +394,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 			return ErrSimulation
 		}
 		out = list[0]
-		if (req.Review != "" || req.PersonID != 0 || req.Partial || len(out.Seats) > 1 && action != "end") && req.Review != out.Review {
+		if (action == "cancel" || action == "reschedule" || req.Review != "" || req.PersonID != 0 || req.Partial || len(out.Seats) > 1 && action != "end") && req.Review != out.Review {
 			return ErrSimulation
 		}
 		if req.PersonID != 0 {
@@ -404,6 +415,35 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 		}
 		if req.Partial && (action != "launch" || out.State != "preparing" || out.Unit != "") {
 			return ErrSimulation
+		}
+		if action == "cancel" || action == "reschedule" {
+			if out.State != "scheduled" && out.State != "preparing" {
+				return ErrSimulation
+			}
+			var n int64
+			if action == "cancel" {
+				if !req.StartsAt.IsZero() {
+					return ErrSimulation
+				}
+				n, err = q.CancelSimulation(ctx, id)
+			} else {
+				start := req.StartsAt.UTC().Truncate(time.Microsecond)
+				if start.IsZero() || start.Year() < 1 || start.Year() > 9999 || start.Equal(out.StartsAt) {
+					return ErrRoster
+				}
+				n, err = q.RescheduleSimulation(ctx, db.RescheduleSimulationParams{ID: id, StartsAt: db.At(start)})
+			}
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return ErrSimulation
+			}
+			if action == "cancel" {
+				out.State, out.Cancelled = "ended", true
+				return closeRanges(ctx, q, current, id)
+			}
+			return nil
 		}
 		state := out.State
 		if action == "end" {
@@ -528,7 +568,7 @@ func (c *Catalog) SimulationDirectory(ctx context.Context, by db.Person) ([]api.
 	var list []api.SimulationRow
 	for _, r := range rows {
 		if len(list) == 0 || list[len(list)-1].ID != r.ID {
-			list = append(list, api.SimulationRow{ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time})
+			list = append(list, api.SimulationRow{Cancelled: r.Cancelled, ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time})
 		}
 		run := &list[len(list)-1]
 		run.Participants++

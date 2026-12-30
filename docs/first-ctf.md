@@ -27,10 +27,11 @@ It is now in everybody's **Arena**. To keep it for a Class only, turn off **Publ
 
 For a group that starts together, an Author can save the CTF Range Unit as a reusable **Scenario** in **Forge > Scenarios**. Give participants a short briefing without answers.
 
-1. In **Teach > Simulations**, choose **New Simulation** and the Scenario. Set the start time. Choose individual accounts, or filter by Class and choose **Add all shown**. Review the roster, machine count and RAM before scheduling.
-2. Each participant sees the invitation on Learn Home. Choose **Prepare Ranges**, then **Release Simulation** when everyone is ready. The scheduled time is a reminder. An existing VPN or Ludus connection may already reach prepared machines. Verify isolation before any timed exercise.
-3. Follow each participant’s progress. **View Range** shows the machines, power and addresses. For a failed deployment, check the step, clear that Range and choose **Replace Range** for that participant. Other participants keep working.
-4. Participants choose **Join Simulation** in Learn when their machines are ready. **End Simulation** closes access and removes the Ranges. Save any work you need first. Graded attempts remain recorded.
+1. In **Teach > Simulations**, choose **New Simulation**. Set the Scenario and local start time in **Details**. In **People**, choose accounts or filter by Class and choose **Add all shown**. Check names, time zone, machines and RAM in **Review**. **Schedule Simulation** sends invitations without starting Ranges.
+2. Before release, **Reschedule** updates the existing calendar entry. Prepared Ranges keep their original lifetimes. **Cancel Simulation** withdraws the invitation and removes prepared Ranges. Check **Needs attention** until removal is confirmed.
+3. Each participant sees the invitation on Learn Home. Choose **Prepare Ranges**, then **Release Simulation** when everyone is ready. The scheduled time is a reminder. An existing VPN or Ludus connection may already reach prepared machines. Verify isolation before any timed exercise.
+4. From Teach Home, open the roster to follow each participant’s progress. **View Range** shows the machines, power and addresses. For a failed deployment, check the step, clear that Range and choose **Replace Range** for that participant. Other participants keep working.
+5. Participants choose **Join Simulation** in Learn when their machines are ready. **End Simulation** closes access and removes the Ranges. Save any work you need first. Graded attempts remain recorded.
 
 ## Give it to a Class
 

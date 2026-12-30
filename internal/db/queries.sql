@@ -2603,7 +2603,7 @@ LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_
  AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
 WHERE (CAST(@simulation AS bigint) = 0 OR s.id = @simulation)
 AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
-AND (@from_person <> @to_person OR s.state <> 'ended')
+AND (@from_person <> @to_person OR s.state <> 'ended' OR s.cancelled)
 AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 ORDER BY s.starts_at DESC,s.id DESC,p.email;
 
@@ -2631,7 +2631,7 @@ WHERE range_id = CAST(@equipment AS bigint);
 
 -- name: SimulationDirectory :many
 -- No instructions, identities, attempts or deployment logs on the directory and Home.
-SELECT s.id,s.name,s.starts_at,s.state,z.range_id,z.last_range,z.problem,
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
  CAST(coalesce(r.state,'') AS text) AS range_state
@@ -2640,3 +2640,11 @@ LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
 WHERE (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
 ORDER BY s.id DESC;
+
+-- name: RescheduleSimulation :execrows
+UPDATE simulations SET previous_start = starts_at, starts_at = @starts_at, schedule_revision = schedule_revision + 1
+WHERE id = @id AND state IN ('scheduled','preparing');
+
+-- name: CancelSimulation :execrows
+UPDATE simulations SET state = 'ended', cancelled = true
+WHERE id = @id AND state IN ('scheduled','preparing');

@@ -13,6 +13,7 @@ import { useLive } from "@/shared/live"
 import { useReturn } from "@/shared/place"
 import { useMe } from "@/shared/me"
 import { SearchBox } from "@/shared/SearchBox"
+import { ChangeSchedule, type ScheduleReview } from "./ChangeSchedule"
 import { Capacity, Schedule } from "./ScheduleSimulation"
 import { base, directory, labels, SimulationList } from "./SimulationList"
 
@@ -84,6 +85,7 @@ function Allocation({ sim, scenario, seats }: { sim: Simulation; scenario: Scena
 
 function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   const [ask, setAsk] = useState<Decision>()
+  const [change, setChange] = useState<ScheduleReview>()
   const cache = useQueryClient()
   const action = useMutation({
     mutationFn: ({ op, review, seat }: Decision) => {
@@ -110,10 +112,11 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   const summary = release ? `All Ranges are ready. Release gives ${ready} participant${ready === 1 ? "" : "s"} access now and notifies them in Learn.` :
     scheduled ? "Prepare Ranges to keep access closed until release." :
     live ? "Participants can join from Learn as their Ranges become ready." :
-    ended ? "Access closed. Results stay here after cleanup." : "Access is closed. Release when every Range is ready."
+    sim.cancelled ? "Invitations cancelled. Access was never released." : ended ? "Access closed. Results stay here after cleanup." : "Access is closed. Release when every Range is ready."
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
     <section className="panel grid gap-3">
-      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{labels[sim.state]}</Badge><span className="text-small text-muted">{minute(sim.startsAt)}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{sim.cancelled ? "Cancelled" : labels[sim.state]}</Badge><span className="text-small text-muted">{until(sim.startsAt)}</span>
+        {sim.previousStart && !ended && <span className="text-small text-muted">Rescheduled from {until(sim.previousStart)}</span>}</div>
       <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
         <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
         {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
@@ -125,7 +128,11 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
         {scheduled && !scenario?.courseId && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("launch")}>{actions.launch}</Button>}
         {partial && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("partial")}>{actions.partial}</Button>}
         {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
-        {!ended && <Button disabled={action.isPending} variant="plain" className="text-danger" onClick={() => prompt("end")}>{actions.end}</Button>}
+        {!ended && !live && <>
+          <Button variant="normal" disabled={action.isPending} onClick={() => setChange({ op: "reschedule", review: sim.review })}>Reschedule</Button>
+          <Button variant="plain" className="text-danger" disabled={action.isPending} onClick={() => setChange({ op: "cancel", review: sim.review })}>Cancel Simulation</Button>
+        </>}
+        {live && <Button disabled={action.isPending} variant="plain" className="text-danger" onClick={() => prompt("end")}>{actions.end}</Button>}
       </div>
       {action.isPending && <p role="status">{action.variables.op === "end" ? "Closing access…" : action.variables.op === "release" ? "Opening access…" : "Preparing seats. Watch each participant below."}</p>}
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
@@ -133,10 +140,11 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
     </section>
     <Roster key={ended ? "cleanup" : "running"} sim={sim} ready={ready} busy={!available || action.isPending} repair={seat =>
       prompt(seat.readiness === "removed" ? "replace" : seat.problem ? "retry" : "first", seat)} />
+    {change && <ChangeSchedule sim={sim} decision={change} close={() => setChange(undefined)} />}
     {ask && <ConfirmWindow safeFirst title={actions[ask.op] + "?"} action={actions[ask.op]} busy={action.isPending} disabled={stale} tone={ask.op === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
       <div className="grid gap-3 [overflow-wrap:anywhere]"><b>{sim.name}</b>
         {stale ? <Note tone="warn" role="alert">The roster changed. Cancel and review the current seats.</Note> :
-          ask.op === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded. Guildhall closes browser sessions. External VPN or desktop connections may still work until the machines are removed.</p> :
+          ask.op === "end" ? <p>Close live access for {sim.seats.map(s => s.email).join(", ")} now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded. Guildhall closes browser sessions. External VPN or desktop connections may still work until the machines are removed.</p> :
           ask.op === "partial" ? <>
             <p>Start practice now, before everyone is ready? Only {sim.seats.filter(s => s.readiness === "ready").map(s => s.email).join(", ")} can join now.</p>
             <p>Still waiting for repair: {sim.seats.filter(s => s.readiness !== "ready").map(s => s.email).join(", ")}. Their access opens as each new Range becomes ready.</p>
@@ -221,7 +229,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
   return <section className="grid min-w-0 gap-3" aria-label="Participants">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="section-title">{ended ? "Cleanup and results" : sim.state === "live" ? "Live roster" : "Launch progress"}</h3>
-      <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
+      <b role="status" className="text-small">{ended ? sim.seats.length + (sim.seats.length === 1 ? " participant" : " participants") : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
     {ended && <Cleanup seats={sim.seats} />}
     {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go(old => { old.delete("cleanup"); return old }, { replace: true })} />}

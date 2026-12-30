@@ -97,7 +97,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
           {!!classes?.length && <Classes names={classes} />}
         </div>
         <div className="home-side">
-          <HomeCalendar simulations={simulations.isSuccess ? simulations.data : []} dates={dates} today={today} />
+          <HomeCalendar simulations={simulations.isSuccess ? simulations.data.filter(s => !s.cancelled) : []} dates={dates} today={today} />
           <section className="home-box home-ranges" aria-labelledby="ranges-title">
             <h2 id="ranges-title" className={ranges.isSuccess && mine.length === 0 ? "sr-only" : "section-title mb-2.5"}>Your Ranges</h2>
             {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} stale={!!ranges.data} />}

@@ -18,13 +18,13 @@ const filters: Record<string, string> = { live: "Live", upcoming: "Upcoming", hi
 function Row({ run, only = "", selected = false }: { run: SimulationRow; only?: string; selected?: boolean }) {
   const { id, name, state, startsAt, participants, issues, ready } = run
   const ended = state === "ended"
-  const action = ended ? issues ? "Track cleanup" : "View results" : issues ? "Review seats" :
+  const action = ended ? issues ? "Track cleanup" : run.cancelled ? "View cancellation" : "View results" : issues ? "Review seats" :
     state === "scheduled" ? "Review setup" : state === "preparing" && ready === participants ? "Review release" : "Open roster"
   return <li>
     <Link className={`way ${selected ? "main" : ""}`} aria-current={selected || undefined} to={directory + "?id=" + id + (only ? "&only=" + only : "")}>
       <span className="grid min-w-0 flex-1 basis-56 gap-1">
         <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={state === "live" ? "ok" : "dim"}>{labels[state]}</Badge>
+          <Badge tone={state === "live" ? "ok" : "dim"}>{run.cancelled ? "Cancelled" : labels[state]}</Badge>
           <b className="text-lead [overflow-wrap:anywhere]">{name}</b>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-small text-muted">
