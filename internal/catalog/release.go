@@ -381,13 +381,15 @@ func needsAdmin(code []string) error {
 }
 
 // Submit sends release id to review.
-func (c *Catalog) Submit(ctx context.Context, p db.Person, id int64, note string) (db.Release, error) {
-	note, err := checkNote(note)
+func (c *Catalog) Submit(ctx context.Context, p db.Person, id int64, req api.ReleaseNote) (db.Release, error) {
+	note, err := checkNote(req.Note)
 	if err != nil {
 		return db.Release{}, err
 	}
 	var r db.Release
-	err = c.pool.Write(ctx, func(q *db.Queries) (err error) {
+	err = c.pool.Tx(ctx, func(tx *db.Tx) (err error) {
+		ctx := db.InTx(ctx, tx)
+		q := db.New(tx)
 		if r, err = c.getRelease(ctx, q, id); err != nil {
 			return err
 		}
@@ -396,7 +398,30 @@ func (c *Catalog) Submit(ctx context.Context, p db.Person, id int64, note string
 		} else if n == 0 {
 			return refused("release %d is not one to send to review: it is %s", r.Number, r.State)
 		}
-		return nil
+		if req.Reviewer == "" {
+			return nil
+		}
+		invalid := refused("choose another eligible Author or Admin for review")
+		reviewer, err := q.GetPersonByEmail(ctx, req.Reviewer)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && reviewer.ID == p.ID {
+			return invalid
+		}
+		if err != nil {
+			return err
+		}
+		code, err := c.code(ctx, r)
+		if err != nil {
+			return err
+		}
+		// Validate inside the same transaction, including any change of role since the picker opened.
+		if err := c.mayApprove(ctx, q, reviewer.ID, r, code); err != nil {
+			var no *RefusedError
+			if errors.As(err, &no) {
+				return invalid
+			}
+			return err
+		}
+		return q.RequestReviewer(ctx, db.RequestReviewerParams{ReleaseID: id, PersonID: reviewer.ID})
 	})
 	return r, err
 }
@@ -1263,6 +1288,12 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 		out.WhyNot = no.Reason
 	} else if err != nil {
 		return out, err
+	}
+	if r.State == stateReview {
+		out.Reviewer, err = q.RequestedReviewer(ctx, r.ID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return out, err
+		}
 	}
 	out.Approvers, err = c.approvers(ctx, q, r, ms, commits, len(out.Code) > 0)
 	return out, err

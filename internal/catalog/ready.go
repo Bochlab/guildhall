@@ -225,6 +225,8 @@ func (c *Catalog) ReadyMade(ctx context.Context) (api.ReadyMade, error) {
 			for _, slug := range x.uses {
 				d := designs[slug]
 				it.Uses = append(it.Uses, d.Title)
+				it.Code = append(it.Code, d.Code...)
+				it.Replaces = append(it.Replaces, d.Replaces...)
 				switch d.State {
 				case readyNow, readyPublished:
 				case readyBusy:
@@ -255,6 +257,7 @@ func (c *Catalog) ReadyMade(ctx context.Context) (api.ReadyMade, error) {
 						parts = append(parts, []byte(s))
 					}
 				}
+				it.Code, it.Replaces = code, replaces
 				out.Code, out.Replaces = append(out.Code, code...), append(out.Replaces, replaces...)
 			}
 		}
@@ -376,8 +379,8 @@ func (g graph) brings(x *readyMade, held []ludus.Installed) (code, replaces []st
 
 // PublishReadyMade publishes what is ready of the ready-made content for Admin p, who names the digest of what they were
 // shown (ReadyMade), and makes its Courses Public. The Range designs go first. One that fails keeps back only the Courses
-// that launch it. did hears of each step that was done.
-func (c *Catalog) PublishReadyMade(ctx context.Context, p db.Person, digest string, did func(step, slug string, r db.Release, done []Installation)) error {
+// that launch it. A nil selection publishes the whole Library plan. did hears of each step that was done.
+func (c *Catalog) PublishReadyMade(ctx context.Context, p db.Person, digest string, courses []string, did func(step, slug string, r db.Release, done []Installation)) error {
 	if !p.IsAdmin {
 		return forbidden("an Admin publishes what comes with Guildhall")
 	}
@@ -403,6 +406,34 @@ func (c *Catalog) PublishReadyMade(ctx context.Context, p db.Person, digest stri
 	}
 	if digest != plan.Digest || len(ready) == 0 {
 		return ErrOtherPlan
+	}
+	// The Library publishes the whole plan. Setup chooses Courses, never individual designs.
+	if courses != nil {
+		plan.Code = nil
+		for _, item := range plan.Items {
+			if item.State == readyNow && item.Kind != KindDesign && slices.Contains(courses, item.Slug) {
+				plan.Code = append(plan.Code, item.Code...)
+			}
+		}
+		designs := map[string]bool{}
+		found := 0
+		for _, x := range ready {
+			if x.Kind == KindCourse && slices.Contains(courses, x.Slug) {
+				found++
+				for _, slug := range x.uses {
+					designs[slug] = true
+				}
+			}
+		}
+		if found == 0 || found != len(courses) {
+			return ErrOtherPlan
+		}
+		ready = slices.DeleteFunc(ready, func(x *readyMade) bool {
+			if x.Kind == KindDesign {
+				return !designs[x.Slug]
+			}
+			return !slices.Contains(courses, x.Slug)
+		})
 	}
 	failed, held := []error{}, map[string]bool{}
 	for _, x := range ready {

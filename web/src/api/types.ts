@@ -3693,6 +3693,7 @@ export interface FileText {
  * Release is one fixed version of a project. Its content never changes.
  */
 export interface Release {
+  reviewer?: string; // Optional Forge queue recipient. Does not grant approval rights.
   id: number /* int64 */;
   projectId: number /* int64 */;
   kind: string;
@@ -3824,6 +3825,7 @@ export interface ReleaseTest {
  * ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
  */
 export interface ReleaseNote {
+  reviewer?: string; // Optional Forge queue recipient. Does not grant approval rights.
   note: string;
   comments?: ReviewRemark[];
 }
@@ -3923,6 +3925,11 @@ export interface ReadyItem {
    * Uses names the Range designs a Course runs on.
    */
   uses: string[];
+  /**
+   * Code and Replaces include the Range designs this Course needs to publish.
+   */
+  code?: string[];
+  replaces?: string[];
   projectId: number /* int64 */; // 0 for none yet
 }
 /**
@@ -3937,6 +3944,13 @@ export interface ReadyTemplate {
  */
 export interface ReadyPublish {
   digest: string;
+}
+/**
+ * ReadySelection names the Courses to publish with their required Range designs.
+ */
+export interface ReadySelection {
+  digest: string;
+  courses: string[];
 }
 /**
  * Source is a linked Git repository. Its credential is never given.

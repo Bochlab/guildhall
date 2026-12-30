@@ -2,7 +2,7 @@
   <img src="docs/assets/banner.webp" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags." width="100%">
 </p>
 
-<h1 align="center">A cyber university in a box</h1>
+<h1 align="center">Hands-on security training you host yourself</h1>
 
 <p align="center">Learn by doing, on real virtual machines that <a href="https://docs.ludus.cloud">Ludus</a> builds for each person.</p>
 
@@ -40,7 +40,7 @@ Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual t
 
 ![Six learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
 
-**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. Then one button publishes it, or a colleague approves it first, as you choose.
+**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
 
 ![A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked](docs/assets/range-design.webp)
 
@@ -77,9 +77,13 @@ docker compose exec guildhall /guildhall setup-token
 
 Keep the setup token private. It lets the first person who uses it create an Admin.
 
-1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password.
+1. Open **[localhost:8080](http://localhost:8080)** in a browser on the same machine. Enter the token, and choose the first Admin's email and password. Choose self-publishing to decide on each release, or require peer review.
 2. Enter the URL and key of [a Ludus admin user made for Guildhall](docs/ludus.md), or skip this for now.
-3. Press **Publish** on the page with your first Courses. **File permissions**, a lesson with a quiz, needs no Ludus: take it under **Learn > Courses**. See [how to bring your own content](docs/authoring.md#the-files).
+3. On **Your first Courses**, select **File permissions**, press **Publish selected** and confirm. Choose **Go to Guildhall**.
+
+**Check the result.** Open **Learn > Courses**. You should see **File permissions**, a lesson and quiz you can take without Ludus.
+
+You can also skip publishing and [bring your own content](docs/authoring.md#the-files).
 
 Run `docker compose down` to stop the trial and keep its data. To start again, clear any Ludus credentials and repeat the `docker compose up` line.
 

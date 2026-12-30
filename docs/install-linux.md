@@ -2,7 +2,7 @@
 
 Before installation or an update, [verify the release files and image](../SECURITY.md#check-what-you-downloaded). Use the verified copies in place of the download commands below. Keep the existing installation if verification fails.
 
-One program and a systemd service, for a machine with systemd on amd64 or arm64. Before it, [make a Ludus admin user](ludus.md).
+One program and a systemd service, for a machine with systemd on amd64 or arm64. You can [connect Ludus](ludus.md) during setup or later.
 
 ## Install
 
@@ -26,7 +26,14 @@ sudo /usr/local/bin/guildhall setup-token
 
 The address is the one people will open; without it, it is this machine's first IPv4 address. `install.sh` itself needs no network, so you can carry the archive to a machine without one.
 
-Open the address, enter the token, choose the first Admin's email and password, and say whether you work alone or as a team. Enter [the Ludus URL and key](ludus.md) or skip that step for now. The last page offers [the Courses that come with Guildhall](authoring.md#ready-made-courses): **Publish** makes those that are ready available to everyone, and **File permissions** needs no Ludus. If that password is ever lost, [`reset-link`](troubleshooting.md#someone-forgot-their-password) makes a link for a new one.
+## Finish setup
+
+1. **Admin**. Open Guildhall and enter the setup token. Choose your email, password and publishing policy (self-publishing or required peer review).
+2. **Ludus**. Enter the [Ludus URL and key](ludus.md) or choose **Skip for now**.
+3. **Courses**. Select [starter Courses](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to share them with everyone who signs in. **File permissions** works without Ludus.
+4. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Library > Ready-made**.
+
+Lost the Admin password? [Make a reset link](troubleshooting.md#someone-forgot-their-password).
 
 | What | Where |
 |---|---|

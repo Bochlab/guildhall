@@ -338,10 +338,37 @@ func (s *Server) readyMade(r *http.Request, _ identity.Person) (any, error) {
 	return s.cat.ReadyMade(r.Context())
 }
 
+func (s *Server) readyBanner(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	slug := r.PathValue("slug")
+	if strings.ContainsAny(slug, "/.") {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := guildhall.Starter.ReadFile("starter/courses/" + slug + "/banner.png")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) publishReadyCourses(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReadySelection) {
+	if len(req.Courses) == 0 {
+		fail(w, http.StatusConflict, "Choose at least one Course.")
+		return
+	}
+	s.publishPlan(w, r, p, req)
+}
+
 // publishReadyMade publishes what is ready of it. It takes no content from the page, only the digest of what that showed.
 func (s *Server) publishReadyMade(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReadyPublish) {
+	s.publishPlan(w, r, p, api.ReadySelection{Digest: req.Digest})
+}
+
+func (s *Server) publishPlan(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ReadySelection) {
 	pressed := false
-	err := s.cat.PublishReadyMade(r.Context(), p, req.Digest, func(step, slug string, rel db.Release, done []catalog.Installation) {
+	err := s.cat.PublishReadyMade(r.Context(), p, req.Digest, req.Courses, func(step, slug string, rel db.Release, done []catalog.Installation) {
 		if !pressed {
 			pressed = true
 			s.audit(r, "forge.ready_made", p.Email, "digest", req.Digest)
@@ -590,7 +617,7 @@ func (s *Server) reviewRelease(w http.ResponseWriter, r *http.Request, p identit
 	var err error
 	switch step {
 	case "submit":
-		rel, err = s.cat.Submit(r.Context(), p, id, note.Note)
+		rel, err = s.cat.Submit(r.Context(), p, id, note)
 	case "return":
 		rel, err = s.cat.Return(r.Context(), p.Email, id, note)
 	case "code":

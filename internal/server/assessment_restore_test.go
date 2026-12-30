@@ -2,11 +2,13 @@ package server_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Bochlab/guildhall/internal/api"
@@ -115,7 +117,37 @@ func TestAssessmentRestore(t *testing.T) {
 			return out
 		}
 		original := newEmptyApp(t)
-		old(original, "restore", file)
+		// The v0.2.0 CLI accepts schema 4. Seed it with the same synthetic
+		// records, omitting only the empty table added by migration 5.
+		// The pre-upgrade backup and rollback below use its original bytes.
+		seed := file
+		if string(bytes.TrimSpace(old(original, "version", nil))) == "v0.2.0" {
+			if a.count("SELECT count(*) FROM release_reviewers") != 0 {
+				t.Fatal("unexpected reviewer in seed")
+			}
+			seed = rewrite(t, file, func(name string, body []byte) (string, []byte) {
+				if name != "manifest.json" {
+					return name, body
+				}
+				var m struct {
+					Format int              `json:"format"`
+					Schema int              `json:"schema"`
+					Made   json.RawMessage  `json:"made"`
+					Tables []map[string]any `json:"tables"`
+				}
+				if err := json.Unmarshal(body, &m); err != nil || m.Schema != 5 {
+					t.Fatalf("expected schema 5 seed: %v", err)
+				}
+				m.Schema = 4
+				m.Tables = slices.DeleteFunc(m.Tables, func(row map[string]any) bool { return row["name"] == "release_reviewers" })
+				data, err := json.Marshal(m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return name, data
+			})
+		}
+		old(original, "restore", seed)
 		preUpgrade := old(original, "backup", nil)
 		upgraded := restore(preUpgrade, false)
 		save(upgraded, upgraded.signIn("writer@example.com"), 1)

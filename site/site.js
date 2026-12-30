@@ -91,6 +91,8 @@ if (outline) {
     current = next
     current?.setAttribute("aria-current", "location")
     if (current && wide.matches) {
+      const group = current.closest(".contents details")
+      if (group) group.open = true
       const rect = current.getBoundingClientRect()
       const rail = outline.getBoundingClientRect()
       if (rect.bottom > rail.bottom || rect.top < rail.top) outline.scrollTop += rect.top - rail.top
@@ -228,3 +230,43 @@ document.addEventListener("keydown", e => {
   field.focus()
   field.select()
 })
+
+// Keep the original file links for modified clicks and browsers without dialogs.
+const viewer = document.createElement("dialog")
+if (viewer.showModal && document.querySelector('main a[href$=".webp"] img')) {
+  viewer.className = "viewer"
+  viewer.setAttribute("aria-label", "Screenshot")
+  viewer.innerHTML = `<div><button class="zoom btn">Zoom in</button><button class="dismiss btn" autofocus>Close</button></div>
+    <div class="stage"><img alt=""></div>`
+  document.body.append(viewer)
+  const picture = viewer.querySelector("img")
+  const zoom = viewer.querySelector(".zoom")
+  const stage = viewer.querySelector(".stage")
+  let source
+  for (const link of document.querySelectorAll('main a[href$=".webp"]')) {
+    const image = link.querySelector("img")
+    if (!image) continue
+    link.setAttribute("aria-haspopup", "dialog")
+    link.addEventListener("click", e => {
+      if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      e.preventDefault()
+      source = link
+      picture.src = link.getAttribute("href")
+      picture.alt = image.alt
+      viewer.showModal()
+    })
+  }
+  function fit(large) {
+    viewer.classList.toggle("large", large)
+    zoom.textContent = large ? "Fit to screen" : "Zoom in"
+    stage.scrollTo(0, 0)
+  }
+  zoom.onclick = picture.onclick = () => fit(!viewer.classList.contains("large"))
+  viewer.querySelector(".dismiss").onclick = () => viewer.close()
+  viewer.onclick = e => { if (e.target === viewer || e.target === stage) viewer.close() }
+  viewer.onclose = () => {
+    fit(false)
+    picture.removeAttribute("src")
+    source.focus({ preventScroll: true })
+  }
+}

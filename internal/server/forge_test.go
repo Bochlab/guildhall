@@ -1863,3 +1863,40 @@ func TestAProjectIsCheckedOnce(t *testing.T) {
 	a.must(200, a.save(admin, up["projectId"], map[string]string{"courses/exam/course.yml": "title: [\n"}))
 	problems(1, 1)
 }
+
+func TestRequestedReviewer(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	ann, bob := a.author("ann@example.com"), a.author("bob@example.com")
+	a.addPerson("teacher@example.com", false, true)
+	a.secondPerson(false)
+	a.writeCourse("pages", pages("# One\n"))
+	id := a.must(200, a.upload(ann, "courses/pages"))["projectId"]
+	rel := a.must(200, a.do("POST", fmt.Sprintf("/api/forge/projects/%v/release", id), map[string]any{"base": 1}, "Cookie", ann))["id"]
+	send := func(email string) resp {
+		return a.step(ann, rel, "submit", map[string]any{"note": "Read this", "reviewer": email})
+	}
+	for _, email := range []string{"ann@example.com", "teacher@example.com", "missing@example.com"} {
+		a.must(409, send(email))
+	}
+	r := a.must(200, send("bob@example.com"))
+	if r["reviewer"] != "bob@example.com" || r["state"] != "review" || a.live(admin, id) != 0.0 {
+		t.Fatal("missing review request")
+	}
+	for cookie, want := range map[string]float64{ann: 0, bob: 1, admin: 0} {
+		if a.badges(cookie)["forge"] != want {
+			t.Fatal("wrong Forge badge")
+		}
+	}
+	// The queue follows current roles. Losing access must not strand the request.
+	a.sql("UPDATE people SET is_author = $1 WHERE email = $2", false, "bob@example.com")
+	if a.badges(admin)["forge"] != 1.0 || a.release(admin, rel)["reviewer"] != nil {
+		t.Fatal("a former Author still owns the queue entry")
+	}
+	a.sql("UPDATE people SET is_author = $1 WHERE email = $2", true, "bob@example.com")
+	a.must(200, a.approve(bob, rel, ""))
+	if a.badges(bob)["forge"] != 0.0 {
+		t.Fatal("review still waiting")
+	}
+}

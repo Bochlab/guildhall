@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { expect, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { test } from "./server"
-import { approveAlone, editContent, nav, onAdminPage, page, post, part, publish, shots, stands, upload, openPerson } from "./staff"
+import { approveAlone, editContent, nav, onAdminPage, page, post, part, person, publish, shots, stands, upload, openPerson } from "./staff"
 
 // The Forge: a project from its first draft to a release, the second person who approves it, a Range Unit's test run,
 // who gets a newer release, a linked repository, and API keys. catalog.e2e.ts publishes a Range design.
@@ -452,4 +452,32 @@ test("an API key is shown once, works on drafts only, and stops when revoked", a
   await expect(page.getByRole("list", { name: "API keys" })).toHaveCount(0)
   expect((await agent.get("/api/forge")).status()).toBe(401)
   await agent.dispose()
+})
+
+test("a team can publish now or ask one eligible peer", async () => {
+  await approveAlone(page.request)
+  const reviewer = await person("peer@example.com", { isAuthor: true, isInstructor: true })
+  await nav(page, "Forge", /^Projects/)
+  await page.getByRole("button", { name: "New project" }).click()
+  await page.getByLabel("Title").fill("Peer review")
+  await page.getByLabel("Short name").fill("peer-review")
+  await page.getByRole("button", { name: "Create project" }).click()
+  await stands().getByRole("button", { name: "Publish" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("button", { name: "Publish now" })).toBeVisible()
+  await shots(page, "publish-choice")
+  await dialog.getByRole("button", { name: "Request peer review" }).click()
+  await dialog.getByLabel("Reviewer", { exact: true }).selectOption("peer@example.com")
+  await dialog.getByLabel("Note for the reviewer").fill("Please check the opening.")
+  await checkAll(page, "request peer review")
+  await shots(page, "choose-reviewer")
+  await dialog.getByRole("button", { name: "Send to review" }).click()
+  await expect(stands()).toContainText("Waiting for review")
+  await reviewer.goto("/forge")
+  await expect(reviewer.getByRole("region", { name: "Waiting for you" })).toContainText("Peer review")
+  await reviewer.goto(page.url())
+  await part(reviewer, "Review").click()
+  await expect(reviewer.getByText("Please check the opening.")).toBeVisible()
+  await expect(reviewer.getByText("peer@example.com", { exact: true }).first()).toBeVisible()
+  await reviewer.context().close()
 })

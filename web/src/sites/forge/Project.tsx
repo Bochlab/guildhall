@@ -48,7 +48,9 @@ export function ForgeProject() {
   const shown = useRef(d)
   useEffect(() => { shown.current = d })
   useEffect(() => {
-    if (progress.isError || (progress.data && shown.current && !isNewest(shown.current, progress.data))) refetch({ cancelRefetch: false })
+    // A newer event can arrive while the previous detail is in flight. Joining that read would lose the update.
+    if (progress.isError) refetch({ cancelRefetch: false })
+    else if (progress.data && shown.current && !isNewest(shown.current, progress.data)) refetch({ cancelRefetch: true })
   }, [progress.data, progress.isError, progress.errorUpdatedAt, refetch])
   useTrail(d?.project.kind === "design" ? { name: "Ranges", to: "/forge/ranges" } : undefined, d?.project.title)
   if (!d || !me) {
@@ -404,6 +406,7 @@ function Reviewing({ d, at, open, me, show, w, edit, remarks, read, setRead }: {
             <dt>Digest</dt><dd><LongId id={r.digest} what="the digest" keep={16} /></dd>
             <dt>Made by</dt><dd>{r.makers.join(", ")}</dd>
             <dt>Sent by</dt><dd>{r.submittedBy}</dd>
+            {r.reviewer && <><dt>Requested reviewer</dt><dd>{r.reviewer}</dd></>}
             {r.note && <><dt>Note</dt><dd className="whitespace-pre-wrap">{r.note}</dd></>}
             <dt>Test runs</dt><dd>{r.untested ? <span className="text-gold">{r.untested}</span> : r.kind === "design" || r.tests.length ? `all passed, run by ${[...new Set(r.tests.filter((t) => t.counts).map((t) => nameOf(t.by)))].join(", ")}` : "none needed"}</dd>
             {r.approvedBy && <><dt>Approved by</dt><dd>{r.approvedBy}{r.reason && <>: {r.reason}</>}</dd></>}

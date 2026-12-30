@@ -1,20 +1,42 @@
 # Write, test and publish content
 
-How an Author makes a Range design or a Course in the Forge. This page is the summary. The full recipe, with the templates, roles and networks of your own server, is the text the Forge gives an [AI agent](ai-agents.md), at `<GUILDHALL_URL>/api/forge/instructions`. How to make a good one is in its [skills](ai-agents.md#skills-for-an-agent-that-works-in-a-folder), which read well for people too.
+To try a lesson without a lab, [publish a ready-made Course](#ready-made-courses). To create your own, open **Forge > Projects** and choose how to start.
 
 ## The files
 
-One layout serves every way in: `blueprints/<id>/` (a Range design), `courses/<id>/` (a Course, CTF or Exam: `course.yml` with its pages, or a publisher's `cmi5.zip`), `templates/<name>/` and `ansible/roles/<name>/`. [`starter/`](../starter/README.md) is a working example, ready to be a repository of its own. To start from one of its Courses, pack its folder in a checkout, as in `tar czf file-permissions.tar.gz -C starter courses/file-permissions`, and upload that.
+- **Make** a project in the Forge. Use forms for Units, questions, Checks, VMs and networks. Edit a page as the learner sees it, or open any file as text. Forms preserve comments and settings they do not recognize.
+- **Upload** a ZIP or tar archive. This works offline. A later upload adds a revision to each project in the archive.
+- **Link** a Git repository over HTTPS or SSH. Choose a branch, tag or full commit ID. For private repositories, supply a credential. Verify the SSH host key against the host’s published key. Linked projects are read-only in the Forge. Edit in Git and pull the changes.
 
-- **Make** a project in the Forge and write it there: units, questions, Checks, VMs and networks have forms, a page is written as the learner sees it, and every file can be opened as text. A form changes only what you change; comments and settings it does not know stay.
-- **Upload** a zip or tar of the folder (`tar czf content.tar.gz -C <folder> .`). This needs no internet access. A later upload adds a revision to each project it holds.
-- **Link** a Git repository over HTTPS or SSH, by branch, tag or full commit ID, with a credential if it is private. It is read-only in the Forge: change it there and pull. The first time, compare the SSH host key you are shown with the one its host publishes.
+### Upload a starter project
+
+From the root of a Guildhall checkout, pack one Course from [the starter library](../starter/README.md).
+
+```bash
+tar czf file-permissions.tar.gz -C starter courses/file-permissions
+```
+
+Upload `file-permissions.tar.gz` in the Forge. For your own content, pack the folder with `tar czf content.tar.gz -C <folder> .` and keep this layout.
+
+| Project | Folder | Contents |
+| --- | --- | --- |
+| Range design | `blueprints/<id>/` | VMs and networks |
+| Course, CTF or Exam | `courses/<id>/` | `course.yml` and pages, or a publisher’s `cmi5.zip` |
+| Template | `templates/<name>/` | VM template |
+| Ansible role | `ansible/roles/<name>/` | Role files |
+
+For your server’s templates, roles and networks, read the [Forge instructions](ai-agents.md) at `<GUILDHALL_URL>/api/forge/instructions`. The [authoring skills](ai-agents.md#skills-for-an-agent-that-works-in-a-folder) also work as writing guides.
 
 ## Ready-made Courses
 
-Guildhall comes with a [CTF](first-ctf.md) and seven Courses: two short ones to start with, and five on the basics of running systems, which are Linux, Windows, networks, SSH with tunnels, and Active Directory. The Range designs that they launch come with them. An Admin publishes them with one button, at the end of the setup or later under **Forge > Library > Ready-made**. The page says what is ready now, what needs Ludus and which template Ludus has not built yet. Press **Publish** again when more is ready. The Courses are then in everyone's **Learn** and **Arena**. This works offline.
+Guildhall includes seven Courses, a [CTF](first-ctf.md) and their Range designs. Start with a short lesson or explore Linux, Windows, networks, SSH tunnels and Active Directory.
 
-They need no Test run or review here, because they are published exactly as they were tested with this version of Guildhall. A copy you change is a project like any other. An update of Guildhall publishes nothing by itself, and leaves what you have as it is.
+- **During setup**, select Course cards and press **Publish selected**. Review the Range designs and confirm. **Go to Guildhall** skips publishing.
+- **After setup**, open **Forge > Library > Ready-made**. Check which Courses need Ludus or an unbuilt template. **Publish** publishes everything ready at once. Return when more is ready.
+
+Everyone who signs in can find the published content in **Learn** and **Arena**. This works offline.
+
+The bundled files were tested with this version of Guildhall, so they need no additional Test run or review. Edited copies follow the usual process. An update leaves existing content alone and publishes nothing automatically.
 
 ## Check the learner view
 
@@ -22,6 +44,10 @@ Open a Course project in **Forge → Projects → Learner view**. The card refle
 
 - **Open Course preview** shows the description, objectives, outline and Range requirements.
 - **Try Course** plays a temporary Preview. It records no learner progress. Range results are simulated. Use **Test runs** to check a real Range.
+
+![Saved Course card with Open Course preview and Try Course controls](assets/learner-view.webp)
+
+*Compare the saved card with the live release status before sharing the Course.*
 
 For optional practice, check the optional label in the outline and finish the required Units without launching a Range. In a real rehearsal, pass the practice Unit and check that its Debrief is still available after destroying the Range.
 
@@ -43,7 +69,15 @@ Open **Notebook** in a Course or lesson. **Notes** and **Report** save separatel
 
 ### Design Courses for independent study
 
-Publish the Course and give learners access. For an ordinary Course with an optional lab, choose **Optional practice** under the Range Unit’s **Course completion** setting in Forge, or set `move_on: NotApplicable` in YAML. Learners can finish the required Units without launching the lab. The optional Unit still needs Checks. It gives feedback and can unlock a Debrief, and earns no Course credit, XP or Campaign portfolio marks. Range Units default to `Passed`, which is required in Exams and CTFs.
+Publish the Course and give learners access. Range Units default to `Passed`, which is required in Exams and CTFs.
+
+For an optional lab in an ordinary Course, choose **Optional practice** under **Course completion** in Forge. In the Range Unit’s YAML, set:
+
+```yaml
+move_on: NotApplicable
+```
+
+Learners can finish the required Units without launching the lab. An optional Unit still needs Checks. It gives feedback and can unlock a Debrief but earns no Course credit, XP or Campaign portfolio marks.
 
 Approve the Range designs before publishing the Course. If there are several labs, name each Range Unit after its environment and task. Learners choose one from **Range** on the outline or in a lesson. The panel stays open to show progress and connection options. Click outside it to minimize it, or choose **Open Range Unit** for the instructions and **Submit**.
 
@@ -59,21 +93,59 @@ Open a Class with learners in **Teach > Classes** and choose **Assign**. Choose 
 
 To reuse a sequence, choose **Load a Campaign plan** in **New Campaign**. A JSON plan holds `kind: "campaign"`, a title, a goal and an ordered `courses` array of distinct Course slugs. **Use plan** fills the form after every Course is available in the picker. Choose the Class and dates in Teach, then check the order before assigning.
 
-Learners open the Campaign from **Learn > Paths** or Home. The next Course opens as they finish the required work in the current one. In **Teach > Classes**, use **Progress** to focus on one Course or Campaign, **Compare all** for the full grid, or **People** to manage membership. The grid shows work assigned to this Class. If learners started a Public Course independently, assign it to the Class to follow their progress here. For a Course, **Missed items** shows what to revisit for the selected Class and version.
+Learners open the Campaign from **Learn > Paths** or Home. Completing the required work unlocks the next Course.
+
+In **Teach > Classes**, choose the view for your task.
+
+- **Progress** focuses on one Course or Campaign. For a Course, use **Missed items** to see what this Class needs to revisit on the selected version.
+- **Compare all** shows the full grid of assigned work. Assign a Public Course to the Class to follow independent learners here.
+- **People** manages membership.
 
 ### Assess a Campaign portfolio
 
-In **Teach > Assignments**, open the Campaign. Under **Campaign assessment**, choose the [rubric JSON](api.md#attach-a-campaign-rubric), select **Review rubric**, then **Attach rubric**. The rubric is visible to the Class and attaches once. Keep answer keys out of it. An Admin or an Instructor who teaches the Class can assess its portfolios. Reviewers must stay off the Class’s learner roster.
+> **Before attaching a rubric.** The Class can see it and you can attach it only once. Keep answer keys out. An Admin or an Instructor who teaches the Class can review portfolios. Reviewers must stay off the learner roster.
 
-- In Learn, find **Campaign assessment** after the last Course. Choose **Open portfolio** if it’s closed, then **Add Course report** to review a saved report. Use **Edit copy** to remove private details or shorten it to fit the 32,000-character portfolio. **Reset copy** restores the saved text. Your notebook stays unchanged. Choose **Add to portfolio**, check **Preview**, then **Submit portfolio** and confirm. Edits here stay in this tab until submission. A later submission replaces the current text. Choose **Check for feedback** to refresh feedback while editing.
-- In **Class > Progress**, select the Campaign and choose **Review portfolio** on the learner’s row, or select the learner from the Campaign assessment in Teach. Guildhall fills automatic criteria from comparable Quiz and required Range attempts on the learner’s Course release. Check earlier scores against any replacement submission and repeat the verification checks.
-- **Save draft** lets reviewers for the Class see each other’s work. **Share feedback** sends the learner a note while they can still edit. **Release grade** freezes the grade and locks the portfolio, even if scores are pending. **Return to draft** hides the grade and keeps the latest separately shared note visible. The learner can resubmit during the Campaign’s open window. Due is a reminder.
+**Set up the assessment**
+
+1. Open the Campaign in **Teach > Assignments**.
+2. Under **Campaign assessment**, choose the [rubric JSON](api.md#attach-a-campaign-rubric).
+3. Select **Review rubric**, then **Attach rubric**.
+
+**Submit a portfolio as a learner**
+
+1. In Learn, find **Campaign assessment** after the last Course. Choose **Open portfolio** if closed.
+2. Choose **Add Course report**. Use **Edit copy** to remove private details and fit the 32,000-character limit. **Reset copy** restores the saved text. Your notebook stays unchanged.
+3. Choose **Add to portfolio** and check **Preview**. Edits stay in this tab until submission. Use **Check for feedback** to refresh feedback while editing.
+4. Choose **Submit portfolio** and confirm. A later submission replaces the current text.
+
+**Review and release a grade**
+
+In **Class > Progress**, select the Campaign and choose **Review portfolio** on the learner’s row. You can also select the learner in the Campaign assessment in Teach.
+
+![Submitted work and rubric in the Campaign assessment view](assets/portfolio.webp)
+
+*Compare the submission with the rubric. Repeat verification checks and recheck earlier scores after a replacement submission.*
+
+Guildhall fills automatic criteria from comparable Quiz and required Range attempts on the learner’s Course release.
+
+| Action | Effect |
+| --- | --- |
+| **Save draft** | Other reviewers for the Class can see the draft. |
+| **Share feedback** | The learner sees your note and can keep editing. |
+| **Release grade** | Freezes the grade and locks the portfolio, even with pending scores. |
+| **Return to draft** | Hides the grade and keeps the latest separately shared note visible. |
+
+Learners can resubmit while the Campaign is open. The due date is a reminder.
 
 A Campaign receipt records Course completion independently of the portfolio grade.
 
 ## Use the same content on several installations
 
-Keep your team's content in a Git repository with the folders above at its root. In **Forge > Projects**, link it with a read-only credential if needed. Use a branch to follow ongoing work with **Pull**. For a fixed revision, enter the full 40-character commit ID on each installation. Some Git servers only allow branches and tags. In that case, compare the fetched commit with the one you reviewed. For disconnected installations, upload the same verified archive to each.
+Keep your team’s content in a Git repository with the project folders at its root. Link it in **Forge > Projects** with a read-only credential if needed.
+
+- **Ongoing work**. Track a branch and use **Pull** to refresh it.
+- **Same revision everywhere**. Enter the full 40-character commit ID on each installation. If the server only allows branches or tags, compare the fetched commit with the one you reviewed.
+- **Disconnected installations**. Upload the same verified archive to each.
 
 The Forge saves drafts in that installation's database. A container restart or image update never imports or publishes content. Keep the data volume or claim and back up the installation, including the database and keys. Git alone cannot restore approvals, Assignments or learner records.
 
@@ -115,7 +187,14 @@ Every published version keeps its files. Guildhall's data folder grows by about 
 
 What a Course can be made of, and when to use what, is in the skill [guildhall-course-authoring](../starter/.agents/skills/guildhall-course-authoring/SKILL.md#choose-what-to-build-with).
 
-A page looks in the editor as it does for the learner. Type, and press `/` at the start of a line for a heading, a list, a tip, commands, a diagram, a table or a picture. The buttons above do the same. Choose some words, and a small bar offers bold, italic, code and a link. Code is in color as you type it. Drag a block by the handle beside it, or move it with Alt and an arrow key. A picture can also be pasted or dropped in; the editor asks what it shows, for who cannot see it.
+The editor shows the page as learners see it.
+
+| Task | How |
+| --- | --- |
+| Add a block | Press `/` at the start of a line or use the toolbar for headings, lists, tips, commands, diagrams, tables and pictures. |
+| Format words | Select the text to apply bold, italic, code or a link. Code highlights as you type. |
+| Move a block | Drag the side handle or press Alt and an arrow key. |
+| Add a picture | Paste or drop it, then describe it for readers who cannot see it. |
 
 A link whose address is `#` and a Unit key, such as `[Open the practice instructions](#practice)`, leads to that Unit. Check flags missing keys. For early deployment, point learners to the **Range** button so they can keep reading as the Range builds.
 
@@ -123,27 +202,68 @@ The page is a Markdown file, and only the lines you change are written anew. **M
 
 ## The map and the YAML of a Range design
 
-The map shows the VLANs, their VMs and what may pass between them. Press a VM to change it, drag it to another VLAN, or pull the small arrow at the corner of a VLAN to another one for a new firewall rule. **YAML** at the right edge opens the range config beside the map. Change either side, and the other follows. A word that your Ludus server does not know is marked while you type, often with a button that corrects it.
+The map shows VLANs, their VMs and the traffic allowed between them.
 
-For a reproducible address variant, open **Network > Preview a variant** on a draft copy. This requires one VLAN with explicit guest addresses, both network defaults set to `REJECT`, and no custom network rules or router overrides. The same design and round number give the same addresses. Review the proposed address changes and any fixed addresses in separate roles or Course instructions. Choose **Apply to draft**, then save and test the variant before approving it.
+- Select a VM to edit it or drag it to a different VLAN.
+- Drag the arrow at the corner of one VLAN to another to create a firewall rule.
+- Open **YAML** on the right to see the range config. Edits on either side update the other. The editor flags unknown terms and offers corrections when available.
+
+### Preview an address variant
+
+Use a draft with one VLAN, explicit guest addresses and both network defaults set to `REJECT`. Custom network rules and router overrides prevent this preview.
+
+1. Open **Network > Preview a variant**. The same design and round number produce the same addresses.
+2. Compare the proposed changes with fixed addresses in roles or Course instructions.
+3. Choose **Apply to draft**, then save and test before approval.
 
 ## The path
 
 A project shows where it stands: **Draft**, **Being tested**, **Waiting for review** or **Published**. One that is published and has newer changes shows both. Under it are what learners see now and one button, the next step. If that step is someone else's, the page says whose.
 
-1. **Draft.** Learners do not see it. Every save is a revision; compare and restore them. **Clear old revisions** removes those that nothing needs, for good, when they take too much room. Unsaved work stays in the browser tab until you save it, close the tab or sign out. If someone else changed the same file meanwhile, you see both versions and choose. An upload from an old revision is refused, so read the newer one first.
-2. **Fix the problems.** Check runs at every save, names the file and what is wrong, and leads to the field. **Good to know** stops nothing, but the approver reads it too: such as a unit, Check or question whose key a release had and this one has not, as people's records are kept by it, or a firewall rule for a VLAN without a VM. A Range design is published before the Course that launches it.
-3. **Start a test run**, for anything with a Range. It fixes the newest revision, so what is tested is what is published, and deploys it on a real Range of yours. First every Check must fail there; one with `expect: no_match` may pass, as it is for what must not happen. Then do what a learner should do, type the answers and press **Grade**: now every Check must pass. A Test run with a role, collection or template Ludus does not have yet waits for an Admin. You can go on without a passed one, with a reason that is kept.
-4. **Publish.** If you work alone, that is all. If someone else approves each release here, the button is **Send to review**: another Author or an Admin reads what changed under **Review** and publishes exactly that. New code for the Ludus server always takes an Admin. An Admin chooses between the two in **Admin > Settings**. An Admin who publishes a Course for the first time also says whether everyone can take it. Otherwise it is Private: only people it is assigned to find it.
+### Save and check the draft
 
-   A reviewer comments on a line by pressing its number, on a file, on a unit or on the whole release. **Send it back** sends the comments together. The Author sees each at its unit or file under **Edit**, goes to it, answers it and marks it as done. A comment keeps the text it was about and says when that line changed since. The next review shows what is still open, which stops no approval.
-5. **Published.** New people get it. Nobody is moved to the new release: on Assignments, give it to new people or to everyone who has not passed.
+Learners cannot see a draft. Each save creates a revision you can compare and restore. Unsaved changes stay in this tab until you save, close it or sign out.
+
+- **Conflicting edits**. Compare both versions and choose which to keep. An upload from an old revision is refused. Read the newer revision first.
+- **Clear old revisions** permanently removes revisions nothing needs.
+- **Check** runs on save and links each problem to the file and field. Publish a Range design before its Course.
+- **Good to know** lists nonblocking warnings for the approver. Look for removed Unit, Check or question keys used by learner records, or firewall rules for a VLAN with no VM.
+
+### Test a Range
+
+1. Press **Start a test run**. Guildhall fixes the latest revision and deploys it on your real Range. A missing role, collection or template requires an Admin.
+2. Before doing the task, verify that every Check fails. A Check with `expect: no_match` may already pass because it checks what must stay absent.
+3. Complete the learner’s steps, enter the answers and press **Grade**. Every Check should now pass. If you proceed without a passing run, Guildhall records your reason.
+
+### Publish or request review
+
+An Admin sets the review policy in **Admin > Settings**. New code for the Ludus server always needs an Admin.
+
+| Policy | Available actions |
+| --- | --- |
+| Self-publishing, alone or in a team | **Publish now**, or **Request peer review** when a reviewer is available |
+| Required peer review | **Send to review** |
+
+Choose an eligible Author or Admin to put the request in **Forge > Waiting for you**, or leave **Anyone eligible** selected. Add a note about the change. Requests stay in Guildhall. An Instructor needs the Author or Admin role to review.
+
+- **Reviewer**. Open **Review** to publish the exact release or send it back. Other eligible reviewers can do this too. Comment on a line by pressing its number, or comment on a file, Unit or release. **Send it back** sends the comments together.
+- **Author**. Open **Edit** to reply and mark comments done. Each comment keeps the original text and indicates changes. Open comments appear in the next review but do not block approval.
+
+### Check who can start
+
+On first publication, an Admin can make a Course available to everyone. Otherwise it is Private and only assigned learners find it.
+
+New learners get the new release. Existing learners stay on their release. In Assignments, give the update to new people or to everyone who has not passed.
 
 **With an AI agent, or from CI**: see [AI agents and CI](ai-agents.md).
 
 ## Trying things on Ludus yourself
 
-Use the `ludus` CLI on your own Ludus account, one scratch Range per experiment, and name it in every command (`-r`). Create one at a time, with a number from 1 to 154 outside the reserved networks, and fetch your WireGuard profile again afterwards. Give an agent the go-ahead for each change; it never reads deploy logs or a WireGuard profile, which hold credentials. A role in your own scope with the name of a published one blocks your launches, as Ludus runs yours first. Remove only what the experiment made.
+Use the `ludus` CLI with your own account.
+
+1. Create one scratch Range at a time. Choose a number from 1 to 154 outside reserved networks, then fetch your WireGuard profile again.
+2. Name the Range with `-r` in every command. Approve each agent change individually. Keep deploy logs and WireGuard profiles away from the agent because they hold credentials.
+3. Remove only what the experiment created. Roles in your scope run first, so a name shared with a published role blocks your launches.
 
 Keep keys, WireGuard configs, Range passwords and raw logs out of the content, Git and the agent's context.
 
@@ -183,7 +303,12 @@ Workstation -- Printer
 ```
 ````
 
-The first line says what the diagram shows. `->` draws an arrow and `--` a plain line, with spaces around them. What stands in parentheses goes under a box's name, and what follows the colon stands on the line. Check says which line it cannot read. In the editor you press **Edit** on the diagram and draw it: press a box or a line to change it, **Add a box**, and pull the small arrow beside a box to another one. **As text** shows the words instead. The places follow from the lines, so a diagram is always tidy.
+Describe the diagram on the first line. Check identifies lines it cannot read.
+
+- Surround `->` with spaces for an arrow or `--` for a plain line.
+- Put supporting text in parentheses under a box name. Text after the colon labels the line.
+
+To draw instead, press **Edit**. Select a box or line to change it. Choose **Add a box**, then drag the arrow beside a box to another one. Guildhall arranges the boxes from their connections. **As text** returns to the source.
 
 ## Flashcards and sheets
 
@@ -197,7 +322,13 @@ The first line says what the diagram shows. `->` draws an arrow and `--` a plain
       - {key: ls, front: "Which command lists files?", back: ls}
 ```
 
-**A sheet** is a page to keep beside the keyboard, such as a table of commands: tick **A cheat sheet** in the page's settings, or write `sheet: true`. In an ordinary Course, **Notebook > Add this Sheet to notes** appends the Sheet to private notes. **Copy as text** and **Download** give the learner plain text to paste from in any editor: commands as they are typed, and tables in columns. Give each command a cell of its own, with no words around it, so it can be pasted as it is. **Print** prints that page alone, black on white. Each has the Course's name and version at the top.
+**A sheet** is a page to keep beside the keyboard. Tick **A cheat sheet** in the page settings or set `sheet: true`. Put each command in a cell of its own so learners can paste it directly.
+
+- **Notebook > Add this Sheet to notes** appends the Sheet to private notes in an ordinary Course.
+- **Copy as text** and **Download** preserve commands and table columns as plain text.
+- **Print** prints just the Sheet in black and white.
+
+Each copy includes the Course name and version at the top.
 
 ## Hints and the debrief
 

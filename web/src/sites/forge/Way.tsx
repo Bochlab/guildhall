@@ -129,7 +129,10 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
     if (own) await start(r)
   }, () => { close(); show("test-runs") })
   const publish = useForgeAct(release, (r) => setAsking({ what: "publish", r }))
-  const send = useForgeAct(async (note: string) => { const r = await release(); return api<Release>(step(r, "submit"), { note }) }, () => { close(); show() })
+  const send = useForgeAct(async ({ note, reviewer }: { note: string; reviewer: string }) => {
+    const target = await release()
+    return api<Release>(step(target, "submit"), { note, reviewer })
+  }, () => { close(); show("review") })
   const live = useForgeAct((r: Release) => api<Release>(step(r, "publish"), {}), () => show())
   const grade = useGrade()
   const solving = r?.tests.find((t) => t.unit === unit && t.mine && t.state === "solve")
@@ -189,8 +192,14 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
       {failed && !(failed instanceof ApiError && failed.message === open?.problem) && <Note tone="bad" role="alert" className="w-full">{failed.message}</Note>}
 
       {asking === "send" && !["others", "nobody"].includes(now) && (
-        <FormWindow title="Send it to review?" line={`${anyOf(others) || "An Admin"} reads what changed and publishes it, or sends it back.${r?.untested || (!r && d.testUnits) ? " Without a passed test run they have to say why." : ""}`} action={send.isPending ? "Sending..." : "Send to review"}
-          busy={send.isPending} error={send.error} onCancel={() => { send.reset(); close() }} onSubmit={(v) => send.mutate(v.note)}>
+        <FormWindow title="Send it to review?" line={`A reviewer reads what changed and publishes it or sends it back.${r?.untested || (!r && d.testUnits) ? " Without a passed test run they have to say why." : ""}`} action={send.isPending ? "Sending..." : "Send to review"}
+          busy={send.isPending} error={send.error} onCancel={() => { send.reset(); close() }} onSubmit={(v) => send.mutate({ note: v.note, reviewer: v.reviewer })}>
+          <Label htmlFor="reviewer" className="mt-3.5 mb-1.5 text-small font-semibold">Reviewer</Label>
+          <select id="reviewer" name="reviewer" className="input" defaultValue="">
+            <option value="">Anyone eligible</option>
+            {others.map(email => <option key={email} value={email}>{email}</option>)}
+          </select>
+          <p className="mt-1.5 text-small text-muted">Choose who sees this under Waiting for you in the Forge. Other eligible reviewers can still act.</p>
           <Label htmlFor="submit-note" className="mt-3.5 mb-1.5 text-small font-semibold">Note for the reviewer (optional)</Label>
           <textarea id="submit-note" name="note" rows={3} maxLength={4000} className="input" placeholder="What changed, and how you tested it." />
         </FormWindow>
@@ -213,7 +222,12 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
           ) : <>
             <Before d={d} r={asking.r} />
             <Replaces of={asking.r.replaces} />
-            <Approve d={d} r={asking.r} action={["Publish", "Publishing..."]} onDone={() => { close(); show() }}><Button type="button" variant="normal" onClick={close}>Cancel</Button></Approve>
+            {!asking.r.approvers.some(email => email !== me.email) && <p className="mt-3 text-small text-muted">Peer review needs another eligible Author or Admin.</p>}
+            <Approve d={d} r={asking.r} action={["Publish now", "Publishing..."]} onDone={() => { close(); show() }}>
+              <Button type="button" variant="plain" onClick={close}>Cancel</Button>
+              {asking.r.approvers.some(email => email !== me.email) &&
+                <Button type="button" variant="normal" onClick={() => setAsking("send")}>Request peer review</Button>}
+            </Approve>
           </>}
         </Window>
       )}

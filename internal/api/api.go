@@ -2682,6 +2682,7 @@ type FileText struct {
 
 // Release is one fixed version of a project. Its content never changes.
 type Release struct {
+	Reviewer    string `json:"reviewer,omitempty"` // Optional Forge queue recipient. Does not grant approval rights.
 	ID          int64  `json:"id"`
 	ProjectID   int64  `json:"projectId"`
 	Kind        string `json:"kind"`
@@ -2782,6 +2783,7 @@ type ReleaseTest struct {
 
 // ReleaseNote goes with a release sent to review, or sent back: then Comments go with it, up to 100.
 type ReleaseNote struct {
+	Reviewer string         `json:"reviewer,omitempty"` // Optional Forge queue recipient. Does not grant approval rights.
 	Note     string         `json:"note"`
 	Comments []ReviewRemark `json:"comments,omitempty"`
 }
@@ -2858,7 +2860,10 @@ type ReadyItem struct {
 	State string `json:"state"`
 	Why   string `json:"why"`
 	// Uses names the Range designs a Course runs on.
-	Uses      []string `json:"uses"`
+	Uses []string `json:"uses"`
+	// Code and Replaces include the Range designs this Course needs to publish.
+	Code      []string `json:"code,omitempty"`
+	Replaces  []string `json:"replaces,omitempty"`
 	ProjectID int64    `json:"projectId"` // 0 for none yet
 }
 
@@ -2871,6 +2876,12 @@ type ReadyTemplate struct {
 // ReadyPublish publishes what is ready of the ready-made content, as shown under this Digest.
 type ReadyPublish struct {
 	Digest string `json:"digest"`
+}
+
+// ReadySelection names the Courses to publish with their required Range designs.
+type ReadySelection struct {
+	Digest  string   `json:"digest"`
+	Courses []string `json:"courses"`
 }
 
 // Source is a linked Git repository. Its credential is never given.

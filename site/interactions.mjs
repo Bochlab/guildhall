@@ -15,6 +15,45 @@ export async function interactions(context, base, width) {
   const visit = path => page.goto(base + path)
   const first = page.locator("#search li a").first()
 
+  await visit("")
+  const tour = page.locator("#features .door")
+  assert.deepEqual(await tour.locator("img").evaluateAll(images => images.slice(0, 2).map(img => img.getAttribute("src"))),
+    ["path.webp", "goad-design.webp"])
+  for (const [index, row] of (await tour.all()).entries()) {
+    const copy = await row.locator("h3").boundingBox()
+    const shot = await row.locator("img").boundingBox()
+    assert.ok(phone ? copy.y + copy.height < shot.y : (index % 2 ? copy.x + copy.width <= shot.x : shot.x + shot.width <= copy.x),
+      "Home screenshot " + index + " at " + width)
+  }
+
+  for (const path of ["", "docs/tour/"]) {
+    await visit(path)
+    const link = page.locator('main a[href$=".webp"]').first()
+    await link.focus()
+    const before = page.url()
+    await key("Enter")
+    const viewer = page.getByRole("dialog", { name: "Screenshot" })
+    await viewer.waitFor()
+    assert.equal(await viewer.locator("img").getAttribute("src"), await link.getAttribute("href"))
+    await viewer.getByRole("button", { name: "Zoom in" }).click()
+    assert.ok(await viewer.locator(".stage").evaluate(el => el.scrollWidth > el.clientWidth))
+    await viewer.getByRole("button", { name: "Fit to screen" }).click()
+    await key("Escape")
+    await viewer.waitFor({ state: "hidden" })
+    assert.ok(await link.evaluate(el => el === document.activeElement))
+    await link.click()
+    await viewer.waitFor()
+    await page.mouse.click(2, 2)
+    await viewer.waitFor({ state: "hidden" })
+    assert.equal(page.url(), before)
+  }
+
+  await visit("docs/troubleshooting/")
+  if (phone) await page.locator(".contents > summary").press("Enter")
+  const symptoms = page.locator(".contents details").filter({ hasText: "Someone forgot their password" })
+  await symptoms.locator("summary").press("Enter")
+  await symptoms.getByRole("link", { name: "Someone forgot their password" }).press("Enter")
+  await page.waitForURL(base + "docs/troubleshooting/#someone-forgot-their-password")
   await visit("docs/ludus/")
   await toggle()
   const group = page.locator('[data-group="Install"]')

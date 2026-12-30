@@ -30,6 +30,23 @@ test("first-Admin setup, then login", async () => {
   await expect(page.getByRole("list", { name: "Getting started" }).getByText(/^3 Courses/)).toHaveAttribute("aria-current", "step")
   await expect(page.getByRole("list", { name: "Ready to publish" })).toContainText("File permissions")
   await checkAll(page, "the ready-made Courses in setup")
+  const first = page.getByRole("checkbox", { name: "File permissions" })
+  await first.check()
+  const exit = page.getByRole("link", { name: /Go to Guildhall/ })
+  const publishSelected = page.getByRole("button", { name: "Publish selected" })
+  const was = page.viewportSize()!
+  for (const [width, height] of [[3840, 2160], [1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(exit).toBeInViewport({ ratio: 1 })
+    await expect(publishSelected).toBeInViewport({ ratio: 1 })
+    if (width === 3840 && process.env.GUILDHALL_SHOTS) await page.screenshot({ path: `${process.env.GUILDHALL_SHOTS}/setup-3840.png` })
+  }
+  await shots(page, "setup-choice")
+  await page.setViewportSize(was)
+  await publishSelected.click()
+  await expect(page.getByRole("dialog")).toContainText("File permissions")
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await first.uncheck()
   // It can wait: starter.e2e.ts publishes them.
   await page.getByRole("link", { name: "Not now" }).click()
   await expect(page).toHaveURL(/:\d+\/$/)

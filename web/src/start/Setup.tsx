@@ -2,12 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { type LucideIcon, User, Users } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 import { api } from "@/api/client"
-import type { HealthCheck, LudusLink, Me, SetupRequest } from "@/api/types"
+import type { HealthCheck, LudusLink, SetupRequest } from "@/api/types"
 import { CheckRow, CopyButton } from "@/components/more"
 import { Button, Loading, Note, ReadError } from "@/components/ui"
 import { FormPage, SystemPage } from "@/shared/Form"
-import { useReady } from "@/sites/forge/Offer"
-import { Ready } from "@/sites/forge/Ready"
+import { CoursePicker } from "./CoursePicker"
 import { LudusConnect, WireGuardAddress } from "@/shared/LudusConnect"
 
 const STEPS = ["Admin", "Ludus", "Courses"]
@@ -64,9 +63,9 @@ export function Setup() {
       ]}
       after={
         <fieldset className="mt-4">
-          <legend className="text-small font-semibold">Who publishes Courses here?</legend>
-          <Who value="alone" icon={User} title="I work alone" line="I publish what I make." />
-          <Who value="team" icon={Users} title="We are a team" line="Someone else approves each release first." />
+          <legend className="text-small font-semibold">How should content be published?</legend>
+          <Who value="alone" icon={User} title="Self-publishing" line="Working alone or on a team, Authors can publish now or request peer review." />
+          <Who value="team" icon={Users} title="We are a team that requires peer review" line="Another Author or Admin must approve our work before it goes live." />
           <p className="mt-1.5 text-small text-muted">You can change this later in Settings.</p>
         </fieldset>
       }
@@ -129,18 +128,8 @@ export function SetupLudus() {
   )
 }
 
-/** The last step: the Courses that come with Guildhall. They can wait too; the Forge's Library has the same. */
-export function SetupCourses({ me }: { me: Me }) {
-  const left = useReady().data?.items.some((x) => x.state === "ready")
-  return (
-    <SystemPage title="Your first Courses">
-      <p className="text-small text-muted">These come with Guildhall.</p>
-      <Steps at={2} />
-      <Ready me={me} wide />
-      {left ? <p className="mt-3.5 text-center text-small"><Link to="/" className="text-accent underline">Not now</Link> <span className="text-muted">- you find them in the Forge, under Library.</span></p>
-        : <Button asChild className="mt-3.5 h-11 w-full"><Link to="/">Go to Guildhall</Link></Button>}
-    </SystemPage>
-  )
+export function SetupCourses() {
+  return <CoursePicker><Steps at={2} /></CoursePicker>
 }
 
 const ADD_USER = "ludus users add --name guildhall --userid guildhall --email guildhall@example.com --admin"

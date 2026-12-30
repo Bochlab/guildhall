@@ -490,3 +490,28 @@ func TestSetupAsksWhoPublishes(t *testing.T) {
 		})
 	}
 }
+
+func TestSetupPublishesOnlySelectedCourses(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	a.buildTemplates()
+	plan, _ := a.readyMade(admin)
+	send := func(digest any, courses ...string) resp {
+		return a.do("POST", "/api/forge/ready/courses", map[string]any{"digest": digest, "courses": courses}, "Cookie", admin)
+	}
+	a.must(409, send(plan["digest"]))
+	a.must(409, send(plan["digest"], "file-permissions", "missing"))
+	a.must(409, send(plan["digest"], "kali-desktop"))
+	a.must(409, send(plan["digest"], "file-permissions", "file-permissions"))
+	a.must(409, send("stale", "file-permissions"))
+	if len(a.projectsBySlug(admin)) != 0 {
+		t.Fatal("invalid selection published content")
+	}
+	a.must(200, send(plan["digest"], "linux-first-steps"))
+	got := a.projectsBySlug(admin)
+	if len(got) != 2 || got["linux-first-steps"] == nil || got["kali-desktop"] == nil {
+		t.Fatal("expected only one Course and its Range design")
+	}
+	a.must(409, send(plan["digest"], "file-permissions"))
+}

@@ -1,11 +1,23 @@
 # Troubleshooting
 
-For people who run Guildhall. Each entry has the cause, the fix, and how to check it. What Ludus itself does is in [What Ludus does](dev/ludus.md).
+Open **Admin > Health**. Each service that is not `ok` lists the next step. For Ludus operations, see [What Ludus does](dev/ludus.md).
 
-**Start with the Admin page Health.** It asks every service Guildhall uses and says what to do about each that is not `ok`. The log is `docker compose logs guildhall`, `journalctl -u guildhall` or `kubectl logs`. When no page opens, two addresses need no login:
+## Check availability
 
-- `/api/live` answers while the program runs.
-- `/api/ready` answers when its database does too.
+If the page will not open, try these addresses on your Guildhall host. Neither requires a login.
+
+| Address | A successful response means |
+| --- | --- |
+| `/api/live` | Guildhall is running. |
+| `/api/ready` | Guildhall can also reach its database. |
+
+Look up the error code in the log for your installation.
+
+| Installation | Command |
+| --- | --- |
+| Docker | `docker compose logs guildhall` |
+| Linux | `journalctl -u guildhall` |
+| Kubernetes | `kubectl -n guildhall logs deploy/guildhall` |
 
 ### "Something went wrong in Guildhall", with a code
 
@@ -16,7 +28,11 @@ For people who run Guildhall. Each entry has the cause, the fix, and how to chec
 
 Start with the version, installation method, database engine, approximate time, operation, status, generated request ID or short error code, and whether retrying helped. Reproduce with fictional data. Type the summary into a new document and review it before sharing. For example, “Opening Classes on SQLite returned 500 at 14:05 UTC, code K7QX2M5P. The next request succeeded.”
 
-Raw application logs and Admin audit views can identify people and their actions. Record exports contain private learning data. Neither is a support bundle. Keep those views and downloads with authorized administrators. Never attach a backup, setup link, browser trace, HAR, console recording, Range log, proxy log, settings or headers. Remove addresses, names, paths, query values, tokens, invitations, credentials, submissions, grades and feedback from any excerpt. Check screenshots for open tabs and notifications.
+> **Keep private data out of support requests.** Logs and audit views can identify people. Record exports contain private learning data. Keep them with authorized administrators.
+
+- Never attach a backup, setup link, browser trace, HAR, console recording, Range log, proxy log, settings or headers.
+- Remove addresses, names, paths, query values, tokens, invitations, credentials, submissions, grades and feedback from excerpts.
+- Check screenshots for open tabs and notifications.
 
 [Check both proxy hosts](proxy.md#keep-diagnostics-private) and restrict the original evidence to the incident team. Set a local expiry, rotate logs and remove copies from tickets and shared storage when no longer needed. If a secret may have escaped, revoke it and [report privately](../SECURITY.md). Keep real logs out of public issues.
 
@@ -31,14 +47,31 @@ Raw application logs and Admin audit views can identify people and their actions
 ### Someone forgot their password
 
 - **Fix**: an Admin opens the person in People, presses **Make reset link**, and hands them the link. Guildhall sends no email.
-- **An Admin whom no other Admin can help**: whoever runs Guildhall makes the link on the host, also while Guildhall runs, with that Admin's email. It goes to the terminal and no log:
+If no other Admin can help, run **one** command on the host while Guildhall is running. Replace `admin@example.com` with the Admin’s email. The link appears only in the terminal.
 
-  ```bash
-  docker compose exec guildhall /guildhall reset-link admin@example.com                       # Docker
-  kubectl -n guildhall exec deploy/guildhall -- /guildhall reset-link admin@example.com       # Kubernetes
-  sudo /usr/local/bin/guildhall reset-link admin@example.com                                  # Linux
-  pct exec 105 -- /usr/local/bin/guildhall reset-link admin@example.com                       # Proxmox VE
-  ```
+**Docker**
+
+```bash
+docker compose exec guildhall /guildhall reset-link admin@example.com
+```
+
+**Kubernetes**
+
+```bash
+kubectl -n guildhall exec deploy/guildhall -- /guildhall reset-link admin@example.com
+```
+
+**Linux**
+
+```bash
+sudo /usr/local/bin/guildhall reset-link admin@example.com
+```
+
+**Proxmox VE** (replace `105` with your container number)
+
+```bash
+pct exec 105 -- /usr/local/bin/guildhall reset-link admin@example.com
+```
 
 - **What it does**: it works once, for an hour, and until a newer one is made. It sets a new password, signs them in and ends their other logins. Roles, Classes, records, API keys and a single sign-on link stay. If someone else may have had the account, end its API keys too: Disable and Enable the person.
 - **It is refused** for someone disabled or being deleted, for an account of another LMS, and on People for someone who signs in with single sign-on alone. Once Guildhall uses another provider or none, it works for them too: it is how they get back in. Who never used their invite gets a new invite.

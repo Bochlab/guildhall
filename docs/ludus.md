@@ -46,6 +46,10 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 Once connected, an Admin can open **Admin > Ludus > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.
 
+![Ludus Sources and the dependencies of a selected blueprint](assets/sources.webp)
+
+*Check which dependencies Ludus already has before choosing a design.*
+
 Guildhall’s catalog is read-only. Choose where you want to use the [optional GOAD library](../courses/README.md).
 
 - **Teach in Guildhall.** In **Forge → Projects → Bring in files → Link a Git repository**, enter `https://github.com/Bochlab/guildhall` and the full commit ID you reviewed. A revision with the library brings in 20 Courses and seven Range designs as drafts. Review dependencies and approve the designs before publishing Courses that use them. Use **Pull** to refresh a linked branch.
@@ -67,9 +71,19 @@ Every Range is a `10.N.0.0/16`. If your LAN, Docker or Kubernetes use addresses 
 
 ## Replace the key
 
-`ludus users apikey --user guildhall` on the Ludus server makes a new key and ends the old one at once. Enter the new one on the Admin page Ludus. Guildhall needs no restart.
+> **Before rotating the key.** The old key stops working immediately. The grader also uses it for VM logins. Existing Ranges need a new launch before they can be graded again.
 
-The key is stored encrypted and never shown or logged. What it is encrypted with is `secret.key` in Guildhall's data, or `GUILDHALL_SECRET_KEY` when you set that. So a copy of the database alone does not give the key away. Anyone with the data folder too, or a whole backup, or root on the machine, has it, and is then an admin of your Ludus server. The logins of Guildhall's grader on the VMs come from the same key: when it changes, Ranges launched before can no longer be graded and need a new launch.
+On the Ludus server, run:
+
+```bash
+ludus users apikey --user guildhall
+```
+
+Enter the new key in **Admin > Ludus**. Guildhall needs no restart.
+
+Guildhall encrypts the key and never displays or logs it. The encryption key lives in `secret.key` in the data folder, or in `GUILDHALL_SECRET_KEY` if configured.
+
+A database copy alone does not reveal the key. Protect the data folder, full backups and root access as carefully as Ludus admin access.
 
 ## Keys for staff
 

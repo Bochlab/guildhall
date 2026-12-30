@@ -43,12 +43,13 @@ function link(href, from, root) {
 }
 
 const text = (node) => (Array.isArray(node) ? node.map(text).join("") : node?.props ? text(node.props.children) : String(node ?? ""))
-const LANGUAGES = { http: "HTTP", sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console", json: "JSON", js: "JavaScript", text: "Text" }
+const LANGUAGES = { env: "Environment", http: "HTTP", sh: "Shell", bash: "Shell", yaml: "YAML", sql: "SQL", md: "Markdown", console: "Console", json: "JSON", js: "JavaScript", text: "Text" }
 
 /** A block of code with its language and a Copy button, which site.js shows. */
 function Code({ source, language = "", action = "" }) {
-  const known = hljs.getLanguage(language)
-  const code = known ? { dangerouslySetInnerHTML: { __html: hljs.highlight(source, { language }).value } } : { children: source }
+  const grammar = language === "env" ? "ini" : language
+  const known = hljs.getLanguage(grammar)
+  const code = known ? { dangerouslySetInnerHTML: { __html: hljs.highlight(source, { language: grammar }).value } } : { children: source }
   return h("div", { className: "code" },
     h("div", null, h("span", null, LANGUAGES[language] ?? (language || "Text")), h("button", { type: "button", hidden: true }, "Copy" + action)),
     h("pre", { tabIndex: 0 }, h("code", code)))
@@ -136,7 +137,7 @@ for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|pn
   mkdirSync(join(out, "art"), { recursive: true })
   copyFileSync((art ? "web/public/art/" : "docs/assets/") + file, join(out, art ? "art" : "", file))
 }
-page("", { title: "Guildhall - a cyber university in a box", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
+page("", { title: "Guildhall - Self-hosted security training", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
 
 const api = read("docs/api.md")
 const problems = reference(api)
@@ -169,6 +170,22 @@ for (const name of Object.values(art)) {
   copyFileSync("web/public/" + file, join(out, file))
 }
 
+// Keep symptom links reachable without making people scan every error in the guide.
+function outline(headings, bySymptom) {
+  const link = x => '<a class="' + (x.sub ? "sub" : "") + '" href="#' + x.id + '">' + escape(x.name) + "</a>"
+  const rows = []
+  for (const heading of headings) {
+    if (bySymptom && heading.sub && rows.length) rows.at(-1).children.push(heading)
+    else rows.push({ heading, children: [] })
+  }
+  return rows.map(({ heading, children }) => {
+    const list = children.map(x => "<li>" + link(x) + "</li>").join("")
+    const fold = list ? '<details><summary>' + children.length + (children.length === 1 ? " symptom" : " symptoms") +
+      '<span class="said"> in ' + escape(heading.name) + '</span></summary><ul>' + list + '</ul></details>' : ""
+    return "<li>" + link(heading) + fold + "</li>"
+  }).join("")
+}
+
 guides.forEach(([name, label], i) => {
   const path = name ? "docs/" + name : "docs"
   const root = name ? "../../" : "../"
@@ -183,7 +200,7 @@ guides.forEach(([name, label], i) => {
       const [n, l, symbol] = entry
       return '<li><a href="' + root + "docs/" + (n && n + "/") + '"' + here(n === name) + ">" + icon(symbol) + l + "</a></li>"
     }).join("") + "</ul></details>").join("")
-  const contents = headings.map(x => '<li><a class="' + (x.sub ? "sub" : "") + '" href="#' + x.id + '">' + escape(x.name) + "</a></li>").join("")
+  const contents = outline(headings, name === "troubleshooting")
   const near = (entry, word) => entry ? '<a href="' + root + "docs/" + (entry[0] && entry[0] + "/") + '"><small>' + word + "</small>" + entry[1] + "</a>" : "<span></span>"
   const first = source.replace(/^#.+\n+/, "").split("\n\n")[0].replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "")
   page(path, {

@@ -15,6 +15,7 @@ func TestAReleasedSchemaNeverChanges(t *testing.T) {
 		"0002_campaign_portfolios.sql": "b539f8813924111e49465c0b0b503efad1dbae84b23df038dcc327b63ae6e523", // v0.2.0
 		"0003_course_tags.sql":         "d086bee43026b48cdf3587624e030d0dc59a47a576705fc1ac3d912de9c6dfbe", // v0.2.0
 		"0004_course_notebooks.sql":    "b83cd171df1d781ef83c1270ab5f008797e93745c453027407b2b01c162d0445", // v0.2.0
+		"0005_release_reviewers.sql":   "a85b74ea1b74e6e0b1733aff309fb38851425e0b8b6b8ed0e59232e20e98f45c", // v0.3.0-rc.1
 	} {
 		b, err := os.ReadFile("schema/" + file)
 		if err != nil {
