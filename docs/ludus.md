@@ -50,6 +50,17 @@ In **Ansible**, check the global version and the designs that use it. A personal
 
 If a refresh fails, check the time of the last successful read. Open **Check Ludus**, verify access and retry before making changes.
 
+## Add a Galaxy release
+
+An Admin can install a role or collection before creating a Course or Range.
+
+1. Open **Admin > Range Library > Ansible > Add role or collection**. Choose the kind and enter the full Galaxy name and an exact version, such as `1.2.3`.
+2. Choose **Review release**. Follow the link to read the files. Check the dependencies and affected designs. This code can run with access to host credentials. Guildhall only adds a new global copy and refuses releases that would fetch extra dependencies.
+3. Choose **Approve and install**. Guildhall checks the release again, then shows the global version Ludus reports. If the review expires or anything changes, review it again. If installation fails, refresh Ansible before retrying. A copy may already exist. Check **Records > Audit** for the outcome.
+4. Choose **Use in a Range**. Open or create a Range design in the Forge, choose a VM and find **Add configuration**. Add a role to configure that VM or a collection to supply plugins and roles for the whole design. Save the project and follow the usual Test run and review steps.
+
+The version is a receipt. Ludus does not report a checksum for the installed files. Check for personal copies before relying on a global version.
+
 ## Browse Sources
 
 Once connected, an Admin can open **Admin > Range Library > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.

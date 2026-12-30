@@ -109,6 +109,8 @@ var allowlist = map[string]rule{
 	"catalog.course_visibility":    {key: "slug", kind: "course"},
 	"catalog.course_scoreboard":    {key: "slug", kind: "course"},
 	"catalog.install_dependency":   {key: "dependency", kind: "dependency"},
+	"catalog.approve_galaxy":       {key: "package", kind: "galaxy", why: true},
+	"catalog.install_galaxy":       {key: "package", kind: "galaxy", why: true},
 	"catalog.lend_dependency":      {key: "dependency", kind: "dependency"},
 	"catalog.put_back":             {key: "dependency", kind: "dependency"},
 	"catalog.build_template":       {key: "dependency", kind: "dependency"},

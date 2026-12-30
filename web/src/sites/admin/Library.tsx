@@ -10,6 +10,7 @@ import { minute } from "@/lib/format"
 import { bySlug, oneEach } from "@/lib/versions"
 import { Cell, found, Listing, PAGE, Table } from "@/shared/Listing"
 import { useKept } from "@/shared/place"
+import { Galaxy } from "./Galaxy"
 import { Action, Revision } from "./Content"
 
 function useLibrary() {
@@ -64,7 +65,7 @@ function Inventory({ images }: { images: boolean }) {
     <PageHeader title={images ? "Images and templates" : "Ansible"} line={images
       ? "A built image can be selected in the Forge. A Test run checks it in a Range design."
       : "Global copies are shared. A user’s own copy takes precedence. Personal shows only the Guildhall service account."}>
-      <Button asChild variant="primary"><Link to="/admin/library/sources">Browse Sources</Link></Button>
+      {images ? <Button asChild variant="primary"><Link to="/admin/library/sources">Browse Sources</Link></Button> : <Galaxy current={list.isSuccess} />}
     </PageHeader>
     <div className="mb-4 flex flex-wrap items-center gap-3 text-small text-muted">
       {list.data && <span>Last refreshed {minute(list.data.checkedAt)}</span>}
@@ -81,7 +82,7 @@ function Inventory({ images }: { images: boolean }) {
           <><option value="role">Roles</option><option value="collection">Collections</option><option value="installed">Installed</option></>}
         <option value="source">From Sources</option><option value="approved">Approved</option><option value="candidate">Not published yet</option>
       </select>}
-      empty={sources.isSuccess && <EmptyState art="/art/empty-deps.png" title={"No " + what + " yet"}>
+      empty={sources.isSuccess && <EmptyState art="/art/empty-deps.png" title={images ? "No templates yet" : "No roles or collections yet"}>
         {images ? "Browse Sources for an image or open Ready-made in the Forge to prepare starter templates." : "Add a pinned role or collection from Ansible Galaxy."}
       </EmptyState>}>
       <Table label={what} head={["Name", "On Ludus", "Guildhall review", "Used by"]}>

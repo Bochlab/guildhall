@@ -21,6 +21,10 @@ import (
 )
 
 type Catalog struct {
+	// GalaxyGet reads public registry metadata and release archives. Tests supply an offline registry.
+	GalaxyGet func(context.Context, string) ([]byte, error)
+	reviews   sync.Map // most recent standalone Galaxy review per Admin
+
 	pool  *db.DB
 	ludus *ludus.Client
 	// secret seals the credentials of linked repositories, and Git reads one.
@@ -47,7 +51,7 @@ type Catalog struct {
 
 // New returns the Catalog of pool. secret is Guildhall's key for what it keeps encrypted.
 func New(pool *db.DB, lc *ludus.Client, secret []byte) *Catalog {
-	c := &Catalog{pool: pool, ludus: lc, secret: secret, Git: source.Git, Now: time.Now}
+	c := &Catalog{pool: pool, ludus: lc, secret: secret, Git: source.Git, GalaxyGet: galaxyGet, Now: time.Now}
 	c.packages.most, c.files.most = keptPackages, keptFiles
 	if err := c.UseReadyMade(starter()); err != nil {
 		panic(err) // it is part of the program

@@ -167,6 +167,11 @@ func (c *Catalog) Install(ctx context.Context, id int64, reviewed *api.InstallRe
 
 // put has Ludus hold version d of a role or collection.
 func (c *Catalog) put(ctx context.Context, d db.Dependency) error {
+	if d.Origin == "galaxy" {
+		if handled, err := c.putPinned(ctx, d); handled {
+			return err
+		}
+	}
 	switch {
 	case d.Kind == "collection":
 		return c.ludus.InstallCollection(ctx, d.Name, d.Version)

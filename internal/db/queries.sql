@@ -2487,3 +2487,9 @@ ON CONFLICT (person_id, slug) DO UPDATE SET course_id = EXCLUDED.course_id;
 SELECT person_id, revision, submission <> '' AS submitted, mark, previous_mark,
        shared_feedback <> '' AS shared
 FROM campaign_portfolios WHERE assignment_id = $1 ORDER BY person_id;
+
+-- name: LibraryPins :many
+-- Only standalone approvals have a Galaxy archive with the reviewed package digest.
+SELECT d.kind, d.name, d.version FROM dependencies d JOIN dependency_archives a ON a.dependency_id = d.id
+WHERE d.origin = 'galaxy' AND d.status = 'approved' AND d.installed_at IS NOT NULL AND d.lent_over IS NULL
+ORDER BY d.kind, d.name;

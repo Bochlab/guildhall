@@ -623,6 +623,7 @@ func (a *app) start() {
 		a.t.Fatal(err)
 	}
 	cat := catalog.New(pool, lc, []byte(a.secret))
+	cat.GalaxyGet = galaxyFixture
 	cat.Now = func() time.Time { return time.Now().Add(time.Duration(a.offset.Load())) }
 	if a.git != nil {
 		cat.Git = a.git

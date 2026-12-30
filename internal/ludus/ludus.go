@@ -151,10 +151,22 @@ func (c *Client) WireGuard(ctx context.Context, userID string) (string, error) {
 // as the ludus CLI packs one. Ludus names the role after the uploaded file, minus
 // its archive suffix (InstallRoleFromTar, api_ansible.go at 2.3.11).
 func (c *Client) UploadRole(ctx context.Context, name string, tarball []byte) error {
+	return c.uploadRole(ctx, name, tarball, true)
+}
+
+// AddGalaxy never forces a replacement over a shared copy that arrived after review.
+func (c *Client) AddGalaxy(ctx context.Context, kind, name, version string, role []byte) error {
+	if kind == "role" {
+		return c.uploadRole(ctx, name, role, false)
+	}
+	return c.installCollection(ctx, name, version, false)
+}
+
+func (c *Client) uploadRole(ctx context.Context, name string, tarball []byte, force bool) error {
 	var b bytes.Buffer
 	mw := multipart.NewWriter(&b)
 	mw.WriteField("global", "true")
-	mw.WriteField("force", "true") // without it Ludus answers success and keeps the old content
+	mw.WriteField("force", strconv.FormatBool(force)) // without it Ludus answers success and keeps the old content
 	fw, _ := mw.CreateFormFile("file", name+".tar")
 	fw.Write(tarball)
 	mw.Close()
@@ -169,7 +181,11 @@ func (c *Client) InstallRole(ctx context.Context, name, version string) error {
 
 // InstallCollection installs a galaxy collection at version.
 func (c *Client) InstallCollection(ctx context.Context, name, version string) error {
-	body, _ := json.Marshal(map[string]any{"collection": name, "version": version, "action": "install", "global": true, "force": true})
+	return c.installCollection(ctx, name, version, true)
+}
+
+func (c *Client) installCollection(ctx context.Context, name, version string, force bool) error {
+	body, _ := json.Marshal(map[string]any{"collection": name, "version": version, "action": "install", "global": true, "force": force})
 	return c.Do(ctx, http.MethodPost, "/ansible/collection", "application/json", bytes.NewReader(body), nil)
 }
 

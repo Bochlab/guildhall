@@ -7291,6 +7291,42 @@ func (q *Queries) LetCode(ctx context.Context, arg LetCodeParams) error {
 	return err
 }
 
+const libraryPins = `-- name: LibraryPins :many
+SELECT d.kind, d.name, d.version FROM dependencies d JOIN dependency_archives a ON a.dependency_id = d.id
+WHERE d.origin = 'galaxy' AND d.status = 'approved' AND d.installed_at IS NOT NULL AND d.lent_over IS NULL
+ORDER BY d.kind, d.name
+`
+
+type LibraryPinsRow struct {
+	Kind    string
+	Name    string
+	Version string
+}
+
+// Only standalone approvals have a Galaxy archive with the reviewed package digest.
+func (q *Queries) LibraryPins(ctx context.Context) ([]LibraryPinsRow, error) {
+	rows, err := q.db.QueryContext(ctx, libraryPins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LibraryPinsRow
+	for rows.Next() {
+		var i LibraryPinsRow
+		if err := rows.Scan(&i.Kind, &i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const linkDependency = `-- name: LinkDependency :exec
 INSERT INTO blueprint_dependencies (blueprint_id, dependency_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `

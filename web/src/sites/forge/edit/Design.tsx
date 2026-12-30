@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { Fragment, type ReactNode, startTransition, useContext, useMemo, useRef, useState } from "react"
 import { api, bytes } from "@/api/client"
-import type { Blueprint, Dependency, FileChange, Forge, LudusTemplate, ProjectDetail, VM } from "@/api/types"
+import type { Blueprint, Dependency, FileChange, Forge, LibraryItem, LudusTemplate, ProjectDetail, VM } from "@/api/types"
 import { Button, Input, Label, Note, ReadState } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { fileUrl, textOf } from "@/lib/forge"
@@ -283,10 +283,12 @@ async function roleFolder(name: string, paths: string[], read: (path: string) =>
   }
 }
 
-/** The roles of a VM. Offered are those a published Range design uses, which are no new code, and the project's own. */
+/** The roles of a VM. An Admin can also pin reviewed Galaxy releases from the library. */
 function Roles({ x, at }: { x: Design; at: Path }) {
   const { w } = useContext(Editing)
   const me = useMe()
+  const pins = useQuery({ queryKey: ["galaxy-pins"], queryFn: () => api<LibraryItem[]>("/api/ludus/galaxy"), enabled: !!me?.isAdmin && !w.linked })
+  const library = pins.isSuccess ? pins.data : []
   const live = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const [problem, setProblem] = useState(""), [busy, setBusy] = useState(false)
   const removeRole = useRemove(x.config)
@@ -295,7 +297,18 @@ function Roles({ x, at }: { x: Design; at: Path }) {
   const known = new Map<string, { d: Dependency; slug: string }>()
   for (const b of (live.data ?? []).filter((b) => b.status === "approved")) for (const d of b.dependencies ?? []) if (d.kind === "role" && d.installed && (d.origin === "folder" || d.origin === "galaxy")) known.set(d.name, { d, slug: b.slug })
   const pinned = rows(x.needs.get(["roles"])).map((r) => text(row(r).name))
-  const offered = [...new Set([...own, ...pinned, ...known.keys()])].filter((r) => !used.includes(r)).sort()
+  const roles = library.filter(d => d.kind === "role")
+  const collections = rows(x.needs.get(["collections"])).map(row)
+  const available = library.filter(d => d.kind === "collection" && !collections.some(c => c.name === d.name))
+  const ready = x.needs.gone || typeof x.needs.text === "string"
+  const pin = (list: string, name: string, version: string) => {
+    if (x.needs.gone) {
+      w.set(x.needs.file, list + ":\n  - name: " + JSON.stringify(name) + "\n    version: " + JSON.stringify(version) + "\n")
+      return true
+    }
+    return x.needs.run(s => addItem(s, [list], { name, version }), [list])
+  }
+  const offered = [...new Set([...own, ...pinned, ...known.keys(), ...roles.map(d => d.name)])].filter((r) => !used.includes(r)).sort()
   const isNew = (r: string) => !known.has(r)
   // A role's variables are named after it. They go with it, and all of them with the last role.
   const vars = [...at.slice(0, -1), "role_vars"], set = Object.keys(row(x.config.get(vars)))
@@ -313,12 +326,11 @@ function Roles({ x, at }: { x: Design; at: Path }) {
     setProblem("")
     setBusy(true)
     try {
-      if (k && !own.includes(name) && !pinned.includes(name)) {
-        if (k.d.origin === "galaxy") {
-          const need = { name, version: k.d.version }
-          if (x.needs.gone) w.set(x.needs.file, "roles:\n  - name: " + JSON.stringify(name) + "\n    version: " + JSON.stringify(k.d.version) + "\n")
-          else if (!x.needs.run((s) => addItem(s, ["roles"], need), ["roles"])) return
-        } else await copyRole(w, name, k.slug)
+      if (!own.includes(name) && !pinned.includes(name)) {
+        const role = roles.find(d => d.name === name)
+        if (role || k?.d.origin === "galaxy") {
+          if (!pin("roles", name, role?.version ?? k!.d.version)) return
+        } else if (k) await copyRole(w, name, k.slug)
       }
       x.config.run((s) => addItem(s, at, name), at)
     } catch (e) { setProblem((e as Error).message) } finally { setBusy(false) }
@@ -340,16 +352,28 @@ function Roles({ x, at }: { x: Design; at: Path }) {
       {!w.linked && <>
         <h3 className="mt-3 text-small font-semibold">Add configuration</h3>
         <ReadState query={live} what="published roles" />
+        {!ready && <ReadState query={x.needs.q} what="design requirements" />}
+        {me?.isAdmin && <ReadState query={pins} what="Range Library versions" />}
         {live.isSuccess && !offered.length && <p className="text-small text-muted">No more roles to add from this project or published designs.</p>}
         {me?.isAdmin ? <Link className="text-small font-semibold text-accent hover:underline" to="/admin/library/ansible">Open Ansible in the Range Library</Link>
           : <p className="text-small text-muted">Ask an Admin to review missing roles in the Range Library.</p>}
       </>}
       {!w.linked && offered.length > 0 && (
-        <select aria-label="Add a role" className="input mt-1.5" value="" disabled={busy} onChange={(e) => void add(e.target.value)}>
+        <select aria-label="Add a role" className="input mt-1.5" value="" disabled={busy || !ready} onChange={(e) => void add(e.target.value)}>
           <option value="">{busy ? "Adding..." : "Add a role"}</option>
           {offered.map((r) => <option key={r} value={r}>{r}{isNew(r) ? " (new: an Admin approves it)" : ""}</option>)}
         </select>
       )}
+      {!w.linked && available.length > 0 && <select aria-label="Add a collection" disabled={!ready} className="input mt-1.5" value="" onChange={e => {
+        const d = available.find(x => x.name === e.target.value)
+        if (d) pin("collections", d.name, d.version)
+      }}>
+        <option value="">Add a collection for the design</option>
+        {available.map(d => <option key={d.name} value={d.name}>{d.name} {d.version}</option>)}
+      </select>}
+      {collections.length > 0 && <div className="mt-2 text-small">Collections for the whole design
+        {collections.map((c, i) => <p key={i} className="text-muted [overflow-wrap:anywhere]">{text(c.name)} {text(c.version)}</p>)}
+      </div>}
       {problem && <Note tone="bad" role="alert" className="mt-2">{problem}</Note>}
     </fieldset>
   )

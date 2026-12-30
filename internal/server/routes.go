@@ -131,6 +131,9 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/ludus", admin, s.ludusLink},
 		{"GET /api/ludus/sources", admin, s.ludusSources}, // reference
 		{"GET /api/ludus/library", admin, s.library},
+		{"GET /api/ludus/galaxy", admin, s.galaxyPins},
+		{"POST /api/ludus/galaxy/review", admin, s.reviewGalaxy},
+		{"POST /api/ludus/galaxy/install", admin, s.installGalaxy},
 		{"GET /api/ludus/library/offers", admin, s.libraryOffers},
 		{"POST /api/ludus", admin, sent(s.connectLudus)},
 		{"POST /api/ludus/look", admin, sent(s.lookAtLudus)},

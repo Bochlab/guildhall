@@ -4218,3 +4218,20 @@ export interface LibraryOffer {
   name: string;
   version: string;
 }
+/**
+ * GalaxyRequest takes a registry identifier, never an arbitrary URL or an installer argument.
+ */
+export interface GalaxyRequest {
+  kind: string;
+  name: string;
+  version: string;
+  approval: string;
+}
+export interface GalaxyReview {
+  origin: string;
+  digest: string;
+  dependencies: string[];
+  designs: string[];
+  blocked: string;
+  approval: string;
+}

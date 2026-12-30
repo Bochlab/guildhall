@@ -3130,3 +3130,20 @@ type LibraryOffer struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
 }
+
+// GalaxyRequest takes a registry identifier, never an arbitrary URL or an installer argument.
+type GalaxyRequest struct {
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Approval string `json:"approval"`
+}
+
+type GalaxyReview struct {
+	Origin       string   `json:"origin"`
+	Digest       string   `json:"digest"`
+	Dependencies []string `json:"dependencies"`
+	Designs      []string `json:"designs"`
+	Blocked      string   `json:"blocked"`
+	Approval     string   `json:"approval"`
+}
