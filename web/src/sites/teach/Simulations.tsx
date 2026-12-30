@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Scenario, Simulation, SimulationPerson, SimulationSeat, VM } from "@/api/types"
-import { Badge, nameOf, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import type { Scenario, Simulation, SimulationSeat, VM } from "@/api/types"
+import { Badge, nameOf, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { Cell, Table } from "@/shared/Listing"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
@@ -13,7 +13,7 @@ import { useLive } from "@/shared/live"
 import { useReturn } from "@/shared/place"
 import { useMe } from "@/shared/me"
 import { SearchBox } from "@/shared/SearchBox"
-
+import { Capacity, Schedule } from "./ScheduleSimulation"
 import { base, directory, labels, SimulationList } from "./SimulationList"
 
 export function Simulations() {
@@ -45,7 +45,7 @@ export function Simulations() {
       <select aria-label="Simulation list" className="input min-w-0 flex-1 lg:hidden" value="" onChange={e => go(e.target.value)}>
         <option value="">{sim?.name ?? "Simulations"}</option>
         <option value={directory}>All Simulations</option>
-        <option value="?only=live">Live</option><option value="?only=upcoming">Upcoming</option>
+        <option value="?only=live">Live Simulations</option><option value="?only=upcoming">Upcoming Simulations</option>
         <option value="?only=history">History</option><option value="?only=attention">Needs attention</option>
       </select>
     </div>}
@@ -59,96 +59,6 @@ export function Simulations() {
       : list.isSuccess && sim ? <Run key={sim.id} sim={sim} scenario={catalog.data.find(s => s.id === sim.scenarioId)} /> :
         (list.isSuccess || !(id > 0)) && <EmptyState title="Simulation unavailable">Check the link or open another Simulation.</EmptyState>)}
   </>
-}
-
-function Capacity({ scenario, seats }: { scenario: Scenario; seats: number }) {
-  return <div className="grid grid-cols-3 gap-2">
-    {[`${seats} seat${seats === 1 ? "" : "s"}`, `${scenario.vms * seats} VMs`, `${Number((scenario.ram * seats).toFixed(2))} GB`].map((value, i) =>
-      <div key={i} className="grid content-start gap-1 rounded-md border border-line bg-control p-2 sm:p-3">
-        <strong className="text-body text-accent">{value}</strong>
-        <span className="text-small text-muted">{["Participants", "Including routers", "Total RAM"][i]}</span>
-      </div>)}
-  </div>
-}
-
-function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initial: number; close: (id?: number) => void }) {
-  const [step, setStep] = useState(0)
-  const [sc, setScenario] = useState(scenarios.find(s => s.id === initial && s.vms) ?? scenarios.find(s => s.vms)!)
-  const [name, setName] = useState(sc.name)
-  const [description, setDescription] = useState(sc.description)
-  const [when, setWhen] = useState("")
-  const [selected, select] = useState<number[]>([])
-  const [search, setSearch] = useState("")
-  const [group, setGroup] = useState("")
-  const people = useQuery({ queryKey: ["simulation-people"], queryFn: () => api<SimulationPerson[]>(base + "/people") })
-  const rows = people.data ?? []
-  const classes = [...new Set(rows.flatMap(p => p.classes))].sort()
-  const visible = rows.filter(p => (!group || p.classes.includes(group)) && p.email.toLowerCase().includes(search.toLowerCase().trim()))
-  const roster = rows.filter(p => selected.includes(p.id))
-  const cache = useQueryClient()
-  const create = useMutation({
-    mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt: new Date(when).toISOString(), scenarioId: sc.id, people: selected }),
-    onSuccess: async result => { await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
-  })
-  const choose = (id: number) => {
-    const next = scenarios.find(s => s.id === id)!
-    setScenario(next)
-    if (name === sc.name) setName(next.name)
-    if (description === sc.description) setDescription(next.description)
-  }
-  return <div className="mx-auto grid max-w-3xl gap-4">
-    <ol className="flex items-center justify-between gap-2" aria-label="Scheduling steps">{["Details", "People", "Review"].map((text, i) =>
-      <li key={text} className="flex items-center gap-2 text-small font-bold text-muted aria-current:text-accent" aria-current={step === i ? "step" : undefined}>
-        <span className="grid size-7 place-items-center rounded-full border border-current">{i < step ? <Check size={16} /> : i + 1}</span>{text}
-      </li>)}</ol>
-    <section className="panel grid min-w-0 gap-4 [overflow-wrap:anywhere]">
-      {step === 0 ? <>
-        <h2>What are you running?</h2>
-        <label className="grid gap-1">Scenario<select className="input" value={sc.id} onChange={e => choose(Number(e.target.value))}>
-          {scenarios.map(s => <option key={s.id} value={s.id} disabled={!s.vms}>{s.name} · {s.target}</option>)}
-        </select></label>
-        <label className="grid gap-1">Simulation name<Input value={name} maxLength={160} onChange={e => setName(e.target.value)} /></label>
-        <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
-        <label className="grid gap-1">Start time<Input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></label>
-        <p className="text-small text-muted">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Participants see their own time. You control when to release.</p>
-      </> : step === 1 ? <>
-        <h2>Who’s joining?</h2>
-        <p>Choose people or filter by Class and add everyone shown. The roster stays fixed when Class membership changes.</p>
-        <div className="flex flex-wrap gap-2">
-          <SearchBox className="min-w-0 flex-1" label="Find people" value={search} onChange={setSearch} />
-          <select className="input w-auto max-w-full" aria-label="Class" value={group} onChange={e => setGroup(e.target.value)}>
-            <option value="">All Classes</option>{classes.map(c => <option key={c}>{c}</option>)}
-          </select>
-        </div>
-        {people.isPending && <Loading what="accounts" />}
-        {people.isError && <ReadError what="Participants" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} />}
-        <div className="flex flex-wrap items-center gap-2">
-          <b className="mr-auto">{selected.length} selected</b>
-          <Button variant="normal" size="sm" onClick={() => select([...new Set([...selected, ...visible.map(p => p.id)])])}>Add all shown ({visible.length})</Button>
-          <Button variant="plain" size="sm" onClick={() => select([])}>Clear</Button>
-        </div>
-        <div className="max-h-72 divide-y divide-border overflow-auto">
-          {visible.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 py-3">
-            <input className="size-5 shrink-0" type="checkbox" aria-label={p.email} checked={selected.includes(p.id)} onChange={e => select(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
-            <span>{p.email}<span className="block text-small text-muted">{p.classes.join(", ")}</span></span>
-          </label>)}
-          {people.isSuccess && !visible.length && <p>No matching accounts.</p>}
-        </div>
-      </> : <>
-        <h2>{name}</h2><p>{sc.target} · {minute(new Date(when).toISOString())}</p>
-        <Capacity scenario={sc} seats={roster.length} />
-        <p>{description}</p><details><summary>Review participants ({roster.length})</summary>{roster.map(p => <p key={p.id}>{p.email}</p>)}</details>
-        <Note tone="info">Scheduling adds this Simulation to each participant’s calendar. It uses no capacity until you prepare or start.</Note>
-        {create.isError && <Note tone="bad" role="alert">{create.error.message}</Note>}
-      </>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="plain" disabled={create.isPending} onClick={() => step ? setStep(step - 1) : close()}>{step ? "Back" : "Cancel"}</Button>
-        <Button disabled={step === 0 ? !name.trim() || !description.trim() || !when : !people.isSuccess || !selected.length || roster.length !== selected.length || create.isPending} onClick={() => step === 2 ? create.mutate() : setStep(step + 1)}>
-          {["Choose participants", "Review capacity", "Schedule Simulation"][step]}<ArrowRight aria-hidden />
-        </Button>
-      </div>
-    </section>
-  </div>
 }
 
 const actions = { partial: "Release ready seats", replace: "Replace Range", retry: "Retry deployment", first: "Deploy Range", deploy: "Prepare Ranges", launch: "Deploy and start now", release: "Release Simulation", end: "End Simulation" }
