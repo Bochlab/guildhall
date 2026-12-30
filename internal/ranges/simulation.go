@@ -98,9 +98,10 @@ func (r *Ranges) EndSimulation(ctx context.Context, q *db.Queries, by db.Person,
 	return r.jobs.Add(ctx, q, jobDestroy, ids...)
 }
 
-// RetrySeat only revives a stopped job. A running or delayed job owns its
-// retry schedule. The destroy worker checks the provider identity before I/O.
-func (r *Ranges) RetrySeat(ctx context.Context, actor func(context.Context) (db.Person, error), sim, id int64, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) error {
+// RemoveSeat clears one failed deployment or revives one stopped cleanup job.
+// Verify the binding and role in the write transaction. The worker checks the
+// provider identity again before deletion. Never reset an active retry schedule.
+func (r *Ranges) RemoveSeat(ctx context.Context, retry bool, actor func(context.Context) (db.Person, error), sim, id int64, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) error {
 	return r.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
@@ -108,10 +109,10 @@ func (r *Ranges) RetrySeat(ctx context.Context, actor func(context.Context) (db.
 		if err != nil {
 			return err
 		}
-		if !current.IsAdmin || current.Disabled || current.Deleting {
+		if current.Disabled || current.Deleting || !current.IsAdmin && (retry || !current.IsInstructor) {
 			return catalog.ErrSimulation
 		}
-		row, err := q.StalledSeat(ctx, db.StalledSeatParams{Simulation: sim, Equipment: id})
+		row, err := q.RemovableSeat(ctx, db.RemovableSeatParams{Simulation: sim, Equipment: id, Instructor: simulationOwner(current), Retry: retry})
 		if err != nil {
 			return db.NoRow(err, catalog.ErrSimulation)
 		}

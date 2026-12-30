@@ -198,45 +198,14 @@ func (s *Server) recordSeatRemoval(ctx context.Context, q *db.Queries, r *http.R
 	return s.audits.RecordIn(ctx, q, e)
 }
 
-func (s *Server) removeSimulationRange(r *http.Request, p db.Person, id int64) error {
-	ctx := r.Context()
-	_, err := s.ranges.Destroy(ctx, p, id, false, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
-		if _, err := s.simulationActor(r, p)(ctx); err != nil || d.Retry {
-			return ranges.ErrNotFound
+func (s *Server) removeSeat(retry bool) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		id, _ := strconv.ParseInt(r.PathValue("range"), 10, 64)
+		err := s.ranges.RemoveSeat(r.Context(), retry, s.simulationActor(r, p), pathID(r), id, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
+			return s.recordSeatRemoval(ctx, q, r, p, id, d)
+		})
+		if s.simulationOK(w, err) {
+			reply(w, 200, struct{}{})
 		}
-		return s.recordSeatRemoval(ctx, q, r, p, id, d)
-	})
-
-	return err
-}
-
-// Clearing a failed seat names the exact Range, so stale confirmations can never
-// remove a replacement. Deploy retries only seats with no Range.
-func (s *Server) clearSeat(w http.ResponseWriter, r *http.Request, p identity.Person) {
-	id, _ := strconv.ParseInt(r.PathValue("range"), 10, 64)
-	list, err := s.cat.Simulations(r.Context(), p, false, pathID(r))
-	if !s.simulationOK(w, err) {
-		return
-	}
-	if id > 0 && pathID(r) > 0 && len(list) == 1 && list[0].State != "ended" {
-		for _, seat := range list[0].Seats {
-			if seat.RangeID == id && seat.State == "failed" {
-				if s.rangeErr(w, s.removeSimulationRange(r, p, id)) {
-					reply(w, 200, struct{}{})
-				}
-				return
-			}
-		}
-	}
-	s.simulationOK(w, catalog.ErrSimulation)
-}
-
-func (s *Server) retrySeat(w http.ResponseWriter, r *http.Request, p identity.Person) {
-	id, _ := strconv.ParseInt(r.PathValue("range"), 10, 64)
-	err := s.ranges.RetrySeat(r.Context(), s.simulationActor(r, p), pathID(r), id, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
-		return s.recordSeatRemoval(ctx, q, r, p, id, d)
-	})
-	if s.simulationOK(w, err) {
-		reply(w, 200, struct{}{})
 	}
 }

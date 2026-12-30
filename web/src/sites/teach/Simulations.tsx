@@ -26,7 +26,7 @@ export function Simulations() {
   const make = () => go({ scenario: "" })
   return <>
     <PageHeader title={making ? "New Simulation" : "Simulations"} line={making ? "Choose a Scenario, invite people and review the resources before scheduling." : "Prepare individual Ranges, then open access for the group."}>
-      {!making && <Button onClick={make}><Plus aria-hidden />New Simulation</Button>}
+      {!making && <Button variant={current ? "normal" : "primary"} onClick={make}><Plus aria-hidden />New Simulation</Button>}
     </PageHeader>
     {catalog.isError && <ReadError what="Scenarios" error={catalog.error} onRetry={() => catalog.refetch()} retrying={catalog.isFetching} />}
     {list.isError && <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />}
@@ -35,8 +35,11 @@ export function Simulations() {
       <Schedule scenarios={catalog.data} initial={Number(params.get("scenario"))} close={id => go(id ? { id: String(id) } : {})} /> :
       <EmptyState title="No available Scenarios">{mayEnter(me, "forge") ? <Link className="underline" to="/forge/scenarios">Create a Scenario in Forge</Link> : "Ask an Author to create a Scenario in Forge."}</EmptyState>
       : !current ? <EmptyState title="No Simulations yet">Choose New Simulation to schedule a CTF or a practice lab. Nothing deploys until you confirm.</EmptyState> :
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
-          <div className="flex gap-2 overflow-auto pb-1 lg:grid"><h2 className="sr-only">Simulation list</h2>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
+          <select aria-label="Simulation list" className="input w-full min-w-0 lg:hidden" value={current.id} onChange={e => go({ id: e.target.value })}>
+            {sims.map(s => <option key={s.id} value={s.id}>{s.name} · {labels[s.state]} · {minute(s.startsAt)}</option>)}
+          </select>
+          <div className="hidden gap-2 pb-1 lg:grid"><h2 className="sr-only">Simulation list</h2>
             {sims.map(s => <button key={s.id} aria-pressed={current.id === s.id} className="min-w-48 rounded-md border border-line bg-control p-3 text-left [overflow-wrap:anywhere] aria-pressed:border-accent" onClick={() => go({ id: String(s.id) })}>
               <b className="block">{s.name}</b><span className="text-small text-muted">{minute(s.startsAt)} · {labels[s.state]}</span>
             </button>)}
@@ -158,6 +161,7 @@ function Allocation({ sim, scenario, seats }: { sim: Simulation; scenario: Scena
 }
 
 function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
+  const [, go] = useSearchParams()
   const [ask, setAsk] = useState<Decision>()
   const cache = useQueryClient()
   const action = useMutation({
@@ -176,6 +180,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   const partial = sim.state === "preparing" && !scenario?.courseId && ready > 0 && !release &&
     sim.seats.every(s => ["ready", "removed", "failed", "unallocated"].includes(s.readiness ?? ""))
   const prompt = (op: Action, seat?: SimulationSeat) => {
+    if (op === "end") go({ id: String(sim.id) }, { replace: true })
     action.reset()
     const decision = { op, review: sim.review, seat }
     if (op === "release" && Date.now() >= Date.parse(sim.startsAt)) action.mutate(decision)
@@ -189,7 +194,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
     <section className="panel grid gap-3">
       <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{labels[sim.state]}</Badge><span className="text-small text-muted">{minute(sim.startsAt)}</span></div>
-      <h2>{sim.name}</h2>
+      <h2 className="text-lead font-bold">{sim.name}</h2>
       <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
         <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
         {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
@@ -296,7 +301,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
     </div>
     {ended && <Cleanup seats={sim.seats} />}
     {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go({ id: String(sim.id) }, { replace: true })} />}
-    {!ended && <p className="text-small text-muted">{preparing} preparing · Ready means deployment finished. Desktop access is unverified.</p>}
+    {!ended && <p className="text-small text-muted">{preparing > 0 && `${preparing} preparing · `}Ready means deployment finished. Desktop access is unverified.</p>}
     {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
       <SearchBox className="min-w-0 flex-1" label="Find a participant" value={search} onChange={setSearch} />
@@ -307,7 +312,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
       const open = !!seat.rangeId && seat.rangeId === inspect
       const deployed = seat.readiness === "ready"
       const stage = ended ? undefined : seat.progress
-      const status = ended ? cleanupLabels[seat.cleanup ?? ""] ?? "Unverified" : stages[seat.state] ?? stages[seat.readiness ?? ""] ?? "Unknown"
+      const status = ended ? cleanupLabels[seat.cleanup ?? ""] ?? "Unverified" : seat.readiness === "unknown" ? "Unverified" : stages[seat.state] ?? stages[seat.readiness ?? ""] ?? "Unknown"
       const path = `${base}/${sim.id}/ranges/${seat.rangeId}`
       return <li key={seat.personId} className="grid min-w-0 gap-3 p-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -361,7 +366,7 @@ function ClearFailed({ path, seat }: { path: string; seat: SimulationSeat }) {
   })
   return <>
     <Button variant="normal" size="sm" onClick={() => setAsk(true)}>Clear failed Range</Button>
-    {ask && <ConfirmWindow title="Clear failed Range?" action="Clear failed Range" tone="danger" busy={clear.isPending} onCancel={() => setAsk(false)} onConfirm={() => clear.mutate()}>
+    {ask && <ConfirmWindow safeFirst title="Clear failed Range?" action="Clear failed Range" tone="danger" busy={clear.isPending} onCancel={() => setAsk(false)} onConfirm={() => clear.mutate()}>
       <p>Remove the failed machines for {seat.email}. Any unsaved changes will be lost. Other participants keep their Ranges.</p>
       <p>When removal finishes, choose Replace Range for this participant.</p>
       {clear.isError && <Note role="alert" tone="bad">{clear.error.message}</Note>}

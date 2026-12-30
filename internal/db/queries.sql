@@ -2618,8 +2618,10 @@ SELECT r.id, r.person_id, r.state, r.number, r.ludus_range_id
 FROM simulation_seats z JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
 WHERE z.simulation_id = @simulation_id AND r.id = z.last_range;
 
--- name: StalledSeat :one
+-- name: RemovableSeat :one
 SELECT r.* FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
 JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
-WHERE s.id = @simulation AND s.state = 'ended' AND r.id = @equipment AND z.last_range = r.id
+WHERE s.id = @simulation AND r.id = @equipment AND z.last_range = r.id
+AND (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
+AND ((CAST(@retry AS boolean) AND s.state='ended') OR (NOT @retry AND s.state IN ('preparing','live') AND r.state='failed'))
 AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id);

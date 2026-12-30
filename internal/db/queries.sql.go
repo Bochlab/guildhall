@@ -12682,6 +12682,69 @@ func (q *Queries) ReleaseState(ctx context.Context, arg ReleaseStateParams) (int
 	return result.RowsAffected()
 }
 
+const removableSeat = `-- name: RemovableSeat :one
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE s.id = $1 AND r.id = $2 AND z.last_range = r.id
+AND (CAST($3 AS bigint)=0 OR s.instructor_id = $3)
+AND ((CAST($4 AS boolean) AND s.state='ended') OR (NOT $4 AND s.state IN ('preparing','live') AND r.state='failed'))
+AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id)
+`
+
+type RemovableSeatParams struct {
+	Simulation int64
+	Equipment  int64
+	Instructor int64
+	Retry      bool
+}
+
+func (q *Queries) RemovableSeat(ctx context.Context, arg RemovableSeatParams) (Range, error) {
+	row := q.db.QueryRowContext(ctx, removableSeat,
+		arg.Simulation,
+		arg.Equipment,
+		arg.Instructor,
+		arg.Retry,
+	)
+	var i Range
+	err := row.Scan(
+		&i.ID,
+		&i.LudusRangeID,
+		&i.PersonID,
+		&i.BlueprintID,
+		&i.Number,
+		&i.Created,
+		&i.State,
+		&i.StateSince,
+		&i.Error,
+		&i.DestroySentAt,
+		&i.CreatedAt,
+		&i.Workstation,
+		&i.EndsAt,
+		&i.Extended,
+		&i.Course,
+		&i.Unit,
+		&i.Grader,
+		&i.LogsSince,
+		&i.LogMarks,
+		&i.LudusMarker,
+		&i.Exam,
+		&i.CourseID,
+		&i.Sitting,
+		&i.DestroyReason,
+		&i.DestroyCorrelation,
+		&i.DestroyAttemptedAt,
+		&i.CreateAttemptedAt,
+		&i.DeployAttemptedAt,
+		&i.TestOf,
+		&i.TestRun,
+		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
+	)
+	return i, err
+}
+
 const removalPortfolios = `-- name: RemovalPortfolios :many
 SELECT person_id, revision, submission <> '' AS submitted, mark, previous_mark,
        shared_feedback <> '' AS shared
@@ -14306,60 +14369,6 @@ func (q *Queries) SourcePulled(ctx context.Context, arg SourcePulledParams) erro
 		arg.CommitMessage,
 	)
 	return err
-}
-
-const stalledSeat = `-- name: StalledSeat :one
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
-JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
-WHERE s.id = $1 AND s.state = 'ended' AND r.id = $2 AND z.last_range = r.id
-AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id)
-`
-
-type StalledSeatParams struct {
-	Simulation int64
-	Equipment  int64
-}
-
-func (q *Queries) StalledSeat(ctx context.Context, arg StalledSeatParams) (Range, error) {
-	row := q.db.QueryRowContext(ctx, stalledSeat, arg.Simulation, arg.Equipment)
-	var i Range
-	err := row.Scan(
-		&i.ID,
-		&i.LudusRangeID,
-		&i.PersonID,
-		&i.BlueprintID,
-		&i.Number,
-		&i.Created,
-		&i.State,
-		&i.StateSince,
-		&i.Error,
-		&i.DestroySentAt,
-		&i.CreatedAt,
-		&i.Workstation,
-		&i.EndsAt,
-		&i.Extended,
-		&i.Course,
-		&i.Unit,
-		&i.Grader,
-		&i.LogsSince,
-		&i.LogMarks,
-		&i.LudusMarker,
-		&i.Exam,
-		&i.CourseID,
-		&i.Sitting,
-		&i.DestroyReason,
-		&i.DestroyCorrelation,
-		&i.DestroyAttemptedAt,
-		&i.CreateAttemptedAt,
-		&i.DeployAttemptedAt,
-		&i.TestOf,
-		&i.TestRun,
-		&i.LookUntil,
-		&i.Steps,
-		&i.Step,
-		&i.Why,
-	)
-	return i, err
 }
 
 const startDestroy = `-- name: StartDestroy :exec
