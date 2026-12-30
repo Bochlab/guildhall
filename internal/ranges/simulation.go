@@ -60,6 +60,10 @@ func (r *Ranges) SimulationVMs(ctx context.Context, p db.Person, sim, id int64) 
 	if err != nil {
 		return nil, err
 	}
+	// The design can predict an address. Only report one observed by Ludus.
+	for i := range net.VMs {
+		net.VMs[i].IP = ""
+	}
 	for _, actual := range lr.VMs {
 		found := false
 		for i, vm := range net.VMs {

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Check, Plus } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { Scenario, Simulation, SimulationPerson, SimulationSeat, VM } from "@/api/types"
-import { Badge, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
-import { ConfirmWindow } from "@/components/Window"
+import { Badge, nameOf, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { Cell, Table } from "@/shared/Listing"
+import { ConfirmWindow, Window } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
 import { minute, until } from "@/lib/format"
 import { useLive } from "@/shared/live"
@@ -214,7 +215,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
         {scheduled && !scenario?.courseId && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("launch")}>{actions.launch}</Button>}
         {partial && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("partial")}>{actions.partial}</Button>}
         {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
-        {!ended && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{actions.end}</Button>}
+        {!ended && <Button disabled={action.isPending} variant="plain" className="text-danger" onClick={() => prompt("end")}>{actions.end}</Button>}
       </div>
       {action.isPending && <p role="status">{action.variables.op === "end" ? "Closing access…" : action.variables.op === "release" ? "Opening access…" : "Preparing seats. Watch each participant below."}</p>}
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
@@ -302,66 +303,83 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
   const preparing = sim.seats.filter(s => s.readiness === "preparing").length
   const issues = sim.seats.filter(needsHelp).length
   const visible = sim.seats.filter(s => (!attention || needsHelp(s)) && s.email?.toLowerCase().includes(search.toLowerCase().trim()))
-  return <section className="grid gap-3" aria-label="Participants">
+  const selected = !ended && inspect ? visible.find(s => s.rangeId === inspect && s.readiness === "ready") : undefined
+  const close = () => {
+    setInspect(undefined)
+    document.getElementById("inspect-" + inspect)?.focus()
+  }
+  return <section className="grid min-w-0 gap-3" aria-label="Participants">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="section-title">{ended ? "Cleanup and results" : "Launch progress"}</h3>
+      <h3 className="section-title">{ended ? "Cleanup and results" : sim.state === "live" ? "Live roster" : "Launch progress"}</h3>
       <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
     {ended && <Cleanup seats={sim.seats} />}
     {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go(old => { old.delete("cleanup"); return old }, { replace: true })} />}
-    {!ended && <p className="text-small text-muted">{preparing > 0 && `${preparing} preparing · `}Ready means deployment finished. Desktop access is unverified.</p>}
+    {!ended && <p className="text-small text-muted">{preparing > 0 && `${preparing} preparing · `}Ready means deployment finished. Desktop access is unverified. Last change tracks Range state. Help requests are not recorded.</p>}
     {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
       <SearchBox className="min-w-0 flex-1" label="Find a participant" value={search} onChange={setSearch} />
       <button className="chip" aria-pressed={attention} onClick={() => setAttention(!attention)}>Needs attention ({issues})</button>
     </div>}
     {!visible.length && <p>No matches. <button className="underline" onClick={() => { setAttention(false); setSearch("") }}>Show everyone</button></p>}
-    <ul className="rows">{visible.map(seat => {
-      const open = !!seat.rangeId && seat.rangeId === inspect
-      const deployed = seat.readiness === "ready"
-      const stage = ended ? undefined : seat.progress
-      const status = ended ? cleanupLabels[seat.cleanup ?? ""] ?? "Unverified" : seat.readiness === "unknown" ? "Unverified" : stages[seat.state] ?? stages[seat.readiness ?? ""] ?? "Unknown"
-      const path = `${base}/${sim.id}/ranges/${seat.rangeId}`
-      return <li key={seat.personId} className="grid min-w-0 gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="min-w-0 flex-1 basis-44">
-            <b>{seat.email}</b>
-            {!!seat.total && <p className="text-small">{seat.points ?? 0} / {seat.total} points</p>}
-          </div>
-          <div className="grid min-w-0 flex-1 basis-56 gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={needsHelp(seat) ? "warn" : deployed || seat.cleanup === "removed" || seat.cleanup === "absent" ? "ok" : "dim"}>{status}</Badge>
-              {stage && <span className="text-small text-muted">Step {stage.step} of {stage.steps}</span>}
-            </div>
-            {seat.cleanup === "removing" && <progress className="prog w-full" aria-label={`Removing Range for ${seat.email}`} />}
-            {!ended && <progress className={`prog w-full ${needsHelp(seat) ? "hot" : ""}`}
-              aria-label={`Launch for ${seat.email}`} aria-valuetext={stage ? status + " · " + stage.says : status}
-              value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
-            {stage && <p className="text-small">{stage.says}</p>}
-          </div>
-          {!!seat.cleanupId && <Link className="text-small underline" to={"?" + new URLSearchParams({ ...Object.fromEntries(params), cleanup: String(seat.cleanupId) })}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
-          {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
-            {open ? "Hide Range" : "View Range"}
-          </Button>}
-          {!ended && sim.state !== "scheduled" && !seat.rangeId && seat.readiness !== "unknown" &&
-            <Button size="sm" variant="normal" disabled={busy} onClick={() => repair(seat)}>
-              {seat.readiness === "removed" ? actions.replace : seat.problem ? actions.retry : actions.first}
-              <span className="sr-only"> for {seat.email}</span>
-            </Button>}
-          {!ended && seat.state === "failed" && <ClearFailed key={path} path={path} seat={seat} />}
-        </div>
-        {seat.retryAt && <p className="text-small">Automatic retry scheduled for {until(seat.retryAt)}. Access stays closed.</p>}
-        {seat.cleanup === "stalled" && <Note tone="warn">{seat.cleanupId ? "Automatic removal stopped. Open the cleanup job to review and retry." : "Automatic removal stopped. Ask an Admin to review this participant’s cleanup job."}</Note>}
-        {seat.cleanup === "replaced" && <Note tone="warn">The original Range could not be verified. Ask an Admin to check the inventory.</Note>}
-        {seat.state === "failed" && !ended && <Note tone="warn">
-          {stage?.says === "Waiting for the VMs to start" ? "Check VM startup and network connectivity with your Admin." :
-            "Ask an Admin to check the failed step in Ludus and confirm that this design’s templates and roles are available."}
-          {" "}Clear this Range when ready to retry.
-        </Note>}
-        {seat.problem && !ended && <Note tone="warn">{seat.problem}</Note>}
-        {open && deployed && !ended && <Machines path={path} email={seat.email!} />}
-      </li>
-    })}</ul>
+    <div className={`grid min-w-0 items-start gap-4 ${selected ? "xl:grid-cols-[minmax(0,1fr)_minmax(18rem,28%)]" : ""}`}>
+      {visible.length > 0 && <Table label="Participant comparison" className="sim-seats" head={["Participant", ended ? "Cleanup" : "Readiness", "Progress", "Last change", ...(!ended ? ["Help age"] : []), "Result", null]}>
+        {visible.map(seat => {
+          const open = seat === selected
+          const deployed = seat.readiness === "ready"
+          const stage = ended ? undefined : seat.progress
+          const status = ended ? cleanupLabels[seat.cleanup ?? ""] ?? "Unverified" : seat.readiness === "unknown" ? "Unverified" : stages[seat.state] ?? stages[seat.readiness ?? ""] ?? "Unknown"
+          const path = `${base}/${sim.id}/ranges/${seat.rangeId}`
+          const warning = seat.retryAt || ["stalled", "replaced"].includes(seat.cleanup ?? "") || !ended && (seat.state === "failed" || seat.problem)
+          return <Fragment key={seat.personId}>
+            <tr className={open ? "bg-active shadow-[inset_3px_0_var(--green)]" : ""}>
+              <td>
+                <b className="block text-body">{nameOf(seat.email!)}</b>
+                <span className="text-small text-muted">{seat.email}</span>
+              </td>
+              <Cell label={ended ? "Cleanup" : "Readiness"}>
+                <Badge tone={needsHelp(seat) ? "warn" : deployed || seat.cleanup === "removed" || seat.cleanup === "absent" ? "ok" : "dim"}>{status}</Badge>
+              </Cell>
+              <Cell label="Progress">
+                {stage && <span className="text-small">Step {stage.step} of {stage.steps}</span>}
+                {ended ? seat.cleanup === "removing" ? <progress className="prog w-full" aria-label={`Removing Range for ${seat.email}`} /> :
+                  <span>{seat.cleanup === "removed" || seat.cleanup === "absent" ? "Confirmed" : needsHelp(seat) ? "Unconfirmed" : "No allocation"}</span> :
+                  <progress className={`prog w-full ${needsHelp(seat) ? "hot" : ""}`} aria-label={`Launch for ${seat.email}`} aria-valuetext={stage ? status + " · " + stage.says : status}
+                    value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
+                {stage && <p className="text-small">{stage.says}</p>}
+              </Cell>
+              <Cell label="Last change">{seat.stateSince ? <time dateTime={seat.stateSince}>{minute(seat.stateSince)}</time> : "Unknown"}</Cell>
+              {!ended && <Cell label="Help age"><span className="text-muted">Unavailable</span></Cell>}
+              <Cell label="Result">{seat.total ? <b>{seat.points ?? 0} / {seat.total} points</b> : sim.unit ? "No grade" : "Practice"}</Cell>
+              <td>
+                {!!seat.cleanupId && <Link className="text-small underline" to={"?" + new URLSearchParams({ ...Object.fromEntries(params), cleanup: String(seat.cleanupId) })}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
+                {!ended && deployed && <Button variant="normal" size="sm" id={"inspect-" + seat.rangeId} aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
+                  {open ? "Hide Range" : "View Range"}<span className="sr-only"> for {seat.email}</span>
+                </Button>}
+                {!ended && sim.state !== "scheduled" && !seat.rangeId && seat.readiness !== "unknown" &&
+                  <Button size="sm" variant="normal" disabled={busy} onClick={() => repair(seat)}>
+                    {seat.readiness === "removed" ? actions.replace : seat.problem ? actions.retry : actions.first}
+                    <span className="sr-only"> for {seat.email}</span>
+                  </Button>}
+                {!ended && seat.state === "failed" && <ClearFailed key={path} path={path} seat={seat} />}
+              </td>
+            </tr>
+            {warning && <tr><td colSpan={ended ? 6 : 7}>
+              {seat.retryAt && <p className="text-small">Automatic retry scheduled for {until(seat.retryAt)}. Access stays closed.</p>}
+              {seat.cleanup === "stalled" && <Note tone="warn">{seat.cleanupId ? "Automatic removal stopped. Open the cleanup job to review and retry." : "Automatic removal stopped. Ask an Admin to review this participant’s cleanup job."}</Note>}
+              {seat.cleanup === "replaced" && <Note tone="warn">The original Range could not be verified. Ask an Admin to check the inventory.</Note>}
+              {seat.state === "failed" && !ended && <Note tone="warn">
+                {stage?.says === "Waiting for the VMs to start" ? "Check VM startup and network connectivity with your Admin." :
+                  "Ask an Admin to check the failed step in Ludus and confirm that this design’s templates and roles are available."}
+                {" "}Clear this Range when ready to retry.
+              </Note>}
+              {seat.problem && !ended && <Note tone="warn">{seat.problem}</Note>}
+            </td></tr>}
+          </Fragment>
+        })}
+      </Table>}
+      {selected && <Machines key={inspect} path={`${base}/${sim.id}/ranges/${inspect}`} email={selected.email!} close={close} />}
+    </div>
   </section>
 }
 
@@ -382,25 +400,57 @@ function ClearFailed({ path, seat }: { path: string; seat: SimulationSeat }) {
   </>
 }
 
-function Machines({ path, email }: { path: string; email: string }) {
-  const query = useQuery({ queryKey: ["simulation-machines", path], queryFn: () => api<{ vms: VM[] }>(path), gcTime: 0, staleTime: 0, retry: false })
+function Machines({ path, email, close }: { path: string; email: string; close: () => void }) {
+  const query = useQuery({
+    queryKey: ["simulation-machines", path], gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false,
+    queryFn: async (): Promise<{ vms?: VM[]; refusal?: Error }> => {
+      try { return await api<{ vms: VM[] }>(path) }
+      catch (error) {
+        // Replace the snapshot so a later network failure cannot bring back revoked details.
+        if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status ?? 0)) return { refusal: error }
+        throw error
+      }
+    },
+  })
+  const failure = query.error ?? query.data?.refusal
   const vms = query.data?.vms
-  return <section aria-label={`Machines for ${email}`} className="grid gap-3 border-t border-line pt-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h4>Virtual machines {vms && "· " + vms.length}</h4>
-      <Button variant="plain" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? "Checking…" : "Refresh"}</Button>
+  const narrow = useSyncExternalStore(watchWidth, () => matchMedia(narrowView).matches, () => false)
+  useEffect(() => {
+    if (!narrow) document.getElementById("close-range")?.focus({ preventScroll: true })
+  }, [narrow])
+  const content = <section onKeyDown={e => { if (e.key === "Escape" && !narrow) close() }} aria-label={`Machines for ${email}`} className="grid gap-3 [overflow-wrap:anywhere]">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div><h3 className="text-lead font-bold text-green">{nameOf(email)}</h3><p className="text-small text-muted">{email}</p></div>
+      {!narrow && <Button id="close-range" variant="plain" size="sm" onClick={close}>Close Range</Button>}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-small">
+      {vms && <span className={query.isError ? "text-gold" : "text-muted"}>{query.isError && "Out of date · "}Checked {minute(new Date(query.dataUpdatedAt).toISOString())}</span>}
+      {!failure && <Button variant="normal" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? "Checking…" : "Refresh"}</Button>}
     </div>
     {query.isPending && <Loading what="machines" />}
-    {query.isError && <ReadError what="Machine status" error={query.error} stale={!!vms} onRetry={() => query.refetch()} retrying={query.isFetching} />}
+    {failure && <ReadError what="Machine status" error={failure} stale={!!vms} onRetry={() => query.refetch()} retrying={query.isFetching} />}
     {vms && !vms.length && <p>Ludus has not reported any machines. Refresh to check again.</p>}
-    {vms && <ul className="grid gap-2 sm:grid-cols-2">{vms.map(vm => <li className="grid content-start gap-1 rounded-md border border-line bg-control p-3" key={vm.name}>
+    {vms && <ul className="grid gap-2">{vms.toSorted((a,b) => Number(b.workstation) - Number(a.workstation)).map(vm => <li className="grid gap-2 rounded-md border border-line bg-control p-3" key={vm.name}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <b>{vm.router ? "Router" : vm.hostname || vm.name}</b>
+        <b>{vm.router ? "Router" : vm.workstation ? "Workstation" : vm.domainRole || "Virtual machine"}</b>
         <Badge tone={!vm.reported ? "warn" : vm.poweredOn ? "ok" : "dim"}>{!vm.reported ? "Not reported" : vm.poweredOn ? "Running" : "Stopped"}</Badge>
       </div>
-      {(vm.hostname || vm.router) && <span className="text-small text-muted">{vm.name}</span>}
-      <code>{vm.ip || "IP not reported"}</code>
-      <span className="text-small text-muted">{[vm.workstation && "Workstation", vm.vlan && "VLAN " + vm.vlan, vm.cpus && vm.cpus + " vCPU", vm.ramGB && vm.ramGB + " GB"].filter(Boolean).join(" · ")}</span>
+      <p className="text-small">{[vm.name, vm.hostname && vm.hostname !== vm.name && vm.hostname, vm.workstation && vm.domainRole].filter(Boolean).join(" · ")}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
+        <dt className="text-muted">Address</dt><dd className="font-mono">{vm.ip || "Not reported"}</dd>
+        <dt className="text-muted">Network</dt><dd>{vm.vlan ? "VLAN " + vm.vlan : "Not reported"}</dd>
+        <dt className="text-muted">CPU</dt><dd>{vm.cpus ? vm.cpus + " vCPU" : "Unknown"}</dd>
+        <dt className="text-muted">Memory</dt><dd>{vm.ramGB ? vm.ramGB + " GB" : "Unknown"}</dd>
+      </dl>
     </li>)}</ul>}
   </section>
+  return narrow ? <Window side title="Range details" onClose={close}>{content}</Window> :
+    <aside className="panel sticky top-[calc(var(--top)+1rem)] max-h-[calc(100dvh-var(--top)-2rem)] overflow-y-auto">{content}</aside>
+}
+
+const narrowView = "(width < 1280px)"
+function watchWidth(change: () => void) {
+  const media = matchMedia(narrowView)
+  media.addEventListener("change", change)
+  return () => media.removeEventListener("change", change)
 }

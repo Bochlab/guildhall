@@ -91,6 +91,15 @@ func TestSimulationSeatsStayPrivateUntilLaunch(t *testing.T) {
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
+	for _, cookie := range []string{learner, second} {
+		if res := a.do("GET", view, nil, "Cookie", cookie); res.status != 403 && res.status != 404 {
+			t.Fatal("another person read a ready seat", res.status)
+		}
+	}
+	_, current := a.list(teacher, fmt.Sprintf("/api/teach/simulations/%v", sim["id"]))
+	if current[0]["seats"].([]any)[0].(map[string]any)["stateSince"] == nil {
+		t.Fatal("missing time of readiness change")
+	}
 	if machines["vms"] == nil || len(machines["vms"].([]any)) < 2 || machines["login"] != nil {
 		t.Fatal("expected workstation and router without credentials")
 	}

@@ -623,3 +623,13 @@
   .nav a[aria-current], .btn.primary { outline: 2px solid; outline-offset: -2px; }
   .switch:checked::after, .prog > i { forced-color-adjust: none; background: Highlight; }
 }
+
+/* Keep the roster comparable beside the open Range, including long account names. */
+.sim-seats :is(th, td) { overflow-wrap: anywhere; }
+.sim-seats :is(.bdg, .btn) { white-space: normal; }
+@media (width >= 640px) {
+  .sim-seats th:first-child { width: 20%; }
+  .sim-seats th:nth-child(3) { width: 17%; }
+  .sim-seats td:last-child:not([colspan]) { text-align: right; }
+  .sim-seats td:not([colspan]) { padding-block: 0.875rem; }
+}

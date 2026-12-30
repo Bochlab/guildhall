@@ -3237,18 +3237,19 @@ type Simulation struct {
 	Seats       []SimulationSeat  `json:"seats"`
 }
 type SimulationSeat struct {
-	CleanupID int64      `json:"cleanupId,omitempty"`
-	RetryAt   *time.Time `json:"retryAt,omitempty"`
-	Cleanup   string     `json:"cleanup,omitempty"`
-	Readiness string     `json:"readiness,omitempty"`
-	Progress  *Progress  `json:"progress,omitempty"`
-	PersonID  int64      `json:"personId,omitempty"`
-	Email     string     `json:"email,omitempty"`
-	RangeID   int64      `json:"rangeId,omitempty"`
-	State     string     `json:"state"`
-	Problem   string     `json:"problem,omitempty"`
-	Points    int32      `json:"points,omitempty"`
-	Total     int32      `json:"total,omitempty"`
+	StateSince *time.Time `json:"stateSince,omitempty"`
+	CleanupID  int64      `json:"cleanupId,omitempty"`
+	RetryAt    *time.Time `json:"retryAt,omitempty"`
+	Cleanup    string     `json:"cleanup,omitempty"`
+	Readiness  string     `json:"readiness,omitempty"`
+	Progress   *Progress  `json:"progress,omitempty"`
+	PersonID   int64      `json:"personId,omitempty"`
+	Email      string     `json:"email,omitempty"`
+	RangeID    int64      `json:"rangeId,omitempty"`
+	State      string     `json:"state"`
+	Problem    string     `json:"problem,omitempty"`
+	Points     int32      `json:"points,omitempty"`
+	Total      int32      `json:"total,omitempty"`
 }
 type SimulationPerson struct {
 	ID      int64    `json:"id"`

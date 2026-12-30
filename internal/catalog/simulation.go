@@ -326,6 +326,9 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
 		if !learn {
 			seat.Readiness = readiness(r)
+			if r.StateSince.Valid {
+				seat.StateSince = &r.StateSince.Time
+			}
 			seat.Cleanup = cleanup(r)
 			if seat.Cleanup == "retrying" {
 				seat.RetryAt = &r.RetryAt.Time

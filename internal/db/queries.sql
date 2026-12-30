@@ -2588,7 +2588,7 @@ AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
-SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
+SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,

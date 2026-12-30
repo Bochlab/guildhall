@@ -4327,6 +4327,7 @@ export interface Simulation {
   seats: SimulationSeat[];
 }
 export interface SimulationSeat {
+  stateSince?: string /* RFC 3339 */;
   cleanupId?: number /* int64 */;
   retryAt?: string /* RFC 3339 */;
   cleanup?: string;

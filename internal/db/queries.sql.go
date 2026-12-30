@@ -14266,7 +14266,7 @@ func (q *Queries) SimulationEquipment(ctx context.Context, simulationID int64) (
 }
 
 const simulationRoster = `-- name: SimulationRoster :many
-SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email,
+SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
@@ -14306,6 +14306,7 @@ type SimulationRosterRow struct {
 	LastRange      int64
 	Problem        string
 	Email          string
+	StateSince     Time
 	Removal        string
 	RetryAt        Time
 	RemovalStalled bool
@@ -14346,6 +14347,7 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.LastRange,
 			&i.Problem,
 			&i.Email,
+			&i.StateSince,
 			&i.Removal,
 			&i.RetryAt,
 			&i.RemovalStalled,
