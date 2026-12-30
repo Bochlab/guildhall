@@ -2725,3 +2725,23 @@ ORDER BY p.happened DESC,p.record_key;
 SELECT CAST(coalesce(c.version,0) AS integer) AS version FROM campaign_receipts r
 JOIN campaign_receipt_courses rc ON rc.receipt_id=r.id LEFT JOIN courses c ON c.id=rc.course_id
 WHERE r.person_id = @person AND r.assignment_id = @activity ORDER BY rc.position;
+
+-- name: LearningSources :many
+-- Only the person's own Classes and direct grants. No other roster names.
+SELECT g.assignment_id, g.class_id, g.class_name,
+ CAST(cr.assignment_id IS NOT NULL AS boolean) AS assessed,
+ CAST(coalesce(p.submission,'')<>'' AS boolean) AS submitted,
+ CAST(coalesce(p.shared_feedback,'')<>'' AS boolean) AS feedback,
+ CAST(coalesce(p.mark,'null') AS text) AS mark
+FROM (
+ SELECT ap.assignment_id, CAST(0 AS bigint) AS class_id, CAST('' AS text) AS class_name
+ FROM assignment_people ap WHERE ap.person_id = @person
+ UNION ALL
+ SELECT ac.assignment_id, c.id, c.name FROM class_people cp JOIN assignment_classes ac ON ac.class_id=cp.class_id
+ JOIN classes c ON c.id=ac.class_id WHERE cp.person_id = @person
+) g LEFT JOIN campaign_rubrics cr ON cr.assignment_id=g.assignment_id
+LEFT JOIN campaign_portfolios p ON p.assignment_id=cr.assignment_id AND p.person_id = @person
+ORDER BY g.assignment_id,g.class_id;
+
+-- name: PersonalStarts :many
+SELECT course_id FROM course_starts WHERE person_id = $1;

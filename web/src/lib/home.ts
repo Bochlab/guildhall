@@ -67,7 +67,7 @@ export function byCourse(assigned: MyAssignment[]): MyAssignment[][] {
   const out = new Map<string, MyAssignment[]>()
   for (const a of assigned) {
     // An Exam's sittings and each Campaign stay apart, as each is its own.
-    const k = a.kind === "campaign" ? `campaign:${a.id}` : a.style === "exam" ? `exam:${a.id}` : `${a.kind}:${a.slug}`
+    const k = a.kind === "campaign" ? `campaign:${a.id}` : a.style === "exam" ? `exam:${a.id}` : `${a.kind}:${a.release ?? a.slug}`
     out.set(k, [...(out.get(k) ?? []), a])
   }
   return [...out.values()].map((g) => [...g.filter((a) => a.open), ...g.filter((a) => !a.open)])

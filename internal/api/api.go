@@ -1240,6 +1240,8 @@ type Check struct {
 
 // Range is one Range Guildhall created, as the Ranges page shows it.
 type Range struct {
+	Release int64 `json:"release,omitempty"`
+
 	Simulation       bool   `json:"simulation,omitempty"`
 	ID               int64  `json:"id"`
 	Blueprint        string `json:"blueprint"`
@@ -1856,6 +1858,12 @@ type ScoreSource struct {
 // HomeCourse lets Home match saved versions to the Courses still visible to the learner.
 // A local bookmark never grants access or changes a Course standing.
 type HomeCourse struct {
+	Version     int32  `json:"version,omitempty"`
+	Style       string `json:"style,omitempty"`
+	Independent bool   `json:"independent,omitempty"`
+	Open        bool   `json:"open,omitempty"`
+	Public      bool   `json:"public,omitempty"`
+
 	Next   *Continue `json:"next,omitempty"`
 	Order  int       `json:"order,omitempty"`
 	Banner bool      `json:"banner,omitempty"`
@@ -1918,6 +1926,13 @@ type Continue struct {
 
 // MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
 type MyAssignment struct {
+	Release       int64            `json:"release,omitempty"`
+	Sources       []LearningSource `json:"sources,omitempty"`
+	Portfolio     string           `json:"portfolio,omitempty"`
+	ClosesAt      *time.Time       `json:"closesAt,omitempty"`
+	ActiveSitting bool             `json:"activeSitting,omitempty"`
+	Next          *Continue        `json:"next,omitempty"`
+
 	ID int64 `json:"id"`
 	// Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
 	Kind  string           `json:"kind"`
@@ -3291,4 +3306,9 @@ type LearningHistory struct {
 	Items []LearningResult `json:"items"`
 	Total int              `json:"total"`
 	Found int              `json:"found"`
+}
+
+type LearningSource struct {
+	ClassID int64  `json:"classId,omitempty"`
+	Name    string `json:"name,omitempty"`
 }

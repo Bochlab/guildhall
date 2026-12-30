@@ -67,3 +67,25 @@ func TestPersonalHistoryIsBoundedAndDoesNotRestoreAccess(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestMyLearningKeepsEveryGrantOnTheRetainedRelease(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	who := a.addPerson("ember@example.com", false, false)
+	id := a.personID(admin, "ember@example.com")
+	a.approvedKali(admin)
+	version := a.publicCourse(admin, "work", twoUnitCourse())
+	for _, name := range []string{"North", "West"} {
+		class := a.newClass(admin, name).body["id"]
+		a.joinClass(admin, id, class)
+		a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "work", "classIds": []any{class}, "dueOn": dayFrom(len(name))}))
+	}
+	rows := assignedOf(a.home(who))
+	if len(rows) != 2 || rows[0]["release"] != version || !strings.Contains(fmt.Sprint(rows), "North") || !strings.Contains(fmt.Sprint(rows), "West") {
+		t.Fatal(rows)
+	}
+	if len(assignedOf(a.home(admin))) != 0 {
+		t.Fatal("staff inherited learner grants")
+	}
+}

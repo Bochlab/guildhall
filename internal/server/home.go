@@ -43,6 +43,11 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 		s.internal(w, err)
 		return
 	}
+	started, err := s.cat.PersonalStarts(r.Context(), p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
 	if s.progress(w, r, p, ptrs) {
 		courses := make([]api.HomeCourse, 0, len(cs))
 		open := map[string]*api.HomeCourse{}
@@ -52,14 +57,27 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 				order[w.CourseID] = i + 1
 			}
 		}
+		byRelease := map[int64]*api.LearnCourse{}
+		for i := range cs {
+			byRelease[cs[i].ID] = &cs[i]
+		}
+		for i := range assigned {
+			a := &assigned[i]
+			if c := byRelease[a.Release]; c != nil && a.Open && !c.Retired && (a.Style != "exam" || a.ExamState == "open" && catalog.SittingOf(c) == a.ID) {
+				a.Next = catalog.NextIn(c, worked)
+			}
+		}
 		for _, c := range cs {
-			if c.Style == "course" && !c.Retired && c.Progress != nil {
-				item := api.HomeCourse{Banner: c.Banner, ID: c.ID, Slug: c.Slug, Title: c.Title, Status: c.Progress.Status}
-				if item.Status == "in_progress" {
+			if (c.Style == "course" || c.Style == "ctf" && order[c.ID] > 0) && !c.Retired && c.Progress != nil {
+				item := api.HomeCourse{Open: c.State == "open", Public: c.Public, Style: c.Style, Version: c.Version, Independent: started[c.ID], Banner: c.Banner, ID: c.ID, Slug: c.Slug, Title: c.Title, Status: c.Progress.Status}
+				if item.Status != "passed" {
 					item.Next = catalog.NextIn(&c, worked)
 					item.Order = order[c.ID]
+					if item.Order == 0 && !item.Independent {
+						item.Next = nil
+					}
 				}
-				if c.Public && c.State == "open" {
+				if c.Style == "course" && c.Public && c.State == "open" {
 					for _, tag := range c.Tags {
 						if strings.HasPrefix(tag, "path:") {
 							item.PathTags = append(item.PathTags, tag)
@@ -67,7 +85,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 					}
 				}
 				courses = append(courses, item)
-				if c.Public && c.State == "open" {
+				if c.Style == "course" && c.Public && c.State == "open" {
 					open[c.Slug] = &courses[len(courses)-1]
 				}
 			}

@@ -25,3 +25,7 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 - One set of components on plain HTML (`web/src/components`): a window or drawer is a native `dialog`, so there is no component library.
 - There is one look, the `:root` tokens in `web/src/index.css`, so the page is the same file for everyone and its first paint is right.
 - [design/README.md](design/README.md) is the one page on the look: what a page, a list and a window do, with eight pictures. Large screens get larger text, and everything else is sized by it.
+
+## Personal work
+
+Current groups ordinary grants by the retained release. An Exam sitting, a Simulation seat and a Portfolio obligation have their own identities. Assignment sources come from current memberships, including every applicable Class and direct grant. A receipt never settles an outstanding Portfolio. The browser combines these reads with the learner's own Ranges and invitations. Only the server selects eligible Units.

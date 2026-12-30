@@ -7443,6 +7443,65 @@ func (q *Queries) LearnerClassNames(ctx context.Context, personID int64) ([]stri
 	return items, nil
 }
 
+const learningSources = `-- name: LearningSources :many
+SELECT g.assignment_id, g.class_id, g.class_name,
+ CAST(cr.assignment_id IS NOT NULL AS boolean) AS assessed,
+ CAST(coalesce(p.submission,'')<>'' AS boolean) AS submitted,
+ CAST(coalesce(p.shared_feedback,'')<>'' AS boolean) AS feedback,
+ CAST(coalesce(p.mark,'null') AS text) AS mark
+FROM (
+ SELECT ap.assignment_id, CAST(0 AS bigint) AS class_id, CAST('' AS text) AS class_name
+ FROM assignment_people ap WHERE ap.person_id = $1
+ UNION ALL
+ SELECT ac.assignment_id, c.id, c.name FROM class_people cp JOIN assignment_classes ac ON ac.class_id=cp.class_id
+ JOIN classes c ON c.id=ac.class_id WHERE cp.person_id = $1
+) g LEFT JOIN campaign_rubrics cr ON cr.assignment_id=g.assignment_id
+LEFT JOIN campaign_portfolios p ON p.assignment_id=cr.assignment_id AND p.person_id = $1
+ORDER BY g.assignment_id,g.class_id
+`
+
+type LearningSourcesRow struct {
+	AssignmentID int64
+	ClassID      int64
+	ClassName    string
+	Assessed     bool
+	Submitted    bool
+	Feedback     bool
+	Mark         string
+}
+
+// Only the person's own Classes and direct grants. No other roster names.
+func (q *Queries) LearningSources(ctx context.Context, person int64) ([]LearningSourcesRow, error) {
+	rows, err := q.db.QueryContext(ctx, learningSources, person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LearningSourcesRow
+	for rows.Next() {
+		var i LearningSourcesRow
+		if err := rows.Scan(
+			&i.AssignmentID,
+			&i.ClassID,
+			&i.ClassName,
+			&i.Assessed,
+			&i.Submitted,
+			&i.Feedback,
+			&i.Mark,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lend = `-- name: Lend :exec
 UPDATE dependencies SET lent_over = $2 WHERE id = $1
 `
@@ -12217,6 +12276,33 @@ func (q *Queries) PersonalReceipt(ctx context.Context, arg PersonalReceiptParams
 			return nil, err
 		}
 		items = append(items, version)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personalStarts = `-- name: PersonalStarts :many
+SELECT course_id FROM course_starts WHERE person_id = $1
+`
+
+func (q *Queries) PersonalStarts(ctx context.Context, personID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, personalStarts, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var course_id int64
+		if err := rows.Scan(&course_id); err != nil {
+			return nil, err
+		}
+		items = append(items, course_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

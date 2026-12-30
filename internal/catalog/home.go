@@ -3,7 +3,9 @@ package catalog
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"slices"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -63,6 +65,7 @@ func (c *Catalog) MyAssignments(ctx context.Context, v Viewer) ([]api.MyAssignme
 		a.Open = open(a.OpensOn, a.ClosesOn, v.Today)
 		done := false
 		if r.Kind == "course" {
+			a.Release = m.version.ID
 			st := m.CourseStanding
 			// Passed stays listed, as finished: Home tells it apart from work never assigned (Continue skips it).
 			a.Status, a.PassedAt, done = st.Status, st.PassedAt, st.Status == "passed"
@@ -72,7 +75,10 @@ func (c *Catalog) MyAssignments(ctx context.Context, v Viewer) ([]api.MyAssignme
 				if err != nil {
 					return nil, err
 				}
-				a.ExamState = examTake(r, v.Today, us, proj.sits[[2]int64{r.ID, v.ID}]).State
+				sit := proj.sits[[2]int64{r.ID, v.ID}]
+				take := examTake(r, v.Today, us, sit)
+				a.ExamState = take.State
+				a.ActiveSitting = take.State == "open" && sit.CourseID != 0
 			}
 			if a.Style == "exam" && !(a.OpensOn != "" && a.ClosesOn != "" && a.Open) {
 				a.Units, a.UnitsPassed, a.UnitsTotal = []api.AssignmentUnit{}, 0, 0 // outside its days an Exam shows only its title and days
@@ -85,6 +91,43 @@ func (c *Catalog) MyAssignments(ctx context.Context, v Viewer) ([]api.MyAssignme
 		}
 		a.PastDue = !done && a.DueOn != "" && a.DueOn < v.Today
 		out = append(out, a)
+	}
+	sources, err := q.LearningSources(ctx, v.ID)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[int64]*api.MyAssignment{}
+	for i := range out {
+		a := &out[i]
+		byID[a.ID] = a
+		if a.ClosesOn != "" {
+			d, _ := time.Parse(time.DateOnly, a.ClosesOn)
+			end := closeOf(d)
+			a.ClosesAt = &end
+		}
+	}
+	for _, source := range sources {
+		a := byID[source.AssignmentID]
+		if a == nil {
+			continue
+		}
+		a.Sources = append(a.Sources, api.LearningSource{ClassID: source.ClassID, Name: source.ClassName})
+		if source.Assessed {
+			var mark api.CampaignMark
+			if err := json.Unmarshal([]byte(source.Mark), &mark); err != nil {
+				return nil, err
+			}
+			switch {
+			case mark.Released:
+				a.Portfolio = "released"
+			case !source.Submitted:
+				a.Portfolio = "submission"
+			case source.Feedback:
+				a.Portfolio = "feedback"
+			default:
+				a.Portfolio = "review"
+			}
+		}
 	}
 	// The soonest due first, then the soonest to close; those with neither last, oldest first.
 	last := func(d string) string { return cmp.Or(d, "9999-12-31") }
@@ -263,4 +306,14 @@ func Next(cs []api.LearnCourse, worked []Work, assigned []api.MyAssignment) *api
 		}
 	}
 	return nil
+}
+
+// PersonalStarts distinguishes explicitly started Courses from mere visibility.
+func (c *Catalog) PersonalStarts(ctx context.Context, person int64) (map[int64]bool, error) {
+	ids, err := db.Or(ctx, c.pool).PersonalStarts(ctx, person)
+	out := map[int64]bool{}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
 }

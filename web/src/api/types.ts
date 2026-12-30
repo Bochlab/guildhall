@@ -1746,6 +1746,7 @@ export interface Check {
  * Range is one Range Guildhall created, as the Ranges page shows it.
  */
 export interface Range {
+  release?: number /* int64 */;
   simulation?: boolean;
   id: number /* int64 */;
   blueprint: string;
@@ -2653,6 +2654,11 @@ export interface ScoreSource {
  * A local bookmark never grants access or changes a Course standing.
  */
 export interface HomeCourse {
+  version?: number /* int32 */;
+  style?: string;
+  independent?: boolean;
+  open?: boolean;
+  public?: boolean;
   next?: Continue;
   order?: number /* int */;
   banner?: boolean;
@@ -2739,6 +2745,12 @@ export interface Continue {
  * MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
  */
 export interface MyAssignment {
+  release?: number /* int64 */;
+  sources?: LearningSource[];
+  portfolio?: string;
+  closesAt?: string /* RFC 3339 */;
+  activeSitting?: boolean;
+  next?: Continue;
   id: number /* int64 */;
   /**
    * Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
@@ -4380,4 +4392,8 @@ export interface LearningHistory {
   items: LearningResult[];
   total: number /* int */;
   found: number /* int */;
+}
+export interface LearningSource {
+  classId?: number /* int64 */;
+  name?: string;
 }

@@ -727,6 +727,7 @@ func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {
 			EndsAt: x.EndsAt, Extended: x.Extended, Workstation: x.Workstation, Course: x.Course, Unit: x.Unit,
 			Steps: x.Steps, Step: x.Step, CreateAttemptedAt: x.CreateAttemptedAt},
 			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn, x.Usual)
+		rg.Release = x.CourseID.Int64
 		rg.Simulation = x.Simulation
 		rg.Position, rg.CourseTitle = place[x.ID], x.CourseTitle
 		if x.Unit != "" {
