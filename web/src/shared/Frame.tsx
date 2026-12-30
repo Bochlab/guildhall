@@ -166,7 +166,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             </nav>
           )}
           <LoginEnded />
-          {site === "learn" && pathname !== "/" && <SimulationNotice />}
+          {site === "learn" && pathname !== "/" && pathname !== "/simulations" && <SimulationNotice />}
           {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
             <Note tone="warn" role="status" className="mb-4">
               <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}

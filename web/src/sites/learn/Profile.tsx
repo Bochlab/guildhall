@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { KeyRound, Lock, LogOut, Plus, SquareTerminal } from "lucide-react"
 import { useState, type FormEvent } from "react"
-import { useLocation } from "react-router"
+import { Link, useLocation } from "react-router"
 import { api } from "@/api/client"
 import { CopyButton } from "@/components/more"
 import { Avatar, avatarOf, AVATARS, Badge, Button, Input, Label, Loading, nameOf, Note, ReadError, roleOf, useLogout } from "@/components/ui"
@@ -47,6 +47,7 @@ export function Profile() {
           <div className="prog hot mt-2" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
             aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
           <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
+          <Link className="mt-3 inline-flex font-semibold text-accent underline" to="/learning">My Learning</Link>
         </section>
         <AvatarPicker me={me} />
         <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="access-title">

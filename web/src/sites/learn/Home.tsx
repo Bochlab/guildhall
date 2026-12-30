@@ -88,6 +88,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <HomeGreeting me={me} returning={returning} today={today} classes={classes} deadlines={deadlines} />
       <div className="home-layout">
         <div className="home-main">
+          <Link className="home-agenda-link justify-self-start font-semibold" to="/learning">My Learning</Link>
           {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
           <SimulationNotice home />
           <NextStep current={home.courses?.find(c => c.id === home.continue?.version)} running={mine.some(r => r.course === home.continue?.course && r.unit === home.continue?.unit && r.state === "deployed")} next={home.continue} assigned={assigned} firstProject={firstProject} />

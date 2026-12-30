@@ -29,7 +29,7 @@ export function SimulationNotice({ home = false }: { home?: boolean }) {
           {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !ready &&
             <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}
         </div>
-        {ready && <Button asChild><Link to={href}>Join Simulation</Link></Button>}
+        {ready && <Button asChild variant={sims.length > 1 ? "normal" : "primary"}><Link to={href}>Join Simulation</Link></Button>}
       </article>
     })}
   </section>
