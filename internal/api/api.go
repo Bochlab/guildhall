@@ -3237,6 +3237,7 @@ type Simulation struct {
 	Seats       []SimulationSeat  `json:"seats"`
 }
 type SimulationSeat struct {
+	Cleanup   string    `json:"cleanup,omitempty"`
 	Readiness string    `json:"readiness,omitempty"`
 	Progress  *Progress `json:"progress,omitempty"`
 	PersonID  int64     `json:"personId,omitempty"`

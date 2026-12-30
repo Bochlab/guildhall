@@ -72,3 +72,27 @@ func (r *Ranges) SimulationVMs(ctx context.Context, p db.Person, sim, id int64) 
 	}
 	return net.VMs, nil
 }
+
+// EndSimulation runs in the transaction closing the grant. Either every remaining
+// Range has durable work or the instructor sees an error. No provider I/O here.
+func (r *Ranges) EndSimulation(ctx context.Context, q *db.Queries, by db.Person, sim int64, correlation string, keep func(int64, DestroyRequest) error) error {
+	rows, err := q.SimulationEquipment(ctx, sim)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for _, x := range rows {
+		if x.State == "destroying" {
+			continue
+		}
+		d := removalRequest(by, db.Range{PersonID: x.PersonID, Number: x.Number, State: x.State, LudusRangeID: x.LudusRangeID})
+		if err := q.StartDestroy(ctx, db.StartDestroyParams{ID: x.ID, Reason: d.Reason, Correlation: correlation}); err != nil {
+			return err
+		}
+		if err := keep(x.ID, d); err != nil {
+			return err
+		}
+		ids = append(ids, x.ID)
+	}
+	return r.jobs.Add(ctx, q, jobDestroy, ids...)
+}

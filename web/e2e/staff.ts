@@ -133,6 +133,7 @@ async function fakeLudus(what: string, q: Record<string, string>) {
 }
 /** The fake Ludus fails the next call of a method to a path, as when it breaks mid-install. */
 export const failLudusOnce = (method: string, path: string) => fakeLudus("/ludus-fail-once", { method, path })
+export const pauseDelete = (pause: boolean) => fakeLudus("/ludus-pause-delete", { pause: pause ? "yes" : "no" })
 /** The next deploy fails, once Ludus has run it. */
 export const failDeploy = () => fakeLudus("/ludus-fail-deploy", {})
 /** The fake Ludus ends the build of a template. */

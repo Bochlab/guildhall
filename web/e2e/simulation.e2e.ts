@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { test } from "./server"
-import { approvedCourse, approvedSeed, failDeploy, onAdminPage, page, person, post } from "./staff"
+import { approvedCourse, approvedSeed, failDeploy, onAdminPage, page, pauseDelete, person, post } from "./staff"
 
 onAdminPage(approvedSeed)
 async function look(p: Page, name: string) {
@@ -116,9 +116,19 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   await expect(page.getByText("2 of 2 ready")).toBeVisible({ timeout: 30000 })
   await page.getByRole("button", { name: "Show everyone" }).click()
   await expect(page.getByRole("button", { name: "View Range" })).toHaveCount(2)
+  await pauseDelete(true)
   await page.getByRole("button", { name: "End Simulation" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "End Simulation" }).click()
-  await expect(page.getByText("Access closed.", { exact: false })).toBeVisible()
+  try {
+    await expect(page.getByText("Access closed.", { exact: false })).toBeVisible()
+    await expect(page.getByText("1 of 2 Ranges removed")).toBeVisible()
+    await page.reload()
+    await expect(page.getByText("1 of 2 Ranges removed")).toBeVisible()
+    await expect(page.getByText("Removing Range", { exact: true })).toHaveCount(1)
+    await look(page, "removing")
+  } finally { await pauseDelete(false) }
+  await expect(page.getByText("2 of 2 Ranges removed")).toBeVisible({ timeout: 15000 })
+  await look(page, "removed")
 })
 
 test("End retires private CTF controls in both open learner tabs", async () => {

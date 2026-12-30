@@ -4327,6 +4327,7 @@ export interface Simulation {
   seats: SimulationSeat[];
 }
 export interface SimulationSeat {
+  cleanup?: string;
   readiness?: string;
   progress?: Progress;
   personId?: number /* int64 */;

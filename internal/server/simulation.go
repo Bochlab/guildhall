@@ -76,7 +76,11 @@ func (s *Server) simulationAction(action string) asked {
 		if r.ContentLength != 0 && !decode(w, r, &req) {
 			return
 		}
-		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req)
+		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req, func(ctx context.Context, q *db.Queries, by db.Person, id int64) error {
+			return s.ranges.EndSimulation(ctx, q, by, id, requestID(r), func(rangeID int64, d ranges.DestroyRequest) error {
+				return s.recordSeatRemoval(ctx, q, r, by, rangeID, d)
+			})
+		})
 		if !s.simulationOK(w, err) {
 			return
 		}
@@ -95,20 +99,14 @@ func (s *Server) simulationAction(action string) asked {
 			})
 		}
 		s.audit(r, "simulation."+action, p.Email, "simulation", sim.ID)
+		if action == "end" {
+			reply(w, 200, map[string]int{"failed": 0})
+			return
+		}
 		failed := 0
 		for _, seat := range sim.Seats {
 			if ctx.Err() != nil {
 				return
-			}
-			if action == "end" {
-				if seat.RangeID == 0 || seat.State == "destroying" {
-					continue
-				}
-				err := s.removeSimulationRange(r, p, seat.RangeID)
-				if err != nil && !errors.Is(err, ranges.ErrNotFound) {
-					failed++
-				}
-				continue
 			}
 			if seat.RangeID != 0 || req.Partial || req.PersonID != 0 && req.PersonID != seat.PersonID {
 				continue
@@ -183,14 +181,18 @@ func (s *Server) inspectSeat(w http.ResponseWriter, r *http.Request, p identity.
 	}
 }
 
+func (s *Server) recordSeatRemoval(ctx context.Context, q *db.Queries, r *http.Request, p db.Person, id int64, d ranges.DestroyRequest) error {
+	e, _ := event(r, "range.destroy", p.Email, "range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason)
+	return s.audits.RecordIn(ctx, q, e)
+}
+
 func (s *Server) removeSimulationRange(r *http.Request, p db.Person, id int64) error {
 	ctx := r.Context()
 	_, err := s.ranges.Destroy(ctx, p, id, false, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
 		if d.Retry {
 			return ranges.ErrNotFound
 		}
-		e, _ := event(r, "range.destroy", p.Email, "range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason)
-		return s.audits.RecordIn(ctx, q, e)
+		return s.recordSeatRemoval(ctx, q, r, p, id, d)
 	})
 
 	return err

@@ -2588,12 +2588,17 @@ AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
+ CAST(coalesce(m.observation,'') AS text) AS removal,
+ CAST(coalesce(j.kind,'') AS text) AS cleanup_job,
+ CAST(coalesce(j.error,'') <> '' AS boolean) AS retrying,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
+LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
+LEFT JOIN jobs j ON j.kind='destroy' AND j.target=r.id
 LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
     (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
  AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
@@ -2602,3 +2607,13 @@ AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigi
 AND (@from_person <> @to_person OR s.state <> 'ended')
 AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 ORDER BY s.starts_at DESC,s.id DESC,p.email;
+
+-- name: ObserveSeatRemoval :exec
+INSERT INTO simulation_removals (simulation_id, person_id, range_id, observation)
+SELECT z.simulation_id, z.person_id, z.range_id, CAST(@observation AS text)
+FROM simulation_seats z WHERE z.range_id = CAST(@equipment AS bigint);
+
+-- name: SimulationEquipment :many
+SELECT r.id, r.person_id, r.state, r.number, r.ludus_range_id
+FROM simulation_seats z JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE z.simulation_id = @simulation_id AND r.id = z.last_range;

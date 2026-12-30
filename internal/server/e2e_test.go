@@ -172,13 +172,14 @@ func listenAt(t *testing.T, addr string) (net.Listener, string) {
 // auditd, and POST /advance?by= moves Guildhall's clock on, but not that of logins. The VM is the last Range
 // Unit deployed, which the grader role lets the grader's key into.
 type vmFiles struct {
-	t       *testing.T
-	advance func(time.Duration)
-	ludus   *fakeludus.Server // the fake Ludus, which a flow makes fail once
-	fail    atomic.Bool       // the next deploy to end fails
-	vm      *fakevm.VM
-	mu      sync.Mutex
-	flags   map[string]string
+	t            *testing.T
+	advance      func(time.Duration)
+	ludus        *fakeludus.Server // the fake Ludus, which a flow makes fail once
+	fail         atomic.Bool       // the next deploy to end fails
+	vm           *fakevm.VM
+	mu           sync.Mutex
+	resumeDelete func()
+	flags        map[string]string
 }
 
 // folderAsRepository answers for a linked repository with the project of the folder content that its URL names.
@@ -233,6 +234,18 @@ func (f *vmFiles) deployed(config string) {
 }
 
 func (f *vmFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/ludus-pause-delete" {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if r.URL.Query().Get("pause") == "yes" {
+			_, f.resumeDelete = f.ludus.HoldRequest("DELETE", "/api/v2/range")
+		} else if f.resumeDelete != nil {
+			f.resumeDelete()
+			f.resumeDelete = nil
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.URL.Path == "/ludus-fail-once" { // the next Ludus call of method to path fails, as when Ludus breaks mid-install
 		f.ludus.FailOnce(r.URL.Query().Get("method"), r.URL.Query().Get("path"), "")
 		w.WriteHeader(http.StatusNoContent)

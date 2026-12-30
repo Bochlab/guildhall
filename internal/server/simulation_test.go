@@ -399,3 +399,53 @@ func TestSimulationEndStopsOpenConnections(t *testing.T) {
 		}
 	}
 }
+
+func (a *app) runningPair(admin string) (path string, first, second float64) {
+	path = a.practicePair(admin, admin)
+	a.must(200, a.do("POST", path+"launch", a.reviewPair(admin), "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	first, second = x["rangeId"].(float64), y["rangeId"].(float64)
+	for i, id := range []float64{first, second} {
+		a.waitState(admin, id, "deploying")
+		a.ludus.FinishDeploy(rangeOf(a.t, a.ludus, fmt.Sprintf("guildhallp%d", i+2)).RangeID, "SUCCESS")
+		a.waitState(admin, id, "deployed")
+	}
+	return
+}
+
+func TestSimulationCleanupSurvivesRestart(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path, first, second := a.runningPair(admin)
+	slow := rangeOf(t, a.ludus, "guildhallp3").RangeID
+	a.ludus.StallDeleteOnce(slow)
+	a.must(200, a.do("POST", path+"end", nil, "Cookie", admin))
+	a.waitGone(admin, first)
+	eventually(t, "one delete in flight", func() bool { return deletes(a.ludus, slow) == 1 })
+	x, y := a.pairSeats(admin)
+	if x["cleanup"] != "removed" || y["cleanup"] != "removing" {
+		t.Error("partial", x, y)
+	}
+	a.start()
+	x, y = a.pairSeats(admin)
+	if x["cleanup"] != "removed" || y["cleanup"] != "removing" || y["rangeId"] != second {
+		t.Error("restart", x, y)
+	}
+	a.ludus.RemoveRange(slow)
+	a.waitGone(admin, second)
+	x, y = a.pairSeats(admin)
+	if x["cleanup"] != "removed" || y["cleanup"] != "absent" || deletes(a.ludus, slow) != 1 {
+		t.Error("after confirmation", x, y)
+	}
+}
+
+func TestSimulationEndBeforePreparation(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path := a.practicePair(admin, admin)
+	a.must(200, a.do("POST", path+"end", nil, "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	if x["cleanup"] != "unallocated" || y["cleanup"] != "unallocated" {
+		t.Fatal(x, y)
+	}
+}

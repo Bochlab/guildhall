@@ -801,6 +801,27 @@ type DestroyRequest struct {
 	Retry        bool
 }
 
+func removalRequest(p db.Person, row db.Range) DestroyRequest {
+	d := DestroyRequest{OwnerID: row.PersonID, Reason: ReasonOwner, Retry: row.State == "destroying"}
+	// As in destroy, a number means the create may have reached Ludus even without an acknowledgement.
+	if row.Number.Valid {
+		d.LudusRangeID = row.LudusRangeID
+	}
+	switch queued := row.State == "queued"; {
+	case row.PersonID != p.ID && p.IsAdmin && queued:
+		d.Reason = ReasonAdminLeftQueue
+	case row.PersonID != p.ID && p.IsAdmin:
+		d.Reason = ReasonAdmin
+	case row.PersonID != p.ID && queued:
+		d.Reason = ReasonInstructorLeftQueue
+	case row.PersonID != p.ID:
+		d.Reason = ReasonInstructor
+	case queued:
+		d.Reason = ReasonOwnerLeftQueue
+	}
+	return d
+}
+
 // Destroy marks a Range p looks after for removal from Ludus and queues it. keep records the request in the same
 // transaction: the request, the move to destroying and the queued job commit together, or none does. The Range keeps
 // correlation, the request's ID, as the cause its worker reports under, unless it was being destroyed already.
@@ -816,23 +837,7 @@ func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit b
 		if err != nil {
 			return err
 		}
-		d = DestroyRequest{OwnerID: row.PersonID, Reason: ReasonOwner, Retry: row.State == "destroying"}
-		// As in destroy, a number means the create may have reached Ludus even without an acknowledgement.
-		if row.Number.Valid {
-			d.LudusRangeID = row.LudusRangeID
-		}
-		switch queued := row.State == "queued"; {
-		case row.PersonID != p.ID && p.IsAdmin && queued:
-			d.Reason = ReasonAdminLeftQueue
-		case row.PersonID != p.ID && p.IsAdmin:
-			d.Reason = ReasonAdmin
-		case row.PersonID != p.ID && queued:
-			d.Reason = ReasonInstructorLeftQueue
-		case row.PersonID != p.ID:
-			d.Reason = ReasonInstructor
-		case queued:
-			d.Reason = ReasonOwnerLeftQueue
-		}
+		d = removalRequest(p, row)
 		if row.PersonID == p.ID && !d.Retry {
 			waiting, err := q.WaitingExamAttempts(ctx, id)
 			if err != nil {
@@ -2200,6 +2205,9 @@ func (r *Ranges) forget(ctx context.Context, row db.Range, userID string, lr lud
 // A Destroy may have committed or another observer removed the Range during the Ludus lookup.
 // Only the caller that removes the row records its final observation, under the cause on that row.
 func (r *Ranges) finish(ctx context.Context, q *db.Queries, id int64, action string) error {
+	if err := q.ObserveSeatRemoval(ctx, db.ObserveSeatRemovalParams{Equipment: id, Observation: action}); err != nil {
+		return err
+	}
 	row, err := q.DeleteRange(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil

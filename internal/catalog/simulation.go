@@ -246,6 +246,36 @@ func readiness(r db.SimulationRosterRow) string {
 	}
 }
 
+func cleanup(r db.SimulationRosterRow) string {
+	if r.State != "ended" {
+		return ""
+	}
+	if r.RangeID.Valid {
+		if r.RangeState != "destroying" || r.CleanupJob == "" {
+			return "stalled"
+		}
+		if r.Retrying {
+			return "retrying"
+		}
+		return "removing"
+	}
+	if r.LastRange == 0 {
+		return "unallocated"
+	}
+	switch r.Removal {
+	case "range.destroyed":
+		return "removed"
+	case "range.found_absent":
+		return "absent"
+	case "range.not_ours":
+		return "replaced"
+	case "range.destroy_cancelled":
+		return "cancelled"
+	default:
+		return "unknown"
+	}
+}
+
 func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id int64) ([]api.Simulation, error) {
 	who := db.Who(0)
 	if learn {
@@ -296,6 +326,7 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
 		if !learn {
 			seat.Readiness = readiness(r)
+			seat.Cleanup = cleanup(r)
 		} else {
 			seat.PersonID, seat.Problem = 0, ""
 			seat.Email = ""
@@ -326,7 +357,7 @@ type SimulationDecision struct {
 	Partial  bool   `json:"partial"`
 }
 
-func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string, req SimulationDecision) (api.Simulation, error) {
+func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
 	var out api.Simulation
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
@@ -418,6 +449,9 @@ func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, 
 			return ErrSimulation
 		}
 		out.State = state
+		if action == "end" {
+			return closeRanges(ctx, q, current, id)
+		}
 		return nil
 	})
 	return out, err

@@ -821,6 +821,13 @@ type SimulationPriorRange struct {
 	RangeID      int64
 }
 
+type SimulationRemoval struct {
+	SimulationID int64
+	PersonID     int64
+	RangeID      int64
+	Observation  string
+}
+
 type SimulationSeat struct {
 	SimulationID int64
 	PersonID     int64
