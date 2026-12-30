@@ -64,6 +64,10 @@ func TestPersonalHistoryIsBoundedAndDoesNotRestoreAccess(t *testing.T) {
 	}
 	a.sql("INSERT INTO unit_passes(person_id,course,unit,attempt_id,passed_at) VALUES ($1,'restricted','one',1,$2)", id, time.Now())
 	a.sql("INSERT INTO attempts(person_id,course,course_id,unit,range_id,answers,graded_at,points,total) VALUES ($1,'restricted',$2,'one',88,'{}',$3,2,10)", id, course, time.Now())
+	a.sql("UPDATE attempts SET xp=10 WHERE person_id=$1", id)
+	if h := fmt.Sprint(read(learner, "?only=attempt")); strings.Count(h, "xp:10") != 1 {
+		t.Fatal("only the counted pass earned XP", h)
+	}
 	retry := read(learner, "?record=attempt-2")["items"].([]any)[0].(map[string]any)
 	if retry["counted"] != float64(1) || retry["latest"] != float64(2) || retry["outcome"] != "unsuccessful" {
 		t.Fatal(retry)

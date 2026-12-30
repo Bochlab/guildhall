@@ -12112,9 +12112,11 @@ WITH grants AS (
  UNION ALL
  SELECT h.simulation_id, h.range_id FROM simulation_prior_ranges h WHERE h.person_id = $1
 ), tries AS (
- SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.xp, a.points, a.total,
+ SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.points, a.total,
+        pass.attempt_id AS counted, CASE WHEN pass.attempt_id=a.id THEN a.xp ELSE 0 END AS xp,
         coalesce(s.simulation_id,0) AS run
  FROM attempts a LEFT JOIN seats s ON s.equipment=a.range_id
+ LEFT JOIN unit_passes pass ON pass.person_id=a.person_id AND pass.course=a.course AND pass.unit=a.unit
  JOIN courses c ON c.id=a.course_id
  WHERE a.person_id = $1 AND a.assignment_id IS NULL AND c.style <> 'exam'
 ), facts AS (
@@ -12123,7 +12125,9 @@ WITH grants AS (
         r.assignment_id AS activity, CAST(0 AS integer) AS xp
  FROM campaign_receipts r WHERE r.person_id = $1
  UNION ALL
- SELECT 'portfolio',p.assignment_id,p.released_at,a.title,0,'released',0,p.assignment_id,0
+ SELECT 'portfolio',p.assignment_id,p.released_at,a.title,0,
+        CASE WHEN strpos(p.mark,'"passed":true')>0 AND strpos(p.mark,'"complete":true')>0 THEN 'passed' ELSE 'released' END,
+        0,p.assignment_id,0
  FROM campaign_portfolios p JOIN assignments a ON a.id=p.assignment_id JOIN grants g ON g.assignment_id=p.assignment_id
  WHERE p.person_id = $1 AND strpos(p.mark,'"released":true')>0
  UNION ALL
@@ -12168,15 +12172,14 @@ SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT c
  CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
  CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
  CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled,
- CAST(coalesce(pass.attempt_id,0) AS bigint) AS counted,
+ CAST(coalesce(counted.id,0) AS bigint) AS counted,
  CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
  CAST(coalesce(checks.results,'[]') AS text) AS checks,
  CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
  CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note
 FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
 LEFT JOIN attempts checks ON checks.id=t.id AND checks.person_id = $1
-LEFT JOIN unit_passes pass ON pass.person_id = $1 AND pass.attempt_id IN
- (SELECT x.id FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run) AND pass.unit=t.unit
+LEFT JOIN tries counted ON counted.id=t.counted AND counted.course_id=t.course_id AND counted.run=t.run
 LEFT JOIN campaign_portfolios cp ON p.kind='portfolio' AND cp.assignment_id=p.activity AND cp.person_id = $1
 LEFT JOIN exam_takes e ON p.kind='exam' AND e.assignment_id=p.activity AND e.person_id = $1
 LEFT JOIN au_sessions u ON p.kind='quiz'  AND u.launch_id=p.ref

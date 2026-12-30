@@ -10,7 +10,7 @@ export type Work = {
 }
 
 export function ready(s: Simulation) {
-  return s.state === "live" && !!s.seats[0]?.rangeId && s.seats[0].state === "deployed"
+  return !s.cancelled && s.state === "live" && !!s.seats[0]?.rangeId && s.seats[0].state === "deployed"
 }
 
 export function runState(s: Simulation) {
@@ -43,18 +43,21 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
     if (a.kind === "campaign" && home.continue && campaignAt(a)?.slug === home.continue.course && !a.receipt) a = { ...a, next: home.continue }
     if (a.receipt || a.status === "passed" || ["passed", "failed"].includes(a.examState ?? "")) continue
     const course = a.style !== "exam" && a.release ? courses.get(a.release) : undefined
-    const next = a.next ?? course?.next ?? (a.release && home.continue?.version === a.release ? home.continue : undefined)
+    const next = !a.open || a.examState && a.examState !== "open" ? undefined :
+      a.next ?? course?.next ?? (a.style !== "exam" && a.release && home.continue?.version === a.release ? home.continue : undefined)
     const state = a.examState === "review" ? "Waiting for review" : a.examState === "scheduled" || !a.open && grants.some(g => g.opensOn > home.today) ? "Scheduled"
       : !a.open ? "Closed" : a.activeSitting || a.status === "in_progress" ? "In progress" : "Open"
     work.push({ key: a.kind === "course" && a.style !== "exam" && a.release ? `course-${a.release}` : `grant-${a.id}`,
       kind: kindOf(a), title: a.title, grants, state, next, course, independent: course?.independent,
-      href: next ? unitHref(a, next) : hrefOf(a) })
+      href: next && a.kind === "course" ? unitHref(a, next) : hrefOf(a) })
     if (course) courses.delete(course.id)
   }
+  const campaigns = new Map(work.filter(w => w.kind === "Campaign" && w.grants[0].open)
+    .map(w => [campaignAt(w.grants[0])?.slug, w]))
   for (const course of courses.values()) {
-    if (course.status === "passed" || (!course.order && !course.independent && course.status !== "in_progress")) continue
-    const campaign = work.find(w => w.kind === "Campaign" && campaignAt(w.grants[0])?.slug === course.slug)
-    if (campaign && campaign.grants[0].open) {
+    if (course.status === "passed" || course.open === false || (!course.order && !course.independent && course.status !== "in_progress")) continue
+    const campaign = campaigns.get(course.slug)
+    if (campaign) {
       campaign.independent = course.independent
       campaign.course = course
       campaign.next ??= course.next
@@ -71,7 +74,9 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
   }
   for (const range of ranges) {
     if (range.courseClosed || range.simulation || work.some(w => w.range?.id === range.id)) continue
-    const linked = range.release && work.find(w => !w.range && (w.course?.id === range.release || w.grants[0]?.release === range.release) && (!w.next || w.next.unit === range.unit))
+    const linked = range.release && work.find(w => !w.range && !w.cards && w.kind !== "Portfolio"
+      && (w.course?.id === range.release || w.grants[0]?.release === range.release || w.next?.version === range.release)
+      && (!w.next || w.next.unit === range.unit))
     if (linked) linked.range = range
     else work.push({ key: `range-${range.id}`, kind: "Practice", title: range.unitTitle || range.blueprint, range,
       state: range.state, grants: [], independent: true, href: `/ranges?range=${range.id}` })

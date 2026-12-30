@@ -198,6 +198,7 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   const mine = "/api/learn/history/page"
   const results = await (await learner.request.get(mine + "?only=attempt")).json()
   expect(results.items.length).toBeGreaterThan(1)
+  expect(results.items.reduce((sum: number, r: { xp?: number }) => sum + (r.xp ?? 0), 0)).toBe(me.xp)
   const detail = mine + "?record=" + encodeURIComponent(results.items[0].key)
   expect((await learner.request.get(detail)).status()).toBe(200)
   const teacher = await person("guide@example.com", { isInstructor: true })
@@ -278,6 +279,25 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await learner.getByRole("link", { name: /^Start: First flag/ }).click()
   await learner.getByRole("button", { name: "Launch Range" }).click()
   await expect(learner.getByRole("region", { name: /Kali desktop/ }).getByText("Deployed", { exact: true })).toBeVisible({ timeout: 30_000 })
+
+  // A real sitting outranks live invitations. Opening Home must not start
+  // another sitting or order equipment, even with several ready alternatives.
+  const dashboard = await learner.context().newPage()
+  const starts = new Date().toISOString()
+  const runs = [1,2,3,4,5].map(id => ({ name: "Workshop", id, startsAt: starts, state: "live", seats: [{ state: id > 3 ? "failed" : "deployed", rangeId: 100 + id }] }))
+  await dashboard.route("**/api/learn/simulations", r => r.fulfill({ json: runs }))
+  const writes: string[] = []
+  dashboard.on("request", r => { if (r.method() !== "GET") writes.push(r.method()) })
+  await dashboard.goto("/")
+  const primary = dashboard.getByRole("region", { name: "Your progress and what to do next" })
+  await expect(dashboard.getByText(/5 live · 3 ready/)).toBeVisible()
+  await expect(primary).toContainText("Active Exam")
+  await expect(primary).toContainText("First flag")
+  await expect(primary).toContainText("Ends")
+  await expect(dashboard.getByRole("link", { name: "Join Simulation" })).toHaveCount(0)
+  expect(writes).toEqual([])
+  await shots(dashboard, "home-active-exam")
+  await dashboard.close()
 
   // A Submit asks first, as it counts, and shows only that it was received: no result, no hint.
   const checks = learner.getByRole("region", { name: "Checks" })

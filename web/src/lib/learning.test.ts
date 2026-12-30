@@ -32,3 +32,19 @@ it("leads with an active sitting, then the earliest expiry among ready runs, the
   expect(priorities(rows, today, target(rows[0]))[0].key).toBe("run-1")
   expect(priorities(rows, today, target(rows[4]))[0].key).toBe("grant-3")
 })
+
+it("keeps a Campaign destination even when the server offers a Unit", () => {
+  const course = "first"
+  const next = { course, version: 2, title: "Read", courseTitle: "First", kind: "page", unit: "read", xp: 0, started: false, rank: "" }
+  const a = grant(3, { kind: "campaign", style: "", slug: "", release: undefined, steps: [{ position: 1, slug: course, locked: false }] })
+  const [campaign] = currentWork({ today: home.today, assigned: [a], continue: next }, [], [])
+  expect(campaign.href).toBe("/campaigns/3")
+  expect(campaign.next).toBe(next)
+})
+
+it("keeps closed work and pending grades out of all launch links", () => {
+  const a = grant(4, { style: "exam", examState: "review", next: { course: "recovery", version: 8, title: "Check", courseTitle: "Recovery", kind: "range", unit: "check", xp: 0, started: true, rank: "" } })
+  const [review] = currentWork({ today: home.today, assigned: [a], continue: a.next }, [], [])
+  expect(review.href).toBe("/courses/recovery")
+  expect(review.next).toBeUndefined()
+})
