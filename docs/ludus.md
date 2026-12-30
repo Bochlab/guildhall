@@ -42,9 +42,17 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 **From the environment instead.** `LUDUS_URL`, `LUDUS_API_KEY` and `LUDUS_WIREGUARD_ENDPOINT` win over the page, which then says so. An Admin still confirms the fingerprint, unless `LUDUS_TLS_FINGERPRINT` or `LUDUS_CA_FILE` names the certificate.
 
+## Find templates, roles and collections
+
+Open **Admin > Range Library**. Search **Images and templates** by name or filter for **Built**. A built template still needs a Test run in your design. **Jobs** shows active builds and recorded installations.
+
+In **Ansible**, check the global version and the designs that use it. A personal copy takes precedence for its owner. **External** means Guildhall has no installation record for the item. A matching name in a Source does not identify the installed files. **All dependency versions** opens the original review and recovery list.
+
+If a refresh fails, check the time of the last successful read. Open **Check Ludus**, verify access and retry before making changes.
+
 ## Browse Sources
 
-Once connected, an Admin can open **Admin > Ludus > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.
+Once connected, an Admin can open **Admin > Range Library > Sources**, also linked from **Forge > Ranges > Browse Ludus Sources**. Select a Source to see its blueprints, templates, roles and collections, their dependencies and any installation status Ludus reports.
 
 ![Ludus Sources and the dependencies of a selected blueprint](assets/sources.webp)
 

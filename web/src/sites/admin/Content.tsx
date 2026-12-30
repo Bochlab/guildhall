@@ -18,18 +18,13 @@ const STATUSES = ["all", "candidate", "approved", "replaced"] as const
 type StatusFilter = (typeof STATUSES)[number]
 
 /** The roles, collections and templates on the Ludus server. */
-export function useDependencies() {
+export function Content() {
   const list = useQuery({
     queryKey: ["dependencies"], queryFn: () => api<Dependency[]>("/api/dependencies"),
     // Ludus alone knows of builds and of what it holds, whoever started them: read now and then while the page is shown.
     refetchInterval: (q) => (q.state.data?.some((d) => d.build === "building") ? 15_000 : 60_000),
   })
-  return list
-}
-
-export function Content({ section }: { section?: "Images and templates" | "Ansible" }) {
-  const list = useDependencies()
-  const all = (list.data ?? []).filter((d) => !section || (section === "Ansible" ? d.kind !== "template" : d.kind === "template"))
+  const all = list.data ?? []
   // One entry per role, collection, or template: the version that matters, with the others inside it.
   const entries = oneEach(all, (d) => `${d.kind} ${d.name}`)
   const [status, setStatus] = useKept<StatusFilter>("status", "all")
@@ -44,9 +39,7 @@ export function Content({ section }: { section?: "Images and templates" | "Ansib
   const drifted = count((x) => x.drift === "missing" || x.drift === "differs")
   return (
     <>
-      {section ? <PageHeader title={section} line={section === "Ansible" ? "Roles and collections for your Range designs." : "Find a template for a VM on Ludus."}>
-        <Button variant="primary" asChild><Link to="/admin/library/sources">Browse Sources</Link></Button>
-      </PageHeader> : <PageHeader title="Roles and templates" line="What Range designs need on your Ludus server: roles, collections and templates, and the version of each that it holds." />}
+      <PageHeader title="Roles and templates" line="What Range designs need on your Ludus server: roles, collections and templates, and the version of each that it holds." />
       {toInstall > 0 && (
         <Note tone="warn" className="mb-4">
           <b>{toInstall} approved {toInstall === 1 ? "role or template is" : "roles and templates are"} not installed on Ludus.</b> Range designs that need {toInstall === 1 ? "it" : "them"} launch once you install {toInstall === 1 ? "it" : "them"}.
@@ -188,7 +181,7 @@ function actionOf(d: Dependency) {
  * version's ID, so a list refresh that changes which version a row shows closes a confirmation opened for another;
  * the request goes to the version the confirmation showed. versioned names the
  * version in the button's name, as in a row's list of versions. */
-function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
+export function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
   const qc = useQueryClient()
   // The version as it was when its confirmation opened: what the Admin reviewed, kept while the list refreshes, so a
   // refresh never makes Install send another replacement than the one shown .
@@ -243,7 +236,7 @@ function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
 
 /** One Dependency version, read-only: what Guildhall recorded of it, and its files as stored when it is from the
  * Forge. */
-function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: Dependency[]; onOpen: (id: number) => void; onClose: () => void }) {
+export function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: Dependency[]; onOpen: (id: number) => void; onClose: () => void }) {
   const files = useQuery({ queryKey: ["dependency-files", d.id], queryFn: () => api<DependencyFiles>(`/api/dependencies/${d.id}/files`), enabled: d.origin === "folder" })
   const rows: [string, string][] = [
     ["Version", d.version || "-"], ["Source", ORIGIN[d.origin] ?? d.origin],

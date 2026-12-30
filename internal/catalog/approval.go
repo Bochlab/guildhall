@@ -415,7 +415,6 @@ func (c *Catalog) Dependencies(ctx context.Context) ([]api.Dependency, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []api.Dependency{}
 	// Ludus being unreachable leaves build states unknown; the Admin page Ludus says why.
 	builds := map[string]string{}
 	if ts, err := c.ludus.Templates(ctx); err == nil {
@@ -430,15 +429,23 @@ func (c *Catalog) Dependencies(ctx context.Context) ([]api.Dependency, error) {
 			builds[t] = "building"
 		}
 	}
-	all := make([]api.Dependency, len(g.deps))
-	for i, d := range g.deps {
-		all[i] = g.dependency(d)
+	all := g.dependencies(builds)
+	srv, _ := c.server(ctx, all)
+	srv.compare(all)
+	return all, nil
+}
+
+func (s serverState) compare(all []api.Dependency) {
+	for i := range all {
+		all[i].OnServer = s.onServer(all[i])
+		s.drift(&all[i])
 	}
-	srv, _ := c.server(ctx, all) // Ludus being unreachable leaves them unmarked; installing fails then too
-	for i, d := range g.deps {
-		x := all[i]
-		x.OnServer = srv.onServer(x)
-		srv.drift(&x)
+}
+
+func (g graph) dependencies(builds map[string]string) []api.Dependency {
+	out := make([]api.Dependency, 0, len(g.deps))
+	for _, d := range g.deps {
+		x := g.dependency(d)
 		if d.Kind == "template" {
 			x.Build = builds[d.Name]
 		}
@@ -449,7 +456,7 @@ func (c *Catalog) Dependencies(ctx context.Context) ([]api.Dependency, error) {
 		}
 		out = append(out, x)
 	}
-	return out, nil
+	return out
 }
 
 // graph is the Catalog's rows, read once.

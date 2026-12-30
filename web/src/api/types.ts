@@ -4194,3 +4194,27 @@ export interface RemovalImpact {
   drafts: number /* int */;
   review: string;
 }
+/**
+ * RangeLibrary keeps provider observations separate from reviewed versions.
+ */
+export interface RangeLibrary {
+  checkedAt: string /* RFC 3339 */;
+  items: LibraryItem[];
+  dependencies: Dependency[];
+}
+export interface LibraryItem {
+  kind: string;
+  name: string;
+  scope: string;
+  version: string;
+  build: string;
+}
+export interface LibraryOffers {
+  offers: LibraryOffer[];
+}
+export interface LibraryOffer {
+  source: string;
+  kind: string;
+  name: string;
+  version: string;
+}

@@ -3104,3 +3104,29 @@ type RemovalImpact struct {
 	Drafts      int    `json:"drafts"`
 	Review      string `json:"review"`
 }
+
+// RangeLibrary keeps provider observations separate from reviewed versions.
+type RangeLibrary struct {
+	CheckedAt    time.Time     `json:"checkedAt"`
+	Items        []LibraryItem `json:"items"`
+	Dependencies []Dependency  `json:"dependencies"`
+}
+
+type LibraryItem struct {
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Scope   string `json:"scope"`
+	Version string `json:"version"`
+	Build   string `json:"build"`
+}
+
+type LibraryOffers struct {
+	Offers []LibraryOffer `json:"offers"`
+}
+
+type LibraryOffer struct {
+	Source  string `json:"source"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}

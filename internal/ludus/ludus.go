@@ -404,17 +404,23 @@ type Installed struct {
 
 // Global lists the roles and collections installed for every user, with their versions.
 func (c *Client) Global(ctx context.Context) ([]Installed, error) {
+	global, _, err := c.Ansible(ctx)
+	return global, err
+}
+
+// Ansible reads both scopes with the service identity. Only the global copy is shared by Ranges.
+func (c *Client) Ansible(ctx context.Context) (global, personal []Installed, err error) {
 	var out []struct {
 		Name, Type string
 		Version    *string
 		Global     bool
 	}
 	if err := c.get(ctx, "/ansible", &out); err != nil {
-		return nil, err // never a partial list: a missing item must mean Ludus does not hold it
+		return nil, nil, err // never a partial list: a missing item must mean Ludus does not hold it
 	}
-	items := []Installed{} // a successful answer with nothing global is an empty inventory, not no answer
+	global = []Installed{} // a successful answer with nothing global is an empty inventory, not no answer
 	for _, x := range out {
-		if !x.Global || (x.Type != "role" && x.Type != "collection") {
+		if x.Type != "role" && x.Type != "collection" {
 			continue
 		}
 		v := ""
@@ -423,9 +429,14 @@ func (c *Client) Global(ctx context.Context) ([]Installed, error) {
 		if x.Version != nil && *x.Version != "(unknown version)" && *x.Version != "null" {
 			v = *x.Version
 		}
-		items = append(items, Installed{Kind: x.Type, Name: x.Name, Version: v})
+		item := Installed{Kind: x.Type, Name: x.Name, Version: v}
+		if x.Global {
+			global = append(global, item)
+		} else {
+			personal = append(personal, item)
+		}
 	}
-	return items, nil
+	return global, personal, nil
 }
 
 // roles names the roles GET /ansible lists for query, the global ones or the user's own.

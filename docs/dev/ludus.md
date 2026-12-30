@@ -51,7 +51,9 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 
 ## Sources, roles and collections
 
-Admin → Ludus → Sources reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
+The Range Library reads the Community routes `GET /templates`, `GET /templates/status` and `GET /ansible` once per refresh. A failed read leaves the previous snapshot visible with its timestamp and disables changes. A global receipt describes the shared version. The service account's personal copy can differ, and says nothing about other users' copies. A template name alone cannot identify the recipe behind a manually created VM. A build gives no evidence of a successful Test run.
+
+The library reads a separate index of Source offers so that polling builds never fetches all the catalogs. The Sources tab itself reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
 
 The repository root provides a native Source for the [directory course drafts](../../courses/README.md). Register a clean archive with the Source picker before testing installation.
 

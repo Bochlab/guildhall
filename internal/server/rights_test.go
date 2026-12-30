@@ -206,6 +206,8 @@ var rights = map[string]string{
 	"POST /api/classes/{id}/delete":                  "- x x x o x x",
 	"GET /api/ludus":                                 "- x x x o x x",
 	"GET /api/ludus/sources":                         "- x x x o x x",
+	"GET /api/ludus/library":                         "- x x x o x x",
+	"GET /api/ludus/library/offers":                  "- x x x o x x",
 	"POST /api/ludus":                                "- x x x o x x",
 	"POST /api/ludus/look":                           "- x x x o x x",
 	"POST /api/ludus/trust":                          "- x x x o x x",
