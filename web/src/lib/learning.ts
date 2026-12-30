@@ -35,14 +35,15 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
       state: runState(run), href: `/simulations#simulation-${run.id}` })
   }
   for (const grants of soonestFirst(byCourse(home.assigned), home.today)) {
-    const a = grants[0]
+    let a = grants[0]
     if (a.portfolio && a.portfolio !== "released") {
       const state = a.portfolio === "review" ? "Waiting for review" : a.portfolio === "feedback" ? "Feedback shared" : "Submission due"
       work.push({ key: `portfolio-${a.id}`, grants, title: a.title, kind: "Portfolio", state, href: hrefOf(a) + "#campaign-assessment" })
     }
+    if (a.kind === "campaign" && home.continue && campaignAt(a)?.slug === home.continue.course && !a.receipt) a = { ...a, next: home.continue }
     if (a.receipt || a.status === "passed" || ["passed", "failed"].includes(a.examState ?? "")) continue
     const course = a.style !== "exam" && a.release ? courses.get(a.release) : undefined
-    const next = a.next ?? course?.next
+    const next = a.next ?? course?.next ?? (a.release && home.continue?.version === a.release ? home.continue : undefined)
     const state = a.examState === "review" ? "Waiting for review" : a.examState === "scheduled" || !a.open && grants.some(g => g.opensOn > home.today) ? "Scheduled"
       : !a.open ? "Closed" : a.activeSitting || a.status === "in_progress" ? "In progress" : "Open"
     work.push({ key: a.kind === "course" && a.style !== "exam" && a.release ? `course-${a.release}` : `grant-${a.id}`,
@@ -55,7 +56,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
     const campaign = work.find(w => w.kind === "Campaign" && campaignAt(w.grants[0])?.slug === course.slug)
     if (campaign && !course.independent) {
       campaign.course = course
-      campaign.next = course.next
+      campaign.next ??= course.next
       continue
     }
     const next = course.next
@@ -75,4 +76,33 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
       state: range.state, grants: [], independent: true, href: `/ranges?range=${range.id}` })
   }
   return work
+}
+
+export const runHref = (s: Simulation) => s.slug
+  ? `/arena/${encodeURIComponent(s.slug)}/${encodeURIComponent(s.unit ?? "")}?simulation=${s.id}`
+  : `/ranges?range=${s.seats[0]?.rangeId}`
+
+export function closing(w: Work, today: string) {
+  return w.grants.filter(a => a.open && a.closesOn === today).sort((a,b) => (a.closesAt ?? "").localeCompare(b.closesAt ?? ""))[0]
+}
+
+// Only an eligible target can keep focus. A new priority never redirects a
+// keyboard activation to another release, sitting or piece of equipment.
+export function target(w: Work) {
+  return [w.key, w.href, w.next?.version, w.next?.unit, w.run?.seats[0]?.rangeId].join("/")
+}
+
+export function priorities(rows: Work[], today: string, focused?: string) {
+  const candidates = rows.flatMap(w => {
+    if (w.run && !ready(w.run) || ["Waiting for review", "Scheduled", "Closed"].includes(w.state)) return []
+    if (w.kind === "Practice" && w.range?.state !== "deployed") return []
+    const sitting = w.grants.find(a => a.activeSitting)
+    const cutoff = closing(w, today)
+    const end = sitting?.closesAt ?? w.range?.endsAt ?? cutoff?.closesAt
+    const order = w.course?.order ?? Infinity
+    const rank = target(w) === focused ? -1 : sitting ? 0 : w.run ? 1 : cutoff ? 2 :
+      w.next && (isFinite(order) || w.next.started) ? 3 : w.cards || w.kind === "Practice" ? 5 : 4
+    return [{ w, rank, order, end: end ? Date.parse(end) : Infinity, start: w.run ? Date.parse(w.run.startsAt) : Infinity }]
+  })
+  return candidates.sort((a,b) => a.rank - b.rank || a.end - b.end || a.order - b.order || a.start - b.start || a.w.key.localeCompare(b.w.key)).map(c => c.w)
 }

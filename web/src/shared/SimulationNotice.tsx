@@ -6,10 +6,10 @@ import { useLive } from "./live"
 
 export const useSimulations = (enabled = true) => useLive<Simulation[]>(["my-simulations"], "/api/learn/simulations", { enabled })
 
-export function SimulationNotice({ home = false }: { home?: boolean }) {
+export function SimulationNotice({ home = false, except }: { home?: boolean; except?: number }) {
   const list = useSimulations()
   if (!list.isSuccess) return null
-  const sims = list.data.filter(s => home || s.state === "live").sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt))
+  const sims = list.data.filter(s => s.id !== except && (home || s.state === "live")).sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt))
   if (!sims.length) return null
   return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
     {sims.map(s => {

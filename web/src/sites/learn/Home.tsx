@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Check, ChevronRight, Hourglass, Play, UsersRound } from "lucide-react"
-import { lazy, type ReactNode, Suspense } from "react"
+import { lazy, type ReactNode, Suspense, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { Continue, Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { mayExtend, timeLeft } from "@/lib/countdown"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
-import { day, inDays, kindOf } from "@/lib/format"
+import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
+import { closing, currentWork, priorities, runHref, target, type Work } from "@/lib/learning"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { busy, RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
@@ -74,7 +75,13 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
   const simulations = useSimulations()
-  const mine = ranges.data ?? []
+  const mine = ranges.isSuccess ? ranges.data : []
+  const [focused, hold] = useState<string>()
+  const work = currentWork(home, simulations.isSuccess ? simulations.data : [], mine)
+  const ordered = priorities(work, home.today, focused)
+  const lead = ordered[0]
+  const next = lead?.next
+  const running = lead?.range?.state === "deployed"
   const { assigned, today, classes } = home
   const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
   const groups = soonestFirst(byCourse(assigned), today)
@@ -90,8 +97,10 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
         <div className="home-main">
           <Link className="home-agenda-link justify-self-start font-semibold" to="/learning">My Learning</Link>
           {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
-          <SimulationNotice home />
-          <NextStep current={home.courses?.find(c => c.id === home.continue?.version)} running={mine.some(r => r.course === home.continue?.course && r.unit === home.continue?.unit && r.state === "deployed")} next={home.continue} assigned={assigned} firstProject={firstProject} />
+          <div onFocusCapture={() => hold(lead && target(lead))} onBlurCapture={() => hold(undefined)}>
+            <NextStep key={lead && target(lead)} lead={lead} today={today} current={home.courses?.find(c => c.id === next?.version)} running={running} next={next} assigned={assigned} firstProject={firstProject} />
+          </div>
+          <SimulationNotice home except={lead?.run?.id} />
           <Saved compact courses={home.courses} current={home.continue?.version} />
           {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
           <Assignments groups={groups} today={today} firstProject={firstProject} />
@@ -118,7 +127,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   )
 }
 
-function NextStep({ next, assigned, firstProject, current, running }: { current?: NonNullable<HomeData["courses"]>[number]; running: boolean; next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
+function NextStep({ lead, today, next, assigned, firstProject, current, running }: { lead?: Work; today: string; current?: NonNullable<HomeData["courses"]>[number]; running: boolean; next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
   const bookmarks = useSaved()
   const resume = next?.started || current?.status === "in_progress"
   const of = next && campaignOf(assigned, next.course)
@@ -127,7 +136,19 @@ function NextStep({ next, assigned, firstProject, current, running }: { current?
   const total = next?.units ?? 0
   const done = next?.unitsPassed
   const progress = total > 0 && done !== undefined ? { done, total } : undefined
-  const alt = waiting ? {
+  const run = lead?.run
+  const ends = lead && closing(lead, today)
+  const active = lead?.grants.some(a => a.activeSitting)
+  const reason = active ? "Active Exam" : ends ? "Closes today" : ""
+  const alt = run ? {
+    label: "Live Simulation · Range ready", title: run.name,
+    line: [run.description, lead.range?.endsAt && `Range ends ${until(lead.range.endsAt)}`].filter(Boolean).join(" · "),
+    href: runHref(run), action: "Join Simulation",
+  } : lead ? {
+    label: reason || lead.kind, title: lead.title,
+    line: lead.cards ? `${lead.cards.courseTitle} · ${plural(lead.cards.count, "card")}` : lead.state,
+    href: lead.href, action: lead.cards ? "Practice" : lead.kind === "Portfolio" ? "Open Portfolio" : "Open " + lead.kind,
+  } : waiting ? {
     label: `Waiting for review · ${waiting.title}`, title: "Your Exam is with an Instructor",
     line: "Your result will appear on the Exam's page once an Instructor signs it off.",
     href: hrefOf(waiting), action: `Open ${waiting.title}`,
@@ -144,10 +165,10 @@ function NextStep({ next, assigned, firstProject, current, running }: { current?
     href: "/courses", action: "Browse Courses",
   }
   return (
-    <section style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
+    <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next || run ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
       {next ? (
         <>
-          <p className="home-next-copy text-ui font-semibold text-accent">{resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} to={courseHref(next.course)}>{next.courseTitle}</Link></p>
+          <p className="home-next-copy text-ui font-semibold text-accent">{reason || (resume ? "Continue learning" : "Up next ·")} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
           <h2 className="home-next-copy" data-resume={resume}>{next.title}</h2>
           {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
           <div className="home-next-copy flex flex-wrap items-center gap-x-2 text-small text-muted">
@@ -156,7 +177,7 @@ function NextStep({ next, assigned, firstProject, current, running }: { current?
           </div>
           <div className="home-next-actions">
             <Button asChild>
-              <Link aria-label={running ? `Return to lab: ${next.title}` : next.kind === "publisher" ? undefined : `${resume ? "Continue" : "Start"}: ${next.title}`} to={unitHref(next.course, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : running ? "Return to lab" : resume ? "Continue" : "Start"}</Link>
+              <Link aria-label={running ? `Return to lab: ${next.title}` : next.kind === "publisher" ? undefined : `${resume ? "Continue" : "Start"}: ${next.title}`} to={unitHref({ slug: next.course, style: current?.style ?? lead?.grants[0]?.style ?? "course" }, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : running ? "Return to lab" : resume ? "Continue" : "Start"}</Link>
             </Button>
             {bookmarks.saved(next.version) && <RemoveSaved id={next.version} title={next.courseTitle} toggle={bookmarks.toggle} />}
             {progress && <p className="text-small text-muted">{progress.done} of {progress.total} required {progress.total === 1 ? "Unit" : "Units"} done</p>}
@@ -167,8 +188,8 @@ function NextStep({ next, assigned, firstProject, current, running }: { current?
       ) : (
         <>
           <p className="text-ui font-semibold text-accent">{alt.label}</p>
-          <h2>{alt.title}</h2>
-          <p className="text-small text-muted">{alt.line}</p>
+          <h2 className="home-next-copy">{alt.title}</h2>
+          <p className="home-next-copy line-clamp-3 text-small text-muted">{alt.line}</p>
           <div className="home-next-actions"><Button asChild><Link to={alt.href}>{alt.action}</Link></Button></div>
         </>
       )}

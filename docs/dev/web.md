@@ -29,3 +29,5 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 ## Personal work
 
 Current groups ordinary grants by the retained release. An Exam sitting, a Simulation seat and a Portfolio obligation have their own identities. Assignment sources come from current memberships, including every applicable Class and direct grant. A receipt never settles an outstanding Portfolio. The browser combines these reads with the learner's own Ranges and invitations. Only the server selects eligible Units.
+
+Home leads with a started, open Exam sitting, then a ready live Simulation, work closing today, recent work, other open obligations and practice. A reminder does not close an activity. An equipment expiry is the actual Range lifetime, never a Simulation timer. Preserve a focused action only while its exact target remains eligible.
