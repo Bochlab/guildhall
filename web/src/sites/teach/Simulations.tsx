@@ -49,8 +49,8 @@ export function Simulations() {
 function Capacity({ scenario, seats }: { scenario: Scenario; seats: number }) {
   return <div className="grid grid-cols-3 gap-2">
     {[`${seats} seat${seats === 1 ? "" : "s"}`, `${scenario.vms * seats} VMs`, `${Number((scenario.ram * seats).toFixed(2))} GB`].map((value, i) =>
-      <div key={i} className="grid content-start gap-1 rounded-md border border-line bg-control p-2 sm:p-4">
-        <strong className="text-body text-accent sm:text-title">{value}</strong>
+      <div key={i} className="grid content-start gap-1 rounded-md border border-line bg-control p-2 sm:p-3">
+        <strong className="text-body text-accent">{value}</strong>
         <span className="text-small text-muted">{["Participants", "Including routers", "Total RAM"][i]}</span>
       </div>)}
   </div>
@@ -95,7 +95,7 @@ function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initia
         <label className="grid gap-1">Simulation name<Input value={name} maxLength={160} onChange={e => setName(e.target.value)} /></label>
         <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
         <label className="grid gap-1">Start time<Input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></label>
-        <p className="text-small text-muted">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Participants see their own time. You control when to launch.</p>
+        <p className="text-small text-muted">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Participants see their own time. You control when to release.</p>
       </> : step === 1 ? <>
         <h2>Who’s joining?</h2>
         <p>Choose people or filter by Class and add everyone shown. The roster stays fixed when Class membership changes.</p>
@@ -123,7 +123,7 @@ function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initia
         <h2>{name}</h2><p>{sc.target} · {minute(new Date(when).toISOString())}</p>
         <Capacity scenario={sc} seats={roster.length} />
         <p>{description}</p><details><summary>Review participants ({roster.length})</summary>{roster.map(p => <p key={p.id}>{p.email}</p>)}</details>
-        <Note tone="info">Scheduling adds this Simulation to each participant’s calendar. It uses no capacity until you deploy or launch.</Note>
+        <Note tone="info">Scheduling adds this Simulation to each participant’s calendar. It uses no capacity until you prepare or start.</Note>
         {create.isError && <Note tone="bad" role="alert">{create.error.message}</Note>}
       </>}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -136,49 +136,85 @@ function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initia
   </div>
 }
 
-const actions = { deploy: "Deploy Ranges", launch: "Launch Simulation", end: "End Simulation" }
+const actions = { deploy: "Prepare Ranges", launch: "Deploy and start now", release: "Release Simulation", end: "End Simulation" }
 type Action = keyof typeof actions
+type Decision = { op: Action; review?: string }
+
+function Allocation({ sim, scenario, seats }: { sim: Simulation; scenario: Scenario; seats: SimulationSeat[] }) {
+  const limits = sim.limits
+  const count = seats.length
+  const caps = [
+    limits?.budget && `${limits.budget} GB server budget`,
+    limits?.perPerson && `${limits.perPerson} per person`,
+    limits?.concurrent && `${limits.concurrent} starting at once`,
+    limits?.hours && `${limits.hours} h lifetime`,
+  ].filter(Boolean)
+  return <>
+    <Capacity scenario={scenario} seats={count} />
+    <p>{count} new {count === 1 ? "Range" : "Ranges"} for {seats.map(s => s.email).join(", ")}.</p>
+    <p>{caps.length ? caps.join(" · ") + ". Seats may queue or exceed a limit." : "No configured Range limits."}</p>
+    {!!limits?.budget && scenario.ram * count > limits.budget && <Note tone="warn">These Ranges cannot all fit within the server budget.</Note>}
+  </>
+}
 
 function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
-  const [ask, setAsk] = useState<Action>()
+  const [ask, setAsk] = useState<Decision>()
   const cache = useQueryClient()
   const action = useMutation({
-    mutationFn: (op: Action) => api<{ failed: number }>(`${base}/${sim.id}/${op}`, {}),
+    mutationFn: ({ op, review }: Decision) => api<{ failed: number }>(`${base}/${sim.id}/${op === "release" ? "launch" : op}`, { review }),
     onSettled: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
   })
-  const missing = sim.seats.filter(s => !s.rangeId).length
+  const missing = sim.seats.filter(s => !s.rangeId)
   const ready = sim.seats.filter(s => s.readiness === "ready").length
+  const scheduled = sim.state === "scheduled"
   const ended = sim.state === "ended"
   const live = sim.state === "live"
   const available = !!scenario?.vms
-  const prompt = (op: Action) => { action.reset(); setAsk(op) }
+  const release = sim.state === "preparing" && ready === sim.seats.length
+  const prompt = (op: Action) => {
+    action.reset()
+    const decision = { op, review: sim.review }
+    if (op === "release" && Date.now() >= Date.parse(sim.startsAt)) action.mutate(decision)
+    else setAsk(decision)
+  }
+  const stale = ask && ask.review !== sim.review
+  const summary = release ? `All Ranges are ready. Release gives ${ready} participant${ready === 1 ? "" : "s"} access now and notifies them in Learn.` :
+    scheduled ? "Prepare Ranges to keep access closed until release." :
+    live ? "Participants can join from Learn as their Ranges become ready." :
+    ended ? "Access closed. Results stay here after cleanup." : "Access is closed. Release when every Range is ready."
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
-    <section className="panel grid gap-4">
+    <section className="panel grid gap-3">
       <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{labels[sim.state]}</Badge><span className="text-small text-muted">{minute(sim.startsAt)}</span></div>
       <h2>{sim.name}</h2>
-      <p className="whitespace-pre-wrap">{sim.description}</p>
-      <b>{scenario?.target}</b>
+      <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
+        <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
+        {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
+      </details>
       {!ended && !available && <Note tone="warn">This release is unavailable. Choose another published Scenario for a new Simulation.</Note>}
-      {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
-      <p>{ended ? "Access closed. Results stay here after cleanup." : live ? "Participants can join from Learn as their Ranges become ready." : "Prepare Ranges in advance or launch directly. Learners join only after launch."}</p>
+      <p>{summary}</p>
       <div className="flex flex-wrap gap-2">
-        {!ended && missing > 0 && <Button disabled={!available || action.isPending} onClick={() => prompt("deploy")}>{sim.state === "scheduled" ? "Deploy Ranges" : "Retry missing Ranges"}</Button>}
-        {!ended && !live && <Button disabled={!available || action.isPending} variant={missing ? "normal" : "primary"} onClick={() => prompt("launch")}>Launch Simulation</Button>}
-        {(!ended || sim.seats.some(s => s.rangeId && s.state !== "destroying")) && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{ended ? "Retry cleanup" : "End Simulation"}</Button>}
+        {!ended && missing.length > 0 && <Button disabled={!available || action.isPending} onClick={() => prompt("deploy")}>{scheduled ? actions.deploy : "Retry missing Ranges"}</Button>}
+        {scheduled && !scenario?.courseId && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("launch")}>{actions.launch}</Button>}
+        {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
+        {(!ended || sim.seats.some(s => s.rangeId && s.state !== "destroying")) && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{ended ? "Retry cleanup" : actions.end}</Button>}
       </div>
-      {action.isPending && <p role="status">{action.variables === "end" ? "Closing access and removing Ranges…" : "Preparing seats. Watch each participant below."}</p>}
+      {action.isPending && <p role="status">{action.variables.op === "end" ? "Closing access…" : action.variables.op === "release" ? "Opening access…" : "Preparing seats. Watch each participant below."}</p>}
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
       {!!action.data?.failed && <Note tone="warn" role="status">Some seats need attention. Check the roster before retrying.</Note>}
     </section>
     <Roster sim={sim} ready={ready} />
-    {ask && <ConfirmWindow title={actions[ask] + "?"} action={actions[ask]} busy={action.isPending} tone={ask === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
-      <div className="grid gap-3"><b>{sim.name}</b>
-        {ask === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded.</p> : <>
-          {scenario && <Capacity scenario={scenario} seats={sim.seats.length} />}
-          <p>{missing} new {missing === 1 ? "Range" : "Ranges"} to queue. Existing seats keep their machines. Server capacity and lifetime limits apply.</p>
-          {ask === "launch" ? <p>Open access now and notify participants in Learn. They can join as each Range becomes ready.</p> :
-            <Note tone="warn">Guildhall withholds Join until launch. An existing Ludus or WireGuard connection may still reach a prepared lab. For a timed assessment, launch directly at the start.</Note>}
-        </>}
+    {ask && <ConfirmWindow safeFirst title={actions[ask.op] + "?"} action={ask.op === "deploy" && !scheduled ? "Deploy Ranges" : actions[ask.op]} busy={action.isPending} disabled={stale} tone={ask.op === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
+      <div className="grid gap-3 [overflow-wrap:anywhere]"><b>{sim.name}</b>
+        {stale ? <Note tone="warn" role="alert">The roster changed. Cancel and review the current seats.</Note> :
+          ask.op === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded.</p> :
+          ask.op === "release" ? <>
+            <p>Open access before the scheduled start at {minute(sim.startsAt)}?</p>
+            <p>Notify {sim.seats.map(s => s.email).join(", ")} in Learn. Everyone keeps their prepared machines.</p>
+          </> : <>
+            {scenario && <Allocation sim={sim} scenario={scenario} seats={missing} />}
+            {ask.op === "launch" ? <p>Start untimed practice now. Each participant can join as their Range becomes ready.</p> :
+              !live && <Note tone="warn">Access stays closed in Guildhall. An existing Ludus or WireGuard connection may still reach prepared machines. Verify isolation before a timed exercise.</Note>}
+          </>}
       </div>
     </ConfirmWindow>}
   </div>

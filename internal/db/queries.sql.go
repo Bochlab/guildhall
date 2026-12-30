@@ -14043,7 +14043,8 @@ func (q *Queries) SignedInFrom(ctx context.Context, arg SignedInFromParams) (Tim
 }
 
 const simulationRoster = `-- name: SimulationRoster :many
-SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email, sc.blueprint_id, sc.course_id, sc.unit,
+SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
@@ -14077,6 +14078,7 @@ type SimulationRosterRow struct {
 	LastRange    int64
 	Problem      string
 	Email        string
+	Unavailable  bool
 	BlueprintID  int64
 	CourseID     int64
 	Unit         string
@@ -14113,6 +14115,7 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.LastRange,
 			&i.Problem,
 			&i.Email,
+			&i.Unavailable,
 			&i.BlueprintID,
 			&i.CourseID,
 			&i.Unit,

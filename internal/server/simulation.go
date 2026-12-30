@@ -72,7 +72,13 @@ func (s *Server) simulationList(learn bool) asked {
 func (s *Server) simulationAction(action string) asked {
 	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
 		ctx := r.Context()
-		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action)
+		var req struct {
+			Review string `json:"review"`
+		}
+		if r.ContentLength != 0 && !decode(w, r, &req) {
+			return
+		}
+		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req.Review)
 		if !s.simulationOK(w, err) {
 			return
 		}

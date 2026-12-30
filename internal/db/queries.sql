@@ -2582,7 +2582,8 @@ AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
-SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email, sc.blueprint_id, sc.course_id, sc.unit,
+SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -219,6 +220,9 @@ func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, peop
 
 // Readiness is the recorded deployment state. Machine connectivity is a separate check.
 func readiness(r db.SimulationRosterRow) string {
+	if r.Unavailable {
+		return "unknown"
+	}
 	if !r.RangeID.Valid {
 		if r.LastRange != 0 {
 			return "removed"
@@ -255,12 +259,37 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 	if err != nil {
 		return nil, err
 	}
+	var limits api.SimulationLimits
+	if !learn {
+		cfg, err := db.Or(ctx, c.pool).GetSettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if cfg.ServerBudgetOn {
+			limits.Budget = cfg.ServerBudgetGb.Int32
+		}
+		if cfg.RangeLimitOn {
+			limits.PerPerson = cfg.RangeLimit
+		}
+		if cfg.MaxDeploysOn {
+			limits.Concurrent = cfg.MaxDeploys
+		}
+		if cfg.RangeLifetimeOn {
+			limits.Hours = cfg.RangeLifetimeHours
+		}
+	}
 	out := []api.Simulation{}
-	for _, r := range rows {
+	review := sha256.New()
+	for i, r := range rows {
 		if len(out) == 0 || out[len(out)-1].ID != r.ID {
 			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
 			if learn && r.State != "live" {
 				s.Slug, s.Unit = "", ""
+			}
+			if !learn {
+				s.Limits = &limits
+				review.Reset()
+				fmt.Fprintf(review, "%d %s %v", s.ID, s.State, limits)
 			}
 			out = append(out, s)
 		}
@@ -276,17 +305,31 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			}
 		}
 		s := &out[len(out)-1]
+		if !learn {
+			if r.Unavailable {
+				seat.Problem = "Account unavailable. Check the participant’s access."
+			}
+			// Ignore transient progress and scores. A replacement must invalidate even a second removal.
+			fmt.Fprintf(review, "|%d %q %d %d %q %q", r.PersonID, r.Email, r.LastRange, seat.RangeID, seat.Readiness, seat.Problem)
+			if i+1 == len(rows) || rows[i+1].ID != s.ID {
+				s.Review = fmt.Sprintf("%x", review.Sum(nil))
+			}
+		}
 		s.Seats = append(s.Seats, seat)
 	}
 	return out, nil
 }
 
-func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string) (api.Simulation, error) {
+func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action, review string) (api.Simulation, error) {
 	var out api.Simulation
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
-		list, err := c.Simulations(ctx, by, false, id)
+		current, err := q.GetPerson(ctx, by.ID)
+		if err != nil || !eligible(current) || (!current.IsAdmin && !current.IsInstructor) {
+			return ErrSimulation
+		}
+		list, err := c.Simulations(ctx, current, false, id)
 		if err != nil {
 			return err
 		}
@@ -294,6 +337,9 @@ func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, 
 			return ErrSimulation
 		}
 		out = list[0]
+		if review != "" && review != out.Review {
+			return ErrSimulation
+		}
 		state := out.State
 		if action == "end" {
 			state = "ended"
@@ -309,6 +355,20 @@ func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, 
 				return err
 			}
 			if action == "launch" {
+				switch state {
+				case "scheduled":
+					if sc.CourseID != 0 && len(out.Seats) > 1 {
+						return ErrSimulation
+					}
+				case "preparing":
+					for _, seat := range out.Seats {
+						if seat.Readiness != "ready" {
+							return ErrSimulation
+						}
+					}
+				default:
+					return ErrSimulation
+				}
 				state = "live"
 			} else if state == "scheduled" {
 				state = "preparing"

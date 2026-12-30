@@ -4306,7 +4306,15 @@ export interface Scenario {
   vms: number /* int */;
   ram: number /* float64 */;
 }
+export interface SimulationLimits {
+  budget?: number /* int32 */;
+  perPerson?: number /* int32 */;
+  concurrent?: number /* int32 */;
+  hours?: number /* int32 */;
+}
 export interface Simulation {
+  review?: string;
+  limits?: SimulationLimits;
   id: number /* int64 */;
   scenarioId: number /* int64 */;
   name: string;

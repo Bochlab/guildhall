@@ -3216,16 +3216,24 @@ type Scenario struct {
 	VMs         int     `json:"vms"`
 	RAM         float64 `json:"ram"`
 }
+type SimulationLimits struct {
+	Budget     int32 `json:"budget,omitempty"`
+	PerPerson  int32 `json:"perPerson,omitempty"`
+	Concurrent int32 `json:"concurrent,omitempty"`
+	Hours      int32 `json:"hours,omitempty"`
+}
 type Simulation struct {
-	ID          int64            `json:"id"`
-	ScenarioID  int64            `json:"scenarioId"`
-	Name        string           `json:"name"`
-	Description string           `json:"description"`
-	StartsAt    time.Time        `json:"startsAt"`
-	State       string           `json:"state"`
-	Slug        string           `json:"slug,omitempty"`
-	Unit        string           `json:"unit,omitempty"`
-	Seats       []SimulationSeat `json:"seats"`
+	Review      string            `json:"review,omitempty"`
+	Limits      *SimulationLimits `json:"limits,omitempty"`
+	ID          int64             `json:"id"`
+	ScenarioID  int64             `json:"scenarioId"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	StartsAt    time.Time         `json:"startsAt"`
+	State       string            `json:"state"`
+	Slug        string            `json:"slug,omitempty"`
+	Unit        string            `json:"unit,omitempty"`
+	Seats       []SimulationSeat  `json:"seats"`
 }
 type SimulationSeat struct {
 	Readiness string    `json:"readiness,omitempty"`

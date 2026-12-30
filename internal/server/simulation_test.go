@@ -185,10 +185,13 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 	}
 }
 
-func (a *app) practicePair(admin, teacher string) string {
+func (a *app) practicePair(admin, teacher string, cookies ...*string) string {
 	a.approvedKali(admin)
-	for _, name := range []string{"alex", "bea"} {
-		a.addPerson(name+"@example.com", false, false)
+	for i, name := range []string{"alex", "bea"} {
+		cookie := a.addPerson(name+"@example.com", false, false)
+		if i < len(cookies) {
+			*cookies[i] = cookie
+		}
 	}
 	_, choices := a.list(admin, "/api/forge/scenarios/choices")
 	for _, sc := range choices {
@@ -240,5 +243,52 @@ func TestSimulationSeatReadiness(t *testing.T) {
 	x, y = a.pairSeats(admin)
 	if x["rangeId"] != good || y["rangeId"] != nil || y["readiness"] != "removed" {
 		t.Error("after clear", x, y)
+	}
+}
+
+func (a *app) reviewPair(cookie string) map[string]any {
+	_, list := a.list(cookie, "/api/teach/simulations")
+	return map[string]any{"review": list[0]["review"]}
+}
+
+func TestSimulationReleaseOnlyPrepared(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	var alex, bea string
+	path := a.practicePair(admin, admin, &alex, &bea)
+	before := a.reviewPair(admin)
+	a.must(200, a.do("POST", path+"deploy", before, "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	for i, seat := range []map[string]any{x, y} {
+		id := seat["rangeId"].(float64)
+		a.waitState(admin, id, "deploying")
+		if i == 0 {
+			a.must(409, a.do("POST", path+"launch", a.reviewPair(admin), "Cookie", admin))
+		}
+		a.ludus.FinishDeploy(rangeOf(t, a.ludus, fmt.Sprintf("guildhallp%d", i+2)).RangeID, "SUCCESS")
+		a.waitState(admin, id, "deployed")
+	}
+	a.must(409, a.do("POST", path+"launch", before, "Cookie", admin))
+	for _, who := range []string{alex, bea} {
+		if _, rows := a.list(who, "/api/ranges"); len(rows) != 0 {
+			t.Fatal("prepared Range opened early")
+		}
+	}
+	eventually(t, "preparation jobs complete", func() bool { return len(a.jobs("range")) == 0 })
+	ready := a.reviewPair(admin)
+	a.must(200, a.do("POST", path+"launch", ready, "Cookie", admin))
+	a.must(409, a.do("POST", path+"launch", ready, "Cookie", admin))
+	for i, who := range []string{alex, bea} {
+		_, rows := a.list(who, "/api/learn/simulations")
+		if len(rows) != 1 || rows[0]["state"] != "live" || rows[0]["review"] != nil {
+			t.Fatal("expected one private invitation", rows)
+		}
+		seats := rows[0]["seats"].([]any)
+		if len(seats) != 1 || seats[0].(map[string]any)["rangeId"] != []map[string]any{x, y}[i]["rangeId"] {
+			t.Fatal("changed seats", seats)
+		}
+	}
+	if len(a.jobs("range")) != 0 {
+		t.Fatal("release queued work")
 	}
 }
