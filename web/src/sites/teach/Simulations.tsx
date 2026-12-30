@@ -115,7 +115,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
     sim.cancelled ? "Invitations cancelled. Access was never released." : ended ? "Access closed. Results stay here after cleanup." : "Access is closed. Release when every Range is ready."
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
     <section className="panel grid gap-3">
-      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{sim.cancelled ? "Cancelled" : labels[sim.state]}</Badge><span className="text-small text-muted">{until(sim.startsAt)}</span>
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{sim.cancelled ? "Cancelled" : labels[sim.state]}</Badge><span className="text-small text-muted">{until(sim.startsAt)} · {sim.unit ? "Untimed CTF" : "Untimed practice"}</span>
         {sim.previousStart && !ended && <span className="text-small text-muted">Rescheduled from {until(sim.previousStart)}</span>}</div>
       <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
         <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
@@ -155,7 +155,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
             {scenario && <Allocation sim={sim} scenario={scenario} seats={ask.seat ? [ask.seat] : sim.seats} />}
             {ask.seat && <p>Other participants keep their machines. Graded attempts stay recorded. A new Range starts with a clean disk.</p>}
             {ask.op === "launch" ? <p>Start untimed practice now. Each participant can join as their Range becomes ready.</p> :
-              !live && <Note tone="warn">Access stays closed in Guildhall. An existing Ludus or WireGuard connection may still reach prepared machines. Verify isolation before a timed exercise.</Note>}
+              !live && <Note tone="warn">Access stays closed in Guildhall. An existing Ludus or WireGuard connection may still reach prepared machines. Timed runs are unavailable.</Note>}
           </>}
       </div>
     </ConfirmWindow>}

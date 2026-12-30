@@ -657,3 +657,36 @@ func TestSimulationCancelRacesRelease(t *testing.T) {
 	}
 	a.must(409, a.do("POST", path+"cancel", a.reviewPair(admin), "Cookie", admin))
 }
+
+func TestSimulationTimedUseUnavailable(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	var alex string
+	path := a.practicePair(admin, admin, &alex)
+	timed := func() {
+		body := a.reviewPair(admin)
+		body["timed"] = true
+		a.must(400, a.do("POST", path+"launch", body, "Cookie", admin))
+	}
+	_, runs := a.list(admin, "/api/teach/simulations")
+	a.must(400, a.do("POST", "/api/teach/simulations", map[string]any{"name": "Timed", "scenarioId": runs[0]["scenarioId"], "people": []int{2}, "startsAt": time.Now(), "timed": true}, "Cookie", admin))
+	timed()
+	a.must(200, a.do("POST", path+"deploy", a.reviewPair(admin), "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	first, late := x["rangeId"].(float64), y["rangeId"].(float64)
+	a.waitState(admin, first, "deploying")
+	a.waitState(admin, late, "deploying")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.waitState(admin, first, "deployed")
+	timed()
+	a.must(409, a.do("POST", path+"launch", a.reviewPair(admin), "Cookie", admin))
+	a.must(404, a.do("GET", fmt.Sprintf("/api/ranges/%v", first), nil, "Cookie", alex))
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp3").RangeID, "SUCCESS")
+	a.waitState(admin, late, "deployed")
+	a.start()
+	timed()
+	if _, rows := a.list(alex, "/api/ranges"); len(rows) != 0 {
+		t.Fatal("released after restart")
+	}
+	a.must(200, a.do("POST", path+"cancel", a.reviewPair(admin), "Cookie", admin))
+}

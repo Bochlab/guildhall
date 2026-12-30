@@ -44,7 +44,10 @@ func (s *Server) newScenario(w http.ResponseWriter, r *http.Request, p identity.
 	}
 }
 
+const untimedOnly = "Timed Simulations are unavailable. Guildhall cannot guarantee isolation before release or equal working time."
+
 type scheduleRequest struct {
+	Timed       bool      `json:"timed"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	StartsAt    time.Time `json:"startsAt"`
@@ -53,6 +56,10 @@ type scheduleRequest struct {
 }
 
 func (s *Server) schedule(w http.ResponseWriter, r *http.Request, p identity.Person, req scheduleRequest) {
+	if req.Timed {
+		fail(w, http.StatusBadRequest, untimedOnly)
+		return
+	}
 	id, err := s.cat.Schedule(r.Context(), p.ID, api.Simulation{Name: req.Name, Description: req.Description, StartsAt: req.StartsAt, ScenarioID: req.ScenarioID}, req.People)
 	if s.simulationOK(w, err) {
 		s.audit(r, "simulation.schedule", p.Email, "simulation", id)
@@ -87,11 +94,18 @@ func (s *Server) simulationActor(r *http.Request, by db.Person) func(context.Con
 func (s *Server) simulationAction(action string) asked {
 	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
 		ctx := r.Context()
-		var req catalog.SimulationDecision
+		var req struct {
+			catalog.SimulationDecision
+			Timed bool `json:"timed"`
+		}
 		if r.ContentLength != 0 && !decode(w, r, &req) {
 			return
 		}
-		sim, err := s.cat.SimulationAction(ctx, s.simulationActor(r, p), pathID(r), action, req, func(ctx context.Context, q *db.Queries, by db.Person, id int64) error {
+		if req.Timed && action != "cancel" && action != "end" {
+			fail(w, http.StatusBadRequest, untimedOnly)
+			return
+		}
+		sim, err := s.cat.SimulationAction(ctx, s.simulationActor(r, p), pathID(r), action, req.SimulationDecision, func(ctx context.Context, q *db.Queries, by db.Person, id int64) error {
 			return s.ranges.EndSimulation(ctx, q, by, id, requestID(r), func(rangeID int64, d ranges.DestroyRequest) error {
 				return s.recordSeatRemoval(ctx, q, r, by, rangeID, d)
 			})

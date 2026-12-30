@@ -26,7 +26,7 @@ export function SimulationNotice({ home = false }: { home?: boolean }) {
           <h2 className="mt-1 text-lead">{s.name}</h2>
           {!live && s.previousStart && <p className="text-small">Rescheduled from {until(s.previousStart)} to {until(s.startsAt)}.</p>}
           {home && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
-          {!live ? <p className="text-small text-muted">Your instructor will open access here.</p> : !ready &&
+          {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !ready &&
             <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}
         </div>
         {ready && <Button asChild><Link to={href}>Join Simulation</Link></Button>}

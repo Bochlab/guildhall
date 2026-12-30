@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Scenario, SimulationPerson, Status } from "@/api/types"
-import { Avatar, Button, Input, Loading, Note, ReadError } from "@/components/ui"
+import { Avatar, Badge, Button, Input, Loading, Note, ReadError } from "@/components/ui"
 import { until } from "@/lib/format"
 import { SearchBox } from "@/shared/SearchBox"
 import { base } from "./SimulationList"
@@ -28,7 +28,7 @@ function Plan({ scenario, seats, startsAt }: { scenario: Scenario; seats: number
   return <aside aria-label="Simulation plan" className="panel grid min-w-0 gap-3 max-sm:gap-1.5 max-sm:p-3 lg:sticky lg:top-[calc(var(--top)+1rem)]">
     <div>
       <h2 className="section-title mb-2 max-sm:sr-only">Simulation plan</h2>
-      <b className="font-display text-lead">{scenario.name}</b>
+      <div className="flex flex-wrap items-center gap-2"><b className="font-display text-lead">{scenario.name}</b><Badge tone="dim">{scenario.courseId ? "Untimed CTF" : "Untimed practice"}</Badge></div>
       <p className="text-small text-muted">{scenario.target}</p>
     </div>
     <div className="flex items-start gap-2"><CalendarDays className="mt-1 size-4 shrink-0 text-green" aria-hidden />
@@ -102,7 +102,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
         <label className="grid gap-1">Simulation name<Input value={name} maxLength={160} onChange={e => setName(e.target.value)} /></label>
         <label className="grid gap-1">Start time<Input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></label>
         {when && !startsAt && <Note tone="warn">Choose a valid local time. Check for a clock change on this date.</Note>}
-        <p className="text-small text-muted">Participants see their local time. You control when to open access.</p>
+        <p className="text-small text-muted">Participants see their local time. You open access. Timed runs are unavailable because existing connections may reach prepared machines.</p>
         <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
       </> : <>
         {people.isPending && <Loading what="accounts" />}

@@ -28,6 +28,7 @@ test("a reusable Scenario becomes a private scheduled Simulation with one Range 
     await page.getByRole("link", { name: "Schedule Simulation" }).click()
     await page.getByLabel("Simulation name").fill("New team")
     await page.getByLabel("Start time").fill("2099-12-30T12:00")
+    await expect(page.getByText("Untimed practice", { exact: true })).toBeVisible()
     await look(page, "simdetails")
     await page.getByRole("button", { name: "Choose participants" }).click()
     await page.getByRole("checkbox", { name: "sim@example.com" }).check()
