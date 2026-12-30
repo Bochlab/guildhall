@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,17 +15,29 @@ import (
 )
 
 var ErrSimulation = errors.New("This Simulation changed or is unavailable. Refresh and check the roster and released content.")
-var ErrScenario = errors.New("Choose an approved Range design or CTF unit, a name, and a description.")
+var ErrScenario = errors.New("Choose an approved Range design, Course Lab or CTF activity, a name, and a description.")
 var ErrRoster = errors.New("Choose a start time and active participants. Refresh the roster if an account changed.")
 
 func simulationText(name, description string) bool {
 	return strings.TrimSpace(name) != "" && len(name) <= 160 && strings.TrimSpace(description) != "" && len(description) <= 8000 && !strings.ContainsAny(name, "\r\n\x00") && !strings.ContainsRune(description, 0)
 }
 
+func gradedStyle(style string) bool { return style == "course" || style == "ctf" }
+
+// Only public prompts cross the boundary. Commands, expected values and
+// solutions stay in the release and instructor guide.
+func exercise(u api.CourseUnit) *api.SimulationTask {
+	task := &api.SimulationTask{Title: u.Title, PassMark: u.PassMark}
+	for _, k := range u.Checks {
+		task.Checks = append(task.Checks, api.LearnCheck{Key: k.Key, Kind: k.Kind, Description: k.Description, Points: k.Points, Required: k.Required})
+	}
+	return task
+}
+
 // Resolve the approved pair again when scheduling and when the seat is reserved.
 // A scenario never follows a replacement release automatically.
 func scenarioTarget(ctx context.Context, q *db.Queries, sc db.Scenario) (api.Scenario, error) {
-	out := api.Scenario{ID: sc.ID, Name: sc.Name, Description: sc.Description, BlueprintID: sc.BlueprintID, CourseID: sc.CourseID, Unit: sc.Unit}
+	out := api.Scenario{Previous: sc.Previous, Minutes: sc.Minutes, Rules: sc.Rules, Resources: sc.Resources, ID: sc.ID, Name: sc.Name, Description: sc.Description, BlueprintID: sc.BlueprintID, CourseID: sc.CourseID, Unit: sc.Unit}
 	b, err := q.GetBlueprint(ctx, sc.BlueprintID)
 	if err != nil {
 		return out, db.NoRow(err, ErrScenario)
@@ -35,7 +48,7 @@ func scenarioTarget(ctx context.Context, q *db.Queries, sc db.Scenario) (api.Sce
 		if err != nil {
 			return out, db.NoRow(err, ErrScenario)
 		}
-		if co.Style != "ctf" || co.Status != "approved" {
+		if !gradedStyle(co.Style) || co.Status != "approved" {
 			return out, ErrScenario
 		}
 		unit, err := FindUnit(co.Units, sc.Unit)
@@ -49,7 +62,23 @@ func scenarioTarget(ctx context.Context, q *db.Queries, sc db.Scenario) (api.Sce
 		if pinned.ID != b.ID || !b.ApprovedAt.Valid {
 			return out, ErrScenario
 		}
-		out.Target = fmt.Sprintf("%s v%d · %s · %s", co.Title, co.Version, unit.Title, b.Name)
+		if len(unit.Checks) == 0 {
+			return out, ErrScenario
+		}
+		out.Style = co.Style
+		if sc.ID == 0 {
+			out.Minutes = int32(unit.Minutes)
+			if co.Slug == "network-basics" && unit.Key == "three-faults" && unit.Blueprint == "small-network" && unit.PassMark == 1 && unit.Minutes == 45 && len(unit.Checks) == 7 {
+				out.Pilot = true
+				for _, item := range guideItems(co.Slug, []api.CourseUnit{unit}) {
+					if item.Solution == "" {
+						out.Pilot = false
+					}
+				}
+			}
+		}
+		out.Task = exercise(unit)
+		out.Target = fmt.Sprintf("%s v%d · %s · %s · %s", co.Title, co.Version, unit.Title, b.Name, b.Version)
 	} else if b.Status != "approved" || sc.Unit != "" {
 		return out, ErrScenario
 	}
@@ -84,7 +113,7 @@ func (c *Catalog) ScenarioChoices(ctx context.Context) ([]api.Scenario, error) {
 		out = append(out, target)
 	}
 	for _, co := range cs {
-		if co.Status != "approved" || co.Style != "ctf" {
+		if co.Status != "approved" || !gradedStyle(co.Style) {
 			continue
 		}
 		us, err := units(co)
@@ -92,7 +121,7 @@ func (c *Catalog) ScenarioChoices(ctx context.Context) ([]api.Scenario, error) {
 			return nil, err
 		}
 		for _, u := range us {
-			if u.Kind != KindRange {
+			if u.Kind != KindRange || len(u.Checks) == 0 {
 				continue
 			}
 			b, err := q.CourseDesign(ctx, db.CourseDesignParams{CourseID: co.ID, Slug: u.Blueprint})
@@ -132,7 +161,7 @@ func (c *Catalog) Scenarios(ctx context.Context) ([]api.Scenario, error) {
 	return out, nil
 }
 func (c *Catalog) NewScenario(ctx context.Context, x api.Scenario) (int64, error) {
-	if !simulationText(x.Name, x.Description) {
+	if !simulationText(x.Name, x.Description) || x.Minutes < 0 || len(x.Rules) > 4000 || len(x.Resources) > 4000 || strings.ContainsRune(x.Rules+x.Resources, 0) {
 		return 0, ErrScenario
 	}
 	var id int64
@@ -140,8 +169,33 @@ func (c *Catalog) NewScenario(ctx context.Context, x api.Scenario) (int64, error
 		if _, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit}); err != nil {
 			return err
 		}
+		if x.Previous != 0 {
+			if _, err := q.GetScenario(ctx, x.Previous); err != nil {
+				return db.NoRow(err, ErrScenario)
+			}
+		}
+		args := db.CreateScenarioParams{Name: x.Name, Description: x.Description, BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit, Previous: x.Previous, Minutes: x.Minutes, Rules: x.Rules, Resources: x.Resources}
+		if x.CourseID != 0 {
+			co, err := q.GetCourse(ctx, x.CourseID)
+			if err != nil {
+				return err
+			}
+			u, err := FindUnit(co.Units, x.Unit)
+			if err != nil {
+				return err
+			}
+			notes, err := q.GuideNotes(ctx, x.CourseID)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			b, err := json.Marshal(api.InstructorGuide{Revision: notes.Revision, Notes: notes.Notes, Items: guideItems(co.Slug, []api.CourseUnit{u})})
+			if err != nil {
+				return err
+			}
+			args.Guide = string(b)
+		}
 		var err error
-		id, err = q.CreateScenario(ctx, db.CreateScenarioParams{Name: x.Name, Description: x.Description, BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit})
+		id, err = q.CreateScenario(ctx, args)
 		return err
 	})
 	return id, err
@@ -320,6 +374,22 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 		if len(out) == 0 || out[len(out)-1].ID != r.ID {
 			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
 			s.Cancelled = r.Cancelled
+			if id != 0 {
+				s.Instructor, s.Minutes, s.Rules, s.Resources, s.Style = r.InstructorEmail, r.Minutes, r.Rules, r.Resources, r.Style
+				if learn && r.CourseID != 0 && r.State == "live" && gradedStyle(r.Style) {
+					q := db.Or(ctx, c.pool)
+					u, err := c.RangeUnit(ctx, r.CourseID, r.Unit)
+					if err != nil {
+						return nil, err
+					}
+					text, err := q.GetCourseFile(ctx, db.GetCourseFileParams{CourseID: r.CourseID, Path: u.Instructions})
+					if err != nil {
+						return nil, err
+					}
+					s.Task = exercise(u)
+					s.Task.Text = string(text)
+				}
+			}
 			if r.PreviousStart.Valid {
 				s.PreviousStart = &r.PreviousStart.Time
 			}
@@ -334,6 +404,21 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			out = append(out, s)
 		}
 		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
+		if id != 0 {
+			if r.Requested.Valid {
+				seat.Help = &api.SimulationHelp{Task: r.CurrentTask, Requested: r.Requested.Time}
+				if r.Acknowledged.Valid {
+					seat.Help.Acknowledged = &r.Acknowledged.Time
+				}
+				if r.Resolved.Valid {
+					seat.Help.Resolved = &r.Resolved.Time
+				}
+			}
+			if r.ReviewedAt.Valid {
+				seat.ReviewedAt = &r.ReviewedAt.Time
+				seat.Feedback = r.Feedback
+			}
+		}
 		if !learn {
 			seat.Readiness = readiness(r)
 			if r.StateSince.Valid {
@@ -366,6 +451,15 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			}
 		}
 		s.Seats = append(s.Seats, seat)
+	}
+	if id != 0 && len(out) == 1 && out[0].Style != "" && !out[0].Cancelled && (out[0].State == "live" || out[0].State == "ended") {
+		person := int64(0)
+		if learn {
+			person = by.ID
+		}
+		if err := c.evidence(ctx, &out[0], person, rows[0].CourseID, rows[0].Unit); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -536,21 +630,12 @@ func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person in
 	if err != nil || !eligible(instructor) || (!instructor.IsInstructor && !instructor.IsAdmin) {
 		return ErrSimulation
 	}
-	p, sc, _, err := c.Seat(ctx, sim, person)
+	_, sc, _, err := c.Seat(ctx, sim, person)
 	if err != nil {
 		return err
 	}
 	if _, err = scenarioTarget(ctx, q, sc); err != nil {
 		return err
-	}
-	if sc.CourseID != 0 {
-		co, err := q.StartedOn(ctx, db.StartedOnParams{PersonID: p.ID, Slug: sim.Slug})
-		if err == nil && co != sc.CourseID {
-			return ErrChangedStudy
-		}
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
 	}
 	return nil
 }
@@ -579,6 +664,13 @@ func (c *Catalog) SimulationDirectory(ctx context.Context, by db.Person) ([]api.
 			default:
 				run.Issues++
 			}
+			continue
+		}
+		if r.NeedsHelp {
+			if readiness(seat) == "ready" {
+				run.Ready++
+			}
+			run.Issues++
 			continue
 		}
 		switch readiness(seat) {

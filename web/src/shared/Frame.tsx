@@ -168,7 +168,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             </nav>
           )}
           <LoginEnded />
-          {(site === "learn" || site === "arena") && !["/", "/simulations"].includes(pathname) && !within("/learning", pathname) && <SimulationNotice />}
+          {(site === "learn" || site === "arena") && pathname !== "/" && !within("/simulations", pathname) && !location.search.includes("simulation=") && !within("/learning", pathname) && <SimulationNotice />}
           {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
             <Note tone="warn" role="status" className="mb-4">
               <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}

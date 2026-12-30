@@ -531,13 +531,7 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 		}
 		m := proj.measure(k, sitting)
 		co.Progress, co.PassedAt = &m.CourseStanding, m.PassedAt
-		// A private CTF seat opens just its selected unit. Independent Course
-		// grants still apply, including when another grant ends mid-run.
-		seatOnly := r.Style == "ctf" && slices.ContainsFunc(acc.simulations, func(row db.LiveChallengesRow) bool { return row.Slug == r.Slug }) && len(acc.grantsOf(r.Slug, "")) == 0
 		for _, au := range pubs {
-			if seatOnly {
-				continue
-			}
 			lu := publisherUnit(au)
 			if mk, ok := m.unitAt(au.index); ok {
 				lu.Satisfied = &mk.satisfied
@@ -546,9 +540,6 @@ func (c *Catalog) learn(ctx context.Context, v Viewer, slug string) ([]api.Learn
 			co.Units = append(co.Units, lu)
 		}
 		for _, u := range us {
-			if seatOnly && len(acc.grantsOf(r.Slug, u.Key)) == 0 {
-				continue
-			}
 			lu := api.LearnUnit{Kind: u.Kind, Page: u.Page, Key: u.Key, Title: u.Title, Instructions: u.Instructions, Text: text[textFile(u)],
 				Summary: u.Summary, Minutes: u.Minutes, PassMark: u.PassMark, Submits: u.Submits, MoveOn: u.MoveOn}
 			// An activity a Trainee opens in the Course player: not a Range Unit, which launches from its own page, nor a

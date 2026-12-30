@@ -281,7 +281,7 @@ function groupsForReview(home: HomeData) {
 function ChangeNotice({ run }: { run: Simulation }) {
   return <p id={`simulation-${run.id}`} className="text-small [overflow-wrap:anywhere]">
     {run.cancelled ? <>Cancelled · {run.name} · {until(run.startsAt)}</> :
-      <Link className="home-agenda-link" to={`/simulations#simulation-${run.id}`}>{run.name} · {run.previousStart && "Rescheduled · "}{until(run.startsAt)}</Link>}
+      <Link className="home-agenda-link" to={`/simulations/${run.id}`}>{run.name} · {run.previousStart && "Rescheduled · "}{until(run.startsAt)}</Link>}
   </p>
 }
 

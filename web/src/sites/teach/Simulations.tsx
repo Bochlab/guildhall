@@ -3,12 +3,13 @@ import { Plus } from "lucide-react"
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Scenario, Simulation, SimulationSeat, VM } from "@/api/types"
+import type { InstructorGuide, Scenario, Simulation, SimulationSeat, VM } from "@/api/types"
 import { Badge, nameOf, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { Cell, Table } from "@/shared/Listing"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
 import { minute, until } from "@/lib/format"
+import { Evidence } from "@/shared/SimulationWork"
 import { useLive } from "@/shared/live"
 import { useReturn } from "@/shared/place"
 import { useMe } from "@/shared/me"
@@ -115,12 +116,13 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
     sim.cancelled ? "Invitations cancelled. Access was never released." : ended ? "Access closed. Results stay here after cleanup." : "Access is closed. Release when every Range is ready."
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
     <section className="panel grid gap-3">
-      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{sim.cancelled ? "Cancelled" : labels[sim.state]}</Badge><span className="text-small text-muted">{until(sim.startsAt)} · {sim.unit ? "Untimed CTF" : "Untimed practice"}</span>
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{sim.cancelled ? "Cancelled" : labels[sim.state]}</Badge><span className="text-small text-muted">{until(sim.startsAt)} · {sim.style==="course" ? "Course Lab" : sim.unit ? "Untimed CTF" : "Untimed practice"}</span>
         {sim.previousStart && !ended && <span className="text-small text-muted">Rescheduled from {until(sim.previousStart)}</span>}</div>
       <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
         <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
         {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
       </details>
+      {sim.unit && <Guide key={sim.id} id={sim.id}/>}
       {!ended && !available && <Note tone="warn">This release is unavailable. Choose another published Scenario for a new Simulation.</Note>}
       <p>{summary}</p>
       <div className="flex flex-wrap gap-2">
@@ -216,7 +218,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
   const [attention, setAttention] = useState(false)
   const [search, setSearch] = useState("")
   const ended = sim.state === "ended"
-  const needsHelp = (s: SimulationSeat) => ended ? ["stalled", "unknown", "replaced", "retrying", "removing"].includes(s.cleanup ?? "") : (s.readiness === "failed" || s.readiness === "unknown" || s.readiness === "removed" ||
+  const needsHelp = (s: SimulationSeat) => ended ? ["stalled", "unknown", "replaced", "retrying", "removing"].includes(s.cleanup ?? "") : (!!s.help && !s.help.resolved || s.readiness === "failed" || s.readiness === "unknown" || s.readiness === "removed" ||
     s.readiness === "removing" || (s.readiness === "unallocated" && sim.state !== "scheduled"))
   const preparing = sim.seats.filter(s => s.readiness === "preparing").length
   const issues = sim.seats.filter(needsHelp).length
@@ -267,8 +269,8 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
                 {stage && <p className="text-small">{stage.says}</p>}
               </Cell>
               <Cell label="Last change">{seat.stateSince ? <time dateTime={seat.stateSince}>{minute(seat.stateSince)}</time> : "Unknown"}</Cell>
-              {!ended && <Cell label="Help age"><span className="text-muted">Unavailable</span></Cell>}
-              <Cell label="Result">{seat.total ? <b>{seat.points ?? 0} / {seat.total} points</b> : sim.unit ? "No grade" : "Practice"}</Cell>
+              {!ended && <Cell label="Help age"><SeatHelp sim={sim} seat={seat}/></Cell>}
+              <Cell label="Result">{sim.unit ? <><Evidence seat={seat}/>{ended && !sim.cancelled && <Review sim={sim} seat={seat}/>}</> : "Practice"}</Cell>
               <td>
                 {!!seat.cleanupId && <Link className="text-small underline" to={"?" + new URLSearchParams({ ...Object.fromEntries(params), cleanup: String(seat.cleanupId) })}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
                 {!ended && deployed && <Button variant="normal" size="sm" id={"inspect-" + seat.rangeId} aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
@@ -371,4 +373,110 @@ function watchWidth(change: () => void) {
   const media = matchMedia(narrowView)
   media.addEventListener("change", change)
   return () => media.removeEventListener("change", change)
+}
+
+type Participant = { sim: Simulation; seat: SimulationSeat }
+function useResponse({ sim, seat }: Participant) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ action, feedback }: { action: string; feedback?: string }) =>
+      api(base + "/" + sim.id + "/help", {
+        action,
+        personId: seat.personId,
+        requested: seat.help?.requested,
+        feedback,
+        previous: seat.feedback,
+      }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["simulations", sim.id] }),
+  })
+}
+
+function SeatHelp({ sim, seat }: Participant) {
+  const reply = useResponse({ sim, seat })
+  const h = seat.help
+  const [now, tick] = useState(() => Date.now())
+  useEffect(() => {
+    if (!h || h.resolved) return
+    const timer = window.setInterval(() => tick(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [h])
+  if (!h) return <span className="text-muted">No request</span>
+  if (h.resolved) return <span>Resolved · {minute(h.resolved)}</span>
+  const minutes = Math.max(0, Math.floor((now - Date.parse(h.requested!)) / 60000))
+  return (
+    <div className="grid gap-1 text-small">
+      <b className="text-gold">{h.task}</b>
+      <span>
+        {h.acknowledged ? "Acknowledged" : "Waiting"} · {minutes ? minutes + " min" : "Just now"}
+      </span>
+      <Button
+        size="sm"
+        variant="normal"
+        disabled={reply.isPending}
+        onClick={() => reply.mutate({ action: h.acknowledged ? "resolve" : "acknowledge" })}
+      >
+        {h.acknowledged ? "Resolve request" : "Acknowledge"}
+      </Button>
+      {reply.isError && <p role="alert">{reply.error.message}</p>}
+    </div>
+  )
+}
+
+function Review({ sim, seat }: Participant) {
+  const reply = useResponse({ sim, seat })
+  const [note, write] = useState(seat.feedback ?? "")
+  return (
+    <details className="mt-2">
+      <summary>Review</summary>
+      <label className="grid gap-1">
+        Feedback for {nameOf(seat.email!)}
+        <textarea className="input" maxLength={4000} value={note} onChange={(e) => write(e.target.value)} />
+      </label>
+      <Button
+        size="sm"
+        variant="normal"
+        disabled={!note.trim() || note === seat.feedback || reply.isPending}
+        onClick={() => reply.mutate({ action: "feedback", feedback: note })}
+      >
+        Release feedback
+      </Button>
+      {reply.isError && <p role="alert">{reply.error.message}</p>}
+    </details>
+  )
+}
+
+function Guide({ id }: { id: number }) {
+  const [open, setOpen] = useState(false)
+  const query = useQuery({
+    queryKey: ["simulation-guide", id],
+    queryFn: () => api<InstructorGuide>(base + "/" + id + "/guide"),
+    enabled: open,
+    gcTime: 0,
+  })
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Instructor guide</summary>
+      {open &&
+        (query.isError ? (
+          <ReadError what="Guide" error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
+        ) : query.isPending ? (
+          <Loading what="guide" />
+        ) : (
+          <>
+            {query.data.notes && <p className="my-3 whitespace-pre-wrap">{query.data.notes}</p>}
+            {query.data.items.map((k) => (
+              <div className="my-2 grid gap-1 rounded-md bg-control p-3 text-ui" key={k.key}>
+                <b>{k.prompt}</b>
+                <p>{k.ask}</p>
+                {k.hints.map((hint, i) => (
+                  <p key={i}>{hint}</p>
+                ))}
+                {k.solution && <p className="whitespace-pre-wrap text-accent">{k.solution}</p>}
+                <p>{k.verify}</p>
+              </div>
+            ))}
+          </>
+        ))}
+    </details>
+  )
 }

@@ -73,7 +73,8 @@ function Evidence({ record }: { record: string }) {
   const x: LearningResult = detail.data.items[0]
   return <div className="mb-3 grid gap-2 rounded-md bg-control p-3 text-ui">
     <p className="text-muted">Record {x.key}{x.release && ` · Release #${x.release}`}{x.activity && ` · ${x.kind === "simulation" || x.kind === "attempt" ? "Run" : "Assignment"} #${x.activity}`}</p>
-    {x.attempt && <p>Attempt #{x.attempt}{x.counted && ` · Counted pass #${x.counted}`}{x.latest && ` · Latest #${x.latest}`}</p>}
+    {x.attempt && <p>Attempt #{x.attempt}{x.counted && ` · Counted ${x.activity && (x.kind==="simulation" || x.kind==="attempt") ? "attempt" : "pass"} #${x.counted}`}{x.latest && ` · Latest #${x.latest}`}</p>}
+    {x.activity && (x.kind==="simulation" || x.kind==="attempt") && <Link className="text-accent underline" to={"/simulations/"+x.activity}>Open Simulation</Link>}
     {x.kind === "campaign" && <p>{x.versions?.map((v,i) => `Course ${i+1} · ${v ? "v"+v : "version unavailable"}`).join(", ") || "Course versions unavailable"}</p>}
     {x.feedback && <p className="whitespace-pre-wrap">{x.feedback}</p>}
     {x.kind === "portfolio" && <Link className="text-accent underline" to={`/campaigns/${x.activity}#campaign-assessment`}>Released grade</Link>}

@@ -28,7 +28,7 @@ function Plan({ scenario, seats, startsAt }: { scenario: Scenario; seats: number
   return <aside aria-label="Simulation plan" className="panel grid min-w-0 gap-3 max-sm:gap-1.5 max-sm:p-3 lg:sticky lg:top-[calc(var(--top)+1rem)]">
     <div>
       <h2 className="section-title mb-2 max-sm:sr-only">Simulation plan</h2>
-      <div className="flex flex-wrap items-center gap-2"><b className="font-display text-lead">{scenario.name}</b><Badge tone="dim">{scenario.courseId ? "Untimed CTF" : "Untimed practice"}</Badge></div>
+      <div className="flex flex-wrap items-center gap-2"><b className="font-display text-lead">{scenario.name}</b><Badge tone="dim">{scenario.style === "course" ? "Course Lab" : scenario.courseId ? "Untimed CTF" : "Untimed practice"}</Badge></div>
       <p className="text-small text-muted">{scenario.target}</p>
     </div>
     <div className="flex items-start gap-2"><CalendarDays className="mt-1 size-4 shrink-0 text-green" aria-hidden />

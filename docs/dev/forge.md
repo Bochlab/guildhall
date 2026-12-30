@@ -4,7 +4,9 @@ How content is written, tested, approved and released.
 
 ## Finding and preparing work
 
-Open **Courses** for draft and released cards. A card opens a saved overview with the learner outline, Path membership and links to editing and publication. The list view retains the review workflow. The existing project and library URLs still open. **Ranges** holds reusable designs. **Scenarios** shows availability, version and cost per participant. Search approved practice designs or graded activities, write a briefing and compare the advance, live and staff previews. Only instructors can schedule [a run](ranges.md#simulations). See [Simulations](ranges.md#simulations).
+Open **Courses** for draft and released cards. A card opens a saved overview with the learner outline, Path membership and links to editing and publication. The list view retains the review workflow. The existing project and library URLs still open. **Ranges** holds reusable designs. **Scenarios** shows availability, version and cost per participant. Search approved practice designs or graded activities, write a briefing and compare the advance, live and staff previews. Only instructors can schedule [a run](ranges.md#simulations). **Create revision** starts from the saved briefing and keeps earlier runs intact.
+
+For a graded example, publish **Small network** and **Network basics**. In **Scenarios**, select **New Scenario**, find **Three faults** and choose **Use outage briefing**. Review the suggested objectives and the 45-minute estimate, then save **The intranet is down**. The seven Checks total 100 points. Both services are required and the Lab needs all 100 points. The Course stays unchanged.
 
 **Paths** reads existing Course tags and separate ordered drafts. Saving a draft never edits a Course. An Admin publishes the exact reviewed order after the server checks every Course is public and approved. Learn only adds an order when the learner can open every step. A Campaign copies the order into Teach and keeps its own membership, dates and assessment rules.
 

@@ -221,14 +221,14 @@ ORDER BY r.person_id, r.name;
 
 -- name: HoldsUnitRange :one
 -- Whether the person holds a Range of this Range Unit, in any state until it is gone.
-SELECT EXISTS (SELECT 1 FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3);
+SELECT EXISTS (SELECT 1 FROM ranges WHERE ranges.person_id = $1 AND course = $2 AND unit = $3 AND NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id));
 
 -- name: GetRange :one
 SELECT * FROM ranges WHERE id = $1;
 
 -- name: ListRanges :many
 -- The Ranges of some people (db.Who).
-SELECT r.*, EXISTS (SELECT 1 FROM simulation_seats ss WHERE ss.range_id=r.id) AS simulation, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
+SELECT r.*, CAST(coalesce((SELECT ss.simulation_id FROM simulation_seats ss WHERE ss.range_id=r.id),0) AS bigint) AS simulation, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 LEFT JOIN blueprint_settings t ON t.slug = b.slug
 WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
@@ -905,7 +905,7 @@ WHERE m.course_id = $1 ORDER BY p.email;
 -- current version only, so a new Approval starts a fresh board. An Exam's Attempts (those with an Assignment) are
 -- private to its review, so they never score, even after the Course is replaced by a CTF.
 SELECT a.person_id, a.unit, a.points, a.created_at, a.id FROM attempts a
-WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND a.assignment_id IS NULL
+WHERE a.simulation_id=0 AND a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND a.assignment_id IS NULL
 ORDER BY a.created_at, a.id;
 
 -- name: AddRangeCheck :exec
@@ -923,7 +923,7 @@ SELECT * FROM range_checks WHERE range_id = $1 ORDER BY check_key;
 -- name: UnitRange :one
 -- The person's Range of a Range Unit; one at a time.
 SELECT * FROM ranges WHERE ranges.person_id = $1 AND ranges.course = $2 AND ranges.unit = $3
-AND NOT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id WHERE z.range_id=ranges.id AND s.state <> 'live');
+AND NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id);
 
 -- name: ListPersonReleases :many
 -- The release of each Course that each of some people (db.Who) is on, the one that decides last: of those an Assignment or
@@ -952,7 +952,7 @@ SELECT person_id, course_id FROM course_people WHERE slug = $1;
 
 -- name: BeingGraded :many
 -- The people with a Submit of the Course that is not graded yet.
-SELECT DISTINCT person_id FROM attempts WHERE course = $1 AND graded_at IS NULL;
+SELECT DISTINCT person_id FROM attempts WHERE simulation_id=0 AND course = $1 AND graded_at IS NULL;
 
 -- name: MoveStarted :exec
 -- The person, who started the Course, goes on with release id.
@@ -988,9 +988,9 @@ SELECT id FROM courses WHERE slug = $1 AND status = 'approved';
 SELECT * FROM blueprints WHERE slug = $1 AND status = 'approved' ORDER BY id DESC LIMIT 1;
 
 -- name: InsertAttempt :one
-INSERT INTO attempts (person_id, course, unit, course_id, range_id, answers, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed)
+INSERT INTO attempts (person_id, course, unit, course_id, range_id, answers, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed,simulation_id)
 VALUES (@person_id, @course, @unit, @course_id, @range_id, @answers, @xp, @assignment_id,
-    @logs_since, @logs_until, @log_marks, @log_ends, sqlc.narg(launch_id), sqlc.narg(action), @range_confirmed) RETURNING *;
+    @logs_since, @logs_until, @log_marks, @log_ends, sqlc.narg(launch_id), sqlc.narg(action), @range_confirmed,@simulation_id) RETURNING *;
 
 -- name: LaunchAttemptByAction :one
 -- The Attempt action $2 made on launch $1, if any.
@@ -1016,7 +1016,7 @@ SELECT * FROM attempts WHERE id = $1;
 SELECT * FROM attempts WHERE range_id = $1 AND assignment_id IS NOT NULL AND graded_at IS NULL ORDER BY id;
 
 -- name: GradeAttempt :execrows
-UPDATE attempts SET graded_at = now(), points = @points, total = @total, passed = @passed, results = @results, note = @note, given_back = @given_back
+UPDATE attempts SET graded_at = now(), points = @points, total = @total, passed = @passed, results = @results, note = @note, given_back = @given_back, incomplete = @incomplete
 WHERE id = @id AND graded_at IS NULL;
 
 -- name: HoldAttempt :exec
@@ -1032,7 +1032,7 @@ ON CONFLICT DO NOTHING;
 SELECT sqlc.embed(attempts), CAST(unit_passes.attempt_id IS NOT NULL AS boolean) AS earned
 FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
     AND unit_passes.person_id = attempts.person_id AND unit_passes.course = attempts.course AND unit_passes.unit = attempts.unit -- its key
-WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
+WHERE attempts.simulation_id=0 AND attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC;
 
 -- name: HintsOpened :many
 SELECT unit, check_key, opened FROM hints_opened WHERE person_id = $1 AND course_id = $2 ORDER BY unit, check_key;
@@ -1193,13 +1193,13 @@ SELECT person_id, course, unit, passed_at FROM unit_passes WHERE person_id BETWE
 -- name: ListHeldRanges :many
 -- Every Range held now, with the Blueprint it was launched from, for the Assignments page.
 SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at, r.exam, r.sitting
-FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id;
+FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) ORDER BY r.id;
 
 -- name: CourseVersionWorkers :one
 -- How many people worked on Course version $1, as the standing counts it (ListVersionActivity): started, made an Attempt at it,
 -- launched one of its Range Units or AUs, or took a sitting on it.
 SELECT CAST(count(DISTINCT x.person_id) AS integer) FROM (
-    SELECT a.person_id FROM attempts a WHERE a.course_id = CAST($1 AS bigint)
+    SELECT a.person_id FROM attempts a WHERE a.simulation_id=0 AND a.course_id = CAST($1 AS bigint)
     UNION SELECT v.person_id FROM course_version_launches v WHERE v.course_id = CAST($1 AS bigint)
     UNION SELECT s.person_id FROM course_starts s WHERE s.course_id = CAST($1 AS bigint)
     UNION SELECT g.person_id FROM registrations g JOIN launches l ON l.registration_id = g.id WHERE g.course_id = CAST($1 AS bigint)
@@ -1259,9 +1259,9 @@ DELETE FROM class_people WHERE class_id = $1 AND person_id = $2;
 -- Unit whose Range is gone with no Attempt is kept too, naming no unit: the version is still the one worked on.
 SELECT CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(x.unit AS text) AS unit, CAST(x.au AS integer) AS au FROM (
     SELECT course_id, coalesce(assignment_id, 0) AS sitting, unit, -1 AS au, created_at AS at FROM attempts
-        WHERE attempts.person_id = $1 AND course_id IS NOT NULL
+        WHERE attempts.simulation_id=0 AND attempts.person_id = $1 AND course_id IS NOT NULL
     UNION ALL
-    SELECT course_id, sitting, unit, -1, created_at FROM ranges WHERE ranges.person_id = $1 AND course_id IS NOT NULL AND unit <> ''
+    SELECT course_id, sitting, unit, -1, created_at FROM ranges WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id) AND ranges.person_id = $1 AND course_id IS NOT NULL AND unit <> ''
     UNION ALL
     SELECT g.course_id, g.sitting, '', l.au_index, l.created_at FROM launches l JOIN registrations g ON g.id = l.registration_id
         WHERE g.person_id = $1 AND l.mode = 'Normal'
@@ -1636,7 +1636,7 @@ SELECT at FROM audit_events WHERE outcome <> 'denied' ORDER BY id LIMIT 1;
 -- Each committed pass of a Range Unit on an exact Course version, outside Exams: the first graded passing Attempt of
 -- each person, version and unit; of some people (db.Who).
 SELECT person_id, CAST(course_id AS bigint) AS course_id, unit, CAST(min(graded_at) AS timestamptz) AS at FROM attempts
-WHERE passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
+WHERE simulation_id=0 AND passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
     AND person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY person_id, course_id, unit;
 
@@ -1657,7 +1657,7 @@ WHERE g.course_id = $1;
 -- name: VersionScores :many
 -- Each Range Unit of Course version $1: its graded Attempts, ordinary and in Exam sittings, and the best points of one.
 SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer) AS best, CAST(max(total) AS integer) AS total FROM attempts
-WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
+WHERE simulation_id=0 AND course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit;
 
 -- name: CountAnswer :exec
 -- At most @most different wrong answers of one registration to one question are kept, so that nobody fills the database
@@ -1686,7 +1686,7 @@ GROUP BY g.person_id, a.unit, a.question;
 -- The Check results of each graded Attempt on Course version $1. An Exam's count once it is signed off; exam is whether
 -- the version is one, whose Attempts are all in a sitting.
 SELECT a.person_id, a.unit, a.results FROM attempts a
-WHERE a.course_id = sqlc.arg(course_id) AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST(sqlc.arg(exam) AS boolean)
+WHERE a.simulation_id=0 AND a.course_id = sqlc.arg(course_id) AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST(sqlc.arg(exam) AS boolean)
     OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''));
 
 -- name: VersionQuizScores :many
@@ -1712,14 +1712,14 @@ WHERE g.person_id = $1 AND g.course_id = $2 ORDER BY l.id;
 -- name: PersonVersionAttempts :many
 -- Person $1's Attempts at Course version $2: never the answers or results.
 SELECT id, unit, created_at, graded_at, given_back, points, total, passed, CAST(coalesce(launch_id, 0) AS bigint) AS launch_id, CAST(coalesce(assignment_id, 0) AS bigint) AS assignment_id
-FROM attempts WHERE person_id = $1 AND course_id = $2 ORDER BY id;
+FROM attempts WHERE simulation_id=0 AND person_id = $1 AND course_id = $2 ORDER BY id;
 
 -- name: ListVersionActivity :many
 -- Each person's work on each Course version: Attempts at it, launches of its Range Units and launches of its AUs, with
 -- how many Attempts that count and when last, by sitting: an Exam's work is its sitting's (the Assignment it is sat through), 0 for
 -- ordinary learning; of some people (db.Who).
 SELECT CAST(x.person_id AS bigint) AS person_id, CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(sum(x.attempts) AS integer) AS attempts, CAST(max(x.at) AS timestamptz) AS last_at FROM (
-    SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts
+    SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts WHERE simulation_id=0
     UNION ALL SELECT person_id, course_id, 0, 0, launched_at FROM course_version_launches
     UNION ALL SELECT person_id, course_id, 0, 0, started_at FROM course_starts
     UNION ALL SELECT g.person_id, g.course_id, g.sitting, 0, coalesce(l.settled_at, l.created_at) FROM launches l
@@ -1750,7 +1750,7 @@ UPDATE people SET deleting = false WHERE id = $1;
 -- The Attempts of an Admin's results export that pass the filters, in id order.
 SELECT a.id, a.person_id, a.course, a.course_id, v.version, a.unit, a.assignment_id, a.points, a.total, a.passed, a.graded_at, a.created_at
 FROM attempts a JOIN courses v ON v.id = a.course_id
-WHERE NOT a.given_back AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR a.person_id = sqlc.narg(person_id))
+WHERE a.simulation_id=0 AND NOT a.given_back AND (CAST(sqlc.narg(person_id) AS bigint) IS NULL OR a.person_id = sqlc.narg(person_id))
     AND (CAST(sqlc.narg(course_id) AS bigint) IS NULL OR a.course_id = sqlc.narg(course_id))
     AND (CAST(sqlc.narg(slug) AS text) IS NULL OR a.course = sqlc.narg(slug))
     AND (CAST(sqlc.narg(since) AS timestamptz) IS NULL OR a.created_at >= sqlc.narg(since))
@@ -2441,7 +2441,7 @@ UPDATE lms_sessions SET problem = $2, stopped = $3 WHERE id = $1 AND NOT stopped
 UPDATE lms_sessions SET stopped = false WHERE id = $1;
 
 -- name: UngradedSubmit :one
-SELECT EXISTS (SELECT 1 FROM attempts WHERE person_id = $1 AND course = $2 AND unit = $3 AND graded_at IS NULL);
+SELECT EXISTS (SELECT 1 FROM attempts WHERE simulation_id=0 AND person_id = $1 AND course = $2 AND unit = $3 AND graded_at IS NULL);
 
 -- name: LMSSessionsToEnd :many
 -- Those asked to end, unseen since @idle, or since @login when they have a Range, or whose Range is gone after a graded
@@ -2449,9 +2449,9 @@ SELECT EXISTS (SELECT 1 FROM attempts WHERE person_id = $1 AND course = $2 AND u
 SELECT s.* FROM lms_sessions s WHERE s.ended_at IS NULL
     AND (s.ending
         OR s.seen_at < @login
-        OR (s.seen_at < @idle AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit AND r.state <> 'failed'))
-        OR (s.graded AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit)))
-    AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.person_id = s.person_id AND a.course = s.slug AND a.unit = s.unit AND a.graded_at IS NULL);
+        OR (s.seen_at < @idle AND NOT EXISTS (SELECT 1 FROM ranges r WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) AND r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit AND r.state <> 'failed'))
+        OR (s.graded AND NOT EXISTS (SELECT 1 FROM ranges r WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) AND r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit)))
+    AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.simulation_id=0 AND a.person_id = s.person_id AND a.course = s.slug AND a.unit = s.unit AND a.graded_at IS NULL);
 
 -- name: AddLMSStatement :exec
 INSERT INTO lms_statements (id, session_id, seq, verb, body, at) VALUES ($1, $2, $3, $4, $5, $6);
@@ -2535,7 +2535,7 @@ SELECT published FROM study_paths WHERE published_at IS NOT NULL ORDER BY publis
 UPDATE study_paths SET published = '', published_at = NULL, revision = revision + 1 WHERE id = @id AND revision = @base;
 
 -- name: CreateScenario :one
-INSERT INTO scenarios (name,description,blueprint_id,course_id,unit) VALUES ($1,$2,$3,$4,$5) RETURNING id;
+INSERT INTO scenarios (name,description,blueprint_id,course_id,unit,previous,minutes,rules,resources,guide) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id;
 
 -- name: GetScenario :one
 SELECT * FROM scenarios WHERE id = $1;
@@ -2568,12 +2568,6 @@ AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state 
 -- name: LockedSeat :one
 SELECT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = $1 AND s.state <> 'live');
 
--- name: LiveChallenges :many
-SELECT c.slug, sc.unit, z.person_id, z.last_range FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
-JOIN scenarios sc ON sc.id = s.scenario_id JOIN courses c ON c.id = sc.course_id
-JOIN course_people cp ON cp.course_id = c.id AND cp.person_id = z.person_id
-WHERE z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint) AND s.state = 'live' AND z.range_id IS NOT NULL;
-
 -- name: SimulationSteps :many
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
 JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
@@ -2589,6 +2583,9 @@ AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
+ z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
+ sc.minutes, sc.rules, sc.resources, CAST(coalesce(c.style,'') AS text) AS style,
+ CAST(coalesce((SELECT teacher.email FROM people teacher WHERE teacher.id=s.instructor_id),'') AS text) AS instructor_email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
@@ -2598,12 +2595,14 @@ FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
-LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
+LEFT JOIN simulation_help help ON help.simulation_id=s.id AND help.person_id=z.person_id
+LEFT JOIN attempts a ON a.id = (SELECT x.id FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
     (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
- AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
+ AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back AND NOT x.incomplete
+ ORDER BY x.passed DESC,x.points DESC,x.id LIMIT 1)
 WHERE (CAST(@simulation AS bigint) = 0 OR s.id = @simulation)
 AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
-AND (@from_person <> @to_person OR s.state <> 'ended' OR s.cancelled)
+AND (@from_person <> @to_person OR s.state <> 'ended' OR s.cancelled OR @simulation <> 0)
 AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 ORDER BY s.starts_at DESC,s.id DESC,p.email;
 
@@ -2632,6 +2631,7 @@ WHERE range_id = CAST(@equipment AS bigint);
 -- name: SimulationDirectory :many
 -- No instructions, identities, attempts or deployment logs on the directory and Home.
 SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,
+ EXISTS (SELECT 1 FROM simulation_help h WHERE h.simulation_id=s.id AND h.person_id=z.person_id AND h.resolved IS NULL) AS needs_help,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
  CAST(coalesce(r.state,'') AS text) AS range_state
@@ -2665,10 +2665,10 @@ WITH grants AS (
  UNION ALL
  SELECT h.simulation_id, h.range_id FROM simulation_prior_ranges h WHERE h.person_id = @person
 ), tries AS (
- SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.points, a.total,
+ SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.points, a.total, a.incomplete,
         pass.attempt_id AS counted, CASE WHEN pass.attempt_id=a.id THEN a.xp ELSE 0 END AS xp,
-        coalesce(s.simulation_id,0) AS run
- FROM attempts a LEFT JOIN seats s ON s.equipment=a.range_id
+        coalesce(nullif(a.simulation_id,0),s.simulation_id,0) AS run
+ FROM attempts a LEFT JOIN seats s ON a.simulation_id=0 AND s.equipment=a.range_id
  LEFT JOIN unit_passes pass ON pass.person_id=a.person_id AND pass.course=a.course AND pass.unit=a.unit
  JOIN courses c ON c.id=a.course_id
  WHERE a.person_id = @person AND a.assignment_id IS NULL AND c.style <> 'exam'
@@ -2693,7 +2693,8 @@ WITH grants AS (
  FROM exam_takes e WHERE e.person_id = @person AND (e.ended_at IS NOT NULL OR e.signed_at IS NOT NULL) AND e.course_id IS NOT NULL
  UNION ALL
  SELECT 'simulation',s.id,s.starts_at,s.name,sc.course_id,CASE WHEN z.last_range=0 OR z.problem<>'' THEN 'unavailable' ELSE 'ungraded' END,
-        coalesce((SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
+        coalesce((SELECT t.id FROM tries t WHERE t.run=s.id AND t.graded_at IS NOT NULL AND NOT t.given_back AND NOT t.incomplete
+          ORDER BY t.passed DESC,t.points DESC,t.id LIMIT 1),(SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
  FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
  WHERE z.person_id = @person AND s.state='ended' AND NOT s.cancelled
  UNION ALL
@@ -2725,7 +2726,8 @@ SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT c
  CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
  CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
  CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled,
- CAST(coalesce(counted.id,0) AS bigint) AS counted,
+ CAST(CASE WHEN t.run>0 THEN coalesce((SELECT x.id FROM tries x WHERE x.run=t.run AND x.graded_at IS NOT NULL AND NOT x.given_back AND NOT x.incomplete
+  ORDER BY x.passed DESC,x.points DESC,x.id LIMIT 1),0) ELSE coalesce(counted.id,0) END AS bigint) AS counted,
  CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
  CAST(coalesce(checks.results,'[]') AS text) AS checks,
  CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
@@ -2762,3 +2764,58 @@ ORDER BY g.assignment_id,g.class_id;
 
 -- name: PersonalStarts :many
 SELECT course_id FROM course_starts WHERE person_id = $1;
+
+-- name: LiveSeatRange :one
+SELECT r.* FROM ranges r JOIN simulation_seats z ON z.range_id=r.id AND z.person_id=r.person_id
+JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+WHERE s.id = @simulation AND s.state='live' AND z.person_id = @person AND r.id = @equipment
+AND sc.course_id = @release AND sc.unit = @activity AND r.course_id=sc.course_id AND r.unit=sc.unit AND r.blueprint_id=sc.blueprint_id;
+
+-- name: SimulationEvidence :many
+SELECT a.id,a.person_id,a.created_at,a.graded_at,a.points,a.total,a.passed,a.given_back,a.results,a.note
+FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+JOIN attempts a ON a.person_id=z.person_id AND a.course_id=sc.course_id AND a.unit=sc.unit
+AND (a.simulation_id=z.simulation_id OR (a.simulation_id=0 AND (a.range_id=z.last_range OR a.range_id IN
+(SELECT h.range_id FROM simulation_prior_ranges h WHERE h.person_id=z.person_id AND h.simulation_id=z.simulation_id))))
+WHERE z.simulation_id = @simulation AND (CAST(@person AS bigint)=0 OR z.person_id = @person)
+ORDER BY a.id DESC;
+
+-- name: SeatGrading :one
+SELECT EXISTS (SELECT 1 FROM attempts WHERE simulation_id=$1 AND person_id=$2 AND graded_at IS NULL);
+
+-- name: SeatAction :one
+SELECT * FROM attempts WHERE simulation_id=$1 AND person_id=$2 AND action=$3;
+
+-- name: AskForHelp :execrows
+INSERT INTO simulation_help (simulation_id,person_id,task,requested)
+SELECT s.id,z.person_id,CAST(@task AS text),CAST(@at AS timestamptz)
+FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id
+WHERE s.id = @simulation AND z.person_id = @person AND s.state <> 'ended'
+ON CONFLICT(simulation_id,person_id) DO UPDATE SET task=excluded.task,requested=excluded.requested,acknowledged=NULL,resolved=NULL
+WHERE simulation_help.resolved IS NOT NULL AND simulation_help.requested < excluded.requested;
+
+-- name: RespondToHelp :execrows
+UPDATE simulation_help SET acknowledged=coalesce(acknowledged,CAST(@at AS timestamptz)),
+ resolved=CASE WHEN CAST(@resolve AS boolean) THEN CAST(@at AS timestamptz) ELSE resolved END
+WHERE simulation_id = @simulation AND person_id = @person AND requested = @requested AND resolved IS NULL
+AND (acknowledged IS NULL OR CAST(@resolve AS boolean))
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation AND s.state <> 'ended' AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner));
+
+-- name: ReleaseSimulationFeedback :execrows
+UPDATE simulation_seats SET feedback = @feedback, reviewed_at=CAST(@at AS timestamptz)
+WHERE simulation_id = @simulation AND person_id = @person AND feedback = @previous
+AND EXISTS (SELECT 1 FROM simulations s JOIN scenarios sc ON s.scenario_id=sc.id
+WHERE s.id = @simulation AND s.state='ended' AND NOT s.cancelled AND sc.course_id<>0
+AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner));
+
+-- name: SimulationPlace :one
+-- Only the participant's position is public. Equal scores share a place.
+SELECT count(*) FROM (
+ SELECT DISTINCT person_id FROM attempts
+ WHERE simulation_id = @simulation AND graded_at IS NOT NULL AND NOT given_back AND NOT incomplete
+ AND (passed AND NOT CAST(@passed AS boolean) OR passed = @passed AND points > @points)
+) ahead;
+
+-- name: SimulationGuide :one
+SELECT sc.guide FROM scenarios sc JOIN simulations s ON sc.id=s.scenario_id
+WHERE s.id = @simulation AND sc.guide <> '' AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner);

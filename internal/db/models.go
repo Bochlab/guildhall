@@ -74,6 +74,8 @@ type Attempt struct {
 	RangeConfirmed bool
 	Note           string
 	GivenBack      bool
+	SimulationID   int64
+	Incomplete     bool
 }
 
 type AuSession struct {
@@ -773,6 +775,11 @@ type Scenario struct {
 	BlueprintID int64
 	CourseID    int64
 	Unit        string
+	Previous    int64
+	Minutes     int32
+	Rules       string
+	Resources   string
+	Guide       string
 }
 
 type Session struct {
@@ -819,6 +826,15 @@ type Simulation struct {
 	Cancelled        bool
 }
 
+type SimulationHelp struct {
+	SimulationID int64
+	PersonID     int64
+	Task         string
+	Requested    Time
+	Acknowledged Time
+	Resolved     Time
+}
+
 type SimulationPriorRange struct {
 	SimulationID int64
 	PersonID     int64
@@ -840,6 +856,8 @@ type SimulationSeat struct {
 	Problem        string
 	RetryAt        Time
 	RemovalStalled bool
+	Feedback       string
+	ReviewedAt     Time
 }
 
 type Source struct {

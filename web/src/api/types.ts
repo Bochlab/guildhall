@@ -1746,6 +1746,7 @@ export interface Check {
  * Range is one Range Guildhall created, as the Ranges page shows it.
  */
 export interface Range {
+  simulationId?: number /* int64 */;
   release?: number /* int64 */;
   simulation?: boolean;
   id: number /* int64 */;
@@ -4313,9 +4314,16 @@ export interface PathDraft {
   published?: StudyPath;
 }
 /**
- * Scenario refers to a single approved design or one playable Range Unit of a CTF.
+ * Scenario refers to a single approved design or one graded activity of a specific release.
  */
 export interface Scenario {
+  pilot?: boolean;
+  style?: string;
+  minutes?: number /* int32 */;
+  rules?: string;
+  resources?: string;
+  task?: SimulationTask;
+  previous?: number /* int64 */;
   id: number /* int64 */;
   name: string;
   description: string;
@@ -4332,7 +4340,20 @@ export interface SimulationLimits {
   concurrent?: number /* int32 */;
   hours?: number /* int32 */;
 }
+export interface SimulationTask {
+  title?: string;
+  text?: string;
+  passMark?: number /* float64 */;
+  checks?: LearnCheck[];
+}
 export interface Simulation {
+  place?: number /* int */;
+  style?: string;
+  minutes?: number /* int32 */;
+  rules?: string;
+  resources?: string;
+  task?: SimulationTask;
+  instructor?: string;
   previousStart?: string /* RFC 3339 */;
   cancelled?: boolean;
   review?: string;
@@ -4347,7 +4368,28 @@ export interface Simulation {
   unit?: string;
   seats: SimulationSeat[];
 }
+export interface SimulationHelp {
+  requested?: string /* RFC 3339 */;
+  acknowledged?: string /* RFC 3339 */;
+  resolved?: string /* RFC 3339 */;
+  task?: string;
+}
+export interface SimulationAttempt {
+  id?: number /* int64 */;
+  at?: string /* RFC 3339 */;
+  outcome?: string;
+  points?: number /* int */;
+  total?: number /* int */;
+  passed?: boolean;
+  results?: CheckResult[];
+}
 export interface SimulationSeat {
+  help?: SimulationHelp;
+  feedback?: string;
+  reviewedAt?: string /* RFC 3339 */;
+  attempts?: SimulationAttempt[];
+  counted?: number /* int64 */;
+  best?: number /* int64 */;
   stateSince?: string /* RFC 3339 */;
   cleanupId?: number /* int64 */;
   retryAt?: string /* RFC 3339 */;

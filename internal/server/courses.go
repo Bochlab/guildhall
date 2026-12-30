@@ -252,7 +252,7 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 			continue // only a Range Unit has a Range and Attempts
 		}
 		for _, rg := range list {
-			if rg.Course == slug && rg.Unit == u.Key {
+			if !rg.Simulation && rg.Course == slug && rg.Unit == u.Key {
 				c.Units[i].Range = &rg
 			}
 		}

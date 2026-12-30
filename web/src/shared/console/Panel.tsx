@@ -13,6 +13,7 @@ import { NetworkMap } from "@/shared/NetworkMap"
 import { readingLinks, Units } from "@/shared/ToUnit"
 import { Checks, nextStep, type OpenCourse, type useLearnCourse } from "@/shared/RangeUnit"
 import { Countdown, useRankOf } from "@/shared/RangeState"
+import { ConsoleWork } from "../SimulationWork"
 import type { State } from "./Console"
 import type { Screen } from "./screen"
 
@@ -24,7 +25,8 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
   screen: RefObject<Screen | null>; state: State; copied: string; basic: boolean; onAgain: () => void
 }) {
   const [tab, setTab] = useState<Tab>(() => (kept("console-tab") as Tab | undefined) ?? "lesson")
-  const tabs: [Tab, string][] = [...(lesson ? [["lesson", "Instructions"], ["checks", `Checks (${lesson.u.checks?.length ?? 0})`]] as [Tab, string][] : []), ["machine", "Machine"]]
+  const run = !theirs && r?.simulationId
+  const tabs: [Tab, string][] = [...(run ? [["lesson", "Simulation"]] as [Tab,string][] : lesson ? [["lesson", "Instructions"], ["checks", `Checks (${lesson.u.checks?.length ?? 0})`]] as [Tab, string][] : []), ["machine", "Machine"]]
   const at = tabs.some(([t]) => t === tab) ? tab : tabs[0][0]
   const pick = (t: Tab) => { setTab(t); keep("console-tab", t) }
   const rankOf = useRankOf()
@@ -62,6 +64,7 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
       <div key={at} ref={box} onScroll={(e) => { left.current[at] = e.currentTarget.scrollTop }} id="console-tab" role="tabpanel" aria-labelledby={`tab-${at}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-4">
         {lesson?.course.isError && at !== "machine" && <ReadError className="mb-4" what="This Course" error={lesson.course.error} onRetry={() => lesson.course.refetch()} retrying={lesson.course.isFetching} stale />}
         {unread && <ReadError className="mb-4" what="The instructions and Checks" error={unread.error} onRetry={() => unread.refetch()} retrying={unread.isFetching} />}
+        {at === "lesson" && run && <ConsoleWork id={run} range={id}/>}
         {at === "lesson" && u && <Units.Provider value={units}><ReadingText title={u.title} courseId={lesson!.course.data.id} path={u.instructions ?? ""} text={u.text ?? ""} /></Units.Provider>}
         {at === "lesson" && u && <Button variant="normal" className="mt-5" onClick={() => pick("checks")}>{u.passedAt ? "See the Checks" : `Answer ${plural(u.checks?.length ?? 0, "Check")}`} <ArrowRight aria-hidden /></Button>}
         {at === "checks" && u && <Checks key={`${lesson!.course.data.id}/${u.key}`} slug={lesson!.course.data.slug} course={lesson!.course.data} u={u} lead={!next} next={next} apart gone={lesson!.course.isError} onAnswer={() => {}} onSubmitted={() => {}} />}

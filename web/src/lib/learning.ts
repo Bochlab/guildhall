@@ -36,7 +36,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
     if (run.cancelled) continue
     const range = equipment.get(run.seats[0]?.rangeId ?? 0)
     work.push({ key: `run-${run.id}`, kind: "Simulation", title: run.name, run, range, grants: [],
-      state: runState(run), href: `/simulations#simulation-${run.id}` })
+      state: runState(run), href: `/simulations/${run.id}` })
   }
   for (const grants of soonestFirst(byCourse(home.assigned), home.today)) {
     let a = grants[0]
@@ -88,9 +88,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
   return work
 }
 
-export const runHref = (s: Simulation) => s.slug
-  ? `/arena/${encodeURIComponent(s.slug)}/${encodeURIComponent(s.unit ?? "")}?simulation=${s.id}`
-  : `/ranges?range=${s.seats[0]?.rangeId}`
+export const runHref = (s: Simulation) => "/simulations/" + s.id
 
 export function closing(w: Work, today: string) {
   return w.grants.filter(a => a.open && a.closesOn === today).sort((a,b) => (a.closesAt ?? "").localeCompare(b.closesAt ?? ""))[0]

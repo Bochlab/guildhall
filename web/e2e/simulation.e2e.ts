@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { test } from "./server"
-import { approvedCourse, approvedSeed, failDeploy, onAdminPage, page, pauseDelete, person, post } from "./staff"
+import { approvedCourse, approvedSeed, failDeploy, onAdminPage, page, pauseDelete, person, post, publish } from "./staff"
 
 onAdminPage(approvedSeed)
 async function look(p: Page, name: string) {
@@ -24,7 +24,7 @@ test("a reusable Scenario becomes a private scheduled Simulation with one Range 
     await page.getByLabel("Description and instructions").fill("Open the desktop to begin.")
     await expect(page.getByLabel("Search approved activities and designs")).toBeVisible()
     await page.getByLabel("Search approved activities and designs").fill("Kali")
-    await page.getByRole("radio", { name: /Kali desktop/i }).first().check()
+    await page.getByRole("group", { name: "Practice designs" }).getByRole("radio", { name: /Kali desktop/i }).check()
     await page.getByRole("button", { name: "Before release" }).click()
     const preview = page.getByRole("region", { name: "Scenario preview" })
     await expect(preview).toContainText("Open the desktop to begin.")
@@ -100,6 +100,15 @@ test("a reusable Scenario becomes a private scheduled Simulation with one Range 
     await expect(join).toBeVisible({ timeout: 15000 })
     await look(reader, "live")
     await join.click()
+    await expect(reader).toHaveURL(/\/simulations\/\d+$/)
+    await expect(reader.getByRole("heading", {name:"New team"})).toBeVisible()
+    await reader.getByRole("button", {name:"Request help"}).click()
+    await expect(reader.getByText(/Help requested/)).toBeVisible()
+    await page.getByRole("button", {name:"Acknowledge"}).click()
+    await expect(reader.getByText(/Help acknowledged/)).toBeVisible()
+    await look(reader,"briefing")
+    await page.getByRole("button", {name:"Resolve request"}).click()
+    await expect(reader.getByText(/Help resolved/)).toBeVisible()
     await expect(reader.getByRole("button", { name: "Open in browser" }).first()).toBeVisible()
     const opened = reader.waitForEvent("popup")
     await reader.getByRole("button", { name: "Open in browser" }).first().click()
@@ -110,6 +119,9 @@ test("a reusable Scenario becomes a private scheduled Simulation with one Range 
     await expect(page.getByText("Ended", { exact: true }).first()).toBeVisible()
     await expect(screen.getByRole("heading", { name: "Workstation access closed" })).toBeVisible({ timeout: 15000 })
     await expect(screen.getByRole("region", { name: "Workstation screen" })).toHaveCount(0)
+    await expect(reader.getByText("Simulation ended", { exact: true })).toBeVisible()
+    await expect(reader.getByRole("button",{name:"Open in browser"})).toHaveCount(0)
+    await look(reader,"outcome")
     await look(screen, "screenclosed")
     await screen.close()
     await reader.goto("/")
@@ -276,6 +288,11 @@ test("End retires private CTF controls in both open learner tabs", async () => {
     await page.getByRole("dialog").getByRole("button", { name: "Prepare Ranges" }).click()
     await page.getByRole("button", { name: "Release Simulation" }).click({ timeout: 30000 })
     await expect(page.getByText("Live", { exact: true }).first()).toBeVisible()
+    await learner.goto("/simulations/" + sim.id)
+    await learner.getByRole("link", { name: "Open in Arena" }).click()
+    await expect(learner.getByRole("link", { name: "Return to Simulation" })).toHaveAttribute("href", "/simulations/" + sim.id)
+    await expect(learner.getByText("Run " + sim.id + " scoreboard")).toBeVisible({timeout: 3500})
+    await look(learner, "arena-live")
     const pages = [learner, await learner.context().newPage()]
     for (const tab of pages) {
       await tab.goto("/arena/first-flag/flag")
@@ -286,13 +303,13 @@ test("End retires private CTF controls in both open learner tabs", async () => {
     await page.getByRole("dialog").getByRole("button", { name: "End Simulation" }).click()
     for (const tab of pages) {
       await tab.bringToFront()
-      await expect(tab.getByText(/There is no such Course/)).toBeVisible({ timeout: 15000 })
+      await expect(tab.getByText(/Simulation access closed/)).toBeVisible({ timeout: 15000 })
       for (const name of ["Submit", "Copy", "Open in browser"]) await expect(tab.getByRole("button", { name, exact: true })).toHaveCount(0)
       await expect(tab.getByRole("heading", { name: "Workstation login" })).toHaveCount(0)
     }
     await look(learner, "closed")
     await learner.reload()
-    await expect(learner.getByText(/There is no such Course/)).toBeVisible()
+    await expect(learner.getByText(/Simulation access closed/)).toBeVisible()
     await expect(learner.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0)
   } finally { await learner.context().close() }
 })
@@ -349,6 +366,76 @@ test("reschedule across a clock change and cancel prepared Ranges without releas
     await look(learner, "withdrawn")
   } finally {
     await clock.detach()
+    await learner.context().close()
+  }
+})
+
+test("Network basics pilot keeps the seven reviewed Checks in the personal workspace", async () => {
+  const learner = await person("operator@example.com", {})
+  try {
+    await publish(page.request, "blueprints/small-network", "E")
+    await approvedCourse("network-basics")
+    await page.goto("/forge/scenarios")
+    await page.getByRole("button", { name: "New Scenario" }).click()
+    await page.getByRole("radio", { name: /Three faults/ }).check()
+    await expect(page.getByRole("button", { name: "Use outage briefing" })).toBeVisible()
+    await page.getByRole("button", { name: "Use outage briefing" }).click()
+    await expect(page.getByLabel("Scenario name")).toHaveValue("The intranet is down")
+    await expect(page.getByLabel("Estimated minutes")).toHaveValue("45")
+    await page.getByRole("button", { name: "Live", exact: true }).click()
+    await expect(page.getByRole("region", { name: "Scenario preview" })).toContainText("Required")
+    await look(page, "lab-builder")
+    await page.getByRole("button", { name: "Save Scenario" }).click()
+    const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "The intranet is down" }) })
+    await expect(card.getByText("Ready to schedule")).toBeVisible()
+    const scenario = (await (await page.request.get("/api/teach/scenarios")).json()).find(
+      (s: { name: string }) => s.name === "The intranet is down",
+    )
+    const me = await (await learner.request.get("/api/me")).json()
+    const sim = await (
+      await post("/api/teach/simulations", { name: scenario.name, scenarioId: scenario.id, startsAt: new Date().toISOString(), people: [me.id] })
+    ).json()
+    await learner.goto("/simulations")
+    await learner.getByRole("link", { name: "View briefing" }).click()
+    await expect(learner.getByText(/About 45/)).toBeVisible()
+    await expect(learner.getByText(/gateway.txt/)).toHaveCount(0)
+    await look(learner, "advance")
+    await page.goto("/teach/simulations?id=" + sim.id)
+    const guide = page.getByText("Instructor guide", { exact: true })
+    await guide.click()
+    await expect(page.getByText("Which computer is this terminal controlling?")).toBeVisible()
+    await look(page, "guide")
+    await guide.click()
+    await page.getByRole("button", { name: "Prepare Ranges" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Prepare Ranges" }).click()
+    await page.getByRole("button", { name: "Release Simulation" }).click({ timeout: 30000 })
+    await expect(learner.getByRole("heading", { name: "Checks · 100 points" })).toBeVisible()
+    await expect(learner.getByText("Required", { exact: true })).toHaveCount(2)
+    await expect(learner.getByText(/Checked on your Range/)).toHaveCount(6)
+    const answer = learner.getByRole("textbox")
+    await answer.fill("trial")
+    await look(learner, "lab-live")
+    const opened = learner.waitForEvent("popup")
+    await learner.getByRole("button", { name: "Open in browser" }).click()
+    const consolePage = await opened
+    await expect(consolePage.getByRole("textbox", { name: /forgotten program/ })).toHaveValue("trial")
+    await consolePage.getByRole("tab", { name: "Machine" }).click()
+    await consolePage.getByRole("tab", { name: "Simulation" }).click()
+    await expect(consolePage.getByRole("textbox", { name: /forgotten program/ })).toHaveValue("trial")
+    await look(consolePage, "lab-panel")
+    await consolePage.close()
+    await learner.getByRole("button", { name: "Submit", exact: true }).click()
+    await expect(learner.getByText(/Latest attempt/)).toBeVisible()
+    await page.getByRole("button", { name: "End Simulation" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "End Simulation" }).click()
+    await expect(learner.getByText("Simulation ended")).toBeVisible()
+    await page.getByText("Review", { exact: true }).click()
+    await page.getByLabel(/Feedback for/).fill("Review your evidence.")
+    await page.getByRole("button", { name: "Release feedback" }).click()
+    await expect(learner.getByText("Review your evidence.")).toBeVisible()
+    await look(learner, "lab-results")
+    await look(page, "reviewed")
+  } finally {
     await learner.context().close()
   }
 })

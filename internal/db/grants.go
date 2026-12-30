@@ -16,16 +16,11 @@ var accessEnds = regexp.MustCompile(`(?s)^(UPDATE people SET .*\b(is_admin|is_in
 	`UPDATE (simulations|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
 	`UPDATE lms SET name\b|INSERT INTO course_settings .*\bpublic\b|INSERT INTO exam_takes .*\bended_at =)`)
 
-// A replacement Range cannot revive the grant for an earlier seat.
-func (r LiveChallengesRow) Grant() string {
-	return "simulation:" + strconv.FormatInt(r.LastRange, 10)
-}
-
 // endLostDeliveries ends each delivery, and the grants of each AU in progress, whose person no longer has any of the
 // grants it was opened with. DB.Tx calls it before it commits any statement accessEnds matches. It reads the same few
 // times however many are open.
 //
-// A grant is "staff", "public", "assignment:ID", "lms", "simulation:RANGE", or "campaign:ID:N:..." with N the person's stay in the Campaign's Class.
+// A grant is "staff", "public", "assignment:ID", "lms", or "campaign:ID:N:..." with N the person's stay in the Campaign's Class.
 func (q *Queries) endLostDeliveries(ctx context.Context) error {
 	live, err := q.LiveGrants(ctx)
 	if err != nil || len(live) == 0 {
@@ -47,14 +42,6 @@ func (q *Queries) endLostDeliveries(ctx context.Context) error {
 		person     int64
 		assignment string
 	}
-	challenges, err := q.LiveChallenges(ctx, LiveChallengesParams(Who(0)))
-	if err != nil {
-		return err
-	}
-	seats := map[key]string{}
-	for _, row := range challenges {
-		seats[key{row.PersonID, row.Grant()}] = row.Slug
-	}
 	reach := map[key]LiveReachRow{}
 	for _, r := range rows {
 		reach[key{r.PersonID, strconv.FormatInt(r.ID, 10)}] = r
@@ -67,9 +54,6 @@ func (q *Queries) endLostDeliveries(ctx context.Context) error {
 			id, rest, _ := strings.Cut(rest, ":")
 			stay, _, _ := strings.Cut(rest, ":")
 			switch kind {
-			case "simulation":
-				slug, ok := seats[key{l.PersonID, grant}]
-				return ok && slug == l.Slug
 			case "staff":
 				return l.IsAdmin || l.IsInstructor
 			case "public":

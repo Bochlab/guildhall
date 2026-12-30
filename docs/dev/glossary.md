@@ -20,11 +20,11 @@ A teaching aid tied to a Course version. Instructors and Admins can read coachin
 
 **Scenario**
 
-A reusable description and instructions in Forge, linked to a published Range design or a CTF Range Unit. An instructor can use it for several Simulations.
+A reusable exercise in Forge. It links to a published Range design for practice or a specific Course Lab or CTF activity for grading. An instructor can use it for several Simulations.
 
 **Simulation**
 
-One scheduled run of a Scenario. The instructor chooses participants, prepares a separate Range for each person, opens access and ends the run in Teach. Each participant sees their own invitation in Learn.
+One scheduled run of a Scenario. The instructor chooses participants, prepares a separate Range for each person, opens access and ends the run in Teach. Each participant sees their own invitation, workspace and results in Learn. Graded runs keep separate scores from the Course.
 
 **Portfolio**
 

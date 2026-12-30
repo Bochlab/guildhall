@@ -4,6 +4,7 @@ import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Fram
 import { Home } from "./Home"
 
 const Learning = onOpen(() => import("./Learning"), "Learning")
+const SimulationPage = onOpen(() => import("@/shared/SimulationPage"), "SimulationPage")
 const Simulations = onOpen(() => import("./Learning"), "Simulations")
 const portfolioPaths = ["/learning", "/learning/saved", "/learning/results", "/learning/agenda"]
 const LearnCourses = onOpen(() => import("./Courses"), "LearnCourses")
@@ -26,6 +27,7 @@ const MENU: MenuEntry[] = [
 
 const PAGES: SitePage[] = [
   ...portfolioPaths.map(path => ({ path, title: "Portfolio", Page: Learning })),
+  { path: "/simulations/:id", title: "Simulation", Page: SimulationPage },
   { path: "/simulations", title: "Simulations", Page: Simulations },
   { path: "/", title: "Home", Page: Home },
   { path: "/campaigns", title: "Paths", Page: Paths },

@@ -68,7 +68,7 @@ func (c *Catalog) History(ctx context.Context, args db.PersonalHistoryParams) (a
 						x.Points, x.Total = 0, 0
 					}
 				}
-				if r.Passed {
+				if r.Passed && (x.Activity == 0 || x.Outcome != "technical") {
 					x.Outcome = "passed"
 				}
 			}

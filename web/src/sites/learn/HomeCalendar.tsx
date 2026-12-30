@@ -30,7 +30,7 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, par
   })
   for (const s of simulations) {
     if (s.cancelled || s.state === "live") continue
-    events.push({ date: isoDay(s.startsAt), id: "simulation-" + s.id, at: s.startsAt, title: s.name, href: "/simulations#simulation-" + s.id,
+    events.push({ date: isoDay(s.startsAt), id: "simulation-" + s.id, at: s.startsAt, title: s.name, href: "/simulations/" + s.id,
       detail: `${s.previousStart ? "Rescheduled" : "Simulation"} · ${minute(s.startsAt)} ${until(s.startsAt).split(" ").pop()} · Run ${s.id}` })
   }
   const counts = new Map<string, number>()

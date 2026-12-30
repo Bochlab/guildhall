@@ -26,14 +26,15 @@ export function Console({ launched }: { launched?: LMSSession }) {
 
 function Session({ id, launched, range }: { id: number; launched?: LMSSession; range?: Range }) {
   const me = useMe()
-  const slug = launched?.slug ?? range?.course ?? ""
+  const slug = range?.simulation ? "" : launched?.slug ?? range?.course ?? ""
   // Somebody else's Range is there to be looked at. The lesson and its Checks beside it would be the viewer's own.
   const theirs = !!range && !!me && range.owner !== me.email
   const course = useLearnCourse(slug, !!slug && !theirs)
   const u = course.data?.units.find((x) => x.key === (launched?.unit ?? range?.unit))
   const r = range ?? (u?.range?.id === id ? u.range : undefined)
   const lesson = !course.isError && course.data && u?.range?.id === id ? { course: { ...course, data: course.data }, u } : undefined
-  const back = lesson ? { to: launched ? `/courses/${encodeURIComponent(launched.slug)}/${encodeURIComponent(launched.unit)}` : unitHref(lesson.course.data, lesson.u), name: "Range Unit" }
+  const simulation = !theirs && range?.simulationId
+  const back = simulation ? { to: "/simulations/"+simulation, name: "Simulation" } : lesson ? { to: launched ? `/courses/${encodeURIComponent(launched.slug)}/${encodeURIComponent(launched.unit)}` : unitHref(lesson.course.data, lesson.u), name: "Range Unit" }
     : { to: theirs ? `/admin/ludus/ranges?range=${id}` : `/ranges?range=${id}`, name: "Ranges" }
   const name = r?.blueprint ?? "Workstation"
   useEffect(() => { document.title = `${name} - Guildhall` }, [name])
@@ -42,7 +43,7 @@ function Session({ id, launched, range }: { id: number; launched?: LMSSession; r
 
   // Beside a lesson the panel is there from the start. What the person did with it last holds from then on.
   const [folded, setFolded] = useState(() => kept("console-folded"))
-  const open = folded === undefined ? !!lesson : folded !== "yes"
+  const open = folded === undefined ? !!lesson || !!simulation : folded !== "yes"
   const [wide, setWide] = useState(() => Number(kept("console-width")) || 26)
   const panel = useRef<HTMLElement>(null)
   const show = useCallback((is: boolean) => { setFolded(is ? "no" : "yes"); keep("console-folded", is ? "no" : "yes") }, [])

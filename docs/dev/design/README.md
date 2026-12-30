@@ -36,7 +36,7 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 
 ## Authoring and running a Simulation
 
-Use a compact cover grid for finding a Course and an explicit edit action inside its overview. Use an ordered list with keyboard controls for Paths. Keep Scenario authoring in Forge. Teach Home links directly to active rosters and outstanding cleanup. The Simulation list groups Live, Upcoming and History. Needs attention crosses all three and includes removals until confirmed. A run link keeps its ID and filter. Load only summaries until someone opens a roster. In Teach, show the roster and resource totals before commitment. During launch, name the current step beside each progress bar and give a ready participant a View Range control. Learn shows a participant only their own invitation and Join action.
+Use a compact cover grid for finding a Course and an explicit edit action inside its overview. Use an ordered list with keyboard controls for Paths. Keep Scenario authoring in Forge. Teach Home links directly to active rosters and outstanding cleanup. The Simulation list groups Live, Upcoming and History. Needs attention crosses all three and includes removals until confirmed. A run link keeps its ID and filter. Load only summaries until someone opens a roster. In Teach, show the roster and resource totals before commitment. During launch, name the current step beside each progress bar and give a ready participant a View Range control. In Learn, open the same personal Simulation page from Home, the calendar, notifications and Portfolio. Keep the briefing visible before release, the task beside a live workstation and a read-only result after End. An Arena challenge keeps the run ID and a return link.
 
 ## Windows
 

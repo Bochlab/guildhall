@@ -24,6 +24,7 @@ import (
 const maxAnswer = catalog.MaxAnswer
 
 var (
+	ErrSeatGrading = errors.New("Your previous submission is still being graded. Wait for the result before trying again.")
 	ErrNoUnitRange = errors.New("Submit grades your own Range of this Range Unit: launch it and wait until it is deployed, then Submit")
 	ErrLongAnswer  = fmt.Errorf("an answer may be at most %d characters", maxAnswer)
 	ErrExamEnded   = errors.New(catalog.ExamReview)
@@ -88,9 +89,10 @@ const (
 // Bind is the launch of the Range Unit's AU a Submit is an action on, and the browser's ID of that action.
 // Check rechecks the launch in the Submit's transaction, which its ctx carries. nil checks nothing: the same action again, which only finds its Attempt.
 type Bind struct {
-	Launch int64
-	Action string // a UUID; empty without a launch
-	Check  func(ctx context.Context) error
+	Launch    int64
+	Equipment int64  // exact Simulation Range shown to the participant
+	Action    string // UUID for a launch or Simulation submission
+	Check     func(ctx context.Context) error
 }
 
 // LearnerView is an Attempt as its Trainee sees it: what a state Check found and expected, and why a Check was
@@ -118,7 +120,7 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 	if answers == nil {
 		answers = map[string]string{}
 	}
-	byAction := db.LaunchAttemptByActionParams{LaunchID: sql.NullInt64{Int64: bind.Launch, Valid: true}, Action: sql.NullString{String: bind.Action, Valid: bind.Action != ""}}
+	byAction := db.LaunchAttemptByActionParams{LaunchID: sql.NullInt64{Int64: bind.Launch, Valid: bind.Launch != 0}, Action: sql.NullString{String: bind.Action, Valid: bind.Action != ""}}
 	// The same action again is the Attempt it made; an ordinary launch holds one outcome, so it takes no other.
 	launched := func(q *db.Queries) (*db.Attempt, error) {
 		used := false
@@ -156,7 +158,13 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 	// The window its events Checks read ends now, however long its grading waits: at this moment on
 	// Linux, and on Windows where each log stands, read before the transaction so it never waits on the network.
 	until := r.cfg.Now()
-	pre, err := db.Or(ctx, r.pool).UnitRange(ctx, db.UnitRangeParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key})
+	lookup := func(q *db.Queries) (db.Range, error) {
+		if unit.Simulation != 0 {
+			return q.LiveSeatRange(ctx, db.LiveSeatRangeParams{Simulation: unit.Simulation, Person: p.ID, Equipment: bind.Equipment, Release: courseID, Activity: unit.Key})
+		}
+		return q.UnitRange(ctx, db.UnitRangeParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key})
+	}
+	pre, err := lookup(db.Or(ctx, r.pool))
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && pre.State != "deployed") {
 		return api.Attempt{}, ErrNoUnitRange
 	} else if err != nil {
@@ -218,19 +226,33 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 	err = r.pool.Tx(ctx, func(tx *db.Tx) error {
 		q := db.New(tx)
 		// Read again: a Reset that started since leaves it not deployed.
-		rg, err := q.UnitRange(ctx, db.UnitRangeParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key})
+		rg, err := lookup(q)
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && (rg.State != "deployed" || rg.ID != pre.ID)) {
 			return ErrNoUnitRange
 		} else if err != nil {
 			return err
 		}
 		// Sent twice at once, the one that waited is the Attempt the other made, whatever that used up or ended.
-		again, err := q.LaunchAttemptByAction(ctx, byAction)
+		var again db.Attempt
+		if unit.Simulation != 0 {
+			again, err = q.SeatAction(ctx, db.SeatActionParams{PersonID: p.ID, SimulationID: unit.Simulation, Action: byAction.Action})
+		} else {
+			again, err = q.LaunchAttemptByAction(ctx, byAction)
+		}
 		if err == nil {
 			prev = &again
 			return nil
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		if unit.Simulation != 0 {
+			pending, err := q.SeatGrading(ctx, db.SeatGradingParams{SimulationID: unit.Simulation, PersonID: p.ID})
+			if err != nil {
+				return err
+			}
+			if pending {
+				return ErrSeatGrading
+			}
 		}
 		bp, err := q.GetBlueprint(ctx, rg.BlueprintID)
 		if err != nil {
@@ -238,6 +260,9 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 		}
 		// Taken now, as the Range may be gone by grading: XP goes by the Rank of the Blueprint version launched.
 		xp := int32(catalog.XP[bp.Rank.String])
+		if unit.Simulation != 0 {
+			xp = 0
+		}
 		var asg sql.NullInt64
 		if exam != nil {
 			asg = sql.NullInt64{Int64: exam.AssignmentID, Valid: true}
@@ -273,7 +298,7 @@ func (r *Ranges) Submit(ctx context.Context, p db.Person, unit Unit, courseID in
 		if prev, err = r.accept(db.InTx(ctx, tx), q, bind, launched); err != nil || prev != nil {
 			return err
 		}
-		at, err = q.InsertAttempt(ctx, db.InsertAttemptParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key, CourseID: courseID, RangeID: rg.ID, Answers: b, Xp: xp, AssignmentID: asg,
+		at, err = q.InsertAttempt(ctx, db.InsertAttemptParams{SimulationID: unit.Simulation, PersonID: p.ID, Course: unit.Course, Unit: unit.Key, CourseID: courseID, RangeID: rg.ID, Answers: b, Xp: xp, AssignmentID: asg,
 			LogsSince: rg.LogsSince, LogsUntil: db.At(until), LogMarks: rg.LogMarks, LogEnds: endsJSON,
 			LaunchID: byAction.LaunchID, Action: byAction.Action, RangeConfirmed: confirmed})
 		if err != nil {
@@ -426,16 +451,17 @@ func (r *Ranges) record(ctx context.Context, tx *db.Tx, at db.Attempt, credit bo
 		return err
 	}
 	q := db.New(tx)
-	n, err := q.GradeAttempt(ctx, db.GradeAttemptParams{ID: at.ID, Points: int32(g.points), Total: int32(g.total), Passed: g.passed, Results: b, Note: g.note, GivenBack: g.back})
+	incomplete := slices.ContainsFunc(g.results, func(k api.CheckResult) bool { return k.Reason != "" && k.Reason != reasonNoAnswer })
+	n, err := q.GradeAttempt(ctx, db.GradeAttemptParams{Incomplete: incomplete, ID: at.ID, Points: int32(g.points), Total: int32(g.total), Passed: g.passed, Results: b, Note: g.note, GivenBack: g.back})
 	if err != nil || n == 0 {
 		return err
 	}
-	if g.passed && credit {
+	if g.passed && credit && at.SimulationID == 0 {
 		if err := q.PassUnit(ctx, db.PassUnitParams{PersonID: at.PersonID, Course: at.Course, Unit: at.Unit, AttemptID: at.ID}); err != nil {
 			return err
 		}
 	}
-	if r.cfg.Results != nil && !g.back { // a Submit given back does nothing to the registration
+	if r.cfg.Results != nil && !g.back && at.SimulationID == 0 { // a Submit given back does nothing to the registration
 		if err := r.cfg.Results.RecordAttempt(ctx, tx, at.ID); err != nil {
 			return err
 		}

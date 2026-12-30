@@ -183,11 +183,20 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 	a.waitState(learner, id, "deploying")
 	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
 	a.waitState(learner, id, "deployed")
-	units := a.must(200, a.learn(learner, "capture"))["units"].([]any)
-	if len(units) != 1 || units[0].(map[string]any)["key"] != "one" {
-		t.Fatal("unrelated private CTF unit opened")
+	path := fmt.Sprintf("/api/learn/simulations/%v", sim["id"])
+	_, mine := a.list(learner, path)
+	if len(mine) != 1 || mine[0]["unit"] != "one" || mine[0]["task"] == nil || a.learn(learner, "capture").status != 404 {
+		t.Fatal("wrong private CTF grant")
 	}
-	a.graded(learner, "capture", map[string]string{"small": "abc"})
+	attempt := map[string]any{"action": newAction(), "rangeId": id, "answers": map[string]string{"small": "abc"}}
+	first := a.must(202, a.do("POST", path+"/submit", attempt, "Cookie", learner))
+	if first["id"] != a.must(202, a.do("POST", path+"/submit", attempt, "Cookie", learner))["id"] {
+		t.Fatal("duplicate action")
+	}
+	eventually(t, "private score", func() bool {
+		_, mine := a.list(learner, path)
+		return mine[0]["seats"].([]any)[0].(map[string]any)["points"] == 10.0
+	})
 	_, roster := a.list(admin, "/api/teach/simulations")
 	seat := roster[0]["seats"].([]any)[0].(map[string]any)
 	if seat["points"] != 10.0 || seat["total"] != 30.0 {
@@ -203,9 +212,12 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 	if seat["rangeId"] == nil || seat["rangeId"] == id || seat["points"] != 10.0 || seat["total"] != 30.0 {
 		t.Fatal("replacement lost score", seat)
 	}
-	pending := a.rangeLaunch(learner, "capture", "one", "")
+	if a.do("POST", path+"/submit", attempt, "Cookie", learner).status != 409 {
+		t.Fatal("reused replaced equipment")
+	}
+	attempt["rangeId"], attempt["action"] = id, newAction()
 	a.must(200, a.do("POST", action+"end", nil, "Cookie", admin))
-	if res := a.submitOn(learner, pending, newAction(), map[string]string{"small": "abc"}); res.status != 409 && res.status != 404 {
+	if res := a.do("POST", path+"/submit", attempt, "Cookie", learner); res.status != 409 && res.status != 404 {
 		t.Fatal("stale Submit", res.status)
 	}
 	if a.learn(learner, "capture").status != 404 {
@@ -689,4 +701,98 @@ func TestSimulationTimedUseUnavailable(t *testing.T) {
 		t.Fatal("released after restart")
 	}
 	a.must(200, a.do("POST", path+"cancel", a.reviewPair(admin), "Cookie", admin))
+}
+
+func TestSimulationLabRevision(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	a.approvedKali(admin)
+	learner := a.addPerson("learner@example.com", false, false)
+	other := a.addPerson("stranger@example.com", false, false)
+	id := a.publicCourse(admin, "lab", flagCourse())
+	a.setVisibility(admin, id, false)
+	_, choices := a.list(admin, "/api/forge/scenarios/choices")
+	var choice map[string]any
+	for _, c := range choices {
+		if c["courseId"] == id && c["unit"] == "one" {
+			choice = c
+		}
+	}
+	if choice == nil || choice["style"] != "course" {
+		t.Fatal("missing Course Lab")
+	}
+	guide := fmt.Sprintf("/api/courses/%v/guide", id)
+	a.must(200, a.do("POST", guide, map[string]any{"revision": 0, "notes": "Original coaching"}, "Cookie", admin))
+	choice["name"] = "Practice lab"
+	choice["description"] = "Advance text"
+	choice["rules"] = "Work alone"
+	choice["minutes"] = 45
+	sc := a.must(200, a.do("POST", "/api/forge/scenarios", choice, "Cookie", admin))
+	sim := a.must(200, a.do("POST", "/api/teach/simulations", map[string]any{"scenarioId": sc["id"], "name": "First lab", "people": []int{2}, "startsAt": time.Now()}, "Cookie", admin))
+	a.must(200, a.do("POST", guide, map[string]any{"revision": 1, "notes": "Revised coaching"}, "Cookie", admin))
+	teacher := a.addPerson("unrelated@example.com", false, true)
+	snapshot := fmt.Sprintf("/api/teach/simulations/%v/guide", sim["id"])
+	if a.must(200, a.do("GET", snapshot, nil, "Cookie", admin))["notes"] != "Original coaching" || a.do("GET", snapshot, nil, "Cookie", teacher).status != 409 || a.do("GET", snapshot, nil, "Cookie", learner).status != 403 {
+		t.Fatal("wrong guide revision or audience")
+	}
+	choice["previous"] = sc["id"]
+	choice["rules"] = "New terms"
+	next := a.must(200, a.do("POST", "/api/forge/scenarios", choice, "Cookie", admin))
+	if next["id"] == sc["id"] {
+		t.Fatal("changed the original")
+	}
+	path := fmt.Sprintf("/api/learn/simulations/%v", sim["id"])
+	_, hidden := a.list(other, path)
+	if len(hidden) != 0 {
+		t.Fatal("visible to a stranger")
+	}
+	_, mine := a.list(learner, path)
+	if len(mine) != 1 || mine[0]["rules"] != "Work alone" || mine[0]["minutes"] != 45.0 || mine[0]["task"] != nil || mine[0]["guide"] != nil {
+		t.Fatal("wrong advance briefing", mine)
+	}
+	a.must(200, a.do("POST", fmt.Sprintf("/api/teach/simulations/%v/launch", sim["id"]), nil, "Cookie", admin))
+	_, mine = a.list(learner, path)
+	task := mine[0]["task"].(map[string]any)
+	if task["text"] != "Find the flags.\n" || len(task["checks"].([]any)) != 5 || mine[0]["guide"] != nil || a.learn(learner, "lab").status != 404 {
+		t.Fatal("wrong live scope")
+	}
+	for _, raw := range task["checks"].([]any) {
+		c := raw.(map[string]any)
+		if c["command"] != nil || c["answer"] != nil || c["path"] != nil {
+			t.Fatal("leaked check")
+		}
+	}
+}
+
+func TestSimulationHelpPrivacy(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	coach := a.addPerson("coach@example.com", false, true)
+	other := a.addPerson("other@example.com", false, true)
+	var one, two string
+	path := a.practicePair(admin, coach, &one, &two)
+	mine := "/api/learn/simulations/1"
+	ask := func(cookie string) int {
+		return a.do("POST", mine+"/help", map[string]any{"task": "Connection"}, "Cookie", cookie).status
+	}
+	if ask(one) != 200 || ask(one) != 409 || ask(other) == 200 {
+		t.Fatal("help must be delivered once")
+	}
+	seat := func(cookie string) map[string]any {
+		_, list := a.list(cookie, mine)
+		return list[0]["seats"].([]any)[0].(map[string]any)
+	}
+	if seat(two)["help"] != nil {
+		t.Fatal("peer request leaked")
+	}
+	request := seat(one)["help"].(map[string]any)
+	respond := func(who, action string) int {
+		return a.do("POST", path+"help", map[string]any{"personId": a.personID(admin, "alex@example.com"), "requested": request["requested"], "action": action}, "Cookie", who).status
+	}
+	if respond(other, "acknowledge") == 200 || respond(coach, "acknowledge") != 200 || seat(one)["help"].(map[string]any)["acknowledged"] == nil {
+		t.Fatal("wrong acknowledgement")
+	}
+	if respond(coach, "resolve") != 200 || seat(one)["help"].(map[string]any)["resolved"] == nil || ask(one) != 200 || respond(coach, "resolve") == 200 {
+		t.Fatal("stale response")
+	}
 }

@@ -83,7 +83,8 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {showOwner && ` · ${r.owner}`}
           {topology.data && ` · ${resources(topology.data)}`}
         </p>
-        {showInstructions && r.course && !r.courseClosed && !pathname.endsWith(at) && (
+        {showInstructions && r.simulationId && r.owner === me?.email && <Link className="text-accent underline" to={"/simulations/"+r.simulationId}>Open Simulation</Link>}
+        {showInstructions && !r.simulation && r.course && !r.courseClosed && !pathname.endsWith(at) && (
           <p className="text-small text-muted">
             {r.unitTitle ?? "Range Unit"} of {r.courseTitle || r.course}: <Link to={`/courses${at}`} className="text-accent hover:underline">open its instructions</Link>
           </p>
@@ -153,7 +154,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       {topology.isError && <Note tone="bad" role="alert" className="mb-3">{topology.error.message}</Note>}
       {/* What went well is there for who looks for it. */}
       {reads && !compact && (deployed ? <FoldedLog id={r.id} /> : <><h3 className="section-title mt-5 mb-2">Deploy log</h3><Log id={r.id} /></>)}
-      {!failed && <div className="mt-4 flex flex-wrap items-center gap-1 border-t pt-3">
+      {!failed && !(compact && r.simulation) && <div className="mt-4 flex flex-wrap items-center gap-1 border-t pt-3">
         {deployed && topology.isSuccess && (
           <Button variant="plain" size="sm" onClick={() => power.mutate({ on: !on })} disabled={locked || power.isPending}>
             <Power aria-hidden /> {on ? "Power off" : "Power on"}

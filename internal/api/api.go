@@ -1240,7 +1240,8 @@ type Check struct {
 
 // Range is one Range Guildhall created, as the Ranges page shows it.
 type Range struct {
-	Release int64 `json:"release,omitempty"`
+	SimulationID int64 `json:"simulationId,omitempty"`
+	Release      int64 `json:"release,omitempty"`
 
 	Simulation       bool   `json:"simulation,omitempty"`
 	ID               int64  `json:"id"`
@@ -3226,17 +3227,24 @@ type PathDraft struct {
 	Published *StudyPath `json:"published,omitempty"`
 }
 
-// Scenario refers to a single approved design or one playable Range Unit of a CTF.
+// Scenario refers to a single approved design or one graded activity of a specific release.
 type Scenario struct {
-	ID          int64   `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	BlueprintID int64   `json:"blueprintId"`
-	CourseID    int64   `json:"courseId,omitempty"`
-	Unit        string  `json:"unit,omitempty"`
-	Target      string  `json:"target"`
-	VMs         int     `json:"vms"`
-	RAM         float64 `json:"ram"`
+	Pilot       bool            `json:"pilot,omitempty"`
+	Style       string          `json:"style,omitempty"`
+	Minutes     int32           `json:"minutes,omitempty"`
+	Rules       string          `json:"rules,omitempty"`
+	Resources   string          `json:"resources,omitempty"`
+	Task        *SimulationTask `json:"task,omitempty"`
+	Previous    int64           `json:"previous,omitempty"`
+	ID          int64           `json:"id"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	BlueprintID int64           `json:"blueprintId"`
+	CourseID    int64           `json:"courseId,omitempty"`
+	Unit        string          `json:"unit,omitempty"`
+	Target      string          `json:"target"`
+	VMs         int             `json:"vms"`
+	RAM         float64         `json:"ram"`
 }
 type SimulationLimits struct {
 	Budget     int32 `json:"budget,omitempty"`
@@ -3244,7 +3252,20 @@ type SimulationLimits struct {
 	Concurrent int32 `json:"concurrent,omitempty"`
 	Hours      int32 `json:"hours,omitempty"`
 }
+type SimulationTask struct {
+	Title    string       `json:"title,omitempty"`
+	Text     string       `json:"text,omitempty"`
+	PassMark float64      `json:"passMark,omitempty"`
+	Checks   []LearnCheck `json:"checks,omitempty"`
+}
 type Simulation struct {
+	Place         int               `json:"place,omitempty"`
+	Style         string            `json:"style,omitempty"`
+	Minutes       int32             `json:"minutes,omitempty"`
+	Rules         string            `json:"rules,omitempty"`
+	Resources     string            `json:"resources,omitempty"`
+	Task          *SimulationTask   `json:"task,omitempty"`
+	Instructor    string            `json:"instructor,omitempty"`
 	PreviousStart *time.Time        `json:"previousStart,omitempty"`
 	Cancelled     bool              `json:"cancelled,omitempty"`
 	Review        string            `json:"review,omitempty"`
@@ -3259,20 +3280,41 @@ type Simulation struct {
 	Unit          string            `json:"unit,omitempty"`
 	Seats         []SimulationSeat  `json:"seats"`
 }
+type SimulationHelp struct {
+	Requested    time.Time  `json:"requested,omitempty"`
+	Acknowledged *time.Time `json:"acknowledged,omitempty"`
+	Resolved     *time.Time `json:"resolved,omitempty"`
+	Task         string     `json:"task,omitempty"`
+}
+type SimulationAttempt struct {
+	ID      int64         `json:"id,omitempty"`
+	At      time.Time     `json:"at,omitempty"`
+	Outcome string        `json:"outcome,omitempty"`
+	Points  int           `json:"points,omitempty"`
+	Total   int           `json:"total,omitempty"`
+	Passed  bool          `json:"passed,omitempty"`
+	Results []CheckResult `json:"results,omitempty"`
+}
 type SimulationSeat struct {
-	StateSince *time.Time `json:"stateSince,omitempty"`
-	CleanupID  int64      `json:"cleanupId,omitempty"`
-	RetryAt    *time.Time `json:"retryAt,omitempty"`
-	Cleanup    string     `json:"cleanup,omitempty"`
-	Readiness  string     `json:"readiness,omitempty"`
-	Progress   *Progress  `json:"progress,omitempty"`
-	PersonID   int64      `json:"personId,omitempty"`
-	Email      string     `json:"email,omitempty"`
-	RangeID    int64      `json:"rangeId,omitempty"`
-	State      string     `json:"state"`
-	Problem    string     `json:"problem,omitempty"`
-	Points     int32      `json:"points,omitempty"`
-	Total      int32      `json:"total,omitempty"`
+	Help       *SimulationHelp     `json:"help,omitempty"`
+	Feedback   string              `json:"feedback,omitempty"`
+	ReviewedAt *time.Time          `json:"reviewedAt,omitempty"`
+	Attempts   []SimulationAttempt `json:"attempts,omitempty"`
+	Counted    int64               `json:"counted,omitempty"`
+	Best       int64               `json:"best,omitempty"`
+	StateSince *time.Time          `json:"stateSince,omitempty"`
+	CleanupID  int64               `json:"cleanupId,omitempty"`
+	RetryAt    *time.Time          `json:"retryAt,omitempty"`
+	Cleanup    string              `json:"cleanup,omitempty"`
+	Readiness  string              `json:"readiness,omitempty"`
+	Progress   *Progress           `json:"progress,omitempty"`
+	PersonID   int64               `json:"personId,omitempty"`
+	Email      string              `json:"email,omitempty"`
+	RangeID    int64               `json:"rangeId,omitempty"`
+	State      string              `json:"state"`
+	Problem    string              `json:"problem,omitempty"`
+	Points     int32               `json:"points,omitempty"`
+	Total      int32               `json:"total,omitempty"`
 }
 type SimulationPerson struct {
 	ID      int64    `json:"id"`

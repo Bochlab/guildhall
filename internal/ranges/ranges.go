@@ -374,7 +374,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 				state = "queued"
 			}
 		}
-		if unit.Course != "" {
+		if unit.Course != "" && unit.Simulation == 0 {
 			held, err := q.HoldsUnitRange(ctx, db.HoldsUnitRangeParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key})
 			if err != nil || held {
 				return cmp.Or(err, ErrUnitHeld)
@@ -450,7 +450,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			}
 		}
 		// A Range Unit's launch is activity in its Course, kept after the Range is gone.
-		if unit.Course != "" {
+		if unit.Course != "" && unit.Simulation == 0 {
 			if err := q.RecordCourseLaunch(ctx, db.RecordCourseLaunchParams{PersonID: p.ID, Course: unit.Course}); err != nil {
 				return err
 			}
@@ -728,7 +728,7 @@ func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {
 			Steps: x.Steps, Step: x.Step, CreateAttemptedAt: x.CreateAttemptedAt},
 			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn, x.Usual)
 		rg.Release = x.CourseID.Int64
-		rg.Simulation = x.Simulation
+		rg.Simulation, rg.SimulationID = x.Simulation != 0, x.Simulation
 		rg.Position, rg.CourseTitle = place[x.ID], x.CourseTitle
 		if x.Unit != "" {
 			us, ok := units[x.CourseID.Int64]

@@ -26,13 +26,17 @@ export function SimulationNotice({ directory = false }: { directory?: boolean })
     const here = location.pathname === "/"
     return <div className={here ? "grid gap-1" : "mb-3"} aria-live="polite">
       <Link className="w-fit font-semibold text-accent hover:underline" to="/simulations">{live.length} live · {live.length - blocked.length} ready · {blocked.length} need help</Link>
-      {here && first && <p className="text-small [overflow-wrap:anywhere]"><Link className="font-semibold text-gold underline" to={`/simulations#simulation-${first.id}`}>{first.name} · {runState(first)}</Link> · Check with your instructor.</p>}
+      {here && first && <p className="text-small [overflow-wrap:anywhere]"><Link className="font-semibold text-gold underline" to={`/simulations/${first.id}`}>{first.name} · {runState(first)}</Link> · Check with your instructor.</p>}
     </div>
   }
   if (!sims.length) return null
   return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
-    {sims.map(s => {
-      if (s.cancelled) return <p tabIndex={-1} key={s.id} id={`simulation-${s.id}`} className="rounded-md border border-line bg-panel p-3 [overflow-wrap:anywhere]">
+    {(["Live","Upcoming","Cancelled"] as const).map(group=>{
+      const rows=sims.filter(s=>(s.cancelled ? "Cancelled" : s.state==="live" ? "Live" : "Upcoming")===group)
+      if(!rows.length) return null
+      return <div key={group} className="grid gap-3">
+      <h2 className="section-title">{group} · {rows.length}</h2>
+      {rows.map(s => {      if (s.cancelled) return <p tabIndex={-1} key={s.id} id={`simulation-${s.id}`} className="rounded-md border border-line bg-panel p-3 [overflow-wrap:anywhere]">
         <b>Cancelled · {s.name}</b> <span className="text-small text-muted">Previously scheduled for {until(s.startsAt)}</span>
       </p>
       const live = s.state === "live"
@@ -48,8 +52,9 @@ export function SimulationNotice({ directory = false }: { directory?: boolean })
           {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !canJoin &&
             <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}
         </div>
+        {!canJoin && <Link className="text-accent underline" to={href}>View briefing</Link>}
         {canJoin && <Button asChild variant={sims.length > 1 ? "normal" : "primary"}><Link to={href}>Join Simulation</Link></Button>}
       </article>
-    })}
+    })}</div>})}
   </section>
 }
