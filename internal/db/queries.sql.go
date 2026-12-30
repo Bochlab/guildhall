@@ -12311,7 +12311,7 @@ SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST($1 AS bigint) IS NULL OR r.id = $1)
     AND (EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations sim ON sim.id = z.simulation_id
-                 WHERE z.range_id = r.id AND COALESCE(sim.instructor_id, 0) = CAST($2 AS bigint))
+                 WHERE z.range_id = r.id AND sim.state <> 'ended' AND COALESCE(sim.instructor_id, 0) = CAST($2 AS bigint))
         OR NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id = r.id) AND (
         EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
         OR NOT (p.is_admin OR p.is_instructor OR p.is_author) AND NOT r.exam
@@ -14122,7 +14122,7 @@ func (q *Queries) SimulationEquipment(ctx context.Context, simulationID int64) (
 const simulationRoster = `-- name: SimulationRoster :many
 SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, z.person_id, z.range_id, z.last_range, z.problem, p.email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
- CAST(coalesce(j.kind,'') AS text) AS cleanup_job,
+ CAST(coalesce(j.kind,'') AS text) AS cleanup_job, j.run_at AS retry_at,
  CAST(coalesce(j.error,'') <> '' AS boolean) AS retrying,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
@@ -14164,6 +14164,7 @@ type SimulationRosterRow struct {
 	Email        string
 	Removal      string
 	CleanupJob   string
+	RetryAt      Time
 	Retrying     bool
 	Unavailable  bool
 	BlueprintID  int64
@@ -14204,6 +14205,7 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.Email,
 			&i.Removal,
 			&i.CleanupJob,
+			&i.RetryAt,
 			&i.Retrying,
 			&i.Unavailable,
 			&i.BlueprintID,
@@ -14304,6 +14306,60 @@ func (q *Queries) SourcePulled(ctx context.Context, arg SourcePulledParams) erro
 		arg.CommitMessage,
 	)
 	return err
+}
+
+const stalledSeat = `-- name: StalledSeat :one
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE s.id = $1 AND s.state = 'ended' AND r.id = $2 AND z.last_range = r.id
+AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id)
+`
+
+type StalledSeatParams struct {
+	Simulation int64
+	Equipment  int64
+}
+
+func (q *Queries) StalledSeat(ctx context.Context, arg StalledSeatParams) (Range, error) {
+	row := q.db.QueryRowContext(ctx, stalledSeat, arg.Simulation, arg.Equipment)
+	var i Range
+	err := row.Scan(
+		&i.ID,
+		&i.LudusRangeID,
+		&i.PersonID,
+		&i.BlueprintID,
+		&i.Number,
+		&i.Created,
+		&i.State,
+		&i.StateSince,
+		&i.Error,
+		&i.DestroySentAt,
+		&i.CreatedAt,
+		&i.Workstation,
+		&i.EndsAt,
+		&i.Extended,
+		&i.Course,
+		&i.Unit,
+		&i.Grader,
+		&i.LogsSince,
+		&i.LogMarks,
+		&i.LudusMarker,
+		&i.Exam,
+		&i.CourseID,
+		&i.Sitting,
+		&i.DestroyReason,
+		&i.DestroyCorrelation,
+		&i.DestroyAttemptedAt,
+		&i.CreateAttemptedAt,
+		&i.DeployAttemptedAt,
+		&i.TestOf,
+		&i.TestRun,
+		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
+	)
+	return i, err
 }
 
 const startDestroy = `-- name: StartDestroy :exec

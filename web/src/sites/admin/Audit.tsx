@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { type FormEvent, useRef } from "react"
-import { useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { AuditEvent, AuditPage, Class } from "@/api/types"
 import { Badge, Button, EmptyState, Input, Loading, PageHeader, ReadError } from "@/components/ui"
@@ -20,6 +20,10 @@ export function Audit() {
   const at = (name: string) => params.get(name) ?? ""
   const [by, action, from, to, before] = ["by", "action", "from", "to", "before"].map(at)
   const q = new URLSearchParams({ limit: String(PAGE) })
+  const target = at("target")
+  const simulation = at("simulation")
+  const job = /^range:([1-9]\d*)$/.exec(target)?.[1]
+  if (target) q.set("target", target)
   if (by) q.set("principal", by)
   if (action) q.set("action", `${action}.`)
   if (/^\d{4}-\d\d-\d\d$/.test(from)) q.set("since", midnight(from))
@@ -29,7 +33,7 @@ export function Audit() {
   // An event names a Class by its number.
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") }).data
   const top = useRef<HTMLDivElement>(null)
-  const filtered = !!(by || action || from || to)
+  const filtered = !!(by || action || from || to || target)
   const filter = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -43,7 +47,10 @@ export function Audit() {
   return (
     <>
       <PageHeader title="Audit" />
+      {job && /^[1-9]\d*$/.test(simulation) && <Link className="mb-4 inline-block underline" to={`/teach/simulations?id=${simulation}&cleanup=${job}`}>Return to cleanup job</Link>}
       <form key={[by, action, from, to].join()} className="mb-4 flex flex-wrap items-end gap-3" aria-label="Filter the audit" onSubmit={filter}>
+        {target && <><input type="hidden" name="target" value={target} /><input type="hidden" name="simulation" value={simulation} />
+          <p className="min-w-0 self-center [overflow-wrap:anywhere]">Target · {target}</p></>}
         <div className="min-w-[min(100%,14rem)] flex-1"><label htmlFor="audit-by" className="slot-label">Done by</label>
           <Input id="audit-by" name="by" type="text" inputMode="email" autoComplete="off" defaultValue={by} placeholder="An email, in full" /></div>
         <div className="min-w-[min(100%,12rem)] flex-1"><label htmlFor="audit-action" className="slot-label">What</label>

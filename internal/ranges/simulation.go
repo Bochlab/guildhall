@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
@@ -95,4 +96,33 @@ func (r *Ranges) EndSimulation(ctx context.Context, q *db.Queries, by db.Person,
 		ids = append(ids, x.ID)
 	}
 	return r.jobs.Add(ctx, q, jobDestroy, ids...)
+}
+
+// RetrySeat only revives a stopped job. A running or delayed job owns its
+// retry schedule. The destroy worker checks the provider identity before I/O.
+func (r *Ranges) RetrySeat(ctx context.Context, actor func(context.Context) (db.Person, error), sim, id int64, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) error {
+	return r.pool.Tx(ctx, func(tx *db.Tx) error {
+		ctx = db.InTx(ctx, tx)
+		q := db.New(tx)
+		current, err := actor(ctx)
+		if err != nil {
+			return err
+		}
+		if !current.IsAdmin || current.Disabled || current.Deleting {
+			return catalog.ErrSimulation
+		}
+		row, err := q.StalledSeat(ctx, db.StalledSeatParams{Simulation: sim, Equipment: id})
+		if err != nil {
+			return db.NoRow(err, catalog.ErrSimulation)
+		}
+		d := removalRequest(current, row)
+		// An older End might have been interrupted before it could enqueue the first job.
+		if err := q.StartDestroy(ctx, db.StartDestroyParams{ID: id, Reason: d.Reason, Correlation: correlation}); err != nil {
+			return err
+		}
+		if err := r.jobs.Add(ctx, q, jobDestroy, id); err != nil {
+			return err
+		}
+		return keep(ctx, q, d)
+	})
 }

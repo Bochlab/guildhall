@@ -50,6 +50,7 @@ var rights = map[string]string{
 	"GET /api/forge/scenarios/choices":                      "- x x o o x x",
 	"POST /api/forge/scenarios":                             "- x x o o x x",
 	"GET /api/teach/scenarios":                              "- x o x o x x",
+	"POST /api/teach/simulations/{id}/ranges/{range}/retry": "- x x x o x x",
 	"POST /api/teach/simulations/{id}/ranges/{range}/clear": "- x o x o x x",
 	"GET /api/teach/simulations/{id}/ranges/{range}":        "- x o x o x x",
 	"GET /api/teach/simulations/people":                     "- x o x o x x",

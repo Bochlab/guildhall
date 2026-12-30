@@ -240,6 +240,14 @@ ludus templates logs -f
 - **Cause**: every Range shares one copy of a role or template, so Guildhall never puts an older one over a newer.
 - **Fix**: change the content in its project, a comment is enough, and publish that. For a Galaxy role or collection, pin a version that was not installed here before. After a template replacement that failed, use **Restore on Ludus**.
 
+### A Simulation ended but machines remain
+
+End closes Guildhall access immediately. The provider may still be removing machines or an automatic retry may be waiting. External connections can remain usable until removal.
+
+1. Open the run in **Teach > Simulations**. Check the participant and the next retry time. Leave an active job to finish.
+2. If automatic removal stopped, have an Admin open **Cleanup job** for that participant and check **Range audit**. Restore the Ludus connection, then choose **Return to cleanup job** and **Retry removal**.
+3. Confirm the roster shows **Removed** or **Confirmed absent**. If the identity changed, Guildhall leaves the other Range alone. Verify the inventory with the Admin before counting the capacity as free.
+
 ### A domain member fails at "Update group policy" on clock skew
 
 - **Cause**: daylight saving time. Proxmox gives Windows VMs a clock in the host's local time, and a template built in the other half of the year reads it an hour off. A Windows 11 member then differs from its domain controller for about an hour.

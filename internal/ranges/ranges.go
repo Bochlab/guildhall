@@ -858,7 +858,7 @@ func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit b
 		if err := r.jobs.Add(ctx, q, jobDestroy, id); err != nil {
 			return err
 		}
-		return keep(ctx, q, d)
+		return keep(db.InTx(ctx, tx), q, d)
 	})
 	return d, err
 }

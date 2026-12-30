@@ -69,6 +69,17 @@ func (s *Server) simulationList(learn bool) asked {
 	})
 }
 
+// Read the acting session inside each write, including its selected role.
+func (s *Server) simulationActor(r *http.Request, by db.Person) func(context.Context) (db.Person, error) {
+	return func(ctx context.Context) (db.Person, error) {
+		current, err := s.id.Person(ctx, loginToken(r))
+		if err != nil || current.ID != by.ID || current.IsAdmin != by.IsAdmin || !staff(current) {
+			return db.Person{}, catalog.ErrSimulation
+		}
+		return current, nil
+	}
+}
+
 func (s *Server) simulationAction(action string) asked {
 	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
 		ctx := r.Context()
@@ -76,7 +87,7 @@ func (s *Server) simulationAction(action string) asked {
 		if r.ContentLength != 0 && !decode(w, r, &req) {
 			return
 		}
-		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req, func(ctx context.Context, q *db.Queries, by db.Person, id int64) error {
+		sim, err := s.cat.SimulationAction(ctx, s.simulationActor(r, p), pathID(r), action, req, func(ctx context.Context, q *db.Queries, by db.Person, id int64) error {
 			return s.ranges.EndSimulation(ctx, q, by, id, requestID(r), func(rangeID int64, d ranges.DestroyRequest) error {
 				return s.recordSeatRemoval(ctx, q, r, by, rangeID, d)
 			})
@@ -146,12 +157,9 @@ func (s *Server) deploySeat(r *http.Request, by db.Person, sim api.Simulation, i
 	}
 	unit := ranges.Unit{Simulation: sim.ID, Course: sim.Slug, CourseID: sc.CourseID, Key: sc.Unit, Checks: u.Checks, RequireDomain: u.RequireDomain,
 		Recheck: func(ctx context.Context) error {
-			v, err := s.who(r)(ctx)
+			_, err := s.simulationActor(r, by)(ctx)
 			if err != nil {
 				return err
-			}
-			if v.ID != by.ID || !v.Staff {
-				return catalog.ErrSimulation
 			}
 			if repair {
 				// Launch holds the write transaction. A concurrent repair or End invalidates this decision.
@@ -182,14 +190,18 @@ func (s *Server) inspectSeat(w http.ResponseWriter, r *http.Request, p identity.
 }
 
 func (s *Server) recordSeatRemoval(ctx context.Context, q *db.Queries, r *http.Request, p db.Person, id int64, d ranges.DestroyRequest) error {
-	e, _ := event(r, "range.destroy", p.Email, "range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason)
+	action := "range.destroy"
+	if d.Retry {
+		action = "range.destroy_retry"
+	}
+	e, _ := event(r, action, p.Email, "range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason)
 	return s.audits.RecordIn(ctx, q, e)
 }
 
 func (s *Server) removeSimulationRange(r *http.Request, p db.Person, id int64) error {
 	ctx := r.Context()
 	_, err := s.ranges.Destroy(ctx, p, id, false, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
-		if d.Retry {
+		if _, err := s.simulationActor(r, p)(ctx); err != nil || d.Retry {
 			return ranges.ErrNotFound
 		}
 		return s.recordSeatRemoval(ctx, q, r, p, id, d)
@@ -217,4 +229,14 @@ func (s *Server) clearSeat(w http.ResponseWriter, r *http.Request, p identity.Pe
 		}
 	}
 	s.simulationOK(w, catalog.ErrSimulation)
+}
+
+func (s *Server) retrySeat(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	id, _ := strconv.ParseInt(r.PathValue("range"), 10, 64)
+	err := s.ranges.RetrySeat(r.Context(), s.simulationActor(r, p), pathID(r), id, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
+		return s.recordSeatRemoval(ctx, q, r, p, id, d)
+	})
+	if s.simulationOK(w, err) {
+		reply(w, 200, struct{}{})
+	}
 }

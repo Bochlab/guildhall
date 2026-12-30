@@ -262,7 +262,7 @@ SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
     AND (EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations sim ON sim.id = z.simulation_id
-                 WHERE z.range_id = r.id AND COALESCE(sim.instructor_id, 0) = CAST(@instructor_id AS bigint))
+                 WHERE z.range_id = r.id AND sim.state <> 'ended' AND COALESCE(sim.instructor_id, 0) = CAST(@instructor_id AS bigint))
         OR NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id = r.id) AND (
         EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
         OR NOT (p.is_admin OR p.is_instructor OR p.is_author) AND NOT r.exam
@@ -2589,7 +2589,7 @@ AND s.state IN ('preparing','live') AND r.state = 'deployed';
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
- CAST(coalesce(j.kind,'') AS text) AS cleanup_job,
+ CAST(coalesce(j.kind,'') AS text) AS cleanup_job, j.run_at AS retry_at,
  CAST(coalesce(j.error,'') <> '' AS boolean) AS retrying,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
@@ -2617,3 +2617,9 @@ FROM simulation_seats z WHERE z.range_id = CAST(@equipment AS bigint);
 SELECT r.id, r.person_id, r.state, r.number, r.ludus_range_id
 FROM simulation_seats z JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
 WHERE z.simulation_id = @simulation_id AND r.id = z.last_range;
+
+-- name: StalledSeat :one
+SELECT r.* FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE s.id = @simulation AND s.state = 'ended' AND r.id = @equipment AND z.last_range = r.id
+AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id);

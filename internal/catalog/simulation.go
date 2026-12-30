@@ -327,6 +327,12 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 		if !learn {
 			seat.Readiness = readiness(r)
 			seat.Cleanup = cleanup(r)
+			if seat.Cleanup == "retrying" {
+				seat.RetryAt = &r.RetryAt.Time
+			}
+			if by.IsAdmin && r.State == "ended" {
+				seat.CleanupID = r.LastRange
+			}
 		} else {
 			seat.PersonID, seat.Problem = 0, ""
 			seat.Email = ""
@@ -357,12 +363,12 @@ type SimulationDecision struct {
 	Partial  bool   `json:"partial"`
 }
 
-func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
+func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Context) (db.Person, error), id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
 	var out api.Simulation
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
-		current, err := q.GetPerson(ctx, by.ID)
+		current, err := actor(ctx)
 		if err != nil || !eligible(current) || (!current.IsAdmin && !current.IsInstructor) {
 			return ErrSimulation
 		}

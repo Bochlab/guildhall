@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/fakevm"
+	"github.com/Bochlab/guildhall/internal/jobs"
 )
 
 func TestSimulationSeatsStayPrivateUntilLaunch(t *testing.T) {
@@ -447,5 +448,86 @@ func TestSimulationEndBeforePreparation(t *testing.T) {
 	x, y := a.pairSeats(admin)
 	if x["cleanup"] != "unallocated" || y["cleanup"] != "unallocated" {
 		t.Fatal(x, y)
+	}
+}
+
+func TestSimulationCleanupRecovery(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		t.Run(fmt.Sprint("replaced=", replace), func(t *testing.T) {
+			a := newApp(t)
+			admin := a.adminCookie()
+			path, first, second := a.runningPair(admin)
+			healthy := rangeOf(t, a.ludus, "guildhallp2").RangeID
+			failed := rangeOf(t, a.ludus, "guildhallp3")
+			teacher := a.addPerson("coach@example.com", false, true)
+			a.rg.Stop(t.Context())
+			a.ludus.FailDeleteOnce(failed.RangeID)
+			a.must(200, a.do("POST", path+"end", nil, "Cookie", admin))
+			a.sql("UPDATE jobs SET attempts=$1 WHERE kind='destroy' AND target=$2", jobs.Tries-1, int64(second))
+			a.start()
+			a.waitTrail(admin, second, "range.destroy_gave_up")
+			a.waitGone(admin, first)
+			x, y := a.pairSeats(admin)
+			if x["cleanup"] != "removed" || y["cleanup"] != "stalled" || y["cleanupId"] != second {
+				t.Error("stalled job", x, y)
+			}
+			retry := fmt.Sprintf("%sranges/%v/retry", path, second)
+			a.must(403, a.do("POST", retry, nil, "Cookie", teacher))
+			a.must(409, a.do("POST", fmt.Sprintf("%sranges/%v/retry", path, first), nil, "Cookie", admin))
+			a.must(409, a.do("POST", fmt.Sprintf("/api/teach/simulations/999/ranges/%v/retry", second), nil, "Cookie", admin))
+			if replace {
+				a.replace(failed, failed.Owner)
+			}
+			a.rg.Stop(t.Context())
+			a.must(200, a.do("POST", retry, nil, "Cookie", admin))
+			a.must(409, a.do("POST", retry, nil, "Cookie", admin))
+			if tasks := a.jobs("destroy"); len(tasks) != 1 || tasks[0].Target != int64(second) {
+				t.Fatal("wrong retry")
+			}
+			a.start()
+			a.waitGone(admin, second)
+			a.must(409, a.do("POST", retry, nil, "Cookie", admin))
+			_, y = a.pairSeats(admin)
+			want, n := "removed", 2
+			if replace {
+				want, n = "replaced", 1
+			}
+			if y["cleanup"] != want || deletes(a.ludus, failed.RangeID) != n || deletes(a.ludus, healthy) != 1 {
+				t.Fatal("wrong removal", y)
+			}
+		})
+	}
+}
+
+func TestSimulationReviewUsesCurrentRole(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	teacher := a.addPerson("coach@example.com", false, true)
+	path := a.practicePair(admin, teacher)
+	req := a.reviewPair(admin)
+	a.viewAs(admin, "instructor")
+	a.must(409, a.do("POST", path+"deploy", req, "Cookie", admin))
+	a.viewAs(admin, "admin")
+	a.must(200, a.do("POST", fmt.Sprintf("/api/people/%v", a.personID(admin, "coach@example.com")), map[string]any{}, "Cookie", admin))
+	a.must(403, a.do("POST", path+"deploy", req, "Cookie", teacher))
+}
+
+func TestSimulationAutomaticCleanup(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path, first, second := a.runningPair(admin)
+	lr := rangeOf(t, a.ludus, "guildhallp3").RangeID
+	a.ludus.FailDeleteOnce(lr)
+	a.must(200, a.do("POST", path+"end", nil, "Cookie", admin))
+	eventually(t, "automatic retry with due time", func() bool {
+		_, y := a.pairSeats(admin)
+		return y["cleanup"] == "retrying" && y["retryAt"] != nil && y["cleanupId"] == second
+	})
+	a.must(409, a.do("POST", fmt.Sprintf("%sranges/%v/retry", path, second), nil, "Cookie", admin))
+	a.waitGone(admin, first)
+	a.waitGone(admin, second)
+	_, y := a.pairSeats(admin)
+	if y["cleanup"] != "removed" || y["retryAt"] != nil {
+		t.Fatal(y)
 	}
 }

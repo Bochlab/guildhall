@@ -129,6 +129,20 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   } finally { await pauseDelete(false) }
   await expect(page.getByText("2 of 2 Ranges removed")).toBeVisible({ timeout: 15000 })
   await look(page, "removed")
+  await page.getByRole("link", { name: "Cleanup job for alex@example.com" }).click({ timeout: 5000 })
+  const job = page.getByRole("dialog")
+  await expect(job).toContainText("alex@example.com")
+  await expect(job.getByRole("button", { name: "Retry removal" })).toHaveCount(0)
+  await look(page, "job")
+  await job.getByRole("link", { name: "Range audit" }).click()
+  const filter = new URL(page.url()).searchParams.get("target")
+  expect(filter).toMatch(/^range:\d+$/)
+  await expect(page.getByRole("link", { name: "Return to cleanup job" })).toBeVisible()
+  await expect(page.getByText("No event matches this filter")).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Events" }).getByRole("table")).toBeVisible()
+  await look(page, "audit")
+  await page.getByRole("link", { name: "Return to cleanup job" }).click()
+  await expect(page.getByRole("dialog")).toContainText("alex@example.com")
 })
 
 test("End retires private CTF controls in both open learner tabs", async () => {

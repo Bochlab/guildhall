@@ -7,7 +7,7 @@ import type { Scenario, Simulation, SimulationPerson, SimulationSeat, VM } from 
 import { Badge, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { ConfirmWindow } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
-import { minute } from "@/lib/format"
+import { minute, until } from "@/lib/format"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
 import { SearchBox } from "@/shared/SearchBox"
@@ -201,7 +201,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
         {scheduled && !scenario?.courseId && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("launch")}>{actions.launch}</Button>}
         {partial && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("partial")}>{actions.partial}</Button>}
         {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
-        {(!ended || sim.seats.some(s => s.rangeId && s.state !== "destroying")) && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{ended ? "Retry cleanup" : actions.end}</Button>}
+        {!ended && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{actions.end}</Button>}
       </div>
       {action.isPending && <p role="status">{action.variables.op === "end" ? "Closing access…" : action.variables.op === "release" ? "Opening access…" : "Preparing seats. Watch each participant below."}</p>}
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
@@ -255,7 +255,31 @@ function Cleanup({ seats }: { seats: SimulationSeat[] }) {
   </div>
 }
 
+function CleanupJob({ sim, seat, close }: { sim: Simulation; seat: SimulationSeat; close: () => void }) {
+  const cache = useQueryClient()
+  const retry = useMutation({
+    mutationFn: () => api(`${base}/${sim.id}/ranges/${seat.cleanupId}/retry`, {}),
+    onSettled: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
+  })
+  const stopped = seat.cleanup === "stalled"
+  return <ConfirmWindow title={`Removal job · Range ${seat.cleanupId}`} safeFirst
+    action={stopped && !retry.isSuccess ? "Retry removal" : undefined}
+    busy={retry.isPending} onConfirm={() => retry.mutate()} onCancel={close}>
+    <div className="grid gap-3 [overflow-wrap:anywhere]">
+      <b>{sim.name} · {seat.email}</b>
+      <p role="status">{cleanupLabels[seat.cleanup ?? ""]}</p>
+      {seat.retryAt && <p>Automatic retry scheduled for {until(seat.retryAt)}.</p>}
+      {stopped && <p>Check the audit and restore the Ludus connection before retrying. This removes only this participant’s original Range and discards its machine changes. Access stays closed.</p>}
+      {seat.cleanup === "replaced" && <p>Guildhall cannot verify the original machines. Check the inventory before counting this capacity as free.</p>}
+      <Link className="underline" to={`/admin/audit?target=range:${seat.cleanupId}&simulation=${sim.id}`}>Range audit</Link>
+      {retry.isError && <Note tone="bad" role="alert">{retry.error.message}</Note>}
+    </div>
+  </ConfirmWindow>
+}
+
 function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; busy: boolean; repair: (seat: SimulationSeat) => void }) {
+  const [params, go] = useSearchParams()
+  const job = sim.seats.find(s => s.cleanupId && s.cleanupId === Number(params.get("cleanup")))
   const [inspect, setInspect] = useState<number>()
   const [attention, setAttention] = useState(false)
   const [search, setSearch] = useState("")
@@ -271,6 +295,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
       <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
     {ended && <Cleanup seats={sim.seats} />}
+    {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go({ id: String(sim.id) }, { replace: true })} />}
     {!ended && <p className="text-small text-muted">{preparing} preparing · Ready means deployment finished. Desktop access is unverified.</p>}
     {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
@@ -301,6 +326,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
               value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
             {stage && <p className="text-small">{stage.says}</p>}
           </div>
+          {!!seat.cleanupId && <Link className="text-small underline" to={`?id=${sim.id}&cleanup=${seat.cleanupId}`}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
           {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
             {open ? "Hide Range" : "View Range"}
           </Button>}
@@ -311,6 +337,9 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
             </Button>}
           {!ended && seat.state === "failed" && <ClearFailed key={path} path={path} seat={seat} />}
         </div>
+        {seat.retryAt && <p className="text-small">Automatic retry scheduled for {until(seat.retryAt)}. Access stays closed.</p>}
+        {seat.cleanup === "stalled" && <Note tone="warn">{seat.cleanupId ? "Automatic removal stopped. Open the cleanup job to review and retry." : "Automatic removal stopped. Ask an Admin to review this participant’s cleanup job."}</Note>}
+        {seat.cleanup === "replaced" && <Note tone="warn">The original Range could not be verified. Ask an Admin to check the inventory.</Note>}
         {seat.state === "failed" && !ended && <Note tone="warn">
           {stage?.says === "Waiting for the VMs to start" ? "Check VM startup and network connectivity with your Admin." :
             "Ask an Admin to check the failed step in Ludus and confirm that this design’s templates and roles are available."}

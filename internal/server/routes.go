@@ -102,6 +102,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/forge/scenarios/choices", author, shows(s.catalogErr, s.scenarioChoices)},
 		{"POST /api/forge/scenarios", author, sent(s.newScenario)},
 		{"GET /api/teach/scenarios", instructor, shows(s.catalogErr, s.scenarios)},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/retry", admin, s.retrySeat},
 		{"POST /api/teach/simulations/{id}/ranges/{range}/clear", instructor, s.clearSeat},
 		{"GET /api/teach/simulations/{id}/ranges/{range}", instructor, s.inspectSeat},
 		{"GET /api/teach/simulations/people", instructor, shows(s.catalogErr, s.simulationPeople)},
