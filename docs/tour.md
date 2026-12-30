@@ -12,9 +12,13 @@ Open a card to read the objectives and outline. **Start Course** opens the first
 
 ![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
 
-Return to **Home** after starting a Course to continue on any device, even before launching a Range. The calendar shows upcoming deadlines and scheduled Simulations. Your Classes and assigned work appear alongside your own choices.
+Return to **Home** to see the next action and why it comes first. On your first visit you can preview an open Course without starting it. If a Range is about to expire, follow its warning to check the equipment or extend it when allowed.
 
-![Home with a lesson to continue, two assigned Campaigns, a Class and the monthly calendar](assets/home.webp)
+Open **My Learning** for your personal record. **Current** combines Class assignments and work you started on your own. **Saved** keeps previews on this browser. **Results** includes attempts, released feedback and Campaign receipts. Submit reports from the Campaign Portfolio.
+
+Choose a date on Home or open **Agenda** for the full schedule. Assignment dates stay on the day set by the instructor. Simulation times use your local time zone. When an instructor releases a run, open **Simulations** to join once your Range is ready.
+
+![Home with a Course, a next action and the monthly calendar](assets/home.webp)
 
 ## Keep a private notebook
 

@@ -1,7 +1,7 @@
 import { checkAll } from "./check"
 import { expect } from "@playwright/test"
 import { test } from "./server"
-import { admin, onAdminPage, page, person, shots } from "./staff"
+import { admin, approvedSeed, onAdminPage, page, person, post, shots } from "./staff"
 
 onAdminPage(async () => {})
 
@@ -24,6 +24,7 @@ test("My Learning is directly below Home for learners and staff", async () => {
     await expect(p.getByRole("heading", { name: "My Learning" })).toBeVisible()
     if (p === learner) await shots(p, "learning-empty")
   }
+  await learner.context().close()
 })
 
 test("Saved keeps unavailable releases removable and reports blocked storage", async () => {
@@ -114,5 +115,62 @@ test("Agenda keeps assignment days and local session times across the clock chan
   await p.goBack()
   await expect(day).toHaveAttribute("aria-pressed", "true")
   await expect(calendar.getByRole("link", { name: /Open 14 Mar/ })).toBeFocused()
+  await p.context().close()
+})
+
+test("Home suggests only a public preview, records no progress and withdraws it live", async () => {
+  const p = await person("iris@example.com", {})
+  await p.goto("/")
+  await expect(p.getByText(/Ask an instructor/)).toBeVisible()
+  await shots(p, "home-empty")
+  const id = await approvedSeed()
+  const preview = p.getByRole("link", { name: "Preview Linux first steps" })
+  await expect(preview).toBeVisible({ timeout: 15000 })
+  await expect(p.getByRole("link", { name: "Browse Paths" })).toHaveAttribute("href", "/campaigns")
+  await shots(p, "home-preview")
+  const read = async () => (await p.request.get("/api/learn/courses/linux-first-steps")).json()
+  const before = await read()
+  await preview.click()
+  await expect(p.getByRole("button", { name: "Save for later" })).toBeVisible()
+  await p.goBack()
+  expect((await read()).progress).toEqual(before.progress)
+  expect(await (await p.request.get("/api/ranges")).json()).toEqual([])
+  await expect(preview).toBeFocused()
+  const tab = await p.context().newPage()
+  await tab.goto("/courses/linux-first-steps")
+  await shots(tab, "course-preview")
+  await expect(tab.getByRole("button", { name: "Save for later" })).toBeVisible()
+  await post(`/api/courses/${id}/visibility`, { public: false })
+  await expect(tab.getByText(/There is no such Course/)).toBeVisible({ timeout: 15000 })
+  await expect(tab.getByText("Linux first steps")).toHaveCount(0)
+  await shots(tab, "course-refused")
+  await tab.close()
+  await expect(preview).toHaveCount(0, { timeout: 15000 })
+  await expect(p.getByText("Linux first steps")).toHaveCount(0)
+  await p.context().close()
+})
+
+test("Home recovers each source separately and a refusal drops stale work", async () => {
+  const p = await person("birch@example.com", {})
+  await p.route("**/api/home", route => route.fulfill({ status: 503, json: { error: "Try again" } }))
+  await p.route("**/api/learn/simulations", route => route.fulfill({ status: 503, json: { error: "Please retry" } }))
+  await p.goto("/")
+  await expect(p.getByRole("button", { name: "Retry Simulations" })).toBeVisible()
+  await expect(p.getByText("Nothing assigned")).toHaveCount(0)
+  await expect(p.getByRole("button", { name: "Retry Your Home" })).toBeVisible()
+  await p.unroute("**/api/home")
+  await p.getByRole("button", { name: "Retry Your Home" }).click({ timeout: 5000 })
+  await expect(p.getByText("Nothing assigned")).toBeVisible()
+  await expect(p.getByRole("button", { name: "Retry Simulations" })).toBeVisible()
+  await p.unroute("**/api/learn/simulations")
+  await p.getByRole("button", { name: "Retry Simulations" }).click({ timeout: 5000 })
+  await expect(p.getByText("Nothing assigned")).toBeVisible()
+  await p.route("**/api/home", r => r.fulfill({ status: 403, json: { error: "Access withdrawn" } }))
+  const id = (await (await p.request.get("/api/me")).json()).id
+  const group = await (await post("/api/classes", { name: "Morning shift" })).json()
+  await post(`/api/classes/${group.id}/learners`, { personId: id, learns: true })
+  await expect(p.getByText(/Access withdrawn/)).toBeVisible({ timeout: 15000 })
+  await expect(p.getByText("Nothing assigned")).toHaveCount(0)
+  await shots(p, "home-refused")
   await p.context().close()
 })

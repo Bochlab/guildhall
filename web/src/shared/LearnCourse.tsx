@@ -37,13 +37,15 @@ export function LearnCoursePage() {
     },
   })
   const bookmarks = useSaved()
-  const c = course.data
+  // A refusal withdraws the preview, including its title, artwork and notebook.
+  const refused = course.error instanceof ApiError && [401, 403, 404].includes(course.error.status ?? 0)
+  const c = refused ? undefined : course.data
   const elsewhere = useOwnSite(c)
   const notebook = useNotebook(course.isError ? undefined : c)
   const ranked = !!useScoreboards(slug, !!c?.scoreboard).data?.length
   useTrail(c?.title)
   if (!c && course.isError) return <><PageHeader title="Course" /><NoCourse course={course} /></>
-  if (!c) return <><PageHeader title="Course" /><Loading what="the Course" /></>
+  if (!course.data || !c) return <><PageHeader title="Course" /><Loading what="the Course" /></>
   if (elsewhere) return elsewhere
   if (savedVersion && String(c.id) !== savedVersion) return <><PageHeader title="Course" /><Note tone="warn">The saved release has changed. <Link className="underline" to="/learning/saved">Check saved items</Link></Note></>
   const units = rangeUnits(c.units)

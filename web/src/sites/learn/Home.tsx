@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Check, ChevronRight, Play } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useLocation } from "react-router"
-import type { Continue, Home as HomeData, LearningHistory, Me, MyAssignment, Range, Simulation } from "@/api/types"
+import { ApiError } from "@/api/client"
+import type { Continue, Home as HomeData, HomeCourse, LearningHistory, Me, MyAssignment, Range, Simulation } from "@/api/types"
 import { Avatar, Badge, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
@@ -22,17 +23,32 @@ import "./home.css"
 export function Home() {
   const me = useMe()
   const home = useLive<HomeData>(["home"], "/api/home")
-  if (!me) return <></>
+  const simulations = useSimulations()
+  const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
+  const earned = useLive<LearningHistory>(["history", "earned"], "/api/learn/history/page?limit=1&earned=true")
+  if (!me) return null
+  const stale = !!home.data && (!(home.error instanceof ApiError) || (home.error.status ?? 500) >= 500)
+  const progress = earned.isError
+    ? <ReadError what="Progress" error={earned.error} onRetry={() => earned.refetch()} retrying={earned.isFetching} />
+    : <Milestone history={earned.data} />
+  const failures = <>
+    {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
+    {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} />}
+  </>
+  if (!home.isSuccess) return <>
+    <HomeGreeting me={me} />
+    {home.isPending ? <Loading what="what is next for you" /> : <div className="grid gap-3">
+      <ReadError what="Your Home" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={stale} />
+      {stale && <p className="text-small text-muted">Last read {until(new Date(home.dataUpdatedAt).toISOString())} · {plural(home.data!.assigned.length, "Assignment")}. Refresh before continuing.</p>}
+      {failures}
+      <SimulationNotice />
+      {progress}
+      <Link className="home-agenda-link" to="/learning">My Learning</Link>
+    </div>}
+  </>
   // Welcome back only to someone who has been here before: worked on something, or earned anything.
   const returning = me.xp > 0 || !!home.data?.courses?.some((c) => c.status !== "not_started") || !!home.data?.continue?.started || (home.data?.assigned ?? []).some((a) => a.unitsPassed > 0 || (a.stepsDone ?? 0) > 0 || (a.status ?? "not_started") !== "not_started")
-  return (
-    <>
-      {!home.data && <HomeGreeting me={me} />}
-      {home.isError && <ReadError what="Your Home" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!home.data} className="mb-4" />}
-      {home.isPending && <Loading what="what is next for you" />}
-      {home.data && <TraineeHome me={me} home={home.data} returning={returning} />}
-    </>
-  )
+  return <TraineeHome me={me} home={home.data} returning={returning} simulations={simulations} ranges={ranges} progress={progress} failures={failures} />
 }
 
 const greetingDate = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })
@@ -63,13 +79,14 @@ function HomeGreeting({ me, returning, today, classes, deadlines = 0 }: {
   )
 }
 
-function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returning: boolean }) {
-  const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
+function TraineeHome({ me, home, returning, simulations, ranges, progress, failures }: {
+  me: Me; home: HomeData; returning: boolean; simulations: ReturnType<typeof useSimulations>
+  ranges: ReturnType<typeof useLive<Range[]>>; progress: ReactNode; failures: ReactNode
+}) {
   const { hash } = useLocation()
   // What moved here, such as an Exam signed off, may have earned XP.
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
-  const simulations = useSimulations()
   const mine = ranges.isSuccess ? ranges.data : []
   const [focused, hold] = useState<string>()
   const work = currentWork(home, simulations.isSuccess ? simulations.data : [], mine)
@@ -99,7 +116,9 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const next = lead?.next
   const running = lead?.range?.state === "deployed"
   const { assigned, today, classes } = home
-  const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
+  const preview = !lead && !assigned.some(a => a.examState === "review") ?
+    home.courses?.find(c => c.style === "course" && c.open && c.public && c.status === "not_started" && !c.order && !c.independent) : undefined
+  const current = preview || home.courses?.find(c => c.id === next?.version)
   const groups = soonestFirst(byCourse(assigned), today)
   const dates = assignmentDates(groups)
   const sunday = new Date(`${today}T00:00:00Z`)
@@ -111,14 +130,15 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <HomeGreeting me={me} returning={returning} today={today} classes={classes} deadlines={deadlines} />
       <div className="home-layout">
         <div className="home-main">
-          {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
+          {failures}
           <section aria-labelledby="assigned-title" className="grid min-w-0 gap-3">
             <h2 id="assigned-title" className="sr-only">{assigned.length ? "Assigned to you" : "Your work"}</h2>
             <ul className="grid min-w-0 gap-3">
               <li onFocusCapture={() => hold(lead && target(lead))} onBlurCapture={() => hold(undefined)} className="min-w-0">
-                <NextStep key={lead && target(lead)} lead={lead} today={today} current={home.courses?.find(c => c.id === next?.version)} running={running} next={next} assigned={assigned} firstProject={firstProject} />
+                <NextStep key={lead ? target(lead) : preview?.id} lead={lead} today={today} current={current} running={running} next={next} assigned={assigned} />
               </li>
             </ul>
+            {!lead && mayEnter(me, "forge") && <p className="text-small text-muted"><span>Try a Course in the Forge</span> · <Link className="home-agenda-link" to="/forge/projects">Open Courses in the Forge</Link></p>}
             <SimulationNotice />
             {notice && lead?.run !== notice && <ChangeNotice run={notice} />}
             {(more.length > 0 || finished.length > 0) && <div className="home-box">
@@ -131,12 +151,11 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
           </section>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
             <Link className="home-agenda-link inline-flex items-center gap-1 py-1 font-semibold" to="/learning">My Learning<ArrowRight className="size-4" aria-hidden /></Link>
-            <span className="text-muted">{work.length} current</span>
+            {work.length > 0 && <span className="text-muted">{work.length} current</span>}
             {!assigned.length && !returning && <span className="text-muted">Nothing assigned</span>}
             <Link className="home-agenda-link" to="/learning/saved">Saved</Link>
             <Link className="home-agenda-link" to="/learning/results">Results</Link>
           </div>
-          {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} />}
           {ranges.isSuccess && (!!separate.length || !mine.length) && <section className="text-small text-muted" aria-label="Your Ranges">
             {separate.length ? <Link className="home-agenda-link" to={`/ranges?range=${separate[0].id}`}>Open {rangeName(separate[0])}</Link> :
               <span>No Ranges running</span>}
@@ -144,7 +163,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
         </div>
         <div className="home-side">
           <HomeCalendar simulations={runs} represented={new Set([lead, ...more].flatMap(w => w?.grants.map(a => a.id) ?? []))} dates={dates} today={today} />
-          <Milestone />
+          {progress}
           <Saved compact courses={home.courses} current={next?.version} />
         </div>
       </div>
@@ -152,10 +171,8 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   )
 }
 
-function Milestone() {
-  const result = useLive<LearningHistory>(["history", "earned"], "/api/learn/history/page?limit=1&earned=true")
-  if (result.isError) return <ReadError what="Progress" error={result.error} onRetry={() => result.refetch()} retrying={result.isFetching} />
-  const item = result.data?.items[0]
+function Milestone({ history }: { history?: LearningHistory }) {
+  const item = history?.items[0]
   if (!item) return null
   return <section className="home-box [overflow-wrap:anywhere]">
     <h2 className="section-title mb-2">Latest milestone</h2>
@@ -164,7 +181,7 @@ function Milestone() {
   </section>
 }
 
-function NextStep({ lead, today, next, assigned, firstProject, current, running }: { lead?: Work; today: string; current?: NonNullable<HomeData["courses"]>[number]; running: boolean; next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
+function NextStep({ lead, today, next, assigned, current, running }: { lead?: Work; today: string; current?: HomeCourse; running: boolean; next?: Continue; assigned: MyAssignment[] }) {
   const bookmarks = useSaved()
   const resume = next?.started || current?.status === "in_progress"
   const of = next && campaignOf(assigned, next.course)
@@ -193,20 +210,20 @@ function NextStep({ lead, today, next, assigned, firstProject, current, running 
     label: `Waiting for review · ${waiting.title}`, title: "Your Exam is with an Instructor",
     line: "Your result will appear on the Exam's page once an Instructor signs it off.",
     href: hrefOf(waiting), action: `Open ${waiting.title}`,
+  } : current ? {
+    label: allDone ? "Caught up · Try a Course" : "Suggested Course", title: current.title,
+    line: "This public Course is open and you haven’t started it. Preview its outline before deciding whether to begin.",
+    href: courseHref(current.slug), action: "Preview Course",
   } : allDone ? {
-    label: "All done", title: "Everything assigned to you is finished", line: "Your passes and results are on your Courses. XP is on your Profile.",
-    href: "/courses", action: "View your Courses",
-  } : firstProject ? {
-    label: "Get started", title: "Try a Course in the Forge",
-    line: "Open a draft and choose Preview to try it privately. Publish it in the Forge, then assign it in Teach to start tracking progress.",
-    href: "/forge/projects", action: "Open Courses in the Forge",
+    label: "Caught up", title: "Everything assigned to you is finished", line: "Review your results or explore a different topic.",
+    href: "/learning/results", action: "Review results",
   } : {
-    label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "Choose a Course",
-    line: assigned.length ? "Check the assignment dates below for when you can start." : "Preview a Course, start a lesson or save it for later.",
-    href: "/courses", action: "Browse Courses",
+    label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "No open Courses yet",
+    line: assigned.length ? "Check your agenda for when work opens." : "Ask an instructor to add you to a Class or share a Course with you.",
+    href: assigned.length ? "/learning/agenda" : "/campaigns", action: assigned.length ? "Check agenda" : "Browse Paths",
   }
   return (
-    <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next || lead ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
+    <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className="home-box home-next home-next-art" aria-label="Your progress and what to do next">
       {next ? (
         <>
           <p className="home-next-copy text-ui font-semibold text-accent">{active ? reason : resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} aria-label={grant?.kind === "course" ? `Open ${next.courseTitle}` : undefined} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
@@ -240,7 +257,8 @@ function NextStep({ lead, today, next, assigned, firstProject, current, running 
           <h2 className="home-next-copy">{lead?.kind === "Practice" ? <span role="region" aria-label="Your Ranges"><b>{alt.title}</b></span> : alt.title}</h2>
           {!lead?.cards && <p className="home-next-copy line-clamp-3 text-small text-muted">{alt.line}</p>}
           <div className="home-next-actions" role={lead?.cards ? "region" : undefined} aria-label={lead?.cards ? "Flashcards for today" : undefined}>
-            <Button asChild><Link to={alt.href} aria-label={lead?.cards ? `Practice ${lead.title}` : undefined}>{alt.action}</Link></Button>
+            <Button asChild><Link to={alt.href} aria-label={lead?.cards ? `Practice ${lead.title}` : !lead && current ? `Preview ${current.title}` : undefined}>{alt.action}</Link></Button>
+            {!lead && !waiting && alt.href !== "/campaigns" && <Link className="home-agenda-link" to="/campaigns">Browse Paths</Link>}
             {lead?.cards && <span>{alt.line}</span>}
           </div>
         </>
