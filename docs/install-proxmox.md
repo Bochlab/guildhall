@@ -27,7 +27,7 @@ The download is compared with the release's checksum list, which finds a damaged
 2. Open the address. The browser warns once, as Guildhall made its own certificate. Enter the token, choose the first Admin’s email and password, and choose self-publishing or required peer review.
 3. **Ludus**. Enter the [Ludus URL and key](ludus.md) or choose **Skip for now**.
 4. **Courses**. Select [starter Courses](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to share them with everyone who signs in. **File permissions** works without Ludus.
-5. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Library > Ready-made**.
+5. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Courses > Ready-made**.
 
 Lost the Admin password? [Make a reset link](troubleshooting.md#someone-forgot-their-password).
 

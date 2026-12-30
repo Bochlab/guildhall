@@ -57,7 +57,7 @@ kubectl -n guildhall exec deploy/guildhall -- /guildhall setup-token
 1. **Admin**. Open Guildhall and enter the setup token. Choose your email, password and publishing policy (self-publishing or required peer review).
 2. **Ludus**. Enter the [Ludus URL and key](ludus.md) or choose **Skip for now**.
 3. **Courses**. Select [starter Courses](authoring.md#ready-made-courses) and press **Publish selected**. Confirm to share them with everyone who signs in. **File permissions** works without Ludus.
-4. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Library > Ready-made**.
+4. Press **Go to Guildhall** to finish. You can skip publishing and come back later in **Forge > Courses > Ready-made**.
 
 Lost the Admin password? [Make a reset link](troubleshooting.md#someone-forgot-their-password).
 

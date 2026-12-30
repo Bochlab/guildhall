@@ -1,0 +1,350 @@
+package catalog
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/db"
+)
+
+var ErrSimulation = errors.New("This Simulation changed or is unavailable. Refresh and check the roster and released content.")
+var ErrScenario = errors.New("Choose an approved Range design or CTF unit, a name, and a description.")
+var ErrRoster = errors.New("Choose a start time and active participants. Refresh the roster if an account changed.")
+
+func simulationText(name, description string) bool {
+	return strings.TrimSpace(name) != "" && len(name) <= 160 && strings.TrimSpace(description) != "" && len(description) <= 8000 && !strings.ContainsAny(name, "\r\n\x00") && !strings.ContainsRune(description, 0)
+}
+
+// Resolve the approved pair again when scheduling and when the seat is reserved.
+// A scenario never follows a replacement release automatically.
+func scenarioTarget(ctx context.Context, q *db.Queries, sc db.Scenario) (api.Scenario, error) {
+	out := api.Scenario{ID: sc.ID, Name: sc.Name, Description: sc.Description, BlueprintID: sc.BlueprintID, CourseID: sc.CourseID, Unit: sc.Unit}
+	b, err := q.GetBlueprint(ctx, sc.BlueprintID)
+	if err != nil {
+		return out, db.NoRow(err, ErrScenario)
+	}
+	out.Target = b.Name + " · " + b.Version
+	if sc.CourseID != 0 {
+		co, err := q.GetCourse(ctx, sc.CourseID)
+		if err != nil {
+			return out, db.NoRow(err, ErrScenario)
+		}
+		if co.Style != "ctf" || co.Status != "approved" {
+			return out, ErrScenario
+		}
+		unit, err := FindUnit(co.Units, sc.Unit)
+		if err != nil {
+			return out, ErrScenario
+		}
+		pinned, err := q.CourseDesign(ctx, db.CourseDesignParams{CourseID: co.ID, Slug: unit.Blueprint})
+		if err != nil {
+			return out, db.NoRow(err, ErrScenario)
+		}
+		if pinned.ID != b.ID || !b.ApprovedAt.Valid {
+			return out, ErrScenario
+		}
+		out.Target = fmt.Sprintf("%s v%d · %s · %s", co.Title, co.Version, unit.Title, b.Name)
+	} else if b.Status != "approved" || sc.Unit != "" {
+		return out, ErrScenario
+	}
+	vms, _, err := Network(b.RangeConfig, nil)
+	if err != nil {
+		return out, err
+	}
+	out.VMs = len(vms)
+	out.RAM, err = RAMGB(b.RangeConfig)
+	return out, err
+}
+
+func (c *Catalog) ScenarioChoices(ctx context.Context) ([]api.Scenario, error) {
+	q := db.Or(ctx, c.pool)
+	bs, err := q.ListBlueprints(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := q.ListCourses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.Scenario{}
+	for _, b := range bs {
+		if b.Status != "approved" {
+			continue
+		}
+		target, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: b.ID})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, target)
+	}
+	for _, co := range cs {
+		if co.Status != "approved" || co.Style != "ctf" {
+			continue
+		}
+		us, err := units(co)
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range us {
+			if u.Kind != KindRange {
+				continue
+			}
+			b, err := q.CourseDesign(ctx, db.CourseDesignParams{CourseID: co.ID, Slug: u.Blueprint})
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			target, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: b.ID, CourseID: co.ID, Unit: u.Key})
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, target)
+		}
+	}
+	return out, nil
+}
+
+func (c *Catalog) Scenarios(ctx context.Context) ([]api.Scenario, error) {
+	q := db.Or(ctx, c.pool)
+	all, err := q.ListScenarios(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.Scenario{}
+	for _, sc := range all {
+		item, err := scenarioTarget(ctx, q, sc)
+		if errors.Is(err, ErrScenario) {
+			item.Target = "Release unavailable"
+			item.VMs = 0
+		} else if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+func (c *Catalog) NewScenario(ctx context.Context, x api.Scenario) (int64, error) {
+	if !simulationText(x.Name, x.Description) {
+		return 0, ErrScenario
+	}
+	var id int64
+	err := c.pool.Write(ctx, func(q *db.Queries) error {
+		if _, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit}); err != nil {
+			return err
+		}
+		var err error
+		id, err = q.CreateScenario(ctx, db.CreateScenarioParams{Name: x.Name, Description: x.Description, BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit})
+		return err
+	})
+	return id, err
+}
+
+func eligible(p db.Person) bool {
+	return !p.Disabled && !p.Deleting && !p.LmsID.Valid && len(p.InviteHash) == 0
+}
+
+func (c *Catalog) SimulationPeople(ctx context.Context) ([]api.SimulationPerson, error) {
+	q := db.Or(ctx, c.pool)
+	people, err := q.ListPeople(ctx)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := classNames(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	in, err := readMembers(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.SimulationPerson{}
+	for _, p := range people {
+		if eligible(p) {
+			out = append(out, api.SimulationPerson{ID: p.ID, Email: p.Email, Classes: in.names(p.ID, groups)})
+		}
+	}
+	return out, nil
+}
+
+func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, people []int64) (int64, error) {
+	if len(people) == 0 || x.StartsAt.IsZero() {
+		return 0, ErrRoster
+	}
+	var id int64
+	err := c.pool.Write(ctx, func(q *db.Queries) error {
+		sc, err := q.GetScenario(ctx, x.ScenarioID)
+		if err != nil {
+			return db.NoRow(err, ErrScenario)
+		}
+		if _, err = scenarioTarget(ctx, q, sc); err != nil {
+			return err
+		}
+		if x.Description == "" {
+			x.Description = sc.Description
+		}
+		if !simulationText(x.Name, x.Description) {
+			return ErrScenario
+		}
+		id, err = q.ScheduleSimulation(ctx, db.ScheduleSimulationParams{ScenarioID: sc.ID, InstructorID: sql.NullInt64{Int64: by, Valid: true}, Name: x.Name, Description: x.Description, StartsAt: db.At(x.StartsAt.UTC())})
+		if err != nil {
+			return err
+		}
+		seen := map[int64]bool{}
+		for _, person := range people {
+			if seen[person] {
+				continue
+			}
+			seen[person] = true
+			p, err := q.GetPerson(ctx, person)
+			if err != nil {
+				return db.NoRow(err, ErrRoster)
+			}
+			if !eligible(p) {
+				return ErrRoster
+			}
+			if err = q.AddSeat(ctx, db.AddSeatParams{SimulationID: id, PersonID: person}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, err
+}
+
+func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id int64) ([]api.Simulation, error) {
+	who := db.Who(0)
+	if learn {
+		who = db.Who(by.ID)
+	}
+	args := db.SimulationRosterParams{Simulation: id, FromPerson: who.FromPerson, ToPerson: who.ToPerson}
+	if !learn && !by.IsAdmin {
+		args.Instructor = by.ID
+	}
+	rows, err := db.Or(ctx, c.pool).SimulationRoster(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.Simulation{}
+	for _, r := range rows {
+		if len(out) == 0 || out[len(out)-1].ID != r.ID {
+			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
+			if learn && r.State != "live" {
+				s.Slug, s.Unit = "", ""
+			}
+			out = append(out, s)
+		}
+		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
+		if learn {
+			seat.PersonID, seat.Problem = 0, ""
+			seat.Email = ""
+			if r.State != "live" {
+				seat.RangeID = 0
+				seat.State = ""
+			}
+		}
+		s := &out[len(out)-1]
+		s.Seats = append(s.Seats, seat)
+	}
+	return out, nil
+}
+
+func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string) (api.Simulation, error) {
+	var out api.Simulation
+	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
+		ctx = db.InTx(ctx, tx)
+		q := db.New(tx)
+		list, err := c.Simulations(ctx, by, false, id)
+		if err != nil {
+			return err
+		}
+		if len(list) != 1 || id == 0 {
+			return ErrSimulation
+		}
+		out = list[0]
+		state := out.State
+		if action == "end" {
+			state = "ended"
+		} else {
+			if state == "ended" {
+				return ErrSimulation
+			}
+			sc, err := q.GetScenario(ctx, out.ScenarioID)
+			if err != nil {
+				return err
+			}
+			if _, err = scenarioTarget(ctx, q, sc); err != nil {
+				return err
+			}
+			if action == "launch" {
+				state = "live"
+			} else if state == "scheduled" {
+				state = "preparing"
+			}
+		}
+		n, err := q.ChangeSimulation(ctx, db.ChangeSimulationParams{ID: id, Previous: out.State, State: state})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrSimulation
+		}
+		out.State = state
+		return nil
+	})
+	return out, err
+}
+
+// Seat resolves the participant and exact graded unit without impersonating a login.
+func (c *Catalog) Seat(ctx context.Context, sim api.Simulation, person int64) (db.Person, db.Scenario, api.CourseUnit, error) {
+	q := db.Or(ctx, c.pool)
+	var unit api.CourseUnit
+	p, err := q.GetPerson(ctx, person)
+	if err == nil && !eligible(p) {
+		err = ErrRoster
+	}
+	if err != nil {
+		return p, db.Scenario{}, unit, err
+	}
+	sc, err := q.GetScenario(ctx, sim.ScenarioID)
+	if err == nil && sc.CourseID != 0 {
+		unit, err = c.RangeUnit(ctx, sc.CourseID, sc.Unit)
+	}
+	return p, sc, unit, err
+}
+
+func (c *Catalog) SeatProblem(ctx context.Context, sim, person int64, problem string) error {
+	return c.pool.Write(ctx, func(q *db.Queries) error {
+		return q.SeatProblem(ctx, db.SeatProblemParams{SimulationID: sim, PersonID: person, Problem: problem})
+	})
+}
+
+func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person int64, by db.Person) error {
+	q := db.Or(ctx, c.pool)
+	instructor, err := q.GetPerson(ctx, by.ID)
+	if err != nil || !eligible(instructor) || (!instructor.IsInstructor && !instructor.IsAdmin) {
+		return ErrSimulation
+	}
+	p, sc, _, err := c.Seat(ctx, sim, person)
+	if err != nil {
+		return err
+	}
+	if _, err = scenarioTarget(ctx, q, sc); err != nil {
+		return err
+	}
+	if sc.CourseID != 0 {
+		co, err := q.StartedOn(ctx, db.StartedOnParams{PersonID: p.ID, Slug: sim.Slug})
+		if err == nil && co != sc.CourseID {
+			return ErrChangedStudy
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	return nil
+}

@@ -65,7 +65,7 @@ export function ForgeProject() {
 }
 
 const TABS = [["edit", "Edit"], ["test-runs", "Test runs"], ["review", "Review"], ["releases", "Releases"]] as const
-const COURSE_TABS = [...TABS, ["learner", "Learner view"]] as const
+const COURSE_TABS = [["learner", "Overview"], ...TABS] as const
 type Tab = (typeof COURSE_TABS)[number][0]
 
 /** The project's page, once it is read. */
@@ -102,7 +102,7 @@ function Opened({ d, me, at, detail }: { d: ProjectDetail; me: Me; at: string; d
         {tabs.map(([t, label]) => <button key={t} type="button" className="chip" aria-pressed={view === t} onClick={() => show(t)}>{label}</button>)}
       </nav>
       {view === "learner" && (
-        <Suspense fallback={<Loading what="the learner view" />}>
+        <Suspense fallback={<Loading what="the Course overview" />}>
           <LearnerView key={p.revision} d={d} dirty={w.dirty} busy={preview.isPending || w.save.isPending || detail.isError} start={() => preview.mutate(p.id)} edit={() => show("edit")} />
         </Suspense>
       )}

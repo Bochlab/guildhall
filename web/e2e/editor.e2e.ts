@@ -86,9 +86,9 @@ async function addUnit(p: Page, h: Hands, kind: string, title: string) {
 /** The whole way of an Author: a new Course, its three units, one mistake that Check leads to, a test run, the review. */
 async function makeCourse(p: Page, h: Hands, title: string, look?: (where: string, name: string) => Promise<void>) {
   await p.goto("/forge/projects")
-  await h.press(button(p, "New project"))
+  await h.press(button(p, "New Course"))
   await h.fill(p.getByLabel("Title"), title)
-  await h.press(button(p, "Create project"))
+  await h.press(button(p, "Create draft"))
   await h.write(p.getByRole("textbox", { name: "Page" }), "# Start here\nA file has an owner. Read it with **ls -l**.")
   await expect(p.getByRole("region", { name: "Page" }).locator("strong")).toHaveText("ls -l")
 
@@ -243,7 +243,7 @@ test("unsaved work outlives a reload, every way off the page and a lost connecti
   await sites.getByRole("link", { name: /^Learn/ }).click()
   await expect(dana).toHaveURL(/\/$/)
   await back()
-  await main.getByRole("link", { name: /^Projects/ }).click()
+  await main.getByRole("link", { name: /^Courses/ }).click()
   const row = dana.getByRole("main").locator("ul.rows > li").filter({ hasText: "kept-work" })
   await expect(row).toContainText("Unsaved changes")
   await checkAll(dana, "the list with unsaved work")
@@ -775,9 +775,9 @@ test("the next step never speaks for unsaved work: that is saved first, and then
 
 test("deleting a project drops its unsaved work", async () => {
   await dana.goto("/forge/projects")
-  await button(dana, "New project").click()
+  await button(dana, "New Course").click()
   await dana.getByLabel("Title").fill("Short lived")
-  await button(dana, "Create project").click()
+  await button(dana, "Create draft").click()
   await dana.getByRole("textbox", { name: "Page" }).fill("The answer is 42.")
   const kept = () => dana.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("guildhall-forge:")).length)
   const before = await kept()
@@ -941,7 +941,7 @@ test("a Range design: its form, map and YAML say the same, and a published role 
   await dana.goto("/forge/ranges")
   await button(dana, "New Range design").click()
   await dana.getByLabel("Title").fill("Two desks")
-  await button(dana, "Create project").click()
+  await button(dana, "Create draft").click()
   const map = dana.getByRole("region", { name: "Map" }), yaml = dana.getByRole("textbox", { name: "blueprints/two-desks/range-config.yml" })
   await expect(map).toContainText("server")
   await dana.getByLabel("Name", { exact: true }).fill("files")
@@ -1118,7 +1118,7 @@ test("a network variant previews, cancels, applies and saves the forest referenc
   await dana.goto("/forge/ranges")
   await button(dana, "New Range design").click()
   await dana.getByLabel("Title").fill("Forest round")
-  await button(dana, "Create project").click()
+  await button(dana, "Create draft").click()
   const map = dana.getByRole("region", { name: "Map" })
   await expect(map).toContainText("server")
   const id = Number(new URL(dana.url()).pathname.split("/").at(-1))

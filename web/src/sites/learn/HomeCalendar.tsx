@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
-import { day, kindOf } from "@/lib/format"
+import type { Simulation } from "@/api/types"
+import { day, isoDay, kindOf, minute } from "@/lib/format"
 import { calendarAgenda, hrefOf, monthDays, shiftMonth, type AssignmentDate } from "@/lib/home"
 
 const monthYear = new Intl.DateTimeFormat("en", { timeZone: "UTC", month: "long", year: "numeric" })
@@ -10,7 +11,7 @@ const weekday = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long"
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 const AGENDA_PREVIEW = 6
 
-export function HomeCalendar({ dates, today }: { dates: AssignmentDate[]; today: string }) {
+export function HomeCalendar({ dates, today, simulations = [] }: { simulations?: Simulation[]; dates: AssignmentDate[]; today: string }) {
   const thisMonth = today.slice(0, 7)
   const [browsing, setBrowsing] = useState<string>()
   const [selected, setSelected] = useState<string>()
@@ -19,8 +20,16 @@ export function HomeCalendar({ dates, today }: { dates: AssignmentDate[]; today:
   const days = monthDays(month)
   const counts = new Map<string, number>()
   for (const event of dates) counts.set(event.day, (counts.get(event.day) ?? 0) + 1)
+  for (const s of simulations) {
+    const date = isoDay(s.startsAt)
+    counts.set(date, (counts.get(date) ?? 0) + 1)
+  }
   const chosen = selected && counts.has(selected) && selected.startsWith(month) ? selected : undefined
   const agenda = calendarAgenda(dates, today, month, chosen)
+  const sessions = simulations.filter(s => {
+    const date = isoDay(s.startsAt)
+    return chosen ? date === chosen : month === thisMonth ? date >= today : date.startsWith(month)
+  }).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const move = (offset: number) => {
     const next = shiftMonth(month, offset)
     setBrowsing(next === thisMonth ? undefined : next)
@@ -50,7 +59,7 @@ export function HomeCalendar({ dates, today }: { dates: AssignmentDate[]; today:
                 <td key={date}>
                   {count ? (
                     <button type="button" className="home-date" aria-current={current} aria-pressed={chosen === date}
-                      aria-controls="home-agenda" aria-label={`${day(date)}, ${count} ${count === 1 ? "assignment" : "assignments"}`}
+                      aria-controls="home-agenda" aria-label={`${day(date)}, ${count} ${simulations.some(s => isoDay(s.startsAt) === date) ? "scheduled" : count === 1 ? "assignment" : "assignments"}`}
                       onClick={() => setSelected(chosen === date ? undefined : date)}>{number}</button>
                   ) : <time className="home-date" aria-current={current} dateTime={date}>{number}</time>}
                 </td>
@@ -61,6 +70,9 @@ export function HomeCalendar({ dates, today }: { dates: AssignmentDate[]; today:
       </table>
       <div id="home-agenda">
         <h3 className="section-title mb-3" aria-live="polite">{chosen ? day(chosen) : month === thisMonth ? "Coming up" : "This month"}</h3>
+        {sessions.map(s => <Link key={s.id} to={`/#simulation-${s.id}`} className="home-agenda-link mb-3 block [overflow-wrap:anywhere]">
+          <b>{s.name}</b><span className="block text-small text-muted">Simulation · {minute(s.startsAt)}</span>
+        </Link>)}
         {agenda.length ? (
           <>
             <AgendaList dates={agenda.slice(0, AGENDA_PREVIEW)} />
@@ -71,7 +83,7 @@ export function HomeCalendar({ dates, today }: { dates: AssignmentDate[]; today:
               </details>
             )}
           </>
-        ) : <p className="text-small text-muted">{month === thisMonth ? "No upcoming assignment dates." : "No assignment dates this month."}</p>}
+        ) : !sessions.length && <p className="text-small text-muted">{month === thisMonth ? "No upcoming assignment dates." : "No assignment dates this month."}</p>}
       </div>
     </section>
   )

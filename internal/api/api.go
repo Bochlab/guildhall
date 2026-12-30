@@ -398,6 +398,8 @@ type VM struct {
 	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
 	IP        string `json:"ip,omitempty"`
 	PoweredOn bool   `json:"poweredOn,omitempty"`
+	// Reported distinguishes a stopped VM from one missing from the Simulation inspection.
+	Reported bool `json:"reported,omitempty"`
 }
 
 type Network struct {
@@ -1853,7 +1855,9 @@ type ScoreSource struct {
 // HomeCourse lets Home match saved versions to the Courses still visible to the learner.
 // A local bookmark never grants access or changes a Course standing.
 type HomeCourse struct {
-	Banner bool `json:"banner,omitempty"`
+	Next   *Continue `json:"next,omitempty"`
+	Order  int       `json:"order,omitempty"`
+	Banner bool      `json:"banner,omitempty"`
 	// PathTags carries the ordering tags of open Public Courses only.
 	PathTags []string `json:"pathTags,omitempty"`
 	ID       int64    `json:"id"`
@@ -2533,10 +2537,11 @@ type Forge struct {
 
 // Project is one Course or Range design, once in any list, with its releases inside.
 type Project struct {
-	ID    int64  `json:"id"`
-	Kind  string `json:"kind"` // course or design
-	Slug  string `json:"slug"` // its folder's name
-	Title string `json:"title"`
+	Banner bool   `json:"banner,omitempty"`
+	ID     int64  `json:"id"`
+	Kind   string `json:"kind"` // course or design
+	Slug   string `json:"slug"` // its folder's name
+	Title  string `json:"title"`
 	// SourceID is the linked repository it comes from: it is read-only here. 0 for none.
 	SourceID int64     `json:"sourceId"`
 	Revision int32     `json:"revision"` // the newest
@@ -3157,4 +3162,83 @@ type TemplateReview struct {
 	Digest   string        `json:"digest"`
 	Files    []ContentFile `json:"files"`
 	Approval string        `json:"approval"`
+}
+
+// ActiveCourse is one learner on their retained Course release.
+type ActiveCourse struct {
+	NextUnit      string `json:"nextUnit,omitempty"`
+	RangeState    string `json:"rangeState,omitempty"`
+	CourseTrainee `tstype:",extends"`
+	CourseID      int64  `json:"courseId"`
+	Slug          string `json:"slug"`
+	Title         string `json:"title"`
+}
+
+// InstructorGuide is read separately from all learner material.
+type InstructorGuide struct {
+	Revision int64       `json:"revision"`
+	Notes    string      `json:"notes"`
+	Items    []GuideItem `json:"items"`
+}
+
+type GuideItem struct {
+	Unit     string   `json:"unit"`
+	Title    string   `json:"title"`
+	Key      string   `json:"key"`
+	Prompt   string   `json:"prompt"`
+	Ask      string   `json:"ask"`
+	Hints    []string `json:"hints"`
+	Solution string   `json:"solution"`
+	Verify   string   `json:"verify"`
+}
+
+type StudyPath struct {
+	Title   string   `json:"title"`
+	Courses []string `json:"courses"`
+}
+
+type PathDraft struct {
+	ID        int64      `json:"id"`
+	Revision  int64      `json:"revision"`
+	Draft     StudyPath  `json:"draft"`
+	Published *StudyPath `json:"published,omitempty"`
+}
+
+// Scenario refers to a single approved design or one playable Range Unit of a CTF.
+type Scenario struct {
+	ID          int64   `json:"id"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	BlueprintID int64   `json:"blueprintId"`
+	CourseID    int64   `json:"courseId,omitempty"`
+	Unit        string  `json:"unit,omitempty"`
+	Target      string  `json:"target"`
+	VMs         int     `json:"vms"`
+	RAM         float64 `json:"ram"`
+}
+type Simulation struct {
+	ID          int64            `json:"id"`
+	ScenarioID  int64            `json:"scenarioId"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	StartsAt    time.Time        `json:"startsAt"`
+	State       string           `json:"state"`
+	Slug        string           `json:"slug,omitempty"`
+	Unit        string           `json:"unit,omitempty"`
+	Seats       []SimulationSeat `json:"seats"`
+}
+type SimulationSeat struct {
+	Progress *Progress `json:"progress,omitempty"`
+	PersonID int64     `json:"personId,omitempty"`
+	Email    string    `json:"email,omitempty"`
+	RangeID  int64     `json:"rangeId,omitempty"`
+	State    string    `json:"state"`
+	Problem  string    `json:"problem,omitempty"`
+	Points   int32     `json:"points,omitempty"`
+	Total    int32     `json:"total,omitempty"`
+}
+type SimulationPerson struct {
+	ID      int64    `json:"id"`
+	Email   string   `json:"email"`
+	Classes []string `json:"classes"`
 }

@@ -88,7 +88,7 @@ A Source can record an install that Guildhall cannot see, or miss a copy install
 
 Guildhall’s catalog is read-only. Choose where you want to use the [optional GOAD library](../courses/README.md).
 
-- **Teach in Guildhall.** In **Forge → Projects → Bring in files → Link a Git repository**, enter `https://github.com/Bochlab/guildhall` and the full commit ID you reviewed. A revision with the library brings in 20 Courses and seven Range designs as drafts. Review dependencies and approve the designs before publishing Courses that use them. Use **Pull** to refresh a linked branch.
+- **Teach in Guildhall.** In **Forge → Courses → Bring in files → Link a Git repository**, enter `https://github.com/Bochlab/guildhall` and the full commit ID you reviewed. A revision with the library brings in 20 Courses and seven Range designs as drafts. Review dependencies and approve the designs before publishing Courses that use them. Use **Pull** to refresh a linked branch.
 - **Use the seven designs directly in Ludus.** Choose a reviewed release tag containing [source.yml](../source.yml). In an interactive terminal, replace `TAG` below with that tag. Review the designs and dependencies in the picker before installing. The [Ludus CLI](https://docs.ludus.cloud/docs/using-ludus/sources/) can select everything when run without a terminal.
 
 ```sh

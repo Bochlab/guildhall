@@ -576,10 +576,11 @@ function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api<Course[]>("/api/courses") })
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes"), enabled: !a })
   const [classId, setClassId] = useState(initialClass)
+  const [path] = useSearchParams()
   const start = a ?? from
-  const [title, setTitle] = useState(start?.title ?? "")
+  const [title, setTitle] = useState(start?.title ?? path.get("path") ?? "")
   const [goal, setGoal] = useState(start?.goal ?? "")
-  const [picked, setChosen] = useState<string[]>(start?.steps?.flatMap((s) => s.slug ?? []) ?? [])
+  const [picked, setChosen] = useState<string[]>(start?.steps?.flatMap((s) => s.slug ?? []) ?? [...new Set(path.getAll("step"))])
   const [adding, setAdding] = useState("")
   const save = useMutation({
     mutationFn: (req: AssignmentRequest) => api<Created | undefined>(a ? `/api/assignments/${a.id}` : "/api/assignments", req),

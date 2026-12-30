@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react"
 import { Link } from "react-router"
 import type { Imported, Project } from "@/api/types"
 import { Badge, nameOf, Note } from "@/components/ui"
-import { KIND, projectPath } from "@/lib/forge"
+import { fileUrl, KIND, projectPath } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { isUnsaved } from "@/lib/unsaved"
@@ -41,9 +41,9 @@ export function ProjectRows({ label, of, repo }: { label: string; of: Project[];
 }
 
 /** Projects under a title, with a line on them. none: what stands there without any. */
-export function ProjectSection({ title, line, none, of, repo }: { title: string; line?: string; none?: ReactNode; of: Project[]; repo?: (p: Project) => string | undefined }) {
+export function ProjectSection({ cards, title, line, none, of, repo }: { cards?: boolean; title: string; line?: string; none?: ReactNode; of: Project[]; repo?: (p: Project) => string | undefined }) {
   const id = useId()
-  return <section aria-labelledby={id}><h2 id={id} className={`section-title ${line ? "mb-1" : "mb-2.5"}`}>{title}</h2>{line && <p className="mb-2.5 text-small text-muted">{line}</p>}{of.length === 0 ? none : <ProjectRows label={title} of={of} repo={repo} />}</section>
+  return <section aria-labelledby={id}><h2 id={id} className={`section-title ${line ? "mb-1" : "mb-2.5"}`}>{title}</h2>{line && <p className="mb-2.5 text-small text-muted">{line}</p>}{of.length === 0 ? none : cards ? <CourseCards label={title} of={of} /> : <ProjectRows label={title} of={of} repo={repo} />}</section>
 }
 
 /** What an archive or a repository brought. */
@@ -59,4 +59,25 @@ export function Brought({ from, list }: { from: string; list: Imported[] }) {
       )}
     </Note>
   )
+}
+
+function CourseCards({ label, of }: { label: string; of: Project[] }) {
+  const me = useMe()
+  return <ul className="rows grid! grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4 border-0! [background:none]! before:hidden after:hidden" aria-label={label}>
+    {of.map(p => <li key={p.id} data-key={`course:${p.slug}`} className="border-0!">
+      <Link className="group flex h-full flex-col overflow-hidden rounded-lg border border-line bg-panel hover:border-accent" to={projectPath(p.id) + "?tab=learner"}>
+        <img loading="lazy" className="pixelated aspect-[2.4] w-full object-cover" alt="" src={p.banner ? fileUrl(p.id, p.revision, `courses/${p.slug}/banner.png`) : "/art/banner-generic.png"} />
+        <div className="grid gap-2 p-3">
+          <b className="text-body [overflow-wrap:anywhere] group-hover:text-accent">{p.title || p.slug}</b>
+          <div className="flex flex-wrap items-center gap-1 text-small text-muted">
+            {!!p.live && <span>Live v{p.live}</span>}
+            <Standing p={p} under={label} />
+            {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
+            {p.reports > 0 && <Badge tone="warn">{plural(p.reports, "report")}</Badge>}
+            {p.sourceId > 0 && <Badge tone="dim">Linked</Badge>}
+          </div>
+        </div>
+      </Link>
+    </li>)}
+  </ul>
 }

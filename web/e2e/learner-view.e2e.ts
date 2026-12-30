@@ -14,7 +14,7 @@ onAdminPage(async () => {
 
 test("authors see a saved Course without starting it and can try a separate Preview", async () => {
   await page.goto(`/forge/projects/${project}`)
-  const view = page.getByRole("button", { name: "Learner view", exact: true })
+  const view = page.getByRole("button", { name: "Overview", exact: true })
   await view.click({ timeout: 8000 })
   await expect(view).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByText(/Release 1 is public/)).toBeVisible()
@@ -24,6 +24,7 @@ test("authors see a saved Course without starting it and can try a separate Prev
   await expect(card).toContainText("10 XP")
   await expect(card.locator("img")).toHaveJSProperty("complete", true)
   await expect.poll(() => card.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await page.getByRole("button", { name: "Close Course preview" }).click()
   const starts: string[] = []
   page.on("request", r => { if (r.method() === "POST" && /\/preview$|\/launch$/.test(r.url())) starts.push(r.url()) })
   for (const width of [390, 1180, 1440, 2560]) {

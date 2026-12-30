@@ -1,0 +1,32 @@
+import { Link } from "react-router"
+import type { Simulation } from "@/api/types"
+import { Button } from "@/components/ui"
+import { minute } from "@/lib/format"
+import { useLive } from "./live"
+
+export const useSimulations = (enabled = true) => useLive<Simulation[]>(["my-simulations"], "/api/learn/simulations", { enabled })
+
+export function SimulationNotice({ home = false }: { home?: boolean }) {
+  const list = useSimulations()
+  if (!list.isSuccess) return null
+  const sims = list.data.filter(s => home || s.state === "live").sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt))
+  if (!sims.length) return null
+  return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
+    {sims.map(s => {
+      const live = s.state === "live"
+      const seat = s.seats[0]
+      const ready = live && seat?.rangeId && seat.state === "deployed"
+      const href = s.slug ? `/arena/${s.slug}/${s.unit}` : `/ranges?range=${seat?.rangeId}`
+      return <article key={s.id} id={`simulation-${s.id}`} className="panel flex scroll-mt-20 flex-wrap items-center gap-3 border-accent!">
+        <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
+          <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {minute(s.startsAt)}</p>
+          <h2 className="mt-1 text-lead">{s.name}</h2>
+          {home && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
+          {!live ? <p className="text-small text-muted">Your instructor will open access here.</p> : !ready &&
+            <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}
+        </div>
+        {ready && <Button asChild><Link to={href}>Join Simulation</Link></Button>}
+      </article>
+    })}
+  </section>
+}

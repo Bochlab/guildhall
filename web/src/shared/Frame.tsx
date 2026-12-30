@@ -9,6 +9,7 @@ import { loginPath } from "@/lib/signin"
 import { levelProgress } from "@/lib/level"
 import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
 import { useLive, useNews } from "./live"
+import { SimulationNotice } from "./SimulationNotice"
 import { Ready } from "./Ready"
 import { useOpened, useReturn } from "./place"
 import { type Step, Trail } from "./trail"
@@ -165,6 +166,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             </nav>
           )}
           <LoginEnded />
+          {site === "learn" && pathname !== "/" && <SimulationNotice />}
           {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
             <Note tone="warn" role="status" className="mb-4">
               <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}

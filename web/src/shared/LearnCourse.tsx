@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowRight, CalendarDays, Check, ExternalLink } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Link, useLocation, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Scoreboard } from "@/api/types"
 import { Avatar, Badge, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
@@ -26,6 +26,15 @@ import { useWay, Way } from "@/shared/WayView"
 export function LearnCoursePage() {
   const slug = useParams().slug ?? ""
   const course = useLearnCourse(slug)
+  const navigate = useNavigate()
+  const cache = useQueryClient()
+  const start = useMutation({
+    mutationFn: ({ version }: { version: number; to: string }) => api(`/api/learn/courses/${encodeURIComponent(slug)}/start`, { version }),
+    onSuccess: (_, { to }) => {
+      for (const key of [["home"], ["learn"]]) void cache.invalidateQueries({ queryKey: key })
+      navigate(to)
+    },
+  })
   const bookmarks = useSaved()
   const c = course.data
   const elsewhere = useOwnSite(c)
@@ -121,13 +130,15 @@ export function LearnCoursePage() {
           {cta && ctaUnit && (
             <div className="mt-1 flex flex-wrap items-center gap-3">
               <Button asChild className="h-auto py-2.5">
-                <Link onClick={() => {
-                  // The instructions for a Range or publisher launch open before any work is recorded.
-                  if (preview && (ctaUnit.kind === "range" || ctaUnit.kind === "publisher") && !bookmarks.saved(c.id)) bookmarks.toggle(c.id)
-                }} aria-label={preview ? `Start Course: ${ctaUnit.title}` : undefined} to={unitHref(c, ctaUnit, !!review && ctaUnit.kind !== "range", c.id)}>
+                <Link onClick={(event) => {
+                  if (!preview || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  if (!start.isPending) start.mutate({ version: c.id, to: unitHref(c, ctaUnit, false, c.id) })
+                }} aria-disabled={start.isPending} aria-label={preview ? `Start Course: ${ctaUnit.title}` : undefined} to={unitHref(c, ctaUnit, !!review && ctaUnit.kind !== "range", c.id)}>
                   {preview ? "Start Course" : cta} <ArrowRight aria-hidden />
                 </Link>
               </Button>
+              {start.isError && <Note role="alert" tone="bad">Couldn’t start this Course. {start.error.message} Reload the Course and try again.</Note>}
               {preview && <SaveCourse id={c.id} bookmarks={bookmarks} />}
               {notebook.button}
             </div>

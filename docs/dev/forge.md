@@ -2,6 +2,14 @@
 
 How content is written, tested, approved and released.
 
+## Finding and preparing work
+
+Open **Courses** for draft and released cards. A card opens a saved overview with the learner outline, Path membership and links to editing and publication. The list view retains the review workflow. The existing project and library URLs still open. **Ranges** holds reusable designs. **Scenarios** pairs one published design or CTF unit with instructions for [Simulations](ranges.md#simulations).
+
+**Paths** reads existing Course tags and separate ordered drafts. Saving a draft never edits a Course. An Admin publishes the exact reviewed order after the server checks every Course is public and approved. Learn only adds an order when the learner can open every step. A Campaign copies the order into Teach and keeps its own membership, dates and assessment rules.
+
+**Teach → Active** includes independent starts and assigned work. Start Course records the learner’s retained release. Merely reading, bookmarking or previewing a Course creates no start. A start earns no points. An instructor opens the learner’s version and can follow a missed Check to its instructor guide. The guide reads quiz and card answers from that version. A bundled Check walkthrough requires a matching Check definition. Missing walkthroughs are marked for instructors to supplement. Teaching notes are stored per version with conflict checks. Access is audited and the response bypasses HTTP caches. Guide text stays out of learner responses and exported Course packages.
+
 ## Content
 
 - Content is plain files and untrusted until its release is approved. An approved version never changes, and people see one entry per Range design or Course with its versions inside.

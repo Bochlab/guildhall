@@ -21,6 +21,10 @@ Draw when the picture says something that a list cannot: what is joined to what,
 - **It fits its page.** It is laid out for the width there is, scrolls with the page, and does not zoom or pan by accident.
 - A screenshot decides. Look at line ends and labels at full size, at 390 and 1440 pixels, and at 2560 when the layout is new.
 
+### Ordered Paths and Simulation rosters
+
+A Path has one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a roster with progress and an expandable machine list. Neither task needs graph editing or an additional canvas dependency.
+
 ## React Flow
 
 | Drawing | Where | What it uses |

@@ -1,0 +1,186 @@
+package server_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestSimulationSeatsStayPrivateUntilLaunch(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	a.approvedKali(admin)
+	teacher := a.addPerson("coach@example.com", false, true)
+	learner := a.addPerson("learner@example.com", false, false)
+	other := a.addPerson("other@example.com", false, false)
+	person := a.personID(admin, "learner@example.com")
+	_, bs := a.list(admin, "/api/blueprints")
+	var design any
+	for _, b := range bs {
+		if b["slug"] == "kali-desktop" && b["status"] == "approved" {
+			design = b["id"]
+		}
+	}
+	if design == nil {
+		t.Fatal("no design")
+	}
+	scenario := a.must(200, a.do("POST", "/api/forge/scenarios", map[string]any{"name": "Practice", "description": "Practice in the desktop", "blueprintId": design}, "Cookie", admin))
+	sim := a.must(200, a.do("POST", "/api/teach/simulations", map[string]any{"name": "Onboarding", "scenarioId": scenario["id"], "startsAt": time.Now().UTC(), "people": []any{person, person}}, "Cookie", teacher))
+	action := fmt.Sprintf("/api/teach/simulations/%v/", sim["id"])
+	if r := a.do("POST", action+"launch", nil, "Cookie", learner); r.status != 403 {
+		t.Fatal("learner launched", r.status)
+	}
+	if _, rows := a.list(other, "/api/learn/simulations"); len(rows) != 0 {
+		t.Fatal("uninvited")
+	}
+	a.must(200, a.do("POST", action+"deploy", nil, "Cookie", teacher))
+	a.must(200, a.do("POST", action+"deploy", nil, "Cookie", teacher))
+	_, list := a.list(teacher, "/api/teach/simulations")
+	seats := list[0]["seats"].([]any)
+	if len(seats) != 1 {
+		t.Fatal("duplicate seat")
+	}
+	id := seats[0].(map[string]any)["rangeId"]
+	if id == nil {
+		t.Fatal(seats)
+	}
+	path := fmt.Sprintf("/api/ranges/%v", id)
+	if r := a.do("GET", path, nil, "Cookie", learner); r.status != 404 {
+		t.Fatal("early access", r.status)
+	}
+	if _, rows := a.list(learner, "/api/ranges"); len(rows) != 0 {
+		t.Fatal("range visible")
+	}
+	view := fmt.Sprintf("%sranges/%v", action, id)
+	second := a.addPerson("second@example.com", false, true)
+	class := a.must(201, a.newClass(second, "Another class"))["id"]
+	if res := a.joinClass(second, person, class); res.status >= 300 {
+		t.Fatal(res.status)
+	}
+	for _, cookie := range []string{learner, second} {
+		if res := a.do("GET", view, nil, "Cookie", cookie); res.status == 200 {
+			t.Fatal("unauthorized seat inspection")
+		}
+	}
+	for i := 0; i < 100; i++ {
+		_, list = a.list(teacher, "/api/teach/simulations")
+		row := list[0]["seats"].([]any)[0].(map[string]any)
+		if row["state"] == "deploying" {
+			if row["progress"] == nil {
+				t.Fatal("missing live launch progress")
+			}
+			break
+		}
+		if i == 99 {
+			t.Fatal("deploying seat not found")
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp3").RangeID, "SUCCESS")
+	var machines map[string]any
+	for i := 0; i < 100; i++ {
+		res := a.do("GET", view, nil, "Cookie", teacher)
+		if res.status == 200 {
+			machines = a.must(200, res)
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if machines["vms"] == nil || len(machines["vms"].([]any)) < 2 || machines["login"] != nil {
+		t.Fatal("expected workstation and router without credentials")
+	}
+	if res := a.do("GET", path+"/topology", nil, "Cookie", teacher); res.status != 404 {
+		t.Fatal("ordinary topology access widened")
+	}
+	a.must(200, a.do("POST", action+"launch", nil, "Cookie", teacher))
+	if _, rows := a.list(learner, "/api/ranges"); len(rows) != 1 || rows[0]["id"] != id {
+		t.Fatal("seat not reused", rows)
+	}
+	if r := a.do("GET", path, nil, "Cookie", second); r.status != 404 {
+		t.Fatal("other Class exposed a Simulation seat", r.status)
+	}
+	if r := a.do("GET", path, nil, "Cookie", other); r.status != 404 {
+		t.Fatal("cross-seat access")
+	}
+	a.must(200, a.do("POST", action+"end", nil, "Cookie", teacher))
+	if r := a.do("GET", path, nil, "Cookie", learner); r.status != 404 {
+		t.Fatal("access after end")
+	}
+	if r := a.do("POST", action+"launch", nil, "Cookie", teacher); r.status != 409 {
+		t.Fatal("ended simulation restarted")
+	}
+}
+
+func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	learner := a.addPerson("learner@example.com", false, false)
+	a.approvedKali(admin)
+	files := ctfCourse()
+	files["course.yml"] += `  - key: two
+    title: Other private challenge
+    blueprint: kali-desktop
+    instructions: two.md
+    checks:
+      - {key: more, kind: flag, description: More, points: 10, answer: ghi}
+`
+	files["two.md"] = "Another lab."
+	course := a.publicCourse(admin, "capture", files)
+	a.setVisibility(admin, course, false)
+	_, choices := a.list(admin, "/api/forge/scenarios/choices")
+	var sc map[string]any
+	for _, choice := range choices {
+		if choice["courseId"] == course && choice["unit"] == "one" {
+			sc = choice
+		}
+	}
+	if sc == nil {
+		t.Fatal("missing published CTF")
+	}
+	sc["name"] = "Practice"
+	sc["description"] = "Work on one check."
+	scenario := a.must(200, a.do("POST", "/api/forge/scenarios", sc, "Cookie", admin))
+	sim := a.must(200, a.do("POST", "/api/teach/simulations", map[string]any{"name": "Challenge", "scenarioId": scenario["id"], "startsAt": time.Now(), "people": []int{2}}, "Cookie", admin))
+	action := fmt.Sprintf("/api/teach/simulations/%v/", sim["id"])
+	if a.learn(learner, "capture").status != 404 {
+		t.Fatal("private CTF visible before launch")
+	}
+	a.must(200, a.do("POST", action+"launch", nil, "Cookie", admin))
+	_, rows := a.list(learner, "/api/ranges")
+	if len(rows) != 1 {
+		t.Fatal("missing range")
+	}
+	id := rows[0]["id"].(float64)
+	a.waitState(learner, id, "deploying")
+	clear := fmt.Sprintf("%sranges/%v/clear", action, id)
+	if res := a.do("POST", clear, nil, "Cookie", admin); res.status == 200 {
+		t.Fatal("removed a working seat")
+	}
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "ERROR")
+	a.waitState(learner, id, "failed")
+	a.must(200, a.do("POST", clear, nil, "Cookie", admin))
+	a.waitGone(learner, id)
+	a.must(200, a.do("POST", action+"deploy", nil, "Cookie", admin))
+	_, rows = a.list(learner, "/api/ranges")
+	if len(rows) != 1 || rows[0]["id"] == id {
+		t.Fatal("failed seat not replaced")
+	}
+	id = rows[0]["id"].(float64)
+	a.waitState(learner, id, "deploying")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.waitState(learner, id, "deployed")
+	units := a.must(200, a.learn(learner, "capture"))["units"].([]any)
+	if len(units) != 1 || units[0].(map[string]any)["key"] != "one" {
+		t.Fatal("unrelated private CTF unit opened")
+	}
+	a.graded(learner, "capture", map[string]string{"small": "abc"})
+	_, roster := a.list(admin, "/api/teach/simulations")
+	seat := roster[0]["seats"].([]any)[0].(map[string]any)
+	if seat["points"] != 10.0 || seat["total"] != 30.0 {
+		t.Fatal("score missing")
+	}
+	a.must(200, a.do("POST", action+"end", nil, "Cookie", admin))
+	if a.learn(learner, "capture").status != 404 {
+		t.Fatal("private CTF visible after end")
+	}
+}

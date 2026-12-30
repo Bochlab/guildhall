@@ -544,6 +544,10 @@ export interface VM {
    */
   ip?: string;
   poweredOn?: boolean;
+  /**
+   * Reported distinguishes a stopped VM from one missing from the Simulation inspection.
+   */
+  reported?: boolean;
 }
 export interface Network {
   interVlanDefault: string;
@@ -2648,6 +2652,8 @@ export interface ScoreSource {
  * A local bookmark never grants access or changes a Course standing.
  */
 export interface HomeCourse {
+  next?: Continue;
+  order?: number /* int */;
   banner?: boolean;
   /**
    * PathTags carries the ordering tags of open Public Courses only.
@@ -3505,6 +3511,7 @@ export interface Forge {
  * Project is one Course or Range design, once in any list, with its releases inside.
  */
 export interface Project {
+  banner?: boolean;
   id: number /* int64 */;
   kind: string; // course or design
   slug: string; // its folder's name
@@ -4246,4 +4253,82 @@ export interface TemplateReview {
   digest: string;
   files: ContentFile[];
   approval: string;
+}
+/**
+ * ActiveCourse is one learner on their retained Course release.
+ */
+export interface ActiveCourse extends CourseTrainee {
+  nextUnit?: string;
+  rangeState?: string;
+  courseId: number /* int64 */;
+  slug: string;
+  title: string;
+}
+/**
+ * InstructorGuide is read separately from all learner material.
+ */
+export interface InstructorGuide {
+  revision: number /* int64 */;
+  notes: string;
+  items: GuideItem[];
+}
+export interface GuideItem {
+  unit: string;
+  title: string;
+  key: string;
+  prompt: string;
+  ask: string;
+  hints: string[];
+  solution: string;
+  verify: string;
+}
+export interface StudyPath {
+  title: string;
+  courses: string[];
+}
+export interface PathDraft {
+  id: number /* int64 */;
+  revision: number /* int64 */;
+  draft: StudyPath;
+  published?: StudyPath;
+}
+/**
+ * Scenario refers to a single approved design or one playable Range Unit of a CTF.
+ */
+export interface Scenario {
+  id: number /* int64 */;
+  name: string;
+  description: string;
+  blueprintId: number /* int64 */;
+  courseId?: number /* int64 */;
+  unit?: string;
+  target: string;
+  vms: number /* int */;
+  ram: number /* float64 */;
+}
+export interface Simulation {
+  id: number /* int64 */;
+  scenarioId: number /* int64 */;
+  name: string;
+  description: string;
+  startsAt: string /* RFC 3339 */;
+  state: string;
+  slug?: string;
+  unit?: string;
+  seats: SimulationSeat[];
+}
+export interface SimulationSeat {
+  progress?: Progress;
+  personId?: number /* int64 */;
+  email?: string;
+  rangeId?: number /* int64 */;
+  state: string;
+  problem?: string;
+  points?: number /* int32 */;
+  total?: number /* int32 */;
+}
+export interface SimulationPerson {
+  id: number /* int64 */;
+  email: string;
+  classes: string[];
 }

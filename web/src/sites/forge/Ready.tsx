@@ -100,7 +100,7 @@ export function ReadyPage() {
   const me = useMe()
   return (
     <>
-      <PageHeader title="Library" line="Courses and Range designs that come with this version of Guildhall." />
+      <PageHeader title="Ready-made" line="Courses and Range designs that come with this version of Guildhall." />
       {me && <div className="max-w-3xl"><Ready me={me} /></div>}
     </>
   )

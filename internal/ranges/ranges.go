@@ -85,6 +85,7 @@ var (
 // Unit names the Range Unit of a Course a Range is launched for; the zero Unit is a Range launched by itself.
 // Checks are the unit's, as stored: the launch makes a Range's secrets for those that name a VM.
 type Unit struct {
+	Simulation    int64
 	Course, Key   string
 	CourseID      int64 // the Course version launched from, when known
 	Sitting       int64 // the Exam sitting (its Assignment) launched in; 0 outside an Exam
@@ -417,13 +418,22 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 		if err != nil {
 			return err
 		}
+		if unit.Simulation != 0 {
+			n, err := q.BindSeat(ctx, db.BindSeatParams{SimulationID: unit.Simulation, PersonID: p.ID, NewRange: row.ID})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return ErrUnitHeld
+			}
+		}
 		if run.ID != 0 {
 			if err := q.TestRunRange(ctx, db.TestRunRangeParams{ID: run.ID, RangeID: row.ID}); err != nil {
 				return err
 			}
 		}
 		// A launch from the Ranges page of the Approved version is what a Blueprint Assignment asks for; a test deploy or a Range Unit is not.
-		if unit.Course == "" && unit.Release == 0 && b.Status == "approved" {
+		if unit.Simulation == 0 && unit.Course == "" && unit.Release == 0 && b.Status == "approved" {
 			if err := q.RecordLaunch(ctx, db.RecordLaunchParams{PersonID: p.ID, Slug: b.Slug}); err != nil {
 				return err
 			}
@@ -1033,6 +1043,10 @@ func (r *Ranges) Topology(ctx context.Context, p db.Person, id int64) (api.Topol
 		}
 		live = lr.VMs
 	}
+	return topologyOf(t, live)
+}
+
+func topologyOf(t target, live []ludus.VM) (api.Topology, error) {
 	vms, network, err := catalog.Network(t.config, t.ws)
 	if err != nil {
 		return api.Topology{}, err
@@ -1166,6 +1180,10 @@ func (r *Ranges) target(ctx context.Context, p db.Person, id int64) (target, err
 	if err != nil {
 		return target{}, err
 	}
+	return r.targetOf(ctx, row)
+}
+
+func (r *Ranges) targetOf(ctx context.Context, row db.Range) (target, error) {
 	q := db.New(r.pool)
 	owner, err := q.GetPerson(ctx, row.PersonID)
 	if err != nil {
@@ -1217,6 +1235,15 @@ func (r *Ranges) owned(ctx context.Context, p db.Person, id int64) (db.Range, er
 	row, err := db.Or(ctx, r.pool).GetRange(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.PersonID != p.ID && !p.IsAdmin) {
 		return db.Range{}, ErrNotFound
+	}
+	if err == nil && !p.IsAdmin {
+		locked, e := db.Or(ctx, r.pool).LockedSeat(ctx, sql.NullInt64{Int64: id, Valid: true})
+		if e != nil {
+			return row, e
+		}
+		if locked {
+			return db.Range{}, ErrNotFound
+		}
 	}
 	return row, err
 }

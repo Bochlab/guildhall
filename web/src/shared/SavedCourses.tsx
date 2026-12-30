@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from "react"
 import { Link } from "react-router"
 import type { HomeCourse } from "@/api/types"
 import { Button } from "@/components/ui"
-import { courseHref, STANDING } from "@/lib/course"
+import { courseHref, STANDING, unitHref } from "@/lib/course"
 import { keep, kept } from "@/lib/kept"
 import { studyPaths } from "@/lib/paths"
 import { useMe } from "./me"
@@ -68,7 +68,7 @@ export function RemoveSaved({ id, title, toggle }: {
 export function MyLearning({ courses = [], current }: { courses?: HomeCourse[]; current?: number }) {
   const { saved, toggle, error } = useSaved()
   const others = courses.filter((c) => c.id !== current)
-  const active = others.filter((c) => c.status === "in_progress")
+  const active = others.filter((c) => c.status === "in_progress").sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
   const later = others.filter((c) => saved(c.id) && c.status === "not_started")
   const completed = others.filter((c) => c.status === "passed").sort((a, b) => a.title.localeCompare(b.title))
   const paths = studyPaths(courses).filter((path) => saved(path.key))
@@ -76,13 +76,16 @@ export function MyLearning({ courses = [], current }: { courses?: HomeCourse[]; 
 
   function courseRow(c: HomeCourse) {
     return <li key={c.id} className="flex items-center gap-1">
-      <Link className="home-learning-link" to={courseHref(c.slug)}>
+      <Link className="home-learning-link" to={c.next ? unitHref(c.slug, c.next) : courseHref(c.slug)}>
+        <img className="hidden h-14 w-24 rounded-md object-cover sm:block" alt="" loading="lazy" src={c.banner ? `/api/courses/${c.id}/files/banner.png` : "/art/banner-generic.png"} />
         <span>
           <span className="block text-small text-muted">{saved(c.id) && "Saved Course · "}{STANDING[c.status]?.[0]}</span>
           <strong>{c.title}</strong>
+          {c.next && <span className="block text-small">{c.next.title} · {c.next.unitsPassed ?? 0} of {c.next.units ?? 0} done</span>}
+          {c.status === "in_progress" && !c.next && <span className="block text-small">Open the Course to check availability</span>}
         </span>
         <span className="inline-flex items-center gap-1 text-small font-semibold text-accent">
-          {c.status === "passed" ? "Review" : "Preview"} <ArrowRight className="size-4" aria-hidden />
+          {c.status === "passed" ? "Review" : c.next ? "Continue" : c.status === "in_progress" ? "Open" : "Preview"} <ArrowRight className="size-4" aria-hidden />
         </span>
       </Link>
       {saved(c.id) && <RemoveSaved id={c.id} title={c.title} toggle={toggle} />}

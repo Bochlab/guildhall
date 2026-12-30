@@ -43,8 +43,9 @@ func TestEachQueryGoesWhereItBelongs(t *testing.T) {
 
 // Every write on a table that access depends on either ends what lost access opened, or is known to take none away.
 func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
-	writes := regexp.MustCompile(`\b(INSERT INTO|UPDATE|DELETE FROM) (people|classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings|exam_takes|courses)\b`)
+	writes := regexp.MustCompile(`\b(INSERT INTO|UPDATE|DELETE FROM) (people|classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings|exam_takes|courses|simulations|simulation_seats)\b`)
 	harmless := map[string]string{
+		"ScheduleSimulation": "not yet live", "AddSeat": "no range yet", "BindSeat": "gives access", "SeatProblem": "explanation only",
 		"CreatePerson": "someone new", "InvitePerson": "the invite only", "CreateOIDCPerson": "someone new", "AddLMSPerson": "someone new",
 		"forgetUsers": "the Ludus user only", "clearUser": "the Ludus user only", "SetLudusUserMarker": "the Ludus user only", "MarkLudusUserAttempt": "the Ludus user only",
 		"SetLudusUserID": "the Ludus user only", "LinkLudusUser": "the Ludus user only",

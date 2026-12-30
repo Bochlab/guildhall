@@ -34,6 +34,10 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **Range** opens a nonmodal panel directly above the bottom-right button, even with the outline open. Keep **Minimize** in view and the lesson scrollable. Show progress in place after launch. Keep refusals visible. Minimize on outside click, keyboard focus returning to the lesson, or Escape. Keep status on the button. The Range Unit itself owns instructions, Checks and Submit.
 - In Teach, a Class opens on Progress with one Course or Campaign in focus. Compare all shows the full roster grid. Keep enrollment controls under People and scope missed items to the selected Class and Course version.
 
+## Authoring and running a Simulation
+
+Use a compact cover grid for finding a Course and an explicit edit action inside its overview. Use an ordered list with keyboard controls for Paths. Keep Scenario authoring in Forge. In Teach, show the roster and resource totals before commitment. During launch, name the current step beside each progress bar and give a ready participant a View Range control. Learn shows a participant only their own invitation and Join action.
+
 ## Windows
 
 A window or drawer is a native `dialog` (`Window`, `FormWindow`, `ConfirmWindow`). The focus stays in it and goes back to what opened it. Escape closes it, but not while it is busy, and a refusal stays in it with what was typed. The action names the outcome: "Destroy", not "OK".

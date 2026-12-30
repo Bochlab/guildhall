@@ -16,6 +16,7 @@ import { useLive, useNews } from "@/shared/live"
 import { MyLearning, RemoveSaved, StorageError, useSaved } from "@/shared/SavedCourses"
 import { useMe } from "@/shared/me"
 import { useNow } from "@/shared/now"
+import { SimulationNotice, useSimulations } from "@/shared/SimulationNotice"
 import { HomeCalendar } from "./HomeCalendar"
 import "./home.css"
 
@@ -72,6 +73,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   // What moved here, such as an Exam signed off, may have earned XP.
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
+  const simulations = useSimulations()
   const mine = ranges.data ?? []
   const { assigned, today, classes } = home
   const firstProject = !returning && assigned.length === 0 && mayEnter(me, "forge")
@@ -86,14 +88,16 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <HomeGreeting me={me} returning={returning} today={today} classes={classes} deadlines={deadlines} />
       <div className="home-layout">
         <div className="home-main">
-          <NextStep next={home.continue} assigned={assigned} firstProject={firstProject} />
+          {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
+          <SimulationNotice home />
+          <NextStep current={home.courses?.find(c => c.id === home.continue?.version)} running={mine.some(r => r.course === home.continue?.course && r.unit === home.continue?.unit && r.state === "deployed")} next={home.continue} assigned={assigned} firstProject={firstProject} />
           <MyLearning courses={home.courses} current={home.continue?.version} />
           {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
           <Assignments groups={groups} today={today} firstProject={firstProject} />
           {!!classes?.length && <Classes names={classes} />}
         </div>
         <div className="home-side">
-          <HomeCalendar dates={dates} today={today} />
+          <HomeCalendar simulations={simulations.isSuccess ? simulations.data : []} dates={dates} today={today} />
           <section className="home-box home-ranges" aria-labelledby="ranges-title">
             <h2 id="ranges-title" className={ranges.isSuccess && mine.length === 0 ? "sr-only" : "section-title mb-2.5"}>Your Ranges</h2>
             {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} stale={!!ranges.data} />}
@@ -113,8 +117,9 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   )
 }
 
-function NextStep({ next, assigned, firstProject }: { next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
+function NextStep({ next, assigned, firstProject, current, running }: { current?: NonNullable<HomeData["courses"]>[number]; running: boolean; next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
   const bookmarks = useSaved()
+  const resume = next?.started || current?.status === "in_progress"
   const of = next && campaignOf(assigned, next.course)
   const waiting = assigned.find((a) => a.examState === "review")
   const allDone = assigned.length > 0 && assigned.every(assignmentFinished)
@@ -131,18 +136,18 @@ function NextStep({ next, assigned, firstProject }: { next?: Continue; assigned:
   } : firstProject ? {
     label: "Get started", title: "Try a Course in the Forge",
     line: "Open a draft and choose Preview to try it privately. Publish it in the Forge, then assign it in Teach to start tracking progress.",
-    href: "/forge/projects", action: "Open Projects in the Forge",
+    href: "/forge/projects", action: "Open Courses in the Forge",
   } : {
     label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "Choose a Course",
     line: assigned.length ? "Check the assignment dates below for when you can start." : "Preview a Course, start a lesson or save it for later.",
     href: "/courses", action: "Browse Courses",
   }
   return (
-    <section className={`home-box home-next${next ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
+    <section style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
       {next ? (
         <>
-          <p className="home-next-copy text-ui font-semibold text-accent">{next.started ? "Continue" : "Up next"} · <Link className="home-agenda-link" to={courseHref(next.course)}>{next.courseTitle}</Link></p>
-          <h2 className="home-next-copy">{next.title}</h2>
+          <p className="home-next-copy text-ui font-semibold text-accent">{resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} to={courseHref(next.course)}>{next.courseTitle}</Link></p>
+          <h2 className="home-next-copy" data-resume={resume}>{next.title}</h2>
           {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
           <div className="home-next-copy flex flex-wrap items-center gap-x-2 text-small text-muted">
             {next.rank && <RankGem rank={next.rank} small />}
@@ -150,7 +155,7 @@ function NextStep({ next, assigned, firstProject }: { next?: Continue; assigned:
           </div>
           <div className="home-next-actions">
             <Button asChild>
-              <Link aria-label={next.kind === "publisher" ? undefined : `${next.started ? "Continue" : "Start"}: ${next.title}`} to={unitHref(next.course, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : next.started ? "Continue" : "Start"}</Link>
+              <Link aria-label={running ? `Return to lab: ${next.title}` : next.kind === "publisher" ? undefined : `${resume ? "Continue" : "Start"}: ${next.title}`} to={unitHref(next.course, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : running ? "Return to lab" : resume ? "Continue" : "Start"}</Link>
             </Button>
             {bookmarks.saved(next.version) && <RemoveSaved id={next.version} title={next.courseTitle} toggle={bookmarks.toggle} />}
             {progress && <p className="text-small text-muted">{progress.done} of {progress.total} required {progress.total === 1 ? "Unit" : "Units"} done</p>}

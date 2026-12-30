@@ -335,6 +335,12 @@ type CourseSetting struct {
 	Scoreboard bool
 }
 
+type CourseStart struct {
+	PersonID  int64
+	CourseID  int64
+	StartedAt Time
+}
+
 type CourseVersionLaunch struct {
 	PersonID   int64
 	CourseID   int64
@@ -408,6 +414,12 @@ type HintsOpened struct {
 	CheckKey string
 	Opened   int32
 	OpenedAt Time
+}
+
+type InstructorGuide struct {
+	CourseID int64
+	Revision int64
+	Notes    string
 }
 
 type Job struct {
@@ -753,6 +765,15 @@ type RevisionFile struct {
 	Sha256     string
 }
 
+type Scenario struct {
+	ID          int64
+	Name        string
+	Description string
+	BlueprintID int64
+	CourseID    int64
+	Unit        string
+}
+
 type Session struct {
 	TokenHash []byte
 	PersonID  int64
@@ -784,6 +805,24 @@ type SignInPlace struct {
 	At       Time
 }
 
+type Simulation struct {
+	ID           int64
+	ScenarioID   int64
+	InstructorID sql.NullInt64
+	Name         string
+	Description  string
+	StartsAt     Time
+	State        string
+}
+
+type SimulationSeat struct {
+	SimulationID int64
+	PersonID     int64
+	RangeID      sql.NullInt64
+	LastRange    int64
+	Problem      string
+}
+
 type Source struct {
 	ID            int64
 	Url           string
@@ -799,6 +838,14 @@ type Source struct {
 	Problem       string
 	LinkedBy      int64
 	CreatedBy     string
+}
+
+type StudyPath struct {
+	ID          int64
+	Revision    int64
+	Draft       string
+	Published   string
+	PublishedAt Time
 }
 
 type TestRun struct {

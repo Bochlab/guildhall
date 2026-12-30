@@ -194,3 +194,4 @@ button.home-date::after {
   background: color-mix(in srgb, var(--accent) 10%, var(--panel));
 }
 .home-learning-link:is(:hover, :focus-visible) .home-open-path { border-color: currentColor; }
+.home-next h2[data-resume="true"] { font-size: var(--text-lead); }

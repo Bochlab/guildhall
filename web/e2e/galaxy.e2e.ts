@@ -47,7 +47,7 @@ test("install a pinned role and collection before making a Range design", async 
   await page.goto("/forge/ranges")
   await page.getByRole("button", { name: "New Range design" }).click()
   await page.getByLabel("Title").fill("Clock server")
-  await page.getByRole("button", { name: "Create project" }).click()
+  await page.getByRole("button", { name: "Create draft" }).click()
   await page.getByLabel("Add a role").selectOption("example.clock")
   await page.getByLabel("Add a collection").selectOption("example.tools")
   await expect(page.getByRole("list", { name: "Roles of this VM" })).toContainText("example.clock")

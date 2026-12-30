@@ -345,7 +345,7 @@ $ cat notes.txt
 
   // The version's report counts the quiz as a percentage of its recorded submissions, never as Range Attempts, and
   // holds none of its answers; nor does the Timeline.
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Basics", exact: true }).click()
   const basics = page.getByRole("main")
   await basics.getByRole("link", { name: /^People/ }).click()

@@ -81,8 +81,6 @@ func (c *Catalog) target(ctx context.Context, v Viewer, slug string, index int) 
 	if co.Exam != nil {
 		t.sitting = co.Exam.AssignmentID
 		t.grants = []string{fmt.Sprintf("assignment:%d", t.sitting)}
-	} else {
-		t.grants = acc.grantsOf(slug)
 	}
 	p, err := c.playable(ctx, db.Or(ctx, c.pool), co.ID)
 	if err != nil {
@@ -92,6 +90,12 @@ func (c *Catalog) target(ctx context.Context, v Viewer, slug string, index int) 
 		return t, ErrNoAU
 	}
 	t.au, t.files = p.m.AUs[index], p.m.Files
+	if co.Exam == nil {
+		t.grants = acc.grantsOf(slug, t.au.Key)
+		if len(t.grants) == 0 {
+			return t, ErrNoAU
+		}
+	}
 	// A Range Unit that cannot be launched today (its Blueprint retired, an Exam's Submits used) is not launched as an AU either.
 	if i := slices.IndexFunc(co.Units, func(u api.LearnUnit) bool { return t.au.Key != "" && u.Key == t.au.Key }); i >= 0 && co.Units[i].Blocked != "" {
 		return t, &ClosedError{co.Units[i].Blocked}

@@ -53,6 +53,17 @@ type rule struct {
 // player launches, destroy requests and refusals. Only the target and the cause fields for destroy requests are
 // taken from the details. Actions outside the list stay in the diagnostic log.
 var allowlist = map[string]rule{
+	"scenario.create":     {key: "scenario", kind: "scenario"},
+	"simulation.schedule": {key: "simulation", kind: "simulation"},
+	"simulation.deploy":   {key: "simulation", kind: "simulation"},
+	"simulation.launch":   {key: "simulation", kind: "simulation"},
+	"simulation.end":      {key: "simulation", kind: "simulation"},
+
+	"path.save":    {key: "path", kind: "path"},
+	"path.publish": {key: "path", kind: "path"},
+	"path.hide":    {key: "path", kind: "path"},
+	"guide.read":   {key: "course", kind: "course"},
+	"guide.write":  {key: "course", kind: "course"},
 	// Identity.
 	"setup.first_admin":              {key: "person", kind: "person"},
 	"setup.refused":                  {kind: "setup", outcome: audit.Denied},

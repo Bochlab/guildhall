@@ -37,6 +37,7 @@ func (ChangedError) Error() string {
 // when it is Public or an Assignment reaches them, and launch through an Assignment only inside its window.
 // Staff may do both always.
 type access struct {
+	simulations   []db.LiveChallengesRow
 	v             Viewer
 	publicCourses []string
 	private       []string                       // Blueprints made Private
@@ -92,6 +93,15 @@ func (c *Catalog) accessWithCampaignRecords(ctx context.Context, v Viewer, recor
 	if a.private, err = q.ListPrivateBlueprints(ctx); err != nil {
 		return a, err
 	}
+	if v.ID > 0 {
+		a.simulations, err = q.LiveChallenges(ctx, db.LiveChallengesParams(db.Who(v.ID)))
+		if err != nil {
+			return a, err
+		}
+		for _, row := range a.simulations {
+			a.grants[[2]string{"course", row.Slug}] = grant{open: true}
+		}
+	}
 	if a.assignments, err = q.PersonAssignments(ctx, v.ID); err != nil {
 		return a, err
 	}
@@ -144,8 +154,13 @@ func dayOf(d db.Date) string {
 
 // grantsOf names the original grants a launch may continue through. A Campaign's grant also names
 // this stay in its Class and the versions that unlocked the Course, so a lost grant cannot revive.
-func (a access) grantsOf(slug string) []string {
+func (a access) grantsOf(slug, unit string) []string {
 	var out []string
+	for _, row := range a.simulations {
+		if row.Slug == slug && row.Unit == unit {
+			out = append(out, row.Grant())
+		}
+	}
 	if a.v.Staff {
 		out = append(out, "staff")
 	}

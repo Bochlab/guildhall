@@ -34,7 +34,7 @@ test("an empty VM offers configuration and keeps the draft when visiting Admin",
   await page.goto("/forge/ranges")
   await page.getByRole("button", { name: "New Range design" }).click()
   await page.getByLabel("Title").fill("First design")
-  await page.getByRole("button", { name: "Create project" }).click()
+  await page.getByRole("button", { name: "Create draft" }).click()
   await page.getByLabel("Name", { exact: true }).fill("desk")
   await expect(page.getByText("Add configuration", { exact: true })).toBeVisible()
   await shots(page, "configuration")

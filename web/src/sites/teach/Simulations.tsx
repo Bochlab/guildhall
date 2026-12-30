@@ -1,0 +1,289 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowRight, Check, Plus } from "lucide-react"
+import { useState } from "react"
+import { Link, useSearchParams } from "react-router"
+import { api } from "@/api/client"
+import type { Scenario, Simulation, SimulationPerson, SimulationSeat, VM } from "@/api/types"
+import { Badge, Button, EmptyState, Input, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { ConfirmWindow } from "@/components/Window"
+import { mayEnter } from "@/lib/sites"
+import { minute } from "@/lib/format"
+import { useLive } from "@/shared/live"
+import { useMe } from "@/shared/me"
+import { SearchBox } from "@/shared/SearchBox"
+
+const base = "/api/teach/simulations"
+const labels: Record<string, string> = { scheduled: "Scheduled", preparing: "Preparing", live: "Live", ended: "Ended" }
+
+export function Simulations() {
+  const [params, go] = useSearchParams()
+  const making = params.has("scenario")
+  const me = useMe()
+  const list = useLive<Simulation[]>(["simulations"], base)
+  const catalog = useQuery({ queryKey: ["scenarios", "teach"], queryFn: () => api<Scenario[]>("/api/teach/scenarios") })
+  const sims = list.data ?? []
+  const current = sims.find(s => s.id === Number(params.get("id"))) ?? sims.find(s => s.state !== "ended") ?? sims[0]
+  const make = () => go({ scenario: "" })
+  return <>
+    <PageHeader title={making ? "New Simulation" : "Simulations"} line={making ? "Choose a Scenario, invite people and review the resources before scheduling." : "Prepare individual Ranges, then open access for the group."}>
+      {!making && <Button onClick={make}><Plus aria-hidden />New Simulation</Button>}
+    </PageHeader>
+    {catalog.isError && <ReadError what="Scenarios" error={catalog.error} onRetry={() => catalog.refetch()} retrying={catalog.isFetching} />}
+    {list.isError && <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />}
+    {(catalog.isPending || list.isPending) && <Loading what="Simulations" />}
+    {catalog.isSuccess && list.isSuccess && (making ? catalog.data.some(s => s.vms) ?
+      <Schedule scenarios={catalog.data} initial={Number(params.get("scenario"))} close={id => go(id ? { id: String(id) } : {})} /> :
+      <EmptyState title="No available Scenarios">{mayEnter(me, "forge") ? <Link className="underline" to="/forge/scenarios">Create a Scenario in Forge</Link> : "Ask an Author to create a Scenario in Forge."}</EmptyState>
+      : !current ? <EmptyState title="No Simulations yet">Choose New Simulation to schedule a CTF or a practice lab. Nothing deploys until you confirm.</EmptyState> :
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
+          <div className="flex gap-2 overflow-auto pb-1 lg:grid"><h2 className="sr-only">Simulation list</h2>
+            {sims.map(s => <button key={s.id} aria-pressed={current.id === s.id} className="min-w-48 rounded-md border border-line bg-control p-3 text-left [overflow-wrap:anywhere] aria-pressed:border-accent" onClick={() => go({ id: String(s.id) })}>
+              <b className="block">{s.name}</b><span className="text-small text-muted">{minute(s.startsAt)} · {labels[s.state]}</span>
+            </button>)}
+          </div>
+          <Run key={current.id} sim={current} scenario={catalog.data.find(s => s.id === current.scenarioId)} />
+        </div>)}
+  </>
+}
+
+function Capacity({ scenario, seats }: { scenario: Scenario; seats: number }) {
+  return <div className="grid grid-cols-3 gap-2">
+    {[`${seats} seat${seats === 1 ? "" : "s"}`, `${scenario.vms * seats} VMs`, `${Number((scenario.ram * seats).toFixed(2))} GB`].map((value, i) =>
+      <div key={i} className="grid content-start gap-1 rounded-md border border-line bg-control p-2 sm:p-4">
+        <strong className="text-body text-accent sm:text-title">{value}</strong>
+        <span className="text-small text-muted">{["Participants", "Including routers", "Total RAM"][i]}</span>
+      </div>)}
+  </div>
+}
+
+function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initial: number; close: (id?: number) => void }) {
+  const [step, setStep] = useState(0)
+  const [sc, setScenario] = useState(scenarios.find(s => s.id === initial && s.vms) ?? scenarios.find(s => s.vms)!)
+  const [name, setName] = useState(sc.name)
+  const [description, setDescription] = useState(sc.description)
+  const [when, setWhen] = useState("")
+  const [selected, select] = useState<number[]>([])
+  const [search, setSearch] = useState("")
+  const [group, setGroup] = useState("")
+  const people = useQuery({ queryKey: ["simulation-people"], queryFn: () => api<SimulationPerson[]>(base + "/people") })
+  const rows = people.data ?? []
+  const classes = [...new Set(rows.flatMap(p => p.classes))].sort()
+  const visible = rows.filter(p => (!group || p.classes.includes(group)) && p.email.toLowerCase().includes(search.toLowerCase().trim()))
+  const roster = rows.filter(p => selected.includes(p.id))
+  const cache = useQueryClient()
+  const create = useMutation({
+    mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt: new Date(when).toISOString(), scenarioId: sc.id, people: selected }),
+    onSuccess: async result => { await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
+  })
+  const choose = (id: number) => {
+    const next = scenarios.find(s => s.id === id)!
+    setScenario(next)
+    if (name === sc.name) setName(next.name)
+    if (description === sc.description) setDescription(next.description)
+  }
+  return <div className="mx-auto grid max-w-3xl gap-4">
+    <ol className="flex items-center justify-between gap-2" aria-label="Scheduling steps">{["Details", "People", "Review"].map((text, i) =>
+      <li key={text} className="flex items-center gap-2 text-small font-bold text-muted aria-current:text-accent" aria-current={step === i ? "step" : undefined}>
+        <span className="grid size-7 place-items-center rounded-full border border-current">{i < step ? <Check size={16} /> : i + 1}</span>{text}
+      </li>)}</ol>
+    <section className="panel grid min-w-0 gap-4 [overflow-wrap:anywhere]">
+      {step === 0 ? <>
+        <h2>What are you running?</h2>
+        <label className="grid gap-1">Scenario<select className="input" value={sc.id} onChange={e => choose(Number(e.target.value))}>
+          {scenarios.map(s => <option key={s.id} value={s.id} disabled={!s.vms}>{s.name} · {s.target}</option>)}
+        </select></label>
+        <label className="grid gap-1">Simulation name<Input value={name} maxLength={160} onChange={e => setName(e.target.value)} /></label>
+        <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
+        <label className="grid gap-1">Start time<Input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></label>
+        <p className="text-small text-muted">Local time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Participants see their own time. You control when to launch.</p>
+      </> : step === 1 ? <>
+        <h2>Who’s joining?</h2>
+        <p>Choose people or filter by Class and add everyone shown. The roster stays fixed when Class membership changes.</p>
+        <div className="flex flex-wrap gap-2">
+          <SearchBox className="min-w-0 flex-1" label="Find people" value={search} onChange={setSearch} />
+          <select className="input w-auto max-w-full" aria-label="Class" value={group} onChange={e => setGroup(e.target.value)}>
+            <option value="">All Classes</option>{classes.map(c => <option key={c}>{c}</option>)}
+          </select>
+        </div>
+        {people.isPending && <Loading what="accounts" />}
+        {people.isError && <ReadError what="Participants" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="mr-auto">{selected.length} selected</b>
+          <Button variant="normal" size="sm" onClick={() => select([...new Set([...selected, ...visible.map(p => p.id)])])}>Add all shown ({visible.length})</Button>
+          <Button variant="plain" size="sm" onClick={() => select([])}>Clear</Button>
+        </div>
+        <div className="max-h-72 divide-y divide-border overflow-auto">
+          {visible.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 py-3">
+            <input className="size-5 shrink-0" type="checkbox" aria-label={p.email} checked={selected.includes(p.id)} onChange={e => select(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
+            <span>{p.email}<span className="block text-small text-muted">{p.classes.join(", ")}</span></span>
+          </label>)}
+          {people.isSuccess && !visible.length && <p>No matching accounts.</p>}
+        </div>
+      </> : <>
+        <h2>{name}</h2><p>{sc.target} · {minute(new Date(when).toISOString())}</p>
+        <Capacity scenario={sc} seats={roster.length} />
+        <p>{description}</p><details><summary>Review participants ({roster.length})</summary>{roster.map(p => <p key={p.id}>{p.email}</p>)}</details>
+        <Note tone="info">Scheduling adds this Simulation to each participant’s calendar. It uses no capacity until you deploy or launch.</Note>
+        {create.isError && <Note tone="bad" role="alert">{create.error.message}</Note>}
+      </>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="plain" disabled={create.isPending} onClick={() => step ? setStep(step - 1) : close()}>{step ? "Back" : "Cancel"}</Button>
+        <Button disabled={step === 0 ? !name.trim() || !description.trim() || !when : !people.isSuccess || !selected.length || roster.length !== selected.length || create.isPending} onClick={() => step === 2 ? create.mutate() : setStep(step + 1)}>
+          {["Choose participants", "Review capacity", "Schedule Simulation"][step]}<ArrowRight aria-hidden />
+        </Button>
+      </div>
+    </section>
+  </div>
+}
+
+const actions = { deploy: "Deploy Ranges", launch: "Launch Simulation", end: "End Simulation" }
+type Action = keyof typeof actions
+
+function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
+  const [ask, setAsk] = useState<Action>()
+  const cache = useQueryClient()
+  const action = useMutation({
+    mutationFn: (op: Action) => api<{ failed: number }>(`${base}/${sim.id}/${op}`, {}),
+    onSettled: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
+  })
+  const missing = sim.seats.filter(s => !s.rangeId).length
+  const ready = sim.seats.filter(s => s.state === "deployed").length
+  const ended = sim.state === "ended"
+  const live = sim.state === "live"
+  const available = !!scenario?.vms
+  const prompt = (op: Action) => { action.reset(); setAsk(op) }
+  return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
+    <section className="panel grid gap-4">
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{labels[sim.state]}</Badge><span className="text-small text-muted">{minute(sim.startsAt)}</span></div>
+      <h2>{sim.name}</h2>
+      <p className="whitespace-pre-wrap">{sim.description}</p>
+      <b>{scenario?.target}</b>
+      {!ended && !available && <Note tone="warn">This release is unavailable. Choose another published Scenario for a new Simulation.</Note>}
+      {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
+      <p>{ended ? "Access closed. Results stay here after cleanup." : live ? "Participants can join from Learn as their Ranges become ready." : "Prepare Ranges in advance or launch directly. Learners join only after launch."}</p>
+      <div className="flex flex-wrap gap-2">
+        {!ended && missing > 0 && <Button disabled={!available || action.isPending} onClick={() => prompt("deploy")}>{sim.state === "scheduled" ? "Deploy Ranges" : "Retry missing Ranges"}</Button>}
+        {!ended && !live && <Button disabled={!available || action.isPending} variant={missing ? "normal" : "primary"} onClick={() => prompt("launch")}>Launch Simulation</Button>}
+        {(!ended || sim.seats.some(s => s.rangeId && s.state !== "destroying")) && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{ended ? "Retry cleanup" : "End Simulation"}</Button>}
+      </div>
+      {action.isPending && <p role="status">{action.variables === "end" ? "Closing access and removing Ranges…" : "Preparing seats. Watch each participant below."}</p>}
+      {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
+      {!!action.data?.failed && <Note tone="warn" role="status">Some seats need attention. Check the roster before retrying.</Note>}
+    </section>
+    <Roster sim={sim} ready={ready} />
+    {ask && <ConfirmWindow title={actions[ask] + "?"} action={actions[ask]} busy={action.isPending} tone={ask === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
+      <div className="grid gap-3"><b>{sim.name}</b>
+        {ask === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded.</p> : <>
+          {scenario && <Capacity scenario={scenario} seats={sim.seats.length} />}
+          <p>{missing} new {missing === 1 ? "Range" : "Ranges"} to queue. Existing seats keep their machines. Server capacity and lifetime limits apply.</p>
+          {ask === "launch" ? <p>Open access now and notify participants in Learn. They can join as each Range becomes ready.</p> :
+            <Note tone="warn">Guildhall withholds Join until launch. An existing Ludus or WireGuard connection may still reach a prepared lab. For a timed assessment, launch directly at the start.</Note>}
+        </>}
+      </div>
+    </ConfirmWindow>}
+  </div>
+}
+
+const stages: Record<string, string> = {
+  queued: "In launch queue", launching: "Creating Range", deploying: "Deploying VMs",
+  snapshotting: "Saving snapshot", deployed: "Ready", resetting: "Resetting",
+  destroying: "Removing Range", failed: "Failed",
+}
+
+function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
+  const [inspect, setInspect] = useState<number>()
+  const [attention, setAttention] = useState(false)
+  const [search, setSearch] = useState("")
+  const ended = sim.state === "ended"
+  const needsHelp = (s: SimulationSeat) => !!s.problem || s.state === "failed"
+  const issues = sim.seats.filter(needsHelp).length
+  const visible = sim.seats.filter(s => (!attention || needsHelp(s)) && s.email?.toLowerCase().includes(search.toLowerCase().trim()))
+  return <section className="grid gap-3" aria-label="Participants">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="section-title">{ended ? "Results" : "Launch progress"}</h3>
+      <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
+    </div>
+    {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
+    {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
+      <SearchBox className="min-w-0 flex-1" label="Find a participant" value={search} onChange={setSearch} />
+      <button className="chip" aria-pressed={attention} onClick={() => setAttention(!attention)}>Needs attention ({issues})</button>
+    </div>}
+    {!visible.length && <p>No matches. <button className="underline" onClick={() => { setAttention(false); setSearch("") }}>Show everyone</button></p>}
+    <ul className="rows">{visible.map(seat => {
+      const open = !!seat.rangeId && seat.rangeId === inspect
+      const deployed = seat.state === "deployed"
+      const stage = seat.progress
+      const status = stages[seat.state] ?? (ended ? "Closed" : seat.problem ? "Needs attention" : "Waiting")
+      const path = `${base}/${sim.id}/ranges/${seat.rangeId}`
+      return <li key={seat.personId} className="grid min-w-0 gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="min-w-0 flex-1 basis-44">
+            <b>{seat.email}</b>
+            {!!seat.total && <p className="text-small">{seat.points ?? 0} / {seat.total} points</p>}
+          </div>
+          <div className="grid min-w-0 flex-1 basis-56 gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={needsHelp(seat) ? "warn" : deployed ? "ok" : "dim"}>{status}</Badge>
+              {stage && <span className="text-small text-muted">Step {stage.step} of {stage.steps}</span>}
+            </div>
+            {!ended && <progress className={`prog w-full ${needsHelp(seat) ? "hot" : ""}`}
+              aria-label={`Launch for ${seat.email}`} aria-valuetext={stage ? status + " · " + stage.says : status}
+              value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : 0} max={1} />}
+            {stage && <p className="text-small">{stage.says}</p>}
+          </div>
+          {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
+            {open ? "Hide Range" : "View Range"}
+          </Button>}
+          {!ended && seat.state === "failed" && <ClearFailed key={path} path={path} seat={seat} />}
+        </div>
+        {seat.state === "failed" && !ended && <Note tone="warn">
+          {stage?.says === "Waiting for the VMs to start" ? "Check VM startup and network connectivity with your Admin." :
+            "Ask an Admin to check the failed step in Ludus and confirm that this design’s templates and roles are available."}
+          {" "}Clear this Range when ready to retry.
+        </Note>}
+        {seat.problem && !ended && <Note tone="warn">{seat.problem}</Note>}
+        {open && deployed && !ended && <Machines path={path} email={seat.email!} />}
+      </li>
+    })}</ul>
+  </section>
+}
+
+function ClearFailed({ path, seat }: { path: string; seat: SimulationSeat }) {
+  const [ask, setAsk] = useState(false)
+  const cache = useQueryClient()
+  const clear = useMutation({
+    mutationFn: () => api(path + "/clear", {}),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
+  })
+  return <>
+    <Button variant="normal" size="sm" onClick={() => setAsk(true)}>Clear failed Range</Button>
+    {ask && <ConfirmWindow title="Clear failed Range?" action="Clear failed Range" tone="danger" busy={clear.isPending} onCancel={() => setAsk(false)} onConfirm={() => clear.mutate()}>
+      <p>Remove the failed machines for {seat.email}. Any unsaved changes will be lost. Other participants keep their Ranges.</p>
+      <p>When removal finishes, choose Retry missing Ranges to deploy again.</p>
+      {clear.isError && <Note role="alert" tone="bad">{clear.error.message}</Note>}
+    </ConfirmWindow>}
+  </>
+}
+
+function Machines({ path, email }: { path: string; email: string }) {
+  const query = useQuery({ queryKey: ["simulation-machines", path], queryFn: () => api<{ vms: VM[] }>(path), gcTime: 0, staleTime: 0, retry: false })
+  const vms = query.data?.vms
+  return <section aria-label={`Machines for ${email}`} className="grid gap-3 border-t border-line pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4>Virtual machines {vms && "· " + vms.length}</h4>
+      <Button variant="plain" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? "Checking…" : "Refresh"}</Button>
+    </div>
+    {query.isPending && <Loading what="machines" />}
+    {query.isError && <ReadError what="Machine status" error={query.error} stale={!!vms} onRetry={() => query.refetch()} retrying={query.isFetching} />}
+    {vms && !vms.length && <p>Ludus has not reported any machines. Refresh to check again.</p>}
+    {vms && <ul className="grid gap-2 sm:grid-cols-2">{vms.map(vm => <li className="grid content-start gap-1 rounded-md border border-line bg-control p-3" key={vm.name}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b>{vm.router ? "Router" : vm.hostname || vm.name}</b>
+        <Badge tone={!vm.reported ? "warn" : vm.poweredOn ? "ok" : "dim"}>{!vm.reported ? "Not reported" : vm.poweredOn ? "Running" : "Stopped"}</Badge>
+      </div>
+      {(vm.hostname || vm.router) && <span className="text-small text-muted">{vm.name}</span>}
+      <code>{vm.ip || "IP not reported"}</code>
+      <span className="text-small text-muted">{[vm.workstation && "Workstation", vm.vlan && "VLAN " + vm.vlan, vm.cpus && vm.cpus + " vCPU", vm.ramGB && vm.ramGB + " GB"].filter(Boolean).join(" · ")}</span>
+    </li>)}</ul>}
+  </section>
+}

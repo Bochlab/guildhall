@@ -1,4 +1,8 @@
 import { ArrowRight, FlaskConical } from "lucide-react"
+import { Link } from "react-router"
+import { mayEnter } from "@/lib/sites"
+import { useMe } from "@/shared/me"
+import { usePaths } from "./Paths"
 import { useState } from "react"
 import type { ProjectDetail } from "@/api/types"
 import { Button, Note } from "@/components/ui"
@@ -9,14 +13,18 @@ import { CourseCardFace } from "@/shared/CourseCard"
 export default function LearnerView({ d, dirty, busy, start, edit }: {
   d: ProjectDetail; dirty: boolean; busy: boolean; start: () => void; edit: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const paths = usePaths()
+  const me = useMe()
+  const [open, setOpen] = useState(true)
   const { project: p, learnerView: c } = d
   if (!c) return <div className="panel grid justify-items-start gap-3">
-    <p>{d.problems.length ? "Resolve the problems in Edit and save the Course to see its card." : "Publisher activities in a cmi5.zip open only after publication. Check the package outline in the Library."}</p>
+    <p>{d.problems.length ? "Resolve the problems in Edit and save the Course to see its card." : "Publisher activities in a cmi5.zip open only after publication. Open Courses → All versions to check the published outline."}</p>
     <Button variant="normal" onClick={edit}>Back to Edit</Button>
   </div>
   const src = c.banner ? fileUrl(p.id, p.revision, `courses/${p.slug}/banner.png`) : undefined
   const labs = rangeUnits(c.units)
+  const membership = [...new Set([...(paths.data ?? []).filter(path => path.draft.courses.includes(p.slug)).map(path => path.draft.title),
+    ...(c.tags ?? []).filter(tag => tag.startsWith("path:")).map(tag => tag.split(":").slice(2).join(":"))])]
   const toggle = () => setOpen(value => !value)
   return (
     <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
@@ -27,9 +35,15 @@ export default function LearnerView({ d, dirty, busy, start, edit }: {
           <div className="bp pointer-events-none"><CourseCardFace c={c} src={src} /></div>
         </section>
         <section aria-label="What learners see" className="panel grid min-w-0 justify-items-start gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="normal" onClick={edit}>Edit Course</Button>
+            {!!p.live && <Button asChild variant="normal"><Link to={`/forge/library/courses/${p.slug}?v=${p.live}`}>Published v{p.live}</Link></Button>}
+            {!!p.live && mayEnter(me, "teach") && c.style !== "exam" && <Button asChild variant="plain"><Link to={`/teach/courses/${p.slug}/guide?v=${p.live}`}>Instructor guide</Link></Button>}
+          </div>
+          <Link className="text-small text-accent underline" to="/forge/paths">{membership.length ? "Paths · " + membership.join(", ") : "Manage Paths"}</Link>
           <h2>What learners see</h2>
           <p className="text-small text-muted">Saved revision {p.revision} · Check the description, objectives and Range requirements.</p>
-          <Button aria-expanded={open} aria-controls="course-preview" onClick={toggle}>
+          <Button variant="plain" aria-expanded={open} aria-controls="course-preview" onClick={toggle}>
             {open ? "Close Course preview" : "Open Course preview"} <ArrowRight aria-hidden className={open ? "-rotate-90" : "rotate-90"} />
           </Button>
           <div hidden={!open} id="course-preview" role="region" aria-label="Course preview" className="w-full min-w-0">

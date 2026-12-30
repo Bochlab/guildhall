@@ -387,7 +387,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
 
   // Staff follow the Exam's Submit to its sitting's Review on the Timeline; the answer and the Check output show in
   // the Attempt's Check detail only, never in the Timeline or the report.
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Final exam", exact: true }).click()
   const examDrawer = page.getByRole("main")
   await examDrawer.getByRole("link", { name: /^People/ }).click()
@@ -436,7 +436,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
 })
 
 test("retire a Course, which then cannot be started", async () => {
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Linux first steps", exact: true }).click()
   const drawer = page.getByRole("main")
   await drawer.getByRole("button", { name: "Retire" }).click()

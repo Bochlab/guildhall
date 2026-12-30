@@ -22,7 +22,7 @@ import { READY } from "./Offer"
 const PAGE = 50
 
 /** What people learn from: Courses, CTFs and Exams, and the repositories that bring projects of both kinds. */
-export const Projects = () => <ProjectList kind="course" title="Projects" />
+export const Projects = () => <ProjectList kind="course" title="Courses" />
 
 /** What Range Units run on. */
 export const Ranges = () => <ProjectList kind="design" title="Ranges" line="A Range design connects VMs and networks. Create a draft, run a test and publish it for use in a Course or Assignment." />
@@ -35,6 +35,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   const navigate = useNavigate()
   const me = useMe()
   const forge = useQuery({ queryKey: ["forge"], queryFn: () => api<ForgeData>("/api/forge") })
+  const [cards, setCards] = useKept("cards", true)
   const [search, setSearch] = useKept("search", "")
   const [max, setMax] = useKept("max", PAGE)
   const [params, setParams] = useSearchParams()
@@ -57,6 +58,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   return (
     <>
       <PageHeader title={title} line={line}>
+        {kind === "design" && <Button asChild variant="plain"><Link to={READY}>Ready-made</Link></Button>}
         {kind === "design" && me?.isAdmin && <Button asChild variant="normal"><Link to="/admin/library">Choose a VM template</Link></Button>}
         {kind === "design" && me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/library/sources">Browse Ludus Sources</Link></Button>}
         <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>
@@ -65,7 +67,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
           e.currentTarget.value = "" // the same file again is a new upload
           if (f) { setBrought(null); archive.mutate({ f, over: [] }) }
         }} />
-        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New project"}</Button>
+        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New Course"}</Button>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!d} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}
@@ -78,7 +80,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
       )}
       <div role="status">{brought && <Brought {...brought} />}</div>
       {d && all.length === 0 && (
-        <EmptyState art="/art/empty-blueprints.png" title={kind === "design" ? "No Range designs yet" : "No projects yet"}
+        <EmptyState art="/art/empty-blueprints.png" title={kind === "design" ? "No Range designs yet" : "No Courses yet"}
           action={<Button asChild variant="normal" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>}>
           Start a new one, bring in files, or look at the <Link to={READY} className="text-accent underline">ready-made ones</Link>. The instructions tell you, or an AI agent, how the files are written.
         </EmptyState>
@@ -86,15 +88,16 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
       {d && all.length > 0 && (
         <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <SearchBox label="Filter projects" className="w-60 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
+            {kind === "course" && <button className="chip" aria-pressed={!cards} onClick={() => setCards(!cards)}>List view</button>}
+            <SearchBox label={kind === "design" ? "Filter Ranges" : "Filter Courses"} className="w-60 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
             <span className="text-small text-muted">Showing {Math.min(max, found.length)} of {all.length}</span>
             <span className="flex-1" />
             <Button asChild variant="plain" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>
           </div>
-          {found.length === 0 && <EmptyState small title="No projects match this filter" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
+          {found.length === 0 && <EmptyState small title="No matches" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
           {groups.map((g) => {
             const of = shown.filter((p) => groupOf(p) === g.title)
-            return of.length > 0 && <ProjectSection key={g.title} {...g} of={of} repo={(p) => repo.get(p.sourceId)?.url} />
+            return of.length > 0 && <ProjectSection cards={cards && kind === "course"} key={g.title} {...g} of={of} repo={(p) => repo.get(p.sourceId)?.url} />
           })}
           <ShowMore shown={Math.min(max, found.length)} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
         </div>
@@ -130,7 +133,7 @@ function NewProject({ kind, busy, error, onCreate, onCancel }: { kind: "course" 
   const [slug, setSlug] = useState<string | null>(null)
   const [title, setTitle] = useState("")
   return (
-    <FormWindow title={kind === "design" ? "New Range design" : "New project"} line="It starts as a draft with a first file to change. Nobody sees it before it is published." action={busy ? "Creating..." : "Create project"}
+    <FormWindow title={kind === "design" ? "New Range design" : "New Course"} line="It starts as a draft with a first file to change. Nobody sees it before it is published." action={busy ? "Creating..." : "Create draft"}
       busy={busy} error={error} onCancel={onCancel} onSubmit={(v) => onCreate({ kind: v.kind ?? kind, slug: v.slug.trim(), title: v.title.trim(), ...(template ? { template } : {}) })}>
       {template && <p className="my-3 text-small [overflow-wrap:anywhere]">The first VM will use <b>{template}</b>. Creating the draft starts no machines.</p>}
       {kind === "course" && <>

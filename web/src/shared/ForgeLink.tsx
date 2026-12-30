@@ -10,5 +10,5 @@ export const isAuthor = (me?: Me) => !!(me?.isAdmin || me?.isAuthor)
 export function ForgeLink({ project, base }: { project?: number; base: string }) {
   const me = useMe()
   if (!project || !isAuthor(me)) return null
-  return <Button asChild variant="normal"><Link to={`/forge/projects/${project}`}><Hammer aria-hidden /> {base.startsWith("/forge") ? "Open project" : "Open in the Forge"}</Link></Button>
+  return <Button asChild variant="normal"><Link to={`/forge/projects/${project}`}><Hammer aria-hidden /> {base.startsWith("/forge") ? "Open editor" : "Open in the Forge"}</Link></Button>
 }

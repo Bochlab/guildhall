@@ -15,6 +15,7 @@ export function Home() {
   return (
     <>
       <PageHeader title="Teach" line="Assign published Courses and Ranges to people or Classes. Learners find them in Learn and play CTFs in Arena.">
+        <Button asChild variant="normal"><Link to="/teach/active">In progress</Link></Button>
         <Button asChild><Link to="/teach/assignments/new">New Assignment</Link></Button>
       </PageHeader>
       {home.isError && <ReadError what="What waits for you" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!h} className="mb-4" />}

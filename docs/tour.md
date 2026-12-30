@@ -12,7 +12,7 @@ Open a card to read the objectives and outline. **Start Course** opens the first
 
 ![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
 
-**Home** brings you back to your current lesson. The calendar shows upcoming deadlines. Your Classes and assigned work appear alongside your own choices.
+Return to **Home** after starting a Course to continue on any device, even before launching a Range. The calendar shows upcoming deadlines and scheduled Simulations. Your Classes and assigned work appear alongside your own choices.
 
 ![Home with a lesson to continue, two assigned Campaigns, a Class and the monthly calendar](assets/home.webp)
 
@@ -70,7 +70,9 @@ In **Teach > Assignments**, open the Campaign and change **Closes** to end its l
 
 ## Check what learners will see
 
-In **Forge > Projects**, open a Course and select **Learner view**. Check the saved card and preview. Use **Try Course** for a separate practice run.
+In **Teach > Active**, find a learner by name, Course or Class. Open their progress and choose **Instructor guide** for the release they are taking. Start with a question or a hint. Reveal the solution privately and check the result together.
+
+In **Forge > Courses**, select a card to open **Overview**. Check the saved card and preview. Use **Try Course** for a separate practice run.
 
 ![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
 

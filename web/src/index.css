@@ -337,6 +337,11 @@
   .prog { height: 0.5rem; overflow: hidden; border: 1px solid var(--border); border-radius: 4px; background: var(--control); }
   .prog > i { display: block; height: 100%; background: var(--grad); }
   .prog.hot > i { background: var(--xp); }
+  progress.prog { appearance: none; --bar-fill: var(--grad); }
+  progress.prog.hot { --bar-fill: var(--xp); }
+  progress.prog::-webkit-progress-bar { background: var(--control); }
+  progress.prog::-webkit-progress-value { background: var(--bar-fill); }
+  progress.prog::-moz-progress-bar { background: var(--bar-fill); }
 
   .dot { --c: var(--green); flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 var(--halo) var(--c); }
   .dot.bad { --c: var(--danger); }
