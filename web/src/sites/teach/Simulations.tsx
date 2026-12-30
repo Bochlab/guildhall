@@ -212,7 +212,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
     {ask && <ConfirmWindow safeFirst title={actions[ask.op] + "?"} action={actions[ask.op]} busy={action.isPending} disabled={stale} tone={ask.op === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
       <div className="grid gap-3 [overflow-wrap:anywhere]"><b>{sim.name}</b>
         {stale ? <Note tone="warn" role="alert">The roster changed. Cancel and review the current seats.</Note> :
-          ask.op === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded.</p> :
+          ask.op === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded. Guildhall closes browser sessions. External VPN or desktop connections may still work until the machines are removed.</p> :
           ask.op === "partial" ? <>
             <p>Start practice now, before everyone is ready? Only {sim.seats.filter(s => s.readiness === "ready").map(s => s.email).join(", ")} can join now.</p>
             <p>Still waiting for repair: {sim.seats.filter(s => s.readiness !== "ready").map(s => s.email).join(", ")}. Their access opens as each new Range becomes ready.</p>

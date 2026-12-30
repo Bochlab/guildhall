@@ -52,7 +52,7 @@ export function NoCourse({ course }: { course: ReturnType<typeof useLearnCourse>
   if (!(course.error instanceof ApiError && course.error.status === 404)) return <ReadError what="This Course" error={course.error} onRetry={() => course.refetch()} retrying={course.isFetching} />
   return (
     <Note tone="warn" role="alert">
-      There is no such Course, or it is not open to you. A Range you hold stays under Ranges until you destroy it.{" "}
+      There is no such Course, or it is not open to you. Check Ranges for machines you still have access to.{" "}
       <Button asChild variant="normal" size="sm" className="mt-2 flex w-fit"><Link to="/ranges">Open Ranges</Link></Button>
     </Note>
   )
@@ -105,7 +105,7 @@ export function RangeUnit({ course, u, around, launched }: {
   const status = useRangeStatus(!launched).data
   const usage = status?.usage
   // Taken away while it was open: what is written stays, and the Range is under Ranges.
-  const gone = !launched && course.error instanceof ApiError && course.error.status === 404
+  const gone = !launched && course.error instanceof ApiError && [401, 403, 404].includes(course.error.status ?? 0)
   const looking = !!launched && launched.mode !== "Normal" // its Range and Checks would only be refused
   const checks = u.checks ?? []
   const points = checks.reduce((s, k) => s + k.points, 0)
@@ -123,6 +123,10 @@ export function RangeUnit({ course, u, around, launched }: {
   const below = submitted || !u.passedAt ? next : undefined
   const submits = !!r && (!r.login || worked === r.id || !!u.attempts?.some((a) => a.createdAt > r.createdAt))
 
+  if (gone && r?.simulation) return <>
+    <h1 className="mb-4">Simulation access closed</h1>
+    <NoCourse course={course} />
+  </>
   return (
     <>
       {around && <ActivityNav around={around} />}
@@ -314,7 +318,7 @@ export function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, nex
   return (
     <section className="panel mb-4.5" aria-labelledby="checks-title">
       <h2 id="checks-title" className="section-title mb-2.5">Checks</h2>
-      <form onSubmit={(e) => { e.preventDefault(); if (exam) setAsking(true); else submit.mutate() }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (gone) return; if (exam) setAsking(true); else submit.mutate() }}>
         <ul className="chk checks @container">
           {(u.checks ?? []).map((k) => {
             const r = result(k.key)

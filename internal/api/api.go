@@ -1240,6 +1240,7 @@ type Check struct {
 
 // Range is one Range Guildhall created, as the Ranges page shows it.
 type Range struct {
+	Simulation       bool   `json:"simulation,omitempty"`
 	ID               int64  `json:"id"`
 	Blueprint        string `json:"blueprint"`
 	BlueprintVersion string `json:"blueprintVersion"`

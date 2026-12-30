@@ -2,8 +2,12 @@ package server_test
 
 import (
 	"fmt"
+	"io"
+	"net"
 	"testing"
 	"time"
+
+	"github.com/Bochlab/guildhall/internal/fakevm"
 )
 
 func TestSimulationSeatsStayPrivateUntilLaunch(t *testing.T) {
@@ -189,7 +193,11 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 	if seat["rangeId"] == nil || seat["rangeId"] == id || seat["points"] != 10.0 || seat["total"] != 30.0 {
 		t.Fatal("replacement lost score", seat)
 	}
+	pending := a.rangeLaunch(learner, "capture", "one", "")
 	a.must(200, a.do("POST", action+"end", nil, "Cookie", admin))
+	if res := a.submitOn(learner, pending, newAction(), map[string]string{"small": "abc"}); res.status != 409 && res.status != 404 {
+		t.Fatal("stale Submit", res.status)
+	}
 	if a.learn(learner, "capture").status != 404 {
 		t.Fatal("private CTF visible after end")
 	}
@@ -347,4 +355,47 @@ func TestSimulationPracticeRepair(t *testing.T) {
 		t.Fatal(x, y)
 	}
 	a.waitState(alex, good, "deployed")
+}
+
+func TestSimulationEndStopsOpenConnections(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	var alex string
+	path := a.practicePair(admin, admin, &alex)
+	course := a.publicCourse(admin, "one-flag", flagCourse())
+	a.setVisibility(admin, course, false)
+	a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "one-flag", "personIds": []int{2}}))
+	a.must(200, a.do("POST", path+"launch", a.reviewPair(admin), "Cookie", admin))
+	x, _ := a.pairSeats(admin)
+	id := x["rangeId"].(float64)
+	a.waitState(alex, id, "deploying")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.waitState(alex, id, "deployed")
+	desktop, status := a.openDesktop(a.desktop(alex, id), alex)
+	if status != 101 {
+		t.Fatal(status)
+	}
+	if got, err := fakevm.AskDesktop(desktop, fakevm.Desktop{Version: 3390, Destination: "x", X224: fakevm.X224Ask}); err != nil || got.Error.Code != 0 {
+		t.Fatal("desktop handshake", err)
+	}
+	res, console, _ := a.dialUpgrade(a.ticket(alex, id), alex)
+	defer console.Close()
+	if res.StatusCode != 101 {
+		t.Fatal("console", res.StatusCode)
+	}
+	outstanding := a.ticket(alex, id)
+	a.must(200, a.do("POST", path+"end", nil, "Cookie", admin))
+	a.refused(alex, 404, waysIn(id))
+	if status := a.redeem(outstanding, alex); status != 404 {
+		t.Fatal("stale ticket", status)
+	}
+	a.must(200, a.learn(alex, "one-flag"))
+	for name, c := range map[string]net.Conn{"desktop": desktop, "console": console} {
+		started := time.Now()
+		c.SetReadDeadline(started.Add(time.Second))
+		_, err := io.ReadFull(c, make([]byte, 1))
+		if e, ok := err.(net.Error); err == nil || ok && e.Timeout() || time.Since(started) >= time.Second {
+			t.Error(name, "still connected", err)
+		}
+	}
 }

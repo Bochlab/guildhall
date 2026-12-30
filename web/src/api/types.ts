@@ -1746,6 +1746,7 @@ export interface Check {
  * Range is one Range Guildhall created, as the Ranges page shows it.
  */
 export interface Range {
+  simulation?: boolean;
   id: number /* int64 */;
   blueprint: string;
   blueprintVersion: string;

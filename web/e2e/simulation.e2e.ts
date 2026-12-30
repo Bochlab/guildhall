@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { test } from "./server"
-import { approvedSeed, failDeploy, onAdminPage, page, person, post } from "./staff"
+import { approvedCourse, approvedSeed, failDeploy, onAdminPage, page, person, post } from "./staff"
 
 onAdminPage(approvedSeed)
 async function look(p: Page, name: string) {
@@ -119,4 +119,38 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   await page.getByRole("button", { name: "End Simulation" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "End Simulation" }).click()
   await expect(page.getByText("Access closed.", { exact: false })).toBeVisible()
+})
+
+test("End retires private CTF controls in both open learner tabs", async () => {
+  const learner = await person("rehearsal@example.com", {})
+  try {
+    const courseId = await approvedCourse("first-flag")
+    const me = await (await learner.request.get("/api/me")).json()
+    const choices = await (await page.request.get("/api/forge/scenarios/choices")).json() as { courseId?: number }[]
+    const scenario = await (await post("/api/forge/scenarios", { ...choices.find(c => c.courseId === courseId), name: "Private flag", description: "Find the flag" })).json()
+    const sim = await (await post("/api/teach/simulations", { name: "Flag session", scenarioId: scenario.id, startsAt: new Date().toISOString(), people: [me.id] })).json()
+    await page.goto("/teach/simulations?id=" + sim.id)
+    await page.getByRole("button", { name: "Prepare Ranges" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Prepare Ranges" }).click()
+    await page.getByRole("button", { name: "Release Simulation" }).click({ timeout: 30000 })
+    await expect(page.getByText("Live", { exact: true }).first()).toBeVisible()
+    const pages = [learner, await learner.context().newPage()]
+    for (const tab of pages) {
+      await tab.goto("/arena/first-flag/flag")
+      await expect(tab.getByRole("button", { name: "Submit", exact: true })).toBeEnabled()
+      await expect(tab.getByRole("heading", { name: "Workstation login" })).toBeVisible()
+    }
+    await page.getByRole("button", { name: "End Simulation" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "End Simulation" }).click()
+    for (const tab of pages) {
+      await tab.bringToFront()
+      await expect(tab.getByText(/There is no such Course/)).toBeVisible({ timeout: 15000 })
+      for (const name of ["Submit", "Copy", "Open in browser"]) await expect(tab.getByRole("button", { name, exact: true })).toHaveCount(0)
+      await expect(tab.getByRole("heading", { name: "Workstation login" })).toHaveCount(0)
+    }
+    await look(learner, "closed")
+    await learner.reload()
+    await expect(learner.getByText(/There is no such Course/)).toBeVisible()
+    await expect(learner.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0)
+  } finally { await learner.context().close() }
 })

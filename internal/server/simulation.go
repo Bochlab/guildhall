@@ -80,6 +80,20 @@ func (s *Server) simulationAction(action string) asked {
 		if !s.simulationOK(w, err) {
 			return
 		}
+		if action == "end" {
+			ids := make(map[int64]bool, len(sim.Seats))
+			for _, seat := range sim.Seats {
+				if seat.RangeID > 0 {
+					ids[seat.RangeID] = true
+				}
+			}
+			s.screens.Range(func(key, value any) bool {
+				if ids[value.(int64)] {
+					(*key.(*context.CancelFunc))()
+				}
+				return true
+			})
+		}
 		s.audit(r, "simulation."+action, p.Email, "simulation", sim.ID)
 		failed := 0
 		for _, seat := range sim.Seats {

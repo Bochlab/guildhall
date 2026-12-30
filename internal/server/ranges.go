@@ -283,9 +283,19 @@ func (s *Server) redeem(w http.ResponseWriter, r *http.Request, way string, p id
 	return t, true
 }
 
+// Register before checking the Range so End either cancels this connection or
+// has already removed its grant when we look. No provider polling is needed.
+func (s *Server) watchScreen(r *http.Request, id int64) (*http.Request, func()) {
+	ctx, cancel := context.WithCancel(r.Context())
+	s.screens.Store(&cancel, id)
+	return r.WithContext(ctx), func() { s.screens.Delete(&cancel); cancel() }
+}
+
 // consoleView proxies the console's WebSocket to Ludus, checking the login and the Range on every request, and only while
 // Ludus confirms again that the owner reaches the Range and lists that same VM.
 func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	r, stop := s.watchScreen(r, id)
+	defer stop()
 	t, ok := s.redeem(w, r, "console", p, id)
 	if !ok {
 		return
@@ -306,6 +316,8 @@ func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.
 // desktopView carries the remote desktop over the tunnel, with the checks of consoleView. Which VM it reaches is worked
 // out here: nothing the browser says names one.
 func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	r, stop := s.watchScreen(r, id)
+	defer stop()
 	t, ok := s.redeem(w, r, "desktop", p, id)
 	if !ok {
 		return
