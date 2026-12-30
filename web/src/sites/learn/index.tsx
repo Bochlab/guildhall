@@ -1,16 +1,11 @@
-import { BookOpen, Crosshair, GraduationCap, Network, Route, UserRound } from "lucide-react"
+import { BriefcaseBusiness, Crosshair, GraduationCap, Network, Route, UserRound } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
 
 const Learning = onOpen(() => import("./Learning"), "Learning")
 const Simulations = onOpen(() => import("./Learning"), "Simulations")
-const tabs = [
-  { path: "/learning", label: "Current" },
-  { path: "/learning/saved", label: "Saved" },
-  { path: "/learning/results", label: "Results" },
-  { path: "/learning/agenda", label: "Agenda" },
-]
+const portfolioPaths = ["/learning", "/learning/saved", "/learning/results", "/learning/agenda"]
 const LearnCourses = onOpen(() => import("./Courses"), "LearnCourses")
 const LearnCoursePage = onOpen(() => import("@/shared/LearnCourse"), "LearnCoursePage")
 const Activity = onOpen(() => import("@/shared/LearnActivity"), "Activity")
@@ -21,7 +16,7 @@ const Ranges = onOpen(() => import("./Ranges"), "Ranges")
 const Profile = onOpen(() => import("./Profile"), "Profile")
 
 const MENU: MenuEntry[] = [
-  { path: "/learning", label: "My Learning", icon: BookOpen, tabs },
+  { path: "/learning", label: "Portfolio", icon: BriefcaseBusiness },
   { path: "/courses", label: "Courses", icon: GraduationCap },
   { path: "/campaigns", label: "Paths", icon: Route },
   { path: "/simulations", label: "Simulations", icon: Crosshair },
@@ -30,7 +25,7 @@ const MENU: MenuEntry[] = [
 ]
 
 const PAGES: SitePage[] = [
-  ...tabs.map(({ path }) => ({ path, title: "My Learning", Page: Learning })),
+  ...portfolioPaths.map(path => ({ path, title: "Portfolio", Page: Learning })),
   { path: "/simulations", title: "Simulations", Page: Simulations },
   { path: "/", title: "Home", Page: Home },
   { path: "/campaigns", title: "Paths", Page: Paths },

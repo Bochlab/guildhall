@@ -161,7 +161,7 @@ test("Campaign portfolio keeps drafts private and returns a released grade for r
   await learner.reload()
   await expect(learner.getByText(feedback, { exact: false })).toBeVisible()
   await expect(field).toBeEditable()
-  const portfolio = learner.getByRole("region", { name: "Portfolio", exact: true })
+  const portfolio = learner.getByRole("region", { name: "Campaign submission", exact: true })
   const submitted = portfolio.getByText("Submitted", { exact: true })
   const revision = portfolio.getByText("Unsubmitted changes", { exact: true })
   await expect(submitted).toBeVisible()

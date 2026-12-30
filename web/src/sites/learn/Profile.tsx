@@ -47,8 +47,8 @@ export function Profile() {
           <div className="prog hot mt-2" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
             aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
           <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
-          <p className="mt-3 text-small text-muted">You can see your Level and XP here. The directory shows them to all Instructors and Admins, including Instructors outside your Classes. Only you can open your personal record in My Learning.</p>
-          <Link className="mt-3 inline-flex font-semibold text-accent underline" to="/learning">My Learning</Link>
+          <p className="mt-3 text-small text-muted">You can see your Level and XP here. The directory shows them to all Instructors and Admins, including Instructors outside your Classes. Only you can open your Portfolio.</p>
+          <Link className="mt-3 inline-flex font-semibold text-accent underline" to="/learning">Portfolio</Link>
         </section>
         <AvatarPicker me={me} />
         <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="access-title">

@@ -43,7 +43,7 @@ export function Home() {
       {failures}
       <SimulationNotice />
       {progress}
-      <Link className="home-agenda-link" to="/learning">My Learning</Link>
+      <Link className="home-agenda-link" to="/learning">Portfolio</Link>
     </div>}
   </>
   // Welcome back only to someone who has been here before: worked on something, or earned anything.
@@ -56,7 +56,6 @@ const greetingDate = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "
 function HomeGreeting({ me, returning, today, classes, deadlines = 0 }: {
   me: Me; returning?: boolean; today?: string; classes?: string[]; deadlines?: number
 }) {
-  const lp = levelProgress(me.xp)
   return (
     <header className="home-greeting">
       <Avatar email={me.email} avatar={me.avatar} size={64} />
@@ -68,14 +67,21 @@ function HomeGreeting({ me, returning, today, classes, deadlines = 0 }: {
           {deadlines > 0 && <> · {plural(deadlines, "deadline")} this week</>}
         </p>}
       </div>
-      <div className="home-level">
-        <b>Level {lp.level}</b>
-        <span className="home-xp font-mono text-small font-semibold text-gold">{me.xp} XP</span>
-        <div className="prog hot" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
-          aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${lp.pct}%` }} /></div>
-        <span className="home-level-next text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</span>
-      </div>
+      <LevelMeter xp={me.xp} />
     </header>
+  )
+}
+
+export function LevelMeter({ xp }: { xp: number }) {
+  const lp = levelProgress(xp)
+  return (
+    <div className="home-level">
+      <b>Level {lp.level}</b>
+      <span className="home-xp font-mono text-small font-semibold text-gold">{xp} XP</span>
+      <div className="prog hot" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
+        aria-valuetext={`${xp} of ${lp.next} XP`}><i style={{ width: `${lp.pct}%` }} /></div>
+      <span className="home-level-next text-small text-muted">{lp.next - xp} XP to Level {lp.level + 1}</span>
+    </div>
   )
 }
 
@@ -107,7 +113,7 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
   })
   const extras = distinct.slice(1).filter(w => !w.run)
   const waiting = !ordered.length && home.assigned.find(g => g.examState === "review")
-  const review = groupsForReview(home).filter(([a]) => a !== waiting && !ordered.some(w => w.kind === "Portfolio" && w.grants[0] === a))
+  const review = groupsForReview(home).filter(([a]) => a !== waiting && !ordered.some(w => w.kind === "Campaign submission" && w.grants[0] === a))
   const more = extras.slice(0, 3)
   const finished = review.slice(0, 3 - more.length)
   const linked = new Set(work.filter(w => w.kind !== "Practice" || w === ordered[0] || more.includes(w)).map(w => w.range))
@@ -150,7 +156,7 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
             </div>}
           </section>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
-            <Link className="home-agenda-link inline-flex items-center gap-1 py-1 font-semibold" to="/learning">My Learning<ArrowRight className="size-4" aria-hidden /></Link>
+            <Link className="home-agenda-link inline-flex items-center gap-1 py-1 font-semibold" to="/learning">Portfolio<ArrowRight className="size-4" aria-hidden /></Link>
             {work.length > 0 && <span className="text-muted">{work.length} current</span>}
             {!assigned.length && !returning && <span className="text-muted">Nothing assigned</span>}
             <Link className="home-agenda-link" to="/learning/saved">Saved</Link>
@@ -205,7 +211,7 @@ function NextStep({ lead, today, next, assigned, current, running }: { lead?: Wo
   } : lead ? {
     label: reason || lead.kind, title: lead.title,
     line: lead.cards ? `${lead.cards.courseTitle} · ${plural(lead.cards.count, "card")}` : lead.state,
-    href: lead.href, action: lead.cards ? "Practice" : lead.kind === "Portfolio" ? "Open Portfolio" : "Open " + lead.kind,
+    href: lead.href, action: lead.cards ? "Practice" : "Open " + lead.kind,
   } : waiting ? {
     label: `Waiting for review · ${waiting.title}`, title: "Your Exam is with an Instructor",
     line: "Your result will appear on the Exam's page once an Instructor signs it off.",
@@ -219,8 +225,8 @@ function NextStep({ lead, today, next, assigned, current, running }: { lead?: Wo
     href: "/learning/results", action: "Review results",
   } : {
     label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "No open Courses yet",
-    line: assigned.length ? "Check your agenda for when work opens." : "Ask an instructor to add you to a Class or share a Course with you.",
-    href: assigned.length ? "/learning/agenda" : "/campaigns", action: assigned.length ? "Check agenda" : "Browse Paths",
+    line: assigned.length ? "Check your schedule for when work opens." : "Ask an instructor to add you to a Class or share a Course with you.",
+    href: assigned.length ? "/learning/agenda" : "/campaigns", action: assigned.length ? "Check schedule" : "Browse Paths",
   }
   return (
     <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className="home-box home-next home-next-art" aria-label="Your progress and what to do next">
@@ -285,7 +291,7 @@ function OtherWork({ work: w, today }: { work: Work; today: string }) {
     <span className="text-small text-muted">{w.cards.courseTitle} · {plural(w.cards.count, "card")}</span>
   </section></li>
   const a = w.grants[0]
-  if (a && w.kind !== "Portfolio") return a.kind === "campaign" ? <CampaignRow a={a} today={today} /> : <AssignedRow grants={w.grants} today={today} />
+  if (a && w.kind !== "Campaign submission") return a.kind === "campaign" ? <CampaignRow a={a} today={today} /> : <AssignedRow grants={w.grants} today={today} />
   return <li className="way">
     <Link className="home-agenda-link font-semibold" to={w.href}>{w.title}</Link>
     <span className="text-small text-muted">{w.kind} · {w.state}</span>

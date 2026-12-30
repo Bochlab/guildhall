@@ -42,7 +42,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
     let a = grants[0]
     if (a.portfolio && a.portfolio !== "released") {
       const state = a.portfolio === "review" ? "Waiting for review" : a.portfolio === "feedback" ? "Feedback shared" : "Submission due"
-      work.push({ key: `portfolio-${a.id}`, grants, title: a.title, kind: "Portfolio", state, href: hrefOf(a) + "#campaign-assessment" })
+      work.push({ key: `portfolio-${a.id}`, grants, title: a.title, kind: "Campaign submission", state, href: hrefOf(a) + "#campaign-assessment" })
     }
     if (a.kind === "campaign" && home.continue && campaignAt(a)?.slug === home.continue.course && !a.receipt) a = { ...a, next: home.continue }
     if (a.receipt || a.status === "passed" || ["passed", "failed"].includes(a.examState ?? "")) continue
@@ -78,7 +78,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
   }
   for (const range of ranges) {
     if (range.courseClosed || range.simulation || work.some(w => w.range?.id === range.id)) continue
-    const linked = range.release && work.find(w => !w.range && !w.cards && w.kind !== "Portfolio"
+    const linked = range.release && work.find(w => !w.range && !w.cards && w.kind !== "Campaign submission"
       && (w.course?.id === range.release || w.grants[0]?.release === range.release || w.next?.version === range.release)
       && (!w.next || w.next.unit === range.unit))
     if (linked) linked.range = range

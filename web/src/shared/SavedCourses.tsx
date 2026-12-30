@@ -52,8 +52,8 @@ export function SaveCourse({ id, bookmarks }: { id: number; bookmarks: ReturnTyp
       {active ? <><BookmarkCheck aria-hidden />Remove from saved</> : <><Bookmark aria-hidden />Save for later</>}
     </Button>
     <p className="basis-full text-small text-muted" role="status">
-      {active ? <>Saved to <Link className="underline" to="/learning/saved">My Learning · Saved</Link> in this browser. Saving leaves progress unchanged.</> :
-        "Save a preview in My Learning on this browser. Start Course records your progress."}
+      {active ? <>Saved to <Link className="underline" to="/learning/saved">Portfolio · Saved</Link> in this browser. Saving leaves progress unchanged.</> :
+        "Save a preview to your Portfolio on this browser. Start Course records your progress."}
     </p>
     {error && <StorageError />}
   </>
@@ -86,12 +86,12 @@ export function Saved({ courses = [], current, compact = false }: { courses?: Ho
   const shown = compact ? items.filter(i => i.href && i.id !== current).slice(-1) : items
   const completed = compact ? courses.filter(c => c.status === "passed") : []
   if (compact && !shown.length && !completed.length) return null
-  return <section className="home-box" aria-label="My learning">
-    <h2 className="section-title mb-2">{compact ? <Link to={shown.length ? "/learning/saved" : "/learning/results"}>{shown.length ? "Saved" : "Progress"}</Link> : "Saved"}</h2>
-    {!compact && <p className="mb-3 text-small text-muted [overflow-wrap:anywhere]">Only for {me?.email} on this browser. Previewing or removing a bookmark leaves your progress and equipment unchanged.</p>}
+  return <div className={compact ? "home-box" : undefined} role={compact ? "region" : undefined} aria-label={compact ? "Saved and completed" : undefined}>
+    {compact && <h2 className="section-title mb-2"><Link to={shown.length ? "/learning/saved" : "/learning/results"}>{shown.length ? "Saved" : "Progress"}</Link></h2>}
+    {!compact && shown.length > 0 && <p className="mb-3 text-small text-muted [overflow-wrap:anywhere]">Saved for {me?.email} on this browser. Removing a bookmark keeps your progress.</p>}
     {error && <StorageError />}
     {!compact && !blocked && !shown.length && <EmptyState small title="Nothing saved yet">
-      Save a preview from <Link className="underline" to="/courses">Courses</Link> or <Link className="underline" to="/campaigns">Paths</Link>.
+      Bookmark a preview in this browser from <Link className="underline" to="/courses">Courses</Link> or <Link className="underline" to="/campaigns">Paths</Link>.
     </EmptyState>}
     <ul className="divide-y divide-border">{shown.map(item => <li key={item.id} className="flex items-center gap-2">
       {item.href ? <Link className="home-learning-link" to={item.href}>
@@ -105,5 +105,5 @@ export function Saved({ courses = [], current, compact = false }: { courses?: Ho
       <Link className="home-learning-link" to={courseHref(completed[0].slug, completed[0].style)}>Review {completed[0].title}</Link>
       <Link className="text-accent underline" to="/learning/results">All results</Link>
     </details>}
-  </section>
+  </div>
 }

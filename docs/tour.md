@@ -8,15 +8,15 @@ Open **Learn > Courses**. Each card shows the topic, progress and whether a Rang
 
 ![Course cards for GOAD, DRACARYS and other directory labs with Range labels](assets/courses.webp)
 
-Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** saves that release under **My Learning > Saved** in this browser for your account without starting it.
+Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** saves that release under **Portfolio > Saved** in this browser for your account without starting it.
 
 ![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
 
 Return to **Home** to see the next action and why it comes first. On your first visit you can preview an open Course without starting it. If a Range is about to expire, follow its warning to check the equipment or extend it when allowed.
 
-Open **My Learning** for your personal record. **Current** combines Class assignments and work you started on your own. **Saved** keeps previews on this browser. **Results** includes attempts, released feedback and Campaign receipts. Submit reports from the Campaign Portfolio.
+Open **Portfolio** to see your personal record on one page. Scroll or choose a section under your name. **Current** combines Class assignments and work you started on your own. **Saved** keeps previews on this browser. **Results** includes attempts, released feedback and Campaign receipts. Open a result to see what counted. To send a report to an instructor, open the Campaign and find **Campaign submission**.
 
-Choose a date on Home or open **Agenda** for the full schedule. Assignment dates stay on the day set by the instructor. Simulation times use your local time zone. When an instructor releases a run, open **Simulations** to join once your Range is ready.
+Choose a date on Home or follow **Full schedule** to **Portfolio > Schedule**. Use **Choose a date** to browse other months. Assignment dates stay on the day set by the instructor. Simulation times use your local time zone. When an instructor releases a run, open **Simulations** to join once your Range is ready.
 
 ![Home with a Course, a next action and the monthly calendar](assets/home.webp)
 
@@ -30,7 +30,7 @@ At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, 
 
 ## Follow a Path
 
-**Learn > Paths** separates work assigned to your Class from self-paced paths. Search by topic or goal and filter by role when listed. Compare entry knowledge, equipment and estimated practice time. Open a self-paced Path to explore the Courses in any order. Save it to reopen it from **My Learning > Saved**.
+**Learn > Paths** separates work assigned to your Class from self-paced paths. Search by topic or goal and filter by role when listed. Compare entry knowledge, equipment and estimated practice time. Open a self-paced Path to explore the Courses in any order. Save it to reopen it from **Portfolio > Saved**.
 
 ![Two assigned Campaigns above self-paced paths for developers and security assessment](assets/paths.webp)
 

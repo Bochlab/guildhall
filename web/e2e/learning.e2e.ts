@@ -5,26 +5,47 @@ import { admin, approvedSeed, onAdminPage, page, person, post, shots } from "./s
 
 onAdminPage(async () => {})
 
-test("My Learning is directly below Home for learners and staff", async () => {
+test("Portfolio is directly below Home for learners and staff", async () => {
   const learner = await person("reed@example.com", {})
   for (const p of [learner, page]) {
     await p.goto("/")
     const nav = p.getByRole("navigation", { name: "Main" })
-    await expect(nav.getByRole("link").nth(1)).toHaveText("My Learning")
-    await p.getByRole("main").getByRole("link", { name: "My Learning", exact: true }).click()
+    await expect(nav.getByRole("link").nth(1)).toHaveText("Portfolio")
+    await p.getByRole("main").getByRole("link", { name: "Portfolio", exact: true }).click()
     await expect(p).toHaveURL(/\/learning$/)
-    for (const section of ["Saved", "Results", "Current"]) {
-      await p.getByRole("navigation", { name: "My Learning" }).getByRole("link", { name: section }).click()
-      await expect(p.getByRole("heading", { name: "My Learning" })).toBeVisible()
+    const sections = ["Saved", "Results", "Schedule", "Current"]
+    for (const name of sections) await expect(p.getByRole("region", { name, exact: true })).toBeVisible()
+    for (const section of sections) {
+      await p.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: section }).click()
+      await expect(p.getByRole("heading", { name: "Portfolio" })).toBeVisible()
+      const target = p.getByRole("region", { name: section, exact: true })
+      await expect(target).toBeFocused()
+      await expect(target).toBeInViewport()
     }
     await nav.getByRole("link", { name: "Simulations" }).click()
     await expect(p.getByText("No invitations yet")).toBeVisible()
     await nav.getByRole("link", { name: "Profile" }).click()
-    await p.getByRole("main").getByRole("link", { name: "My Learning" }).click()
-    await expect(p.getByRole("heading", { name: "My Learning" })).toBeVisible()
+    await p.getByRole("main").getByRole("link", { name: "Portfolio" }).click()
+    await expect(p.getByRole("heading", { name: "Portfolio" })).toBeVisible()
     if (p === learner) await shots(p, "learning-empty")
   }
   await learner.context().close()
+})
+
+test("Portfolio keeps work, calendar, bookmarks and history together across old links", async () => {
+  const p = await person("pearl@example.com", {})
+  await p.goto("/learning/results")
+  const results = p.getByRole("region", { name: "Results", exact: true })
+  await expect(results).toBeFocused()
+  await expect(results.getByText("No results yet")).toBeVisible()
+  await expect(p.getByText("No current work")).toBeVisible()
+  await expect(p.getByText("Nothing saved yet")).toBeVisible()
+  await expect(p.getByText("No upcoming dates.")).toBeVisible()
+  await p.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Saved" }).press("Enter")
+  await expect(p.getByRole("region", { name: "Saved", exact: true })).toBeFocused()
+  await expect(results).toBeVisible()
+  await checkAll(p, "empty personal record")
+  await p.context().close()
 })
 
 test("Saved keeps unavailable releases removable and reports blocked storage", async () => {
@@ -95,7 +116,7 @@ test("Agenda keeps assignment days and local session times across the clock chan
   await p.route("**/api/learn/simulations", r => r.fulfill({ json: runs }))
   await p.goto("/")
   const calendar = p.getByRole("region", { name: "Assignment calendar" })
-  await expect(calendar.getByRole("link", { name: "Full agenda" })).toBeVisible()
+  await expect(calendar.getByRole("link", { name: "Full schedule" })).toBeVisible()
   await expect(calendar.getByRole("listitem").first()).toContainText("Late shift")
   const day = calendar.getByRole("button", { name: /14 Mar.*3 scheduled/ })
   await day.click()
@@ -186,5 +207,47 @@ test("a legacy milestone has no invented release date on Home or in Results", as
   await link.click()
   await expect(p.getByText(/Date unavailable/)).toBeVisible()
   await expect(p.getByText("Record portfolio-7", { exact: false })).toBeVisible()
+  await p.context().close()
+})
+
+test("Portfolio connects results, saved previews, Class work and upcoming sessions", async () => {
+  const p = await person("aspen@example.com", {})
+  const me = await (await p.request.get("/api/me")).json()
+  const today = (await (await p.request.get("/api/home")).json()).today
+  const course = { id: 84, title: "Network basics", version: "1.3", slug: "network-basics", style: "course", status: "in_progress", independent: true }
+  const grant = { kind: "course", slug: course.slug, style: course.style, title: course.title, status: course.status,
+    id: 1, release: course.id, open: true, units: [], unitsPassed: 2, unitsTotal: 3, dueOn: today, opensOn: "", closesOn: "", pastDue: false }
+  const assigned = ["Operations", "Support"].map((name, i) => ({ ...grant, id: i + 1, sources: [{ classId: 10 + i, name }] }))
+  const items = [
+    { key: "course-27", kind: "course", title: "Linux first steps", outcome: "completed", xp: 40 },
+    { key: "portfolio-5", kind: "portfolio", title: "Incident handoff", outcome: "graded", grade: 93, feedback: "Clear timeline." },
+    { key: "quiz-6", kind: "quiz", title: "Reading a routing table", outcome: "passed", points: 8, total: 10 },
+  ].map(item => ({ ...item, at: new Date().toISOString() }))
+  await p.addInitScript(id => localStorage.setItem("guildhall-saved-" + id, "85"), me.id)
+  await p.route("**/api/home", r => r.fulfill({ json: { today, assigned, courses: [course, { ...course, id: 85, slug: "dns", title: "Troubleshooting DNS", independent: false, status: "available" }] } }))
+  await p.route("**/api/learn/history/page?*", r => r.fulfill({ json: { items, total: items.length, found: items.length } }))
+  await p.route("**/api/learn/simulations", r => r.fulfill({ json: [{ id: 8, name: "Service outage", state: "scheduled", startsAt: new Date(Date.now() + 86400000).toISOString(), seats: [] }] }))
+  await p.goto("/learning")
+  const current = p.getByRole("region", { name: "Current", exact: true })
+  await expect(current.getByRole("link", { name: course.title })).toHaveCount(1)
+  await expect(current).toContainText("2 of 3 required")
+  await expect(p.getByRole("button", { name: /Campaign submission.*Incident handoff/ })).toBeVisible()
+  await expect(p.getByRole("region", { name: "Saved", exact: true })).toContainText("Troubleshooting DNS")
+  await shots(p, "portfolio-populated")
+  await current.getByText("Filter work").click()
+  await current.getByLabel("Classes").selectOption("11")
+  await expect(current).toContainText("Operations")
+  await expect(current).toContainText("Support")
+  await expect(current.getByText("Service outage")).toHaveCount(0)
+  await p.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Schedule" }).press("Enter")
+  const schedule = p.getByRole("region", { name: "Schedule", exact: true })
+  await schedule.getByRole("button", { name: "Choose a date" }).click()
+  await expect(schedule.getByRole("table")).toBeVisible()
+  await schedule.getByRole("link", { name: /Service outage/ }).press("Enter")
+  await expect(p.locator("#simulation-8")).toBeFocused()
+  await p.goBack()
+  await expect(schedule.getByRole("link", { name: /Service outage/ })).toBeFocused()
+  await expect(current.getByLabel("Classes")).toBeVisible()
+  await expect(current.getByLabel("Classes")).toHaveValue("11")
   await p.context().close()
 })

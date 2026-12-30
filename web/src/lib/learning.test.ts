@@ -15,7 +15,7 @@ it("keeps one registration with both grants, two sittings, two runs, another rel
   expect(work).toHaveLength(7)
   expect(work.find(w => w.course?.id === 8)?.grants).toHaveLength(2)
   expect(work.filter(w => w.kind === "Exam")).toHaveLength(2)
-  expect(work.find(w => w.kind === "Portfolio")?.state).toBe("Submission due")
+  expect(work.find(w => w.kind === "Campaign submission")?.state).toBe("Submission due")
   expect(new Set(work.map(w => w.key)).size).toBe(7)
 })
 

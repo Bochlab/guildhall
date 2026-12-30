@@ -11,8 +11,8 @@ const weekday = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long"
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 type CalendarEntry = { source?: AssignmentDate; date: string; id: string; at?: string; title: string; href: string; detail: string; finished?: boolean; shown?: boolean }
 
-export function HomeCalendar({ dates, today, simulations = [], full = false, represented }: {
-  simulations?: Simulation[]; dates: AssignmentDate[]; today: string; full?: boolean; represented?: Set<number>
+export function HomeCalendar({ dates, today, simulations = [], full = false, partial, represented }: {
+  simulations?: Simulation[]; dates: AssignmentDate[]; today: string; full?: boolean; partial?: boolean; represented?: Set<number>
 }) {
   const params = new URLSearchParams(useLocation().search)
   const when = full ? params.get("day") || params.get("month") || "" : ""
@@ -44,16 +44,20 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, rep
   const agenda = events.filter(e => e.source ? included.has(e.source) : chosen ? e.date === chosen : view.month ? e.date.startsWith(month) : e.date >= localToday)
     .sort((a,b) => a.date.localeCompare(b.date) || (a.at ? Date.parse(a.at) : 0) - (b.at ? Date.parse(b.at) : 0) || a.id.localeCompare(b.id))
   const seen = new Set<string>()
-  const preview = agenda.filter(e => {
+  const preview = full ? [] : agenda.filter(e => {
     if (e.shown || seen.has(e.id)) return false
     seen.add(e.id)
     return true
   })
-  const visible = full ? agenda : preview.slice(0, 2)
+  const [limit, show] = useKept("schedule-limit", 5)
+  const visible = full ? agenda.slice(0, limit) : preview.slice(0, 2)
+  const [calendar, toggle] = useKept("show-month", !!when)
   const move = (offset: number) => set({ month: shiftMonth(month, offset), selected: "" })
   return (
-    <section className={full ? "home-box home-schedule full-agenda" : "home-box home-schedule"} aria-label="Assignment calendar">
-      <div>
+    <section className={full ? "home-schedule full-agenda" : "home-box home-schedule"} aria-label="Assignment calendar">
+      {full && <button className="schedule-toggle" aria-expanded={calendar} aria-controls="month-grid"
+        onClick={() => toggle(!calendar)}>{calendar ? "Hide calendar" : "Choose a date"}</button>}
+      <div id="month-grid" hidden={full && !calendar}>
         <div className="flex items-center justify-between gap-1.5">
           <h2 id="home-month" className="text-lead font-bold" aria-live="polite">{monthTitle}</h2>
           <div className="flex shrink-0">
@@ -87,10 +91,10 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, rep
         </table>
         <div className="flex flex-wrap justify-between gap-2 text-small font-semibold text-accent">
           {full ? <>
-            <button className="cursor-pointer hover:underline" onClick={() => set({ month: "", selected: "" })}>Full agenda</button>
+            <button className="cursor-pointer hover:underline" onClick={() => set({ month: "", selected: "" })}>Full schedule</button>
             <button className="cursor-pointer hover:underline" onClick={() => set({ month, selected: "" })}>View month</button>
           </> : <>
-            <Link to="/learning/agenda">Full agenda</Link>
+            <Link to="/learning/agenda">Full schedule</Link>
             <Link to={`/learning/agenda?month=${month}`}>View month</Link>
             {chosen && <Link to={`/learning/agenda?day=${chosen}`}>Open {day(chosen)}</Link>}
           </>}
@@ -111,7 +115,9 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, rep
           </li>)}
         </ul>}
         {!full && agenda.some(e => e.shown) && <p className="mt-2 text-small text-muted">Dates for work above are marked on the calendar.</p>}
-        {!agenda.length && <p className="text-small text-muted">{chosen || view.month ? "No dates here." : "No upcoming dates."}</p>}
+        {full && visible.length < agenda.length && <button className="chip mt-3" onClick={() => show(limit + 5)}>Show more dates</button>}
+        {partial && <p className="text-small text-muted">Simulation dates are unavailable.</p>}
+        {!partial && !agenda.length && <p className="text-small text-muted">{chosen || view.month ? "No dates here." : "No upcoming dates."}</p>}
       </div>
     </section>
   )

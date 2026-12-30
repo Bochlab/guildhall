@@ -51,11 +51,11 @@ One event ends it:
 
 ## Learning records
 
-**Learn > Profile** shows your Level and XP. All Instructors and Admins can see those values in the people directory, including Instructors who do not teach your Classes. Other learners cannot read the directory. Directory access does not open another person’s My Learning record, notebook or Portfolio. Staff use separate permissions for teaching and assessment.
+**Learn > Profile** shows your Level and XP. All Instructors and Admins can see those values in the people directory, including Instructors who do not teach your Classes. Other learners cannot read the directory. Directory access does not open another person’s Portfolio, notebook or Campaign submission. Staff use separate permissions for teaching and assessment.
 
-In Learn, **My Learning > Results** reads your own history in pages. A retained receipt or Attempt does not reopen a Course or grant a Range. Withdrawn content can appear as an unavailable release. A Simulation date is its scheduled start, even after replacement or cleanup. An ungraded run has no recorded score.
+In Learn, **Portfolio > Results** reads your own history in pages. A retained receipt or Attempt does not reopen a Course or grant a Range. Withdrawn content can appear as an unavailable release. A Simulation date is its scheduled start, even after replacement or cleanup. An ungraded run has no recorded score.
 
-Filter by activity or earned milestones and open a record for evidence. A counted pass can differ from the latest Attempt. Technical failures and returned Attempts are labeled separately. A released Portfolio grade is visible while you still belong to the Campaign. Returning it to draft removes it from Results. Older grades may lack a release date.
+Filter by activity or earned milestones and open a record for evidence. A counted pass can differ from the latest Attempt. Technical failures and returned Attempts are labeled separately. A released Campaign submission grade is visible while you still belong to the Campaign. Returning it to draft removes it from Results. Older grades may lack a release date.
 
 They stay until an Admin erases the person. **Delete** does not take a person with any history, and People says what they hold. Disable them: they can no longer sign in, and their records stay.
 

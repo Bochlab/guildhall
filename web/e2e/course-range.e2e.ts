@@ -80,7 +80,7 @@ test("finish the first lesson without launching its optional practice Range", as
   await checkAll(learner, "optional practice in the Course outline")
   const read = async () => (await learner.request.get("/api/learn/courses/optional-range")).json()
   const before = await read()
-  const saved = learner.getByRole("region", { name: "My learning" })
+  const saved = learner.getByRole("region", { name: "Saved and completed" })
   await learner.getByRole("button", { name: "Save for later" }).click({ timeout: 5000 })
   await learner.goto("/")
   await saved.getByRole("button", { name: "Remove Optional Range from saved Courses" }).click()

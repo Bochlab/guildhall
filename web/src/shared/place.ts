@@ -17,20 +17,30 @@ export function useKept<T>(name: string, first: T) {
   return [value, set] as const
 }
 
+/** A deep link should leave focus to Back when a row was opened from this entry. */
+export function useReturningToRow() {
+  const entry = useEntry()
+  return useNavigationType() === "POP" && kept.has(`${entry} opened`)
+}
+
 /** Notes which link of the page was opened, and gives the one opened from this entry before. */
 export function useOpened() {
   const at = `${useEntry()} opened`
   useEffect(() => {
     const note = (e: Event) => {
       const link = (e.target as Element).closest?.("main a[href]")
-      if (link && !link.closest("nav")) kept.set(at, link.getAttribute("href"))
+      if (link && !link.closest("nav")) kept.set(at, {
+        href: link.getAttribute("href"), section: link.closest("[data-return-scope]")?.id,
+      })
     }
     document.addEventListener("click", note, true)
     return () => document.removeEventListener("click", note, true)
   }, [at])
   return () => {
-    const href = kept.get(at)
-    return href !== undefined && [...document.querySelectorAll<HTMLElement>("main a[href]")].find((a) => a.getAttribute("href") === href)
+    const opened = kept.get(at) as { href: string; section?: string } | undefined
+    if (!opened) return
+    const root = opened.section ? document.getElementById(opened.section) : document.querySelector("main")
+    return root && [...root.querySelectorAll<HTMLElement>("a[href]")].find(a => a.getAttribute("href") === opened.href)
   }
 }
 
