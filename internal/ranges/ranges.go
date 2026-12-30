@@ -419,6 +419,9 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			return err
 		}
 		if unit.Simulation != 0 {
+			if err := q.KeepPreviousSeat(ctx, db.KeepPreviousSeatParams{SimulationID: unit.Simulation, PersonID: p.ID}); err != nil {
+				return err
+			}
 			n, err := q.BindSeat(ctx, db.BindSeatParams{SimulationID: unit.Simulation, PersonID: p.ID, NewRange: row.ID})
 			if err != nil {
 				return err

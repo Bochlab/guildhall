@@ -320,7 +320,13 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 	return out, nil
 }
 
-func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action, review string) (api.Simulation, error) {
+type SimulationDecision struct {
+	Review   string `json:"review"`
+	PersonID int64  `json:"personId"`
+	Partial  bool   `json:"partial"`
+}
+
+func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, action string, req SimulationDecision) (api.Simulation, error) {
 	var out api.Simulation
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
@@ -337,7 +343,26 @@ func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, 
 			return ErrSimulation
 		}
 		out = list[0]
-		if review != "" && review != out.Review {
+		if (req.Review != "" || req.PersonID != 0 || req.Partial || len(out.Seats) > 1 && action != "end") && req.Review != out.Review {
+			return ErrSimulation
+		}
+		if req.PersonID != 0 {
+			if action != "deploy" || out.State == "scheduled" {
+				return ErrSimulation
+			}
+			var found bool
+			for _, seat := range out.Seats {
+				if seat.PersonID == req.PersonID && seat.RangeID == 0 && seat.Readiness != "unknown" {
+					found = true
+				}
+			}
+			if !found {
+				return ErrSimulation
+			}
+		} else if action == "deploy" && out.State != "scheduled" && len(out.Seats) > 1 {
+			return ErrSimulation
+		}
+		if req.Partial && (action != "launch" || out.State != "preparing" || out.Unit != "") {
 			return ErrSimulation
 		}
 		state := out.State
@@ -361,10 +386,21 @@ func (c *Catalog) SimulationAction(ctx context.Context, by db.Person, id int64, 
 						return ErrSimulation
 					}
 				case "preparing":
+					ready := 0
 					for _, seat := range out.Seats {
-						if seat.Readiness != "ready" {
+						switch seat.Readiness {
+						case "ready":
+							ready++
+						case "failed", "removed", "unallocated":
+							if !req.Partial {
+								return ErrSimulation
+							}
+						default:
 							return ErrSimulation
 						}
+					}
+					if ready == 0 || req.Partial && ready == len(out.Seats) {
+						return ErrSimulation
 					}
 				default:
 					return ErrSimulation

@@ -2555,6 +2555,11 @@ UPDATE simulations SET state = @state WHERE id = @id AND state = @previous;
 -- name: SeatProblem :exec
 UPDATE simulation_seats SET problem = @problem WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL;
 
+-- name: KeepPreviousSeat :exec
+INSERT INTO simulation_prior_ranges (simulation_id,person_id,range_id)
+SELECT z.simulation_id,z.person_id,z.last_range FROM simulation_seats z
+WHERE z.simulation_id = @simulation_id AND z.person_id = @person_id AND z.range_id IS NULL AND z.last_range <> 0;
+
 -- name: BindSeat :execrows
 UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = CAST(@new_range AS bigint), problem = ''
 WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL
@@ -2589,7 +2594,9 @@ SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email,
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
-LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE x.range_id = z.last_range AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
+LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
+    (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
+ AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
 WHERE (CAST(@simulation AS bigint) = 0 OR s.id = @simulation)
 AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 AND (@from_person <> @to_person OR s.state <> 'ended')

@@ -179,6 +179,16 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 	if seat["points"] != 10.0 || seat["total"] != 30.0 {
 		t.Fatal("score missing")
 	}
+	a.must(202, a.do("POST", fmt.Sprintf("/api/ranges/%v/destroy", id), nil, "Cookie", learner))
+	a.waitGone(admin, id)
+	repair := a.reviewPair(admin)
+	repair["personId"] = seat["personId"]
+	a.must(200, a.do("POST", action+"deploy", repair, "Cookie", admin))
+	_, roster = a.list(admin, "/api/teach/simulations")
+	seat = roster[0]["seats"].([]any)[0].(map[string]any)
+	if seat["rangeId"] == nil || seat["rangeId"] == id || seat["points"] != 10.0 || seat["total"] != 30.0 {
+		t.Fatal("replacement lost score", seat)
+	}
 	a.must(200, a.do("POST", action+"end", nil, "Cookie", admin))
 	if a.learn(learner, "capture").status != 404 {
 		t.Fatal("private CTF visible after end")
@@ -221,7 +231,7 @@ func TestSimulationSeatReadiness(t *testing.T) {
 	if first["readiness"] != "unallocated" {
 		t.Error("scheduled", first)
 	}
-	a.must(200, a.do("POST", path+"deploy", nil, "Cookie", admin))
+	a.must(200, a.do("POST", path+"deploy", a.reviewPair(admin), "Cookie", admin))
 	x, y := a.pairSeats(admin)
 	good, bad := x["rangeId"].(float64), y["rangeId"].(float64)
 	a.waitState(admin, good, "deploying")
@@ -291,4 +301,50 @@ func TestSimulationReleaseOnlyPrepared(t *testing.T) {
 	if len(a.jobs("range")) != 0 {
 		t.Fatal("release queued work")
 	}
+}
+
+func TestSimulationPracticeRepair(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	var alex string
+	path := a.practicePair(admin, admin, &alex)
+	a.must(200, a.do("POST", path+"deploy", a.reviewPair(admin), "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	good, bad := x["rangeId"].(float64), y["rangeId"].(float64)
+	a.waitState(admin, good, "deploying")
+	a.waitState(admin, bad, "deploying")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp3").RangeID, "ERROR")
+	a.waitState(admin, good, "deployed")
+	a.waitState(admin, bad, "failed")
+	req := a.reviewPair(admin)
+	a.must(409, a.do("POST", path+"launch", req, "Cookie", admin))
+	req["partial"] = true
+	a.must(200, a.do("POST", path+"launch", req, "Cookie", admin))
+	clear := fmt.Sprintf("%sranges/%v/clear", path, bad)
+	a.must(200, a.do("POST", clear, nil, "Cookie", admin))
+	a.waitGone(admin, bad)
+	repair := a.reviewPair(admin)
+	repair["personId"] = x["personId"]
+	a.must(409, a.do("POST", path+"deploy", repair, "Cookie", admin))
+	repair["personId"] = y["personId"]
+	a.must(403, a.do("POST", path+"deploy", repair, "Cookie", alex))
+	other := a.addPerson("other@example.com", false, true)
+	a.must(409, a.do("POST", path+"deploy", repair, "Cookie", other))
+	beforeRepair := len(a.ranges(admin))
+	results := make(chan int, 2)
+	for range 2 {
+		go func() { results <- a.do("POST", path+"deploy", repair, "Cookie", admin).status }()
+	}
+	one, two := <-results, <-results
+	if !(one == 200 && two == 409 || two == 200 && one == 409) {
+		t.Fatalf("competing repairs: %d %d", one, two)
+	}
+	a.must(409, a.do("POST", path+"deploy", repair, "Cookie", admin))
+	a.must(409, a.do("POST", clear, nil, "Cookie", admin))
+	x, y = a.pairSeats(admin)
+	if x["rangeId"] != good || y["rangeId"] == nil || y["rangeId"] == bad || len(a.ranges(admin)) != beforeRepair+1 {
+		t.Fatal(x, y)
+	}
+	a.waitState(alex, good, "deployed")
 }

@@ -72,13 +72,11 @@ func (s *Server) simulationList(learn bool) asked {
 func (s *Server) simulationAction(action string) asked {
 	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
 		ctx := r.Context()
-		var req struct {
-			Review string `json:"review"`
-		}
+		var req catalog.SimulationDecision
 		if r.ContentLength != 0 && !decode(w, r, &req) {
 			return
 		}
-		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req.Review)
+		sim, err := s.cat.SimulationAction(ctx, p, pathID(r), action, req)
 		if !s.simulationOK(w, err) {
 			return
 		}
@@ -98,10 +96,14 @@ func (s *Server) simulationAction(action string) asked {
 				}
 				continue
 			}
-			if seat.RangeID != 0 {
+			if seat.RangeID != 0 || req.Partial || req.PersonID != 0 && req.PersonID != seat.PersonID {
 				continue
 			}
-			if err := s.deploySeat(r, p, sim, seat.PersonID); err != nil {
+			if err := s.deploySeat(r, p, sim, seat.PersonID, req.PersonID != 0); err != nil {
+				if errors.Is(err, catalog.ErrSimulation) {
+					s.simulationOK(w, err)
+					return
+				}
 				problem := "Could not deploy. Check capacity and the Scenario’s dependencies, then retry."
 				switch {
 				case errors.Is(err, catalog.ErrRoster):
@@ -124,7 +126,7 @@ func (s *Server) simulationAction(action string) asked {
 	}
 }
 
-func (s *Server) deploySeat(r *http.Request, by db.Person, sim api.Simulation, id int64) error {
+func (s *Server) deploySeat(r *http.Request, by db.Person, sim api.Simulation, id int64, repair bool) error {
 	ctx := r.Context()
 	p, sc, u, err := s.cat.Seat(ctx, sim, id)
 	if err != nil {
@@ -138,6 +140,16 @@ func (s *Server) deploySeat(r *http.Request, by db.Person, sim api.Simulation, i
 			}
 			if v.ID != by.ID || !v.Staff {
 				return catalog.ErrSimulation
+			}
+			if repair {
+				// Launch holds the write transaction. A concurrent repair or End invalidates this decision.
+				list, err := s.cat.Simulations(ctx, by, false, sim.ID)
+				if err != nil {
+					return err
+				}
+				if len(list) != 1 || list[0].Review != sim.Review {
+					return catalog.ErrSimulation
+				}
 			}
 			return s.cat.RecheckSeat(ctx, sim, p.ID, by)
 		}}
@@ -160,6 +172,9 @@ func (s *Server) inspectSeat(w http.ResponseWriter, r *http.Request, p identity.
 func (s *Server) removeSimulationRange(r *http.Request, p db.Person, id int64) error {
 	ctx := r.Context()
 	_, err := s.ranges.Destroy(ctx, p, id, false, requestID(r), func(ctx context.Context, q *db.Queries, d ranges.DestroyRequest) error {
+		if d.Retry {
+			return ranges.ErrNotFound
+		}
 		e, _ := event(r, "range.destroy", p.Email, "range", id, "owner_id", d.OwnerID, "ludus_range_id", d.LudusRangeID, "reason", d.Reason)
 		return s.audits.RecordIn(ctx, q, e)
 	})

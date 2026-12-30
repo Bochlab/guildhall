@@ -29,7 +29,7 @@ For a group that starts together, an Author can save the CTF Range Unit as a reu
 
 1. In **Teach > Simulations**, choose **New Simulation** and the Scenario. Set the start time. Choose individual accounts, or filter by Class and choose **Add all shown**. Review the roster, machine count and RAM before scheduling.
 2. Each participant sees the invitation on Learn Home. Choose **Prepare Ranges**, then **Release Simulation** when everyone is ready. The scheduled time is a reminder. An existing VPN or Ludus connection may already reach prepared machines. Verify isolation before any timed exercise.
-3. Follow each participant’s progress. **View Range** shows the machines, power and addresses. For a failed deployment, check the step, clear that Range and retry missing Ranges. Other participants keep working.
+3. Follow each participant’s progress. **View Range** shows the machines, power and addresses. For a failed deployment, check the step, clear that Range and choose **Replace Range** for that participant. Other participants keep working.
 4. Participants choose **Join Simulation** in Learn when their machines are ready. **End Simulation** closes access and removes the Ranges. Save any work you need first. Graded attempts remain recorded.
 
 ## Give it to a Class

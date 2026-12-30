@@ -6585,6 +6585,22 @@ func (q *Queries) KeepPerson(ctx context.Context, id int64) error {
 	return err
 }
 
+const keepPreviousSeat = `-- name: KeepPreviousSeat :exec
+INSERT INTO simulation_prior_ranges (simulation_id,person_id,range_id)
+SELECT z.simulation_id,z.person_id,z.last_range FROM simulation_seats z
+WHERE z.simulation_id = $1 AND z.person_id = $2 AND z.range_id IS NULL AND z.last_range <> 0
+`
+
+type KeepPreviousSeatParams struct {
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) KeepPreviousSeat(ctx context.Context, arg KeepPreviousSeatParams) error {
+	_, err := q.db.ExecContext(ctx, keepPreviousSeat, arg.SimulationID, arg.PersonID)
+	return err
+}
+
 const keepReceipt = `-- name: KeepReceipt :execrows
 INSERT INTO collection_receipts (person_id, name, ludus_user_id, state, version, expected, checked_at)
 SELECT p.id, $1, $2, $3, $4, $5, $6 FROM people p
@@ -14050,7 +14066,9 @@ SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at,
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
-LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE x.range_id = z.last_range AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
+LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
+    (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
+ AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
 WHERE (CAST($1 AS bigint) = 0 OR s.id = $1)
 AND z.person_id BETWEEN CAST($2 AS bigint) AND CAST($3 AS bigint)
 AND ($2 <> $3 OR s.state <> 'ended')

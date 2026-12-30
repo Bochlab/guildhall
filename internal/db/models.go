@@ -815,6 +815,12 @@ type Simulation struct {
 	State        string
 }
 
+type SimulationPriorRange struct {
+	SimulationID int64
+	PersonID     int64
+	RangeID      int64
+}
+
 type SimulationSeat struct {
 	SimulationID int64
 	PersonID     int64

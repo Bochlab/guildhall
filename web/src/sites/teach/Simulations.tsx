@@ -136,9 +136,9 @@ function Schedule({ scenarios, initial, close }: { scenarios: Scenario[]; initia
   </div>
 }
 
-const actions = { deploy: "Prepare Ranges", launch: "Deploy and start now", release: "Release Simulation", end: "End Simulation" }
+const actions = { partial: "Release ready seats", replace: "Replace Range", retry: "Retry deployment", first: "Deploy Range", deploy: "Prepare Ranges", launch: "Deploy and start now", release: "Release Simulation", end: "End Simulation" }
 type Action = keyof typeof actions
-type Decision = { op: Action; review?: string }
+type Decision = { op: Action; review?: string; seat?: SimulationSeat }
 
 function Allocation({ sim, scenario, seats }: { sim: Simulation; scenario: Scenario; seats: SimulationSeat[] }) {
   const limits = sim.limits
@@ -161,19 +161,23 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   const [ask, setAsk] = useState<Decision>()
   const cache = useQueryClient()
   const action = useMutation({
-    mutationFn: ({ op, review }: Decision) => api<{ failed: number }>(`${base}/${sim.id}/${op === "release" ? "launch" : op}`, { review }),
+    mutationFn: ({ op, review, seat }: Decision) => {
+      const path = seat ? "deploy" : op === "release" || op === "partial" ? "launch" : op
+      return api<{ failed: number }>(`${base}/${sim.id}/${path}`, { review, personId: seat?.personId, partial: op === "partial" })
+    },
     onSettled: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
   })
-  const missing = sim.seats.filter(s => !s.rangeId)
   const ready = sim.seats.filter(s => s.readiness === "ready").length
   const scheduled = sim.state === "scheduled"
   const ended = sim.state === "ended"
   const live = sim.state === "live"
   const available = !!scenario?.vms
   const release = sim.state === "preparing" && ready === sim.seats.length
-  const prompt = (op: Action) => {
+  const partial = sim.state === "preparing" && !scenario?.courseId && ready > 0 && !release &&
+    sim.seats.every(s => ["ready", "removed", "failed", "unallocated"].includes(s.readiness ?? ""))
+  const prompt = (op: Action, seat?: SimulationSeat) => {
     action.reset()
-    const decision = { op, review: sim.review }
+    const decision = { op, review: sim.review, seat }
     if (op === "release" && Date.now() >= Date.parse(sim.startsAt)) action.mutate(decision)
     else setAsk(decision)
   }
@@ -193,8 +197,9 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
       {!ended && !available && <Note tone="warn">This release is unavailable. Choose another published Scenario for a new Simulation.</Note>}
       <p>{summary}</p>
       <div className="flex flex-wrap gap-2">
-        {!ended && missing.length > 0 && <Button disabled={!available || action.isPending} onClick={() => prompt("deploy")}>{scheduled ? actions.deploy : "Retry missing Ranges"}</Button>}
+        {scheduled && <Button disabled={!available || action.isPending} onClick={() => prompt("deploy")}>{actions.deploy}</Button>}
         {scheduled && !scenario?.courseId && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("launch")}>{actions.launch}</Button>}
+        {partial && <Button disabled={!available || action.isPending} variant="normal" onClick={() => prompt("partial")}>{actions.partial}</Button>}
         {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
         {(!ended || sim.seats.some(s => s.rangeId && s.state !== "destroying")) && <Button disabled={action.isPending} variant="plain" className="text-bad" onClick={() => prompt("end")}>{ended ? "Retry cleanup" : actions.end}</Button>}
       </div>
@@ -202,16 +207,21 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}
       {!!action.data?.failed && <Note tone="warn" role="status">Some seats need attention. Check the roster before retrying.</Note>}
     </section>
-    <Roster sim={sim} ready={ready} />
-    {ask && <ConfirmWindow safeFirst title={actions[ask.op] + "?"} action={ask.op === "deploy" && !scheduled ? "Deploy Ranges" : actions[ask.op]} busy={action.isPending} disabled={stale} tone={ask.op === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
+    <Roster sim={sim} ready={ready} busy={!available || action.isPending} repair={seat =>
+      prompt(seat.readiness === "removed" ? "replace" : seat.problem ? "retry" : "first", seat)} />
+    {ask && <ConfirmWindow safeFirst title={actions[ask.op] + "?"} action={actions[ask.op]} busy={action.isPending} disabled={stale} tone={ask.op === "end" ? "danger" : "primary"} onCancel={() => setAsk(undefined)} onConfirm={() => { setAsk(undefined); action.mutate(ask) }}>
       <div className="grid gap-3 [overflow-wrap:anywhere]"><b>{sim.name}</b>
         {stale ? <Note tone="warn" role="alert">The roster changed. Cancel and review the current seats.</Note> :
           ask.op === "end" ? <p>Close access now and destroy this Simulation’s Ranges. Unsaved VM changes will be lost. Graded attempts stay recorded.</p> :
-          ask.op === "release" ? <>
+          ask.op === "partial" ? <>
+            <p>Start practice now, before everyone is ready? Only {sim.seats.filter(s => s.readiness === "ready").map(s => s.email).join(", ")} can join now.</p>
+            <p>Still waiting for repair: {sim.seats.filter(s => s.readiness !== "ready").map(s => s.email).join(", ")}. Their access opens as each new Range becomes ready.</p>
+          </> : ask.op === "release" ? <>
             <p>Open access before the scheduled start at {minute(sim.startsAt)}?</p>
             <p>Notify {sim.seats.map(s => s.email).join(", ")} in Learn. Everyone keeps their prepared machines.</p>
           </> : <>
-            {scenario && <Allocation sim={sim} scenario={scenario} seats={missing} />}
+            {scenario && <Allocation sim={sim} scenario={scenario} seats={ask.seat ? [ask.seat] : sim.seats} />}
+            {ask.seat && <p>Other participants keep their machines. Graded attempts stay recorded. A new Range starts with a clean disk.</p>}
             {ask.op === "launch" ? <p>Start untimed practice now. Each participant can join as their Range becomes ready.</p> :
               !live && <Note tone="warn">Access stays closed in Guildhall. An existing Ludus or WireGuard connection may still reach prepared machines. Verify isolation before a timed exercise.</Note>}
           </>}
@@ -226,7 +236,7 @@ const stages: Record<string, string> = {
   destroying: "Removing Range", failed: "Failed",
 }
 
-function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
+function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; busy: boolean; repair: (seat: SimulationSeat) => void }) {
   const [inspect, setInspect] = useState<number>()
   const [attention, setAttention] = useState(false)
   const [search, setSearch] = useState("")
@@ -273,6 +283,11 @@ function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
           {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
             {open ? "Hide Range" : "View Range"}
           </Button>}
+          {!ended && sim.state !== "scheduled" && !seat.rangeId && seat.readiness !== "unknown" &&
+            <Button size="sm" variant="normal" disabled={busy} onClick={() => repair(seat)}>
+              {seat.readiness === "removed" ? actions.replace : seat.problem ? actions.retry : actions.first}
+              <span className="sr-only"> for {seat.email}</span>
+            </Button>}
           {!ended && seat.state === "failed" && <ClearFailed key={path} path={path} seat={seat} />}
         </div>
         {seat.state === "failed" && !ended && <Note tone="warn">
@@ -298,7 +313,7 @@ function ClearFailed({ path, seat }: { path: string; seat: SimulationSeat }) {
     <Button variant="normal" size="sm" onClick={() => setAsk(true)}>Clear failed Range</Button>
     {ask && <ConfirmWindow title="Clear failed Range?" action="Clear failed Range" tone="danger" busy={clear.isPending} onCancel={() => setAsk(false)} onConfirm={() => clear.mutate()}>
       <p>Remove the failed machines for {seat.email}. Any unsaved changes will be lost. Other participants keep their Ranges.</p>
-      <p>When removal finishes, choose Retry missing Ranges to deploy again.</p>
+      <p>When removal finishes, choose Replace Range for this participant.</p>
       {clear.isError && <Note role="alert" tone="bad">{clear.error.message}</Note>}
     </ConfirmWindow>}
   </>
