@@ -256,6 +256,31 @@ pinned() { # name, GitHub repository, commit
   echo "$dir"
 }
 
+# A published candidate has already passed application CI. Compare committed bytes, not just paths.
+# No network, missing tag, an extra change or any uncertainty means running all the usual checks.
+promotion() {
+  local base=$1 candidate stable notes file expected remote sha
+  local pins=(SECURITY.md charts/guildhall/Chart.yaml compose.yaml deploy/compose_test.go
+    deploy/proxmox/json/guildhall.json deploy/proxmox/launch.sh docs/install-kubernetes.md docs/install-proxmox.md)
+  candidate=$(git show "$base:charts/guildhall/Chart.yaml" 2>/dev/null | sed -n 's/^appVersion: v//p') || return 1
+  [[ $candidate =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] || return 1
+  stable=${candidate%-rc.*}
+  notes=docs/releases/v$stable.md
+  expected=$(printf '%s\n' "${pins[@]}" "$notes" | LC_ALL=C sort) || return 1
+  [ "$2" = "$expected" ] || return 1
+  # Only the notes can be added. No deletions, symlinks or mode changes.
+  [ "$(git diff --no-renames --summary "$base" HEAD)" = " create mode 100644 $notes" ] || return 1
+  [ "$(git cat-file -s "HEAD:$notes")" -gt 0 ] || return 1
+  for file in "${pins[@]}"; do
+    expected=$(git show "$base:$file" | sed "s/${candidate//./\\.}/$stable/g" | git hash-object --stdin) || return 1
+    [ "$(git rev-parse "HEAD:$file")" = "$expected" ] || return 1
+  done
+  sha=$(git rev-parse "$base^{commit}") || return 1
+  remote=$(git ls-remote --exit-code https://github.com/Bochlab/guildhall.git "refs/tags/v$candidate^{}") || return 1
+  [ "${remote%%[[:space:]]*}" = "$sha" ] || return 1
+  curl -fsSL --max-time 15 -o /dev/null "https://github.com/Bochlab/guildhall/releases/download/v$candidate/checksums.txt"
+}
+
 # needed prints the suites a pull request runs, for ci.yml and for ci: all of them without a commit, or for what changed since
 # that one. Text needs the site's checks and the tests that read it: the UI's, whose editor is tried on every page here, and
 # the Go tests of the guides. Pages of the UI and their browser tests leave out Postgres and the ADL suites, which run without
@@ -267,7 +292,11 @@ needed() {
   if [ "$#" = 0 ]; then
     changed=all
   else
-    changed=$(git diff --name-only --no-renames "$1" HEAD) || return
+    changed=$(git diff --name-only --no-renames "$1" HEAD | LC_ALL=C sort) || return
+    if grep -qxF 'charts/guildhall/Chart.yaml' <<<"$changed" && promotion "$1" "$changed"; then
+      printf '%s\n' lint stack package guides web site holes
+      return
+    fi
   fi
   if grep -qvE '^(docs|site)/|^[^/]*\.md$|^\.github/([^/]*\.md|ISSUE_TEMPLATE/.*)$' <<<"$changed"; then
     printf '%s\n' lint go e2e stack package
