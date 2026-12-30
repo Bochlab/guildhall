@@ -76,7 +76,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   // Only resume independent work when the server still offers Continue.
   const ordered = priorities(work.filter(w => (home.continue || w.grants.length || !w.course) && (!w.range?.warning || w.run || w.next)), home.today, focused)
   const runs = simulations.isSuccess ? simulations.data : []
-  const notice = runs.find(r => hash === "#simulation-" + r.id) ?? runs.find(r => r.cancelled || r.previousStart)
+  const notice = runs.find(r => hash === "#simulation-" + r.id) ?? runs.find(r => r.cancelled || r.previousStart && r.state !== "live")
   // The invitation directory covers all other runs. One Course can also be
   // the next step of several Campaigns, with its own direct assignment.
   const seen = new Set<string>()
@@ -143,7 +143,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
           </section>}
         </div>
         <div className="home-side">
-          <HomeCalendar simulations={runs.filter(s => !s.cancelled && s.state !== "live")} dates={dates} today={today} />
+          <HomeCalendar simulations={runs} represented={new Set([lead, ...more].flatMap(w => w?.grants.map(a => a.id) ?? []))} dates={dates} today={today} />
           <Milestone />
           <Saved compact courses={home.courses} current={next?.version} />
         </div>
@@ -153,7 +153,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
 }
 
 function Milestone() {
-  const result = useLive<LearningHistory>(["history", "earned"], "/api/learn/history?limit=1&earned=true")
+  const result = useLive<LearningHistory>(["history", "earned"], "/api/learn/history/page?limit=1&earned=true")
   if (result.isError) return <ReadError what="Progress" error={result.error} onRetry={() => result.refetch()} retrying={result.isFetching} />
   const item = result.data?.items[0]
   if (!item) return null

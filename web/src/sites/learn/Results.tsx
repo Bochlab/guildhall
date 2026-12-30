@@ -23,7 +23,7 @@ export function Results() {
   const [filters, set] = useKept("results", { only: params.get("only") ?? "", earned: params.get("earned") === "true", search: "", offset: 0 })
   const [open, expand] = useKept("evidence", params.get("record") ?? "")
   const query = useDeferredValue(new URLSearchParams({ ...filters, earned: String(filters.earned), offset: String(filters.offset), limit: String(size) }).toString())
-  const list = useLive<LearningHistory>(["history", query], "/api/learn/history?" + query)
+  const list = useLive<LearningHistory>(["history", query], "/api/learn/history/page?" + query)
   const change = (values: Partial<typeof filters>) => { set({ ...filters, offset: 0, ...values }); expand("") }
   const page = list.isSuccess ? list.data : undefined
   return <>
@@ -62,7 +62,7 @@ export function Results() {
 }
 
 function Evidence({ record }: { record: string }) {
-  const detail = useLive<LearningHistory>(["history", record], "/api/learn/history?record=" + encodeURIComponent(record))
+  const detail = useLive<LearningHistory>(["history", record], "/api/learn/history/page?record=" + encodeURIComponent(record))
   if (detail.isPending) return <Loading what="evidence" />
   if (detail.isError) return <ReadError what="This record" error={detail.error} onRetry={() => detail.refetch()} retrying={detail.isFetching} />
   const x: LearningResult = detail.data.items[0]

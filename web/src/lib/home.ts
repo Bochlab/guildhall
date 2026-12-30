@@ -135,9 +135,9 @@ export function assignmentDates(groups: MyAssignment[][]): AssignmentDate[] {
   }).sort((a, b) => a.day.localeCompare(b.day))
 }
 
-export function calendarAgenda(dates: AssignmentDate[], today: string, month: string, selected?: string) {
+export function calendarAgenda(dates: AssignmentDate[], today: string, month: string, selected?: string, wholeMonth = false) {
   if (selected) return dates.filter((event) => event.day === selected)
-  if (month !== today.slice(0, 7)) return dates.filter((event) => event.day.startsWith(month))
+  if (wholeMonth || month !== today.slice(0, 7)) return dates.filter((event) => event.day.startsWith(month))
   return dates.filter((event) => event.day >= today && !assignmentFinished(event.assignment))
 }
 

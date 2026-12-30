@@ -9,6 +9,7 @@ test("a learner's pages", () => everyPage("learner", [
   "/learning",
   "/learning/saved",
   "/learning/results",
+  "/learning/agenda",
   "/simulations",
   "/courses",
   "/courses/linux-first-steps",

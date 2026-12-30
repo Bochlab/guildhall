@@ -9,6 +9,7 @@ const tabs = [
   { path: "/learning", label: "Current" },
   { path: "/learning/saved", label: "Saved" },
   { path: "/learning/results", label: "Results" },
+  { path: "/learning/agenda", label: "Agenda" },
 ]
 const LearnCourses = onOpen(() => import("./Courses"), "LearnCourses")
 const LearnCoursePage = onOpen(() => import("@/shared/LearnCourse"), "LearnCoursePage")

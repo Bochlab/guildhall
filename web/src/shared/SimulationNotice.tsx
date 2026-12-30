@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { Link, useLocation } from "react-router"
 import type { Simulation } from "@/api/types"
 import { Button } from "@/components/ui"
@@ -10,6 +11,11 @@ export const useSimulations = (enabled = true) => useLive<Simulation[]>(["my-sim
 export function SimulationNotice({ directory = false }: { directory?: boolean }) {
   const location = useLocation()
   const list = useSimulations()
+  useEffect(() => {
+    if (directory && list.isSuccess && /^#simulation-\d+$/.test(location.hash)) {
+      document.getElementById(location.hash.slice(1))?.focus()
+    }
+  }, [directory, list.isSuccess, location.hash])
   if (!list.isSuccess) return null
   const sims = [...list.data].sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt) || a.id - b.id)
   if (!directory) {
@@ -26,14 +32,14 @@ export function SimulationNotice({ directory = false }: { directory?: boolean })
   if (!sims.length) return null
   return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
     {sims.map(s => {
-      if (s.cancelled) return <p key={s.id} id={`simulation-${s.id}`} className="rounded-md border border-line bg-panel p-3 [overflow-wrap:anywhere]">
+      if (s.cancelled) return <p tabIndex={-1} key={s.id} id={`simulation-${s.id}`} className="rounded-md border border-line bg-panel p-3 [overflow-wrap:anywhere]">
         <b>Cancelled · {s.name}</b> <span className="text-small text-muted">Previously scheduled for {until(s.startsAt)}</span>
       </p>
       const live = s.state === "live"
       const seat = s.seats[0]
       const canJoin = ready(s)
       const href = runHref(s)
-      return <article key={s.id} id={`simulation-${s.id}`} className="panel flex scroll-mt-20 flex-wrap items-center gap-3 border-accent!">
+      return <article tabIndex={-1} key={s.id} id={`simulation-${s.id}`} className="panel flex scroll-mt-20 flex-wrap items-center gap-3 border-accent!">
         <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
           <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {until(s.startsAt)} · Run {s.id}</p>
           <h2 className="mt-1 text-lead">{s.name}</h2>

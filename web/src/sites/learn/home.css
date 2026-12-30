@@ -182,3 +182,8 @@ button.home-date::after {
 }
 .home-learning-link:is(:hover, :focus-visible) .home-open-path { border-color: currentColor; }
 .home-next h2[data-resume="true"] { font-size: var(--text-lead); }
+
+.home-schedule { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 800px) {
+  .full-agenda { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); gap: 2rem; }
+}

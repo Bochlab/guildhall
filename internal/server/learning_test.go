@@ -14,7 +14,7 @@ func TestPersonalHistoryIsBoundedAndDoesNotRestoreAccess(t *testing.T) {
 	learner := a.addPerson("river@example.com", false, false)
 	other := a.addPerson("fern@example.com", false, true)
 	id := a.personID(admin, "river@example.com")
-	const path = "/api/learn/history"
+	const path = "/api/learn/history/page"
 	read := func(cookie, filter string) map[string]any {
 		a.queries.take()
 		start := time.Now()
@@ -102,5 +102,19 @@ func TestMyLearningKeepsEveryGrantOnTheRetainedRelease(t *testing.T) {
 	}
 	if len(assignedOf(a.home(admin))) != 0 {
 		t.Fatal("staff inherited learner grants")
+	}
+}
+
+func TestHomeFollowsInvitationsAndMilestonesTogether(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.start()
+	a.adminCookie()
+	learner := a.addPerson("lark@example.com", false, false)
+	news := a.events("/api/events?on=/api/learn/simulations&on=/api/learn/history/page%3Flimit%3D1%26earned%3Dtrue", learner)
+	for range 2 {
+		if m := <-news; !strings.Contains(m, `"tag":`) {
+			t.Fatalf("missing freshness tag: %s", m)
+		}
 	}
 }

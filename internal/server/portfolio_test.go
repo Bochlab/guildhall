@@ -128,7 +128,7 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	check(instructor, staffPath, "First draft", 2, "Private feedback")
 	check(learner, learnerPath, "First draft", 2, "")
 	history := func() string {
-		return fmt.Sprint(call(200, learner, "GET", "/api/learn/history?only=portfolio", nil))
+		return fmt.Sprint(call(200, learner, "GET", "/api/learn/history/page?only=portfolio", nil))
 	}
 	if h := history(); !strings.Contains(h, "found:0") || strings.Contains(h, "Private feedback") {
 		t.Fatal(h)
@@ -158,7 +158,7 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	if h := history(); !strings.Contains(h, "found:1") || strings.Contains(h, "Second draft") || strings.Contains(h, "Released feedback") {
 		t.Fatal(h)
 	}
-	detail := fmt.Sprintf("/api/learn/history?record=portfolio-%v", id)
+	detail := fmt.Sprintf("/api/learn/history/page?record=portfolio-%v", id)
 	if h := fmt.Sprint(call(200, learner, "GET", detail, nil)); !strings.Contains(h, "Released feedback") || strings.Contains(h, "Second draft") || strings.Contains(h, "Private feedback") {
 		t.Fatal(h)
 	}
