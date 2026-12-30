@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
-import { approvedCourse, approvedExam, approvedSeed, destroy, failUntilRetry, menu, nav, onAdminPage, page, post, shots } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, destroy, failUntilRetry, menu, nav, onAdminPage, page, person, post, shots } from "./staff"
 
 // A Trainee takes a Course, a CTF and an Exam, and staff follow them.
 
@@ -190,6 +190,57 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await learner.unroute("**/api/learn/courses/linux-first-steps")
   await learner.reload()
   await destroy(learner, /Kali desktop/)
+
+  // Equipment has gone. The learner keeps the evidence and sees exactly
+  // which staff can read the Level and XP in the directory.
+  const me = await (await learner.request.get("/api/me")).json()
+  expect(me.xp).toBeGreaterThan(0)
+  const mine = "/api/learn/history/page"
+  const results = await (await learner.request.get(mine + "?only=attempt")).json()
+  expect(results.items.length).toBeGreaterThan(1)
+  const detail = mine + "?record=" + encodeURIComponent(results.items[0].key)
+  expect((await learner.request.get(detail)).status()).toBe(200)
+  const teacher = await person("guide@example.com", { isInstructor: true })
+  const unrelated = await person("visitor@example.com", { isInstructor: true })
+  const classmate = await person("neighbour@example.com", {})
+  const group = await (await teacher.request.post("/api/classes", { data: { name: "Workshop" } })).json()
+  for (const p of [learner, classmate]) {
+    const member = await (await p.request.get("/api/me")).json()
+    await post(`/api/classes/${group.id}/learners`, { personId: member.id, learns: true })
+    expect((await p.request.get("/api/people")).status()).toBe(403)
+    expect((await p.request.get("/api/people/page")).status()).toBe(403)
+    await p.goto("/profile")
+    await expect(p.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: "Teach" })).toHaveCount(0)
+  }
+  for (const p of [teacher, unrelated, page]) {
+    const data = await (await p.request.get("/api/people/page?search=learner%40example.com")).json()
+    expect(data.items.find((x: { id: number }) => x.id === me.id)?.xp).toBe(me.xp)
+    await p.goto(p === page ? "/admin/people" : "/teach/classes/everyone")
+    const row = p.getByRole("region", { name: "People" }).locator("tbody tr").filter({ hasText: me.email })
+    await expect(row).toContainText(`${me.xp} XP`)
+  }
+  for (const p of [teacher, unrelated, page, classmate]) {
+    expect((await p.request.get(detail)).status()).toBe(404)
+    expect((await (await p.request.get(mine + "?personId=" + me.id)).json()).items).toEqual([])
+    if (p !== page) await p.context().close()
+  }
+  await expect(learner.getByRole("region", { name: "Progress" })).toContainText(`${me.xp} XP`)
+  await expect(learner.getByText(/all Instructors and Admins/)).toBeVisible()
+  const picker = learner.getByRole("button", { name: "Choose avatar" })
+  await expect(picker).toHaveAttribute("aria-expanded", "false")
+  await shots(learner, "profile-progress")
+  await picker.press("Enter")
+  await expect(learner.getByRole("group", { name: "Your avatar" })).toBeVisible()
+  await learner.getByRole("button", { name: "Hide avatars" }).press("Enter")
+  await learner.getByRole("button", { name: "Change password" }).press("Enter")
+  await expect(learner.getByLabel("Current password")).toBeVisible()
+  await learner.getByRole("button", { name: "Cancel" }).press("Enter")
+  await learner.getByRole("main").getByRole("link", { name: "My Learning" }).press("Enter")
+  await learner.getByRole("navigation", { name: "My Learning" }).getByRole("link", { name: "Results" }).click()
+  await learner.getByLabel("Activity type").selectOption("attempt")
+  await learner.getByRole("listitem").first().getByRole("button").click()
+  await expect(learner.getByText(/Counted pass #.*Latest #/)).toBeVisible()
+  await shots(learner, "results-attempts")
   await learner.context().close()
   await page.goto("/admin/settings")
   await page.getByLabel("Server Budget", { exact: true }).uncheck()

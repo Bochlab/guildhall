@@ -34,7 +34,7 @@ export function Profile() {
         <Avatar email={me.email} avatar={me.avatar} size={64} />
         <div className="min-w-0 flex-1">
           <h1 className="[overflow-wrap:anywhere]">{nameOf(me.email)}</h1>
-          <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOf(me)}. Only you and your Instructors see your Level and XP.</p>
+          <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOf(me)}</p>
         </div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -47,6 +47,7 @@ export function Profile() {
           <div className="prog hot mt-2" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
             aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
           <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
+          <p className="mt-3 text-small text-muted">You can see your Level and XP here. The directory shows them to all Instructors and Admins, including Instructors outside your Classes. Only you can open your personal record in My Learning.</p>
           <Link className="mt-3 inline-flex font-semibold text-accent underline" to="/learning">My Learning</Link>
         </section>
         <AvatarPicker me={me} />
@@ -191,23 +192,29 @@ function KeysCard() {
 function AvatarPicker({ me }: { me: Me }) {
   const qc = useQueryClient()
   const current = avatarOf(me.email, me.avatar)
+  const [open, setOpen] = useState(false)
   const pick = useMutation({
     mutationFn: (avatar: string) => api("/api/me/avatar", { avatar } satisfies AvatarRequest),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["me"] }); qc.invalidateQueries({ queryKey: ["people"] }) },
   })
   return (
     <section className="panel" aria-labelledby="avatar-title">
-      <h2 id="avatar-title" className="section-title mb-3">Avatar</h2>
-      <div role="group" aria-label="Your avatar" className="grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2">
-        {AVATARS.map((a) => (
-          <button key={a} type="button" aria-pressed={current === a} disabled={pick.isPending} onClick={() => pick.mutate(a)} title={label(a)}
-            className="grid justify-items-center gap-1 rounded-md border p-1.5 text-count text-muted hover:border-border aria-pressed:border-accent aria-pressed:bg-active aria-pressed:text-ink">
-            <img src={`/art/avatars/${a}.png`} alt="" width={32} height={32} className="pixelated size-10" />
-            <span className="w-full truncate text-center">{label(a)}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="avatar-title" className="section-title">Avatar</h2>
+        <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide avatars" : "Choose avatar"}</Button>
       </div>
-      {pick.isError && <Note tone="bad" role="alert" className="mt-2">{pick.error.message}</Note>}
+      {open && (<>
+        <div role="group" aria-label="Your avatar" className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2">
+          {AVATARS.map((a) => (
+            <button key={a} type="button" aria-pressed={current === a} disabled={pick.isPending} onClick={() => pick.mutate(a)} title={label(a)}
+              className="grid justify-items-center gap-1 rounded-md border p-1.5 text-count text-muted hover:border-border aria-pressed:border-accent aria-pressed:bg-active aria-pressed:text-ink">
+              <img src={`/art/avatars/${a}.png`} alt="" width={32} height={32} className="pixelated size-10" />
+              <span className="w-full truncate text-center">{label(a)}</span>
+            </button>
+          ))}
+        </div>
+        {pick.isError && <Note tone="bad" role="alert" className="mt-2">{pick.error.message}</Note>}
+      </>)}
     </section>
   )
 }
