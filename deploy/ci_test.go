@@ -243,3 +243,94 @@ func TestAReviewerSeesWhatAChangeDoesToTheChecks(t *testing.T) {
 		t.Errorf("a test that stays is listed in\n%s", out)
 	}
 }
+
+// Simulate a published annotated tag without a network request. Even in a pin file, an extra edit needs the full suite.
+func TestOnlyThePublishedCandidateCanSkipApplicationSuites(t *testing.T) {
+	repo := t.TempDir()
+	bin := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(name, body string) {
+		t.Helper()
+		path := filepath.Join(repo, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	executable := func(name, body string) {
+		write(name, body)
+		if err := os.Chmod(filepath.Join(repo, name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("git", "init", "-q")
+	for key, value := range map[string]string{
+		"user.email": "test@example.com", "user.name": "Tester",
+		"commit.gpgsign": "false", "tag.gpgsign": "false",
+		"url.file://" + repo + ".insteadOf": "https://github.com/Bochlab/guildhall.git",
+	} {
+		run("git", "config", key, value)
+	}
+	executable("scripts/test.sh", read(t, "scripts/test.sh"))
+	pins := []string{"SECURITY.md", "charts/guildhall/Chart.yaml", "compose.yaml", "deploy/compose_test.go", "deploy/proxmox/json/guildhall.json", "deploy/proxmox/launch.sh", "docs/install-kubernetes.md", "docs/install-proxmox.md"}
+	setVersion := func(version string) {
+		for _, f := range pins {
+			write(f, "appVersion: v"+version+"\n")
+		}
+	}
+	commit := func() { run("git", "add", "-A"); run("git", "commit", "-qm", "fixture") }
+	setVersion("1.2.3-rc.2")
+	commit()
+	run("git", "branch", "base")
+	setVersion("1.2.3")
+	write("docs/releases/v1.2.3.md", "Release notes\n")
+	commit()
+	check := func(promotion bool) {
+		t.Helper()
+		want := run("scripts/test.sh", "needed")
+		if promotion {
+			want = "lint stack package guides web site holes"
+		}
+		got := run("scripts/test.sh", "needed", "base")
+		if strings.Join(strings.Fields(got), " ") != strings.Join(strings.Fields(want), " ") {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	}
+	curl := func(exit string) {
+		if err := os.WriteFile(filepath.Join(bin, "curl"), []byte("#!/bin/sh\nexit "+exit+"\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	curl("1")
+	check(false)
+	run("git", "tag", "-a", "v1.2.3-rc.2", "base", "-m", "candidate")
+	check(false)
+	curl("0")
+	check(true)
+	run("git", "tag", "-f", "-a", "v1.2.3-rc.2", "HEAD", "-m", "wrong commit")
+	check(false)
+	run("git", "tag", "-f", "-a", "v1.2.3-rc.2", "base", "-m", "candidate")
+	run("git", "update-index", "--chmod=+x", "deploy/proxmox/launch.sh")
+	run("git", "commit", "-qm", "mode change")
+	check(false)
+	for _, path := range []string{"compose.yaml", "deploy/proxmox/launch.sh", "internal/server/server.go", ".github/workflows/ci.yml", "docs/releases/v1.2.4.md"} {
+		run("git", "reset", "--hard", "base")
+		setVersion("1.2.3")
+		write("docs/releases/v1.2.3.md", "Release notes\n")
+		write(path, "appVersion: v1.2.3\nextra change\n")
+		commit()
+		check(false)
+	}
+}
