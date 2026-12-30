@@ -1,27 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Check, ChevronRight, Hourglass, Play, UsersRound } from "lucide-react"
-import { lazy, type ReactNode, Suspense, useState } from "react"
-import { Link } from "react-router"
-import { api } from "@/api/client"
-import type { Continue, Home as HomeData, Me, MyAssignment, Range, Status } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
-import { mayExtend, timeLeft } from "@/lib/countdown"
+import { useQueryClient } from "@tanstack/react-query"
+import { ArrowRight, Check, ChevronRight, Play } from "lucide-react"
+import { type ReactNode, useState } from "react"
+import { Link, useLocation } from "react-router"
+import type { Continue, Home as HomeData, LearningHistory, Me, MyAssignment, Range, Simulation } from "@/api/types"
+import { Avatar, Badge, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
 import { closing, currentWork, priorities, runHref, target, type Work } from "@/lib/learning"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
-import { busy, RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
+import { rangeName, QueuePlace } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
 import { Saved, RemoveSaved, StorageError, useSaved } from "@/shared/SavedCourses"
 import { useMe } from "@/shared/me"
-import { useNow } from "@/shared/now"
 import { SimulationNotice, useSimulations } from "@/shared/SimulationNotice"
 import { HomeCalendar } from "./HomeCalendar"
 import "./home.css"
-
-const DueCards = lazy(() => import("./DueCards"))
 
 /** Learn: what to do next, what is assigned, and the Ranges that run. */
 export function Home() {
@@ -70,7 +65,7 @@ function HomeGreeting({ me, returning, today, classes, deadlines = 0 }: {
 
 function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returning: boolean }) {
   const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
-  const usage = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") }).data?.usage
+  const { hash } = useLocation()
   // What moved here, such as an Exam signed off, may have earned XP.
   const qc = useQueryClient()
   useNews(home, () => qc.invalidateQueries({ queryKey: ["me"] }))
@@ -78,7 +73,28 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
   const mine = ranges.isSuccess ? ranges.data : []
   const [focused, hold] = useState<string>()
   const work = currentWork(home, simulations.isSuccess ? simulations.data : [], mine)
-  const ordered = priorities(work, home.today, focused)
+  // Only resume independent work when the server still offers Continue.
+  const ordered = priorities(work.filter(w => (home.continue || w.grants.length || !w.course) && (!w.range?.warning || w.run || w.next)), home.today, focused)
+  const runs = simulations.isSuccess ? simulations.data : []
+  const notice = runs.find(r => hash === "#simulation-" + r.id) ?? runs.find(r => r.cancelled || r.previousStart)
+  // The invitation directory covers all other runs. One Course can also be
+  // the next step of several Campaigns, with its own direct assignment.
+  const seen = new Set<string>()
+  const distinct = ordered.filter(w => {
+    if (!w.next) return true
+    const key = w.next.version + "/" + w.next.unit
+    if (w.kind === "Exam") return true
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const extras = distinct.slice(1).filter(w => !w.run)
+  const waiting = !ordered.length && home.assigned.find(g => g.examState === "review")
+  const review = groupsForReview(home).filter(([a]) => a !== waiting && !ordered.some(w => w.kind === "Portfolio" && w.grants[0] === a))
+  const more = extras.slice(0, 3)
+  const finished = review.slice(0, 3 - more.length)
+  const linked = new Set(work.filter(w => w.kind !== "Practice" || w === ordered[0] || more.includes(w)).map(w => w.range))
+  const separate = mine.filter(r => !r.warning && !r.simulation && !linked.has(r))
   const lead = ordered[0]
   const next = lead?.next
   const running = lead?.range?.state === "deployed"
@@ -95,36 +111,57 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
       <HomeGreeting me={me} returning={returning} today={today} classes={classes} deadlines={deadlines} />
       <div className="home-layout">
         <div className="home-main">
-          <Link className="home-agenda-link justify-self-start font-semibold" to="/learning">My Learning</Link>
           {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
-          <div onFocusCapture={() => hold(lead && target(lead))} onBlurCapture={() => hold(undefined)}>
-            <NextStep key={lead && target(lead)} lead={lead} today={today} current={home.courses?.find(c => c.id === next?.version)} running={running} next={next} assigned={assigned} firstProject={firstProject} />
+          <section aria-labelledby="assigned-title" className="grid min-w-0 gap-3">
+            <h2 id="assigned-title" className="sr-only">{assigned.length ? "Assigned to you" : "Your work"}</h2>
+            <ul className="grid min-w-0 gap-3">
+              <li onFocusCapture={() => hold(lead && target(lead))} onBlurCapture={() => hold(undefined)} className="min-w-0">
+                <NextStep key={lead && target(lead)} lead={lead} today={today} current={home.courses?.find(c => c.id === next?.version)} running={running} next={next} assigned={assigned} firstProject={firstProject} />
+              </li>
+            </ul>
+            <SimulationNotice />
+            {notice && lead?.run !== notice && <ChangeNotice run={notice} />}
+            {(more.length > 0 || finished.length > 0) && <div className="home-box">
+              <h2 className="section-title mb-2.5">{more.length ? "Next up" : "Your record"}</h2>
+              <ul className="home-assignment-list">
+                {more.map(w => <OtherWork key={w.key} work={w} today={today} />)}
+                {finished.map(g => g[0].kind === "campaign" ? <CampaignRow key={g[0].id} a={g[0]} today={today} /> : <AssignedRow key={g[0].id} grants={g} today={today} />)}
+              </ul>
+            </div>}
+          </section>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
+            <Link className="home-agenda-link inline-flex items-center gap-1 py-1 font-semibold" to="/learning">My Learning<ArrowRight className="size-4" aria-hidden /></Link>
+            <span className="text-muted">{work.length} current</span>
+            {!assigned.length && !returning && <span className="text-muted">Nothing assigned</span>}
+            <Link className="home-agenda-link" to="/learning/saved">Saved</Link>
+            <Link className="home-agenda-link" to="/learning/results">Results</Link>
           </div>
-          <SimulationNotice home except={lead?.run?.id} />
-          <Saved compact courses={home.courses} current={home.continue?.version} />
-          {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
-          <Assignments groups={groups} today={today} firstProject={firstProject} />
-          {!!classes?.length && <Classes names={classes} />}
+          {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} />}
+          {ranges.isSuccess && (!!separate.length || !mine.length) && <section className="text-small text-muted" aria-label="Your Ranges">
+            {separate.length ? <Link className="home-agenda-link" to={`/ranges?range=${separate[0].id}`}>Open {rangeName(separate[0])}</Link> :
+              <span>No Ranges running</span>}
+          </section>}
         </div>
         <div className="home-side">
-          <HomeCalendar simulations={simulations.isSuccess ? simulations.data.filter(s => !s.cancelled) : []} dates={dates} today={today} />
-          <section className="home-box home-ranges" aria-labelledby="ranges-title">
-            <h2 id="ranges-title" className={ranges.isSuccess && mine.length === 0 ? "sr-only" : "section-title mb-2.5"}>Your Ranges</h2>
-            {ranges.isError && <ReadError what="Your Ranges" error={ranges.error} onRetry={() => ranges.refetch()} retrying={ranges.isFetching} stale={!!ranges.data} />}
-            {ranges.isPending && <Loading what="your Ranges" />}
-            {ranges.isSuccess && !!mine.length && <ul className="grid gap-2.5">{mine.map((r) => <RangeRow key={r.id} r={r} canExtend={mayExtend(r, usage)} />)}</ul>}
-            {ranges.isSuccess && mine.length === 0 && (
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <img className="pixelated size-10 shrink-0" src="/art/empty-ranges.png" alt="" />
-                <span className="flex-1 text-small text-muted">No Ranges running</span>
-                <Link className="home-agenda-link inline-flex items-center gap-1 py-2 text-ui font-semibold" to="/ranges#launch">Browse<span className="sr-only"> and launch a Range</span><ArrowRight className="size-3.5" aria-hidden /></Link>
-              </div>
-            )}
-          </section>
+          <HomeCalendar simulations={runs.filter(s => !s.cancelled && s.state !== "live")} dates={dates} today={today} />
+          <Milestone />
+          <Saved compact courses={home.courses} current={next?.version} />
         </div>
       </div>
     </>
   )
+}
+
+function Milestone() {
+  const result = useLive<LearningHistory>(["history", "earned"], "/api/learn/history?limit=1&earned=true")
+  if (result.isError) return <ReadError what="Progress" error={result.error} onRetry={() => result.refetch()} retrying={result.isFetching} />
+  const item = result.data?.items[0]
+  if (!item) return null
+  return <section className="home-box [overflow-wrap:anywhere]">
+    <h2 className="section-title mb-2">Latest milestone</h2>
+    <Link className="home-agenda-link font-semibold" to={`/learning/results?earned=true&record=${encodeURIComponent(item.key)}`}>{item.title}</Link>
+    <p className="text-small text-muted">{item.outcome === "completed" ? "Completed" : "Passed"} · {day(item.at)}{item.xp ? ` · +${item.xp} XP` : ""}</p>
+  </section>
 }
 
 function NextStep({ lead, today, next, assigned, firstProject, current, running }: { lead?: Work; today: string; current?: NonNullable<HomeData["courses"]>[number]; running: boolean; next?: Continue; assigned: MyAssignment[]; firstProject: boolean }) {
@@ -139,7 +176,11 @@ function NextStep({ lead, today, next, assigned, firstProject, current, running 
   const run = lead?.run
   const ends = lead && closing(lead, today)
   const active = lead?.grants.some(a => a.activeSitting)
+  const cutoff = (ends ?? lead?.grants[0])?.closesAt
   const reason = active ? "Active Exam" : ends ? "Closes today" : ""
+  const grant = lead?.grants[0]
+  const campaign = of && assigned.find(a => a.id === of.id)
+  const at = campaign && campaignAt(campaign)
   const alt = run ? {
     label: "Live Simulation · Range ready", title: run.name,
     line: [run.description, lead.range?.endsAt && `Range ends ${until(lead.range.endsAt)}`].filter(Boolean).join(" · "),
@@ -165,12 +206,14 @@ function NextStep({ lead, today, next, assigned, firstProject, current, running 
     href: "/courses", action: "Browse Courses",
   }
   return (
-    <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next || run ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
+    <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className={`home-box home-next${next || lead ? " home-next-art" : ""}`} aria-label="Your progress and what to do next">
       {next ? (
         <>
-          <p className="home-next-copy text-ui font-semibold text-accent">{reason || (resume ? "Continue learning" : "Up next ·")} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
+          <p className="home-next-copy text-ui font-semibold text-accent">{active ? reason : resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} aria-label={grant?.kind === "course" ? `Open ${next.courseTitle}` : undefined} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
           <h2 className="home-next-copy" data-resume={resume}>{next.title}</h2>
-          {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
+          {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" aria-label={`Open ${of.title}`} to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
+          {campaign && at && <div className="home-next-copy text-small text-muted"><p>{campaign.stepsDone ?? 0}/{campaign.steps?.length} done · Course {at.position} of {campaign.steps?.length}: {at.title}</p><p className="line-clamp-2">{campaign.goal}</p></div>}
+          {lead?.range && <QueuePlace r={lead.range} />}
           <div className="home-next-copy flex flex-wrap items-center gap-x-2 text-small text-muted">
             {next.rank && <RankGem rank={next.rank} small />}
             <span>{KIND_WORD[next.kind] ?? "Activity"}</span>{next.xp > 0 && <span className="xpt">+{next.xp} XP</span>}
@@ -180,95 +223,55 @@ function NextStep({ lead, today, next, assigned, firstProject, current, running 
               <Link aria-label={running ? `Return to lab: ${next.title}` : next.kind === "publisher" ? undefined : `${resume ? "Continue" : "Start"}: ${next.title}`} to={unitHref({ slug: next.course, style: current?.style ?? lead?.grants[0]?.style ?? "course" }, next)}><Play aria-hidden /> {next.kind === "publisher" ? `Go to ${next.title}` : running ? "Return to lab" : resume ? "Continue" : "Start"}</Link>
             </Button>
             {bookmarks.saved(next.version) && <RemoveSaved id={next.version} title={next.courseTitle} toggle={bookmarks.toggle} />}
-            {progress && <p className="text-small text-muted">{progress.done} of {progress.total} required {progress.total === 1 ? "Unit" : "Units"} done</p>}
+            {progress && <p className="text-small text-muted">{progress.done}/{progress.total} required done</p>}
           </div>
+          {lead && grant && <div className="home-next-copy mt-2 flex flex-wrap gap-2 text-small text-muted">
+            {lead.grants.length > 1 && <span>{lead.grants.length} Assignments</span>}
+            {grant.sources?.[0]?.name}
+            {(active || ends) && cutoff && <strong className="text-gold">Ends {until(cutoff)}</strong>}
+            {asOne(lead.grants, today).map(a => <span key={a.id}>{windowState(a, today)?.text}</span>)}
+          </div>}
           {bookmarks.error && <StorageError />}
           {progress && <div className="home-next-progress" aria-hidden><span style={{ width: `${Math.min(100, 100 * progress.done / progress.total)}%` }} /></div>}
         </>
       ) : (
         <>
           <p className="text-ui font-semibold text-accent">{alt.label}</p>
-          <h2 className="home-next-copy">{alt.title}</h2>
-          <p className="home-next-copy line-clamp-3 text-small text-muted">{alt.line}</p>
-          <div className="home-next-actions"><Button asChild><Link to={alt.href}>{alt.action}</Link></Button></div>
+          <h2 className="home-next-copy">{lead?.kind === "Practice" ? <span role="region" aria-label="Your Ranges"><b>{alt.title}</b></span> : alt.title}</h2>
+          {!lead?.cards && <p className="home-next-copy line-clamp-3 text-small text-muted">{alt.line}</p>}
+          <div className="home-next-actions" role={lead?.cards ? "region" : undefined} aria-label={lead?.cards ? "Flashcards for today" : undefined}>
+            <Button asChild><Link to={alt.href} aria-label={lead?.cards ? `Practice ${lead.title}` : undefined}>{alt.action}</Link></Button>
+            {lead?.cards && <span>{alt.line}</span>}
+          </div>
         </>
       )}
     </section>
   )
 }
 
-function Classes({ names }: { names: string[] }) {
-  return (
-    <section className="home-box home-classes" aria-labelledby="home-classes-title">
-      <h2 id="home-classes-title" className="section-title mb-2.5">My Classes</h2>
-      <ul className="home-class-list">
-        {names.map((name, i) => <li key={`${name}/${i}`}><UsersRound className="size-4 shrink-0 text-accent" aria-hidden /><span>{name}</span></li>)}
-      </ul>
-    </section>
-  )
+function groupsForReview(home: HomeData) {
+  return byCourse(home.assigned).filter(([a]) => a.receipt || a.examState && ["review", "failed", "passed"].includes(a.examState))
+    .sort(([a],[b]) => Number(b.examState === "review") - Number(a.examState === "review"))
 }
 
-function Assignments({ groups, today, firstProject }: { groups: MyAssignment[][]; today: string; firstProject: boolean }) {
-  const done = groups.filter(([a]) => a.status === "passed" || a.receipt)
-  const pending = groups.filter(([a]) => a.status !== "passed" && !a.receipt)
-  const rows = (list: MyAssignment[][]) => (
-    <ul className="home-assignment-list">{list.map((g) => g[0].kind === "campaign" ? <CampaignRow key={g[0].id} a={g[0]} today={today} /> : <AssignedRow key={g[0].id} grants={g} today={today} />)}</ul>
-  )
-  return (
-    <section className="home-box" aria-labelledby="assigned-title">
-      <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
-      {groups.length === 0 && <EmptyState small title="Nothing assigned"
-        action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
-        {firstProject ? "Look here for assigned Courses and Ranges. Capture the flag challenges appear in Arena."
-          : "When an Instructor assigns you a Course, Campaign or Range design, it shows up here."}
-      </EmptyState>}
-      {pending.length > 0 && rows(pending)}
-      {done.length > 0 && (
-        <details className="mt-2.5" open={pending.length === 0}>
-          <summary className="mb-2 text-small font-semibold text-muted">Finished ({done.length})</summary>
-          {rows(done)}
-        </details>
-      )}
-    </section>
-  )
+function ChangeNotice({ run }: { run: Simulation }) {
+  return <p id={`simulation-${run.id}`} className="text-small [overflow-wrap:anywhere]">
+    {run.cancelled ? <>Cancelled · {run.name} · {until(run.startsAt)}</> :
+      <Link className="home-agenda-link" to={`/simulations#simulation-${run.id}`}>{run.name} · {run.previousStart && "Rescheduled · "}{until(run.startsAt)}</Link>}
+  </p>
 }
 
-function RangeRow({ r, canExtend }: { r: Range; canExtend: boolean }) {
-  const qc = useQueryClient()
-  // The time left ticks, as on the Ranges page.
-  const now = useNow(!!r.endsAt)
-  const rankOf = useRankOf()
-  const extend = useMutation({
-    mutationFn: () => api<Range>(`/api/ranges/${r.id}/extend`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["ranges"] }),
-  })
-  return (
-    <li className="way">
-      <RankGem rank={rankOf(r)} />
-      <div className="min-w-[min(100%,12rem)] flex-1">
-        <b>{r.blueprint}</b>
-        <div className="text-small text-muted">
-          <RangeFor r={r} />
-          {!!r.number && <> · Range {r.number}</>}
-          {r.endsAt && <> · {timeLeft(Date.parse(r.endsAt) - now)} left</>}
-          {r.position && <> · #{r.position} in the Launch Queue</>}
-          {r.progress && busy(r.state) && <> · {r.progress.says}, step {r.progress.step} of {r.progress.steps}</>}
-        </div>
-      </div>
-      <div className="acts">
-      <StateBadge state={r.state} />
-      {r.endsAt && canExtend && r.state !== "destroying" && (
-        <Button variant="plain" size="sm" onClick={() => extend.mutate()} disabled={extend.isPending}>
-          <Hourglass aria-hidden /> Extend<span className="sr-only"> {rangeName(r)}</span>
-        </Button>
-      )}
-      <Button asChild variant="normal" size="sm">
-        <Link to={r.course && !r.courseClosed ? `/courses/${r.course}/${r.unit}` : `/ranges?range=${r.id}`}>Open<span className="sr-only"> {rangeName(r)}</span></Link>
-      </Button>
-      </div>
-      {extend.isError && <Note tone="bad" role="alert" className="w-full">{extend.error.message}</Note>}
-    </li>
-  )
+function OtherWork({ work: w, today }: { work: Work; today: string }) {
+  if (w.cards) return <li><section className="way flex-wrap" aria-label="Flashcards for today">
+    <Link className="home-agenda-link font-semibold" to={w.href}>Practice {w.title}</Link>
+    <span className="text-small text-muted">{w.cards.courseTitle} · {plural(w.cards.count, "card")}</span>
+  </section></li>
+  const a = w.grants[0]
+  if (a && w.kind !== "Portfolio") return a.kind === "campaign" ? <CampaignRow a={a} today={today} /> : <AssignedRow grants={w.grants} today={today} />
+  return <li className="way">
+    <Link className="home-agenda-link font-semibold" to={w.href}>{w.title}</Link>
+    <span className="text-small text-muted">{w.kind} · {w.state}</span>
+  </li>
 }
 
 type AssignmentState = { tone: Tone; text: string }

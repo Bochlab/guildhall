@@ -54,7 +54,8 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
   for (const course of courses.values()) {
     if (course.status === "passed" || (!course.order && !course.independent && course.status !== "in_progress")) continue
     const campaign = work.find(w => w.kind === "Campaign" && campaignAt(w.grants[0])?.slug === course.slug)
-    if (campaign && !course.independent) {
+    if (campaign && campaign.grants[0].open) {
+      campaign.independent = course.independent
       campaign.course = course
       campaign.next ??= course.next
       continue
@@ -69,7 +70,7 @@ export function currentWork(home: Home, simulations: Simulation[], ranges: Range
       grants: home.assigned.filter(a => a.release === cards.version), href: unitHref({ slug: cards.course, style: cards.style }, { ...cards, kind: "flashcards" }) })
   }
   for (const range of ranges) {
-    if (range.simulation || work.some(w => w.range?.id === range.id)) continue
+    if (range.courseClosed || range.simulation || work.some(w => w.range?.id === range.id)) continue
     const linked = range.release && work.find(w => !w.range && (w.course?.id === range.release || w.grants[0]?.release === range.release) && (!w.next || w.next.unit === range.unit))
     if (linked) linked.range = range
     else work.push({ key: `range-${range.id}`, kind: "Practice", title: range.unitTitle || range.blueprint, range,
@@ -98,11 +99,11 @@ export function priorities(rows: Work[], today: string, focused?: string) {
     if (w.kind === "Practice" && w.range?.state !== "deployed") return []
     const sitting = w.grants.find(a => a.activeSitting)
     const cutoff = closing(w, today)
-    const end = sitting?.closesAt ?? w.range?.endsAt ?? cutoff?.closesAt
+    const end = sitting?.closesAt ?? cutoff?.closesAt ?? w.range?.endsAt ?? w.grants.filter(g => g.open && g.closesAt).map(g => g.closesAt!).sort()[0]
     const order = w.course?.order ?? Infinity
     const rank = target(w) === focused ? -1 : sitting ? 0 : w.run ? 1 : cutoff ? 2 :
       w.next && (isFinite(order) || w.next.started) ? 3 : w.cards || w.kind === "Practice" ? 5 : 4
     return [{ w, rank, order, end: end ? Date.parse(end) : Infinity, start: w.run ? Date.parse(w.run.startsAt) : Infinity }]
   })
-  return candidates.sort((a,b) => a.rank - b.rank || a.end - b.end || a.order - b.order || a.start - b.start || a.w.key.localeCompare(b.w.key)).map(c => c.w)
+  return candidates.sort((a,b) => a.rank - b.rank || (a.rank === 3 ? a.order - b.order : a.end - b.end) || a.order - b.order || a.start - b.start || a.w.key.localeCompare(b.w.key)).map(c => c.w)
 }

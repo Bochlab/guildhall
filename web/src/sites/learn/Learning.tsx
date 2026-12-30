@@ -13,7 +13,7 @@ export function Simulations() {
     <PageHeader title="Simulations" />
     {list.isPending ? <Loading what="your invitations" /> : list.isError ?
       <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} /> :
-      list.data.length ? <SimulationNotice home /> :
+      list.data.length ? <SimulationNotice directory /> :
         <EmptyState small title="No invitations yet">Your instructor’s invitations will appear here.</EmptyState>}
     <Link to="/learning/results?only=simulation" className="text-accent underline">View results</Link>
   </>

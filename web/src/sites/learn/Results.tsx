@@ -20,7 +20,7 @@ const size = 20
 
 export function Results() {
   const params = new URLSearchParams(useLocation().search)
-  const [filters, set] = useKept("results", { only: params.get("only") ?? "", earned: false, search: "", offset: 0 })
+  const [filters, set] = useKept("results", { only: params.get("only") ?? "", earned: params.get("earned") === "true", search: "", offset: 0 })
   const [open, expand] = useKept("evidence", params.get("record") ?? "")
   const query = useDeferredValue(new URLSearchParams({ ...filters, earned: String(filters.earned), offset: String(filters.offset), limit: String(size) }).toString())
   const list = useLive<LearningHistory>(["history", query], "/api/learn/history?" + query)

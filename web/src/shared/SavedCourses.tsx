@@ -90,7 +90,7 @@ export function Saved({ courses = [], current, compact = false }: { courses?: Ho
     <h2 className="section-title mb-2">{compact ? <Link to={shown.length ? "/learning/saved" : "/learning/results"}>{shown.length ? "Saved" : "Progress"}</Link> : "Saved"}</h2>
     {!compact && <p className="mb-3 text-small text-muted [overflow-wrap:anywhere]">Only for {me?.email} on this browser. Previewing or removing a bookmark leaves your progress and equipment unchanged.</p>}
     {error && <StorageError />}
-    {!blocked && !shown.length && <EmptyState small title="Nothing saved yet">
+    {!compact && !blocked && !shown.length && <EmptyState small title="Nothing saved yet">
       Save a preview from <Link className="underline" to="/courses">Courses</Link> or <Link className="underline" to="/campaigns">Paths</Link>.
     </EmptyState>}
     <ul className="divide-y divide-border">{shown.map(item => <li key={item.id} className="flex items-center gap-2">

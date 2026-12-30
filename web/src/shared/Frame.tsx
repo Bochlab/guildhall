@@ -9,6 +9,8 @@ import { loginPath } from "@/lib/signin"
 import { levelProgress } from "@/lib/level"
 import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
 import { useLive, useNews } from "./live"
+import { mayExtend } from "@/lib/countdown"
+import { Expiring } from "./Expiring"
 import { SimulationNotice } from "./SimulationNotice"
 import { Ready } from "./Ready"
 import { useOpened, useReturn } from "./place"
@@ -106,7 +108,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   const qc = useQueryClient()
   useNews(ranges.data, () => qc.invalidateQueries({ queryKey: ["status"] }))
   useNews(waiting.data, () => { for (const k of ["reviews", "forge"]) qc.invalidateQueries({ queryKey: [k], exact: true }) })
-  const ending = pathname === "/ranges" ? [] : ranges.data?.filter((r) => r.warning) ?? []
+  const ending = pathname === "/ranges" || !ranges.isSuccess ? [] : ranges.data?.filter((r) => r.warning) ?? []
   // The most specific of the tabs' addresses that this page is at or below.
   const tab = entry?.tabs?.filter((t) => within(t.path, pathname)).sort((a, b) => b.path.length - a.path.length)[0]
   // A page of the menu or a tab shows the tabs; one below them has the breadcrumb instead, also when what it shows is gone.
@@ -166,7 +168,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
             </nav>
           )}
           <LoginEnded />
-          {site === "learn" && pathname !== "/" && pathname !== "/simulations" && <SimulationNotice />}
+          {(site === "learn" || site === "arena") && !["/", "/simulations", "/learning"].includes(pathname) && <SimulationNotice />}
           {me.isAdmin && status.data?.ludusProblem && pathname !== "/admin/ludus" && (
             <Note tone="warn" role="status" className="mb-4">
               <b>No Range can launch.</b> {status.data.ludusProblem[0].toUpperCase() + status.data.ludusProblem.slice(1)}.{" "}
@@ -175,8 +177,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
           )}
           {ending.length > 0 && (
             <div role="alert" className="mb-4"><Note tone="warn">
-              {ending.map((r) => r.blueprint).join(", ")} {ending.length > 1 ? "end" : "ends"} within the hour and Guildhall then destroys {ending.length > 1 ? "them" : "it"}.{" "}
-              <Link to={`/ranges?range=${ending[0].id}`} className="font-semibold underline">Open Ranges</Link>
+              {ending.map(r => <Expiring key={r.id} range={r} extend={mayExtend(r, usage)} />)}
             </Note></div>
           )}
           {!below && entry?.tabs && (

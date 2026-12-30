@@ -1,15 +1,28 @@
-import { Link } from "react-router"
+import { Link, useLocation } from "react-router"
 import type { Simulation } from "@/api/types"
 import { Button } from "@/components/ui"
-import { minute, until } from "@/lib/format"
+import { ready, runHref, runState } from "@/lib/learning"
+import { until } from "@/lib/format"
 import { useLive } from "./live"
 
 export const useSimulations = (enabled = true) => useLive<Simulation[]>(["my-simulations"], "/api/learn/simulations", { enabled })
 
-export function SimulationNotice({ home = false, except }: { home?: boolean; except?: number }) {
+export function SimulationNotice({ directory = false }: { directory?: boolean }) {
+  const location = useLocation()
   const list = useSimulations()
   if (!list.isSuccess) return null
-  const sims = list.data.filter(s => s.id !== except && (home || s.state === "live")).sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt))
+  const sims = [...list.data].sort((a,b) => Number(b.state === "live") - Number(a.state === "live") || a.startsAt.localeCompare(b.startsAt) || a.id - b.id)
+  if (!directory) {
+    const live = sims.filter(s => s.state === "live")
+    if (!live.length) return null
+    const blocked = live.filter(s => !ready(s))
+    const first = blocked[0]
+    const here = location.pathname === "/"
+    return <div className={here ? "grid gap-1" : "mb-3"} aria-live="polite">
+      <Link className="w-fit font-semibold text-accent hover:underline" to="/simulations">{live.length} live · {live.length - blocked.length} ready · {blocked.length} need help</Link>
+      {here && first && <p className="text-small [overflow-wrap:anywhere]"><Link className="font-semibold text-gold underline" to={`/simulations#simulation-${first.id}`}>{first.name} · {runState(first)}</Link> · Check with your instructor.</p>}
+    </div>
+  }
   if (!sims.length) return null
   return <section aria-label="Your Simulations" className="mb-4 grid gap-3" aria-live="polite">
     {sims.map(s => {
@@ -18,18 +31,18 @@ export function SimulationNotice({ home = false, except }: { home?: boolean; exc
       </p>
       const live = s.state === "live"
       const seat = s.seats[0]
-      const ready = live && seat?.rangeId && seat.state === "deployed"
-      const href = s.slug ? `/arena/${s.slug}/${s.unit}` : `/ranges?range=${seat?.rangeId}`
+      const canJoin = ready(s)
+      const href = runHref(s)
       return <article key={s.id} id={`simulation-${s.id}`} className="panel flex scroll-mt-20 flex-wrap items-center gap-3 border-accent!">
         <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
-          <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {minute(s.startsAt)}</p>
+          <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {until(s.startsAt)} · Run {s.id}</p>
           <h2 className="mt-1 text-lead">{s.name}</h2>
           {!live && s.previousStart && <p className="text-small">Rescheduled from {until(s.previousStart)} to {until(s.startsAt)}.</p>}
-          {home && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
-          {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !ready &&
+          {directory && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
+          {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !canJoin &&
             <p className="text-small">{seat?.state === "failed" || !seat?.rangeId ? "Waiting for your instructor to prepare your Range." : "Preparing your Range. Join will appear here when it’s ready."}</p>}
         </div>
-        {ready && <Button asChild variant={sims.length > 1 ? "normal" : "primary"}><Link to={href}>Join Simulation</Link></Button>}
+        {canJoin && <Button asChild variant={sims.length > 1 ? "normal" : "primary"}><Link to={href}>Join Simulation</Link></Button>}
       </article>
     })}
   </section>
