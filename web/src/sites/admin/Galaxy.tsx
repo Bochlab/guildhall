@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { GalaxyRequest, GalaxyReview } from "@/api/types"
 import { Button, Input, Label, Note } from "@/components/ui"
 import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 
 export function Galaxy({ current }: { current: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [params] = useSearchParams()
+  const add = params.get("add")
+  const [open, setOpen] = useState(add === "role" || add === "collection")
   return <>
     <Button disabled={!current} aria-haspopup="dialog" onClick={() => setOpen(true)}><Plus aria-hidden />Add role or collection</Button>
     {open && <Add current={current} close={() => setOpen(false)} />}
@@ -17,7 +19,10 @@ export function Galaxy({ current }: { current: boolean }) {
 
 function Add({ current, close }: { current: boolean; close: () => void }) {
   const qc = useQueryClient()
-  const [item, setItem] = useState<GalaxyRequest>({ kind: "role", name: "", version: "", approval: "" })
+  const [params] = useSearchParams()
+  const add = params.get("add")
+  const [item, setItem] = useState<GalaxyRequest>({ kind: add === "collection" ? "collection" : "role",
+    name: add ? params.get("q") ?? "" : "", version: add ? params.get("version") ?? "" : "", approval: "" })
   const review = useMutation({ mutationFn: (req: GalaxyRequest) => api<GalaxyReview>("/api/ludus/galaxy/review", req) })
   const install = useMutation({
     mutationFn: (approval: string) => api<{ version: string }>("/api/ludus/galaxy/install", { ...item, approval }),

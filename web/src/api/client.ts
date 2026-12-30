@@ -46,7 +46,7 @@ export async function tagged<T>(path: string) {
 }
 
 /** Posts a file as it is. */
-export const upload = async <T>(path: string, file: Blob): Promise<T> => json<T>(await request(path, { method: "POST", body: file }))
+export const upload = async <T>(path: string, file: Blob, review?: string): Promise<T> => json<T>(await request(path, { method: "POST", headers: review ? { "X-Guildhall-Review": review } : undefined, body: file }))
 
 /** Reads a file's bytes. */
 export const bytes = async (path: string): Promise<ArrayBuffer> => (await request(path)).arrayBuffer()

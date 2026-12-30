@@ -22,8 +22,9 @@ import (
 
 type Catalog struct {
 	// GalaxyGet reads public registry metadata and release archives. Tests supply an offline registry.
-	GalaxyGet func(context.Context, string) ([]byte, error)
-	reviews   sync.Map // most recent standalone Galaxy review per Admin
+	GalaxyGet       func(context.Context, string) ([]byte, error)
+	reviews         sync.Map // most recent standalone Galaxy review per Admin
+	templateReviews sync.Map // one expiring file review per Admin, without file contents
 
 	pool  *db.DB
 	ludus *ludus.Client

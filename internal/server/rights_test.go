@@ -207,6 +207,8 @@ var rights = map[string]string{
 	"GET /api/ludus":                                 "- x x x o x x",
 	"GET /api/ludus/sources":                         "- x x x o x x",
 	"GET /api/ludus/library":                         "- x x x o x x",
+	"POST /api/ludus/library/templates/review":       "- x x x o x x",
+	"POST /api/ludus/library/templates/approve":      "- x x x o x x",
 	"GET /api/ludus/galaxy":                          "- x x x o x x",
 	"POST /api/ludus/galaxy/review":                  "- x x x o x x",
 	"POST /api/ludus/galaxy/install":                 "- x x x o x x",

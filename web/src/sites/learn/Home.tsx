@@ -130,7 +130,7 @@ function NextStep({ next, assigned, firstProject }: { next?: Continue; assigned:
     href: "/courses", action: "View your Courses",
   } : firstProject ? {
     label: "Get started", title: "Try a Course in the Forge",
-    line: "Open a draft and choose Preview. Your progress here stays separate from learner records.",
+    line: "Open a draft and choose Preview to try it privately. Publish it in the Forge, then assign it in Teach to start tracking progress.",
     href: "/forge/projects", action: "Open Projects in the Forge",
   } : {
     label: assigned.length ? "Assignments" : "Get started", title: assigned.length ? "Nothing to pick up" : "Choose a Course",
@@ -192,7 +192,7 @@ function Assignments({ groups, today, firstProject }: { groups: MyAssignment[][]
       <h2 id="assigned-title" className="section-title mb-2.5">Assigned to you</h2>
       {groups.length === 0 && <EmptyState small title="Nothing assigned"
         action={firstProject && <Button asChild variant="normal" size="sm"><Link to="/courses">Browse Courses</Link></Button>}>
-        {firstProject ? "An Instructor can assign a published Course in Teach. You can also browse Public Courses."
+        {firstProject ? "Look here for assigned Courses and Ranges. Capture the flag challenges appear in Arena."
           : "When an Instructor assigns you a Course, Campaign or Range design, it shows up here."}
       </EmptyState>}
       {pending.length > 0 && rows(pending)}

@@ -44,11 +44,24 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 ## Find templates, roles and collections
 
-Open **Admin > Range Library**. Search **Images and templates** by name or filter for **Built**. A built template still needs a Test run in your design. **Jobs** shows active builds and recorded installations.
+Open **Admin > Range Library**. Search **Images and templates** by name or filter for **Built**. Choose **Use in a Range** to start a draft with that template on its first VM. Check the guest settings in the Forge and run a Test run before publishing. Creating the draft starts no machines. **Jobs** shows active builds and recorded installations.
 
 In **Ansible**, check the global version and the designs that use it. A personal copy takes precedence for its owner. **External** means Guildhall has no installation record for the item. A matching name in a Source does not identify the installed files. **All dependency versions** opens the original review and recovery list.
 
 If a refresh fails, check the time of the last successful read. Open **Check Ludus**, verify access and retry before making changes.
+
+## Add a VM template
+
+If you want to try a practice lab with the included templates, choose **Check starter builds** beside an unbuilt template. The Forge lists the missing images and offers **Build now** for the ones Ludus can build. For a recipe managed outside Guildhall, open its name to see what its owner needs to do.
+
+To bring your own template, start in **Admin > Range Library > Images and templates**.
+
+1. Choose **Add template**. Select one Packer `.pkr.hcl` file or a ZIP, tar or tar.gz archive with one template and its supporting text files. Keep the upload and its contents under 50 MB. Leave out credentials, links and disk images.
+2. Choose **Review template** and expand each file. Check the VM name, downloads, scripts and installer settings. A build can run code on the Ludus host. Choose **Approve template** only if you trust the files. Approval saves the version in Guildhall.
+3. Choose **Install on Ludus** and confirm the build. It can take time and use considerable storage. Open **Jobs** to follow progress. If the image stays unbuilt, check the build on Ludus before trying again.
+4. Once the image is **Built**, choose **Use in a Range**. To use it in an existing draft, open **Forge > Ranges** and change the VM's template.
+
+If the name is already taken, inspect the existing entry. Guildhall will not overwrite another owner's template on upload.
 
 ## Add a Galaxy release
 
@@ -68,6 +81,8 @@ Once connected, an Admin can open **Admin > Range Library > Sources**, also link
 ![Ludus Sources and the dependencies of a selected blueprint](assets/sources.webp)
 
 *Check which dependencies Ludus already has before choosing a design.*
+
+A Source can record an install that Guildhall cannot see, or miss a copy installed elsewhere. Follow the requirement name to compare the live inventory. Check the owner, server and scope if they disagree. A Source record alone cannot tell you whether the image is built. Where available, **Review on Galaxy** fills in the release for you to check. **Upload template files** lets you review a copy you obtained from the author. Neither action changes the Source.
 
 Guildhall’s catalog is read-only. Choose where you want to use the [optional GOAD library](../courses/README.md).
 

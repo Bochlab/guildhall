@@ -49,6 +49,12 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - `GET /vm/console/ticket?VMID=<proxmoxID>` works as the user named, and answers 404 for a VM outside their Ranges. The ticket is good for one WebSocket (`/vm/console/view?ticket=`, raw VNC), the one path that needs no API key.
 - There is no clipboard: Proxmox can offer one, but Ludus does not turn it on. So Guildhall opens the Workstation by [remote desktop](ranges.md#access-to-a-range), and this screen only while that does not answer.
 
+## Template reviews
+
+The Admin upload accepts a Packer file or an archive through the existing bounded archive reader. The Forge checks the Packer name and paths. Review shows the files from the same archive format used for installation. A single-use approval binds the Admin, upload bytes, Ludus server, address and certificate for 15 minutes. Recheck access, name availability, storage and trust before saving the approved dependency. The separate install confirmation uses the existing dependency checks, upload without force and build path. The audit records the approved digest. Never log the files or review token.
+
+Ludus 2.3.11 combines visible Packer recipes with Proxmox QEMU templates by name. A VM template may have no readable recipe. Keep the Source's reported state separate from what the service identity sees. Source links prefill a review, and never authorize an install. A catalog sync could change the content behind a name.
+
 ## Sources, roles and collections
 
 Standalone Galaxy installation uses the Community API in Ludus 2.3.11. The Admin reviews an exact release. A single-use confirmation lasts 15 minutes and belongs to that Admin. Under the same name claim as publication and repair, Guildhall checks the package, server, affected designs and Admin access again. Existing copies and additional downloads block the change. Ludus has no switch here to suppress dependency installation.

@@ -50,9 +50,17 @@ func (c *Catalog) Library(ctx context.Context) (api.RangeLibrary, error) {
 		builds[name] = "building"
 	}
 	out.Items = []api.LibraryItem{}
+	starter := map[string]bool{}
+	for _, r := range c.readyMade {
+		for _, d := range r.need {
+			if d.Kind == "template" && d.Origin != "folder" {
+				starter[d.Name] = true
+			}
+		}
+	}
 	for name, state := range builds {
 		if libraryID.MatchString(name) {
-			out.Items = append(out.Items, api.LibraryItem{Name: name, Kind: "template", Scope: "global", Build: state})
+			out.Items = append(out.Items, api.LibraryItem{Name: name, Kind: "template", Scope: "global", Build: state, Starter: starter[name]})
 		}
 	}
 	add := func(scope string, items []ludus.Installed) {

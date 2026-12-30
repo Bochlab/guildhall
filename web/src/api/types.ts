@@ -3641,6 +3641,7 @@ export interface Problem {
  * ProjectCreate makes a project: a course, ctf, exam or design.
  */
 export interface ProjectCreate {
+  template?: string;
   kind: string;
   slug: string;
   title: string;
@@ -4108,6 +4109,7 @@ export interface LudusSource {
  * LudusAsset is a catalog entry, never the configuration, installer or repository address.
  */
 export interface LudusAsset {
+  galaxy?: boolean;
   kind: string;
   name: string;
   id: string;
@@ -4203,6 +4205,7 @@ export interface RangeLibrary {
   dependencies: Dependency[];
 }
 export interface LibraryItem {
+  starter?: boolean;
   kind: string;
   name: string;
   scope: string;
@@ -4233,5 +4236,14 @@ export interface GalaxyReview {
   dependencies: string[];
   designs: string[];
   blocked: string;
+  approval: string;
+}
+/**
+ * TemplateReview shows the exact files to approve before any host operation.
+ */
+export interface TemplateReview {
+  name: string;
+  digest: string;
+  files: ContentFile[];
   approval: string;
 }

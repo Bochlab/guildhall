@@ -2636,9 +2636,10 @@ type Problem struct {
 
 // ProjectCreate makes a project: a course, ctf, exam or design.
 type ProjectCreate struct {
-	Kind  string `json:"kind"`
-	Slug  string `json:"slug"`
-	Title string `json:"title"`
+	Template string `json:"template,omitempty"`
+	Kind     string `json:"kind"`
+	Slug     string `json:"slug"`
+	Title    string `json:"title"`
 }
 
 // ProjectSave writes and deletes files of a project. Base is the revision it was made from: a newer one by someone
@@ -3017,6 +3018,7 @@ type LudusSource struct {
 
 // LudusAsset is a catalog entry, never the configuration, installer or repository address.
 type LudusAsset struct {
+	Galaxy           bool     `json:"galaxy,omitempty"`
 	Kind             string   `json:"kind"`
 	Name             string   `json:"name"`
 	ID               string   `json:"id"`
@@ -3113,6 +3115,7 @@ type RangeLibrary struct {
 }
 
 type LibraryItem struct {
+	Starter bool   `json:"starter,omitempty"`
 	Kind    string `json:"kind"`
 	Name    string `json:"name"`
 	Scope   string `json:"scope"`
@@ -3146,4 +3149,12 @@ type GalaxyReview struct {
 	Designs      []string `json:"designs"`
 	Blocked      string   `json:"blocked"`
 	Approval     string   `json:"approval"`
+}
+
+// TemplateReview shows the exact files to approve before any host operation.
+type TemplateReview struct {
+	Name     string        `json:"name"`
+	Digest   string        `json:"digest"`
+	Files    []ContentFile `json:"files"`
+	Approval string        `json:"approval"`
 }

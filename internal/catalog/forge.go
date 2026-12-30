@@ -461,9 +461,25 @@ func (c *Catalog) Create(ctx context.Context, p db.Person, req api.ProjectCreate
 	case KindDesign:
 		k.Kind = KindDesign
 		type m = map[string]any
+		vm := m{"vm_name": "{{ range_id }}-server", "hostname": "{{ range_id }}-server", "template": routerTemplate,
+			"vlan": 10, "ip_last_octet": 10, "ram_gb": 2, "cpus": 2, "linux": true}
+		if req.Template != "" {
+			templates, err := c.Templates(ctx)
+			if err != nil {
+				return api.Imported{}, refused("Could not check Ludus. Refresh the Range Library and try again.")
+			}
+			i := slices.IndexFunc(templates, func(t api.LudusTemplate) bool { return t.Name == req.Template && t.Built })
+			if i < 0 || !templateName.MatchString(req.Template) {
+				return api.Imported{}, refused("That template is no longer built. Choose a built template in the Range Library.")
+			}
+			vm["template"] = req.Template
+			if templates[i].Windows || strings.HasPrefix(strings.ToLower(req.Template), "win") {
+				delete(vm, "linux")
+				vm["windows"] = m{"sysprep": false}
+			}
+		}
 		err = errors.Join(add("blueprint.yml", struct{ ID, Name, Version, Description, Config string }{req.Slug, title, "1.0.0", "Say what this Range is for.", "range-config.yml"}),
-			add("range-config.yml", m{"ludus": []m{{"vm_name": "{{ range_id }}-server", "hostname": "{{ range_id }}-server", "template": routerTemplate,
-				"vlan": 10, "ip_last_octet": 10, "ram_gb": 2, "cpus": 2, "linux": true}}}))
+			add("range-config.yml", m{"ludus": []m{vm}}))
 	default:
 		err = &FolderError{Reason: "a project is a course, ctf, exam or design"}
 	}

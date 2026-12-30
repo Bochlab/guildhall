@@ -25,7 +25,7 @@ const PAGE = 50
 export const Projects = () => <ProjectList kind="course" title="Projects" />
 
 /** What Range Units run on. */
-export const Ranges = () => <ProjectList kind="design" title="Ranges" line="The VMs and networks that Range Units launch." />
+export const Ranges = () => <ProjectList kind="design" title="Ranges" line="A Range design connects VMs and networks. Create a draft, run a test and publish it for use in a Course or Assignment." />
 
 const GROUPS = [{ title: "Published" }, { title: "Not published yet", line: "Learners cannot see these." }, { title: "Retired", line: "Nobody new gets these." }]
 const DESIGN_GROUPS = [{ ...GROUPS[0], line: "Range Units can launch these." }, { ...GROUPS[1], line: "Nothing launches these but a test run." }, GROUPS[2]]
@@ -57,7 +57,8 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   return (
     <>
       <PageHeader title={title} line={line}>
-        {kind === "design" && me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/ludus/sources">Browse Ludus Sources</Link></Button>}
+        {kind === "design" && me?.isAdmin && <Button asChild variant="normal"><Link to="/admin/library">Choose a VM template</Link></Button>}
+        {kind === "design" && me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/library/sources">Browse Ludus Sources</Link></Button>}
         <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>
         <input ref={file} type="file" hidden aria-label="Archive" accept=".zip,.tar,.tar.gz,.tgz" onChange={(e) => {
           const f = e.currentTarget.files?.[0]
@@ -123,12 +124,15 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
 }
 
 function NewProject({ kind, busy, error, onCreate, onCancel }: { kind: "course" | "design"; busy: boolean; error: Error | null; onCreate: (p: ProjectCreate) => void; onCancel: () => void }) {
+  const [params] = useSearchParams()
+  const template = kind === "design" ? params.get("template") : null
   // The short name follows the title until someone writes one.
   const [slug, setSlug] = useState<string | null>(null)
   const [title, setTitle] = useState("")
   return (
     <FormWindow title={kind === "design" ? "New Range design" : "New project"} line="It starts as a draft with a first file to change. Nobody sees it before it is published." action={busy ? "Creating..." : "Create project"}
-      busy={busy} error={error} onCancel={onCancel} onSubmit={(v) => onCreate({ kind: v.kind ?? kind, slug: v.slug.trim(), title: v.title.trim() })}>
+      busy={busy} error={error} onCancel={onCancel} onSubmit={(v) => onCreate({ kind: v.kind ?? kind, slug: v.slug.trim(), title: v.title.trim(), ...(template ? { template } : {}) })}>
+      {template && <p className="my-3 text-small [overflow-wrap:anywhere]">The first VM will use <b>{template}</b>. Creating the draft starts no machines.</p>}
       {kind === "course" && <>
       <Label htmlFor="kind" className="mt-3.5 mb-1.5 text-small font-semibold">What it is</Label>
       <select id="kind" name="kind" className="input">

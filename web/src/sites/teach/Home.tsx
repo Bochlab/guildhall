@@ -14,12 +14,12 @@ export function Home() {
   const more = (n: number, shown: number, to: string, what: string) => n > shown && <Link to={to} className="mt-2 inline-block text-small font-semibold text-accent hover:underline">All {n} {what}</Link>
   return (
     <>
-      <PageHeader title="Teach">
+      <PageHeader title="Teach" line="Assign published Courses and Ranges to people or Classes. Learners find them in Learn and play CTFs in Arena.">
         <Button asChild><Link to="/teach/assignments/new">New Assignment</Link></Button>
       </PageHeader>
       {home.isError && <ReadError what="What waits for you" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!h} className="mb-4" />}
       {home.isPending && <Loading what="what waits for you" />}
-      {nothing && <EmptyState art="/art/empty-deps.png" title="No Exams to sign off or deadlines to track">For Campaign portfolios, open <Link className="text-accent underline" to="/teach/classes">Classes</Link> and select a Campaign under Progress.</EmptyState>}
+      {nothing && <EmptyState art="/art/empty-deps.png" title="No Exams to sign off or deadlines to track">Choose New Assignment to share a published Course or Range. For Campaign portfolios, open <Link className="text-accent underline" to="/teach/classes">Classes</Link> and select a Campaign under Progress.</EmptyState>}
       {h && !nothing && (
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4.5">

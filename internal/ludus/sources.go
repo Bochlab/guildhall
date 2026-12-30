@@ -90,7 +90,8 @@ func (c *Client) Sources(ctx context.Context, id string) (api.LudusSources, erro
 				}
 			}
 			out.Assets = append(out.Assets, api.LudusAsset{
-				Kind: kind, ID: sourceText(v.ID), Name: assetName(name), Description: sourceText(v.Description),
+				Galaxy: strings.HasPrefix(kind, "galaxy-") && (v.Type == "" || v.Type == "galaxy") && name != "" && assetName(name) == name,
+				Kind:   kind, ID: sourceText(v.ID), Name: assetName(name), Description: sourceText(v.Description),
 				Version: sourceText(v.Version), InstalledVersion: sourceText(v.InstalledVersion),
 				State: sourceText(v.State), Requires: needs,
 			})

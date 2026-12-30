@@ -1,9 +1,12 @@
 package server_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRangeLibrary(t *testing.T) {
@@ -54,5 +57,85 @@ func TestRangeLibrary(t *testing.T) {
 	a.ludus.FailOnce("GET", "/api/v2/templates/status", "")
 	if r = a.do("GET", path, nil, "Cookie", admin); r.status != 502 {
 		t.Fatalf("partial snapshot: %d", r.status)
+	}
+}
+
+func TestReviewTemplateBeforeBuilding(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	const base = "/api/ludus/library/templates/"
+	pack := func(name string) []byte {
+		return []byte("source \"proxmox-iso\" \"vm\" {\n vm_name = \"" + name + "\"\n}\n")
+	}
+	send := func(action, approval string, raw []byte) resp {
+		req, _ := http.NewRequest("POST", a.url+base+action, bytes.NewReader(raw))
+		req.Header.Set("Cookie", admin)
+		req.Header.Set("Content-Type", "application/octet-stream")
+		req.Header.Set("X-Guildhall-Review", approval)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out := resp{status: res.StatusCode}
+		json.NewDecoder(res.Body).Decode(&out.body)
+		return out
+	}
+	post := func(action, approval, name string) resp {
+		return send(action, approval, pack(name))
+	}
+	const name = "office-x64-template"
+	for _, extra := range []string{"setup.bin", "../escape", "setup.sh", "second.pkr.hcl"} {
+		body := map[string]string{"setup.bin": "\x00", "setup.sh": "# hidden \u202e text"}[extra]
+		raw := zipOf(t, map[string]string{"office.pkr.hcl": string(pack(name)), extra: body})
+		if r := send("review", "", []byte(raw)); r.status != 400 {
+			t.Errorf("unsafe archive with %s returned %d", extra, r.status)
+		}
+	}
+	raw := zipOf(t, map[string]string{"lab/office.pkr.hcl": string(pack(name)), "lab/scripts/setup.sh": "echo ready"})
+	if r := send("review", "", []byte(raw)); r.status != 200 || len(r.body["files"].([]any)) != 2 {
+		t.Fatal("missing files in review", r.status)
+	}
+	review := func() string {
+		r := post("review", "", name)
+		if r.status != 200 || r.body["name"] != name || len(r.body["files"].([]any)) != 1 {
+			t.Fatalf("review %d %v", r.status, r.body)
+		}
+		return r.body["approval"].(string)
+	}
+	if r := post("approve", review(), "changed-template"); r.status != 409 {
+		t.Fatal("changed package", r.status)
+	}
+	token := review()
+	a.offset.Add(int64(16 * time.Minute))
+	if r := post("approve", token, name); r.status != 409 {
+		t.Fatal("expired review", r.status)
+	}
+	token = review()
+	a.ludus.AddTemplate(name)
+	if r := post("approve", token, name); r.status != 409 {
+		t.Fatal("new external copy", r.status)
+	}
+	if _, deps := a.dependencies(admin); len(deps) != 0 {
+		t.Fatal("unconfirmed package saved")
+	}
+	const fresh = "another-x64-template"
+	r := post("review", "", fresh)
+	token = r.body["approval"].(string)
+	r = post("approve", token, fresh)
+	if r.status != 200 {
+		t.Fatal("approve", r.status)
+	}
+	if _, exists := a.ludus.TemplateState(fresh); exists {
+		t.Fatal("approval ran host code")
+	}
+	if r := post("approve", token, fresh); r.status != 409 {
+		t.Fatal("reused review", r.status)
+	}
+	if r := a.install(admin, r.body["id"]); r.status != 204 {
+		t.Fatal("install", r.status, r.body)
+	}
+	if state, _ := a.ludus.TemplateState(fresh); state != "building" {
+		t.Fatal("build did not start", state)
 	}
 }
