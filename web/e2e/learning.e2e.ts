@@ -174,3 +174,17 @@ test("Home recovers each source separately and a refusal drops stale work", asyn
   await shots(p, "home-refused")
   await p.context().close()
 })
+
+test("a legacy milestone has no invented release date on Home or in Results", async () => {
+  const p = await person("frost@example.com", {})
+  const grade = { key: "portfolio-7", kind: "portfolio", title: "Field notes", outcome: "passed", at: "0001-01-01T00:00:00Z", grade: 87, activity: 7 }
+  await p.route("**/api/learn/history/page?*", r => r.fulfill({ json: { items: [grade], total: 1, found: 1 } }))
+  await p.goto("/")
+  const link = p.getByRole("link", { name: grade.title })
+  await expect(link).toBeVisible()
+  await expect(p.getByText(/Date unavailable/)).toBeVisible()
+  await link.click()
+  await expect(p.getByText(/Date unavailable/)).toBeVisible()
+  await expect(p.getByText("Record portfolio-7", { exact: false })).toBeVisible()
+  await p.context().close()
+})

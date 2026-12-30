@@ -8,7 +8,7 @@ import { Avatar, Badge, Button, Loading, nameOf, Note, RankGem, ReadError, type 
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
-import { closing, currentWork, priorities, runHref, target, type Work } from "@/lib/learning"
+import { closing, currentWork, priorities, resultDate, runHref, target, type Work } from "@/lib/learning"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { rangeName, QueuePlace } from "@/shared/RangeState"
@@ -177,7 +177,7 @@ function Milestone({ history }: { history?: LearningHistory }) {
   return <section className="home-box [overflow-wrap:anywhere]">
     <h2 className="section-title mb-2">Latest milestone</h2>
     <Link className="home-agenda-link font-semibold" to={`/learning/results?earned=true&record=${encodeURIComponent(item.key)}`}>{item.title}</Link>
-    <p className="text-small text-muted">{item.outcome === "completed" ? "Completed" : "Passed"} · {day(item.at)}{item.xp ? ` · +${item.xp} XP` : ""}</p>
+    <p className="text-small text-muted">{item.outcome === "completed" ? "Completed" : "Passed"} · {resultDate(item.at, day)}{item.xp ? ` · +${item.xp} XP` : ""}</p>
   </section>
 }
 

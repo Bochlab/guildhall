@@ -1,7 +1,11 @@
 import type { Continue, DueCards, Home, HomeCourse, MyAssignment, Range, Simulation } from "@/api/types"
 import { courseHref, unitHref } from "./course"
-import { kindOf } from "./format"
+import { kindOf, minute } from "./format"
 import { byCourse, campaignAt, hrefOf, soonestFirst } from "./home"
+
+// Older Portfolio grades have no release timestamp. Keep that unknown on both pages.
+export const resultDate = (at: string, format: (t: string) => string = minute) =>
+  at.startsWith("0001-") ? "Date unavailable" : format(at)
 
 export type Work = {
   key: string; title: string; kind: string; state: string; href: string

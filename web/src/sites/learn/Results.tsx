@@ -2,7 +2,7 @@ import { useDeferredValue } from "react"
 import { Link, useLocation } from "react-router"
 import type { LearningHistory, LearningResult } from "@/api/types"
 import { Button, EmptyState, Loading, ReadError } from "@/components/ui"
-import { minute } from "@/lib/format"
+import { resultDate } from "@/lib/learning"
 import { useLive } from "@/shared/live"
 import { useKept } from "@/shared/place"
 import { SearchBox } from "@/shared/SearchBox"
@@ -45,7 +45,7 @@ export function Results() {
       <ul className="grid gap-2">{page.items.map(x => <li key={x.key} className="home-box [overflow-wrap:anywhere]">
         <button className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 text-left hover:text-accent" aria-expanded={open === x.key} onClick={() => expand(open === x.key ? "" : x.key)}>
           <span className="min-w-0 flex-1 basis-56">
-            <span className="block text-small text-muted">{kinds[x.kind]} · {x.kind === "simulation" && "Scheduled "}{x.at.startsWith("0001-") ? "Date unavailable" : minute(x.at)}{x.version && ` · v${x.version}`}</span>
+            <span className="block text-small text-muted">{kinds[x.kind]} · {x.kind === "simulation" && "Scheduled "}{resultDate(x.at)}{x.version && ` · v${x.version}`}</span>
             <strong className="font-display text-read">{x.title}</strong>
           </span>
           <span className="font-semibold text-accent">{outcomes[x.outcome]}{x.total && ` · ${x.points}/${x.total}`}{x.grade !== undefined && ` · ${x.grade}%`}{x.xp && ` · +${x.xp} XP`} {open === x.key ? "−" : "+"}</span>
