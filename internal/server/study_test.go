@@ -105,3 +105,25 @@ func TestStudyPathReviewAndVisibility(t *testing.T) {
 		t.Fatal("partial path leaked")
 	}
 }
+
+func TestPathFactsFollowVisibleSteps(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	learner := a.addPerson("moss@example.com", false, false)
+	a.approvedKali(admin)
+	files := oneFlagCourse()
+	files["course.yml"] = strings.Replace(files["course.yml"], "units:", "tags: ['role:Operator', 'entry:Reading logs', 'path:1/2:Observe']\nunits:", 1)
+	files["course.yml"] = strings.Replace(files["course.yml"], "title: One\n", "title: One\n    minutes: 15\n", 1)
+	id := a.publicCourse(admin, "observe", files)
+	home := func() string {
+		return fmt.Sprint(a.must(200, a.do("GET", "/api/home", nil, "Cookie", learner))["courses"])
+	}
+	if got := home(); !strings.Contains(got, "role:Operator") || !strings.Contains(got, "minutes:15") || !strings.Contains(got, "equipment:required") {
+		t.Fatal(got)
+	}
+	a.setVisibility(admin, id, false)
+	if strings.Contains(home(), "Reading logs") {
+		t.Fatal("lost access left entry knowledge visible")
+	}
+}

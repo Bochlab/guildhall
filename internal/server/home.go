@@ -61,8 +61,14 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 		for i := range cs {
 			byRelease[cs[i].ID] = &cs[i]
 		}
+		steps := map[string]bool{}
 		for i := range assigned {
 			a := &assigned[i]
+			for _, step := range a.Steps {
+				if !step.Locked && a.Open {
+					steps[step.Slug] = true
+				}
+			}
 			if c := byRelease[a.Release]; c != nil && a.Open && !c.Retired && (a.Style != "exam" || a.ExamState == "open" && catalog.SittingOf(c) == a.ID) {
 				a.Next = catalog.NextIn(c, worked)
 			}
@@ -94,6 +100,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 			s.internal(w, err)
 			return
 		}
+		for i := range courses {
+			item := &courses[i]
+			if item.Open && (len(item.PathTags) != 0 || steps[item.Slug]) {
+				pathFacts(item, byRelease[item.ID])
+			}
+		}
 		reply(w, http.StatusOK, api.Home{Courses: courses, Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Classes: classes, Today: v.Today, Cards: cards})
 	}
 }
@@ -119,4 +131,32 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, p identity.Pers
 		return
 	}
 	reply(w, http.StatusOK, page)
+}
+
+// Use the already authorized outline. A Path preview never fetches other
+// versions, closed steps or a separate Course for each stop.
+func pathFacts(item *api.HomeCourse, c *api.LearnCourse) {
+	item.Minutes, item.Equipment = c.Minutes, "none"
+	if len(c.Objectives) > 0 {
+		item.Goal = c.Objectives[0]
+	} else {
+		item.Goal, _, _ = strings.Cut(c.Description, "\n")
+	}
+	if text := []rune(item.Goal); len(text) > 160 {
+		item.Goal = string(text[:159]) + "…"
+	}
+	for _, tag := range c.Tags {
+		if !strings.HasPrefix(tag, "path:") {
+			item.Topics = append(item.Topics, tag)
+		}
+	}
+	for _, u := range c.Units {
+		if u.Kind == catalog.KindRange {
+			if u.MoveOn != catalog.MoveOnNotApplicable {
+				item.Equipment = "required"
+				break
+			}
+			item.Equipment = "optional"
+		}
+	}
 }

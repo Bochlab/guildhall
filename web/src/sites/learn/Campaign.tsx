@@ -48,7 +48,7 @@ function Steps({ a, stale }: { a: MyAssignment; stale: boolean }) {
   const course = useLive<LearnCourse>(["learn", slug], `/api/learn/courses/${encodeURIComponent(slug)}`, { enabled: canReadCourse })
   const c = canReadCourse && !course.isError ? course.data : undefined
   const next = c?.next
-  const tags = [...new Set(c?.tags)].filter((tag) => tag && !tag.startsWith("path:"))
+  const tags = [...new Set(c?.tags)].filter((tag) => tag && !/^(path|role|entry):/.test(tag))
   const topics = tags.length ? tags.map((tag) => tag === "active-directory" ? "Active Directory" : tag.replaceAll("-", " ").replace(/^./, (letter) => letter.toUpperCase())) : c?.objectives ?? []
   const [path, choice] = useWay()
   const showPath = path && steps.length > 1
@@ -77,6 +77,7 @@ function Steps({ a, stale }: { a: MyAssignment; stale: boolean }) {
         <div className="campaign-hero-title">
           <div className="flex flex-wrap items-center gap-2">
             <span className="slot-label">Campaign</span>
+            <span className="text-small text-muted">Required order</span>
             {a.receipt && <Badge tone="ok"><Check aria-hidden />Completed</Badge>}
             {a.pastDue && <Badge tone="bad">Past due</Badge>}
           </div>

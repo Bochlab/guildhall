@@ -2654,6 +2654,13 @@ export interface ScoreSource {
  * A local bookmark never grants access or changes a Course standing.
  */
 export interface HomeCourse {
+  /**
+   * Discovery details only for open steps. Minutes count known Range estimates.
+   */
+  goal?: string;
+  minutes?: number /* int */;
+  equipment?: string;
+  topics?: string[];
   version?: number /* int32 */;
   style?: string;
   independent?: boolean;

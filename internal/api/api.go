@@ -1858,6 +1858,12 @@ type ScoreSource struct {
 // HomeCourse lets Home match saved versions to the Courses still visible to the learner.
 // A local bookmark never grants access or changes a Course standing.
 type HomeCourse struct {
+	// Discovery details only for open steps. Minutes count known Range estimates.
+	Goal      string   `json:"goal,omitempty"`
+	Minutes   int      `json:"minutes,omitempty"`
+	Equipment string   `json:"equipment,omitempty"`
+	Topics    []string `json:"topics,omitempty"`
+
 	Version     int32  `json:"version,omitempty"`
 	Style       string `json:"style,omitempty"`
 	Independent bool   `json:"independent,omitempty"`

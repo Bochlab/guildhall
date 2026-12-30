@@ -30,7 +30,7 @@ At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, 
 
 ## Follow a Path
 
-**Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from **My Learning > Saved**.
+**Learn > Paths** separates work assigned to your Class from self-paced paths. Search by topic or goal and filter by role when listed. Compare entry knowledge, equipment and estimated practice time. Open a self-paced Path to explore the Courses in any order. Save it to reopen it from **My Learning > Saved**.
 
 ![Two assigned Campaigns above self-paced paths for developers and security assessment](assets/paths.webp)
 

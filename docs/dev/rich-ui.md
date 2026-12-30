@@ -23,7 +23,9 @@ Draw when the picture says something that a list cannot: what is joined to what,
 
 ### Ordered Paths and Simulation rosters
 
-A Path has one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a comparison table and an adjacent read-only machine panel. On narrow screens the table becomes cards and the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
+A self-paced Path suggests an order. A Campaign enforces it. Put the learning goal, entry knowledge, equipment and known effort above the list and map so both views explain the same choices. Keep version IDs in saved Path links. Match an assigned sequence by its visible ordered releases, even when the name changes. Preserve separate assignment windows.
+
+An author edits one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a comparison table and an adjacent read-only machine panel. On narrow screens the table becomes cards and the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
 
 ## React Flow
 
