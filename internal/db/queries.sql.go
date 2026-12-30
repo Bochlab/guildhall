@@ -12039,6 +12039,194 @@ func (q *Queries) PersonVersionLaunches(ctx context.Context, arg PersonVersionLa
 	return items, nil
 }
 
+const personalHistory = `-- name: PersonalHistory :many
+WITH grants AS (
+ SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
+ UNION
+ SELECT ac.assignment_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE cp.person_id = $1
+), visible AS (
+ SELECT slug FROM course_settings WHERE public
+ UNION
+ SELECT a.slug FROM assignments a JOIN grants g ON g.assignment_id = a.id WHERE a.kind='course'
+), seats AS (
+ SELECT z.simulation_id, z.last_range AS equipment FROM simulation_seats z WHERE z.person_id = $1 AND z.last_range > 0
+ UNION ALL
+ SELECT h.simulation_id, h.range_id FROM simulation_prior_ranges h WHERE h.person_id = $1
+), tries AS (
+ SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.xp, a.points, a.total,
+        coalesce(s.simulation_id,0) AS run
+ FROM attempts a LEFT JOIN seats s ON s.equipment=a.range_id
+ JOIN courses c ON c.id=a.course_id
+ WHERE a.person_id = $1 AND a.assignment_id IS NULL AND c.style <> 'exam'
+), facts AS (
+ SELECT CAST('campaign' AS text) AS kind, r.id AS ref, r.completed_at AS happened, r.title AS label,
+        CAST(0 AS bigint) AS release_id, CAST('completed' AS text) AS outcome, CAST(0 AS bigint) AS evidence,
+        r.assignment_id AS activity, CAST(0 AS integer) AS xp
+ FROM campaign_receipts r WHERE r.person_id = $1
+ UNION ALL
+ SELECT c.style,g.id,g.satisfied_at,'',c.id,'passed',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id
+ WHERE g.person_id = $1 AND g.sitting=0 AND c.style <> 'exam' AND g.satisfied_at IS NOT NULL
+ UNION ALL
+ SELECT 'exam',e.assignment_id,coalesce(e.signed_at,e.ended_at),'',e.course_id,
+        CASE WHEN e.signed_at IS NULL THEN 'pending' ELSE e.result END,0,e.assignment_id,0
+ FROM exam_takes e WHERE e.person_id = $1 AND e.ended_at IS NOT NULL AND e.course_id IS NOT NULL
+ UNION ALL
+ SELECT 'simulation',s.id,s.starts_at,s.name,sc.course_id,CASE WHEN z.last_range=0 OR z.problem<>'' THEN 'unavailable' ELSE 'ungraded' END,
+        coalesce((SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
+ FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+ WHERE z.person_id = $1 AND s.state='ended' AND NOT s.cancelled
+ UNION ALL
+ SELECT 'attempt',t.id,coalesce(t.graded_at,t.created_at),'',t.course_id,
+        CASE WHEN t.given_back THEN 'returned' WHEN t.graded_at IS NULL THEN 'pending' WHEN t.passed THEN 'passed' ELSE 'unsuccessful' END,
+        t.id,t.run,t.xp FROM tries t
+ UNION ALL
+ SELECT 'quiz',l.id,coalesce(l.settled_at,l.created_at),'',g.course_id,'graded',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id JOIN launches l ON l.registration_id=g.id JOIN au_sessions u ON u.launch_id=l.id
+ WHERE g.person_id = $1 AND g.sitting=0 AND c.style <> 'exam' AND l.mode='Normal' AND u.score IS NOT NULL
+), named AS (
+ SELECT f.kind, f.ref, f.happened, f.label, f.release_id, f.outcome, f.evidence, f.activity, f.xp, f.kind || '-' || CAST(f.ref AS text) AS record_key, coalesce(c.version,0) AS edition,
+   CASE WHEN f.label<>'' THEN f.label WHEN v.slug IS NOT NULL THEN c.title ELSE 'Unavailable release' END AS display_name
+ FROM facts f LEFT JOIN courses c ON c.id=f.release_id LEFT JOIN visible v ON v.slug=c.slug
+), matching AS (
+ SELECT kind, ref, happened, label, release_id, outcome, evidence, activity, xp, record_key, edition, display_name FROM named n WHERE (CAST($2 AS text)='' OR n.record_key = $2)
+ AND (CAST($3 AS text)='' OR n.kind = $3)
+ AND (NOT CAST($4 AS boolean) OR n.outcome IN ('completed','passed'))
+ AND (CAST($5 AS text)='' OR strpos(lower(n.display_name),lower($5))>0)
+), part AS (
+ SELECT kind, ref, happened, label, release_id, outcome, evidence, activity, xp, record_key, edition, display_name FROM matching ORDER BY happened DESC,record_key LIMIT $7 OFFSET $6
+)
+SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT count(*) FROM matching) AS bigint) AS found,
+ CAST(coalesce(p.record_key,'') AS text) AS record_key, CAST(coalesce(p.kind,'') AS text) AS kind,
+ CAST(coalesce(p.display_name,'') AS text) AS display_name, CAST(p.happened AS timestamptz) AS happened,
+ CAST(coalesce(p.outcome,'') AS text) AS outcome, CAST(coalesce(p.release_id,0) AS bigint) AS release_id,
+ CAST(coalesce(p.edition,0) AS integer) AS edition, CAST(coalesce(p.evidence,0) AS bigint) AS evidence,
+ CAST(coalesce(p.activity,0) AS bigint) AS activity, CAST(coalesce(p.xp,0) AS integer) AS xp,
+ CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
+ CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
+ CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled
+FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
+LEFT JOIN au_sessions u ON p.kind='quiz' AND u.launch_id=p.ref
+ORDER BY p.happened DESC,p.record_key
+`
+
+type PersonalHistoryParams struct {
+	Person int64
+	Record string
+	Kind   string
+	Earned bool
+	Search string
+	Skip   int32
+	Take   int32
+}
+
+type PersonalHistoryRow struct {
+	Available   int64
+	Found       int64
+	RecordKey   string
+	Kind        string
+	DisplayName string
+	Happened    Time
+	Outcome     string
+	ReleaseID   int64
+	Edition     int32
+	Evidence    int64
+	Activity    int64
+	Xp          int32
+	Points      int32
+	Total       int32
+	Returned    bool
+	Passed      bool
+	GradedAt    Time
+	Scaled      float64
+}
+
+// Resolve ownership and redact withdrawn titles before search, counts and paging.
+// An equipment ID is evidence of an attempt, never a grant. No raw answers or reports.
+func (q *Queries) PersonalHistory(ctx context.Context, arg PersonalHistoryParams) ([]PersonalHistoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, personalHistory,
+		arg.Person,
+		arg.Record,
+		arg.Kind,
+		arg.Earned,
+		arg.Search,
+		arg.Skip,
+		arg.Take,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonalHistoryRow
+	for rows.Next() {
+		var i PersonalHistoryRow
+		if err := rows.Scan(
+			&i.Available,
+			&i.Found,
+			&i.RecordKey,
+			&i.Kind,
+			&i.DisplayName,
+			&i.Happened,
+			&i.Outcome,
+			&i.ReleaseID,
+			&i.Edition,
+			&i.Evidence,
+			&i.Activity,
+			&i.Xp,
+			&i.Points,
+			&i.Total,
+			&i.Returned,
+			&i.Passed,
+			&i.GradedAt,
+			&i.Scaled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personalReceipt = `-- name: PersonalReceipt :many
+SELECT CAST(coalesce(c.version,0) AS integer) AS version FROM campaign_receipts r
+JOIN campaign_receipt_courses rc ON rc.receipt_id=r.id LEFT JOIN courses c ON c.id=rc.course_id
+WHERE r.person_id = $1 AND r.assignment_id = $2 ORDER BY rc.position
+`
+
+type PersonalReceiptParams struct {
+	Person   int64
+	Activity int64
+}
+
+func (q *Queries) PersonalReceipt(ctx context.Context, arg PersonalReceiptParams) ([]int32, error) {
+	rows, err := q.db.QueryContext(ctx, personalReceipt, arg.Person, arg.Activity)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var version int32
+		if err := rows.Scan(&version); err != nil {
+			return nil, err
+		}
+		items = append(items, version)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const projectFile = `-- name: ProjectFile :one
 SELECT data FROM project_files WHERE project_id = $1 AND sha256 = $2
 `

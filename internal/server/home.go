@@ -2,10 +2,12 @@ package server
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/identity"
 )
 
@@ -76,4 +78,27 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p identity.Person)
 		}
 		reply(w, http.StatusOK, api.Home{Courses: courses, Continue: catalog.Next(cs, worked, assigned), Assigned: assigned, Classes: classes, Today: v.Today, Cards: cards})
 	}
+}
+
+func (s *Server) history(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	query := r.URL.Query()
+	limit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
+	if limit < 1 {
+		limit = pageSize
+	}
+	skip, _ := strconv.ParseInt(query.Get("offset"), 10, 32)
+	record := query.Get("record")
+	page, err := s.cat.History(r.Context(), db.PersonalHistoryParams{
+		Person: p.ID, Take: int32(min(limit, pageSize)), Skip: int32(max(0, skip)), Record: record,
+		Kind: query.Get("only"), Search: strings.TrimSpace(query.Get("search")), Earned: query.Get("earned") == "true",
+	})
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if record != "" && len(page.Items) == 0 {
+		fail(w, http.StatusNotFound, "record unavailable")
+		return
+	}
+	reply(w, http.StatusOK, page)
 }

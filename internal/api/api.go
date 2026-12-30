@@ -3269,3 +3269,26 @@ type SimulationRow struct {
 	Ready        int       `json:"ready"`
 	Issues       int       `json:"issues"`
 }
+
+// LearningResult is personal evidence, never permission to reopen the activity.
+type LearningResult struct {
+	Key      string    `json:"key"`
+	Kind     string    `json:"kind"`
+	Title    string    `json:"title"`
+	At       time.Time `json:"at"`
+	Outcome  string    `json:"outcome"`
+	Release  int64     `json:"release,omitempty"`
+	Version  int       `json:"version,omitempty"`
+	Activity int64     `json:"activity,omitempty"`
+	Attempt  int64     `json:"attempt,omitempty"`
+	Points   int       `json:"points"`
+	Total    int       `json:"total,omitempty"`
+	XP       int       `json:"xp,omitempty"`
+	Versions []int     `json:"versions,omitempty"`
+}
+
+type LearningHistory struct {
+	Items []LearningResult `json:"items"`
+	Total int              `json:"total"`
+	Found int              `json:"found"`
+}

@@ -4358,3 +4358,26 @@ export interface SimulationRow {
   ready: number /* int */;
   issues: number /* int */;
 }
+/**
+ * LearningResult is personal evidence, never permission to reopen the activity.
+ */
+export interface LearningResult {
+  key: string;
+  kind: string;
+  title: string;
+  at: string /* RFC 3339 */;
+  outcome: string;
+  release?: number /* int64 */;
+  version?: number /* int */;
+  activity?: number /* int64 */;
+  attempt?: number /* int64 */;
+  points: number /* int */;
+  total?: number /* int */;
+  xp?: number /* int */;
+  versions?: number /* int */[];
+}
+export interface LearningHistory {
+  items: LearningResult[];
+  total: number /* int */;
+  found: number /* int */;
+}

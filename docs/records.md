@@ -51,6 +51,8 @@ One event ends it:
 
 ## Learning records
 
+In Learn, **My Learning > Results** reads your own history in pages. A retained receipt or Attempt does not reopen a Course or grant a Range. Withdrawn content can appear as an unavailable release. A Simulation date is its scheduled start, even after replacement or cleanup. An ungraded run has no recorded score.
+
 They stay until an Admin erases the person. **Delete** does not take a person with any history, and People says what they hold. Disable them: they can no longer sign in, and their records stay.
 
 Campaign portfolios and grades are stored with their Campaign. Removing the Campaign deletes its rubric and portfolios. Learners keep their Course records and Campaign completion receipts. The audit records rubric attachment and staff marking actions under `campaign.`, without portfolio text, marks or feedback.

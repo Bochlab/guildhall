@@ -2648,3 +2648,80 @@ WHERE id = @id AND state IN ('scheduled','preparing');
 -- name: CancelSimulation :execrows
 UPDATE simulations SET state = 'ended', cancelled = true
 WHERE id = @id AND state IN ('scheduled','preparing');
+
+-- name: PersonalHistory :many
+-- Resolve ownership and redact withdrawn titles before search, counts and paging.
+-- An equipment ID is evidence of an attempt, never a grant. No raw answers or reports.
+WITH grants AS (
+ SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = @person
+ UNION
+ SELECT ac.assignment_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE cp.person_id = @person
+), visible AS (
+ SELECT slug FROM course_settings WHERE public
+ UNION
+ SELECT a.slug FROM assignments a JOIN grants g ON g.assignment_id = a.id WHERE a.kind='course'
+), seats AS (
+ SELECT z.simulation_id, z.last_range AS equipment FROM simulation_seats z WHERE z.person_id = @person AND z.last_range > 0
+ UNION ALL
+ SELECT h.simulation_id, h.range_id FROM simulation_prior_ranges h WHERE h.person_id = @person
+), tries AS (
+ SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.xp, a.points, a.total,
+        coalesce(s.simulation_id,0) AS run
+ FROM attempts a LEFT JOIN seats s ON s.equipment=a.range_id
+ JOIN courses c ON c.id=a.course_id
+ WHERE a.person_id = @person AND a.assignment_id IS NULL AND c.style <> 'exam'
+), facts AS (
+ SELECT CAST('campaign' AS text) AS kind, r.id AS ref, r.completed_at AS happened, r.title AS label,
+        CAST(0 AS bigint) AS release_id, CAST('completed' AS text) AS outcome, CAST(0 AS bigint) AS evidence,
+        r.assignment_id AS activity, CAST(0 AS integer) AS xp
+ FROM campaign_receipts r WHERE r.person_id = @person
+ UNION ALL
+ SELECT c.style,g.id,g.satisfied_at,'',c.id,'passed',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id
+ WHERE g.person_id = @person AND g.sitting=0 AND c.style <> 'exam' AND g.satisfied_at IS NOT NULL
+ UNION ALL
+ SELECT 'exam',e.assignment_id,coalesce(e.signed_at,e.ended_at),'',e.course_id,
+        CASE WHEN e.signed_at IS NULL THEN 'pending' ELSE e.result END,0,e.assignment_id,0
+ FROM exam_takes e WHERE e.person_id = @person AND e.ended_at IS NOT NULL AND e.course_id IS NOT NULL
+ UNION ALL
+ SELECT 'simulation',s.id,s.starts_at,s.name,sc.course_id,CASE WHEN z.last_range=0 OR z.problem<>'' THEN 'unavailable' ELSE 'ungraded' END,
+        coalesce((SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
+ FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+ WHERE z.person_id = @person AND s.state='ended' AND NOT s.cancelled
+ UNION ALL
+ SELECT 'attempt',t.id,coalesce(t.graded_at,t.created_at),'',t.course_id,
+        CASE WHEN t.given_back THEN 'returned' WHEN t.graded_at IS NULL THEN 'pending' WHEN t.passed THEN 'passed' ELSE 'unsuccessful' END,
+        t.id,t.run,t.xp FROM tries t
+ UNION ALL
+ SELECT 'quiz',l.id,coalesce(l.settled_at,l.created_at),'',g.course_id,'graded',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id JOIN launches l ON l.registration_id=g.id JOIN au_sessions u ON u.launch_id=l.id
+ WHERE g.person_id = @person AND g.sitting=0 AND c.style <> 'exam' AND l.mode='Normal' AND u.score IS NOT NULL
+), named AS (
+ SELECT f.*, f.kind || '-' || CAST(f.ref AS text) AS record_key, coalesce(c.version,0) AS edition,
+   CASE WHEN f.label<>'' THEN f.label WHEN v.slug IS NOT NULL THEN c.title ELSE 'Unavailable release' END AS display_name
+ FROM facts f LEFT JOIN courses c ON c.id=f.release_id LEFT JOIN visible v ON v.slug=c.slug
+), matching AS (
+ SELECT * FROM named n WHERE (CAST(@record AS text)='' OR n.record_key = @record)
+ AND (CAST(@kind AS text)='' OR n.kind = @kind)
+ AND (NOT CAST(@earned AS boolean) OR n.outcome IN ('completed','passed'))
+ AND (CAST(@search AS text)='' OR strpos(lower(n.display_name),lower(@search))>0)
+), part AS (
+ SELECT * FROM matching ORDER BY happened DESC,record_key LIMIT @take OFFSET @skip
+)
+SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT count(*) FROM matching) AS bigint) AS found,
+ CAST(coalesce(p.record_key,'') AS text) AS record_key, CAST(coalesce(p.kind,'') AS text) AS kind,
+ CAST(coalesce(p.display_name,'') AS text) AS display_name, CAST(p.happened AS timestamptz) AS happened,
+ CAST(coalesce(p.outcome,'') AS text) AS outcome, CAST(coalesce(p.release_id,0) AS bigint) AS release_id,
+ CAST(coalesce(p.edition,0) AS integer) AS edition, CAST(coalesce(p.evidence,0) AS bigint) AS evidence,
+ CAST(coalesce(p.activity,0) AS bigint) AS activity, CAST(coalesce(p.xp,0) AS integer) AS xp,
+ CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
+ CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
+ CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled
+FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
+LEFT JOIN au_sessions u ON p.kind='quiz' AND u.launch_id=p.ref
+ORDER BY p.happened DESC,p.record_key;
+
+-- name: PersonalReceipt :many
+SELECT CAST(coalesce(c.version,0) AS integer) AS version FROM campaign_receipts r
+JOIN campaign_receipt_courses rc ON rc.receipt_id=r.id LEFT JOIN courses c ON c.id=rc.course_id
+WHERE r.person_id = @person AND r.assignment_id = @activity ORDER BY rc.position;
