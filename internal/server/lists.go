@@ -170,3 +170,58 @@ func (s *Server) rangesPage(r *http.Request, p identity.Person) (any, error) {
 	}
 	return out, s.cat.ClosedTo(r.Context(), s.viewer(p), out.Ranges.Items)
 }
+
+func (s *Server) simulationsPage(r *http.Request, p identity.Person) (any, error) {
+	rows, err := s.cat.SimulationDirectory(r.Context(), p)
+	if err != nil {
+		return nil, err
+	}
+	group := func(x api.SimulationRow) string {
+		switch x.State {
+		case "ended":
+			return "history"
+		case "live":
+			return "live"
+		}
+		return "upcoming"
+	}
+	priority := func(x api.SimulationRow) int {
+		if x.State == "live" {
+			if x.Issues > 0 {
+				return 0
+			}
+			return 1
+		}
+		if x.Issues > 0 {
+			return 2
+		}
+		if x.State == "ended" {
+			return 4
+		}
+		return 3
+	}
+	slices.SortStableFunc(rows, func(a, b api.SimulationRow) int {
+		if d := priority(a) - priority(b); d != 0 {
+			return d
+		}
+		if a.State == "ended" && b.State != "ended" {
+			return 1
+		}
+		if b.State == "ended" && a.State != "ended" {
+			return -1
+		}
+		if a.State == "ended" {
+			return b.StartsAt.Compare(a.StartsAt)
+		}
+		return a.StartsAt.Compare(b.StartsAt)
+	})
+	return pageOf(r, rows, func(x api.SimulationRow) []string { return []string{x.Name} }, []string{"live", "upcoming", "history", "attention"}, func(x api.SimulationRow, filter string) bool {
+		switch filter {
+		case "attention":
+			return x.Issues > 0
+		case "home":
+			return x.State != "ended" || x.Issues > 0
+		}
+		return group(x) == filter
+	}), nil
+}

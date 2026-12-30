@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Check, Plus } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Scenario, Simulation, SimulationPerson, SimulationSeat, VM } from "@/api/types"
@@ -9,43 +9,54 @@ import { ConfirmWindow } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
 import { minute, until } from "@/lib/format"
 import { useLive } from "@/shared/live"
+import { useReturn } from "@/shared/place"
 import { useMe } from "@/shared/me"
 import { SearchBox } from "@/shared/SearchBox"
 
-const base = "/api/teach/simulations"
-const labels: Record<string, string> = { scheduled: "Scheduled", preparing: "Preparing", live: "Live", ended: "Ended" }
+import { base, directory, labels, SimulationList } from "./SimulationList"
 
 export function Simulations() {
   const [params, go] = useSearchParams()
   const making = params.has("scenario")
+  const id = Number(params.get("id"))
+  const detail = !making && params.has("id")
   const me = useMe()
-  const list = useLive<Simulation[]>(["simulations"], base)
-  const catalog = useQuery({ queryKey: ["scenarios", "teach"], queryFn: () => api<Scenario[]>("/api/teach/scenarios") })
-  const sims = list.data ?? []
-  const current = sims.find(s => s.id === Number(params.get("id"))) ?? sims.find(s => s.state !== "ended") ?? sims[0]
-  const make = () => go({ scenario: "" })
-  return <>
-    <PageHeader title={making ? "New Simulation" : "Simulations"} line={making ? "Choose a Scenario, invite people and review the resources before scheduling." : "Prepare individual Ranges, then open access for the group."}>
-      {!making && <Button variant={current ? "normal" : "primary"} onClick={make}><Plus aria-hidden />New Simulation</Button>}
+  const list = useLive<Simulation[]>(["simulations", id], base + "/" + id, { enabled: detail && id > 0 })
+  const catalog = useQuery({ queryKey: ["scenarios", "teach"], queryFn: () => api<Scenario[]>("/api/teach/scenarios"), enabled: making || detail })
+  const sim = list.data?.[0]
+  const only = params.get("only")
+  const goBack = useReturn()
+  useEffect(() => {
+    if (!sim?.id || document.activeElement !== document.body) return
+    const title = document.querySelector<HTMLElement>("main h1")
+    if (title) { title.tabIndex = -1; title.focus() }
+  }, [sim?.id])
+  const back = directory + "?selected=" + id + (only ? "&only=" + encodeURIComponent(only) : "")
+  if (!making && !detail) return <>
+    <PageHeader title="Simulations" line="Open a roster to check readiness, release Ranges or follow cleanup.">
+      <Button onClick={() => go({ scenario: "" })}><Plus aria-hidden />New Simulation</Button>
     </PageHeader>
+    <SimulationList />
+  </>
+  return <>
+    {detail && <div className="mb-3 flex flex-wrap items-center gap-3">
+      <Link className="text-small font-semibold text-accent hover:underline" to={back} onClick={e => goBack(e, directory + (only ? "?only=" + only : ""))}><span aria-hidden>← </span>{only === "attention" ? "Needs attention" : "Simulations"}</Link>
+      <select aria-label="Simulation list" className="input min-w-0 flex-1 lg:hidden" value="" onChange={e => go(e.target.value)}>
+        <option value="">{sim?.name ?? "Simulations"}</option>
+        <option value={directory}>All Simulations</option>
+        <option value="?only=live">Live</option><option value="?only=upcoming">Upcoming</option>
+        <option value="?only=history">History</option><option value="?only=attention">Needs attention</option>
+      </select>
+    </div>}
+    <PageHeader title={making ? "New Simulation" : sim?.name ?? "Simulation"} />
     {catalog.isError && <ReadError what="Scenarios" error={catalog.error} onRetry={() => catalog.refetch()} retrying={catalog.isFetching} />}
-    {list.isError && <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />}
-    {(catalog.isPending || list.isPending) && <Loading what="Simulations" />}
-    {catalog.isSuccess && list.isSuccess && (making ? catalog.data.some(s => s.vms) ?
+    {detail && list.isError && <ReadError what="Simulation" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />}
+    {(catalog.isPending || detail && id > 0 && list.isPending) && <Loading what="Simulation" />}
+    {catalog.isSuccess && (making ? catalog.data.some(s => s.vms) ?
       <Schedule scenarios={catalog.data} initial={Number(params.get("scenario"))} close={id => go(id ? { id: String(id) } : {})} /> :
       <EmptyState title="No available Scenarios">{mayEnter(me, "forge") ? <Link className="underline" to="/forge/scenarios">Create a Scenario in Forge</Link> : "Ask an Author to create a Scenario in Forge."}</EmptyState>
-      : !current ? <EmptyState title="No Simulations yet">Choose New Simulation to schedule a CTF or a practice lab. Nothing deploys until you confirm.</EmptyState> :
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
-          <select aria-label="Simulation list" className="input w-full min-w-0 lg:hidden" value={current.id} onChange={e => go({ id: e.target.value })}>
-            {sims.map(s => <option key={s.id} value={s.id}>{s.name} · {labels[s.state]} · {minute(s.startsAt)}</option>)}
-          </select>
-          <div className="hidden gap-2 pb-1 lg:grid"><h2 className="sr-only">Simulation list</h2>
-            {sims.map(s => <button key={s.id} aria-pressed={current.id === s.id} className="min-w-48 rounded-md border border-line bg-control p-3 text-left [overflow-wrap:anywhere] aria-pressed:border-accent" onClick={() => go({ id: String(s.id) })}>
-              <b className="block">{s.name}</b><span className="text-small text-muted">{minute(s.startsAt)} · {labels[s.state]}</span>
-            </button>)}
-          </div>
-          <Run key={current.id} sim={current} scenario={catalog.data.find(s => s.id === current.scenarioId)} />
-        </div>)}
+      : list.isSuccess && sim ? <Run key={sim.id} sim={sim} scenario={catalog.data.find(s => s.id === sim.scenarioId)} /> :
+        (list.isSuccess || !(id > 0)) && <EmptyState title="Simulation unavailable">Check the link or open another Simulation.</EmptyState>)}
   </>
 }
 
@@ -161,7 +172,6 @@ function Allocation({ sim, scenario, seats }: { sim: Simulation; scenario: Scena
 }
 
 function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
-  const [, go] = useSearchParams()
   const [ask, setAsk] = useState<Decision>()
   const cache = useQueryClient()
   const action = useMutation({
@@ -180,7 +190,6 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   const partial = sim.state === "preparing" && !scenario?.courseId && ready > 0 && !release &&
     sim.seats.every(s => ["ready", "removed", "failed", "unallocated"].includes(s.readiness ?? ""))
   const prompt = (op: Action, seat?: SimulationSeat) => {
-    if (op === "end") go({ id: String(sim.id) }, { replace: true })
     action.reset()
     const decision = { op, review: sim.review, seat }
     if (op === "release" && Date.now() >= Date.parse(sim.startsAt)) action.mutate(decision)
@@ -194,7 +203,6 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
   return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
     <section className="panel grid gap-3">
       <div className="flex flex-wrap items-center gap-2"><Badge tone={live ? "ok" : "dim"}>{labels[sim.state]}</Badge><span className="text-small text-muted">{minute(sim.startsAt)}</span></div>
-      <h2 className="text-lead font-bold">{sim.name}</h2>
       <details open={scheduled}><summary>{scenario?.target ?? "Instructions"}</summary>
         <p className="my-2 whitespace-pre-wrap">{sim.description}</p>
         {scenario && available && <Capacity scenario={scenario} seats={sim.seats.length} />}
@@ -289,7 +297,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
   const [attention, setAttention] = useState(false)
   const [search, setSearch] = useState("")
   const ended = sim.state === "ended"
-  const needsHelp = (s: SimulationSeat) => ended ? ["stalled", "unknown", "replaced", "retrying"].includes(s.cleanup ?? "") : (s.readiness === "failed" || s.readiness === "unknown" || s.readiness === "removed" ||
+  const needsHelp = (s: SimulationSeat) => ended ? ["stalled", "unknown", "replaced", "retrying", "removing"].includes(s.cleanup ?? "") : (s.readiness === "failed" || s.readiness === "unknown" || s.readiness === "removed" ||
     s.readiness === "removing" || (s.readiness === "unallocated" && sim.state !== "scheduled"))
   const preparing = sim.seats.filter(s => s.readiness === "preparing").length
   const issues = sim.seats.filter(needsHelp).length
@@ -300,7 +308,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
       <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
     {ended && <Cleanup seats={sim.seats} />}
-    {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go({ id: String(sim.id) }, { replace: true })} />}
+    {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go(old => { old.delete("cleanup"); return old }, { replace: true })} />}
     {!ended && <p className="text-small text-muted">{preparing > 0 && `${preparing} preparing · `}Ready means deployment finished. Desktop access is unverified.</p>}
     {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
@@ -331,7 +339,7 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
               value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
             {stage && <p className="text-small">{stage.says}</p>}
           </div>
-          {!!seat.cleanupId && <Link className="text-small underline" to={`?id=${sim.id}&cleanup=${seat.cleanupId}`}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
+          {!!seat.cleanupId && <Link className="text-small underline" to={"?" + new URLSearchParams({ ...Object.fromEntries(params), cleanup: String(seat.cleanupId) })}>Cleanup job<span className="sr-only"> for {seat.email}</span></Link>}
           {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>
             {open ? "Hide Range" : "View Range"}
           </Button>}

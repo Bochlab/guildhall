@@ -106,6 +106,8 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/ranges/{range}/clear", instructor, s.removeSeat(false)},
 		{"GET /api/teach/simulations/{id}/ranges/{range}", instructor, s.inspectSeat},
 		{"GET /api/teach/simulations/people", instructor, shows(s.catalogErr, s.simulationPeople)},
+		{"GET /api/teach/simulations/page", instructor, shows(s.catalogErr, s.simulationsPage)},
+		{"GET /api/teach/simulations/{id}", instructor, s.simulationList(false)},
 		{"GET /api/teach/simulations", instructor, s.simulationList(false)},
 		{"POST /api/teach/simulations", instructor, sent(s.schedule)},
 		{"GET /api/learn/simulations", everyone, s.simulationList(true)},

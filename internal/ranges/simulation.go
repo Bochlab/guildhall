@@ -18,7 +18,11 @@ func simulationOwner(p db.Person) int64 {
 // SimulationProgress uses saved milestones for the entire roster. Refreshing Teach
 // never calls Ludus per participant or discloses the source log.
 func (r *Ranges) SimulationProgress(ctx context.Context, p db.Person, list []api.Simulation) error {
-	rows, err := db.Or(ctx, r.pool).SimulationSteps(ctx, simulationOwner(p))
+	args := db.SimulationStepsParams{Instructor: simulationOwner(p)}
+	if len(list) == 1 {
+		args.Simulation = list[0].ID
+	}
+	rows, err := db.Or(ctx, r.pool).SimulationSteps(ctx, args)
 	if err != nil {
 		return err
 	}

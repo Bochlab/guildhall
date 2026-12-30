@@ -54,6 +54,8 @@ var rights = map[string]string{
 	"POST /api/teach/simulations/{id}/ranges/{range}/clear": "- x o x o x x",
 	"GET /api/teach/simulations/{id}/ranges/{range}":        "- x o x o x x",
 	"GET /api/teach/simulations/people":                     "- x o x o x x",
+	"GET /api/teach/simulations/page":                       "- x o x o x x",
+	"GET /api/teach/simulations/{id}":                       "- x o x o x x",
 	"GET /api/teach/simulations":                            "- x o x o x x",
 	"POST /api/teach/simulations":                           "- x o x o x x",
 	"GET /api/learn/simulations":                            "- o o o o x x",

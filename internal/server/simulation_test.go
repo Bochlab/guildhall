@@ -531,3 +531,29 @@ func TestSimulationAutomaticCleanup(t *testing.T) {
 		t.Fatal(y)
 	}
 }
+
+func TestSimulationDirectory(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path := a.practicePair(admin, admin)
+	other := a.addPerson("other@example.com", false, true)
+	const page = "/api/teach/simulations/page"
+	read := func(by, query string) []any {
+		return a.must(200, a.do("GET", page+query, nil, "Cookie", by))["items"].([]any)
+	}
+	rows := read(admin, "")
+	if len(rows) != 1 || rows[0].(map[string]any)["participants"] != 2.0 || rows[0].(map[string]any)["seats"] != nil || len(read(other, "")) != 0 || len(read(admin, "?only=attention")) != 0 {
+		t.Fatal("scheduled or private roster", rows)
+	}
+	a.must(200, a.do("POST", path+"deploy", a.reviewPair(admin), "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	for i, seat := range []map[string]any{x, y} {
+		id := seat["rangeId"].(float64)
+		a.waitState(admin, id, "deploying")
+		a.ludus.FinishDeploy(rangeOf(t, a.ludus, fmt.Sprintf("guildhallp%d", i+2)).RangeID, "ERROR")
+		a.waitState(admin, id, "failed")
+	}
+	if rows := read(admin, "?only=attention"); len(rows) != 1 || rows[0].(map[string]any)["issues"] != 2.0 {
+		t.Fatal("failed seats", rows)
+	}
+}

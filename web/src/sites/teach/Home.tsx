@@ -1,3 +1,4 @@
+import { SimulationOverview } from "./SimulationList"
 import { ArrowRight } from "lucide-react"
 import { Link } from "react-router"
 import type { TeachHome, TeachItem } from "@/api/types"
@@ -18,6 +19,7 @@ export function Home() {
         <Button asChild variant="normal"><Link to="/teach/active">In progress</Link></Button>
         <Button asChild><Link to="/teach/assignments/new">New Assignment</Link></Button>
       </PageHeader>
+      <SimulationOverview />
       {home.isError && <ReadError what="What waits for you" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} stale={!!h} className="mb-4" />}
       {home.isPending && <Loading what="what waits for you" />}
       {nothing && <EmptyState art="/art/empty-deps.png" title="No Exams to sign off or deadlines to track">Choose New Assignment to share a published Course or Range. For Campaign portfolios, open <Link className="text-accent underline" to="/teach/classes">Classes</Link> and select a Campaign under Progress.</EmptyState>}

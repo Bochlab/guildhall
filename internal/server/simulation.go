@@ -61,7 +61,11 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request, p identity.Per
 }
 func (s *Server) simulationList(learn bool) asked {
 	return shows(s.catalogErr, func(r *http.Request, p identity.Person) (any, error) {
-		list, err := s.cat.Simulations(r.Context(), p, learn, 0)
+		id := pathID(r)
+		if r.PathValue("id") != "" && id <= 0 {
+			return []api.Simulation{}, nil
+		}
+		list, err := s.cat.Simulations(r.Context(), p, learn, id)
 		if err == nil && !learn && len(list) > 0 {
 			err = s.ranges.SimulationProgress(r.Context(), p, list)
 		}

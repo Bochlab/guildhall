@@ -511,3 +511,44 @@ func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person in
 	}
 	return nil
 }
+
+// SimulationDirectory applies the same readiness and removal rules as an open roster.
+func (c *Catalog) SimulationDirectory(ctx context.Context, by db.Person) ([]api.SimulationRow, error) {
+	instructor := by.ID
+	if by.IsAdmin {
+		instructor = 0
+	}
+	rows, err := db.Or(ctx, c.pool).SimulationDirectory(ctx, instructor)
+	if err != nil {
+		return nil, err
+	}
+	var list []api.SimulationRow
+	for _, r := range rows {
+		if len(list) == 0 || list[len(list)-1].ID != r.ID {
+			list = append(list, api.SimulationRow{ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time})
+		}
+		run := &list[len(list)-1]
+		run.Participants++
+		seat := db.SimulationRosterRow{State: r.State, RangeID: r.RangeID, LastRange: r.LastRange, RangeState: r.RangeState, Unavailable: r.Unavailable, Problem: r.Problem, Removal: r.Removal, RemovalStalled: r.RemovalStalled, RetryAt: r.RetryAt}
+		if r.State == "ended" {
+			switch cleanup(seat) {
+			case "removed", "absent", "unallocated", "cancelled":
+			default:
+				run.Issues++
+			}
+			continue
+		}
+		switch readiness(seat) {
+		case "ready":
+			run.Ready++
+		case "preparing":
+		case "unallocated":
+			if r.State != "scheduled" {
+				run.Issues++
+			}
+		default:
+			run.Issues++
+		}
+	}
+	return list, nil
+}

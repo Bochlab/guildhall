@@ -4345,3 +4345,12 @@ export interface SimulationPerson {
   email: string;
   classes: string[];
 }
+export interface SimulationRow {
+  id: number /* int64 */;
+  name: string;
+  state: string;
+  startsAt: string /* RFC 3339 */;
+  participants: number /* int */;
+  ready: number /* int */;
+  issues: number /* int */;
+}

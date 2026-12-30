@@ -2578,6 +2578,7 @@ WHERE z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bi
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
 JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
 WHERE (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
+AND (CAST(@simulation AS bigint)=0 OR s.id = @simulation)
 AND r.state IN ('launching','deploying','snapshotting','failed');
 
 -- name: InspectSeat :one
@@ -2627,3 +2628,15 @@ AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.i
 -- name: SeatRetry :exec
 UPDATE simulation_seats SET retry_at = @retry_at, removal_stalled = @removal_stalled
 WHERE range_id = CAST(@equipment AS bigint);
+
+-- name: SimulationDirectory :many
+-- No instructions, identities, attempts or deployment logs on the directory and Home.
+SELECT s.id,s.name,s.starts_at,s.state,z.range_id,z.last_range,z.problem,
+ CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
+ CAST(coalesce(r.state,'') AS text) AS range_state
+FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
+LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
+LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
+WHERE (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
+ORDER BY s.id DESC;

@@ -14158,6 +14158,70 @@ func (q *Queries) SignedInFrom(ctx context.Context, arg SignedInFromParams) (Tim
 	return at, err
 }
 
+const simulationDirectory = `-- name: SimulationDirectory :many
+SELECT s.id,s.name,s.starts_at,s.state,z.range_id,z.last_range,z.problem,
+ CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
+ CAST(coalesce(r.state,'') AS text) AS range_state
+FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
+LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
+LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
+WHERE (CAST($1 AS bigint)=0 OR s.instructor_id = $1)
+ORDER BY s.id DESC
+`
+
+type SimulationDirectoryRow struct {
+	ID             int64
+	Name           string
+	StartsAt       Time
+	State          string
+	RangeID        sql.NullInt64
+	LastRange      int64
+	Problem        string
+	Removal        string
+	RetryAt        Time
+	RemovalStalled bool
+	Unavailable    bool
+	RangeState     string
+}
+
+// No instructions, identities, attempts or deployment logs on the directory and Home.
+func (q *Queries) SimulationDirectory(ctx context.Context, instructor int64) ([]SimulationDirectoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationDirectory, instructor)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationDirectoryRow
+	for rows.Next() {
+		var i SimulationDirectoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.StartsAt,
+			&i.State,
+			&i.RangeID,
+			&i.LastRange,
+			&i.Problem,
+			&i.Removal,
+			&i.RetryAt,
+			&i.RemovalStalled,
+			&i.Unavailable,
+			&i.RangeState,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const simulationEquipment = `-- name: SimulationEquipment :many
 SELECT r.id, r.person_id, r.state, r.number, r.ludus_range_id
 FROM simulation_seats z JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
@@ -14311,8 +14375,14 @@ const simulationSteps = `-- name: SimulationSteps :many
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
 JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
 WHERE (CAST($1 AS bigint) = 0 OR s.instructor_id = $1)
+AND (CAST($2 AS bigint)=0 OR s.id = $2)
 AND r.state IN ('launching','deploying','snapshotting','failed')
 `
+
+type SimulationStepsParams struct {
+	Instructor int64
+	Simulation int64
+}
 
 type SimulationStepsRow struct {
 	ID                int64
@@ -14322,8 +14392,8 @@ type SimulationStepsRow struct {
 	CreateAttemptedAt Time
 }
 
-func (q *Queries) SimulationSteps(ctx context.Context, instructor int64) ([]SimulationStepsRow, error) {
-	rows, err := q.db.QueryContext(ctx, simulationSteps, instructor)
+func (q *Queries) SimulationSteps(ctx context.Context, arg SimulationStepsParams) ([]SimulationStepsRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationSteps, arg.Instructor, arg.Simulation)
 	if err != nil {
 		return nil, err
 	}

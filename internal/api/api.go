@@ -3255,3 +3255,13 @@ type SimulationPerson struct {
 	Email   string   `json:"email"`
 	Classes []string `json:"classes"`
 }
+
+type SimulationRow struct {
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	State        string    `json:"state"`
+	StartsAt     time.Time `json:"startsAt"`
+	Participants int       `json:"participants"`
+	Ready        int       `json:"ready"`
+	Issues       int       `json:"issues"`
+}
