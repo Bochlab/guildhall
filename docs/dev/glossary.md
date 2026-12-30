@@ -169,6 +169,9 @@ _Avoid_: Rank (that is a Range design's), tier, grade
 
 ## Ranges
 
+**Range Library**:
+The Admin pages for images and templates, Ansible roles and collections, Ludus Sources and Jobs. The Forge Library holds Courses and Range designs.
+
 **Range design**:
 What a Range is made from: its VMs and networks, with the roles and templates it needs. An Author writes one in the Forge, and several Courses may use it. Files, code and the API call it `blueprint`, which is Ludus's word.
 _Avoid_: Blueprint (in what people read), lab, environment, scenario, template (for the whole range)

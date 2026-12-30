@@ -18,13 +18,18 @@ const STATUSES = ["all", "candidate", "approved", "replaced"] as const
 type StatusFilter = (typeof STATUSES)[number]
 
 /** The roles, collections and templates on the Ludus server. */
-export function Content() {
+export function useDependencies() {
   const list = useQuery({
     queryKey: ["dependencies"], queryFn: () => api<Dependency[]>("/api/dependencies"),
     // Ludus alone knows of builds and of what it holds, whoever started them: read now and then while the page is shown.
     refetchInterval: (q) => (q.state.data?.some((d) => d.build === "building") ? 15_000 : 60_000),
   })
-  const all = list.data ?? []
+  return list
+}
+
+export function Content({ section }: { section?: "Images and templates" | "Ansible" }) {
+  const list = useDependencies()
+  const all = (list.data ?? []).filter((d) => !section || (section === "Ansible" ? d.kind !== "template" : d.kind === "template"))
   // One entry per role, collection, or template: the version that matters, with the others inside it.
   const entries = oneEach(all, (d) => `${d.kind} ${d.name}`)
   const [status, setStatus] = useKept<StatusFilter>("status", "all")
@@ -39,7 +44,9 @@ export function Content() {
   const drifted = count((x) => x.drift === "missing" || x.drift === "differs")
   return (
     <>
-      <PageHeader title="Roles and templates" line="What Range designs need on your Ludus server: roles, collections and templates, and the version of each that it holds." />
+      {section ? <PageHeader title={section} line={section === "Ansible" ? "Roles and collections for your Range designs." : "Find a template for a VM on Ludus."}>
+        <Button variant="primary" asChild><Link to="/admin/library/sources">Browse Sources</Link></Button>
+      </PageHeader> : <PageHeader title="Roles and templates" line="What Range designs need on your Ludus server: roles, collections and templates, and the version of each that it holds." />}
       {toInstall > 0 && (
         <Note tone="warn" className="mb-4">
           <b>{toInstall} approved {toInstall === 1 ? "role or template is" : "roles and templates are"} not installed on Ludus.</b> Range designs that need {toInstall === 1 ? "it" : "them"} launch once you install {toInstall === 1 ? "it" : "them"}.

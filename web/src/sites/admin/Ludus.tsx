@@ -1,3 +1,4 @@
+import { Link as RouterLink } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check as CheckIcon, KeyRound, Plug, RefreshCw } from "lucide-react"
 import { useState, type ReactNode } from "react"
@@ -30,7 +31,7 @@ export function LudusLink() {
 
   return (
     <>
-      <PageHeader title="Ludus">
+      <PageHeader title="Ludus" line={<>For templates, Ansible and builds, open the <RouterLink className="font-semibold text-accent hover:underline" to="/admin/library">Range Library</RouterLink>.</>}>
         <Button variant={entering ? "normal" : "primary"} onClick={() => link.refetch()} disabled={link.isFetching}>
           <RefreshCw aria-hidden className={link.isFetching ? "animate-spin" : ""} /> Check again
         </Button>

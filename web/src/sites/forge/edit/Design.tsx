@@ -1,10 +1,12 @@
+import { Link } from "react-router"
+import { useMe } from "@/shared/me"
 import { NetworkRound } from "./NetworkRound"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { Fragment, type ReactNode, startTransition, useContext, useMemo, useRef, useState } from "react"
 import { api, bytes } from "@/api/client"
 import type { Blueprint, Dependency, FileChange, Forge, LudusTemplate, ProjectDetail, VM } from "@/api/types"
-import { Button, Input, Label, Note } from "@/components/ui"
+import { Button, Input, Label, Note, ReadState } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { fileUrl, textOf } from "@/lib/forge"
 import { shortHost } from "@/lib/theme"
@@ -284,6 +286,7 @@ async function roleFolder(name: string, paths: string[], read: (path: string) =>
 /** The roles of a VM. Offered are those a published Range design uses, which are no new code, and the project's own. */
 function Roles({ x, at }: { x: Design; at: Path }) {
   const { w } = useContext(Editing)
+  const me = useMe()
   const live = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const [problem, setProblem] = useState(""), [busy, setBusy] = useState(false)
   const removeRole = useRemove(x.config)
@@ -334,6 +337,13 @@ function Roles({ x, at }: { x: Design; at: Path }) {
         ))}
         <Undo y={x.config} list={at} i={used.length} as="li" />
       </ul>
+      {!w.linked && <>
+        <h3 className="mt-3 text-small font-semibold">Add configuration</h3>
+        <ReadState query={live} what="published roles" />
+        {live.isSuccess && !offered.length && <p className="text-small text-muted">No more roles to add from this project or published designs.</p>}
+        {me?.isAdmin ? <Link className="text-small font-semibold text-accent hover:underline" to="/admin/library/ansible">Open Ansible in the Range Library</Link>
+          : <p className="text-small text-muted">Ask an Admin to review missing roles in the Range Library.</p>}
+      </>}
       {!w.linked && offered.length > 0 && (
         <select aria-label="Add a role" className="input mt-1.5" value="" disabled={busy} onChange={(e) => void add(e.target.value)}>
           <option value="">{busy ? "Adding..." : "Add a role"}</option>

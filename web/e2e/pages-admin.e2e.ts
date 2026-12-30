@@ -17,6 +17,10 @@ test("an Admin's pages", () => everyPage("admin", [
   "/admin/ludus/ranges", // with the Instructor's failed Range open on it
   "/admin/ludus/content",
   "/admin/ludus/sources",
+  "/admin/library",
+  "/admin/library/ansible",
+  "/admin/library/sources",
+  "/admin/library/jobs",
   "/admin/settings",
   "/admin/settings/forge",
   "/admin/settings/records",

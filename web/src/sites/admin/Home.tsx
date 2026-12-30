@@ -3,7 +3,7 @@ import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { RangesPage, ServiceHealth, Status } from "@/api/types"
 import { CheckRow } from "@/components/more"
-import { Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { Button, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { local, minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
 
@@ -17,7 +17,9 @@ export function Home() {
   const ranges = useLive<RangesPage>(["ranges", "count"], "/api/ranges/page?limit=0").data?.ranges
   return (
     <>
-      <PageHeader title="Admin" />
+      <PageHeader title="Admin" line="Find templates and manage Ansible roles and collections in the Range Library.">
+        <Button asChild variant="primary"><Link to="/admin/library">Range Library</Link></Button>
+      </PageHeader>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
         <section className="panel" aria-labelledby="wrong-title">
           <h2 id="wrong-title" className="section-title mb-2">Needs attention</h2>

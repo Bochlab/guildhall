@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query"
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
 import { GitBranch, PackageOpen } from "lucide-react"
-import { useState } from "react"
 import { useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { LudusAsset, LudusSources } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
+import { useKept } from "@/shared/place"
 import { minute } from "@/lib/format"
 import { found, PAGE, ShowMore } from "@/shared/Listing"
 import { SearchBox } from "@/shared/SearchBox"
@@ -22,15 +22,19 @@ function useSources(id = "") {
 }
 
 export function Sources() {
+  const qc = useQueryClient()
+  const fetching = useIsFetching({ queryKey: ["ludus-sources"] })
   const list = useSources()
   const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useKept("sources", "")
   const sources = list.data?.sources ?? []
   const selected = sources.find((s) => s.id === params.get("source"))
   const visible = sources.filter((s) => found(search, [s.id, s.name, s.description]))
   return (
     <>
-      <PageHeader title="Sources" line="Explore the blueprints and dependencies registered on your Ludus server. Browsing leaves the server unchanged." />
+      <PageHeader title="Sources" line="Explore the blueprints and dependencies registered on your Ludus server. Browsing leaves the server unchanged.">
+        <Button variant="primary" onClick={() => qc.invalidateQueries({ queryKey: ["ludus-sources"] })} disabled={!!fetching}>Refresh Sources</Button>
+      </PageHeader>
       {list.isPending && <Loading what="Ludus Sources" />}
       {list.isError && <ReadError what="Ludus Sources" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} />}
       {list.data && (sources.length === 0 ? <EmptyState title="No Sources registered">Add a Source in Ludus, then return here to browse it.</EmptyState> :
@@ -63,9 +67,9 @@ export function Sources() {
 
 function Catalog({ id }: { id: string }) {
   const list = useSources(id)
-  const [search, setSearch] = useState("")
-  const [kind, setKind] = useState("")
-  const [max, setMax] = useState(PAGE)
+  const [search, setSearch] = useKept("assets-" + id, "")
+  const [kind, setKind] = useKept("kind-" + id, "")
+  const [max, setMax] = useKept("max-" + id, PAGE)
   const all = list.data?.assets ?? []
   const results = all.filter((a) => (!kind || a.kind === kind) && found(search, [a.id, a.name, a.description, a.version, ...a.requires]))
   return (
