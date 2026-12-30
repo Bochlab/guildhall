@@ -213,7 +213,7 @@ function NextStep({ lead, today, next, assigned, current, running }: { lead?: Wo
   } : current ? {
     label: allDone ? "Caught up · Try a Course" : "Suggested Course", title: current.title,
     line: "This public Course is open and you haven’t started it. Preview its outline before deciding whether to begin.",
-    href: courseHref(current.slug), action: "Preview Course",
+    href: courseHref(current.slug), action: "Preview",
   } : allDone ? {
     label: "Caught up", title: "Everything assigned to you is finished", line: "Review your results or explore a different topic.",
     href: "/learning/results", action: "Review results",
