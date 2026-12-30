@@ -8,7 +8,7 @@ Open **Learn > Courses**. Each card shows the topic, progress and whether a Rang
 
 ![Course cards for GOAD, DRACARYS and other directory labs with Range labels](assets/courses.webp)
 
-Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** puts the Course on Home without starting it.
+Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** saves that release under **My Learning > Saved** in this browser for your account without starting it.
 
 ![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
 
@@ -26,7 +26,7 @@ At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, 
 
 ## Follow a Path
 
-**Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from Home.
+**Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from **My Learning > Saved**.
 
 ![Two assigned Campaigns above self-paced paths for developers and security assessment](assets/paths.webp)
 

@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { test } from "./server"
-import { onAdminPage, page, person, shots } from "./staff"
+import { admin, onAdminPage, page, person, shots } from "./staff"
 
 onAdminPage(async () => {})
 
@@ -23,4 +23,27 @@ test("My Learning is directly below Home for learners and staff", async () => {
     await expect(p.getByRole("heading", { name: "My Learning" })).toBeVisible()
     if (p === learner) await shots(p, "learning-empty")
   }
+})
+
+test("Saved keeps unavailable releases removable and reports blocked storage", async () => {
+  const p = await person("willow@example.com", {})
+  await p.goto("/learning/saved")
+  const me = await (await p.request.get("/api/me")).json()
+  await p.evaluate(id => localStorage.setItem("guildhall-saved-" + id, "701,702-703"), me.id)
+  await p.reload()
+  await expect(p.getByText("Unavailable Course")).toBeVisible({ timeout: 3000 })
+  await expect(p.getByText("Unavailable Path")).toBeVisible()
+  await shots(p, "saved-unavailable")
+  await p.getByRole("button", { name: /Remove Unavailable Course/ }).click()
+  await expect(p.getByText("Unavailable Course")).toHaveCount(0)
+  expect((await p.request.post("/api/logout")).ok()).toBe(true)
+  expect((await p.request.post("/api/login", { data: admin })).ok()).toBe(true)
+  await p.reload()
+  await expect(p.getByText("Nothing saved yet")).toBeVisible()
+  await expect(p.getByText("Unavailable Path")).toHaveCount(0)
+  await p.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("Denied") } }))
+  await p.reload()
+  await expect(p.getByRole("alert")).toContainText("storage")
+  await expect(p.getByText("Nothing saved yet")).toHaveCount(0)
+  await p.context().close()
 })

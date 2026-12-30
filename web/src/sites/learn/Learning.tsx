@@ -4,7 +4,7 @@ import { EmptyState, Loading, PageHeader, ReadError } from "@/components/ui"
 import { courseHref } from "@/lib/course"
 import { Current } from "./Current"
 import { useLive } from "@/shared/live"
-import { useSaved } from "@/shared/SavedCourses"
+import { Saved } from "@/shared/SavedCourses"
 import { SimulationNotice, useSimulations } from "@/shared/SimulationNotice"
 
 export function Simulations() {
@@ -22,16 +22,15 @@ export function Simulations() {
 export function Learning() {
   const { pathname } = useLocation()
   const home = useLive<Home>(["home"], "/api/home")
-  const saved = useSaved()
   const current = pathname === "/learning"
   const later = pathname.endsWith("/saved")
   const rows =
-    home.data?.courses?.filter(c => later ? saved.saved(c.id) : c.status === "passed").map(c => ({ href: courseHref(c.slug), title: c.title })) ?? []
+    home.data?.courses?.filter(c => c.status === "passed").map(c => ({ href: courseHref(c.slug), title: c.title })) ?? []
   return <>
     <PageHeader title="My Learning" />
     {home.isPending ? <Loading what="your learning" /> : home.isError ?
       <ReadError what="My Learning" error={home.error} onRetry={() => home.refetch()} retrying={home.isFetching} /> :
-      current ? <Current home={home.data} /> : rows.length ? <ul className="rows">{rows.map((r,i) => <li key={i}><Link className="way" to={r.href}>{r.title}</Link></li>)}</ul> :
+      current ? <Current home={home.data} /> : later ? <Saved courses={home.data.courses} /> : rows.length ? <ul className="rows">{rows.map((r,i) => <li key={i}><Link className="way" to={r.href}>{r.title}</Link></li>)}</ul> :
         <EmptyState small title={current ? "No current work" : later ? "Nothing saved yet" : "No results yet"}>
           {current ? "Start a Course or check back for assignments." : later ? "Save a Course or Path to preview it later." : "Your completed work will appear here."}
           {" "}<Link to="/courses" className="text-accent underline">Browse Courses</Link>

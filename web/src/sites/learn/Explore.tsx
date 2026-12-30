@@ -52,7 +52,7 @@ function PathDetail({ path }: { path: StudyPath }) {
         <Button variant="normal" onClick={() => toggle(path.key)}>
           {saved(path.key) ? <><BookmarkCheck aria-hidden />Remove from saved</> : <><Bookmark aria-hidden />Save path</>}
         </Button>
-        <p className="text-small" role="status">{saved(path.key) ? "Saved to Home in this browser." : "Take these Courses in any order."}</p>
+        <p className="text-small" role="status">{saved(path.key) ? <Link className="underline" to="/learning/saved">Saved to My Learning in this browser.</Link> : "Take these Courses in any order."}</p>
         {error && <StorageError />}
       </div>
       <CampaignProgress label="Path progress" done={done} total={steps.length} position={here?.position} progress={c?.progress} />

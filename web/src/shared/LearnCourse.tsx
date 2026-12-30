@@ -26,6 +26,7 @@ import { useWay, Way } from "@/shared/WayView"
 export function LearnCoursePage() {
   const slug = useParams().slug ?? ""
   const course = useLearnCourse(slug)
+  const savedVersion = new URLSearchParams(useLocation().search).get("saved")
   const navigate = useNavigate()
   const cache = useQueryClient()
   const start = useMutation({
@@ -44,6 +45,7 @@ export function LearnCoursePage() {
   if (!c && course.isError) return <><PageHeader title="Course" /><NoCourse course={course} /></>
   if (!c) return <><PageHeader title="Course" /><Loading what="the Course" /></>
   if (elsewhere) return elsewhere
+  if (savedVersion && String(c.id) !== savedVersion) return <><PageHeader title="Course" /><Note tone="warn">The saved release has changed. <Link className="underline" to="/learning/saved">Check saved items</Link></Note></>
   const units = rangeUnits(c.units)
   const practice = units.some((u) => u.moveOn === "NotApplicable")
   // One ordered outline: every unit that launches (a Range Unit, an activity the Course player records, a

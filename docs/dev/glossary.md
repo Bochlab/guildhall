@@ -28,7 +28,7 @@ One scheduled run of a Scenario. The instructor chooses participants, prepares a
 
 **My Learning**
 
-Home links to My Learning. Current holds personal work, Saved holds bookmarks and Results holds recorded outcomes. Open Path returns to a saved path. Start Course records the release on the server, even before the first VM launch or submission. Continue resumes active work. Saved Courses open their previews. Expand Completed to review passed Courses. Save for later stores version IDs in the signed-in learner’s browser. It records no attempt. A replacement version needs a new bookmark. Removing a link leaves recorded work intact.
+Home links to My Learning. Current holds personal work, Saved holds bookmarks and Results holds recorded outcomes. Open Path returns to a saved path. Start Course records the release on the server, even before the first VM launch or submission. Continue resumes active work. Saved Courses open their previews. Open Results to review completed work. Save for later stores version IDs in the signed-in learner’s browser. It records no attempt. A replacement version needs a new bookmark. Removing a link leaves recorded work intact.
 
 **Course package**:
 The cmi5 ZIP of one Course: its `cmi5.xml`, one Guildhall entry and learner data per assignable unit, and the Course's pages and media, never its answers, Checks or range configs. Guildhall generates it the same way every time.

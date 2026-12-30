@@ -2,9 +2,8 @@ import { ArrowRight, Bookmark, BookmarkCheck, Route } from "lucide-react"
 import { useState, useSyncExternalStore } from "react"
 import { Link } from "react-router"
 import type { HomeCourse } from "@/api/types"
-import { Button } from "@/components/ui"
-import { courseHref, STANDING, unitHref } from "@/lib/course"
-import { keep, kept } from "@/lib/kept"
+import { Button, EmptyState } from "@/components/ui"
+import { courseHref, STANDING } from "@/lib/course"
 import { studyPaths } from "@/lib/paths"
 import { useMe } from "./me"
 
@@ -20,25 +19,29 @@ function subscribe(update: () => void) {
 // Only version IDs live on this device. Resolve names and links against today's grants.
 export function useSaved() {
   const person = useMe()?.id
-  const key = `saved-${person}`
-  const read = () => person ? kept(key) ?? "" : ""
+  const key = `guildhall-saved-${person}`
+  const read = () => {
+    try { return person ? localStorage.getItem(key) ?? "" : "" }
+    catch { return null }
+  }
   const ids = useSyncExternalStore(subscribe, read)
   const [error, setError] = useState(false)
   function toggle(id: number | string) {
-    if (!person) return
-    const current = new Set(read().split(",").filter(Boolean))
+    const raw = read()
+    if (!person || raw === null) return
+    const current = new Set(raw.split(",").filter(Boolean))
     if (!current.delete(String(id))) current.add(String(id))
     const next = [...current].join(",")
-    keep(key, next)
+    try { localStorage.setItem(key, next) } catch { setError(true); return }
     setError(read() !== next)
     window.dispatchEvent(new Event("guildhall-saved"))
   }
-  const selected = new Set(ids.split(","))
-  return { ready: !!person, saved: (id: number | string) => selected.has(String(id)), toggle, error }
+  const selected = new Set((ids ?? "").split(",").filter(Boolean))
+  return { ids: [...selected], blocked: ids === null, ready: !!person && ids !== null, saved: (id: number | string) => selected.has(String(id)), toggle, error: error || ids === null }
 }
 
 export function StorageError() {
-  return <p className="text-small" role="alert">This browser couldn’t update saved items. Allow site storage and try again.</p>
+  return <p className="text-small" role="alert">This browser couldn’t access saved items. Allow site storage and try again.</p>
 }
 
 export function SaveCourse({ id, bookmarks }: { id: number; bookmarks: ReturnType<typeof useSaved> }) {
@@ -49,8 +52,8 @@ export function SaveCourse({ id, bookmarks }: { id: number; bookmarks: ReturnTyp
       {active ? <><BookmarkCheck aria-hidden />Remove from saved</> : <><Bookmark aria-hidden />Save for later</>}
     </Button>
     <p className="basis-full text-small text-muted" role="status">
-      {active ? <>Saved to <Link className="underline" to="/">Home</Link> in this browser. Saving leaves progress unchanged.</> :
-        "Start to track progress on Home, or save to Home in this browser."}
+      {active ? <>Saved to <Link className="underline" to="/learning/saved">My Learning · Saved</Link> in this browser. Saving leaves progress unchanged.</> :
+        "Save a preview in My Learning on this browser. Start Course records your progress."}
     </p>
     {error && <StorageError />}
   </>
@@ -65,54 +68,42 @@ export function RemoveSaved({ id, title, toggle }: {
   </Button>
 }
 
-export function MyLearning({ courses = [], current }: { courses?: HomeCourse[]; current?: number }) {
-  const { saved, toggle, error } = useSaved()
-  const others = courses.filter((c) => c.id !== current)
-  const active = others.filter((c) => c.status === "in_progress").sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
-  const later = others.filter((c) => saved(c.id) && c.status === "not_started")
-  const completed = others.filter((c) => c.status === "passed").sort((a, b) => a.title.localeCompare(b.title))
-  const paths = studyPaths(courses).filter((path) => saved(path.key))
-  if (!paths.length && !active.length && !later.length && !completed.length) return null
-
-  function courseRow(c: HomeCourse) {
-    return <li key={c.id} className="flex items-center gap-1">
-      <Link className="home-learning-link" to={c.next ? unitHref(c.slug, c.next) : courseHref(c.slug)}>
-        <img className="hidden h-14 w-24 rounded-md object-cover sm:block" alt="" loading="lazy" src={c.banner ? `/api/courses/${c.id}/files/banner.png` : "/art/banner-generic.png"} />
-        <span>
-          <span className="block text-small text-muted">{saved(c.id) && "Saved Course · "}{STANDING[c.status]?.[0]}</span>
-          <strong>{c.title}</strong>
-          {c.next && <span className="block text-small">{c.next.title} · {c.next.unitsPassed ?? 0} of {c.next.units ?? 0} done</span>}
-          {c.status === "in_progress" && !c.next && <span className="block text-small">Open the Course to check availability</span>}
-        </span>
-        <span className="inline-flex items-center gap-1 text-small font-semibold text-accent">
-          {c.status === "passed" ? "Review" : c.next ? "Continue" : c.status === "in_progress" ? "Open" : "Preview"} <ArrowRight className="size-4" aria-hidden />
-        </span>
-      </Link>
-      {saved(c.id) && <RemoveSaved id={c.id} title={c.title} toggle={toggle} />}
-    </li>
-  }
-  return (
-    <section className="home-box" aria-labelledby="learning-title">
-      <h2 className="section-title mb-2" id="learning-title">My learning</h2>
-      <ul className="divide-y divide-border">
-        {paths.map((path) => <li key={path.key} className="flex items-center gap-1">
-          <Link className="home-learning-link" to={`/campaigns/explore/${path.key}`}>
-            <span>
-              <span className="block text-small text-muted">Saved path · {path.courses.filter((c) => c.status === "passed").length} of {path.courses.length} Courses done</span>
-              <strong>{path.title}</strong>
-            </span>
-            <span className="home-open-path text-small font-semibold"><Route className="size-4" aria-hidden />Open Path</span>
-          </Link>
-          <RemoveSaved id={path.key} title={path.title} toggle={toggle} />
-        </li>)}
-        {active.map(courseRow)}
-        {later.map(courseRow)}
-      </ul>
-      {completed.length > 0 && <details className="mt-1">
-        <summary className="py-2 text-small font-semibold text-muted">Completed ({completed.length})</summary>
-        <ul className="divide-y divide-border">{completed.map(courseRow)}</ul>
-      </details>}
-      {error && <StorageError />}
-    </section>
-  )
+export function Saved({ courses = [], current, compact = false }: { courses?: HomeCourse[]; current?: number; compact?: boolean }) {
+  const me = useMe()
+  const { ids, toggle, blocked, error } = useSaved()
+  const versions = new Map(courses.map(c => [String(c.id), c]))
+  const paths = new Map(studyPaths(courses).map(p => [p.key, p]))
+  const items = ids.map(id => {
+    const c = versions.get(id)
+    const path = paths.get(id)
+    if (c) return { id: c.id, title: c.title, href: `${courseHref(c.slug)}?saved=${c.id}`, kind: "Preview",
+      detail: `Saved Course · v${c.version} · ${STANDING[c.status]?.[0] ?? c.status}` }
+    if (path) return { id, title: path.title, href: `/campaigns/explore/${id}`, kind: "Open Path",
+      detail: `Saved path · ${path.courses.filter(c => c.status === "passed").length} of ${path.courses.length} Courses done` }
+    return { id, title: id.includes("-") ? "Unavailable Path" : "Unavailable Course", href: "", kind: "",
+      detail: "The release or its steps changed, or you no longer have access. Browse again to save a current version." }
+  })
+  const shown = compact ? items.filter(i => i.href && i.id !== current).slice(-1) : items
+  const completed = compact ? courses.filter(c => c.status === "passed") : []
+  if (compact && !shown.length && !completed.length) return null
+  return <section className="home-box" aria-label="My learning">
+    <h2 className="section-title mb-2">{compact ? <Link to={shown.length ? "/learning/saved" : "/learning/results"}>{shown.length ? "Saved" : "Progress"}</Link> : "Saved"}</h2>
+    {!compact && <p className="mb-3 text-small text-muted [overflow-wrap:anywhere]">Only for {me?.email} on this browser. Previewing or removing a bookmark leaves your progress and equipment unchanged.</p>}
+    {error && <StorageError />}
+    {!blocked && !shown.length && <EmptyState small title="Nothing saved yet">
+      Save a preview from <Link className="underline" to="/courses">Courses</Link> or <Link className="underline" to="/campaigns">Paths</Link>.
+    </EmptyState>}
+    <ul className="divide-y divide-border">{shown.map(item => <li key={item.id} className="flex items-center gap-2">
+      {item.href ? <Link className="home-learning-link" to={item.href}>
+        <span><span className="block text-small text-muted">{item.detail}</span><strong>{item.title}</strong></span>
+        <span className="home-open-path text-small font-semibold">{item.kind === "Open Path" ? <Route className="size-4" aria-hidden /> : <ArrowRight className="size-4" aria-hidden />}{item.kind}</span>
+      </Link> : <div className="flex-1 py-3"><strong>{item.title}</strong><p className="text-small text-muted">{item.detail}</p></div>}
+      <RemoveSaved id={item.id} title={item.title} toggle={toggle} />
+    </li>)}</ul>
+    {completed.length > 0 && <details>
+      <summary className="py-2 text-small font-semibold text-muted">Completed ({completed.length})</summary>
+      <Link className="home-learning-link" to={courseHref(completed[0].slug, completed[0].style)}>Review {completed[0].title}</Link>
+      <Link className="text-accent underline" to="/learning/results">All results</Link>
+    </details>}
+  </section>
 }

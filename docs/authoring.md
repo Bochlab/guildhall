@@ -63,9 +63,9 @@ For an imported publisher ZIP, review its package outline under **Courses > All 
 
 ### Study at your own pace
 
-In **Learn > Courses**, open a card to see the description, outline and Range requirements. Choose **Start Course** to open the first available Unit, or **Save for later** to bookmark that release under **My learning** on Home in this browser. A bookmark records no progress and launches no Range. Home also shows the next lesson and keeps passed Courses under **Completed**.
+In **Learn > Courses**, open a card to see the description, outline and Range requirements. Choose **Start Course** to open the first available Unit, or **Save for later** to bookmark that release under **My Learning > Saved** for your account in this browser. A bookmark records no progress and launches no Range. Home shows the next lesson. Find completed work in **My Learning > Results**.
 
-In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link on Home.
+In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link under **My Learning > Saved**.
 
 ### Keep notes and draft a report
 

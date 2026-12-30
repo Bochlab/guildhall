@@ -13,7 +13,7 @@ import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { busy, RangeFor, rangeName, StateBadge, useRankOf } from "@/shared/RangeState"
 import { useLive, useNews } from "@/shared/live"
-import { MyLearning, RemoveSaved, StorageError, useSaved } from "@/shared/SavedCourses"
+import { Saved, RemoveSaved, StorageError, useSaved } from "@/shared/SavedCourses"
 import { useMe } from "@/shared/me"
 import { useNow } from "@/shared/now"
 import { SimulationNotice, useSimulations } from "@/shared/SimulationNotice"
@@ -92,7 +92,7 @@ function TraineeHome({ me, home, returning }: { me: Me; home: HomeData; returnin
           {simulations.isError && <ReadError what="Simulations" error={simulations.error} onRetry={() => simulations.refetch()} retrying={simulations.isFetching} />}
           <SimulationNotice home />
           <NextStep current={home.courses?.find(c => c.id === home.continue?.version)} running={mine.some(r => r.course === home.continue?.course && r.unit === home.continue?.unit && r.state === "deployed")} next={home.continue} assigned={assigned} firstProject={firstProject} />
-          <MyLearning courses={home.courses} current={home.continue?.version} />
+          <Saved compact courses={home.courses} current={home.continue?.version} />
           {!!home.cards?.length && <Suspense><DueCards cards={home.cards} /></Suspense>}
           <Assignments groups={groups} today={today} firstProject={firstProject} />
           {!!classes?.length && <Classes names={classes} />}
