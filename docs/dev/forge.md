@@ -4,7 +4,7 @@ How content is written, tested, approved and released.
 
 ## Finding and preparing work
 
-Open **Courses** for draft and released cards. A card opens a saved overview with the learner outline, Path membership and links to editing and publication. The list view retains the review workflow. The existing project and library URLs still open. **Ranges** holds reusable designs. **Scenarios** pairs one published design or CTF unit with instructions for [Simulations](ranges.md#simulations).
+Open **Courses** for draft and released cards. A card opens a saved overview with the learner outline, Path membership and links to editing and publication. The list view retains the review workflow. The existing project and library URLs still open. **Ranges** holds reusable designs. **Scenarios** shows availability, version and cost per participant. Search approved practice designs or graded activities, write a briefing and compare the advance, live and staff previews. Only instructors can schedule [a run](ranges.md#simulations). See [Simulations](ranges.md#simulations).
 
 **Paths** reads existing Course tags and separate ordered drafts. Saving a draft never edits a Course. An Admin publishes the exact reviewed order after the server checks every Course is public and approved. Learn only adds an order when the learner can open every step. A Campaign copies the order into Teach and keeps its own membership, dates and assessment rules.
 
