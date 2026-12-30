@@ -75,3 +75,28 @@ test("a new Admin can find the path from a VM to an assignment", async () => {
     await shots(page, "tour-" + name)
   }
 })
+
+test("Commando uses Windows even when only the built image is visible", async () => {
+  await finishBuild("commando-vm-template")
+  await page.goto("/admin/library")
+  await page.getByRole("link", { name: "Use in a Range with commando-vm-template" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Title").fill("Operator station")
+  await dialog.getByRole("button", { name: "Create project" }).click()
+  const system = page.getByLabel("System", { exact: true }).first()
+  await expect(system).toHaveValue("windows")
+  await system.selectOption("linux")
+  await expect(page.getByText(/Commando needs Windows/).first()).toBeVisible()
+  await shots(page, "commando-warning")
+  await system.selectOption("windows")
+  await expect(page.getByText(/Commando needs Windows/)).toHaveCount(0)
+  await shots(page, "commando-fixed")
+})
+
+test("a Source shows which requirements need attention", async () => {
+  await page.goto("/admin/library/sources?source=training-labs")
+  await expect(page.getByText("No install recorded by this Source")).toHaveCount(0)
+  await expect(page.getByText("2 requirements to check")).toBeVisible()
+  await checkAll(page, "Source requirements")
+  await shots(page, "requirements")
+})

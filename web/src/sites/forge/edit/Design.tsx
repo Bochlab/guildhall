@@ -32,7 +32,9 @@ const num = (v: unknown) => number(text(v)) ?? 0
 const word = (v: unknown) => String(number(text(v)) ?? text(v))
 export const shortName = (hostname: string) => shortHost(hostname)
 const PREFIX = /^\{\{\s*range_id\s*\}\}-/
+const commando = "commando-vm-template"
 const windowsLike = (template: string) => template.startsWith("win")
+const windowsDefault = (template: string) => template === commando || windowsLike(template)
 
 /** What a range config makes, as the server reads it: its VMs, the router first, and its network. The map follows what is
  * typed, which the server has not seen, so the browser reads it too; yaml_edit_test.go holds both readings together. */
@@ -149,14 +151,14 @@ function useTemplates(w: Work) {
     const there = all.data?.templates ?? [], names = there.map((t) => t.name)
     return [
       ...there.map((t) => ({ ...t, says: t.built ? "" : "not built yet" })),
-      ...(mine.data ?? []).filter((n) => n && !names.includes(n)).map((name) => ({ name, windows: windowsLike(name), says: "this project's own: an Admin approves it" })),
+      ...(mine.data ?? []).filter((n) => n && !names.includes(n)).map((name) => ({ name, windows: windowsDefault(name), says: "this project's own: an Admin approves it" })),
     ].sort((a, b) => a.name.localeCompare(b.name))
   }, [all.data, mine.data])
 }
 type Templates = ReturnType<typeof useTemplates>
 const labelled = (all: Templates) => all.map((t): [string, string] => [t.name, t.name + (t.says && " (" + t.says + ")")])
 /** Whether a template is of Windows: as Ludus says, or else by its name. */
-const isWindows = (all: Templates, name: string) => all.find((t) => t.name === name)?.windows ?? windowsLike(name)
+const isWindows = (all: Templates, name: string) => all.find((t) => t.name === name)?.windows ?? windowsDefault(name)
 
 export function NewVM({ x, onClose }: { x: Design; onClose: () => void }) {
   const { go } = useContext(Editing)
@@ -196,7 +198,7 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
   const templates = useTemplates(w)
   if (y.get(at) === BY_HAND) return <Panel id="item-title" title="VM"><Note tone="info">This VM is written by hand, with YAML that no form shows. Change it in the range config.</Note></Panel>
   const windows = vm.windows !== undefined, full = inRange(text(vm.hostname)).length
-  const long = (windows || windowsLike(template)) && full > 15 && full
+  const long = (windows || windowsDefault(template)) && full > 15 && full
   // The Workstation is named by the VM's name, and offers its template.
   const rename = (short: string) => {
     const to = (PREFIX.exec(name)?.[0] ?? "") + short.replace(/\s+/g, "-")
@@ -237,7 +239,10 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
         <NumberField y={y} at={[...at, "cpus"]} label="CPUs" min={1} max={512} />
         <div className="mt-3.5">
           <Label htmlFor={id + "/system"} className="mb-1.5 text-small font-semibold">System</Label>
-          <select id={id + "/system"} className="input" value={windows ? "windows" : "linux"} onChange={(e) => y.run((s) => system(s, e.target.value === "windows"), at)}><option value="linux">Linux</option><option value="windows">Windows</option></select>
+          <select id={id + "/system"} className="input" value={windows ? "windows" : "linux"} aria-describedby={template === commando && !windows ? id + "/system-hint" : undefined} onChange={(e) => y.run((s) => system(s, e.target.value === "windows"), at)}><option value="linux">Linux</option><option value="windows">Windows</option></select>
+          {template === commando && !windows && <p id={id + "/system-hint"} role="alert" className="mt-2 text-small text-gold">
+            Commando needs Windows. Select Windows here so Ludus can connect to the VM.
+          </p>}
         </div>
         <TextField y={y} at={[...at, "hostname"]} label="Hostname" mono bad={badHostname(text(vm.hostname))} hint={long ? `With the Range's ID it has ${long} characters, and Windows keeps the first 15.` : undefined} />
       </div>

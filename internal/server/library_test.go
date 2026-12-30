@@ -3,6 +3,8 @@ package server_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -138,4 +140,57 @@ func TestReviewTemplateBeforeBuilding(t *testing.T) {
 	if state, _ := a.ludus.TemplateState(fresh); state != "building" {
 		t.Fatal("build did not start", state)
 	}
+}
+
+// A built VM without a visible recipe gets a name-based OS from Ludus.
+// Its fallback for commando-vm-template is Linux, so it would wait for SSH.
+func TestCommandoUsesWindows(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	a.ludus.AddTemplate("commando-vm-template")
+	req := map[string]string{"kind": "design", "slug": "operators", "title": "Operators", "template": "commando-vm-template"}
+	id := a.must(201, a.do("POST", "/api/forge/projects", req, "Cookie", admin))["projectId"]
+	path := fmt.Sprintf("/api/forge/projects/%v", id)
+	project := func() map[string]any { return a.must(200, a.do("GET", path, nil, "Cookie", admin)) }
+	if got := sliceOf(project()["problems"]); len(got) != 0 {
+		t.Errorf("new Commando draft: %v", got)
+	}
+	get, _ := http.NewRequest("GET", a.url+path+"/files/1/blueprints/operators/range-config.yml", nil)
+	get.Header.Set("Cookie", admin)
+	res, err := http.DefaultClient.Do(get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != 200 || !bytes.Contains(b, []byte("windows:")) || bytes.Contains(b, []byte("linux:")) {
+		t.Error("new draft would not use WinRM")
+	}
+	const bad = "ludus:\n  - {vm_name: server, hostname: server, template: commando-vm-template, linux: true, vlan: 10, ip_last_octet: 10, ram_gb: 2, cpus: 2}\n"
+	save := func(config string) {
+		a.must(200, a.save(admin, id, map[string]string{"blueprints/operators/range-config.yml": config}))
+	}
+	save(bad)
+	probs := sliceOf(project()["problems"])
+	if len(probs) != 1 || probs[0].(map[string]any)["field"] != "ludus/0/system" || !strings.Contains(fmt.Sprint(probs), "Windows") {
+		t.Errorf("Linux selection needs an actionable Check: %v", probs)
+	}
+	release := func(revision int) resp {
+		return a.do("POST", path+"/release", map[string]any{"base": revision}, "Cookie", admin)
+	}
+	if r := release(2); r.status != 422 {
+		t.Errorf("Linux draft reached release: %d", r.status)
+	}
+	save(strings.Replace(bad, "linux: true", "windows: {sysprep: false}", 1))
+	if got := sliceOf(project()["problems"]); len(got) != 0 {
+		t.Errorf("corrected draft: %v", got)
+	}
+	rel := a.must(200, release(3))
+	run := a.must(202, a.testUnit(admin, rel["id"], ""))["id"].(float64)
+	a.waitState(admin, run, "deploying")
+	cfg := a.ludus.Ranges()[a.deployingRange()].Config
+	if !strings.Contains(cfg, "windows:") || strings.Contains(cfg, "linux: true") {
+		t.Error("wrong guest system sent to Ludus")
+	}
+	a.deployed(admin, run)
 }

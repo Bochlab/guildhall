@@ -46,6 +46,8 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 Open **Admin > Range Library**. Search **Images and templates** by name or filter for **Built**. Choose **Use in a Range** to start a draft with that template on its first VM. Check the guest settings in the Forge and run a Test run before publishing. Creating the draft starts no machines. **Jobs** shows active builds and recorded installations.
 
+For **commando-vm-template**, check that the VM's **System** is **Windows**. An older draft may have Linux selected. That makes Ludus wait for SSH even after Windows starts. Change the selection, save the draft and start a new Test run.
+
 In **Ansible**, check the global version and the designs that use it. A personal copy takes precedence for its owner. **External** means Guildhall has no installation record for the item. A matching name in a Source does not identify the installed files. **All dependency versions** opens the original review and recovery list.
 
 If a refresh fails, check the time of the last successful read. Open **Check Ludus**, verify access and retry before making changes.
@@ -82,7 +84,7 @@ Once connected, an Admin can open **Admin > Range Library > Sources**, also link
 
 *Check which dependencies Ludus already has before choosing a design.*
 
-A Source can record an install that Guildhall cannot see, or miss a copy installed elsewhere. Follow the requirement name to compare the live inventory. Check the owner, server and scope if they disagree. A Source record alone cannot tell you whether the image is built. Where available, **Review on Galaxy** fills in the release for you to check. **Upload template files** lets you review a copy you obtained from the author. Neither action changes the Source.
+A Source can record an install that Guildhall cannot see, or miss a copy installed elsewhere. Start with the status beside each requirement. Open its name for details. Expand **Source history** for the catalog’s own record. Check the owner, server and scope if they disagree. A Source record alone cannot tell you whether the image is built. Where available, **Review on Galaxy** fills in the release for you to check. **Upload template files** lets you review a copy you obtained from the author. Neither action changes the Source.
 
 Guildhall’s catalog is read-only. Choose where you want to use the [optional GOAD library](../courses/README.md).
 

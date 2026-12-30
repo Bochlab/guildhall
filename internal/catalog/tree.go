@@ -155,6 +155,8 @@ func (rc rangeConfig) fits() error {
 		field, vm := fmt.Sprintf("ludus/%d/", i), cmp.Or(v.VMName, strconv.Itoa(i+1))
 		host, address := [2]string{strings.ToLower(v.Domain.FQDN), strings.ToLower(netBIOS(v.Hostname))}, [2]int{v.VLAN, v.IPLastOctet}
 		switch {
+		case v.Template == commandoTemplate && v.Windows == nil:
+			return on(field+"system", "VM %s uses Commando. Set System to Windows so Ludus connects with WinRM instead of waiting for SSH.", vm)
 		case !hostName.MatchString(inRange(v.VMName)):
 			return on(field+"vm_name", "VM %s: its name takes letters, digits, '.' and '-', starts with a letter or digit, and has at most 63 of them with the Range's ID", vm)
 		case names[v.VMName]:

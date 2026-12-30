@@ -33,7 +33,7 @@ export function Sources() {
   const visible = sources.filter((s) => found(search, [s.id, s.name, s.description]))
   return (
     <>
-      <PageHeader title="Sources" line="A Source is a catalog of Range designs and their requirements. Compare its records with what Guildhall can see on Ludus.">
+      <PageHeader title="Sources" line="Browse Range designs and the templates, roles and collections they need. Open a requirement to see what you can use or add.">
         <Button variant="primary" onClick={() => {
           for (const key of ["ludus-sources", "library-offers", "range-library"]) qc.invalidateQueries({ queryKey: [key] })
         }} disabled={!!fetching}>Refresh Sources</Button>
@@ -62,7 +62,7 @@ export function Sources() {
             <p className="mt-1 text-small text-muted">{[selected.type === "git" ? "Git" : "Upload", selected.license, selected.lastSyncStatus && "Sync " + selected.lastSyncStatus, selected.lastSyncedAt && minute(selected.lastSyncedAt)].filter(Boolean).join(" · ")}</p>
             {selected.description && <p className="mt-2">{selected.description}</p>}
             <Catalog key={selected.id} id={selected.id} />
-          </section> : <EmptyState small title={params.has("source") ? "Source unavailable" : "Choose a Source"}>Select a name to see its catalog and installation status.</EmptyState>}
+          </section> : <EmptyState small title={params.has("source") ? "Source unavailable" : "Choose a Source"}>Choose a catalog to see its designs and what they need.</EmptyState>}
         </div>)}
     </>
   )
@@ -76,14 +76,14 @@ function Catalog({ id }: { id: string }) {
   const [max, setMax] = useKept("max-" + id, PAGE)
   const all = list.data?.assets ?? []
   const byName = new Map<string, LibraryItem[]>()
-  const destinations = new Map<string, Set<string>>()
+  const kinds = new Map<string, Set<string>>()
   for (const item of [...all, ...(live.data?.items ?? [])]) {
     const kind = item.kind.replace(/^galaxy-/, "")
     const name = item.name || ("id" in item ? item.id : "")
     if (!name || kind === "blueprint") continue
-    const paths = destinations.get(name) ?? new Set<string>()
-    paths.add(kind === "template" ? "/admin/library" : "/admin/library/ansible")
-    destinations.set(name, paths)
+    const matches = kinds.get(name) ?? new Set<string>()
+    matches.add(kind)
+    kinds.set(name, matches)
     if ("scope" in item) {
       const key = kind + " " + name
       byName.set(key, [...(byName.get(key) ?? []), item])
@@ -106,7 +106,7 @@ function Catalog({ id }: { id: string }) {
         </div>
         {!results.length && <EmptyState small title="No matching assets" action={<Button variant="normal" size="sm" onClick={() => { setKind(""); setSearch("") }}>Clear filters</Button>} />}
         <ul className="grid gap-3" aria-label="Assets">
-          {results.slice(0, max).map((a, i) => <Asset key={i} asset={a} inventory={live.isSuccess ? byName : undefined} destinations={destinations} current={list.isSuccess && live.isSuccess} />)}
+          {results.slice(0, max).map((a, i) => <Asset key={i} asset={a} inventory={live.isSuccess ? byName : undefined} kinds={kinds} current={list.isSuccess && live.isSuccess} />)}
         </ul>
         <ShowMore shown={Math.min(max, results.length)} total={results.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
       </>)}
@@ -114,35 +114,53 @@ function Catalog({ id }: { id: string }) {
   )
 }
 
-function Asset({ asset: a, inventory, destinations, current }: {
+const inventoryLink = (kind: string, name: string) =>
+  "/admin/library" + (kind === "template" ? "" : "/ansible") + "?q=" + encodeURIComponent(name)
+
+function Asset({ asset: a, inventory, kinds, current }: {
   asset: LudusAsset
   inventory?: Map<string, LibraryItem[]>
-  destinations: Map<string, Set<string>>
+  kinds: Map<string, Set<string>>
   current: boolean
 }) {
   const name = a.name || a.id
   const kind = a.kind.replace(/^galaxy-/, "")
   const copies = inventory ? (inventory.get(kind + " " + name) ?? []) : undefined
   const image = kind === "template"
-  const catalog = a.state === "not_installed" ? "No install recorded by this Source"
-    : a.state === "installed" ? "Source reports installed" : a.state.replaceAll("_", " ")
-  const compare = "/admin/library" + (image ? "" : "/ansible") + "?q=" + encodeURIComponent(name)
+  const listed = a.state === "installed"
+  const requirements = a.requires.map(name => {
+    const matches = kinds.get(name)
+    const kind = matches?.size === 1 ? [...matches][0] : undefined
+    const items = kind ? inventory?.get(kind + " " + name) : undefined
+    const status = !inventory ? "" : !kind ? "Check type" : !items ? "Not visible"
+      : kind !== "template" ? "Installed" : items.some(item => item.build === "built") ? "Built"
+      : items.some(item => item.build === "building") ? "Building" : "Needs build"
+    return { name, kind, status }
+  })
+  const attention = requirements.filter(r => r.status && r.status !== "Built" && r.status !== "Installed").length
+  const compare = inventoryLink(kind, name)
   return <li className="panel min-w-0 p-4">
     <div className="flex flex-wrap items-center gap-2 text-small text-muted">
       <span>{types[a.kind]}</span>
       {a.version && <span>Version {a.version}</span>}
-      {a.state && <Badge tone={a.state === "installed" ? "ok" : "dim"}>{catalog}</Badge>}
-      {a.installedVersion && <span>Source version in use {a.installedVersion}</span>}
+      {attention > 0 && <Badge tone="warn">{attention} {attention === 1 ? "requirement" : "requirements"} to check</Badge>}
+      {a.state === "upgrade_available" && <Badge tone="warn">Update available</Badge>}
     </div>
     <h3 className="mt-1 font-semibold">{a.name || a.id}</h3>
     {a.description && <p className="mt-1 text-small text-muted">{a.description}</p>}
     {kind !== "blueprint" && copies && <div className="mt-2 text-small">
-      {copies.length === 0 && <p className="text-gold">Not visible to Guildhall on Ludus. Check the owner and installation scope.</p>}
+      {!copies.length && <p className={listed ? "text-gold" : "text-muted"}>{listed
+        ? "Not visible to Guildhall. The owner may have installed a private copy. Check who can use it before adding another."
+        : image ? "No matching image in Guildhall. Add the template files to build it."
+        : a.galaxy ? "No matching install in Guildhall. Check the release on Galaxy."
+        : "No matching install in Guildhall. Check access with the Source owner."}</p>}
       {copies.map((c, i) => <p key={i}>{image
         ? c.build === "built" ? "Built image visible on Ludus" : c.build === "building" ? "Build in progress" : "Recipe visible, image not built"
         : (c.scope === "personal" ? "Service account" : "Global") + " · " + (c.version || "Version unknown")}</p>)}
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Link className="font-semibold text-accent hover:underline" to={compare}>Compare in {image ? "Images and templates" : "Ansible"}</Link>
+        <Link className="font-semibold text-accent hover:underline" to={compare}>
+          {image ? "View template" : "View versions"}<span className="sr-only"> for {name}. Compare in {image ? "Images and templates" : "Ansible"}</span>
+        </Link>
         {current && copies.some(c => c.build === "built") && <Button asChild size="sm" variant="normal"><Link to={"/forge/ranges?new=1&template=" + encodeURIComponent(name)}>Use in a Range</Link></Button>}
         {current && !copies.length && image && <Button asChild size="sm" variant="normal"><Link to="/admin/library?add=template">Upload template files</Link></Button>}
         {current && !copies.length && a.galaxy && <Button asChild size="sm" variant="normal">
@@ -150,12 +168,20 @@ function Asset({ asset: a, inventory, destinations, current }: {
         </Button>}
       </div>
     </div>}
-    {!!a.requires.length && <div className="mt-3 flex flex-wrap items-baseline gap-2 text-small">
-      <b>Requires</b>{a.requires.map((n, i) => {
-        const paths = destinations.get(n)
-        const dep = paths?.size === 1 ? [...paths][0] : undefined
-        return dep ? <Link key={i} className="font-mono text-accent underline" to={dep + "?q=" + encodeURIComponent(n)}>{n}</Link> : <code key={i}>{n}</code>
-      })}
+    {requirements.length > 0 && <div className="mt-3 text-small">
+      <b>Requires</b>
+      <ul className="mt-1 grid gap-1">
+        {requirements.map((r, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-3">
+          {r.kind ? <Link className="font-mono text-accent underline" to={inventoryLink(r.kind, r.name)}>{r.name}</Link> : <code>{r.name}</code>}
+          {r.status && <span className="text-muted">{r.status}</span>}
+        </li>)}
+      </ul>
     </div>}
+    {a.state && <details className="mt-3 text-small text-muted">
+      <summary className="cursor-pointer">Source history</summary>
+      <p className="mt-1">{listed ? "Source reports installed" : a.state === "not_installed"
+        ? "This catalog has no record of installing it. The same name may already exist on Ludus."
+        : a.state.replaceAll("_", " ")}{a.installedVersion && " · " + a.installedVersion}</p>
+    </details>}
   </li>
 }
