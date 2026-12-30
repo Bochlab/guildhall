@@ -184,3 +184,61 @@ func TestSimulationPrivateCTFGradesOnlyLiveSeat(t *testing.T) {
 		t.Fatal("private CTF visible after end")
 	}
 }
+
+func (a *app) practicePair(admin, teacher string) string {
+	a.approvedKali(admin)
+	for _, name := range []string{"alex", "bea"} {
+		a.addPerson(name+"@example.com", false, false)
+	}
+	_, choices := a.list(admin, "/api/forge/scenarios/choices")
+	for _, sc := range choices {
+		if sc["courseId"] != nil {
+			continue
+		}
+		sc["name"], sc["description"] = "Practice", "Learn the controls"
+		scenario := a.must(200, a.do("POST", "/api/forge/scenarios", sc, "Cookie", admin))
+		sim := a.must(200, a.do("POST", "/api/teach/simulations", map[string]any{"name": "Pair", "startsAt": time.Now().Add(time.Hour), "scenarioId": scenario["id"], "people": []any{a.personID(admin, "alex@example.com"), a.personID(admin, "bea@example.com")}}, "Cookie", teacher))
+		return fmt.Sprintf("/api/teach/simulations/%v/", sim["id"])
+	}
+	a.t.Fatal("missing practice Scenario")
+	return ""
+}
+
+func (a *app) pairSeats(cookie string) (map[string]any, map[string]any) {
+	_, sims := a.list(cookie, "/api/teach/simulations")
+	seats := sims[0]["seats"].([]any)
+	return seats[0].(map[string]any), seats[1].(map[string]any)
+}
+
+func TestSimulationSeatReadiness(t *testing.T) {
+	a := newApp(t)
+	admin := a.adminCookie()
+	path := a.practicePair(admin, admin)
+	first, _ := a.pairSeats(admin)
+	if first["readiness"] != "unallocated" {
+		t.Error("scheduled", first)
+	}
+	a.must(200, a.do("POST", path+"deploy", nil, "Cookie", admin))
+	x, y := a.pairSeats(admin)
+	good, bad := x["rangeId"].(float64), y["rangeId"].(float64)
+	a.waitState(admin, good, "deploying")
+	a.waitState(admin, bad, "deploying")
+	x, _ = a.pairSeats(admin)
+	if x["readiness"] != "preparing" {
+		t.Error("deploying", x)
+	}
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp3").RangeID, "ERROR")
+	a.waitState(admin, good, "deployed")
+	a.waitState(admin, bad, "failed")
+	x, y = a.pairSeats(admin)
+	if x["readiness"] != "ready" || y["readiness"] != "failed" || y["rangeId"] != bad {
+		t.Error("failed with ID", x, y)
+	}
+	a.must(200, a.do("POST", fmt.Sprintf("%sranges/%v/clear", path, bad), nil, "Cookie", admin))
+	a.waitGone(admin, bad)
+	x, y = a.pairSeats(admin)
+	if x["rangeId"] != good || y["rangeId"] != nil || y["readiness"] != "removed" {
+		t.Error("after clear", x, y)
+	}
+}

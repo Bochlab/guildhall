@@ -95,6 +95,8 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   await expect(page.getByRole("progressbar", { name: /Launch for/ })).toHaveCount(1)
   await page.getByRole("button", { name: "Clear failed Range" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Clear failed Range" }).click()
+  await expect(page.getByRole("button", { name: "Needs attention (1)" })).toBeVisible()
+  await expect(page.getByText("Removed", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Retry missing Ranges" }).click()
   await expect(page.getByRole("dialog")).toContainText("1 new Range")
   await page.getByRole("dialog").getByRole("button", { name: "Deploy Ranges" }).click()

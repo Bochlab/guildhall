@@ -2582,12 +2582,12 @@ AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
-SELECT s.*, z.person_id, z.range_id, z.problem, p.email, sc.blueprint_id, sc.course_id, sc.unit,
+SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email, sc.blueprint_id, sc.course_id, sc.unit,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
 FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
-LEFT JOIN ranges r ON r.id = z.range_id LEFT JOIN courses c ON c.id = sc.course_id
+LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN attempts a ON a.id = (SELECT max(x.id) FROM attempts x WHERE x.range_id = z.last_range AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back)
 WHERE (CAST(@simulation AS bigint) = 0 OR s.id = @simulation)
 AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)

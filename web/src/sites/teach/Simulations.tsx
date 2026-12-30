@@ -147,7 +147,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
     onSettled: () => cache.invalidateQueries({ queryKey: ["simulations"] }),
   })
   const missing = sim.seats.filter(s => !s.rangeId).length
-  const ready = sim.seats.filter(s => s.state === "deployed").length
+  const ready = sim.seats.filter(s => s.readiness === "ready").length
   const ended = sim.state === "ended"
   const live = sim.state === "live"
   const available = !!scenario?.vms
@@ -185,7 +185,7 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
 }
 
 const stages: Record<string, string> = {
-  queued: "In launch queue", launching: "Creating Range", deploying: "Deploying VMs",
+  unallocated: "Unallocated", removed: "Removed", queued: "In launch queue", launching: "Creating Range", deploying: "Deploying VMs",
   snapshotting: "Saving snapshot", deployed: "Ready", resetting: "Resetting",
   destroying: "Removing Range", failed: "Failed",
 }
@@ -195,7 +195,9 @@ function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
   const [attention, setAttention] = useState(false)
   const [search, setSearch] = useState("")
   const ended = sim.state === "ended"
-  const needsHelp = (s: SimulationSeat) => !!s.problem || s.state === "failed"
+  const needsHelp = (s: SimulationSeat) => !ended && (s.readiness === "failed" || s.readiness === "unknown" || s.readiness === "removed" ||
+    s.readiness === "removing" || (s.readiness === "unallocated" && sim.state !== "scheduled"))
+  const preparing = sim.seats.filter(s => s.readiness === "preparing").length
   const issues = sim.seats.filter(needsHelp).length
   const visible = sim.seats.filter(s => (!attention || needsHelp(s)) && s.email?.toLowerCase().includes(search.toLowerCase().trim()))
   return <section className="grid gap-3" aria-label="Participants">
@@ -203,6 +205,7 @@ function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
       <h3 className="section-title">{ended ? "Results" : "Launch progress"}</h3>
       <b role="status" className="text-small">{ended ? sim.seats.length + " participants" : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
+    {!ended && <p className="text-small text-muted">{preparing} preparing · Ready means deployment finished. Desktop access is unverified.</p>}
     {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
       <SearchBox className="min-w-0 flex-1" label="Find a participant" value={search} onChange={setSearch} />
@@ -211,9 +214,9 @@ function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
     {!visible.length && <p>No matches. <button className="underline" onClick={() => { setAttention(false); setSearch("") }}>Show everyone</button></p>}
     <ul className="rows">{visible.map(seat => {
       const open = !!seat.rangeId && seat.rangeId === inspect
-      const deployed = seat.state === "deployed"
+      const deployed = seat.readiness === "ready"
       const stage = seat.progress
-      const status = stages[seat.state] ?? (ended ? "Closed" : seat.problem ? "Needs attention" : "Waiting")
+      const status = ended ? "Closed" : stages[seat.state] ?? stages[seat.readiness ?? ""] ?? "Unknown"
       const path = `${base}/${sim.id}/ranges/${seat.rangeId}`
       return <li key={seat.personId} className="grid min-w-0 gap-3 p-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -228,7 +231,7 @@ function Roster({ sim, ready }: { sim: Simulation; ready: number }) {
             </div>
             {!ended && <progress className={`prog w-full ${needsHelp(seat) ? "hot" : ""}`}
               aria-label={`Launch for ${seat.email}`} aria-valuetext={stage ? status + " · " + stage.says : status}
-              value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : 0} max={1} />}
+              value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
             {stage && <p className="text-small">{stage.says}</p>}
           </div>
           {!ended && deployed && <Button variant="normal" size="sm" aria-expanded={open} onClick={() => setInspect(open ? undefined : seat.rangeId)}>

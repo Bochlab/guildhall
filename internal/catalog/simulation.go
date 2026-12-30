@@ -217,6 +217,31 @@ func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, peop
 	return id, err
 }
 
+// Readiness is the recorded deployment state. Machine connectivity is a separate check.
+func readiness(r db.SimulationRosterRow) string {
+	if !r.RangeID.Valid {
+		if r.LastRange != 0 {
+			return "removed"
+		}
+		if r.Problem != "" {
+			return "failed"
+		}
+		return "unallocated"
+	}
+	switch r.RangeState {
+	case "queued", "launching", "deploying", "snapshotting", "resetting":
+		return "preparing"
+	case "deployed":
+		return "ready"
+	case "failed":
+		return "failed"
+	case "destroying":
+		return "removing"
+	default:
+		return "unknown"
+	}
+}
+
 func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id int64) ([]api.Simulation, error) {
 	who := db.Who(0)
 	if learn {
@@ -240,7 +265,9 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			out = append(out, s)
 		}
 		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
-		if learn {
+		if !learn {
+			seat.Readiness = readiness(r)
+		} else {
 			seat.PersonID, seat.Problem = 0, ""
 			seat.Email = ""
 			if r.State != "live" {

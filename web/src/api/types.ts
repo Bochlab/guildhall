@@ -4318,6 +4318,7 @@ export interface Simulation {
   seats: SimulationSeat[];
 }
 export interface SimulationSeat {
+  readiness?: string;
   progress?: Progress;
   personId?: number /* int64 */;
   email?: string;

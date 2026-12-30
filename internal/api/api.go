@@ -3228,14 +3228,15 @@ type Simulation struct {
 	Seats       []SimulationSeat `json:"seats"`
 }
 type SimulationSeat struct {
-	Progress *Progress `json:"progress,omitempty"`
-	PersonID int64     `json:"personId,omitempty"`
-	Email    string    `json:"email,omitempty"`
-	RangeID  int64     `json:"rangeId,omitempty"`
-	State    string    `json:"state"`
-	Problem  string    `json:"problem,omitempty"`
-	Points   int32     `json:"points,omitempty"`
-	Total    int32     `json:"total,omitempty"`
+	Readiness string    `json:"readiness,omitempty"`
+	Progress  *Progress `json:"progress,omitempty"`
+	PersonID  int64     `json:"personId,omitempty"`
+	Email     string    `json:"email,omitempty"`
+	RangeID   int64     `json:"rangeId,omitempty"`
+	State     string    `json:"state"`
+	Problem   string    `json:"problem,omitempty"`
+	Points    int32     `json:"points,omitempty"`
+	Total     int32     `json:"total,omitempty"`
 }
 type SimulationPerson struct {
 	ID      int64    `json:"id"`
