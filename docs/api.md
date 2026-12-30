@@ -203,6 +203,7 @@ Begins a draft with a first file or two.
 | `kind` | string, required | `course`, `ctf`, `exam` or `design` (a Range design) |
 | `slug` | string, required | its folder's name: up to 64 letters, digits, `.`, `_` and `-`. It never changes |
 | `title` | string, required | one line, which people see |
+| `template` | string | For a Range design, the name of a built Ludus template for the first VM. Omit to use the default. |
 
 ```bash
 hall /api/forge/projects -d '{"kind": "course", "slug": "first-steps", "title": "First steps"}'
