@@ -11,7 +11,7 @@ Use another Proxmox host than the Ludus server's: Ludus manages its own.
 In Proxmox, open **Node > Shell** and run this as root:
 
 ```sh
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bochlab/guildhall/v0.3.0-rc.1/deploy/proxmox/launch.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bochlab/guildhall/v0.3.0/deploy/proxmox/launch.sh)"
 ```
 
 It runs [Guildhall's own scripts](../deploy/proxmox) in the wizard of [Community Scripts](https://community-scripts.org), so the wizard shows an **Unofficial Source** notice. Check that it names `Bochlab/guildhall`, then choose **Continue**. The first time, the wizard also asks to send Community Scripts data about the installation. **No** works just as well. Whatever you answer, it asks their website for notices about the script, here and at each update.

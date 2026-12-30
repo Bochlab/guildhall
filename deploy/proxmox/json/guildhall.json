@@ -13,7 +13,7 @@
   "repository": "https://github.com/Bochlab/guildhall",
   "architectures": ["amd64", "arm64"],
   "platforms": ["pve"],
-  "logo": "https://raw.githubusercontent.com/Bochlab/guildhall/v0.3.0-rc.1/web/public/favicon.svg",
+  "logo": "https://raw.githubusercontent.com/Bochlab/guildhall/v0.3.0/web/public/favicon.svg",
   "description": "Guildhall is a self-hosted cyber university: Courses, CTFs and Exams on real virtual machines that a Ludus server builds, graded automatically.",
   "install_methods": [
     {
