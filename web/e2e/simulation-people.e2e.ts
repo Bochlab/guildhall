@@ -123,6 +123,22 @@ test("somebody comes late: added alone, then with a Range of their own", async (
   await look(p.ines, "run-live")
 })
 
+/** The test server's machines answer no screen protocol, so this is a VNC server that shows 640 by 400 empty pixels (RFC 6143). */
+async function plainScreen(page: Page) {
+  const start = Buffer.alloc(24)
+  start.writeUInt16BE(640, 0); start.writeUInt16BE(400, 2)
+  start.set([32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0], 4)
+  await page.routeWebSocket(/\/console\/view/, (ws) => {
+    const answers = [Buffer.from([1, 1]), Buffer.alloc(4), start] // no password, let in, the size and the colors of the screen
+    ws.onMessage(() => { const next = answers.shift(); if (next) ws.send(next) })
+    ws.send(Buffer.from("RFB 003.008\n"))
+  })
+  // noVNC looks for what a socket can do one class below the object, and Playwright's stand-in has it two below.
+  await page.addInitScript(() => {
+    window.WebSocket = new Proxy(window.WebSocket, { construct: (W, a: [string]) => { const s = new W(...a); return Object.setPrototypeOf(s, Object.getPrototypeOf(Object.getPrototypeOf(s) as object) as object) as WebSocket } })
+  })
+}
+
 test("whoever runs it watches a participant's screen, helps on it, and the participant reads who does", async () => {
   // The test server's machines draw no desktop, so the participant's page stands in for its console: it sends a drawn one when
   // it is asked, and keeps what is done on it. What a real console does with that is in web/src/shared/console.
@@ -176,6 +192,21 @@ test("whoever runs it watches a participant's screen, helps on it, and the parti
   await expect(box(all)).toContainText("They read that you are connected")
   await look(all, "watch-connect")
   await box(all).getByRole("button", { name: "Cancel" }).click()
+  // On the machine's plain screen, which says why it is that, they read both: neither lies over the other.
+  await plainScreen(p.lena)
+  await p.lena.goto(`/console/${range}`)
+  const why = p.lena.getByRole("status").filter({ hasText: "this is its plain screen" }), notice = p.lena.getByRole("status").filter({ hasText: "Ines Moreau watches your screen" })
+  await expect(why).toBeVisible({ timeout: 30_000 })
+  await expect(notice).toBeVisible({ timeout: 15_000 })
+  await expect(beside.getByRole("img", { name: "Screen of Lena Fischer" })).toBeVisible() // their real page sends it
+  await look(p.lena, "learner-plain-watched")
+  for (const width of [1440, 390]) {
+    await p.lena.setViewportSize({ width, height: 900 })
+    const [a, b] = [(await notice.boundingBox())!, (await why.boundingBox())!]
+    expect(a.y + a.height <= b.y || b.y + b.height <= a.y, `at ${width}: ${JSON.stringify([a, b])}`).toBe(true)
+  }
+  await p.lena.setViewportSize({ width: 1440, height: 900 })
+  await p.lena.goto(`/simulations/${id.sim}`)
   await all.close()
   await beside.getByRole("button", { name: "Close Range" }).click()
   await p.lena.reload()

@@ -80,8 +80,10 @@ function Session({ id, launched, range }: { id: number; launched?: LMSSession; r
         <main className="console-screen">
           <div ref={place} className="absolute inset-0" role="region" aria-label="Workstation screen" onBlur={() => screen.current?.release()} />
           {state !== "open" && <Away over={state === "over"} why={why} onAgain={again} />}
-          {state === "open" && basic && <Basic why={basic} onAgain={again} />}
-          {who.length > 0 && <p role="status" className="console-who"><Eye aria-hidden /> {whoIsThere(who)}</p>}
+          <div className="console-top">
+            {who.length > 0 && <p role="status" className="console-who"><Eye aria-hidden /> {whoIsThere(who)}</p>}
+            {state === "open" && basic && <Basic why={basic} onAgain={again} />}
+          </div>
         </main>
         <button type="button" className="console-handle" aria-expanded={open} aria-controls="console-panel" onClick={() => { show(!open); if (open) toScreen() }}>
           {open ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}<span className="sr-only">Panel</span>

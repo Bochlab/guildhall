@@ -89,7 +89,7 @@ function Remote({ at }: { at: string }) {
       <div className="relative">
         <div ref={place} className="absolute inset-0" role="region" aria-label="Workstation screen" onBlur={() => screen.current?.release()} />
         {state !== "open" && <Away over={state === "over"} why={why} onAgain={again} />}
-        {state === "open" && basic && <Basic why={basic} onAgain={again} />}
+        <div className="console-top">{state === "open" && basic && <Basic why={basic} onAgain={again} />}</div>
       </div>
       <div className="border-t bg-panel p-2"><Tools {...{ screen, on: state === "open", onAgain: again }} /></div>
     </main>
