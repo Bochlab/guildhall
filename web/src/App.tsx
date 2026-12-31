@@ -112,7 +112,7 @@ function NoAccess({ me, site }: { me: Me; site: Site }) {
   return (
     <SystemPage title={`You cannot open ${name}`}>
       <p className="text-small text-muted">
-        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : site === "org" ? "It opens for the Owners of an Organization and the trainers of a Work Role." : `An Admin can give you the ${ROLE[role]} role.`}
+        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : site === "org" ? "It opens for whoever belongs to an Organization." : `An Admin can give you the ${ROLE[role]} role.`}
       </p>
       <SwitchTo me={me} role={role} className="mt-5 [&>.btn]:h-11 [&>.btn]:w-full" />
       <Button asChild variant={me.roles.includes(role) ? "plain" : "primary"} className="mt-5 h-11 w-full"><Link to="/">Go to Learn</Link></Button>

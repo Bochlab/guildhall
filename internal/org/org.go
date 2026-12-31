@@ -363,7 +363,7 @@ func (o *Orgs) List(ctx context.Context) ([]api.Organization, error) {
 			if w.OrganizationID != x.ID {
 				continue
 			}
-			b := api.RoleBrief{ID: w.ID, Name: w.Name, Level: levels.of(w), Description: w.Description, Category: w.Category, Archived: w.ArchivedAt.Valid}
+			b := api.RoleBrief{ID: w.ID, Name: w.Name, Level: levels.of(w), Description: w.Description, Category: w.Category, Kind: w.Kind, Archived: w.ArchivedAt.Valid}
 			for _, p := range in {
 				if p.WorkRoleID == w.ID && p.State == "active" {
 					b.People++

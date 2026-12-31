@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import type { Organization, OrgPerson } from "@/api/types"
-import { below, byCategory, categoriesOf, standing, topOf, whoIsWhere } from "./parts"
+import type { ChartPerson, Organization } from "@/api/types"
+import { below, byCategory, categoriesOf, standing, topOf } from "./parts"
 import { placed } from "./OrgChart"
 
 const at = (id: number, parentId: number) => ({ id, parentId, name: `T${id}` }) as Organization
@@ -21,27 +21,17 @@ test("below holds a team with everything in it, and topOf finds the Organization
   expect([topOf(all, all[3]).id, topOf(all, all[6]).id]).toEqual([1, 9])
 })
 
-test("an Owner is the first of who is there", () => {
-  const one = { ...all[0], owners: [{ id: 2 }] } as Organization
-  expect(whoIsWhere([one], 1, [{ id: 1, teams: [] }, { id: 2, teams: [] }] as unknown as OrgPerson[]).get(1)!.map((x) => x.id)).toEqual([2, 1])
-})
-
-test("a person stands in the lowest team they are in, and in each where they are in several", () => {
-  const p = (id: number, ...teams: number[]) => ({ id, teams: teams.map((t) => ({ id: t, name: "" })) }) as OrgPerson
-  const got = whoIsWhere(below(all, all[0]), 1, [p(1), p(2, 2, 3, 6), p(3, 2), p(4, 2, 4, 5)])
-  expect(Object.fromEntries([...got].map(([id, l]) => [id, l.map((x) => x.id)]))).toEqual({ 1: [1], 2: [3], 3: [], 6: [2], 4: [4], 5: [4] })
-})
-
 test("a Work Role is under its category, or under what has it, and a category is one whatever its capitals", () => {
-  const role = (id: number, name: string, category = "", level = "", archived = false) => ({ id, name, category, level, archived })
-  const list = [{ ...all[0], roles: [role(1, "Hunter", "Red Team", "Basic"), role(2, "Hunter", "Red Team", "Senior"), role(3, "Clerk"), role(6, "Old", "Gone", "", true)] }, { ...all[1], roles: [role(4, "Breaker", "red team"), role(5, "Hunter")] }] as Organization[]
+  const role = (id: number, name: string, category = "", level = "", archived = false, kind = "role") => ({ id, name, category, level, archived, kind })
+  const list = [{ ...all[0], roles: [role(1, "Hunter", "Red Team", "Basic"), role(2, "Hunter", "Red Team", "Senior"), role(3, "Clerk"), role(6, "Old", "Gone", "", true)] }, { ...all[1], roles: [role(4, "Breaker", "red team"), role(5, "Hunter"), role(7, "Team Lead", "", "", false, "certification")] }] as Organization[]
   const got = (old: boolean) => Object.fromEntries(byCategory(list, old).map((c) => [c.title, c.roles.map((r) => r.levels.map((l) => l.id))]))
-  expect(got(false)).toEqual({ "Red Team": [[1, 2], [4]], T1: [[3]], T2: [[5]] })
-  expect(Object.keys(got(true))).toEqual(["Gone", "Red Team", "T1", "T2"])
+  expect(got(false)).toEqual({ "Red Team": [[1, 2], [4]], T1: [[3]], T2: [[5]], Certifications: [[7]] })
+  expect(Object.keys(got(true))).toEqual(["Certifications", "Gone", "Red Team", "T1", "T2"])
   expect(categoriesOf(list)).toEqual(["Gone", "Red Team"])
 })
 
-test("somebody shows with the Work Roles they are in, the highest level first", () => {
-  const p = { roles: [{ id: 1, name: "Clerk", level: "", state: "active" }, { id: 2, name: "Hunter, Basic", level: "Basic", state: "active" }, { id: 3, name: "Breaker, Master", level: "Master", state: "active" }, { id: 4, name: "Asked, Master", level: "Master", state: "requested" }] } as OrgPerson
-  expect(standing(p, ["Basic", "Senior", "Master"].map((name, id) => ({ id, name })))).toEqual([{ id: 3, name: "Breaker", level: "Master", rank: 3 }, { id: 2, name: "Hunter", level: "Basic", rank: 1 }, { id: 1, name: "Clerk", level: "", rank: 0 }])
+test("a certification stands apart from the Work Roles of somebody", () => {
+  const p = { roles: [{ id: 3, name: "Pentester", kind: "role", level: "Senior", rank: 2 }, { id: 1, name: "Team Lead", kind: "certification", level: "", rank: 0 }, { id: 4, name: "Clerk", kind: "role", level: "", rank: 0 }] } as ChartPerson
+  const { roles, certifications } = standing(p)
+  expect([roles.map((r) => r.id), certifications.map((r) => r.id)]).toEqual([[3, 4], [1]])
 })

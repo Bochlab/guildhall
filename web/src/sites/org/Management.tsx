@@ -1,19 +1,18 @@
 import { useMutation } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { LevelsRequest, Organization, OrgPage, OrgSite, RetiredTeam } from "@/api/types"
+import type { LevelsRequest, Organization, OrgPage, OrgSite } from "@/api/types"
 import { Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
 import { Event } from "@/shared/RoleEvent"
 import { pathOf, Person, Switch, topOf, WithOrg } from "./parts"
-import { useChange } from "./Teams"
 import { Waits } from "./Waits"
 
-/** What an Owner answers and looks after: who waits, who owns it, its proficiency levels, its retired teams and its history. */
+/** What an Owner answers and looks after: who waits, who owns it, its proficiency levels and its history. */
 export function Management() {
   return <WithOrg owned>{(one, site, go) => <Manage one={one} site={site} go={go} />}</WithOrg>
 }
@@ -21,11 +20,10 @@ export function Management() {
 function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: number) => void }) {
   const all = site.organizations.filter((o) => o.owner), top = topOf(all, one)
   const page = useLive<OrgPage>(["org-page", one.id], `/api/org/${one.id}`)
-  const whole = useLive<OrgPage>(["org-page", top.id], `/api/org/${top.id}`)
   const [naming, setNaming] = useState(false)
   return (
     <>
-      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /></PageHeader>
+      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button></PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
         <div className="grid min-w-0 gap-6">
           <Waits one={one} site={site} />
@@ -47,27 +45,10 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
             <ol className="flex flex-wrap items-center gap-2" aria-label="Levels, the lowest first">{top.levels.map((l, i) => <li key={l.id} className="flex items-center gap-2">{i > 0 && <span aria-hidden className="text-muted">→</span>}<Badge tone="info">{l.name}</Badge></li>)}</ol>
             {top.owner && !top.parentId && <Button type="button" variant="edit" size="sm" className="mt-3.5" onClick={() => setNaming(true)}><Pencil aria-hidden /> Change the levels</Button>}
           </section>
-          {!!whole.data?.retired.length && (
-            <section className="panel" aria-labelledby="retired">
-              <h2 id="retired" className="section-title">Retired teams</h2>
-              <ul className="chk">{whole.data.retired.map((t) => <BringBack key={t.id} t={t} />)}</ul>
-            </section>
-          )}
         </div>
       </div>
       {naming && <Levels top={top} onClose={() => setNaming(false)} />}
     </>
-  )
-}
-
-function BringBack({ t }: { t: RetiredTeam }) {
-  const m = useChange(t.id, () => {})
-  return (
-    <li className="flex-wrap">
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{t.name}</b><span className="block text-small text-muted">In {t.in}</span></span>
-      <Button type="button" variant="add" size="sm" disabled={m.isPending} onClick={() => m.mutate({ name: t.name, description: t.description, retired: false })}>Bring back<span className="sr-only"> {t.name}</span></Button>
-      {m.isError && <Note tone="bad" role="alert" className="w-full">{m.error.message}</Note>}
-    </li>
   )
 }
 

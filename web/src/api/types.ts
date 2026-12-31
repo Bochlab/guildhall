@@ -4728,6 +4728,38 @@ export interface OrgSite {
   waiting: RoleRequest[];
 }
 /**
+ * OrgChart is what everybody in an Organization sees of it, and an Admin of all (GET /api/org/chart): each team before those
+ * in it, with who is right there. Requests, trainers, Classes and who is suspended are for those who run it alone.
+ */
+export interface OrgChart {
+  teams: ChartTeam[];
+}
+/**
+ * ChartTeam is an Organization or a team of one, in the chart. Its Owner says whether whoever asks runs it.
+ */
+export interface ChartTeam extends Organization {
+  /**
+   * Right are those in it and in no team of it, its Owners first.
+   */
+  right: ChartPerson[];
+}
+/**
+ * ChartPerson is somebody where they are, with the Work Roles they are in, the highest proficiency level first.
+ */
+export interface ChartPerson extends OrgFace {
+  owner: boolean;
+  invited: boolean; // has not used their invite yet, for whoever runs the team
+  roles: ChartRole[];
+}
+/**
+ * ChartRole is a Work Role somebody is in. Rank is how far up its proficiency level is, from 1, and 0 without one.
+ */
+export interface ChartRole extends RoleName {
+  kind: string; // role or certification
+  level: string;
+  rank: number /* int */;
+}
+/**
  * Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
  * teams in it.
  */
@@ -4783,6 +4815,7 @@ export interface RoleBrief {
   level: string; // its proficiency level, empty for a role without
   description: string;
   category: string; // what it is listed under, empty for what has it
+  kind: string; // role, or certification for a qualification beside a Work Role, which has no levels
   archived: boolean;
   people: number /* int */; // who has it
   asking: number /* int */;
@@ -4884,6 +4917,7 @@ export interface WorkRole {
   name: string;
   description: string;
   category: string; // what it is listed under, empty for what has it
+  kind: string; // role or certification
   /**
    * Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
    */
@@ -4943,6 +4977,10 @@ export interface WorkRoleRequest {
    * a change keeps the category.
    */
   category?: string;
+  /**
+   * Kind is role, which it is when left out, or certification. It is chosen when the qualification is made, and stays.
+   */
+  kind?: string;
   archived: boolean;
   revision: number /* int64 */;
 }
@@ -4977,6 +5015,7 @@ export interface LearnRole {
   id: number /* int64 */;
   name: string;
   level: string;
+  kind: string; // role or certification
   description: string;
   organization: string;
   archived: boolean;

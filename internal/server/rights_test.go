@@ -129,6 +129,7 @@ var rights = map[string]string{
 	"POST /api/learn/roles/{id}/{step}":                       "- o o o o x x o o",
 	// Org: Owners, trainers and Admins. A trainer gets their Work Roles and nothing of the Organization.
 	"GET /api/org":                                         "- x x x o x x o o",
+	"GET /api/org/chart":                                   "- x x x o x x o o",
 	"GET /api/org/{id}":                                    "- x x x o x x o x",
 	"GET /api/org/{id}/people/page":                        "- x x x o x x o x",
 	"POST /api/org/{id}/people":                            "- x x x o x x o x",

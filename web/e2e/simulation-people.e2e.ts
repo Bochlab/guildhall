@@ -65,7 +65,7 @@ test("empty pages say what a Simulation is and where one comes from", async () =
   await expect(main(page).getByRole("button", { name: "New Range design" }).first()).toBeVisible()
   await look(page, "forge-ranges-empty")
   await page.unroute("**/api/forge")
-  await p.olive.goto(`/org/roles/${id.role}`)
+  await p.olive.goto(`/org/qualifications/${id.role}`)
   await expect(main(p.olive).getByText(/None is planned for this role/)).toBeVisible()
   await p.theo.goto("/teach")
   await expect(p.theo).toHaveURL(/\/teach\/simulations$/)
@@ -243,7 +243,7 @@ test("a trainer runs one for their Work Role, and the Owner says who does", asyn
   await look(p.lena, "learn-runs-coming")
 
   const role = p.olive.getByRole("region", { name: /^Simulations/ })
-  await p.olive.goto(`/org/roles/${id.role}`)
+  await p.olive.goto(`/org/qualifications/${id.role}`)
   await expect(role).toContainText("Host Analyst practice")
   await expect(role.getByRole("link", { name: /Open in Teach/ })).toHaveCount(0) // an Owner does not run it by being Owner
   await expect(role).not.toContainText("Lena")
@@ -255,7 +255,7 @@ test("a trainer runs one for their Work Role, and the Owner says who does", asyn
   await expect(p.theo.getByRole("button", { name: "Prepare Ranges" })).toHaveCount(0, { timeout: 15_000 })
   await p.olive.goto("/org")
   await expect(p.olive.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: /^Org/ })).toContainText("1 waiting")
-  await main(p.olive).getByRole("link", { name: "Open Management" }).click()
+  await main(p.olive).getByRole("link", { name: "Answer" }).click()
   await expect(main(p.olive).getByRole("region", { name: /Waiting for you/ })).toContainText("Host Analyst practice")
   await look(p.olive, "org-management-nobody")
   await main(p.olive).getByRole("button", { name: /Name somebody/ }).click()

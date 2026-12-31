@@ -55,6 +55,7 @@ type (
 		Description  string  `json:"description,omitempty" about:"what somebody in it does"`
 		Category     string  `json:"category,omitempty" about:"what it is listed under, such as Cybersecurity: one that list_organizations shows or a new one; left out for the name of what has it"`
 		Levels       []int64 `json:"levels,omitempty" about:"the ids of the proficiency levels it has, from list_organizations; left out for a role without"`
+		Kind         string  `json:"kind,omitempty" about:"role, which it is when left out, or certification: a qualification beside the Work Roles, without levels"`
 	}
 )
 
@@ -108,10 +109,13 @@ var orgEditTools = []tool{
 			err := post(ask, id("/api/org/%d/teams", in.In), api.OrganizationRequest{Name: in.Name, Description: in.Description}, &out)
 			return fmt.Sprintf("Made team %d.", out.ID), err
 		}),
-	newTool("make_work_role", "Make a Work Role", adds, "Make a Work Role, once for each proficiency level you name. It opens no site and no Course to whoever gets it.",
+	newTool("make_work_role", "Make a Work Role or certification", adds, "Make a Work Role, once for each proficiency level you name, or a certification that stands beside the Work Roles. It opens no site and no Course to whoever gets it.",
 		func(ask Ask, in newRole) (string, error) {
 			var out api.Created
-			err := post(ask, id("/api/org/%d/roles", in.Organization), api.WorkRoleRequest{Name: in.Name, Description: in.Description, Category: &in.Category, LevelIDs: in.Levels}, &out)
+			err := post(ask, id("/api/org/%d/roles", in.Organization), api.WorkRoleRequest{Name: in.Name, Description: in.Description, Category: &in.Category, Kind: in.Kind, LevelIDs: in.Levels}, &out)
+			if in.Kind == "certification" {
+				return fmt.Sprintf("Made certification %d.", out.ID), err
+			}
 			return fmt.Sprintf("Made Work Role %d. list_organizations shows each of its levels.", out.ID), err
 		}),
 }
@@ -155,7 +159,7 @@ func tree(out api.OrgSite) string {
 				if r.Category != "" {
 					under = ", category " + r.Category
 				}
-				fmt.Fprintf(&s, "%s  - Work Role %d: %s%s, people %d, asking %d, trainers %d\n", in, r.ID, titled(r.Name, r.Level), under, r.People, r.Asking, r.Trainers)
+				fmt.Fprintf(&s, "%s  - %s %d: %s%s, people %d, asking %d, trainers %d\n", in, map[bool]string{true: "Certification", false: "Work Role"}[r.Kind == "certification"], r.ID, titled(r.Name, r.Level), under, r.People, r.Asking, r.Trainers)
 			}
 		}
 	}

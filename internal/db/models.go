@@ -973,6 +973,7 @@ type WorkRole struct {
 	Revision       int64
 	ArchivedAt     Time
 	Category       string
+	Kind           string
 }
 
 type WorkRoleEvent struct {

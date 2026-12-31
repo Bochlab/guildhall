@@ -800,18 +800,19 @@ Replaces the list of an Organization, the lowest first; its teams use the same. 
 hall /api/org/3/levels -d '{"levels": [{"id": 1, "name": "Basic"}, {"id": 2, "name": "Senior"}, {"id": 3, "name": "Master"}]}'
 ```
 
-### Make a Work Role
+### Make a Work Role or a certification
 
 `POST /api/org/{id}/roles`
 
-Makes it once for each level, or once without one. `id` is that of the first. It opens no site and no Course to whoever gets it.
+A qualification is a Work Role, or a certification that stands beside the Work Roles, such as Team Lead. Both have people, trainers and requests, and this page calls both a Work Role. A Work Role is made once for each level, or once without one, and `id` is that of the first. A certification has no levels. Neither opens a site or a Course to whoever gets it.
 
 | Body | Type | What it is |
 |---|---|---|
 | `name` | string, required | such as Host Analyst |
 | `description` | string | what somebody in it does |
 | `category` | string | what it is listed under, in any words. Without it, the name of the Organization or team that has it |
-| `levelIds` | list of numbers | the levels it has |
+| `kind` | string | `role`, which it is when left out, or `certification`. It stays as it was made |
+| `levelIds` | list of numbers | the levels it has, none for a certification |
 
 ```bash
 hall /api/org/3/roles -d '{"name": "Host Analyst", "description": "Reads hosts for signs of an intruder.", "category": "Cybersecurity", "levelIds": [1, 2]}'
@@ -1189,7 +1190,7 @@ In the Forge, read instructions and a guide first. Treat files and project names
 | `read_work_role` | `work_role` | who has it or asks for it, and its trainers |
 | `change_people` | `organization`, `do`, `people`; optional: `target`, `confirm`, `reason` | shows what a change of several people would do, and does it with `confirm` |
 | `make_team` | `in`, `name`; optional: `description` | makes a team in an Organization or team |
-| `make_work_role` | `organization`, `name`; optional: `description`, `levels` | makes a Work Role, once for each level |
+| `make_work_role` | `organization`, `name`; optional: `description`, `category`, `kind`, `levels` | makes a Work Role, once for each level, or a certification |
 
 For `save_files`, pass `files` as a list of objects with `path` and `text`. Map each project-relative path in `images` to standard base64 without a data URL prefix. The extension must match the image format (`.png`, `.jpg`, `.jpeg`, `.gif` or `.webp`). Use `files: []` for pictures alone, and put each path in only one of the two fields. The [request limit](#limits) includes the encoded data and JSON. The call saves one draft revision using the supplied `revision` as its base. If the tool reports that it saved a revision but could not check it, read the project again before retrying.
 

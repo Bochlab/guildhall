@@ -22,12 +22,14 @@ DELETE FROM sessions WHERE sessions.person_id = @person_id AND sessions.token_ha
 
 -- name: GetSessionPerson :one
 -- owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
+-- belongs says whether they are in one.
 SELECT sqlc.embed(people), sessions.view_as,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
         OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
         OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
-            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = @token_hash AND sessions.expires_at > @now AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
@@ -2998,7 +3000,7 @@ ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = wo
 SELECT * FROM work_roles WHERE id = $1;
 
 -- name: CreateWorkRole :one
-INSERT INTO work_roles (organization_id, level_id, name, key, description, category) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id;
+INSERT INTO work_roles (organization_id, level_id, name, key, description, category, kind) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;
 
 -- name: RenameWorkRoles :exec
 -- The other levels of a Work Role keep its name, description and category.

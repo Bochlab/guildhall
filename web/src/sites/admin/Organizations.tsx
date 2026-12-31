@@ -24,13 +24,13 @@ export function Organizations() {
   const teams = (o: Organization) => list.data!.filter((x) => !x.retired && x.within[0] === o.name && x.id !== o.id && root(list.data!, x) === o.id).length
   return (
     <>
-      <PageHeader title="Organizations" line="Name the first Owner. Owners then make its teams and Work Roles, invite its people and name more Owners.">
+      <PageHeader title="Organizations" line="Name the first Owner. Owners then make its teams and qualifications, invite its people and name more Owners.">
         <Button type="button" onClick={() => setDoing({})}><Plus aria-hidden /> New Organization</Button>
       </PageHeader>
       {list.isError && <ReadError what="The Organizations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="the Organizations" />}
       {list.data && (tops.length ? (
-        <Table label="Organizations" head={["Organization", "Owners", "People", "Teams", "Work Roles", null]} nums={["People", "Teams", "Work Roles"]}>
+        <Table label="Organizations" head={["Organization", "Owners", "People", "Teams", "Qualifications", null]} nums={["People", "Teams", "Qualifications"]}>
           {tops.map((o) => (
             <tr key={o.id}>
               <td>
@@ -40,7 +40,7 @@ export function Organizations() {
               {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</Cell> : o.retired ? <NoCell /> : <Cell label="Owners"><Badge tone="warn">No Owner</Badge></Cell>}
               <Cell label="People" num>{o.people}</Cell>
               <Cell label="Teams" num>{teams(o)}</Cell>
-              <Cell label="Work Roles" num>{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size}</Cell>
+              <Cell label="Qualifications" num>{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size}</Cell>
               <td>
                 <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
                   {o.retired ? <Back o={o} /> : <>
@@ -53,7 +53,7 @@ export function Organizations() {
             </tr>
           ))}
         </Table>
-      ) : <EmptyState title="No Organization yet">Guildhall works without one. Make one when somebody besides you should look after a group of people, their Work Roles and who trains them.</EmptyState>)}
+      ) : <EmptyState title="No Organization yet">Guildhall works without one. Make one when somebody besides you should look after a group of people, their qualifications and who trains them.</EmptyState>)}
       {doing && "owners" in doing && <Owners o={list.data?.find((o) => o.id === doing.owners)} onClose={close} />}
       {doing && "retire" in doing && <Retire o={doing.retire} teams={teams(doing.retire)} onClose={close} />}
       {doing && !("owners" in doing) && !("retire" in doing) && <Form o={doing.change} onClose={close} onMade={(id) => setDoing({ owners: id })} />}
@@ -74,7 +74,7 @@ function useChange(o: Organization | undefined, done?: (id?: number) => void) {
 function Form({ o, onClose, onMade }: { o?: Organization; onClose: () => void; onMade: (id: number) => void }) {
   const m = useChange(o, (id) => { onClose(); if (!o && id) onMade(id) })
   return (
-    <FormWindow title={o ? `Edit ${o.name}` : "New Organization"} line={o ? "People, Work Roles and records stay as they are." : "Next you name its first Owner."} action={o ? "Save" : "Make Organization"} busy={m.isPending} error={m.error}
+    <FormWindow title={o ? `Edit ${o.name}` : "New Organization"} line={o ? "People, qualifications and records stay as they are." : "Next you name its first Owner."} action={o ? "Save" : "Make Organization"} busy={m.isPending} error={m.error}
       onSubmit={(v) => m.mutate({ name: v.name, description: v.description, retired: false })} onCancel={onClose}>
       <Label htmlFor="org-name" className="mt-3 mb-1.5 text-small font-semibold">Name</Label>
       <Input id="org-name" name="name" required maxLength={80} autoComplete="off" defaultValue={o?.name} />
@@ -88,7 +88,7 @@ function Retire({ o, teams, onClose }: { o: Organization; teams: number; onClose
   const m = useChange(o, onClose)
   return (
     <ConfirmWindow title={`Retire ${o.name}?`} action="Retire Organization" busy={m.isPending} onConfirm={() => m.mutate({ name: o.name, description: o.description, retired: true })} onCancel={onClose}>
-      Its Owners and trainers stop working in it at once{teams > 0 && `, in its ${plural(teams, "team")} too`}, and its Work Roles cannot be asked for. Accounts, Classes and grades of its {people(o.people)} do not change, every record is kept, and you can bring it back.
+      Its Owners and trainers stop working in it at once{teams > 0 && `, in its ${plural(teams, "team")} too`}, and its qualifications cannot be asked for. Accounts, Classes and grades of its {people(o.people)} do not change, every record is kept, and you can bring it back.
       {m.isError && <p role="alert" className="mt-2 text-danger">{m.error.message}</p>}
     </ConfirmWindow>
   )

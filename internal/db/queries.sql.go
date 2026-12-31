@@ -3432,7 +3432,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (i
 }
 
 const createWorkRole = `-- name: CreateWorkRole :one
-INSERT INTO work_roles (organization_id, level_id, name, key, description, category) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
+INSERT INTO work_roles (organization_id, level_id, name, key, description, category, kind) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id
 `
 
 type CreateWorkRoleParams struct {
@@ -3442,6 +3442,7 @@ type CreateWorkRoleParams struct {
 	Key            string
 	Description    string
 	Category       string
+	Kind           string
 }
 
 func (q *Queries) CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) (int64, error) {
@@ -3452,6 +3453,7 @@ func (q *Queries) CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) 
 		arg.Key,
 		arg.Description,
 		arg.Category,
+		arg.Kind,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -6180,7 +6182,8 @@ SELECT people.id, people.email, people.password_hash, people.keeps_password, peo
         OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
         OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
-            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2 AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
@@ -6193,13 +6196,15 @@ type GetSessionPersonParams struct {
 }
 
 type GetSessionPersonRow struct {
-	Person Person
-	ViewAs string
-	Owns   bool
-	Trains bool
+	Person  Person
+	ViewAs  string
+	Owns    bool
+	Trains  bool
+	Belongs bool
 }
 
 // owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
+// belongs says whether they are in one.
 func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonParams) (GetSessionPersonRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionPerson, arg.TokenHash, arg.Now)
 	var i GetSessionPersonRow
@@ -6237,6 +6242,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 		&i.ViewAs,
 		&i.Owns,
 		&i.Trains,
+		&i.Belongs,
 	)
 	return i, err
 }
@@ -6357,7 +6363,7 @@ func (q *Queries) GetTestRun(ctx context.Context, id int64) (TestRun, error) {
 }
 
 const getWorkRole = `-- name: GetWorkRole :one
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category FROM work_roles WHERE id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE id = $1
 `
 
 func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
@@ -6374,6 +6380,7 @@ func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
 		&i.Revision,
 		&i.ArchivedAt,
 		&i.Category,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -11586,7 +11593,7 @@ func (q *Queries) ListVersionScores(ctx context.Context, courseID int64) ([]List
 }
 
 const listWorkRoles = `-- name: ListWorkRoles :many
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
 ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = work_roles.level_id), -1), id
 `
 
@@ -11611,6 +11618,7 @@ func (q *Queries) ListWorkRoles(ctx context.Context, organizationID int64) ([]Wo
 			&i.Revision,
 			&i.ArchivedAt,
 			&i.Category,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
