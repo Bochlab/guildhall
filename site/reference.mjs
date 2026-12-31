@@ -5,7 +5,7 @@ import { slug } from "./slug.mjs"
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8")
 const all = (text, re) => [...text.matchAll(re)]
 const deployTime = read("internal/catalog/instructions.go").match(/const DeployTime = "(.+)"/)[1]
-const tools = read("internal/mcp/tools.go").replace('"+catalog.DeployTime+"', deployTime)
+const tools = (read("internal/mcp/tools.go") + read("internal/mcp/org.go")).replace('"+catalog.DeployTime+"', deployTime)
 const types = {}
 
 // Read wire names and types together. A tag on an unrelated response cannot
@@ -14,7 +14,12 @@ for (const [, name, body] of all(read("internal/api/api.go") + tools, /^(?:type 
   types[name] = Object.fromEntries(all(body, /^\s*\w+\s+(\S+)\s+`json:"(\w+)(,omitempty)?"(.*)`/gm)
     .map(([, type, key, optional, tags]) => [key, { type, optional: !!optional, about: tags.match(/about:"([^"]*)"/)?.[1], values: tags.match(/enum:"([^"]*)"/)?.[1].split(",") }]))
 }
+// A type written into another one lends it its fields.
+for (const [, name, body] of all(read("internal/api/api.go"), /^type (\w+) struct \{\n([\s\S]*?)^\}/gm)) {
+  for (const [, from] of all(body, /^\t(\w+)\s+`tstype:",extends"`/gm)) Object.assign(types[name], types[from])
+}
 for (const [name, fields] of Object.entries({
+  OrgPeople: { items: "[]OrgPerson", total: "int", found: "int", counts: "map[string]int" },
   Health: { status: "string" }, About: { version: "[]string" },
   Statements: { statements: "[]Statement", more: "string" },
   Statement: { id: "string", actor: "Agent", verb: "Verb", object: "Activity", result: "Outcome", stored: "string" },
@@ -89,11 +94,12 @@ function table(body, name) {
 
 const routes = read("internal/server/routes.go")
 const forge = read("internal/server/forge.go")
-const keys = all(forge.split("var keyRoutes = []string{")[1].split("\n}")[0], /"(?:(\w+) )?(\/[^"]+)"/g).map(([, m, path]) => (m ?? "POST") + " " + path)
+const listed = (name) => all(forge.split(new RegExp("\\b" + name + " += \\[\\]string\\{"))[1].split(/\n\t?\}/)[0], /"(?:(\w+) )?(\/[^"]+)"/g).map(([, m, path]) => (m ?? "POST") + " " + path)
+const keys = [...new Set(["keyRoutes", "orgKeyRoutes", "orgEditRoutes"].flatMap(listed))]
 const xapi = read("internal/cmi5/lrs.go").split("\nfunc Serve(")[1]
 const launch = read("web/src/App.tsx").replace(/:(\w+)/g, "{$1}")
 const handlers = new Map()
-for (const file of ["forge", "health", "notebook", "portfolio", "records_export", "audit", "ludus", "ranges", "classes", "server", "mcp"]) {
+for (const file of ["forge", "health", "notebook", "portfolio", "records_export", "audit", "ludus", "ranges", "classes", "server", "mcp", "org"]) {
   for (const [, name, code] of all(read("internal/server/" + file + ".go"), /^func (?:\(s \*Server\) )?(\w+)([^\n]*\{\n[\s\S]*?^\})/gm)) handlers.set(name, code)
 }
 const apiRoutes = all(routes, /^\s*\{"([^"]+)", (\w+), (.*)\},(\s*\/\/ reference)?$/gm)
@@ -118,6 +124,9 @@ function checkHandler(op, bad) {
     if (name === "exportActors") source += handlers.get("recordFilters")
     if (name === "destroyTestRange") source += handlers.get("destroyRange")
     if (source.includes("s.replyRelease(")) source += handlers.get("replyRelease")
+    if (source.includes("s.newOrganization(")) source += handlers.get("newOrganization")
+    if (source.includes("s.changed(")) source += handlers.get("changed")
+    if (source.includes("pageOf(")) source += read("internal/server/lists.go")
     const status = source.match(/http\.Status(Created|Accepted|NoContent|OK)\b/)?.[1]
     if ((statusNames[status] ?? 200) !== op.status) bad("handler status")
     const input = source.match(/(?:req|in|rubric) api\.(\w+)/)?.[1]

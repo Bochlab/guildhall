@@ -8,4 +8,4 @@
 
 ## What should reviewers look at?
 
-<!-- Call out changes to permissions, grading, stored data or dependencies. Remove this section if it adds nothing. Keep credentials and private details out of the diff, logs and attachments. -->
+<!-- Call out changes to permissions, grading, stored data or dependencies. Say how a program or an agent does what this adds, or why none should. Remove this section if it adds nothing. Keep credentials and private details out of the diff, logs and attachments. -->

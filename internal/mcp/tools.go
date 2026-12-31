@@ -135,7 +135,7 @@ type (
 	}
 )
 
-// tools are all of them, in the order of the work. None sends a release to review, approves or publishes one, or lets
+// tools are those of the Forge, in the order of the work. None sends a release to review, approves or publishes one, or lets
 // code onto the Ludus server: a person does.
 var tools = []tool{
 	newTool("read_instructions", "Read the instructions", reads, "Read this first. How to write a Course or a Range design for this Guildhall, what is published here to use, and what to do step by step.",

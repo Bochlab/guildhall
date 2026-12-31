@@ -23,6 +23,7 @@ type ApiKey struct {
 	CreatedAt Time
 	ExpiresAt Time
 	UsedAt    Time
+	Opens     string
 }
 
 type Assignment struct {

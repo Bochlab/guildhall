@@ -17,6 +17,12 @@ import (
 
 // asker reads the login of r whenever a write asks who does it.
 func (s *Server) asker(r *http.Request) org.Asker {
+	if k, ok := keyed(r); ok {
+		return func(ctx context.Context) (identity.Login, error) {
+			l, _, err := s.id.ByKey(ctx, k.key)
+			return l, err
+		}
+	}
 	return func(ctx context.Context) (identity.Login, error) { return s.id.Session(ctx, loginToken(r)) }
 }
 
@@ -53,7 +59,7 @@ func (s *Server) orgErr(w http.ResponseWriter, r *http.Request, p identity.Perso
 	switch {
 	case err == nil:
 		return true
-	case errors.Is(err, identity.ErrNoSession):
+	case errors.Is(err, identity.ErrNoSession), errors.Is(err, identity.ErrNoKey):
 		fail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, org.ErrNotFound), errors.Is(err, org.ErrNoMember):
 		fail(w, http.StatusNotFound, err.Error())
@@ -132,6 +138,10 @@ func (s *Server) orgInvite(w http.ResponseWriter, r *http.Request, p identity.Pe
 
 // changeOrgPeople changes several people of an Organization, or only says what that would do.
 func (s *Server) changeOrgPeople(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest) {
+	if byKey(r) && (req.Do == "own" || req.Do == "disown") {
+		s.forbid(w, r, p, "an API key names no Owner and removes none: sign in to Guildhall")
+		return
+	}
 	out, err := s.orgs.Several(r.Context(), s.asker(r), pathID(r), req)
 	s.changed(w, r, p, req, pathID(r), out, err)
 }

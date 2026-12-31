@@ -1,5 +1,7 @@
 # AI agents and CI
 
+An Owner of an Organization can connect an agent too, to ask who is in which team and Work Role, or to change it: see [below](#an-agent-for-your-organization).
+
 Your own AI agent can write Range designs and Courses with you in the Forge. It speaks MCP with Guildhall at `<GUILDHALL_URL>/mcp`, with an API key of yours.
 
 A key can read and change drafts, make a release and start its Test run. It can never submit for review, approve or publish, and it ends on its date. What a key saved is marked on the project's page.
@@ -57,6 +59,16 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 - Confirm the project, release and Unit with the agent before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
+
+## An agent for your Organization
+
+On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night shift has no Work Role yet?" or "Make a table of everybody who is a Host Analyst, by team".
+
+- It sees the Organizations you are an Owner of, and nothing of others.
+- With a key that may change them, it shows you what a change would do to each person before it does it. Ask your client to wait for your confirmation before `change_people`.
+- You name Owners and trainers, answer requests and invite people yourself. No key does.
+
+A dashboard or a script uses the same key with the [Organizations API](api.md#organizations-api).
 
 ## Skills for an agent that works in a folder
 

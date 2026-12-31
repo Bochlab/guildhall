@@ -2353,7 +2353,7 @@ WHERE r.blueprint_id IS NOT NULL AND t.id = coalesce((SELECT max(x.id) FROM test
 UPDATE test_runs SET state = @state, answers = @answers, untouched = @untouched, solved = @solved WHERE id = @id AND state = @was;
 
 -- name: AddKey :one
-INSERT INTO api_keys (person_id, name, hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING *;
+INSERT INTO api_keys (person_id, name, hash, expires_at, opens) VALUES ($1, $2, $3, $4, $5) RETURNING *;
 
 -- name: ListKeys :many
 SELECT * FROM api_keys WHERE person_id = $1 ORDER BY id;
@@ -2366,8 +2366,11 @@ DELETE FROM api_keys WHERE person_id = $1;
 
 -- name: PersonOfKey :one
 -- Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
--- since @sso_since: the identity provider tells Guildhall of nobody who left.
-SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
+-- since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+SELECT p.id, k.id AS key_id, k.used_at, k.opens,
+    CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > @sso_since);
 

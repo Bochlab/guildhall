@@ -25,8 +25,9 @@ import (
 	"github.com/Bochlab/guildhall/internal/source"
 )
 
-// keyRoutes are the only routes an API key opens, whatever its person may do: work on drafts, their Check, and the
-// test run of a release nobody approved yet. Everything else, a route added later too, takes a signed-in person.
+// keyRoutes are the only routes an API key for the Forge opens, whatever its person may do: work on drafts, their Check,
+// and the test run of a release nobody approved yet. Everything else takes a signed-in person or a key of another kind. A
+// route added later is on one of these lists, or on that of rights_test.go which says why no program needs it.
 var keyRoutes = []string{
 	"/mcp", // whose tools send their requests through here again, one route each (mcp.go)
 	"GET /api/me",
@@ -50,7 +51,48 @@ var keyRoutes = []string{
 	"POST /api/forge/ranges/{id}/destroy",
 }
 
-type keyPerson struct{}
+// orgKeyRoutes are what a key for its person's Organizations opens, and orgEditRoutes what one that may change them opens
+// besides. A person alone says who holds power and lets people in: Owners, trainers, answers to requests, invitations.
+var (
+	orgKeyRoutes = []string{
+		"/mcp",
+		"GET /api/me",
+		"GET /api/org",
+		"GET /api/org/{id}",
+		"GET /api/org/{id}/people/page",
+		"GET /api/work-roles/{id}",
+		"GET /api/work-roles/{id}/people/{person}",
+	}
+	orgEditRoutes = []string{
+		"POST /api/org/{id}",
+		"POST /api/org/{id}/teams",
+		"POST /api/org/{id}/levels",
+		"POST /api/org/{id}/roles",
+		"POST /api/org/{id}/people",
+		"POST /api/work-roles/{id}",
+	}
+)
+
+// opened reports whether a key that opens what reaches the route.
+func opened(what, route string) bool {
+	switch what {
+	case identity.OpensForge:
+		return slices.Contains(keyRoutes, route)
+	case identity.OpensOrgEdit:
+		return slices.Contains(orgKeyRoutes, route) || slices.Contains(orgEditRoutes, route)
+	case identity.OpensOrg:
+		return slices.Contains(orgKeyRoutes, route)
+	}
+	return false
+}
+
+type keyLogin struct{}
+
+// byKeyNow is the login of a request with an API key, and what the key opens.
+type byKeyNow struct {
+	identity.Login
+	key, opens string
+}
 
 // routes is a handler that says which route a request takes.
 type routes interface {
@@ -58,7 +100,7 @@ type routes interface {
 	Handler(*http.Request) (http.Handler, string)
 }
 
-// withKeys lets a request with an API key through to keyRoutes, as the key's person.
+// withKeys lets a request with an API key through to the routes it opens, as the key's person.
 func (s *Server) withKeys(mux routes) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -66,7 +108,7 @@ func (s *Server) withKeys(mux routes) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		p, err := s.id.KeyPerson(r.Context(), key)
+		l, opens, err := s.id.ByKey(r.Context(), key)
 		if errors.Is(err, identity.ErrNoKey) {
 			fail(w, http.StatusUnauthorized, err.Error())
 			return
@@ -74,18 +116,23 @@ func (s *Server) withKeys(mux routes) http.Handler {
 			s.internal(w, err)
 			return
 		}
-		if _, pattern := mux.Handler(r); !slices.Contains(keyRoutes, pattern) {
-			s.audit(r, "access.denied", p.Email+" (API key)", "route", pattern)
+		if _, pattern := mux.Handler(r); !opened(opens, pattern) {
+			s.audit(r, "access.denied", l.Email+" (API key)", "route", pattern)
 			fail(w, http.StatusForbidden, "an API key cannot do this: sign in to Guildhall")
 			return
 		}
 		r.Header.Del("Cookie") // the key says who asks, and nothing else does
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyPerson{}, p)))
+		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyLogin{}, byKeyNow{l, key, opens})))
 	})
 }
 
+func keyed(r *http.Request) (byKeyNow, bool) {
+	k, ok := r.Context().Value(keyLogin{}).(byKeyNow)
+	return k, ok
+}
+
 func byKey(r *http.Request) bool {
-	_, ok := r.Context().Value(keyPerson{}).(identity.Person)
+	_, ok := keyed(r)
 	return ok
 }
 
@@ -682,7 +729,7 @@ func (s *Server) unlinkSource(w http.ResponseWriter, r *http.Request, p identity
 }
 
 func keyOf(k db.ApiKey) api.Key {
-	out := api.Key{ID: k.ID, Name: k.Name, CreatedAt: k.CreatedAt.Time, ExpiresAt: k.ExpiresAt.Time}
+	out := api.Key{ID: k.ID, Name: k.Name, Opens: k.Opens, CreatedAt: k.CreatedAt.Time, ExpiresAt: k.ExpiresAt.Time}
 	if k.UsedAt.Valid {
 		out.UsedAt = &k.UsedAt.Time
 	}
@@ -701,11 +748,23 @@ func (s *Server) keys(w http.ResponseWriter, r *http.Request, p identity.Person)
 }
 
 func (s *Server) createKey(w http.ResponseWriter, r *http.Request, p identity.Person, req api.KeyCreate) {
-	key, row, err := s.id.NewKey(r.Context(), p.ID, req.Name, req.Days)
+	l, ok := s.asking(w, r)
+	if !ok {
+		return
+	}
+	opens := cmp.Or(req.Opens, identity.OpensForge)
+	if opens == identity.OpensForge && !catalog.Author(p) {
+		s.forbid(w, r, p, author.refusal)
+		return
+	} else if opens != identity.OpensForge && !l.Owner {
+		s.forbid(w, r, p, owner.refusal)
+		return
+	}
+	key, row, err := s.id.NewKey(r.Context(), p.ID, req.Name, opens, req.Days)
 	if errors.Is(err, identity.ErrBadKey) {
 		fail(w, http.StatusBadRequest, err.Error())
 	} else if s.forgeErr(w, r, p, err) {
-		s.audit(r, "key.create", p.Email, "key", row.ID, "expires", row.ExpiresAt.Time.Format(time.DateOnly))
+		s.audit(r, "key.create", p.Email, "key", row.ID, "opens", row.Opens, "expires", row.ExpiresAt.Time.Format(time.DateOnly))
 		out := keyOf(row)
 		out.Key = key
 		w.Header().Set("Cache-Control", "no-store")

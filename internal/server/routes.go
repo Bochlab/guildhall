@@ -57,6 +57,8 @@ var (
 	// owner runs an Organization, and trainer decides in a Work Role. Which one it is, the handler asks (package org).
 	owner   = &guard{works: func(l identity.Login) bool { return l.Owner }, refusal: "only Owners of an Organization and Admins can do this"}
 	trainer = &guard{works: func(l identity.Login) bool { return l.Owner || l.Trainer }, refusal: "only Owners, trainers and Admins work in Org"}
+	// holder is who may have an API key: for the Forge or for their Organizations.
+	holder = &guard{works: func(l identity.Login) bool { return l.Owner || catalog.Author(l.Person) }, refusal: "only Authors, Owners of an Organization and Admins have API keys"}
 	// worker is whoever something waits for: they have a site besides Learn and Arena.
 	worker = &guard{works: func(l identity.Login) bool { return trainer.lets(l) || content.lets(l) }, refusal: "only people who work in Teach, Org or the Forge can do this"}
 )
@@ -209,10 +211,10 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/ludus/look", admin, sent(s.lookAtLudus)},
 		{"POST /api/ludus/trust", admin, sent(s.trustCertificate)},
 		{"POST /api/ludus/endpoint", admin, s.setLudusEndpoint},
-		{"GET /api/me/keys", author, s.keys},
-		{"POST /api/me/keys", author, sent(s.createKey)},
+		{"GET /api/me/keys", holder, s.keys},
+		{"POST /api/me/keys", holder, sent(s.createKey)},
 		{"POST /api/me/keys/{id}/delete", everyone, s.deleteKey},
-		{"/mcp", author, s.mcp},
+		{"/mcp", holder, s.mcp},
 		{"GET /api/forge", author, s.forge},
 		{"GET /api/forge/paths", author, shows(s.catalogErr, s.paths)},
 		{"GET /api/forge/paths/courses", author, shows(s.catalogErr, s.pathCourses)},

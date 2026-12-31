@@ -252,10 +252,7 @@ func (s *Server) revokeAll(w http.ResponseWriter, r *http.Request, p identity.Pe
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request, p identity.Person) {
-	l, err := identity.Login{Person: p, Roles: identity.RolesOf(p, false, false)}, error(nil)
-	if !byKey(r) {
-		l, err = s.id.Session(r.Context(), loginToken(r))
-	}
+	l, err := s.session(r)
 	s.replyMe(w, r, l, err)
 }
 
@@ -312,10 +309,10 @@ func (s *Server) person(w http.ResponseWriter, r *http.Request) (identity.Person
 	return l.Person, ok
 }
 
-// session is the login of r. An API key is none: it has its person's own rights, and works in no Organization.
+// session is the login of r. An API key is one too, with the rights identity.ByKey gives it.
 func (s *Server) session(r *http.Request) (identity.Login, error) {
-	if p, ok := r.Context().Value(keyPerson{}).(identity.Person); ok {
-		return identity.Login{Person: p}, nil
+	if k, ok := keyed(r); ok {
+		return k.Login, nil
 	}
 	return s.id.Session(r.Context(), loginToken(r))
 }

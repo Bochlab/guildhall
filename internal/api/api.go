@@ -3010,8 +3010,10 @@ type SourceLink struct {
 
 // Key is an API key of the person asking. Key itself is given once, when it is made.
 type Key struct {
-	ID        int64      `json:"id"`
-	Name      string     `json:"name"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+	Opens     string     `json:"opens"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
 	UsedAt    *time.Time `json:"usedAt"`
@@ -3020,7 +3022,9 @@ type Key struct {
 
 type KeyCreate struct {
 	Name string `json:"name"`
-	Days int    `json:"days"`
+	// Opens is forge when left out.
+	Opens string `json:"opens,omitempty"`
+	Days  int    `json:"days"`
 }
 
 // LMS is another cmi5 LMS that may launch Range Units here, and the only addresses a launch from it may name.

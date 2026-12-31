@@ -23,8 +23,9 @@ func WithCallWait(d time.Duration) Option { return func(s *Server) { s.callWait 
 // tool opens nothing a key does not, is limited and audited as the same request from anywhere is, and stops when the
 // key ends in the middle.
 func (s *Server) mcp(w http.ResponseWriter, r *http.Request, _ identity.Person) {
-	if !byKey(r) { // a login is a browser's, which any page in it could use
-		fail(w, http.StatusUnauthorized, "agents use an API key, which you make in the Forge")
+	key, ok := keyed(r)
+	if !ok { // a login is a browser's, which any page in it could use
+		fail(w, http.StatusUnauthorized, "agents use an API key, which you make on your Profile")
 		return
 	}
 	// Agents send no Origin. The check for all routes lets a page through whose name was pointed at this server.
@@ -50,8 +51,9 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, _ identity.Person) 
 		_ = rc.SetReadDeadline(time.Time{})
 		r.Body = io.NopCloser(bytes.NewReader(body))
 	}
-	ctx := context.WithValue(r.Context(), keyPerson{}, nil) // nobody yet: the key is asked again
-	mcp.Serve(w, r, func(method, path string, body []byte) (int, []byte) {
+	ctx := context.WithValue(r.Context(), keyLogin{}, nil) // nobody yet: the key is asked again
+	set := map[string]mcp.Set{identity.OpensForge: mcp.Forge, identity.OpensOrg: mcp.Org, identity.OpensOrgEdit: mcp.OrgEdit}[key.opens]
+	mcp.Serve(w, r, set, func(method, path string, body []byte) (int, []byte) {
 		ask, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
 		if err != nil {
 			return http.StatusBadRequest, nil

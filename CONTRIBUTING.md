@@ -74,6 +74,7 @@ The public site's search index is generated at `dist/site/search.json`. Edit the
 ## Project constraints
 
 - Keep Guildhall in one container. Explain any new dependency in the [architecture guide](docs/dev/architecture.md). Each release reports its memory at rest and the size of its image.
+- Offer what you add to programs too: a documented API operation that an API key opens, and an MCP tool where an agent would use it. See [Programs come first](docs/dev/architecture.md#programs-come-first).
 - Load heavy browser features only where needed. Paginate long lists. Avoid a database query per row or holding a transaction across a network call.
 - Preserve permissions, grading rules and the tests that prove them. Test changes through the public interface, including the case where someone lacks access.
 - Use the shared UI components and meet WCAG AA. Check changed pages at 390 and 1440 pixels wide, and at 2560 when the layout is new.

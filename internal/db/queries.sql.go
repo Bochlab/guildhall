@@ -409,7 +409,7 @@ func (q *Queries) AddJob(ctx context.Context, arg AddJobParams) error {
 }
 
 const addKey = `-- name: AddKey :one
-INSERT INTO api_keys (person_id, name, hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING id, person_id, name, hash, created_at, expires_at, used_at
+INSERT INTO api_keys (person_id, name, hash, expires_at, opens) VALUES ($1, $2, $3, $4, $5) RETURNING id, person_id, name, hash, created_at, expires_at, used_at, opens
 `
 
 type AddKeyParams struct {
@@ -417,6 +417,7 @@ type AddKeyParams struct {
 	Name      string
 	Hash      []byte
 	ExpiresAt Time
+	Opens     string
 }
 
 func (q *Queries) AddKey(ctx context.Context, arg AddKeyParams) (ApiKey, error) {
@@ -425,6 +426,7 @@ func (q *Queries) AddKey(ctx context.Context, arg AddKeyParams) (ApiKey, error) 
 		arg.Name,
 		arg.Hash,
 		arg.ExpiresAt,
+		arg.Opens,
 	)
 	var i ApiKey
 	err := row.Scan(
@@ -435,6 +437,7 @@ func (q *Queries) AddKey(ctx context.Context, arg AddKeyParams) (ApiKey, error) 
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.UsedAt,
+		&i.Opens,
 	)
 	return i, err
 }
@@ -9419,7 +9422,7 @@ func (q *Queries) ListJobs(ctx context.Context) ([]Job, error) {
 }
 
 const listKeys = `-- name: ListKeys :many
-SELECT id, person_id, name, hash, created_at, expires_at, used_at FROM api_keys WHERE person_id = $1 ORDER BY id
+SELECT id, person_id, name, hash, created_at, expires_at, used_at, opens FROM api_keys WHERE person_id = $1 ORDER BY id
 `
 
 func (q *Queries) ListKeys(ctx context.Context, personID int64) ([]ApiKey, error) {
@@ -9439,6 +9442,7 @@ func (q *Queries) ListKeys(ctx context.Context, personID int64) ([]ApiKey, error
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.UsedAt,
+			&i.Opens,
 		); err != nil {
 			return nil, err
 		}
@@ -12775,7 +12779,10 @@ func (q *Queries) PersonMade(ctx context.Context, arg PersonMadeParams) (PersonM
 }
 
 const personOfKey = `-- name: PersonOfKey :one
-SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
+SELECT p.id, k.id AS key_id, k.used_at, k.opens,
+    CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > $2 AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > $3)
 `
@@ -12790,14 +12797,22 @@ type PersonOfKeyRow struct {
 	ID     int64
 	KeyID  int64
 	UsedAt Time
+	Opens  string
+	Owns   bool
 }
 
 // Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
-// since @sso_since: the identity provider tells Guildhall of nobody who left.
+// since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
 func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (PersonOfKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, personOfKey, arg.Hash, arg.Now, arg.SsoSince)
 	var i PersonOfKeyRow
-	err := row.Scan(&i.ID, &i.KeyID, &i.UsedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.KeyID,
+		&i.UsedAt,
+		&i.Opens,
+		&i.Owns,
+	)
 	return i, err
 }
 

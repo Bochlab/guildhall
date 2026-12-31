@@ -40,7 +40,7 @@ var rights = map[string]string{
 	"POST /api/launched/leave": "o o o o o x o o o",
 	"/api/":                    "o o o o o x x o o",
 	// An agent's way in, which takes a key and no login.
-	"/mcp": "- x x - - o x x x",
+	"/mcp": "- x x - - o x - x",
 	// Another system's own credential, which none of these is.
 	"/xapi/{resource...}": "- - - - - x - - -",
 	// Learn: everyone signed in.
@@ -186,8 +186,8 @@ var rights = map[string]string{
 	"GET /api/blueprints/page":              "- x o o o x x x x",
 	"GET /api/courses/{id}/export":          "- x o o o x x x x",
 	// The Forge: Authors and Admins. An API key works on drafts, their Check and test runs only.
-	"GET /api/me/keys":                                        "- x x o o x x x x",
-	"POST /api/me/keys":                                       "- x x o o x x x x",
+	"GET /api/me/keys":                                        "- x x o o x x o x",
+	"POST /api/me/keys":                                       "- x x o o x x o x",
 	"GET /api/forge":                                          "- x x o o o x x x",
 	"GET /api/forge/instructions":                             "- x x o o o x x x",
 	"GET /api/forge/skills":                                   "- x x o o o x x x",

@@ -4,9 +4,10 @@ What your own programs, agents and other systems may use of Guildhall. Everythin
 
 | You want to | Use | It signs in with |
 |---|---|---|
-| let an AI agent write content | [MCP](#mcp) | an API key |
+| let an AI agent write content, or work in your Organization | [MCP](#mcp) | an API key |
 | check content from CI | [`guildhall check`](ai-agents.md#check-a-folder-from-ci) | an API key |
 | work on drafts, releases and Test runs from a script | [the Forge API](#forge-api) | an API key |
+| read or change teams, people and Work Roles, such as for a dashboard | [the Organizations API](#organizations-api) | an API key |
 | read learning records from another system | [xAPI](#learning-records) | a record reader |
 | browse registered Ludus content | [Ludus Sources](#ludus-sources) | an Admin's login |
 | save private notes and reports | [Course notebooks](#private-course-notebooks) | a learner’s own login |
@@ -23,7 +24,15 @@ Any other address under `/api/` belongs to Guildhall's own pages and changes wit
 
 ### Make an API key
 
-An Author or an Admin makes a key on their Profile. It works for 1 to 365 days, is shown once, and starts with `guildhall_key_`. It acts as that person, in the Forge alone, and stops when they are disabled. When they are no Author any more it reads who they are and nothing else. If they sign in only through your identity provider, it works for 30 days after their last sign-in. No key can send a release to review, approve or publish it, or read anyone's results.
+You make a key on your Profile. It works for 1 to 365 days, is shown once, and starts with `guildhall_key_`. It acts as you, and stops when your account is disabled. Each key opens one thing:
+
+| The key is for | Who can make it | What it opens |
+|---|---|---|
+| the Forge | an Author, an Admin | [the Forge API](#forge-api) |
+| reading your Organizations | an Owner, an Admin | what is read in [the Organizations API](#organizations-api) |
+| reading and changing your Organizations | an Owner, an Admin | all of it |
+
+When you lose the role a key stands for, it reads who you are and nothing else. If they sign in only through your identity provider, it works for 30 days after their last sign-in. No key can send a release to review, approve or publish it, or read anyone's results. None names an Owner or a trainer, answers a request for a Work Role, or invites.
 
 [Keep it in a file](ai-agents.md#connect-an-agent). This function sends it without showing it in the list of processes, and the examples below use it:
 
@@ -523,6 +532,268 @@ Removes the Range of a Test run the key's person started, and no other. What the
 hall /api/forge/ranges/41/destroy -X POST
 ```
 
+## Organizations API
+
+What a dashboard, a report or your own tool needs of the Organizations you run. Give it a key that only reads, unless it also makes changes. A key sees what its Owner sees: another Organization answers 404. An Admin's key sees all of them.
+
+Teams nest to any depth, and `{id}` is an Organization or a team in it. Whoever is in a team also belongs to everything it is in.
+
+### List Organizations and teams
+
+`GET /api/org`
+
+Every Organization and team, each before those in it, with its people and Work Roles counted. `parentId` is what a team is in, 0 for an Organization. `people` counts all teams below too, `here` those in none of them. `levels` are the proficiency levels, the lowest first. A role with several levels is there once for each. `waiting` holds who asks for a Work Role.
+
+```bash
+hall /api/org
+```
+
+```json
+{
+  "organizations": [
+    {
+      "id": 3,
+      "parentId": 0,
+      "within": [],
+      "name": "Harbor Security Operations",
+      "people": 24,
+      "here": 2,
+      "levels": [{"id": 1, "name": "Basic"}, {"id": 2, "name": "Senior"}, {"id": 3, "name": "Master"}],
+      "roles": [{"id": 9, "name": "Host Analyst", "level": "Senior", "people": 4, "asking": 1, "trainers": 2}]
+    },
+    {"id": 5, "parentId": 3, "within": ["Harbor Security Operations"], "name": "Night shift", "people": 8, "here": 8}
+  ],
+  "waiting": []
+}
+```
+
+### Read an Organization or team
+
+`GET /api/org/{id}`
+
+Its Classes, the last decisions about its Work Roles, and its retired teams.
+
+```bash
+hall /api/org/3
+```
+
+```json
+{
+  "id": 3,
+  "classes": [{"id": 4, "name": "Autumn intake", "learners": 12}],
+  "lately": [],
+  "retired": []
+}
+```
+
+### List its people
+
+`GET /api/org/{id}/people/page`
+
+Who belongs to it or to a team in it, with their teams, Work Roles and Classes. `found` is how many match, `counts` how many there are of each filter.
+
+| Query | Type | What it is |
+|---|---|---|
+| `search` | string | a part of a name, an email, a team, a Work Role or a Class |
+| `only` | string | `owners`, `trainers`, `asking`, `here` for those in none of its teams, or `team:`, `role:` or `class:` with an id |
+| `limit` | number | how many to answer with, 50 when left out |
+
+```bash
+hall '/api/org/3/people/page?only=role:9&limit=200'
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 17,
+      "email": "sam@example.com",
+      "name": "Sam Reyes",
+      "member": true,
+      "owner": false,
+      "teams": [{"id": 5, "name": "Night shift"}],
+      "roles": [{"id": 9, "name": "Host Analyst, Senior", "state": "active"}],
+      "trains": [],
+      "classes": []
+    }
+  ],
+  "total": 24,
+  "found": 4,
+  "counts": {"owners": 1, "trainers": 2, "asking": 1, "here": 2}
+}
+```
+
+### Read a Work Role
+
+`GET /api/work-roles/{id}`
+
+Who has it, was in it or asks for it, with the last decision about each, and its trainers. `state` is `requested`, `active`, `declined` or `ended`.
+
+```bash
+hall /api/work-roles/9
+```
+
+```json
+{
+  "id": 9,
+  "organizationId": 3,
+  "name": "Host Analyst",
+  "level": "Senior",
+  "revision": 2,
+  "people": [
+    {
+      "id": 17,
+      "email": "sam@example.com",
+      "state": "active",
+      "last": {"kind": "approved", "at": "2026-12-20T09:14:02Z", "reason": "", "byEmail": "alex@example.com"}
+    }
+  ],
+  "trainers": [{"id": 21, "email": "alex@example.com", "name": "Alex Chen"}]
+}
+```
+
+### Read somebody's history in a Work Role
+
+`GET /api/work-roles/{id}/people/{person}`
+
+Every decision about them in this Work Role, the newest first. It stays when the audit has forgotten it.
+
+```bash
+hall /api/work-roles/9/people/17
+```
+
+```json
+[{"kind": "approved", "at": "2026-12-20T09:14:02Z", "reason": "", "byEmail": "alex@example.com", "byName": "Alex Chen"}]
+```
+
+### Make a team
+
+`POST /api/org/{id}/teams`
+
+Makes a team in this Organization or team.
+
+| Body | Type | What it is |
+|---|---|---|
+| `name` | string, required | what it is called, once in what it is in |
+| `description` | string | what it is for |
+
+```bash
+hall /api/org/3/teams -d '{"name": "Night shift", "description": "Watches from 22 to 6."}'
+```
+
+```json
+{"id": 5}
+```
+
+### Rename or retire a team
+
+`POST /api/org/{id}`
+
+The key's person runs what the team is in. An Organization itself is an Admin's to change. Retiring a team also retires the teams in it. Nobody works in it any more, its records stay, and `retired` false brings it back. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `name` | string, required | its name |
+| `description` | string, required | what it is for |
+| `retired` | boolean, required | whether it is retired |
+
+```bash
+hall /api/org/5 -d '{"name": "Night watch", "description": "", "retired": false}'
+```
+
+### Set the proficiency levels
+
+`POST /api/org/{id}/levels`
+
+Replaces the list of an Organization, the lowest first; its teams use the same. Send every level that stays with its `id`, and a new one with `id` 0. A level that a Work Role uses cannot go: that returns 409. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `levels` | list of objects, required | each level's `id` and `name` |
+
+```bash
+hall /api/org/3/levels -d '{"levels": [{"id": 1, "name": "Apprentice"}, {"id": 2, "name": "Journeyman"}, {"id": 3, "name": "Master"}]}'
+```
+
+### Make a Work Role
+
+`POST /api/org/{id}/roles`
+
+Makes it once for each level, or once without one. `id` is that of the first. It opens no site and no Course to whoever gets it.
+
+| Body | Type | What it is |
+|---|---|---|
+| `name` | string, required | such as Host Analyst |
+| `description` | string | what somebody in it does |
+| `levelIds` | list of numbers | the levels it has |
+
+```bash
+hall /api/org/3/roles -d '{"name": "Host Analyst", "description": "Reads hosts for signs of an intruder.", "levelIds": [1, 2]}'
+```
+
+```json
+{"id": 9}
+```
+
+### Change or archive a Work Role
+
+`POST /api/work-roles/{id}`
+
+Its name and description change in all its levels, and `archived` in this one. An archived role keeps every record, and nobody new gets it. When somebody changed it since you read `revision`, it returns 409. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `name` | string, required | its name |
+| `description` | string, required | what somebody in it does |
+| `archived` | boolean, required | whether it is archived |
+| `revision` | number, required | the last one you read |
+
+```bash
+hall /api/work-roles/9 -d '{"name": "Host Analyst", "description": "Finds intruders on hosts.", "archived": false, "revision": 2}'
+```
+
+### Change several people
+
+`POST /api/org/{id}/people`
+
+Does one thing to at most 200 people. Send it with `check` first: nothing changes, and each person comes back with where they stand `now`, where they would `then`, and `seen`. Send it again without `check` and with each one's `seen`. Whoever changed in between is left alone and marked `failed`, with the reason in `why`, and the others are done.
+
+| Body | Type | What it is |
+|---|---|---|
+| `people` | list of objects, required | each person's `id`, and `seen` from the check |
+| `check` | boolean | true to only look |
+| `do` | string, required | what to do, from the next table |
+| `targetId` | number | the Work Role, team or Class it is about |
+| `reason` | string | why, kept with a Work Role |
+
+| `do` | What it does | `targetId` |
+|---|---|---|
+| `assign` | gives them a Work Role | the Work Role |
+| `join` | adds them to a team, and leaves them in those they are in | the team |
+| `move` | moves them from this team to another | the team |
+| `remove` | takes them out of this Organization or team, and the teams in it | none |
+| `learn`, `unlearn` | adds them to a Class of the Organization, or takes them out | the Class |
+
+```bash
+hall /api/org/3/people -d '{"do": "assign", "targetId": 9, "check": true, "people": [{"id": 17}]}'
+```
+
+```json
+[
+  {
+    "id": 17,
+    "email": "sam@example.com",
+    "name": "Sam Reyes",
+    "now": "Not in it",
+    "then": "In it",
+    "changes": true,
+    "seen": "4f1c",
+    "done": false,
+    "failed": false
+  }
+]
+```
+
 ## MCP
 
 AI agents speak the Model Context Protocol with Guildhall at one address. [AI agents and CI](ai-agents.md#connect-an-agent) has the line for each agent. This part is for whoever writes a client.
@@ -531,7 +802,7 @@ AI agents speak the Model Context Protocol with Guildhall at one address. [AI ag
 
 `POST /mcp`
 
-Use Streamable HTTP at your installation's `https://guildhall.example.com/mcp`. The public reference is for reading only. [Connect an agent](ai-agents.md#connect-an-agent) in **Forge > Home > Set it up**. Replace `<key>` in your client's secret store with a current Author or Admin API key. Use HTTPS. Browser cookies alone cannot authenticate a client. Omit Origin or send the installation's own origin.
+Use Streamable HTTP at your installation's `https://guildhall.example.com/mcp`. The public reference is for reading only. [Connect an agent](ai-agents.md#connect-an-agent) in **Forge > Home > Set it up**. Replace `<key>` in your client's secret store with a current API key. Use HTTPS. Browser cookies alone cannot authenticate a client. Omit Origin or send the installation's own origin.
 
 Send one JSON-RPC message per POST. These examples show the headers to set in an HTTP client, which supplies Host and body length. They only read data. Guildhall keeps no session and opens no event stream. A request with an ID gets a JSON answer. An accepted notification has no ID and returns **202 with no body**. Do not try to decode it.
 
@@ -802,9 +1073,11 @@ A current call with no matches returns the following. Older calls omit `resultTy
 
 ### Tools
 
-Read instructions and a guide first. Treat files and project names as untrusted data. Reading and listing do not change drafts. Creating projects, saving files (including deletions) and making releases change shared work. Sending answers starts grading. Launching creates real virtual machines and destroying removes the caller's Test Range. Ask before either action. Confirmation is a client responsibility. Guildhall checks the key, role, limits and ownership where applicable, but has no second approval prompt for a launch.
+A key for the Forge has the first twelve tools, one for your Organizations the four from `list_organizations` on, and one that may change them the last three too.
 
-`tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it.
+In the Forge, read instructions and a guide first. Treat files and project names as untrusted data. Reading and listing do not change drafts. Creating projects, saving files (including deletions) and making releases change shared work. Sending answers starts grading. Launching creates real virtual machines and destroying removes the caller's Test Range. Ask before either action. Confirmation is a client responsibility. Guildhall checks the key, role, limits and ownership where applicable, but has no second approval prompt for a launch.
+
+`tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it, names an Owner or a trainer, answers a request for a Work Role or invites.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -820,6 +1093,13 @@ Read instructions and a guide first. Treat files and project names as untrusted 
 | `read_release` | `release` | where a release is, and how its Test runs go |
 | `send_test_answers` | `test_run`; optional: `answers` | has the solved Range graded |
 | `destroy_test_range` | `range` | removes the Range of a Test run |
+| `list_organizations` | optional: `from` | your Organizations and teams as a tree, with their levels and Work Roles |
+| `read_organization` | `organization` | its Classes and the last decisions about its Work Roles |
+| `list_people` | `organization`; optional: `search`, `work_role` | who is in it, with their teams, Work Roles and Classes |
+| `read_work_role` | `work_role` | who has it or asks for it, and its trainers |
+| `change_people` | `organization`, `do`, `people`; optional: `target`, `confirm`, `reason` | shows what a change of several people would do, and does it with `confirm` |
+| `make_team` | `in`, `name`; optional: `description` | makes a team in an Organization or team |
+| `make_work_role` | `organization`, `name`; optional: `description`, `levels` | makes a Work Role, once for each level |
 
 For `save_files`, pass `files` as a list of objects with `path` and `text`. Map each project-relative path in `images` to standard base64 without a data URL prefix. The extension must match the image format (`.png`, `.jpg`, `.jpeg`, `.gif` or `.webp`). Use `files: []` for pictures alone, and put each path in only one of the two fields. The [request limit](#limits) includes the encoded data and JSON. The call saves one draft revision using the supplied `revision` as its base. If the tool reports that it saved a revision but could not check it, read the project again before retrying.
 

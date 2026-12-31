@@ -22,6 +22,18 @@ Inside `internal/`: `api` (the JSON types, from which the page's are made), `db`
 
 Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; launches and the console need HTTPS.
 
+## Programs come first
+
+**What a person can do in a page, a program can do through the API, and an agent through MCP.** People build on Guildhall: a dashboard of an Organization's readiness, a report in another system, a command line, their own agent. So a new feature is finished when it has, in the same pull request:
+
+1. an operation in the [API reference](../api.md), with an example that `site/reference.mjs` checks against the types and handlers;
+2. a kind of API key that opens it: `keyRoutes`, `orgKeyRoutes` or `orgEditRoutes` in `internal/server/forge.go`. A key opens one area, acts as its person with fewer rights, and reading and changing are separate where somebody would want to only read;
+3. an MCP tool where an agent would use it (`internal/mcp`). A tool sends the same requests with the same key, so it can do nothing the API cannot. One that changes several things shows what it would do first.
+
+Some things stay with a signed-in person: signing in, naming who holds power, letting people in, approving, signing and publishing, erasing, and a learner's own work.
+
+`internal/server/programs_test.go` lists each route that no program uses, with the reason, and fails for a new route with neither. Routes from before this rule are in its part "not offered yet", which only gets shorter.
+
 ## Decisions
 
 Each has its reason. When a better way exists, change the code and its page together. Do not drop a security safeguard or a grading rule by accident.
@@ -45,7 +57,7 @@ For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](te
 
 - Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. Each one that ends up in the binary has its reason [below](#dependencies); a new one needs one there.
 - **The site** (`site/`) is plain files made by one Node script, with the Markdown and highlighting packages the web app already has, and the app's own fonts, tokens and art. Every link in it is relative, so it works at any address and below any path, and it loads nothing from elsewhere. The search reads one file of the site, `search.json`, when a visitor first opens it. `site/check.mjs` holds the links, anchors and pictures of the README, the docs and the site, the version they name, the search, and axe at 390, 1024 and 1440 px. A push of text to `main` publishes it until there is a release, and then each release does (`.github/workflows/pages.yml`).
-- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go`. Update field meanings, limits and examples with their handlers.
+- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, `orgKeyRoutes` and `orgEditRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go` and `internal/mcp/org.go`. Update field meanings, limits and examples with their handlers.
 
 ## Dependencies
 
