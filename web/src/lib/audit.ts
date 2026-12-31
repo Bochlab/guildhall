@@ -31,8 +31,8 @@ export function doneTo(target: string) {
 
 /** Why, or what about it: a Class by its name, a word of the server's in plain letters, and else as it is kept. */
 export function reasonOf(reason: string, classes: { id: number; name: string }[] = []) {
-  const org = /^(organization|role):(\d+)$/.exec(reason)
-  if (org) return `${org[1] === "role" ? "Work Role" : "Organization"} ${org[2]}`
+  const org = /^(organization|role|simulation):(\d+)$/.exec(reason)
+  if (org) return `${GROUPS.find(([p]) => p === org[1])![1]} ${org[2]}`
   const id = /^class:(\d+)$/.exec(reason)?.[1]
   if (id) return `Class ${classes.find((c) => c.id === Number(id))?.name ?? id}`
   return /^[a-z_]+$/.test(reason) ? reason.replace(/_/g, " ") : reason

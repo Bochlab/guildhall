@@ -26,7 +26,7 @@ import (
 )
 
 // keyRoutes are the only routes an API key for the Forge opens, whatever its person may do: work on drafts, their Check,
-// and the test run of a release nobody approved yet. Everything else takes a signed-in person or a key of another kind. A
+// the test run of a release nobody approved yet, and Scenarios. Everything else takes a signed-in person or a key of another kind. A
 // route added later is on one of these lists, or on that of rights_test.go which says why no program needs it.
 var keyRoutes = []string{
 	"/mcp", // whose tools send their requests through here again, one route each (mcp.go)
@@ -49,6 +49,9 @@ var keyRoutes = []string{
 	"POST /api/forge/releases/{id}/test",
 	"POST /api/forge/tests/{id}/solved",
 	"POST /api/forge/ranges/{id}/destroy",
+	"GET /api/forge/scenarios",
+	"GET /api/forge/scenarios/choices",
+	"POST /api/forge/scenarios",
 }
 
 // orgKeyRoutes are what a key for its person's Organizations opens, and orgEditRoutes what one that may change them opens

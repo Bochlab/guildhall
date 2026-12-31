@@ -239,7 +239,7 @@ SELECT r.*, CAST(coalesce((SELECT ss.simulation_id FROM simulation_seats ss WHER
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 LEFT JOIN blueprint_settings t ON t.slug = b.slug
 WHERE r.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
-AND (@from_person <> @to_person OR NOT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id WHERE z.range_id=r.id AND s.state <> 'live'))
+AND (@from_person <> @to_person OR NOT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id WHERE z.range_id=r.id AND (s.state <> 'live' OR z.access <> 'open')))
 ORDER BY r.created_at, r.id;
 
 -- name: ReachedRanges :many
@@ -248,8 +248,7 @@ ORDER BY r.created_at, r.id;
 -- no Assignment asks for. One that only another's Assignment asks for is not theirs: anyone can be put in a Class, so
 -- being in it opens nothing of what others gave the person. Of a colleague, who is staff, only those launched since for
 -- such an Assignment: whatever else a colleague launches is their own work. An Exam's Range is of its own sitting alone.
--- Never a test's: that is the Forge's. A Simulation seat belongs only to its
--- own instructor, even when a second instructor adds its owner to a Class.
+-- Never a test's: that is the Forge's. Nor a Simulation seat's, whoever adds its participant to a Class: SeatRanges.
 WITH reach AS (
     SELECT ap.person_id, ap.assignment_id, CAST(0 AS bigint) AS class_id FROM assignment_people ap
     UNION ALL SELECT cp.person_id, ac.assignment_id, ac.class_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id
@@ -268,13 +267,11 @@ WITH reach AS (
 SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST(sqlc.narg(only_range) AS bigint) IS NULL OR r.id = sqlc.narg(only_range))
-    AND (EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations sim ON sim.id = z.simulation_id
-                 WHERE z.range_id = r.id AND sim.state <> 'ended' AND COALESCE(sim.instructor_id, 0) = CAST(@instructor_id AS bigint))
-        OR NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id = r.id) AND (
+    AND NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id = r.id) AND (
         EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
         OR NOT (p.is_admin OR p.is_instructor OR p.is_author) AND NOT r.exam
             AND EXISTS (SELECT 1 FROM class_people cp JOIN class_instructors ci ON ci.class_id = cp.class_id WHERE cp.person_id = p.id AND ci.person_id = @instructor_id)
-            AND NOT EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id)))
+            AND NOT EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id))
 ORDER BY r.id;
 
 -- name: UsedRangeNumbers :many
@@ -2579,11 +2576,62 @@ SELECT * FROM scenarios WHERE id = $1;
 -- name: ListScenarios :many
 SELECT * FROM scenarios ORDER BY id DESC;
 
+-- name: SimulationRunners :many
+-- The one answer to who may run a Simulation, besides an Admin: who is named or belongs to what was chosen for it, and may
+-- work now. For one Simulation and one person, or with 0 for all. Package catalog's Runs is the only reader that decides.
+SELECT x.simulation_id, x.how, p.id, p.email, p.name, p.avatar FROM (
+    SELECT n.simulation_id, n.person_id, CAST('named' AS text) AS how FROM simulation_staff n
+    UNION ALL SELECT s.id, ci.person_id, 'class' FROM simulations s JOIN class_instructors ci ON ci.class_id = s.class_id WHERE s.run_by = 'class'
+    UNION ALL SELECT s.id, i.id, 'instructors' FROM simulations s CROSS JOIN people i WHERE s.run_by = 'instructors'
+    UNION ALL SELECT s.id, t.person_id, 'role' FROM simulations s JOIN work_role_trainers t ON t.work_role_id = s.work_role_id
+        JOIN work_roles w ON w.id = s.work_role_id JOIN organizations o ON o.id = w.organization_id
+        WHERE s.run_by = 'role' AND w.archived_at IS NULL AND o.retired_at IS NULL
+) x JOIN people p ON p.id = x.person_id
+WHERE (CAST(@simulation AS bigint) = 0 OR x.simulation_id = @simulation) AND (CAST(@person AS bigint) = 0 OR p.id = @person)
+    AND (x.how = 'role' OR p.is_instructor OR p.is_admin)
+    AND NOT p.disabled AND NOT p.deleting AND p.lms_id IS NULL AND p.invite_hash IS NULL
+ORDER BY x.simulation_id, p.email, x.how;
+
+-- name: OpenSimulations :many
+SELECT id FROM simulations WHERE state <> 'ended';
+
+-- name: RoleSimulations :many
+-- The Simulations for a Work Role of an Organization in use. Nobody trains an archived one any more, so its Owners find them here.
+SELECT s.id, s.name, s.state, s.cancelled, s.starts_at, w.id AS work_role_id, w.organization_id, CAST(w.archived_at IS NOT NULL AS boolean) AS archived FROM simulations s
+JOIN work_roles w ON w.id = s.work_role_id JOIN organizations o ON o.id = w.organization_id
+WHERE s.run_by = 'role' AND o.retired_at IS NULL ORDER BY s.starts_at DESC, s.id DESC;
+
+-- name: GetSimulation :one
+SELECT * FROM simulations WHERE id = $1;
+
+-- name: SetSimulationRunners :exec
+UPDATE simulations SET run_by = @run_by, class_id = sqlc.narg(class_id), work_role_id = sqlc.narg(work_role_id), instructor_id = sqlc.narg(leads) WHERE id = @id;
+
+-- name: NameSimulationStaff :exec
+INSERT INTO simulation_staff (simulation_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: SimulationPeople :many
+-- Who takes part in a Simulation or did.
+SELECT person_id FROM simulation_seats WHERE simulation_id = $1;
+
+-- name: ClearSimulationStaff :exec
+DELETE FROM simulation_staff WHERE simulation_id = $1;
+
+-- name: SeatRanges :many
+-- The Ranges of the seats of the Simulations that have not ended.
+SELECT CAST(z.range_id AS bigint) AS range_id, z.simulation_id FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+WHERE z.range_id IS NOT NULL AND s.state <> 'ended' AND (CAST(@only_range AS bigint) = 0 OR z.range_id = @only_range);
+
 -- name: ScheduleSimulation :one
-INSERT INTO simulations (scenario_id,instructor_id,name,description,starts_at) VALUES ($1,$2,$3,$4,$5) RETURNING id;
+INSERT INTO simulations (scenario_id,name,description,starts_at) VALUES ($1,$2,$3,$4) RETURNING id;
 
 -- name: AddSeat :exec
 INSERT INTO simulation_seats (simulation_id,person_id) VALUES ($1,$2);
+
+-- name: SeatAccess :execrows
+-- Opens, suspends or removes one participant. What they did and their Range stay as they are.
+UPDATE simulation_seats SET access = @access WHERE simulation_id = @simulation_id AND person_id = @person_id AND access = @was
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state <> 'ended');
 
 -- name: ChangeSimulation :execrows
 UPDATE simulations SET state = @state WHERE id = @id AND state = @previous;
@@ -2598,33 +2646,30 @@ WHERE z.simulation_id = @simulation_id AND z.person_id = @person_id AND z.range_
 
 -- name: BindSeat :execrows
 UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = CAST(@new_range AS bigint), problem = '', retry_at = NULL, removal_stalled = false
-WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL
+WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL AND access = 'open'
 AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state IN ('preparing','live'));
 
 -- name: RangeAndLock :one
 -- A Range, and whether its Simulation keeps its participant out. One statement: between two, the Range can go, and its
 -- seat then no longer says that it was closed.
-SELECT sqlc.embed(ranges), CAST(EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = ranges.id AND s.state <> 'live') AS boolean) AS locked
+SELECT sqlc.embed(ranges), CAST(EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = ranges.id AND (s.state <> 'live' OR z.access <> 'open')) AS boolean) AS locked
 FROM ranges WHERE ranges.id = $1;
 
 -- name: SimulationSteps :many
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
 JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
-WHERE (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
-AND (CAST(@simulation AS bigint)=0 OR s.id = @simulation)
+WHERE (CAST(@simulation AS bigint)=0 OR s.id = @simulation)
 AND r.state IN ('launching','deploying','snapshotting','failed');
 
 -- name: InspectSeat :one
 SELECT r.* FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
 WHERE s.id = @simulation AND r.id = @range_id AND r.person_id = z.person_id
-AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
 -- name: SimulationRoster :many
-SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
+SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email, p.name AS person_name, p.avatar AS person_avatar, r.state_since,
  z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
  sc.minutes, sc.rules, sc.resources, CAST(coalesce(c.style,'') AS text) AS style,
- CAST(coalesce((SELECT teacher.email FROM people teacher WHERE teacher.id=s.instructor_id),'') AS text) AS instructor_email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
@@ -2642,7 +2687,8 @@ LEFT JOIN attempts a ON a.id = (SELECT x.id FROM attempts x WHERE (x.range_id = 
 WHERE (CAST(@simulation AS bigint) = 0 OR s.id = @simulation)
 AND z.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 AND (@from_person <> @to_person OR s.state <> 'ended' OR s.cancelled OR @simulation <> 0)
-AND (CAST(@instructor AS bigint) = 0 OR s.instructor_id = @instructor)
+-- Whoever was removed reads their own result again after End, if there is one.
+AND (@from_person <> @to_person OR z.access <> 'removed' OR s.state = 'ended' AND NOT s.cancelled AND (z.last_range <> 0 OR a.id IS NOT NULL))
 ORDER BY s.starts_at DESC,s.id DESC,p.email;
 
 -- name: ObserveSeatRemoval :exec
@@ -2659,8 +2705,9 @@ WHERE z.simulation_id = @simulation_id AND r.id = z.last_range;
 SELECT r.* FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
 JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
 WHERE s.id = @simulation AND r.id = @equipment AND z.last_range = r.id
-AND (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
-AND ((CAST(@retry AS boolean) AND s.state='ended') OR (NOT @retry AND s.state IN ('preparing','live') AND r.state='failed'))
+AND (CASE CAST(@how AS text) WHEN 'retry' THEN s.state = 'ended' OR r.state = 'destroying'
+    WHEN 'clear' THEN s.state IN ('preparing','live') AND r.state = 'failed'
+    WHEN 'destroy' THEN s.state IN ('preparing','live') AND r.state <> 'destroying' ELSE false END)
 AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id);
 
 -- name: SeatRetry :exec
@@ -2669,7 +2716,7 @@ WHERE range_id = CAST(@equipment AS bigint);
 
 -- name: SimulationDirectory :many
 -- No instructions, identities, attempts or deployment logs on the directory and Home.
-SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,z.access,
  EXISTS (SELECT 1 FROM simulation_help h WHERE h.simulation_id=s.id AND h.person_id=z.person_id AND h.resolved IS NULL) AS needs_help,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
@@ -2677,7 +2724,6 @@ SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.pro
 FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
 LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
-WHERE (CAST(@instructor AS bigint)=0 OR s.instructor_id = @instructor)
 ORDER BY s.id DESC;
 
 -- name: RescheduleSimulation :execrows
@@ -2736,6 +2782,7 @@ WITH grants AS (
           ORDER BY t.passed DESC,t.points DESC,t.id LIMIT 1),(SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
  FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
  WHERE z.person_id = @person AND s.state='ended' AND NOT s.cancelled
+  AND (z.access <> 'removed' OR z.last_range <> 0 OR EXISTS (SELECT 1 FROM tries t WHERE t.run=s.id))
  UNION ALL
  SELECT 'attempt',t.id,coalesce(t.graded_at,t.created_at),'',t.course_id,
         CASE WHEN t.given_back THEN 'returned' WHEN t.graded_at IS NULL THEN 'pending' WHEN t.passed THEN 'passed' ELSE 'unsuccessful' END,
@@ -2807,7 +2854,7 @@ SELECT course_id FROM course_starts WHERE person_id = $1;
 -- name: LiveSeatRange :one
 SELECT r.* FROM ranges r JOIN simulation_seats z ON z.range_id=r.id AND z.person_id=r.person_id
 JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
-WHERE s.id = @simulation AND s.state='live' AND z.person_id = @person AND r.id = @equipment
+WHERE s.id = @simulation AND s.state='live' AND z.access='open' AND z.person_id = @person AND r.id = @equipment
 AND sc.course_id = @release AND sc.unit = @activity AND r.course_id=sc.course_id AND r.unit=sc.unit AND r.blueprint_id=sc.blueprint_id;
 
 -- name: SimulationEvidence :many
@@ -2829,7 +2876,7 @@ SELECT * FROM attempts WHERE simulation_id=$1 AND person_id=$2 AND action=$3;
 INSERT INTO simulation_help (simulation_id,person_id,task,requested)
 SELECT s.id,z.person_id,CAST(@task AS text),CAST(@at AS timestamptz)
 FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id
-WHERE s.id = @simulation AND z.person_id = @person AND s.state <> 'ended'
+WHERE s.id = @simulation AND z.person_id = @person AND z.access = 'open' AND s.state <> 'ended'
 ON CONFLICT(simulation_id,person_id) DO UPDATE SET task=excluded.task,requested=excluded.requested,acknowledged=NULL,resolved=NULL
 WHERE simulation_help.resolved IS NOT NULL AND simulation_help.requested < excluded.requested;
 
@@ -2838,14 +2885,13 @@ UPDATE simulation_help SET acknowledged=coalesce(acknowledged,CAST(@at AS timest
  resolved=CASE WHEN CAST(@resolve AS boolean) THEN CAST(@at AS timestamptz) ELSE resolved END
 WHERE simulation_id = @simulation AND person_id = @person AND requested = @requested AND resolved IS NULL
 AND (acknowledged IS NULL OR CAST(@resolve AS boolean))
-AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation AND s.state <> 'ended' AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner));
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation AND s.state <> 'ended');
 
 -- name: ReleaseSimulationFeedback :execrows
 UPDATE simulation_seats SET feedback = @feedback, reviewed_at=CAST(@at AS timestamptz)
 WHERE simulation_id = @simulation AND person_id = @person AND feedback = @previous
 AND EXISTS (SELECT 1 FROM simulations s JOIN scenarios sc ON s.scenario_id=sc.id
-WHERE s.id = @simulation AND s.state='ended' AND NOT s.cancelled AND sc.course_id<>0
-AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner));
+WHERE s.id = @simulation AND s.state='ended' AND NOT s.cancelled AND sc.course_id<>0);
 
 -- name: SimulationPlace :one
 -- Only the participant's position is public. Equal scores share a place.
@@ -2857,7 +2903,7 @@ SELECT count(*) FROM (
 
 -- name: SimulationGuide :one
 SELECT sc.guide FROM scenarios sc JOIN simulations s ON sc.id=s.scenario_id
-WHERE s.id = @simulation AND sc.guide <> '' AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner);
+WHERE s.id = @simulation AND sc.guide <> '';
 
 -- Organizations and Work Roles.
 

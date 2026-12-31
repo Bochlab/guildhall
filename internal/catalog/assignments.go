@@ -12,6 +12,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 var ErrNoAssignment = errors.New("no such Assignment")
@@ -558,7 +559,26 @@ func ReachedRanges(ctx context.Context, q *db.Queries, viewer db.Person, only in
 		return func(int64) bool { return viewer.IsAdmin }, nil
 	}
 	ids, err := q.ReachedRanges(ctx, db.ReachedRangesParams{InstructorID: viewer.ID, InstructorEmail: viewer.Email, OnlyRange: sql.NullInt64{Int64: only, Valid: only != 0}})
-	return func(id int64) bool { return slices.Contains(ids, id) }, err
+	if err != nil {
+		return nil, err
+	}
+	// The Range of a Simulation's seat is looked after by those Instructors who may run it.
+	seats, err := q.SeatRanges(ctx, only)
+	if err != nil {
+		return nil, err
+	}
+	if len(seats) > 0 {
+		runs, err := RunsOf(ctx, q, identity.Login{Person: viewer}, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range seats {
+			if runs.Has(x.SimulationID) {
+				ids = append(ids, x.RangeID)
+			}
+		}
+	}
+	return func(id int64) bool { return slices.Contains(ids, id) }, nil
 }
 
 // withPublishers reads the publisher AUs of Course release id, which an Assignment of a Course shows.

@@ -21,7 +21,7 @@ for (const [, name, body] of all(read("internal/api/api.go"), /^type (\w+) struc
 }
 for (const [name, fields] of Object.entries({
   OrgPeople: { items: "[]OrgPerson", total: "int", found: "int", counts: "map[string]int" },
-  Health: { status: "string" }, About: { version: "[]string" },
+  Created: { id: "int" }, Health: { status: "string" }, About: { version: "[]string" },
   Statements: { statements: "[]Statement", more: "string" },
   Statement: { id: "string", actor: "Agent", verb: "Verb", object: "Activity", result: "Outcome", stored: "string" },
   Agent: { objectType: "string", account: "XAPIAgent" }, Verb: { id: "string", display: "map[string]string" },
@@ -100,7 +100,7 @@ const keys = [...new Set(["keyRoutes", "orgKeyRoutes", "orgEditRoutes"].flatMap(
 const xapi = read("internal/cmi5/lrs.go").split("\nfunc Serve(")[1]
 const launch = read("web/src/App.tsx").replace(/:(\w+)/g, "{$1}")
 const handlers = new Map()
-for (const file of ["forge", "health", "notebook", "portfolio", "records_export", "audit", "ludus", "ranges", "classes", "server", "mcp", "org"]) {
+for (const file of ["forge", "health", "notebook", "portfolio", "records_export", "audit", "ludus", "ranges", "classes", "server", "mcp", "org", "simulation"]) {
   for (const [, name, code] of all(read("internal/server/" + file + ".go"), /^func (?:\(s \*Server\) )?(\w+)([^\n]*\{\n[\s\S]*?^\})/gm)) handlers.set(name, code)
 }
 const apiRoutes = all(routes, /^\s*\{"([^"]+)", (\w+), (.*)\},(\s*\/\/ reference)?$/gm)

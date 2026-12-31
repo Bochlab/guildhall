@@ -8,6 +8,7 @@ import (
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 // A higher score cannot replace a pass with a failed required Check.
@@ -108,17 +109,22 @@ func (c *Catalog) evidence(ctx context.Context, sim *api.Simulation, person, rel
 
 // Assistance and feedback are addressed to one seat. Compare the request
 // timestamp so a stale roster cannot close the learner's next request.
-func (c *Catalog) Assist(ctx context.Context, actor func(context.Context) (db.Person, error), id, person int64, action, value, previous string, requested time.Time) error {
+func (c *Catalog) Assist(ctx context.Context, actor Ask, id, person int64, action, value, previous string, requested time.Time) error {
 	return c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
 		p, err := actor(ctx)
-		if err != nil || !eligible(p) || id <= 0 {
+		if err != nil || !eligible(p.Person) || id <= 0 {
 			return ErrSimulation
 		}
-		owner := p.ID
-		if p.IsAdmin {
-			owner = 0
+		if action != "ask" {
+			runs, err := RunsOf(ctx, q, p, id)
+			if err != nil {
+				return err
+			}
+			if !runs.Has(id) {
+				return ErrSimulation
+			}
 		}
 		now := db.At(time.Now().UTC().Truncate(time.Microsecond))
 		var n int64
@@ -146,12 +152,12 @@ func (c *Catalog) Assist(ctx context.Context, actor func(context.Context) (db.Pe
 			}
 			n, err = q.AskForHelp(ctx, db.AskForHelpParams{Person: p.ID, Simulation: id, Task: value, At: now})
 		case "acknowledge", "resolve":
-			n, err = q.RespondToHelp(ctx, db.RespondToHelpParams{Person: person, Simulation: id, Owner: owner, At: now, Requested: db.At(requested), Resolve: action == "resolve"})
+			n, err = q.RespondToHelp(ctx, db.RespondToHelpParams{Person: person, Simulation: id, At: now, Requested: db.At(requested), Resolve: action == "resolve"})
 		case "feedback":
 			if len(value) > 4000 || strings.TrimSpace(value) == "" || strings.ContainsRune(value, 0) {
 				return ErrSimulation
 			}
-			n, err = q.ReleaseSimulationFeedback(ctx, db.ReleaseSimulationFeedbackParams{Person: person, Simulation: id, Owner: owner, At: now, Feedback: value, Previous: previous})
+			n, err = q.ReleaseSimulationFeedback(ctx, db.ReleaseSimulationFeedbackParams{Person: person, Simulation: id, At: now, Feedback: value, Previous: previous})
 		default:
 			return ErrSimulation
 		}
@@ -165,13 +171,17 @@ func (c *Catalog) Assist(ctx context.Context, actor func(context.Context) (db.Pe
 	})
 }
 
-func (c *Catalog) SimulationGuide(ctx context.Context, p db.Person, id int64) (api.InstructorGuide, error) {
+func (c *Catalog) SimulationGuide(ctx context.Context, l identity.Login, id int64) (api.InstructorGuide, error) {
 	var g api.InstructorGuide
-	owner := p.ID
-	if p.IsAdmin {
-		owner = 0
+	q := db.Or(ctx, c.pool)
+	runs, err := RunsOf(ctx, q, l, id)
+	if err != nil {
+		return g, err
 	}
-	raw, err := db.Or(ctx, c.pool).SimulationGuide(ctx, db.SimulationGuideParams{Simulation: id, Owner: owner})
+	if !runs.Has(id) {
+		return g, ErrSimulation
+	}
+	raw, err := q.SimulationGuide(ctx, id)
 	if err != nil {
 		return g, db.NoRow(err, ErrSimulation)
 	}

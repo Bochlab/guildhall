@@ -60,6 +60,17 @@ var allowlist = map[string]rule{
 	"simulation.end":        {key: "simulation", kind: "simulation"},
 	"simulation.reschedule": {key: "simulation", kind: "simulation"},
 	"simulation.cancel":     {key: "simulation", kind: "simulation"},
+	// Who may run a Simulation: why is what it was given to. For a person, why is the Simulation.
+	"simulation.who":           {key: "simulation", kind: "simulation", why: true},
+	"simulation.add_runner":    {key: "person", kind: "person", why: true},
+	"simulation.remove_runner": {key: "person", kind: "person", why: true},
+	"simulation.lead":          {key: "person", kind: "person", why: true},
+	// Its participants.
+	"simulation.add":     {key: "person", kind: "person", why: true},
+	"simulation.suspend": {key: "person", kind: "person", why: true},
+	"simulation.restore": {key: "person", kind: "person", why: true},
+	"simulation.remove":  {key: "person", kind: "person", why: true},
+	"simulation.readmit": {key: "person", kind: "person", why: true},
 
 	"path.save":    {key: "path", kind: "path"},
 	"path.publish": {key: "path", kind: "path"},

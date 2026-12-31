@@ -134,6 +134,28 @@ func (a *app) changesIn(n int) []string {
 	return out
 }
 
+// nobodyGains checks that the runs from before are their Instructor's alone, besides the Admins, and all of their seats open.
+func (a *app) nobodyGains(admin string, others, runs []string) {
+	a.t.Helper()
+	for _, path := range runs {
+		_, list := a.list(admin, path)
+		who := list[0]["runners"].(map[string]any)
+		if got := sliceOf(who["people"]); who["by"] != "named" || len(got) != 1 || got[0].(map[string]any)["email"] != "coach@example.com" || who["lead"].(map[string]any)["email"] != "coach@example.com" {
+			a.t.Errorf("%s is run by %v", path, who)
+		}
+		for _, x := range sliceOf(list[0]["seats"]) {
+			if x := x.(map[string]any); x["access"] != "open" {
+				a.t.Errorf("a seat of %s is %v", path, x["access"])
+			}
+		}
+		for _, email := range others {
+			if s, body, _ := a.raw("GET", path, a.signIn(email)); s != 403 && strings.TrimSpace(body) != "[]" {
+				a.t.Errorf("%s reads %s: %d %s", email, path, s, body)
+			}
+		}
+	}
+}
+
 // An installation with an ended run, a live seat, a private draft and a released result is upgraded from the schemas before,
 // or recovered beside the one that still runs. Nothing it holds changes, a fenced copy calls no Ludus and starts no job, and
 // what is sent again makes no second Range.
@@ -145,6 +167,17 @@ func TestAnActiveSimulationSurvivesUpgradeAndRecovery(t *testing.T) {
 	coach := a.addPerson("coach@example.com", false, true)
 	alex, bea := a.addPerson("alex@example.com", false, false), a.addPerson("bea@example.com", false, false)
 	people := []any{a.personID(admin, "alex@example.com"), a.personID(admin, "bea@example.com")}
+	// Who teaches a Class of theirs or runs their Organization has no part in the runs, before or after.
+	others := []string{"other@example.com", "soc-owner@example.com"}
+	other := a.addPerson(others[0], false, true)
+	class := a.must(201, a.newClass(other, "Evening"))["id"]
+	soc := a.organization(admin, "SOC", others[1])
+	for i, email := range []string{"alex@example.com", "bea@example.com"} {
+		if r := a.joinClass(other, people[i], class); r.status >= 300 {
+			t.Fatal(r.status)
+		}
+		soc.invites(soc.owner, map[string]any{"list": email})
+	}
 	a.approvedKali(admin)
 	course := a.publicCourse(admin, "capture", ctfCourse())
 	draft := a.publicCourse(admin, "journal", twoActsCourse("Journal"))
@@ -201,7 +234,9 @@ func TestAnActiveSimulationSurvivesUpgradeAndRecovery(t *testing.T) {
 	a.must(200, a.do("POST", ended+"/help", map[string]any{"action": "feedback", "personId": people[0], "feedback": "Well found."}, "Cookie", coach))
 	live(active)
 	a.must(200, a.do("POST", strings.Replace(active, "teach", "learn", 1)+"/help", map[string]any{"task": "Connection"}, "Cookie", bea))
-	eventually(t, "no job left", func() bool { return a.count("SELECT count(*) FROM jobs WHERE kind IN ('range','destroy','grade')") == 0 })
+	eventually(t, "no job left", func() bool {
+		return a.count("SELECT count(*) FROM jobs WHERE kind IN ('range','destroy','grade')") == 0
+	})
 
 	views := func(app *app, admin, coach, alex, bea string) []string {
 		var out []string
@@ -270,6 +305,7 @@ func TestAnActiveSimulationSurvivesUpgradeAndRecovery(t *testing.T) {
 		b.fenced = true
 		b.start()
 		c := same("fenced")
+		b.nobodyGains(c[0], others, []string{ended, active})
 		for _, x := range []struct {
 			as     string
 			action string
@@ -299,6 +335,7 @@ func TestAnActiveSimulationSurvivesUpgradeAndRecovery(t *testing.T) {
 	if after := views(b, c[0], c[1], c[2], c[3]); !slices.Equal(after, before) {
 		t.Fatalf("recovered\n%v\nwas\n%v", after, before)
 	}
+	b.nobodyGains(c[0], others, []string{ended, active})
 	for range 2 {
 		b.must(409, act(b, c[1], active, "deploy", map[string]any{"personId": people[1]}))
 	}

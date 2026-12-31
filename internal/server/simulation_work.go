@@ -19,11 +19,11 @@ type simulationSubmit struct {
 	Answers map[string]string
 }
 
-func (s *Server) participant(r *http.Request, p db.Person) func(context.Context) (db.Person, error) {
-	return func(ctx context.Context) (db.Person, error) {
-		current, err := s.id.Person(ctx, loginToken(r))
+func (s *Server) participant(r *http.Request, p db.Person) catalog.Ask {
+	return func(ctx context.Context) (identity.Login, error) {
+		current, err := s.id.Session(ctx, loginToken(r))
 		if err != nil || current.ID != p.ID {
-			return db.Person{}, catalog.ErrSimulation
+			return identity.Login{}, catalog.ErrSimulation
 		}
 		return current, nil
 	}
@@ -36,7 +36,7 @@ func (s *Server) submitSimulation(w http.ResponseWriter, r *http.Request, p iden
 		return
 	}
 	ctx := r.Context()
-	list, err := s.cat.Simulations(ctx, p, true, id)
+	list, err := s.cat.Simulations(ctx, identity.Login{Person: p}, true, id)
 	if !s.simulationOK(w, err) {
 		return
 	}
@@ -100,7 +100,12 @@ func (s *Server) assistSimulation(w http.ResponseWriter, r *http.Request, p iden
 func (s *Server) simulationGuide(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	id := pathID(r)
-	g, err := s.cat.SimulationGuide(r.Context(), p, id)
+	l, err := s.session(r)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	g, err := s.cat.SimulationGuide(r.Context(), l, id)
 	if s.simulationOK(w, err) {
 		s.audit(r, "guide.read", p.Email, "simulation", id)
 		reply(w, 200, g)

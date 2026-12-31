@@ -117,7 +117,7 @@ func number(t *testing.T, pattern, text string) string {
 
 // agentTools are written out here on purpose: a tool more is a decision. None approves, publishes, sends to review or lets
 // code onto Ludus.
-var agentTools = "read_instructions read_guide list_projects read_project read_file create_project save_files make_release start_test_run read_release send_test_answers destroy_test_range"
+var agentTools = "read_instructions read_guide list_projects read_project read_file create_project save_files make_release start_test_run read_release send_test_answers destroy_test_range list_scenarios list_scenario_starts create_scenario"
 
 // An agent goes from its first message to a draft in which Check finds nothing, whichever version it speaks, and the
 // people see that an API key saved it.

@@ -11,6 +11,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/lrs"
+	"github.com/Bochlab/guildhall/internal/ranges"
 )
 
 // endpoint is one address of Guildhall: its pattern, who may use it, and what answers whoever was let in.
@@ -57,6 +58,10 @@ var (
 	// owner runs an Organization, and trainer decides in a Work Role. Which one it is, the handler asks (package org).
 	owner   = &guard{works: func(l identity.Login) bool { return l.Owner }, refusal: "only Owners of an Organization and Admins can do this"}
 	trainer = &guard{works: func(l identity.Login) bool { return l.Owner || l.Trainer }, refusal: "only Owners, trainers and Admins work in Org"}
+	// runner runs Simulations: staff, and the trainers of a Work Role, who have nothing else in Teach. Which ones, package
+	// catalog says (RunsOf). chooser says who runs one: whoever may run it, and the Owners of its Work Role.
+	runner  = &guard{works: func(l identity.Login) bool { return staff(l.Person) || l.Trainer }, refusal: "only Instructors, trainers and Admins run Simulations"}
+	chooser = &guard{works: func(l identity.Login) bool { return runner.lets(l) || l.Owner }, refusal: "only those who run Simulations and Owners of an Organization can do this"}
 	// holder is who may have an API key: for the Forge or for their Organizations.
 	holder = &guard{works: func(l identity.Login) bool { return l.Owner || catalog.Author(l.Person) }, refusal: "only Authors, Owners of an Organization and Admins have API keys"}
 	// worker is whoever something waits for: they have a site besides Learn and Arena.
@@ -78,7 +83,7 @@ func isAdmin(p identity.Person) bool { return p.IsAdmin }
 var sites = []struct {
 	name string
 	who  *guard
-}{{"learn", everyone}, {"arena", everyone}, {"teach", instructor}, {"org", trainer}, {"forge", author}, {"admin", admin}}
+}{{"learn", everyone}, {"arena", everyone}, {"teach", runner}, {"org", trainer}, {"forge", author}, {"admin", admin}}
 
 // sitesOf is where l may go. A login another LMS opened has its one Range Unit and no site.
 func sitesOf(l identity.Login) []string {
@@ -118,27 +123,33 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/forge/scenarios", author, shows(s.catalogErr, s.scenarios)},
 		{"GET /api/forge/scenarios/choices", author, shows(s.catalogErr, s.scenarioChoices)},
 		{"POST /api/forge/scenarios", author, sent(s.newScenario)},
-		{"GET /api/teach/scenarios", instructor, shows(s.catalogErr, s.scenarios)},
-		{"POST /api/teach/simulations/{id}/ranges/{range}/retry", admin, s.removeSeat(true)},
-		{"POST /api/teach/simulations/{id}/ranges/{range}/clear", instructor, s.removeSeat(false)},
-		{"GET /api/teach/simulations/{id}/ranges/{range}", instructor, s.inspectSeat},
+		{"GET /api/teach/scenarios", runner, shows(s.catalogErr, s.scenarios)},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/retry", admin, s.removeSeat(ranges.RetrySeat)},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/clear", runner, s.removeSeat(ranges.ClearSeat)},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/destroy", runner, s.removeSeat(ranges.DestroySeat)},
+		{"POST /api/teach/simulations/{id}/people", runner, sent(s.addParticipants)},
+		{"POST /api/teach/simulations/{id}/seat", runner, sent(s.changeSeat)},
+		{"POST /api/teach/simulations/{id}/who", chooser, sent(s.setRunners)},
+		{"GET /api/teach/runners", chooser, s.onReach(s.runnerChoices)},
+		{"GET /api/teach/simulations/{id}/ranges/{range}", runner, s.inspectSeat},
 		{"GET /api/teach/choices", instructor, shows(s.catalogErr, s.choices)},
-		{"GET /api/teach/simulations/page", instructor, shows(s.catalogErr, s.simulationsPage)},
-		{"GET /api/teach/simulations/{id}", instructor, s.simulationList(false)},
-		{"GET /api/teach/simulations", instructor, s.simulationList(false)},
-		{"POST /api/teach/simulations", instructor, sent(s.schedule)},
+		{"GET /api/teach/simulations/page", runner, shows(s.catalogErr, s.simulationsPage)},
+		{"GET /api/teach/simulations/{id}", runner, s.simulationList(false)},
+		{"GET /api/teach/simulations", runner, s.simulationList(false)},
+		{"POST /api/teach/simulations", runner, sent(s.schedule)},
 		{"POST /api/learn/simulations/{id}/submit", everyone, sent(s.submitSimulation)},
 		{"POST /api/learn/simulations/{id}/help", everyone, sent(s.askSimulation)},
-		{"GET /api/teach/simulations/{id}/guide", instructor, s.simulationGuide},
-		{"POST /api/teach/simulations/{id}/help", instructor, sent(s.assistSimulation)},
+		{"GET /api/teach/simulations/{id}/guide", runner, s.simulationGuide},
+		{"POST /api/teach/simulations/{id}/help", runner, sent(s.assistSimulation)},
 		{"GET /api/learn/simulations/{id}", everyone, s.simulationList(true)},
 		{"GET /api/learn/simulations", everyone, s.simulationList(true)},
-		{"POST /api/teach/simulations/{id}/deploy", instructor, s.simulationAction("deploy")},
-		{"POST /api/teach/simulations/{id}/launch", instructor, s.simulationAction("launch")},
-		{"POST /api/teach/simulations/{id}/end", instructor, s.simulationAction("end")},
-		{"POST /api/teach/simulations/{id}/reschedule", instructor, s.simulationAction("reschedule")},
-		{"POST /api/teach/simulations/{id}/cancel", instructor, s.simulationAction("cancel")},
+		{"POST /api/teach/simulations/{id}/deploy", runner, s.simulationAction("deploy")},
+		{"POST /api/teach/simulations/{id}/launch", runner, s.simulationAction("launch")},
+		{"POST /api/teach/simulations/{id}/end", runner, s.simulationAction("end")},
+		{"POST /api/teach/simulations/{id}/reschedule", runner, s.simulationAction("reschedule")},
+		{"POST /api/teach/simulations/{id}/cancel", runner, s.simulationAction("cancel")},
 		{"GET /api/org", trainer, s.onReach(s.orgSite)},
+		{"GET /api/org/simulations", trainer, s.onReach(s.roleRuns)},
 		{"GET /api/org/{id}", owner, s.onReach(s.orgPage)},
 		{"GET /api/org/{id}/people/page", owner, s.onReach(s.orgPeople)},
 		{"POST /api/org/{id}/people", owner, sent(s.changeOrgPeople)},

@@ -222,7 +222,7 @@ func TestATrainerGetsOneWorkRoleAndNothingElse(t *testing.T) {
 	class := a.must(201, a.newClass(admin, "Night shift"))["id"]
 	a.must(204, a.do("POST", fmt.Sprintf("/api/classes/%v", class), map[string]any{"name": "Night shift", "organizationId": soc.id}, "Cookie", admin))
 	a.joinClass(admin, sam, class)
-	if got := a.whoami("Cookie", trainer); got != `[learner trainer] as "": [learn arena org]` {
+	if got := a.whoami("Cookie", trainer); got != `[learner trainer] as "": [learn arena teach org]` {
 		t.Errorf("a trainer is %s", got)
 	}
 	if s := fmt.Sprint(a.must(200, a.do("GET", "/api/org", nil, "Cookie", trainer))); !strings.Contains(s, "Analyst") || strings.Contains(s, "Handler") || strings.Contains(s, "ann@example.com") || strings.Contains(s, "sam@example.com") {
@@ -241,7 +241,9 @@ func TestATrainerGetsOneWorkRoleAndNothingElse(t *testing.T) {
 		{"POST", soc.at("/people"), map[string]any{"do": "assign", "targetId": analyst, "people": chosen(sam)}, 403},
 		{"POST", soc.at("/invites"), map[string]any{"list": "x@example.com"}, 403},
 		{"GET", "/api/classes", nil, 403}, {"GET", fmt.Sprintf("/api/classes/%v/progress", class), nil, 403},
-		{"GET", "/api/people", nil, 403}, {"GET", "/api/teach/simulations", nil, 403}, {"GET", "/api/reviews", nil, 403},
+		{"GET", "/api/people", nil, 403}, {"GET", "/api/reviews", nil, 403},
+		// Of Teach they have the Simulations they may run, which here are none, and nothing else.
+		{"GET", "/api/teach/simulations", nil, 200}, {"GET", "/api/teach/choices", nil, 403}, {"GET", "/api/teaching/active", nil, 403}, {"GET", "/api/teach", nil, 403},
 	} {
 		if r := a.do(x.method, x.path, x.body, "Cookie", trainer); r.status != x.want {
 			t.Errorf("a trainer: %s %s: %d %v, want %d", x.method, x.path, r.status, r.body, x.want)
@@ -696,12 +698,12 @@ func TestViewAsOwnerAndTrainerOnlyTakesRightsAway(t *testing.T) {
 	for _, x := range []struct{ cookie, role, sites, org string }{
 		{soc.owner, "", "[learn arena teach org]", "200 [Analyst/true Operator/false]"},
 		{soc.owner, "owner", "[learn arena org]", "200 [Analyst/true]"},
-		{soc.owner, "trainer", "[learn arena org]", "200 [Operator/false]"},
+		{soc.owner, "trainer", "[learn arena teach org]", "200 [Operator/false]"},
 		{soc.owner, "instructor", "[learn arena teach]", "403 []"},
 		{soc.owner, "learner", "[learn arena]", "403 []"},
 		{admin, "", "[learn arena teach org forge admin]", "200 [Analyst/true Operator/true]"},
 		{admin, "owner", "[learn arena org]", "200 [Analyst/true Operator/true]"},
-		{admin, "trainer", "[learn arena org]", "200 [Analyst/false Operator/false]"},
+		{admin, "trainer", "[learn arena teach org]", "200 [Analyst/false Operator/false]"},
 		{admin, "author", "[learn arena forge]", "403 []"},
 	} {
 		m := a.viewAs(x.cookie, x.role)
@@ -1168,13 +1170,14 @@ func TestOrganizationsLeaveAnOlderDatabaseAsItWas(t *testing.T) {
 	a.sql("INSERT INTO simulation_seats (simulation_id, person_id) VALUES (1, 3)")
 	a.sql("INSERT INTO api_keys (id, person_id, name, hash, expires_at) VALUES (1, 2, 'ci', 'x', $1)", time.Now().Add(time.Hour))
 	columns := map[string]string{"people": "id, email, password_hash, is_admin, is_instructor, is_author, disabled, avatar", "classes": "id, name, key",
-		"api_keys": "id, person_id, name, hash, created_at, expires_at, used_at"}
+		"api_keys":    "id, person_id, name, hash, created_at, expires_at, used_at",
+		"simulations": "id, scenario_id, instructor_id, name, description, starts_at, state, schedule_revision, previous_start, cancelled", "simulation_seats": "simulation_id, person_id, range_id, last_range, problem, retry_at, removal_stalled, feedback, reviewed_at"}
 	rows := func() string {
 		tables, err := a.pool.Tables(t.Context(), a.pool)
 		if err != nil {
 			t.Fatal(err)
 		}
-		added := regexp.MustCompile(`^(organization|work_role|proficiency_level)`)
+		added := regexp.MustCompile(`^(organization|work_role|proficiency_level|simulation_staff)`)
 		var out []string
 		for _, name := range tables {
 			if name != "schema_version" && !added.MatchString(name) {

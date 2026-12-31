@@ -79,6 +79,11 @@ func (s *Server) orgSite(r *http.Request, reach org.Reach) (any, error) {
 	return s.orgs.Site(r.Context(), reach)
 }
 
+// roleRuns are the Simulations of the Work Roles whoever asks answers for, with who may run each.
+func (s *Server) roleRuns(r *http.Request, reach org.Reach) (any, error) {
+	return s.cat.RoleRuns(r.Context(), reach.Login, reach.Runs)
+}
+
 func (s *Server) orgPage(r *http.Request, reach org.Reach) (any, error) {
 	return s.orgs.Page(r.Context(), reach, pathID(r))
 }

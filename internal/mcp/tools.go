@@ -87,7 +87,7 @@ type (
 		From  int    `json:"from,omitempty" about:"where to go on in a long text, as the answer before said"`
 	}
 	search struct {
-		Search string `json:"search,omitempty" about:"only projects with this in their name or title"`
+		Search string `json:"search,omitempty" about:"only what has this in its name or title"`
 	}
 	project struct {
 		Project int64 `json:"project" about:"the project's id, from list_projects"`
@@ -130,13 +130,24 @@ type (
 		TestRun int64             `json:"test_run" about:"the test run's id, from read_release"`
 		Answers map[string]string `json:"answers,omitempty" about:"the typed answer for each Check that asks for one, by the Check's key"`
 	}
+	newScenario struct {
+		Design      int64  `json:"design" about:"the Range design's id, from list_scenario_starts"`
+		Course      int64  `json:"course,omitempty" about:"for a graded activity, the Course's id beside it"`
+		Unit        string `json:"unit,omitempty" about:"for a graded activity, its unit's key beside it"`
+		Name        string `json:"name" about:"what people see, one line"`
+		Description string `json:"description" about:"the briefing its participants read: the situation, where to begin, what to deliver and when they are done. No answers, keys or passwords"`
+		Minutes     int32  `json:"minutes,omitempty" about:"about how long the work takes; no limit"`
+		Rules       string `json:"rules,omitempty" about:"what they may and may not do, and what they need to know before"`
+		Resources   string `json:"resources,omitempty" about:"what they may use"`
+		Previous    int64  `json:"previous,omitempty" about:"the id of the Scenario this one is a newer version of"`
+	}
 	testRange struct {
 		Range int64 `json:"range" about:"the Range's id, from read_release, not the number people see"`
 	}
 )
 
-// tools are those of the Forge, in the order of the work. None sends a release to review, approves or publishes one, or lets
-// code onto the Ludus server: a person does.
+// tools are those of the Forge, in the order of the work. None sends a release to review, approves or publishes one, lets
+// code onto the Ludus server, or schedules a Simulation: a person does.
 var tools = []tool{
 	newTool("read_instructions", "Read the instructions", reads, "Read this first. How to write a Course or a Range design for this Guildhall, what is published here to use, and what to do step by step.",
 		func(ask Ask, in from) (string, error) {
@@ -197,6 +208,16 @@ var tools = []tool{
 		func(ask Ask, in testRange) (string, error) {
 			return "The Range is being destroyed.", post(ask, id("/api/forge/ranges/%d/destroy", in.Range), struct{}{}, nil)
 		}),
+	newTool("list_scenarios", "List the Scenarios", reads, "The Scenarios there are: the exercises an Instructor or trainer can schedule as a Simulation. Look here before you make one.", listScenarios),
+	newTool("list_scenario_starts", "See what a Scenario can start from", reads, "The published Range designs, for practice, and the graded activities of published Courses and CTFs, for a score, with the ids create_scenario takes and what each participant costs.", listStarts),
+	newTool("create_scenario", "Make a Scenario", adds, "Make an exercise that an Instructor or trainer can schedule for a group. It is there for them at once and does not change after, so show the person you work for its briefing first. It starts no Range and schedules nothing.",
+		func(ask Ask, in newScenario) (string, error) {
+			var out struct {
+				ID int64 `json:"id"`
+			}
+			err := post(ask, "/api/forge/scenarios", api.Scenario{Name: in.Name, Description: in.Description, BlueprintID: in.Design, CourseID: in.Course, Unit: in.Unit, Minutes: in.Minutes, Rules: in.Rules, Resources: in.Resources, Previous: in.Previous}, &out)
+			return fmt.Sprintf("Scenario %d is made. An Instructor or trainer schedules it in Teach > Simulations; no tool does.", out.ID), err
+		}),
 }
 
 // guides are the skills an agent reads here, by what it is going to make.
@@ -209,6 +230,7 @@ const steps = `## What to do with these tools
 2. **Save and check.** save_files writes all the files you changed at once, on top of the revision you read, and answers with what Check finds. Correct it and save again until Check finds nothing. When a Range design must be published first, tell the person. For pictures, read_guide about art. Use the images field of save_files with files set to [] if only saving pictures. Add larger files, recordings and packages in the Forge.
 3. **Test run.** Ask the person first: it deploys a real Range. make_release fixes the newest revision, and start_test_run launches one Range Unit of it, or the Range design. read_release follows it. Guildhall grades the untouched Range by itself: every Check must fail there, but for one with "expect: no_match". Then the solution is done on the Range as a learner would, by the person or by you if they gave you a way in, and send_test_answers has it graded: every Check must pass. You are not shown the secret of a seeded_flag: whoever solves it reads it there, and that proves a learner can. ` + catalog.DeployTime + ` If you cannot wait that long, tell the person, and ask them to come back to you. A change needs a new release and a new test run. End with destroy_test_range. A Test run grades Checks. For require_domain, also verify that a learner Submit waits for the member connection without using an Attempt. The page calls a Range by its number, so use that with the person, and the id only for the tools.
 4. **Hand off.** Tell the person which release is ready, by its number and revision (a release that a newer one replaced before it was published gives its number to that one), and what its test runs showed. They send it to review, and a person approves and publishes it. No tool does that, and none lets new code onto the Ludus server.
+5. **Scenario, when a group is to work on it together.** Once the Range design or Course is published: list_scenarios to see what is there, list_scenario_starts for what one can start from, then create_scenario with a briefing the person has read.
 `
 
 // maxPiece is how much of a long text one answer holds: Codex shows its model about 40 kB of an answer, Claude Code 50.
@@ -293,6 +315,55 @@ func projectLine(p api.Project) string {
 		s += ", linked to a Git repository, so it changes only there"
 	}
 	return s
+}
+
+func scenariosAt(ask Ask, path, search string, line func(api.Scenario) string) (string, error) {
+	var out []api.Scenario
+	b, err := get(ask, path)
+	if err == nil {
+		err = json.Unmarshal(b, &out)
+	}
+	var s strings.Builder
+	n := 0
+	for _, x := range out {
+		if !strings.Contains(strings.ToLower(x.Name+"\n"+x.Target), strings.ToLower(search)) {
+			continue
+		}
+		if n++; n <= maxProjects {
+			fmt.Fprintln(&s, line(x))
+		}
+	}
+	if n > maxProjects {
+		fmt.Fprintf(&s, "%d more: use search.\n", n-maxProjects)
+	}
+	return s.String(), err
+}
+
+func listScenarios(ask Ask, in search) (string, error) {
+	s, err := scenariosAt(ask, "/api/forge/scenarios", in.Search, func(x api.Scenario) string {
+		if x.VMs == 0 {
+			return fmt.Sprintf("Scenario %d: %q. What it starts from is not published any more, so nobody can schedule it.", x.ID, x.Name)
+		}
+		return fmt.Sprintf("Scenario %d: %q, from %s. Its briefing: %q", x.ID, x.Name, x.Target, x.Description)
+	})
+	return cmp.Or(s, "No Scenario."), err
+}
+
+func listStarts(ask Ask, in search) (string, error) {
+	s, err := scenariosAt(ask, "/api/forge/scenarios/choices", in.Search, func(x api.Scenario) string {
+		what := fmt.Sprintf("Practice, not graded: %s. design=%d", x.Target, x.BlueprintID)
+		if x.CourseID != 0 {
+			what = fmt.Sprintf("Graded: %s. design=%d course=%d unit=%q", x.Target, x.BlueprintID, x.CourseID, x.Unit)
+			if x.Task != nil {
+				what += fmt.Sprintf(", %d Checks", len(x.Task.Checks))
+			}
+		}
+		if x.Minutes > 0 {
+			what += fmt.Sprintf(", about %d minutes", x.Minutes)
+		}
+		return what + fmt.Sprintf(". Each participant gets %d VMs with %g GB of memory.", x.VMs, x.RAM)
+	})
+	return cmp.Or(s, "Nothing: a Range design or a graded Course has to be published first."), err
 }
 
 const (
