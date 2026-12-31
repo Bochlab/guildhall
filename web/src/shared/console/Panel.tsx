@@ -14,7 +14,7 @@ import { readingLinks, Units } from "@/shared/ToUnit"
 import { Checks, nextStep, type OpenCourse, type useLearnCourse } from "@/shared/RangeUnit"
 import { Countdown, useRankOf } from "@/shared/RangeState"
 import { ConsoleWork } from "../SimulationWork"
-import type { State } from "./Console"
+import type { State } from "./useScreen"
 import type { Screen } from "./screen"
 
 type Tab = "lesson" | "checks" | "machine"
