@@ -42,7 +42,7 @@ export function Teams() {
                         {o.description && <span className="block text-small text-muted">{o.description}</span>}
                       </span>
                     </td>
-                    {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email)).join(", ")}</Cell> : <NoCell />}
+                    {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</Cell> : <NoCell />}
                     <Cell label="People here"><b>{o.here}</b></Cell>
                     <Cell label="With teams below">{o.people}</Cell>
                     <Cell label="Work Roles">{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size || <span className="text-muted">0</span>}</Cell>

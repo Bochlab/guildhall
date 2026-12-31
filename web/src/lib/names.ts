@@ -13,5 +13,10 @@ export function setNames(list: Named[]) {
   }))
 }
 
-/** What a person goes by here: the name they gave themselves, else their email before the @. */
-export const nameOf = (email: string) => names.get(email) ?? email.split("@")[0]
+/** What a person goes by here: the name they gave themselves, else their email before the @. name: what the page itself just
+ * read, for somebody who came or changed it after the names were read. */
+export const nameOf = (email: string, name?: string) => {
+  const known = names.get(email)
+  if (name && known !== name && !known?.startsWith(`${name} (`)) return name
+  return known ?? email.split("@")[0]
+}

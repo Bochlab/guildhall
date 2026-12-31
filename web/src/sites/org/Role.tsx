@@ -94,22 +94,22 @@ function PersonRow({ w, p }: { w: WorkRole; p: RolePerson }) {
         <td><Person p={p} /></td>
         <Cell label="State"><Badge tone={tone}>{word}</Badge></Cell>
         <Cell label="Since" className="whitespace-nowrap">{day(p.last.at)}</Cell>
-        {p.last.byEmail ? <Cell label="Last decision"><span title={p.last.byEmail}>By {nameOf(p.last.byEmail)}</span>{p.last.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">“{p.last.reason}”</span>}</Cell> : <NoCell />}
+        {p.last.byEmail ? <Cell label="Last decision"><span title={p.last.byEmail}>By {nameOf(p.last.byEmail, p.last.byName)}</span>{p.last.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">“{p.last.reason}”</span>}</Cell> : <NoCell />}
         <td>
           <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
-            <Button type="button" variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>History<ChevronDown aria-hidden className={open ? "rotate-180" : ""} /><span className="sr-only"> of {nameOf(p.email)}</span></Button>
-            {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="plain" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email)}</span></Button>}
+            <Button type="button" variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>History<ChevronDown aria-hidden className={open ? "rotate-180" : ""} /><span className="sr-only"> of {nameOf(p.email, p.name)}</span></Button>
+            {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="plain" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
           </span>
           {ending && (
-            <ReasonWindow title={`End ${w.name} for ${nameOf(p.email)}?`} line="They are no longer in this Work Role. The record of it stays, and they can ask again." action="End" busy={decide.isPending} error={decide.error}
+            <ReasonWindow title={`End ${w.name} for ${nameOf(p.email, p.name)}?`} line="They are no longer in this Work Role. The record of it stays, and they can ask again." action="End" busy={decide.isPending} error={decide.error}
               onGo={(reason) => decide.mutate({ role: w.id, person: p.id, decision: "end", reason, revision: p.revision }, { onSuccess: () => setEnding(false) })} onCancel={() => setEnding(false)} />
           )}
         </td>
       </tr>
       {open && (
         <tr><td colSpan={5}>
-          <ReadState query={history} what={`history of ${nameOf(p.email)}`} />
-          {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} alone /></li>)}</ol>}
+          <ReadState query={history} what={`history of ${nameOf(p.email, p.name)}`} />
+          {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email, p.name)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} alone /></li>)}</ol>}
         </td></tr>
       )}
     </>
@@ -133,7 +133,7 @@ function Trainers({ w }: { w: WorkRole }) {
         {[...w.trainers.map((p) => ({ p, on: true })), ...active.map((p) => ({ p, on: false }))].map(({ p, on }) => (
           <li key={p.id}>
             <label className="way cursor-pointer flex-nowrap px-3 py-2 has-checked:bg-active has-disabled:cursor-default">
-              <input type="checkbox" className="size-4.5 flex-none" checked={on} disabled={set.isPending || w.archived || on && !w.owner} aria-label={`${nameOf(p.email)} is a trainer`} onChange={() => { set.reset(); if (on) setOff(p); else set.mutate({ personId: p.id, trains: true }) }} />
+              <input type="checkbox" className="size-4.5 flex-none" checked={on || set.isPending && set.variables.trains && set.variables.personId === p.id} disabled={set.isPending || w.archived || on && !w.owner} aria-label={`${nameOf(p.email, p.name)} is a trainer`} onChange={() => { set.reset(); if (on) setOff(p); else set.mutate({ personId: p.id, trains: true }) }} />
               <Person p={p} line={p.email === me?.email ? "You" : p.email} />
             </label>
           </li>
@@ -148,7 +148,7 @@ function Trainers({ w }: { w: WorkRole }) {
       ) : <Button type="button" variant="normal" size="sm" className="mt-3.5" onClick={() => setAdding(true)}><UserPlus aria-hidden /> Somebody else</Button>)}
       {set.isError && !off && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
       {off && (
-        <ConfirmWindow title={`${nameOf(off.email)} is no trainer any more?`} action="Untick" busy={set.isPending} onConfirm={() => set.mutate({ personId: off.id, trains: false })} onCancel={() => setOff(undefined)}>
+        <ConfirmWindow title={`${nameOf(off.email, off.name)} is no trainer any more?`} action="Untick" busy={set.isPending} onConfirm={() => set.mutate({ personId: off.id, trains: false })} onCancel={() => setOff(undefined)}>
           What they have open of this role ends at once. What they decided stays in the record.
           {set.isError && <p role="alert" className="mt-2 text-danger">{set.error.message}</p>}
         </ConfirmWindow>

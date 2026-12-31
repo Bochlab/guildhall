@@ -37,6 +37,7 @@ const seconds: Record<string, number> = {
   "pages-owner": 20,
   password: 20,
   place: 30,
+  picker: 20,
   player: 60,
   portfolio: 20,
   presses: 10,

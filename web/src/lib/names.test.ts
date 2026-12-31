@@ -14,3 +14,8 @@ test("two people of one name are told apart", () => {
   setNames([{ email: "sam@example.com", name: "Alex Roe" }, { email: "sam@example.org", name: "Alex Roe" }])
   expect([nameOf("sam@example.com"), nameOf("sam@example.org")]).toEqual(["Alex Roe (sam@example.com)", "Alex Roe (sam@example.org)"])
 })
+
+test("a page that just read a name shows it before the list of names has it", () => {
+  setNames([{ email: "sam@example.com", name: "Sam Lee" }, { email: "alex@example.com", name: "Sam Lee" }])
+  expect([nameOf("new@example.com", "Noa Berg"), nameOf("sam@example.com", "Sam Reed"), nameOf("sam@example.com", "Sam Lee"), nameOf("kim@example.com", "")]).toEqual(["Noa Berg", "Sam Reed", "Sam Lee (sam)", "kim"])
+})

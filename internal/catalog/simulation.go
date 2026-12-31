@@ -239,7 +239,7 @@ func (c *Catalog) Pickable(ctx context.Context) ([]api.PickPerson, error) {
 	out := []api.PickPerson{}
 	for _, p := range people {
 		out = append(out, api.PickPerson{ID: p.ID, Email: p.Email, Name: p.Name, Avatar: p.Avatar, Classes: in.names(p.ID, groups), Organizations: append([]string{}, of[p.ID]...),
-			Staff: p.IsAdmin || p.IsInstructor || p.IsAuthor, Why: whyNot(p)})
+			Staff: p.IsAdmin || p.IsInstructor || p.IsAuthor, Why: whyNot(p), Invited: whyNot(p) == unusedInvite})
 	}
 	return out, nil
 }
@@ -254,10 +254,12 @@ func whyNot(p db.Person) string {
 	case p.LmsID.Valid:
 		return "Comes from another LMS"
 	case len(p.InviteHash) > 0:
-		return "Has not used the invite yet"
+		return unusedInvite
 	}
 	return ""
 }
+
+const unusedInvite = "Has not used the invite yet"
 
 func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, people []int64) (int64, error) {
 	if len(people) == 0 || x.StartsAt.IsZero() {

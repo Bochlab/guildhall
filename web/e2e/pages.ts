@@ -66,10 +66,9 @@ const CAME = {
     const cyber = await made(`/api/org/${id.org}/teams`, { name: "Cybersecurity", description: "", retired: false })
     const night = await made(`/api/org/${cyber}/teams`, { name: "Night watch", description: "", retired: false })
     await made(`/api/org/${id.org}/teams`, { name: "Finance", description: "", retired: false })
-    const crew = `/api/org/${id.org}/people`
-    await post("/api/invites", { list: "" }).catch(() => {})
+    await post(`/api/org/${night}/invites`, { list: "learner@example.com" })
     const site = (await (await page.request.get("/api/org")).json()) as { organizations: { id: number; levels: { id: number }[] }[] }
-    await post(`/api/org/${id.org}/roles`, { name: "Host Analyst", description: "Reads what happens on a computer.", levelIds: site.organizations.find((o) => o.id === id.org)!.levels.map((l) => l.id) })
+    id.role = await made(`/api/org/${id.org}/roles`, { name: "Host Analyst", description: "Reads what happens on a computer.", levelIds: site.organizations.find((o) => o.id === id.org)!.levels.map((l) => l.id) })
     return p
   },
   admin: async () => page,

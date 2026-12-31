@@ -568,7 +568,7 @@ function AddLearners({ id, name, gives, onClose }: { id: number; name: string; g
   const of = useSelection("learners")
   const [looking, setLooking] = useState(false)
   // Whoever learns in it already is shown and says so.
-  const query = { ...people, data: people.data?.map((p) => ({ ...p, why: p.why || (p.classes.includes(name) ? "Learns in it already" : undefined) })) } as typeof people
+  const query = { ...people, data: people.data?.map((p) => ({ ...p, why: (p.invited ? "" : p.why) || (p.classes.includes(name) ? "Learns in it already" : undefined) })) } as typeof people
   const what = <GivesClass gives={gives} />
   if (looking) return <Review title={`Add to ${name}`} line="Nobody leaves a Class they are in." action="Add" url={`/api/classes/${id}/people`} req={{ do: "learn" }} chosen={of.ids} refresh={CLASS_KEYS} onDone={of.drop} onClose={() => { setLooking(false); onClose() }}>{what}</Review>
   return (

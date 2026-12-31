@@ -4524,9 +4524,11 @@ export interface PickPerson {
    */
   staff: boolean;
   /**
-   * Why says why they cannot be chosen, and is empty when they can.
+   * Why says why they can have no seat or role now, and is empty when they can. With Invited it is only that they did not
+   * use their invite yet: such a person can be in a Class, or be named an Owner.
    */
   why?: string;
+  invited?: boolean;
 }
 export interface SimulationRow {
   cancelled?: boolean;

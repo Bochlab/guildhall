@@ -306,6 +306,12 @@
     .btn.sm, .chip { min-height: 2.25rem; }
     .btn.icon.sm { width: 2.25rem; }
   }
+  /* A box to tick: a field like the others, and its tick on the color of what is chosen. */
+  input[type="checkbox"]:not(.switch) { appearance: none; display: inline-grid; place-items: center; flex: none; width: 1.125rem; height: 1.125rem; border: 1px solid var(--border); border-radius: 4px; background: var(--control); vertical-align: -0.1875rem; cursor: pointer; }
+  input[type="checkbox"]:not(.switch):hover:enabled { border-color: var(--accent); }
+  input[type="checkbox"]:not(.switch):checked { border-color: var(--accent); background: var(--accent); }
+  input[type="checkbox"]:not(.switch):checked::after { content: ""; width: 0.3125rem; height: 0.625rem; margin-top: -0.125rem; border: solid var(--bg); border-width: 0 2px 2px 0; rotate: 45deg; }
+  input[type="checkbox"]:not(.switch):disabled { border-style: dashed; cursor: not-allowed; }
   .switch { appearance: none; position: relative; flex: none; width: 2.25rem; height: 1.25rem; border: 1px solid var(--border); border-radius: 99px; background: var(--control); cursor: pointer; }
   .switch::after { content: ""; position: absolute; top: 50%; left: 0.1875rem; width: 0.8125rem; height: 0.8125rem; border-radius: 50%; background: var(--muted); translate: 0 -50%; }
   .switch:checked { background: var(--primary); }

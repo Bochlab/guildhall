@@ -3399,8 +3399,10 @@ type PickPerson struct {
 	Organizations []string `json:"organizations"`
 	// Staff is true for an Admin, Instructor or Author: they are chosen one by one, never with a group.
 	Staff bool `json:"staff"`
-	// Why says why they cannot be chosen, and is empty when they can.
-	Why string `json:"why,omitempty"`
+	// Why says why they can have no seat or role now, and is empty when they can. With Invited it is only that they did not
+	// use their invite yet: such a person can be in a Class, or be named an Owner.
+	Why     string `json:"why,omitempty"`
+	Invited bool   `json:"invited,omitempty"`
 }
 
 type SimulationRow struct {

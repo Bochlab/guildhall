@@ -71,7 +71,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
   const cache = useQueryClient()
   const create = useMutation({
     mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt, scenarioId, people: selected }),
-    onSuccess: async result => { of.done(); await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
+    onSuccess: async result => { await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
     onError: () => people.refetch(),
   })
   const choose = (id: number) => {

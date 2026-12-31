@@ -13,6 +13,11 @@ const made = async (path: string, data: object) => ((await (await post(path, dat
 const people = async () => Object.fromEntries(((await (await page.request.get("/api/people")).json()) as Named[]).map((p) => [p.email.split("@")[0], p.id]))
 const main = (p: Page) => p.getByRole("main")
 const button = (p: Page, name: string | RegExp) => main(p).getByRole("button", { name })
+/** Goes to a page of a site, and waits until it is the one on the screen. */
+async function to(p: Page, site: "Learn" | "Org", name: string) {
+  await nav(p, site, new RegExp(`^${name}`))
+  if (name !== "Home") await expect(p.getByRole("heading", { level: 1, name, exact: true })).toBeVisible()
+}
 const box = (p: Page) => p.getByRole("dialog").last()
 
 /** Does one thing to several people as the Admin, on what the check showed. */
@@ -79,7 +84,7 @@ test("an Admin makes an Organization and names its first Owner", async () => {
 
 test("an Owner makes teams, levels and a Work Role", async () => {
   await olive.goto("/")
-  await nav(olive, "Org", /^Teams/)
+  await to(olive, "Org", "Teams")
   await button(olive, "New team").click()
   await box(olive).getByLabel("Name").fill("Cybersecurity")
   await box(olive).getByRole("button", { name: "Make team" }).click()
@@ -97,7 +102,7 @@ test("an Owner makes teams, levels and a Work Role", async () => {
   await box(olive).getByRole("button", { name: "Save" }).click()
   await expect(main(olive).getByRole("list", { name: /Levels/ })).toContainText("Journeyman")
 
-  await nav(olive, "Org", /^Work Roles/)
+  await to(olive, "Org", "Work Roles")
   await olive.getByLabel("Organization or team").selectOption({ label: "Harbor Security Operations" })
   await button(olive, "New Work Role").click()
   await box(olive).getByLabel("Name").fill("Host Analyst")
@@ -112,7 +117,7 @@ test("an Owner makes teams, levels and a Work Role", async () => {
 })
 
 test("an Owner invites new and known people, and retries who changed meanwhile", async () => {
-  await nav(olive, "Org", /^People/)
+  await to(olive, "Org", "People")
   await button(olive, "Invite people").click()
   await expect(olive.getByLabel("Role", { exact: true })).toHaveCount(0) // an Owner's invite gives no server role
   await olive.getByLabel("Emails").fill([...CREW.map(([e]) => `${e}@example.com`), "lena@example.com", "theo@example.com", "nova@example.com", "amara@example.com"].join("\n"))
@@ -122,7 +127,7 @@ test("an Owner invites new and known people, and retries who changed meanwhile",
   await button(olive, /^Invite 1 person|^Invite/).click()
   await expect(main(olive).getByText("nova@example.com").first()).toBeVisible()
   await button(olive, "Close").click()
-  await expect(main(olive).getByRole("table", { name: "People" }).getByText("Amara Diallo")).toBeVisible()
+  await expect(main(olive).getByRole("region", { name: "People" }).getByText("Amara Diallo")).toBeVisible()
 
   // Several people into a team, of whom one is moved in another tab before the confirmation.
   for (const name of ["Amara Diallo", "Bruno Keller"]) await main(olive).getByRole("checkbox", { name: new RegExp(`^Select ${name}`) }).check()
@@ -130,15 +135,16 @@ test("an Owner invites new and known people, and retries who changed meanwhile",
   await olive.getByLabel("Team", { exact: true }).selectOption(String(id["Day watch"]))
   await button(olive, "See what changes").click()
   await expect(box(olive).getByText("2 people will change. Nothing is changed yet.")).toBeVisible()
-  await change(id.org, "join", id.Finance, [id.bruno])
+  await change(id.org, "join", id["Day watch"], [id.bruno])
   await box(olive).getByRole("button", { name: /^Add 2 people/ }).click()
   await expect(box(olive).getByText("1 person changed, 1 not.")).toBeVisible()
   await checkAll(olive, "a change with one failure")
   await shots(olive, "org-change-failed")
-  await box(olive).getByRole("button", { name: "Look at the 1 again" }).click()
+  await change(id["Day watch"], "remove", 0, [id.bruno]) // and out again, so that there is something to do
+  await box(olive).getByRole("button", { name: "Look at them again" }).click()
   await box(olive).getByRole("button", { name: /^Add 1 person/ }).click()
   await expect(box(olive).getByText("1 person changed.")).toBeVisible()
-  await box(olive).getByRole("button", { name: "Close" }).click()
+  await box(olive).getByRole("button", { name: "Close" }).last().click()
 
   await change(id.org, "join", id["Night watch"], [id.chen, id.dana, id.lena])
   await change(id.org, "join", id["Red team"], [id.elif, id.farid])
@@ -153,7 +159,7 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
   await lena.getByRole("button", { name: "Save name" }).click()
   await expect(lena.getByRole("heading", { level: 1, name: "Lena Fischer" })).toBeVisible()
   await shots(lena, "learn-profile")
-  await nav(lena, "Learn", /^Work Roles/)
+  await to(lena, "Learn", "Work Roles")
   await expect(main(lena).getByText("You have no Work Role yet.")).toBeVisible()
   await button(lena, "Ask for it: Host Analyst, Basic").click()
   await box(lena).getByLabel(/Why you/).fill("I finished the Linux Course and want to go on.")
@@ -164,7 +170,7 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
 
   // The Owner ticks a trainer, who then reaches this role alone.
   await olive.goto(`/org/roles/${id.host}`)
-  await main(olive).getByRole("checkbox", { name: "Theo Marsh is a trainer" }).check()
+  await main(olive).getByRole("checkbox", { name: "Theo Marsh is a trainer" }).click()
   await expect(main(olive).getByRole("checkbox", { name: "Theo Marsh is a trainer" })).toBeChecked()
   await expect(main(olive).getByRole("checkbox", { name: /Olive Hart/ })).toHaveCount(0)
   await shots(olive, "org-role")
@@ -201,17 +207,17 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
 })
 
 test("an Owner sees everybody's place, and nothing of another Organization", async () => {
-  await nav(olive, "Org", /^Teams/)
+  await to(olive, "Org", "Teams")
   await olive.getByLabel("Organization or team").selectOption({ label: "Harbor Security Operations" })
   await expect(main(olive).getByRole("row", { name: /Night watch/ })).toContainText("5")
   await checkAll(olive, "the teams")
   await shots(olive, "org-teams")
-  await nav(olive, "Org", /^Home/)
+  await to(olive, "Org", "Home")
   await expect(main(olive).getByRole("region", { name: /Waiting for you/ })).toContainText("Hugo Laurent")
   await shots(olive, "org-home")
-  await nav(olive, "Org", /^Work Roles/)
+  await to(olive, "Org", "Work Roles")
   await shots(olive, "org-roles")
-  await nav(olive, "Org", /^People/)
+  await to(olive, "Org", "People")
   await main(olive).getByRole("checkbox", { name: /^Select Grace Obi/ }).check()
   await checkAll(olive, "the people of an Organization")
   await shots(olive, "org-people")

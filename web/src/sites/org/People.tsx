@@ -41,7 +41,7 @@ function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
     <>
       <PageHeader title="People" line="Belonging to an Organization changes no Class, grade or right. Tick people to do one thing for all of them.">
         <Switch all={all} one={one} go={go} />
-        {!inviting && <Button type="button" onClick={() => invite(true)}><UserPlus aria-hidden /> Invite people</Button>}
+        {!inviting && <Button type="button" variant={of.list.length ? "normal" : "primary"} onClick={() => invite(true)}><UserPlus aria-hidden /> Invite people</Button>}
       </PageHeader>
       {inviting && <InviteForm org={{ id: one.id, name: one.name, classes: page.data?.classes ?? [] }} onClose={() => invite(false)} />}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
@@ -91,7 +91,7 @@ function Row({ p, you, of }: { p: OrgPerson; you: boolean; of: Selection }) {
   const state = p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : !p.member ? "Only learns here" : ""
   return (
     <tr className="has-checked:bg-active">
-      <td className="w-10"><input type="checkbox" className="size-4.5" aria-label={`Select ${nameOf(p.email)}, ${p.email}`} checked={of.has(p.id)} onChange={() => of.toggle(p)} /></td>
+      <td className="w-10"><input type="checkbox" className="size-4.5" aria-label={`Select ${nameOf(p.email, p.name)}, ${p.email}`} checked={of.has(p.id)} onChange={() => of.toggle(p)} /></td>
       <td><Person p={p} line={<>{p.email}{you && " (you)"}</>} />{(p.owner || state) && <span className="mt-1.5 flex flex-wrap gap-1.5">{p.owner && <Badge tone="info">Owner</Badge>}{state && <Badge tone={p.disabled ? "bad" : "dim"}>{state}</Badge>}</span>}</td>
       {p.teams.length ? <Cell label="Teams">{p.teams.map((t) => t.name).join(", ")}</Cell> : <NoCell />}
       {p.roles.length + p.trains.length ? (
@@ -125,6 +125,7 @@ function Do({ one, all, roles, classes, of, role }: { one: Organization; all: Or
   const [what, setWhat] = useState("assign")
   const [target, setTarget] = useState(role)
   const [looking, setLooking] = useState(false)
+  const [done, setDone] = useState<number[]>([]) // they leave the selection with the window, which stands on it
   const w = WORDS[what]
   const can = (k: string) => { const t = WORDS[k].target; return t === "role" ? usable.length > 0 : t === "below" ? inside.length > 0 : t === "team" ? teams.length > 0 : t === "class" ? classes.length > 0 : true }
   const name = w.target === "role" ? usable.filter((r) => r.id === target).map(titled)[0] : w.target === "class" ? classes.find((c) => c.id === target)?.name : all.find((o) => o.id === target)?.name
@@ -153,7 +154,7 @@ function Do({ one, all, roles, classes, of, role }: { one: Organization; all: Or
         <Review title={does} action={`${({ assign: "Put in the role:", join: "Add", move: "Move", learn: "Add", unlearn: "Take out", own: "Make Owner:", disown: "Take it from", remove: "Remove" } as Record<string, string>)[what]}`}
           line={what === "remove" ? "Their Classes, seats, grades and what they have in other Organizations stay. Their Work Roles here end, and the record stays." : what === "own" ? "An Owner runs it and every team in it: people, Work Roles and Classes." : what === "learn" ? "Joining a Class gives them what is assigned to it. A Simulation already scheduled keeps the people it was scheduled for." : undefined}
           url={`/api/org/${one.id}/people`} req={{ do: what, targetId: target }} chosen={of.ids} reason={what === "assign" ? "Why, if it should stay in the record" : undefined} refresh={ORG}
-          onDone={(done) => of.drop(done)} onClose={() => setLooking(false)} />
+          onDone={(ids) => setDone([...done, ...ids])} onClose={() => { setLooking(false); if (done.length) of.drop(done); setDone([]) }} />
       )}
     </div>
   )

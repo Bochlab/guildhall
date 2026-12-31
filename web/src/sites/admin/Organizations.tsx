@@ -37,7 +37,7 @@ export function Organizations() {
                 <span className="block [overflow-wrap:anywhere]">{o.retired ? <b className="name">{o.name}</b> : <Link to={`/org?org=${o.id}`} className="name hover:text-accent">{o.name}</Link>}{o.retired && <span className="ml-2"><Badge tone="dim">Retired</Badge></span>}
                   {o.description && <span className="block text-small text-muted">{o.description}</span>}</span>
               </td>
-              {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email)).join(", ")}</Cell> : o.retired ? <NoCell /> : <Cell label="Owners"><Badge tone="warn">No Owner</Badge></Cell>}
+              {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</Cell> : o.retired ? <NoCell /> : <Cell label="Owners"><Badge tone="warn">No Owner</Badge></Cell>}
               <Cell label="People">{o.people}</Cell>
               <Cell label="Teams">{teams(o)}</Cell>
               <Cell label="Work Roles">{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size}</Cell>
@@ -116,18 +116,18 @@ function Owners({ o, onClose }: { o?: Organization; onClose: () => void }) {
             {o.owners.map((p) => (
               <li key={p.id} className="flex items-center gap-2.5 px-3 py-2">
                 <Avatar email={p.email} avatar={p.avatar} size={30} />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b className="block">{nameOf(p.email)}</b><span className="block text-small text-muted">{p.email}</span></span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b className="block">{nameOf(p.email, p.name)}</b><span className="block text-small text-muted">{p.email}</span></span>
                 <Button type="button" variant="plain" size="sm" onClick={() => { set.reset(); setEnding(p) }}>Remove<span className="sr-only"> {p.email} as Owner</span></Button>
               </li>
             ))}
           </ul>
         ) : <Note tone="warn">Nobody owns it yet. Until somebody does, only an Admin can work in it.</Note>}
-        <PersonFinder query={{ ...found, data: found.data?.filter((p) => !o.owners.some((x) => x.id === p.id)) } as typeof found} label="Name an Owner" action="Make Owner" busy={set.isPending} onPick={(p) => set.mutate({ personId: p.id, owner: true })} />
+        <PersonFinder query={{ ...found, data: found.data?.filter((p) => !o.owners.some((x) => x.id === p.id)).map((p) => (p.invited ? { ...p, why: undefined } : p)) } as typeof found} label="Name an Owner" action="Make Owner" busy={set.isPending} onPick={(p) => set.mutate({ personId: p.id, owner: true })} />
         {set.isError && !ending && <Note tone="bad" role="alert">{set.error.message}</Note>}
         <div className="flex justify-end"><Button type="button" variant="normal" onClick={onClose}>Done</Button></div>
       </div>
       {ending && (
-        <ConfirmWindow title={`Remove ${nameOf(ending.email)} as Owner?`} action="Remove Owner" busy={set.isPending} onConfirm={() => set.mutate({ personId: ending.id, owner: false })} onCancel={() => setEnding(undefined)}>
+        <ConfirmWindow title={`Remove ${nameOf(ending.email, ending.name)} as Owner?`} action="Remove Owner" busy={set.isPending} onConfirm={() => set.mutate({ personId: ending.id, owner: false })} onCancel={() => setEnding(undefined)}>
           What they have open in {o.name} stops at once, and the API keys they made for their Organizations with it, unless they own another. They stay a member.
           {o.owners.length === 1 && " Nobody owns it then: only an Admin can work in it until you name another."}
           {set.isError && <p role="alert" className="mt-2 text-danger">{set.error.message}</p>}

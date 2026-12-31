@@ -33,7 +33,7 @@ export function InviteForm({ onClose, classId = 0, org }: { onClose: () => void;
   const invite = useMutation({
     // Each person is read again: whoever changed since the list was checked is left alone and shown.
     mutationFn: (renew: boolean) => api<InviteList>(url, { list: plan!.people.map((p) => p.email).join("\n"), classId: into, renew, check: false, days, seen: Object.fromEntries(plan!.people.map((p) => [p.email, p.seen])) } satisfies InviteRequest),
-    onSettled: () => ["people", "classes", "class-progress", "assignments", "org", "org-page", "org-people"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+    onSettled: () => ["people", "classes", "class-progress", "assignments", "org", "org-page", "org-people", "names", "pickable"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
   const mine = org?.classes ?? (classes.data ?? []).filter((c) => c.yours)
   const name = [org?.name, into > 0 && (mine.find((c) => c.id === into)?.name ?? "the Class")].filter(Boolean).join(" and ") || "the Class"
@@ -121,6 +121,7 @@ function Plan({ plan, name, group, org, busy, error, onGo, onBack }: {
   const gets = (p: Invited) => p.link || renew && p.renews
   const links = plan.people.filter(gets).length
   const joins = plan.people.filter((p) => p.joins || p.enters).length
+  const others = plan.people.filter((p) => !gets(p) && (p.joins || p.enters)).length
   const open = plan.people.filter((p) => p.renews && !p.link).length
   return (
     <div className="grid gap-3">
@@ -143,7 +144,7 @@ function Plan({ plan, name, group, org, busy, error, onGo, onBack }: {
       )}
       {error && <Note tone="bad" role="alert">{error}</Note>}
       <div className="flex flex-wrap gap-2">
-        {links + joins > 0 && <Button disabled={busy} onClick={() => onGo(renew)}>{links ? `Invite ${people(links)}` : `Put ${people(joins)} in ${name}`}</Button>}
+        {links + joins > 0 && <Button disabled={busy} onClick={() => onGo(renew)}>{links ? `Invite ${people(links)}${others ? ` and add ${others}` : ""}` : `Put ${people(joins)} in ${name}`}</Button>}
         <Button variant={links + joins > 0 ? "plain" : "normal"} disabled={busy} onClick={onBack}>Change the list</Button>
       </div>
       {plan.people.length > 0 && (

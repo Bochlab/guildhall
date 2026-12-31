@@ -13,7 +13,7 @@ export type Face = Pick<Pickable, "id" | "email" | "name" | "avatar">
 
 /** Somebody's picture, name and address in a list to choose from. */
 export function FaceOf({ p, children }: { p: Face; children?: ReactNode }) {
-  const name = nameOf(p.email)
+  const name = nameOf(p.email, p.name)
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2.5">
       <Avatar email={p.email} avatar={p.avatar} size={30} />

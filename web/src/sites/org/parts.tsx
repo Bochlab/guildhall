@@ -114,7 +114,7 @@ export function useDecide() {
 export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more?: boolean }) {
   const decide = useDecide(), own = useMe()?.email === a.person.email
   const [declining, setDeclining] = useState(false)
-  const name = nameOf(a.person.email)
+  const name = nameOf(a.person.email, a.person.name)
   return (
     <li className="way">
       <Person p={a.person} line={<>{role && <>asks for <Link to={`/org/roles/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>{more && ` in ${a.organization}`}, </>}{day(a.at)}</>} />
@@ -147,7 +147,7 @@ export function Person({ p, line = p.email }: { p: OrgFace; line?: ReactNode }) 
   return (
     <span className="flex min-w-0 flex-[1_1_15rem] items-center gap-2.5">
       <Avatar email={p.email} avatar={p.avatar} size={30} />
-      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block" title={p.email}>{nameOf(p.email)}</b><span className="block text-small text-muted">{line}</span></span>
+      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block" title={p.email}>{nameOf(p.email, p.name)}</b><span className="block text-small text-muted">{line}</span></span>
     </span>
   )
 }

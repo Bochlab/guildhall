@@ -49,12 +49,12 @@ export function Review({ title, line, action, url, req, chosen, reason, refresh,
             <Table label="What changes" head={["Person", "Now", go.data ? "Result" : "Then", "Note"]}>
               {list.map((c) => (
                 <tr key={c.id}>
-                  <td><Who email={c.email || "erased person"} avatar={c.avatar} name={c.email ? nameOf(c.email) : "Nobody"} /></td>
+                  <td><Who email={c.email || "erased person"} avatar={c.avatar} name={c.email ? nameOf(c.email, c.name) : "Nobody"} /></td>
                   <Cell label="Now"><span className="text-muted">{c.now || "-"}</span></Cell>
                   <Cell label={go.data ? "Result" : "Then"}>
                     {c.failed ? <Badge tone="bad">{go.data ? "Not changed" : "Cannot"}</Badge> : go.data ? c.done ? <Badge tone="ok">{c.then}</Badge> : <span className="text-muted">Unchanged</span> : c.changes ? <b>{c.then}</b> : <span className="text-muted">Unchanged</span>}
                   </Cell>
-                  {c.why ? <Cell label="Note">{c.why}</Cell> : <NoCell />}
+                  {c.why ? <Cell label="Note">{c.why[0].toUpperCase() + c.why.slice(1)}</Cell> : <NoCell />}
                 </tr>
               ))}
             </Table>
@@ -66,7 +66,7 @@ export function Review({ title, line, action, url, req, chosen, reason, refresh,
         {go.isError && <Note tone="bad" role="alert">{go.error.message}</Note>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant={go.data && !failed.length ? "primary" : "plain"} disabled={go.isPending} onClick={onClose}>{go.data ? "Close" : "Cancel"}</Button>
-          {failed.length > 0 && <Button type="button" onClick={again}>Look at the {failed.length} again</Button>}
+          {failed.length > 0 && <Button type="button" onClick={again}>Look at {failed.length === 1 ? "them" : `the ${failed.length}`} again</Button>}
           {!go.data && <Button type="button" disabled={!ready.length || go.isPending || plan.isPending} onClick={() => go.mutate(ready)}>{action}{ready.length > 0 && ` ${people(ready.length)}`}</Button>}
         </div>
       </div>

@@ -60,8 +60,8 @@ function Row({ x }: { x: LearnRole }) {
         {x.description && <p className="mt-1 text-small">{x.description}</p>}
       </div>
       {x.last && <div className="flex-[0_1_18rem] text-small"><Event e={x.last} alone /></div>}
-      {x.state === "requested" && <Button type="button" variant="normal" size="sm" disabled={back.isPending} onClick={() => back.mutate("")}>Take it back<span className="sr-only">: {name}</span></Button>}
-      {x.open && <Button type="button" variant="normal" size="sm" onClick={() => { ask.reset(); setAsking(true) }}>Ask for it<span className="sr-only">: {name}</span></Button>}
+      {x.state === "requested" && <Button type="button" variant="normal" size="sm" aria-label={`Take it back: ${name}`} disabled={back.isPending} onClick={() => back.mutate("")}>Take it back</Button>}
+      {x.open && <Button type="button" variant="normal" size="sm" aria-label={`Ask for it: ${name}`} onClick={() => { ask.reset(); setAsking(true) }}>Ask for it</Button>}
       {back.isError && <Note tone="bad" role="alert" className="w-full">{back.error.message}</Note>}
       {asking && (
         <FormWindow title={`Ask for ${name}?`} line="An Owner or a trainer of this Work Role answers. You read the answer here." action="Ask for it" busy={ask.isPending} error={ask.error}
