@@ -18,18 +18,25 @@ import { who } from "./SimulationSeats"
  * to it themselves while the participant is not there. */
 export function WatchSeat() {
   const { sim, range } = useParams()
-  const run = useLive<Simulation[]>(["simulation-seat", sim], `${base}/${sim}`)
-  const seat = run.data?.[0]?.seats.find((s) => s.rangeId === Number(range))
+  const run = useLive<Simulation[]>(["simulation-seat", sim], `${base}/${sim}`), it = run.data?.[0]
+  const seat = it?.seats.find((s) => s.rangeId === Number(range)), over = it?.state === "ended"
   const name = seat ? who(seat) : "The participant"
   useEffect(() => { document.title = `${name} - Guildhall` }, [name])
-  const at = `${base}/${sim}/ranges/${range}`
+  // Over, it neither goes on asking for a screen nor shows the machines as they were.
+  if (over || (run.isSuccess && !seat) || (run.error instanceof ApiError && [401, 403, 404].includes(run.error.status ?? 0)))
+    return <main className="panel m-4 grid gap-4"><h1>{over ? "This Simulation has ended" : "This Range is not here"}</h1>
+      <p>{over ? "Its screens closed with it, and the Ranges are being removed." : "It is gone, or you do not run this Simulation."}</p>
+      <a className="underline" href={over ? `${directory}?id=${sim}` : directory}>{over ? "Open its results" : "Open Simulations"}</a></main>
+  return <Seat key={range} name={name} title={it?.name} run={`${directory}?id=${sim}`} at={`${base}/${sim}/ranges/${range}`} />
+}
+
+/** at: the address of their Range. run: the page of the Simulation, and title its name. */
+function Seat({ name, title, run, at }: { name: string; title?: string; run: string; at: string }) {
   const watch = useWatch(at), { now } = watch, machines = useMachines(at)
   const [asking, setAsking] = useState(false), [remote, setRemote] = useState(false)
   // The participant came: the machine shows its desktop to them, and to whoever watches as a picture.
   useEffect(() => { if (now?.on) { setRemote(false); setAsking(false) } }, [now?.on])
 
-  if ((run.isSuccess && !seat) || (run.error instanceof ApiError && [401, 403, 404].includes(run.error.status ?? 0)))
-    return <main className="panel m-4 grid gap-4"><h1>This Range is not here</h1><p>It is gone, or you do not run this Simulation.</p><a className="underline" href={directory}>Open Simulations</a></main>
   const mine = !!now?.mine
   return (
     <div className="console" data-open style={{ "--wide": "min(24rem, 100vw)" } as React.CSSProperties}>
@@ -42,9 +49,9 @@ export function WatchSeat() {
             <div className="flex items-start gap-2.5">
               <div className="min-w-0 flex-1">
                 <h2 className="name [overflow-wrap:anywhere]">{name}</h2>
-                <p className="text-small text-muted">{run.data?.[0]?.name}</p>
+                <p className="text-small text-muted">{title}</p>
               </div>
-              <Button asChild size="sm" variant="plain" className="flex-none"><a href={`${directory}?id=${sim}`}><ArrowLeft aria-hidden /> Simulation</a></Button>
+              <Button asChild size="sm" variant="plain" className="flex-none"><a href={run}><ArrowLeft aria-hidden /> Simulation</a></Button>
             </div>
             <div className="flex flex-wrap items-center gap-2" role="status">
               <Badge tone={remote ? "warn" : now?.on ? (mine ? "warn" : "ok") : "dim"}>{remote ? "You are connected" : !now ? "Connecting" : !now.on ? "Not there" : mine ? "You help" : "You watch"}</Badge>
@@ -82,7 +89,7 @@ function Remote({ at }: { at: string }) {
       <div className="relative">
         <div ref={place} className="absolute inset-0" role="region" aria-label="Workstation screen" onBlur={() => screen.current?.release()} />
         {state !== "open" && <Away over={state === "over"} why={why} onAgain={again} />}
-        {state === "open" && basic && <Basic why={basic} onAgain={again} />}
+        <div className="console-top">{state === "open" && basic && <Basic why={basic} onAgain={again} />}</div>
       </div>
       <div className="border-t bg-panel p-2"><Tools {...{ screen, on: state === "open", onAgain: again }} /></div>
     </main>

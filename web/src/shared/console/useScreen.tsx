@@ -73,7 +73,7 @@ export function Basic({ why, onAgain }: { why: string; onAgain: () => void }) {
   const [read, setRead] = useState(false)
   if (read) return null
   return (
-    <div role="status" className="window absolute inset-x-3 top-3 z-10 mx-auto flex max-w-xl flex-wrap items-center gap-2 px-3 py-2 text-small">
+    <div role="status" className="window flex max-w-xl flex-wrap items-center gap-2 px-3 py-2 text-small">
       <p className="min-w-0 flex-1 basis-60">{why}</p>
       <Button size="sm" variant="normal" onClick={onAgain}><RotateCw aria-hidden /> Try again</Button>
       <Button size="icon-sm" variant="plain" onClick={() => setRead(true)}><X aria-hidden /><span className="sr-only">Close</span></Button>
