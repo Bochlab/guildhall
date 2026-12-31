@@ -1,3 +1,5 @@
+import type { ScreenInput } from "@/api/types"
+
 /** The Workstation's screen as the console page uses it, whichever way it is reached: remote desktop (desktop.ts), which
  * takes the size of the page and shares a clipboard, or the VM's own VNC screen (vnc.ts), which works from its first boot
  * on, at its own size. */
@@ -10,6 +12,10 @@ export type Screen = {
   focus(): void
   /** Lets go of every key held down there: the focus leaves the screen. */
   release(): void
+  /** What it shows now, to be sent to whoever watches. */
+  picture(): HTMLCanvasElement | null | undefined
+  /** Does here what somebody who helps did on their picture of it. */
+  act(input: ScreenInput): void
   close(): void
 }
 

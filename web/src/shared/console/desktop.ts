@@ -1,7 +1,8 @@
 import "@devolutions/iron-remote-desktop"
-import type { ClipboardData, Session, SessionBuilder, UserInteraction } from "@devolutions/iron-remote-desktop"
+import type { ClipboardData, InputTransaction, Session, SessionBuilder, UserInteraction } from "@devolutions/iron-remote-desktop"
 import { Backend, clientName, credentialsCallback, displayControl, enableCredssp, init } from "@devolutions/iron-remote-desktop-rdp"
-import type { Desktop } from "@/api/types"
+import type { Desktop, ScreenInput } from "@/api/types"
+import { scancodeOf } from "./input"
 import { type Heard, type Screen, sizeFor, socket } from "./screen"
 
 let ready: Promise<unknown> | undefined
@@ -93,6 +94,29 @@ export async function openDesktop(place: HTMLElement, { path, username, password
     },
     focus: () => canvas()?.focus({ preventScroll: true }),
     release: () => session?.releaseAllInputs(),
+    picture: canvas,
+    act(i) {
+      const events = did(i, canvas())
+      if (!events.length || !session) return
+      const all = new Backend.InputTransaction()
+      for (const e of events) all.addEvent(e)
+      session.applyInputs(all as unknown as InputTransaction)
+    },
     close: () => { end(); try { ui.shutdown() } catch { /* over already */ } },
+  }
+}
+
+const PIXELS = 0 // how far a wheel turned is told in them
+/** What somebody did, as remote desktop has it. */
+function did(i: ScreenInput, c?: HTMLCanvasElement | null) {
+  const { DeviceEvent: E } = Backend, key = scancodeOf(i.code)
+  const to = () => E.mouseMove(Math.round((i.x ?? 0) * ((c?.width ?? 1) - 1)), Math.round((i.y ?? 0) * ((c?.height ?? 1) - 1)))
+  switch (i.do) {
+    case "move": return [to()]
+    case "down": return [to(), E.mouseButtonPressed(i.button ?? 0)]
+    case "up": return [to(), E.mouseButtonReleased(i.button ?? 0)]
+    case "wheel": return [to(), E.wheelRotations(true, -(i.by ?? 0), PIXELS)]
+    case "key": return key ? [E.keyPressed(key)] : []
+    case "keyup": return key ? [E.keyReleased(key)] : []
   }
 }

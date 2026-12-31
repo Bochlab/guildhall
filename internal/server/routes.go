@@ -134,6 +134,11 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/who", chooser, sent(s.setRunners)},
 		{"GET /api/teach/runners", chooser, s.onReach(s.runnerChoices)},
 		{"GET /api/teach/simulations/{id}/ranges/{range}", runner, s.inspectSeat},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/watch", runner, s.watchSeat},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/desktop", runner, s.remoteSeat("desktop")},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/desktop/view", runner, s.remoteView("desktop")},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/console", runner, s.remoteSeat("console")},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/console/view", runner, s.remoteView("console")},
 		{"GET /api/teach/choices", instructor, shows(s.catalogErr, s.choices)},
 		{"GET /api/teach/simulations/page", runner, shows(s.catalogErr, s.simulationsPage)},
 		{"GET /api/teach/simulations/{id}", runner, s.simulationList(false)},
@@ -372,6 +377,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/ranges/{id}/console/view", everyone, onRange(s.consoleView)},
 		{"POST /api/ranges/{id}/desktop", everyone, onRange(s.desktop)},
 		{"GET /api/ranges/{id}/desktop/view", everyone, onRange(s.desktopView)},
+		{"GET /api/ranges/{id}/share", everyone, onRange(s.shareScreen)},
 		{"GET /api/outside-ranges", everyone, shows(s.rangeErr, s.listOutside)},
 		{"/api/", open, func(w http.ResponseWriter, r *http.Request, _ identity.Person) {
 			fail(w, http.StatusNotFound, "not found")

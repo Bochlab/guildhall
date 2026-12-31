@@ -3378,7 +3378,56 @@ type Simulation struct {
 	Slug          string             `json:"slug,omitempty"`
 	Unit          string             `json:"unit,omitempty"`
 	Seats         []SimulationSeat   `json:"seats"`
+	// Watchers is who is at the Workstation of whoever takes part and asks.
+	Watchers []Watcher `json:"watchers,omitempty"`
 }
+
+// Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
+// the Workstation open themselves.
+type Watcher struct {
+	Name string `json:"name"`
+	Does string `json:"does"`
+}
+
+// ShareMessage is what a participant's console page is told over GET /api/ranges/{id}/share. It answers next with the
+// picture it shows as a binary message, once that changed or at once for whole.
+type ShareMessage struct {
+	Who   []Watcher    `json:"who,omitzero"`
+	Next  bool         `json:"next,omitempty"`
+	Whole bool         `json:"whole,omitempty"`
+	Input *ScreenInput `json:"input,omitempty"`
+	// Release lets go of every key and button: whoever helped is done.
+	Release bool `json:"release,omitempty"`
+}
+
+// WatchRequest is what whoever watches says over GET /api/teach/simulations/{id}/ranges/{range}/watch: that they take the
+// next picture, that they begin or end helping, and while they help a key or the pointer.
+type WatchRequest struct {
+	Next    bool         `json:"next,omitempty"`
+	Control *bool        `json:"control,omitempty"`
+	Input   *ScreenInput `json:"input,omitempty"`
+}
+
+// WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
+// messages. mine: whoever is told this is the one who helps.
+type WatchMessage struct {
+	On     bool      `json:"on"`
+	Mine   bool      `json:"mine,omitempty"`
+	Helper string    `json:"helper,omitempty"`
+	Others []Watcher `json:"others,omitempty"`
+}
+
+// ScreenInput is one thing done with a keyboard or a pointer. X and Y go from 0 to 1 over the screen.
+type ScreenInput struct {
+	Do     string  `json:"do" tstype:"'move' | 'down' | 'up' | 'wheel' | 'key' | 'keyup'"`
+	X      float64 `json:"x,omitempty"`
+	Y      float64 `json:"y,omitempty"`
+	Button int     `json:"button,omitempty"`
+	By     float64 `json:"by,omitempty"`
+	Code   string  `json:"code,omitempty"`
+	Key    string  `json:"key,omitempty"`
+}
+
 type SimulationHelp struct {
 	Requested    time.Time  `json:"requested,omitempty"`
 	Acknowledged *time.Time `json:"acknowledged,omitempty"`

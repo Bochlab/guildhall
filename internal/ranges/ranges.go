@@ -697,6 +697,9 @@ func (r *Ranges) SetSettings(ctx context.Context, s api.Settings) error {
 // Changed is closed at the next write to the database.
 func (r *Ranges) Changed() <-chan struct{} { return r.pool.Changed() }
 
+// Tell is news that is in no table: db.DB.Tell.
+func (r *Ranges) Tell() { r.pool.Tell() }
+
 // List returns p's own Ranges, an Admin's too.
 func (r *Ranges) List(ctx context.Context, p db.Person) ([]api.Range, error) {
 	return r.list(ctx, db.Who(p.ID))
@@ -1073,30 +1076,50 @@ func topologyOf(t target, live []ludus.VM) (api.Topology, error) {
 	return api.Topology{VMs: vms, Network: network}, nil
 }
 
-// Console returns a one-time VNC ticket and password for the Workstation of a deployed Range p may act on, and the
-// Proxmox ID of the VM it opens.
-func (r *Ranges) Console(ctx context.Context, p db.Person, id int64) (ticket, password string, vmid int, err error) {
-	t, err := r.target(ctx, p, id)
-	if err != nil {
-		return "", "", 0, err
-	}
-	_, vm, err := r.liveWorkstation(ctx, t)
-	if err != nil {
-		return "", "", 0, err
-	}
-	ticket, password, err = r.ludus.ConsoleTicket(ctx, t.userID, vm.ProxmoxID)
-	return ticket, password, vm.ProxmoxID, err
+// Seat is a Range that was found for whoever asks, and the ways to its Workstation's screen.
+type Seat struct {
+	r *Ranges
+	t target
 }
 
-// ConsoleVM returns the Proxmox ID of the Workstation VM of a deployed Range p may act on, as Ludus lists it now,
-// checked as Workstation checks it.
-func (r *Ranges) ConsoleVM(ctx context.Context, p db.Person, id int64) (int, error) {
+func (r *Ranges) own(ctx context.Context, p db.Person, id int64) (Seat, error) {
 	t, err := r.target(ctx, p, id)
+	return Seat{r, t}, err
+}
+
+// Console returns a one-time VNC ticket and password for the Workstation of a deployed Range, and the Proxmox ID of the VM
+// it opens.
+func (s Seat) Console(ctx context.Context) (ticket, password string, vmid int, err error) {
+	if vmid, err = s.ConsoleVM(ctx); err != nil {
+		return "", "", 0, err
+	}
+	ticket, password, err = s.r.ludus.ConsoleTicket(ctx, s.t.userID, vmid)
+	return ticket, password, vmid, err
+}
+
+// ConsoleVM returns the Proxmox ID of the Workstation VM of a deployed Range, as Ludus lists it now, checked as Workstation
+// checks it.
+func (s Seat) ConsoleVM(ctx context.Context) (int, error) {
+	_, vm, err := s.r.liveWorkstation(ctx, s.t)
+	return vm.ProxmoxID, err
+}
+
+// Console is Seat.Console of a Range p may act on.
+func (r *Ranges) Console(ctx context.Context, p db.Person, id int64) (ticket, password string, vmid int, err error) {
+	s, err := r.own(ctx, p, id)
+	if err != nil {
+		return "", "", 0, err
+	}
+	return s.Console(ctx)
+}
+
+// ConsoleVM is Seat.ConsoleVM of a Range p may act on.
+func (r *Ranges) ConsoleVM(ctx context.Context, p db.Person, id int64) (int, error) {
+	s, err := r.own(ctx, p, id)
 	if err != nil {
 		return 0, err
 	}
-	_, vm, err := r.liveWorkstation(ctx, t)
-	return vm.ProxmoxID, err
+	return s.ConsoleVM(ctx)
 }
 
 // MayUse is nil while p may act on the Range and it is deployed. It asks the database alone, so it may be asked often.
@@ -1108,6 +1131,15 @@ func (r *Ranges) MayUse(ctx context.Context, p db.Person, id int64) error {
 	return err
 }
 
+// MayShare is nil while the Range is the seat p takes in a live Simulation, open and deployed: whoever runs it may watch it.
+func (r *Ranges) MayShare(ctx context.Context, p db.Person, id int64) error {
+	ok, err := db.Or(ctx, r.pool).SharesSeat(ctx, db.SharesSeatParams{RangeID: id, PersonID: p.ID})
+	if err == nil && !ok {
+		err = ErrNotFound
+	}
+	return err
+}
+
 // Desktop is the remote desktop of a Workstation: where it is, the login it ships with, and the Proxmox ID of its VM.
 type Desktop struct {
 	Address, Username, Password string
@@ -1115,18 +1147,23 @@ type Desktop struct {
 	VM                          int
 }
 
-// Desktop returns the remote desktop of the Workstation of a deployed Range p may act on, checked as Workstation checks it.
+// Desktop is Seat.Desktop of a Range p may act on.
 func (r *Ranges) Desktop(ctx context.Context, p db.Person, id int64) (Desktop, error) {
-	t, err := r.target(ctx, p, id)
+	s, err := r.own(ctx, p, id)
 	if err != nil {
 		return Desktop{}, err
 	}
-	ws, vm, err := r.liveWorkstation(ctx, t)
+	return s.Desktop(ctx)
+}
+
+// Desktop returns the remote desktop of the Workstation of a deployed Range, checked as Workstation checks it.
+func (s Seat) Desktop(ctx context.Context) (Desktop, error) {
+	ws, vm, err := s.r.liveWorkstation(ctx, s.t)
 	if err != nil {
 		return Desktop{}, err
 	}
 	d := Desktop{Address: net.JoinHostPort(ws.IP, "3389"), Windows: ws.Windows, VM: vm.ProxmoxID}
-	d.Username, d.Password = credentials(t.row.Workstation)
+	d.Username, d.Password = credentials(s.t.row.Workstation)
 	return d, nil
 }
 

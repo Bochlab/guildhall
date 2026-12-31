@@ -4514,6 +4514,63 @@ export interface Simulation {
   slug?: string;
   unit?: string;
   seats: SimulationSeat[];
+  /**
+   * Watchers is who is at the Workstation of whoever takes part and asks.
+   */
+  watchers?: Watcher[];
+}
+/**
+ * Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
+ * the Workstation open themselves.
+ */
+export interface Watcher {
+  name: string;
+  does: string;
+}
+/**
+ * ShareMessage is what a participant's console page is told over GET /api/ranges/{id}/share. It answers next with the
+ * picture it shows as a binary message, once that changed or at once for whole.
+ */
+export interface ShareMessage {
+  who?: Watcher[];
+  next?: boolean;
+  whole?: boolean;
+  input?: ScreenInput;
+  /**
+   * Release lets go of every key and button: whoever helped is done.
+   */
+  release?: boolean;
+}
+/**
+ * WatchRequest is what whoever watches says over GET /api/teach/simulations/{id}/ranges/{range}/watch: that they take the
+ * next picture, that they begin or end helping, and while they help a key or the pointer.
+ */
+export interface WatchRequest {
+  next?: boolean;
+  control?: boolean;
+  input?: ScreenInput;
+}
+/**
+ * WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
+ * messages. mine: whoever is told this is the one who helps.
+ */
+export interface WatchMessage {
+  on: boolean;
+  mine?: boolean;
+  helper?: string;
+  others?: Watcher[];
+}
+/**
+ * ScreenInput is one thing done with a keyboard or a pointer. X and Y go from 0 to 1 over the screen.
+ */
+export interface ScreenInput {
+  do: 'move' | 'down' | 'up' | 'wheel' | 'key' | 'keyup';
+  x?: number /* float64 */;
+  y?: number /* float64 */;
+  button?: number /* int */;
+  by?: number /* float64 */;
+  code?: string;
+  key?: string;
 }
 export interface SimulationHelp {
   requested?: string /* RFC 3339 */;

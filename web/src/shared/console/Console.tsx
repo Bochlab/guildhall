@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Eye, RotateCw, X } from "lucide-react"
 import { type KeyboardEvent as Key, type PointerEvent as Pointer, useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
@@ -11,6 +11,7 @@ import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
 import { Panel } from "./Panel"
 import type { Screen } from "./screen"
+import { useShare, whoIsThere } from "./share"
 
 /** The Workstation's screen over the whole window, in its own tab, with a panel that folds out beside it: the lesson, its
  * Checks and what acts on the machine. launched: another LMS opened the Range Unit, and there is no Range page then. */
@@ -39,7 +40,8 @@ function Session({ id, launched, range }: { id: number; launched?: LMSSession; r
   const name = r?.blueprint ?? "Workstation"
   useEffect(() => { document.title = `${name} - Guildhall` }, [name])
 
-  const { place, screen, state, why, basic, copied, again } = useScreen(id)
+  const { place, screen, state, why, basic, copied, again } = useScreen(`/api/ranges/${id}`)
+  const who = useShare(id, screen, state === "open" && !!simulation)
 
   // Beside a lesson the panel is there from the start. What the person did with it last holds from then on.
   const [folded, setFolded] = useState(() => kept("console-folded"))
@@ -79,6 +81,7 @@ function Session({ id, launched, range }: { id: number; launched?: LMSSession; r
           <div ref={place} className="absolute inset-0" role="region" aria-label="Workstation screen" onBlur={() => screen.current?.release()} />
           {state !== "open" && <Away over={state === "over"} why={why} onAgain={again} />}
           {state === "open" && basic && <Basic why={basic} onAgain={again} />}
+          {who.length > 0 && <p role="status" className="console-who"><Eye aria-hidden /> {whoIsThere(who)}</p>}
         </main>
         <button type="button" className="console-handle" aria-expanded={open} aria-controls="console-panel" onClick={() => { show(!open); if (open) toScreen() }}>
           {open ? <ChevronRight aria-hidden /> : <ChevronLeft aria-hidden />}<span className="sr-only">Panel</span>
@@ -95,8 +98,9 @@ function Session({ id, launched, range }: { id: number; launched?: LMSSession; r
 
 export type State = "opening" | "open" | "over"
 
-/** Opens the Workstation's screen: its remote desktop, or while that does not answer the VM's own screen. */
-function useScreen(id: number) {
+/** Opens the Workstation's screen: its remote desktop, or while that does not answer the VM's own screen. from: the address
+ * of the Range for whoever opens it. */
+export function useScreen(from: string) {
   const place = useRef<HTMLDivElement>(null)
   const screen = useRef<Screen>(null)
   const [state, setState] = useState<State>("opening")
@@ -118,7 +122,7 @@ function useScreen(id: number) {
     const opened = (s: Screen) => { if (gone) s.close(); else { mine = s; screen.current = s } }
     void (async () => {
       try {
-        const [to, { openDesktop }] = await Promise.all([api<Desktop>(`/api/ranges/${id}/desktop`, {}), import("./desktop")])
+        const [to, { openDesktop }] = await Promise.all([api<Desktop>(`${from}/desktop`, {}), import("./desktop")])
         if (gone) return
         opened(await openDesktop(at, to, heard))
         return
@@ -128,18 +132,18 @@ function useScreen(id: number) {
       }
       at.replaceChildren()
       try {
-        const [to, { openVnc }] = await Promise.all([api<VncTicket>(`/api/ranges/${id}/console`, {}), import("./vnc")])
+        const [to, { openVnc }] = await Promise.all([api<VncTicket>(`${from}/console`, {}), import("./vnc")])
         if (gone) return
         setBasic("The machine's remote desktop does not answer, so this is its plain screen. It has a fixed size. Instead of a clipboard, Type for me in the panel types what you paste there.")
         opened(openVnc(at, to, heard))
       } catch (e) { heard.over((e as Error).message) }
     })()
     return () => { gone = true; screen.current = null; mine?.close() }
-  }, [id, attempt])
+  }, [from, attempt])
   return { place, screen, state, why, basic, copied, again: useCallback(() => setAttempt((n) => n + 1), []) }
 }
 
-function Away({ over, why, onAgain }: { over: boolean; why: string; onAgain: () => void }) {
+export function Away({ over, why, onAgain }: { over: boolean; why: string; onAgain: () => void }) {
   return (
     <div className="absolute inset-0 grid place-items-center bg-art p-4" role="status">
       {over ? (
@@ -156,7 +160,7 @@ function Away({ over, why, onAgain }: { over: boolean; why: string; onAgain: () 
   )
 }
 
-function Basic({ why, onAgain }: { why: string; onAgain: () => void }) {
+export function Basic({ why, onAgain }: { why: string; onAgain: () => void }) {
   const [read, setRead] = useState(false)
   if (read) return null
   return (

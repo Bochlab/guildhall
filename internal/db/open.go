@@ -254,6 +254,9 @@ func (d *DB) Changed() <-chan struct{} {
 	return d.news.next
 }
 
+// Tell closes Changed for what a page shows and no table holds.
+func (d *DB) Tell() { d.wrote() }
+
 func (d *DB) wrote() {
 	d.news.Lock()
 	defer d.news.Unlock()

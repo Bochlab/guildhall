@@ -16156,6 +16156,23 @@ func (q *Queries) SetViewAs(ctx context.Context, arg SetViewAsParams) error {
 	return err
 }
 
+const sharesSeat = `-- name: SharesSeat :one
+SELECT CAST(EXISTS (SELECT 1 FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE r.id = $1 AND r.person_id = $2 AND r.person_id = z.person_id AND s.state = 'live' AND z.access = 'open' AND r.state = 'deployed') AS boolean)
+`
+
+type SharesSeatParams struct {
+	RangeID  int64
+	PersonID int64
+}
+
+func (q *Queries) SharesSeat(ctx context.Context, arg SharesSeatParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, sharesSeat, arg.RangeID, arg.PersonID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const signOffExam = `-- name: SignOffExam :execrows
 INSERT INTO exam_takes (assignment_id, person_id, result, note, signed_by, signed_at, course_id, insider) VALUES ($1, $2, $3, $4, $5, now(), $6, $7)
 ON CONFLICT (assignment_id, person_id) DO UPDATE SET result = EXCLUDED.result, note = EXCLUDED.note, signed_by = EXCLUDED.signed_by,

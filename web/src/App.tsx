@@ -32,6 +32,7 @@ const Reset = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Rese
 const LaunchPage = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchPage })))
 const LaunchOver = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchOver })))
 // Only a console tab loads what draws a machine's screen.
+const WatchSeat = lazy(() => import("@/sites/teach/WatchSeat").then((m) => ({ default: m.WatchSeat })))
 const Console = lazy(() => import("@/shared/console/Console").then((m) => ({ default: m.Console })))
 
 export function App() {
@@ -97,7 +98,7 @@ function SignedIn({ me }: { me: Me }) {
   // Just signed in: back to the page asked for while signed out, else Learn's home. Marked restored: a page that would
   // start something on its own (an activity's launch) waits for a click.
   if (pathname === "/login") return <Navigate to={returnTo(new URLSearchParams(search).get("next")) ?? "/"} replace state={{ restored: true }} />
-  if (pathname.startsWith("/console/")) return <Routes><Route path="/console/:id" element={<Console />} /></Routes>
+  if (pathname.startsWith("/console/")) return <Routes><Route path="/console/:id" element={<Console />} /><Route path="/console/simulations/:sim/ranges/:range" element={<WatchSeat />} /></Routes>
   const site = siteOf(pathname)
   if (!mayEnter(me, site)) return <NoAccess me={me} site={site} />
   const Pages = SITE[site]

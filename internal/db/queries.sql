@@ -2692,6 +2692,10 @@ SELECT r.* FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simul
 WHERE s.id = @simulation AND r.id = @range_id AND r.person_id = z.person_id
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
+-- name: SharesSeat :one
+SELECT CAST(EXISTS (SELECT 1 FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE r.id = @range_id AND r.person_id = @person_id AND r.person_id = z.person_id AND s.state = 'live' AND z.access = 'open' AND r.state = 'deployed') AS boolean);
+
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email, p.name AS person_name, p.avatar AS person_avatar, r.state_since,
  z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
