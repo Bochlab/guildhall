@@ -3609,6 +3609,7 @@ type RoleBrief struct {
 	Name        string `json:"name"`
 	Level       string `json:"level"` // its proficiency level, empty for a role without
 	Description string `json:"description"`
+	Category    string `json:"category"` // what it is listed under, empty for what has it
 	Archived    bool   `json:"archived"`
 	People      int    `json:"people"` // who has it
 	Asking      int    `json:"asking"`
@@ -3690,6 +3691,7 @@ type WorkRole struct {
 	Organization   string `json:"organization"`
 	Name           string `json:"name"`
 	Description    string `json:"description"`
+	Category       string `json:"category"` // what it is listed under, empty for what has it
 	// Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
 	Level    string     `json:"level"`
 	Levels   []RoleName `json:"levels"`
@@ -3735,8 +3737,11 @@ type WorkRoleRequest struct {
 	LevelIDs    []int64 `json:"levelIds"`
 	Name        string  `json:"name"`
 	Description string  `json:"description"`
-	Archived    bool    `json:"archived"`
-	Revision    int64   `json:"revision"`
+	// Category is what it is listed under, any words; empty for the name of the Organization or team that has it. Without it
+	// a change keeps the category.
+	Category *string `json:"category,omitempty"`
+	Archived bool    `json:"archived"`
+	Revision int64   `json:"revision"`
 }
 
 // TrainerRequest ticks or unticks a person as a trainer of a Work Role.

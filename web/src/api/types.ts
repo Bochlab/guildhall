@@ -4782,6 +4782,7 @@ export interface RoleBrief {
   name: string;
   level: string; // its proficiency level, empty for a role without
   description: string;
+  category: string; // what it is listed under, empty for what has it
   archived: boolean;
   people: number /* int */; // who has it
   asking: number /* int */;
@@ -4881,6 +4882,7 @@ export interface WorkRole {
   organization: string;
   name: string;
   description: string;
+  category: string; // what it is listed under, empty for what has it
   /**
    * Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
    */
@@ -4935,6 +4937,11 @@ export interface WorkRoleRequest {
   levelIds: number /* int64 */[];
   name: string;
   description: string;
+  /**
+   * Category is what it is listed under, any words; empty for the name of the Organization or team that has it. Without it
+   * a change keeps the category.
+   */
+  category?: string;
   archived: boolean;
   revision: number /* int64 */;
 }

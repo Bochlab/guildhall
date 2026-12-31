@@ -2998,11 +2998,11 @@ ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = wo
 SELECT * FROM work_roles WHERE id = $1;
 
 -- name: CreateWorkRole :one
-INSERT INTO work_roles (organization_id, level_id, name, key, description) VALUES ($1, $2, $3, $4, $5) RETURNING id;
+INSERT INTO work_roles (organization_id, level_id, name, key, description, category) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id;
 
 -- name: RenameWorkRoles :exec
--- The other levels of a Work Role keep its name.
-UPDATE work_roles SET name = @name, key = @key, revision = revision + 1 WHERE organization_id = @organization_id AND key = @was AND id <> @id;
+-- The other levels of a Work Role keep its name, description and category.
+UPDATE work_roles SET name = @name, key = @key, description = @description, category = @category, revision = revision + 1 WHERE organization_id = @organization_id AND key = @was AND id <> @id;
 
 -- name: ListLevels :many
 -- The proficiency levels of each Organization, the lowest first.
@@ -3018,7 +3018,7 @@ UPDATE proficiency_levels SET name = @name, key = @key, place = @place WHERE id 
 DELETE FROM proficiency_levels WHERE id = $1;
 
 -- name: ChangeWorkRole :execrows
-UPDATE work_roles SET name = @name, key = @key, description = @description, archived_at = sqlc.narg(archived_at), revision = revision + 1
+UPDATE work_roles SET name = @name, key = @key, description = @description, category = @category, archived_at = sqlc.narg(archived_at), revision = revision + 1
 WHERE id = @id AND revision = @base;
 
 -- name: ListTrainers :many

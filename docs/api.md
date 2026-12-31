@@ -810,10 +810,11 @@ Makes it once for each level, or once without one. `id` is that of the first. It
 |---|---|---|
 | `name` | string, required | such as Host Analyst |
 | `description` | string | what somebody in it does |
+| `category` | string | what it is listed under, in any words. Without it, the name of the Organization or team that has it |
 | `levelIds` | list of numbers | the levels it has |
 
 ```bash
-hall /api/org/3/roles -d '{"name": "Host Analyst", "description": "Reads hosts for signs of an intruder.", "levelIds": [1, 2]}'
+hall /api/org/3/roles -d '{"name": "Host Analyst", "description": "Reads hosts for signs of an intruder.", "category": "Cybersecurity", "levelIds": [1, 2]}'
 ```
 
 ```json
@@ -824,12 +825,13 @@ hall /api/org/3/roles -d '{"name": "Host Analyst", "description": "Reads hosts f
 
 `POST /api/work-roles/{id}`
 
-Its name and description change in all its levels, and `archived` in this one. An archived role keeps every record, and nobody new gets it. When somebody changed it since you read `revision`, it returns 409. A successful change returns 204.
+Its name, description and category change in all its levels, and `archived` in this one. An archived role keeps every record, and nobody new gets it. When somebody changed it since you read `revision`, it returns 409. A successful change returns 204.
 
 | Body | Type | What it is |
 |---|---|---|
 | `name` | string, required | its name |
 | `description` | string, required | what somebody in it does |
+| `category` | string | what it is listed under. Without it, the category stays |
 | `archived` | boolean, required | whether it is archived |
 | `revision` | number, required | the last one you read |
 

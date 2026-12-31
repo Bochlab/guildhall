@@ -53,6 +53,7 @@ type (
 		Organization int64   `json:"organization" about:"the Organization or team that has it; all teams in it can use it"`
 		Name         string  `json:"name" about:"such as Host Analyst"`
 		Description  string  `json:"description,omitempty" about:"what somebody in it does"`
+		Category     string  `json:"category,omitempty" about:"what it is listed under, such as Cybersecurity: one that list_organizations shows or a new one; left out for the name of what has it"`
 		Levels       []int64 `json:"levels,omitempty" about:"the ids of the proficiency levels it has, from list_organizations; left out for a role without"`
 	}
 )
@@ -110,7 +111,7 @@ var orgEditTools = []tool{
 	newTool("make_work_role", "Make a Work Role", adds, "Make a Work Role, once for each proficiency level you name. It opens no site and no Course to whoever gets it.",
 		func(ask Ask, in newRole) (string, error) {
 			var out api.Created
-			err := post(ask, id("/api/org/%d/roles", in.Organization), api.WorkRoleRequest{Name: in.Name, Description: in.Description, LevelIDs: in.Levels}, &out)
+			err := post(ask, id("/api/org/%d/roles", in.Organization), api.WorkRoleRequest{Name: in.Name, Description: in.Description, Category: &in.Category, LevelIDs: in.Levels}, &out)
 			return fmt.Sprintf("Made Work Role %d. list_organizations shows each of its levels.", out.ID), err
 		}),
 }
@@ -150,7 +151,11 @@ func tree(out api.OrgSite) string {
 		}
 		for _, r := range o.Roles {
 			if !r.Archived {
-				fmt.Fprintf(&s, "%s  - Work Role %d: %s, people %d, asking %d, trainers %d\n", in, r.ID, titled(r.Name, r.Level), r.People, r.Asking, r.Trainers)
+				under := ""
+				if r.Category != "" {
+					under = ", category " + r.Category
+				}
+				fmt.Fprintf(&s, "%s  - Work Role %d: %s%s, people %d, asking %d, trainers %d\n", in, r.ID, titled(r.Name, r.Level), under, r.People, r.Asking, r.Trainers)
 			}
 		}
 	}

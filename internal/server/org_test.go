@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -675,6 +676,62 @@ func TestAWorkRoleHasTheLevelsOfItsOrganization(t *testing.T) {
 }
 
 // Owner and Trainer are roles to work in like the others: they take rights away and give none.
+// A Work Role is listed under a category of the Organization's own words, which all its levels share. A change that names none
+// keeps it, and only whoever runs the Organization sets it.
+func TestAWorkRoleHasACategory(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	soc := a.organization(a.adminCookie(), "SOC", "olive@example.com")
+	site := func() map[string]any {
+		return sliceOf(a.must(200, a.do("GET", "/api/org", nil, "Cookie", soc.owner))["organizations"])[0].(map[string]any)
+	}
+	var levels []any
+	for _, l := range sliceOf(site()["levels"])[:2] {
+		levels = append(levels, l.(map[string]any)["id"])
+	}
+	categories := func() string {
+		var out []string
+		for _, r := range sliceOf(site()["roles"]) {
+			out = append(out, r.(map[string]any)["category"].(string))
+		}
+		return strings.Join(out, "|")
+	}
+	id := a.must(201, a.do("POST", soc.at("/roles"), map[string]any{"name": "Hunter", "category": "  Red   Team ", "levelIds": levels}, "Cookie", soc.owner))["id"]
+	path := fmt.Sprintf("/api/work-roles/%v", id)
+	if got := categories(); got != "Red Team|Red Team" {
+		t.Fatalf("made under %q", got)
+	}
+	change := func(cookie string, more map[string]any) resp {
+		body := map[string]any{"name": "Hunter", "description": "Finds them.", "archived": false, "revision": a.must(200, a.do("GET", path, nil, "Cookie", soc.owner))["revision"]}
+		maps.Copy(body, more)
+		return a.do("POST", path, body, "Cookie", cookie)
+	}
+	a.must(204, change(soc.owner, nil))
+	if got := categories(); got != "Red Team|Red Team" {
+		t.Errorf("a change that names no category made it %q", got)
+	}
+	for _, r := range sliceOf(site()["roles"]) {
+		if d := r.(map[string]any)["description"]; d != "Finds them." {
+			t.Errorf("a level still says %q", d)
+		}
+	}
+	a.must(204, change(soc.owner, map[string]any{"category": "Offense"}))
+	if got := categories(); got != "Offense|Offense" {
+		t.Errorf("changed to %q", got)
+	}
+	_, trainer := soc.trainer("theo@example.com", id)
+	if r := change(trainer, map[string]any{"category": "Mine"}); r.status != 403 {
+		t.Errorf("a trainer changes it: %d", r.status)
+	}
+	if r := change(soc.owner, map[string]any{"category": strings.Repeat("x", 81)}); r.status != 400 {
+		t.Errorf("too long: %d", r.status)
+	}
+	a.must(204, change(soc.owner, map[string]any{"category": ""}))
+	if got := categories(); got != "|" {
+		t.Errorf("taken away: %q", got)
+	}
+}
+
 func TestViewAsOwnerAndTrainerOnlyTakesRightsAway(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
