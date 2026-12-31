@@ -53,6 +53,7 @@ See a new test fail before you trust it: run it without the change it is for, or
 - Develop against the fake Ludus in the test suite.
 - Keep machine-specific instructions outside the repository. Check `git status --short` before and after your change and leave unrelated work alone.
 - Keep one service. Document why any new dependency is needed.
+- Polish is part of the work. Build pages for the desktop first, by the [rules for polish](docs/dev/design/README.md#polish): colored progress, headings that read as levels, clear fields.
 - Look at every page you change at 390 and 1440 pixels wide, and at 2560 when its layout is new.
 
 ## Read only what your change touches
@@ -66,6 +67,7 @@ See a new test fail before you trust it: run it without the change it is for, or
 | Calls to Ludus, the tunnel, the grader | `docs/dev/ludus.md` |
 | A test that fails for no clear reason | `docs/dev/testing.md` |
 | A React page | `docs/dev/design/README.md` |
+| Organizations, Work Roles, trainers, Skillbooks | `docs/dev/organizations.md`, the plan and its order |
 | A drawing or map, or the page editor | `docs/dev/rich-ui.md` |
 | A word on a page or in the API | `docs/dev/glossary.md` |
 | `starter/` | its own `AGENTS.md` |

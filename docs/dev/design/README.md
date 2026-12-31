@@ -17,7 +17,21 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **Text**: 12 at least (a count, a tag, the menu on a phone), 13.5, 14, 15, 16 for lessons, 17 and 30 px, in rem. The root grows to 20 px from 2200 px wide and to 24 px from 3000 px. Chakra Petch for titles, Inter for the rest. The pixel fonts are for section titles, tags on art, XP and the name; never for what must be read at length. JetBrains Mono is for what a person types or copies, and for short values in a column.
 - **Art**: pixel art on its own night, made with the `guildhall-art` skill: the hall fills one half of sign-in and setup, a banner heads every Course, Range design and Range Unit, and an avatar stands for a person. Pictures and fonts are files, and a page loads only those it shows.
 - Nothing moves by itself but the mark of something at work, and for the first seconds of a page the line to the step a person is at. With reduced motion nothing at all.
-- **Parts stand apart** by a line and a tint, never by a new color: a section's title runs out in a thin line, a panel's title is a bar, a heading in a lesson has a mark before it, and tips, code and tables have a tinted head. The icon of a unit says its kind, in one color for each kind.
+- **Parts stand apart** by a line, a tint and the accent of their level, never by a color of their own: a section's title runs out in a thin line, a panel's title is a bar, a heading in a lesson has a mark before it, and tips, code and tables have a tinted head. The icon of a unit says its kind, in one color for each kind.
+
+## Polish
+
+Polish is part of a change, not a later step. A page that works but is hard to read is not done.
+
+- **Desktop first.** A page is laid out for 1440 px and uses the room at 2560. The phone gets its own arrangement of what people do there, not a shrunken desktop.
+- **A bar shows how far something is.** One that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse, such as server RAM, it is the other way round. The number stands beside it in words. XP and the steps of a launch say that something moves, and keep their gradient.
+- **Headings read as levels.** A page title, a section, a part and the text differ at a glance, by size, by accent and by mark. Never two levels that look the same.
+- **A field looks like a field.** It has a border, a label and an accented focus. Long writing gets Tiptap, not a bare box.
+- **A drawing where it explains more than words**, with React Flow, by the rules in [rich-ui.md](../rich-ui.md).
+- **Art where it helps somebody know a place**: a banner, an empty page, an example. New art is made in this style with the `guildhall-art` skill.
+- **One part for one thing.** Bars, headings and fields come from the shared parts and `index.css`, so a page cannot drift from the others.
+
+The app does not follow the rules for bars and headings everywhere yet: [#249](https://github.com/Bochlab/guildhall/issues/249).
 
 ## A page
 

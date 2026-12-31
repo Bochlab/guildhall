@@ -37,6 +37,8 @@ Each has its reason. When a better way exists, change the code and its page toge
 | [The web app](web.md) | the five sites, live pages, what the browser loads |
 | [Running it](operations.md) | the audit, connections, backups, the database, packaging |
 
+What comes next is planned in [Organizations, Work Roles and Skillbooks](organizations.md).
+
 For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](testing.md).
 
 ## The project
