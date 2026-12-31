@@ -44,7 +44,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![Eight learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
 
-**Run your organization.** Draw your teams as deep as they go and see who is where. Make a Work Role for each job people train for, with proficiency levels in your own words. Learners ask for a role, and its trainers or an Owner answer. [See how it works](docs/tour.md#run-an-organization).
+**Run your organization.** Draw your teams as deep as they go and see who is where. Make a Work Role for each job people train for, with proficiency levels in your own words. Learners ask for a role, and its trainers or an Owner answer. [See how it works](docs/tour.md#run-an-organization). This is new since v0.3.0 and comes with the next release.
 
 ![The teams of an Organization as a drawing: an arrow leads to each team, and each box names the people right there](docs/assets/teams.webp)
 

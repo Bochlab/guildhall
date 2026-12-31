@@ -74,7 +74,7 @@ In **Teach > Assignments**, open the Campaign and change **Closes** to end its l
 
 ## Run an Organization
 
-An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Teams** nest to any depth and show who is where, from the whole Organization down to a team of two. Name the **proficiency levels** in your own words.
+This is new since v0.3.0 and comes with the next release. An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Teams** nest to any depth and show who is where, from the whole Organization down to a team of two. Name the **proficiency levels** in your own words.
 
 ![The teams of Harbor Security Operations as a drawing: an arrow leads to each team, and each box names the people right there](assets/teams.webp)
 
