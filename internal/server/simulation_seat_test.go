@@ -333,6 +333,17 @@ func TestWhoWasRemovedKeepsTheirResults(t *testing.T) {
 	}
 	d.must(202, submit())
 	eventually(t, "graded", func() bool { return d.seat(path, alexID)["counted"] != nil })
+	// Suspended, or taken out with the Range still running, nothing can be handed in.
+	for _, access := range []string{"suspended", "removed"} {
+		d.must(200, d.act(coach, path, "seat", map[string]any{"personId": alexID, "access": access}))
+		if s := submit().status; s != 404 && s != 409 {
+			t.Errorf("a Submit while %s: %d", access, s)
+		}
+		if n := d.count("SELECT count(*) FROM attempts WHERE person_id = $1", alexID); n != 1 {
+			t.Errorf("%d attempts while %s", n, access)
+		}
+		d.must(200, d.act(coach, path, "seat", map[string]any{"personId": alexID, "access": "open"}))
+	}
 	was := d.seat(path, alexID)
 	d.must(200, d.act(coach, path, "seat", map[string]any{"personId": alexID, "access": "removed", "destroy": true}))
 	if s := submit().status; s != 404 && s != 409 {
