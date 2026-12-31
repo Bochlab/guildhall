@@ -328,8 +328,9 @@ func TestWhoWasRemovedKeepsTheirResults(t *testing.T) {
 	path := d.run(coach, "Flags", nil, alexID)
 	mine := strings.Replace(path, "teach", "learn", 1)
 	d.up(coach, path)
+	rangeID := d.seat(path, alexID)["rangeId"]
 	submit := func() resp {
-		return d.do("POST", mine+"/submit", map[string]any{"rangeId": d.seat(path, alexID)["rangeId"], "action": newAction(), "answers": map[string]string{"small": "abc"}}, "Cookie", alex)
+		return d.do("POST", mine+"/submit", map[string]any{"rangeId": rangeID, "action": newAction(), "answers": map[string]string{"small": "abc"}}, "Cookie", alex)
 	}
 	d.must(202, submit())
 	eventually(t, "graded", func() bool { return d.seat(path, alexID)["counted"] != nil })
