@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { InstructorGuide, Scenario, Simulation, SimulationSeat, VM } from "@/api/types"
-import { Badge, nameOf, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { Badge, Bar, nameOf, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { Cell, Table } from "@/shared/Listing"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { mayEnter } from "@/lib/sites"
@@ -183,7 +183,7 @@ function Cleanup({ seats }: { seats: SimulationSeat[] }) {
   if (!total) return <p role="status">No Ranges to remove.</p>
   return <div className="grid gap-2">
     <b role="status">{done} of {total} {total === 1 ? "Range" : "Ranges"} removed</b>
-    <progress className="prog h-3 w-full" aria-label="Ranges removed" value={done} max={total} />
+    <Bar kind="steps" className="h-3" label="Ranges removed" value={done} max={total} />
     <p className="text-small text-muted">{done === total ? "Cleanup complete. All allocated Ranges are confirmed gone." :
       "Capacity may still be in use. Check each outstanding Range below."}</p>
   </div>
@@ -230,13 +230,13 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
   }
   return <section className="grid min-w-0 gap-3" aria-label="Participants">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="section-title">{ended ? "Cleanup and results" : sim.state === "live" ? "Live roster" : "Launch progress"}</h3>
+      <h3 className="part">{ended ? "Cleanup and results" : sim.state === "live" ? "Live roster" : "Launch progress"}</h3>
       <b role="status" className="text-small">{ended ? sim.seats.length + (sim.seats.length === 1 ? " participant" : " participants") : `${ready} of ${sim.seats.length} ready`}</b>
     </div>
     {ended && <Cleanup seats={sim.seats} />}
     {job && <CleanupJob key={job.cleanupId} sim={sim} seat={job} close={() => go(old => { old.delete("cleanup"); return old }, { replace: true })} />}
     {!ended && <p className="text-small text-muted">{preparing > 0 && `${preparing} preparing · `}Ready means deployment finished. Desktop access is unverified. Last change tracks Range state. Help requests are not recorded.</p>}
-    {!ended && <progress className="prog h-3 w-full" aria-label="Ranges ready" value={ready} max={sim.seats.length} />}
+    {!ended && <Bar kind="steps" className="h-3" label="Ranges ready" value={ready} max={sim.seats.length} />}
     {(sim.seats.length > 5 || issues > 0 || attention) && <div className="flex flex-wrap items-center gap-2">
       <SearchBox className="min-w-0 flex-1" label="Find a participant" value={search} onChange={setSearch} />
       <button className="chip" aria-pressed={attention} onClick={() => setAttention(!attention)}>Needs attention ({issues})</button>
@@ -262,9 +262,9 @@ function Roster({ sim, ready, busy, repair }: { sim: Simulation; ready: number; 
               </Cell>
               <Cell label="Progress">
                 {stage && <span className="text-small">Step {stage.step} of {stage.steps}</span>}
-                {ended ? seat.cleanup === "removing" ? <progress className="prog w-full" aria-label={`Removing Range for ${seat.email}`} /> :
+                {ended ? seat.cleanup === "removing" ? <Bar kind="steps" className="w-full" label={`Removing Range for ${seat.email}`} max={1} /> :
                   <span>{seat.cleanup === "removed" || seat.cleanup === "absent" ? "Confirmed" : needsHelp(seat) ? "Unconfirmed" : "No allocation"}</span> :
-                  <progress className={`prog w-full ${needsHelp(seat) ? "hot" : ""}`} aria-label={`Launch for ${seat.email}`} aria-valuetext={stage ? status + " · " + stage.says : status}
+                  <Bar kind="steps" className="w-full" label={`Launch for ${seat.email}`} text={stage ? status + " · " + stage.says : status}
                     value={deployed ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" ? 0 : undefined} max={1} />}
                 {stage && <p className="text-small">{stage.says}</p>}
               </Cell>
@@ -340,7 +340,7 @@ function Machines({ path, email, close }: { path: string; email: string; close: 
   }, [narrow])
   const content = <section onKeyDown={e => { if (e.key === "Escape" && !narrow) close() }} aria-label={`Machines for ${email}`} className="grid gap-3 [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><h3 className="text-lead font-bold text-green">{nameOf(email)}</h3><p className="text-small text-muted">{email}</p></div>
+      <div><h3 className="name">{nameOf(email)}</h3><p className="text-small text-muted">{email}</p></div>
       {!narrow && <Button id="close-range" variant="plain" size="sm" onClick={close}>Close Range</Button>}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-small">

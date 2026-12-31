@@ -75,7 +75,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       {art}
       <div className="mb-3">
         <div className="mb-1.5 flex items-center gap-3">
-          <h2 id="range-title" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-lead font-bold"><RankGem rank={rankOf(r)} />{r.blueprint} <span className="text-small font-normal text-muted">v{r.blueprintVersion}</span></h2>
+          <h2 id="range-title" className="name flex min-w-0 flex-1 flex-wrap items-center gap-x-2"><RankGem rank={rankOf(r)} />{r.blueprint} <span className="text-small font-normal text-muted">v{r.blueprintVersion}</span></h2>
           <StateBadge state={r.state} />
         </div>
         <p className="text-small text-muted">
@@ -134,11 +134,11 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           <p className="text-small text-muted">It fills a tab of its own{r.course && me?.email === r.owner && ", with the instructions and your answers beside it"}.</p>
         </div>
       )}
-      {r.login && compact ? <Fold title="Other ways in">{others}</Fold> : <div className={r.login ? "mt-4" : ""}><h3 className="section-title mb-1.5">{r.login ? "WireGuard and remote desktop" : "WireGuard"}</h3>{others}</div>}
+      {r.login && compact ? <Fold title="Other ways in">{others}</Fold> : <div className={r.login ? "mt-4" : ""}><h3 className="part mb-1.5">{r.login ? "WireGuard and remote desktop" : "WireGuard"}</h3>{others}</div>}
       </div>
       {r.login && (
         <aside aria-labelledby="login-title">
-          <h3 id="login-title" className="section-title mb-2">Workstation login</h3>
+          <h3 id="login-title" className="part mb-2">Workstation login</h3>
           <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 text-small">
             <dt className="text-muted">Username</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.username}</dd><dd><CopyButton text={r.login.username} label="Copy" /></dd>
             <dt className="text-muted">Password</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.password}</dd><dd><CopyButton text={r.login.password} label="Copy" /></dd>
@@ -153,7 +153,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
       ) : <NetworkMap vms={topology.data.vms} network={topology.data.network} live={deployed} />)}
       {topology.isError && <Note tone="bad" role="alert" className="mb-3">{topology.error.message}</Note>}
       {/* What went well is there for who looks for it. */}
-      {reads && !compact && (deployed ? <FoldedLog id={r.id} /> : <><h3 className="section-title mt-5 mb-2">Deploy log</h3><Log id={r.id} /></>)}
+      {reads && !compact && (deployed ? <FoldedLog id={r.id} /> : <><h3 className="part mt-5 mb-2">Deploy log</h3><Log id={r.id} /></>)}
       {!failed && !(compact && r.simulation) && <div className="mt-4 flex flex-wrap items-center gap-1 border-t pt-3">
         {deployed && topology.isSuccess && (
           <Button variant="plain" size="sm" onClick={() => power.mutate({ on: !on })} disabled={locked || power.isPending}>

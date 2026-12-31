@@ -64,7 +64,7 @@ export function Scenarios() {
                   <Badge tone={s.vms ? "ok" : "warn"}>{s.vms ? "Ready to schedule" : "Unavailable"}</Badge>
                 </div>
                 <div>
-                  <h2 className="font-display text-title font-bold">{s.name}</h2>
+                  <h2 className="name text-title">{s.name}</h2>
                   <p className="mt-1 line-clamp-2 text-ui text-muted">{s.description}</p>
                 </div>
                 <div className="rounded-md bg-control p-3 text-small">
@@ -132,7 +132,7 @@ function Preview({ name, description, target }: { name: string; description: str
         )
       ) : (
         <>
-          <h3 className="font-display text-lead font-bold">{name || "Exercise title"}</h3>
+          <h3 className="name">{name || "Exercise title"}</h3>
           <p className="whitespace-pre-wrap">{description || "Your advance briefing will appear here."}</p>
           {target?.minutes ? <span>About {target.minutes} minutes · untimed</span> : null}
           {target?.rules && <span>Rules · {target.rules}</span>}

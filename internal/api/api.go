@@ -3518,7 +3518,15 @@ type OrgPage struct {
 	// Lately are the last decisions about its Work Roles.
 	Lately []RoleEvent `json:"lately"`
 	// Retired are the teams in it that were retired, to bring back.
-	Retired []RoleName `json:"retired"`
+	Retired []RetiredTeam `json:"retired"`
+}
+
+// RetiredTeam is a team nobody works in any more. In is what it is in.
+type RetiredTeam struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	In          string `json:"in"`
 }
 
 // OrgClass is a Class whose learners the Owners of an Organization choose.

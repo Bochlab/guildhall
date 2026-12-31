@@ -69,9 +69,9 @@ function GuideBody({ id }: { id: number }) {
       <p className="mt-1 text-muted">For teaching staff only. Ask first, offer one hint at a time, then check the learner’s work. Keep solutions off shared screens.</p>
     </div>
     <div className="panel grid gap-2">
-      <h3>Instructor notes for this version</h3>
+      <h3 className="part">Instructor notes for this version</h3>
       {draft ? <>
-        <textarea className="min-h-40 w-full rounded-md border border-line bg-control p-3" aria-label="Instructor notes" value={draft.notes} disabled={save.isPending} onChange={e => setDraft({ ...draft, notes: e.target.value })} />
+        <textarea className="input min-h-40 p-3" aria-label="Instructor notes" value={draft.notes} disabled={save.isPending} onChange={e => setDraft({ ...draft, notes: e.target.value })} />
         <p className="text-small text-muted">Review before saving. These notes are shared with instructors. Leave out credentials and generated codes.</p>
         {save.isError && <Note tone="bad" role="alert">{save.error.message}</Note>}
         <div className="flex gap-2"><Button disabled={save.isPending} onClick={() => save.mutate()}>Save notes</Button><Button variant="plain" disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel</Button></div>
@@ -82,7 +82,7 @@ function GuideBody({ id }: { id: number }) {
     </div>
     {!units.size && <EmptyState small title="No built-in answers for this release">Add a walkthrough in Instructor notes.</EmptyState>}
     {[...units].sort(([a], [b]) => Number(b === unit) - Number(a === unit)).map(([key, title]) =>
-      <section key={key}><h3 className="mb-2">{title}</h3>
+      <section key={key}><h3 className="part mb-2">{title}</h3>
         <div className="grid gap-2">{items.filter(i => i.unit === key).map((item, n) => <Exercise key={item.key} item={item} n={n + 1} selected={key === unit && item.key === check} />)}</div>
       </section>)}
   </section>

@@ -4,13 +4,15 @@ import { useState, type FormEvent } from "react"
 import { Link, useLocation } from "react-router"
 import { api } from "@/api/client"
 import { CopyButton } from "@/components/more"
-import { Avatar, avatarOf, AVATARS, Badge, Button, Input, Label, Loading, nameOf, Note, ReadError, roleOf, useLogout } from "@/components/ui"
+import { Avatar, avatarOf, AVATARS, Badge, Bar, Button, Input, Label, Loading, nameOf, Note, ReadError, useLogout } from "@/components/ui"
 import { levelProgress } from "@/lib/level"
 import { day, minute } from "@/lib/format"
-import type { AvatarRequest, Key, LudusKey, Me, PasswordRequest } from "@/api/types"
+import type { AvatarRequest, Key, LudusKey, Me, NameRequest, PasswordRequest } from "@/api/types"
 import { isAuthor } from "@/shared/ForgeLink"
 import { ConfirmWindow } from "@/components/Window"
-import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
+import { KeyFields, KeyFor, MadeKey, OPENS, useMakeKey } from "@/shared/MakeKey"
+import { roleOfMe } from "@/lib/sites"
+import { useAgain } from "@/shared/again"
 import { useMe } from "@/shared/me"
 
 export function Profile() {
@@ -34,7 +36,7 @@ export function Profile() {
         <Avatar email={me.email} avatar={me.avatar} size={64} />
         <div className="min-w-0 flex-1">
           <h1 className="[overflow-wrap:anywhere]">{nameOf(me.email)}</h1>
-          <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOf(me)}</p>
+          <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOfMe(me)}</p>
         </div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -44,18 +46,17 @@ export function Profile() {
             <b className="text-title">Level {lp.level}</b>
             <span className="text-muted">{me.xp} XP</span>
           </div>
-          <div className="prog hot mt-2" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
-            aria-valuetext={`${me.xp} of ${lp.next} XP`}><i style={{ width: `${Math.max(lp.pct, 2)}%` }} /></div>
+          <Bar className="mt-2" kind="xp" label="XP to the next Level" value={Math.max(Math.round(lp.pct), 2)} max={100} text={`${me.xp} of ${lp.next} XP`} />
           <p className="mt-1.5 text-small text-muted">{lp.next - me.xp} XP to Level {lp.level + 1}</p>
           <p className="mt-3 text-small text-muted">You can see your Level and XP here. The directory shows them to all Instructors and Admins, including Instructors outside your Classes. Only you can open your Portfolio.</p>
           <Link className="mt-3 inline-flex font-semibold text-accent underline" to="/learning">Portfolio</Link>
         </section>
-        <AvatarPicker me={me} />
+        <div className="grid gap-4.5"><NameForm me={me} /><AvatarPicker me={me} /></div>
         <section className="panel lg:col-start-2 lg:row-start-1 lg:row-span-2" aria-labelledby="access-title">
           <h2 id="access-title" className="section-title mb-3">Access</h2>
           <ul className="grid gap-2">
             {me.ludusKey && <LudusKeyCard />}
-            {isAuthor(me) && <KeysCard />}
+            {keyKinds(me).length > 0 && <KeysCard kinds={keyKinds(me)} />}
             <li className="way flex-wrap">
               <span className="ic"><Lock aria-hidden /></span>
               <div className="min-w-[min(100%,12rem)] flex-1">
@@ -135,8 +136,11 @@ function LudusKeyCard() {
   )
 }
 
-/** A person's API keys, which #keys in the address shows: for an AI agent or a script that works on drafts and test runs for them. */
-function KeysCard() {
+/** The kinds of API key the person may make in the role they work in now. */
+const keyKinds = (me: Me) => [...(isAuthor(me) ? ["forge"] : []), ...((me.viewAs ? ["owner", "admin"].includes(me.viewAs) : me.roles.includes("owner")) ? ["org", "org-edit"] : [])]
+
+/** A person's API keys, which #keys in the address shows: for an AI agent or a script that works for them. */
+function KeysCard({ kinds }: { kinds: string[] }) {
   const { hash } = useLocation()
   const qc = useQueryClient()
   const keys = useQuery({ queryKey: ["keys"], queryFn: () => api<Key[]>("/api/me/keys") })
@@ -153,7 +157,7 @@ function KeysCard() {
       <span className="ic"><SquareTerminal aria-hidden /></span>
       <div className="min-w-[min(100%,12rem)] flex-1">
         <b id="keys-title">API keys</b>
-        <p className="text-small text-muted">For an AI agent or a script that makes content for you. A key can read and change drafts, make a release and start a Test run on real machines: it can never approve or publish. It shows only once, when you make it.</p>
+        <p className="text-small text-muted">For an AI agent or a program that works for you, through the API or MCP. A key shows only once, when you make it.</p>
       </div>
       <div className="w-full">
         {keys.isError && <ReadError what="Your API keys" error={keys.error} onRetry={() => keys.refetch()} retrying={keys.isFetching} stale={!!keys.data} className="mb-2" />}
@@ -165,7 +169,7 @@ function KeysCard() {
               <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2">
                 <div className="min-w-[min(100%,10rem)] flex-1">
                   <b className="[overflow-wrap:anywhere]">{k.name}</b> {Date.parse(k.expiresAt) < Date.now() && <Badge tone="bad">Expired</Badge>}
-                  <p className="text-small text-muted">Until {day(k.expiresAt)} · {k.usedAt ? <>last used {minute(k.usedAt)}</> : "never used"}</p>
+                  <p className="text-small text-muted">{OPENS[k.opens]?.name ?? k.opens} · until {day(k.expiresAt)} · {k.usedAt ? <>last used {minute(k.usedAt)}</> : "never used"}</p>
                 </div>
                 <Button type="button" size="sm" variant="plain" onClick={() => { revoke.reset(); setEnding(k) }}>Revoke<span className="sr-only"> {k.name}</span></Button>
               </li>
@@ -173,6 +177,7 @@ function KeysCard() {
           </ul>
         )}
         <form key={made?.id} className="flex flex-wrap items-end gap-2.5 border-t border-line pt-2.5" aria-labelledby="keys-title" onSubmit={(e) => { e.preventDefault(); make.mutate(Object.fromEntries(new FormData(e.currentTarget))) }}>
+          <KeyFor kinds={kinds} />
           <KeyFields />
           <Button type="submit" variant="normal" disabled={make.isPending}><Plus aria-hidden /> Make a key</Button>
         </form>
@@ -185,6 +190,24 @@ function KeysCard() {
         </ConfirmWindow>
       )}
     </li>
+  )
+}
+
+/** The name the person goes by, wherever somebody is named. */
+function NameForm({ me }: { me: Me }) {
+  const again = useAgain()
+  const save = useMutation({ mutationFn: (name: string) => api("/api/me/name", { name } satisfies NameRequest), onSuccess: again })
+  return (
+    <section className="panel" aria-labelledby="name-title">
+      <h2 id="name-title" className="section-title mb-3">Name</h2>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(String(new FormData(e.currentTarget).get("name")).trim()) }}>
+        <Label htmlFor="name" className="mb-1.5 text-small font-semibold">What people see <span className="font-normal text-muted">(optional)</span></Label>
+        <div className="flex flex-wrap gap-2"><Input id="name" name="name" maxLength={80} autoComplete="name" defaultValue={me.name} placeholder={me.email.split("@")[0]} aria-describedby="name-hint" className="min-w-40 flex-1" /><Button type="submit" variant="normal" disabled={save.isPending}>Save name</Button></div>
+        <p id="name-hint" className="mt-1 text-small text-muted">Without one, it is the first part of your email. Your email stays in records of who decided something.</p>
+        {save.isSuccess && <p role="status" className="mt-1.5 text-small text-green">Name saved.</p>}
+        {save.isError && <Note tone="bad" role="alert" className="mt-2">{save.error.message}</Note>}
+      </form>
+    </section>
   )
 }
 

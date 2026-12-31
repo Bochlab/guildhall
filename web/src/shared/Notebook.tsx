@@ -23,7 +23,7 @@ export default function Notebook({ course, me, close, sheet }: { sheet?: string;
   })
   return <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
     <div className="flex items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-lead"><LockKeyhole aria-hidden className="size-4 text-accent" /> Private notebook</h2>
+      <h2 className="section-title"><LockKeyhole aria-hidden className="size-4 text-accent" /> Private notebook</h2>
       <Button type="button" variant="plain" size="icon" aria-label="Close notebook" onClick={close}><X aria-hidden /></Button>
     </div>
     {q.isError ? <ReadError what="Your notebook" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} />

@@ -39,14 +39,14 @@ export default function AgentWindow({ onClose }: { onClose: () => void }) {
       <p className="mb-4 text-small text-muted">Add Guildhall to your agent as a remote MCP server, with this address and this key. Then ask it to read Guildhall's instructions and make something with you.</p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4.5">
         <section aria-labelledby="mcp-address">
-          <h3 id="mcp-address" className="mb-1.5 text-ui font-semibold">MCP address</h3>
+          <h3 id="mcp-address" className="part mb-1.5">MCP address</h3>
           <div className="flex flex-wrap items-center gap-2">
             <code className="input flex h-auto min-w-[min(100%,14rem)] flex-1 items-center font-mono text-small [overflow-wrap:anywhere]">{address()}</code>
             <CopyButton text={address()} label="Copy address" />
           </div>
         </section>
         <section aria-labelledby="mcp-key">
-          <h3 id="mcp-key" className="mb-1.5 text-ui font-semibold">API key</h3>
+          <h3 id="mcp-key" className="part mb-1.5">API key</h3>
           <MadeKey made={make.data} />
           <p className="mt-1.5 text-small text-muted">If your agent asks for a header, it is <code className="font-mono">Authorization</code> with <code className="font-mono">Bearer</code>, a space and the key. In a terminal, use the commands below: they keep the key out of the shell's history.</p>
         </section>
@@ -80,7 +80,7 @@ function Commands() {
 function Lines({ title, text, label, children }: { title: string; text: string; label: string; children: ReactNode }) {
   return (
     <li>
-      <h3 className="text-ui font-semibold">{title}</h3>
+      <h3 className="part">{title}</h3>
       <p className="mt-0.5 mb-1.5 text-small text-muted">{children}</p>
       <pre tabIndex={0} aria-label={title} role="group" className="input h-auto max-h-60 overflow-auto font-mono text-small leading-[1.6] whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
       <CopyButton key={text} text={text} label={label} className="mt-2" />

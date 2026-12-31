@@ -335,7 +335,7 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Question {i + 1}</legend>
-      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
+      <div className="flex items-center gap-2"><h3 className="name min-w-0 flex-1">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
       <TextField y={y} at={[...at, "prompt"]} label="Question" rows={2} max={2000} className="mt-2!" />
       <QuestionKind y={y} at={at} kind={kind} />
       {kind === "" ? <><div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
@@ -478,7 +478,7 @@ function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: nu
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Check {i + 1}</legend>
-      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Check {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={"Check " + (i + 1)} /></div>
+      <div className="flex items-center gap-2"><h3 className="name min-w-0 flex-1">Check {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={"Check " + (i + 1)} /></div>
         <div className="mt-2">
           <Label htmlFor={id} className="mb-1.5 text-small font-semibold">How it is graded</Label>
           <select id={id} className="input" value={kind} aria-describedby={id + "-hint"} onChange={(e) => change(e.target.value)}>

@@ -1,6 +1,6 @@
 import { Link } from "react-router"
 import type { Home, Range } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, ReadError } from "@/components/ui"
+import { Badge, Bar, Button, EmptyState, Loading, ReadError } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { until, windowText } from "@/lib/format"
 import { currentWork, type Work } from "@/lib/learning"
@@ -63,7 +63,7 @@ function CurrentRow({ work: w }: { work: Work }) {
       <Link className="font-display text-lead font-bold hover:text-accent hover:underline after:absolute after:inset-0" to={w.href}>{w.title}</Link>
       {w.next && <p className="text-ui text-accent">{w.next.title}</p>}
       {!!total && done !== undefined && <div className="mt-1 flex items-center gap-2 text-small">
-        <progress className="prog max-w-32" value={done} max={total} aria-label="Required work completed" />
+        <Bar className="w-32" label="Required work completed" value={done} max={total} />
         {done} of {total} required
       </div>}
       {w.cards && <p>{w.cards.courseTitle} · {plural(w.cards.count, "card")}</p>}

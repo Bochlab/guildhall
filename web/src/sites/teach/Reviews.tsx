@@ -120,7 +120,7 @@ function ReviewDetail({ r, focus, onBack, onDone }: { r: Review; focus: boolean;
           <Badge tone="warn">Waiting for review</Badge>
           <Button variant="normal" size="sm" className="lg:hidden" onClick={onBack}>Back to the queue</Button>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="text-lead font-bold"><Link to={`/courses/${r.course}`} className="hover:text-accent">{r.title}</Link></h2>
+        <h2 ref={heading} tabIndex={-1} className="name"><Link to={`/courses/${r.course}`} className="hover:text-accent">{r.title}</Link></h2>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-muted" aria-label="About this sitting">
           <li className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{days(r)}</li>
           <li className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden />ready {minute(r.readyAt)}: {readyWhy(r)}</li>
@@ -139,7 +139,7 @@ function ReviewDetail({ r, focus, onBack, onDone }: { r: Review; focus: boolean;
         <div className="grid gap-3.5">
           {units.map((u) => (
             <section key={u.key} className="panel" aria-label={`Attempts at ${u.title}`}>
-              <h3 className="mb-2 flex flex-wrap items-center gap-2 text-body font-bold">
+              <h3 className="name mb-2 flex flex-wrap items-center gap-2">
                 {u.title}
                 <span className="text-small font-normal text-muted">{plural(u.attempts.length, "Attempt")}</span>
               </h3>

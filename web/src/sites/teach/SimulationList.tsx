@@ -48,7 +48,7 @@ export function SimulationOverview() {
   const { items, counts } = list.data
   return <section className="mb-5" aria-label="Simulations">
     <div className="mb-2 flex flex-wrap items-center gap-3">
-      <h2 className="flex items-center gap-2 font-display text-lead"><Radio size={20} className="text-green" aria-hidden />Simulations</h2>
+      <h2 className="section-title"><Radio size={20} className="text-green" aria-hidden />Simulations</h2>
       {counts.attention > 0 && <Link className="text-small font-semibold text-gold underline" to={directory + "?only=attention"}>Needs attention ({counts.attention})</Link>}
       <Link className="ml-auto text-small font-semibold text-accent hover:underline" to={directory}>All Simulations</Link>
     </div>

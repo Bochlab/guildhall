@@ -62,14 +62,14 @@ export function LearnCampaignAssessment({ id, open, locked, steps, completed }: 
     </div>
     {failure}
     <div aria-live="polite" aria-atomic="true">{portfolio.sharedFeedback && <div className="panel grid min-w-0 gap-2">
-      <h3 className="text-lead">Latest shared feedback</h3>
+      <h3 className="part">Latest shared feedback</h3>
       <AssessmentText>{portfolio.sharedFeedback}</AssessmentText>
     </div>}</div>
     {mark && <section className="panel grid min-w-0 gap-2" aria-labelledby={`${heading}-grade`}>
-      <h3 id={`${heading}-grade`} className="text-lead">Released grade</h3>
+      <h3 id={`${heading}-grade`} className="part">Released grade</h3>
       <CampaignGrade mark={mark} />
       {mark.feedback && <div className="grid gap-1 text-small">
-        <h4 className="font-semibold">Feedback</h4>
+        <h4 className="part">Feedback</h4>
         <AssessmentText>{mark.feedback}</AssessmentText>
       </div>}
     </section>}
@@ -93,7 +93,7 @@ export function LearnCampaignAssessment({ id, open, locked, steps, completed }: 
         <FolderOpen aria-hidden className="size-5 shrink-0 text-violet" />
         <div className="min-w-0 flex-1 basis-48">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id={`${heading}-portfolio`} className="font-display text-lead font-bold">Campaign submission</h3>
+            <h3 id={`${heading}-portfolio`} className="part">Campaign submission</h3>
             {draft ? <Badge tone="warn">Unsubmitted changes</Badge> : replacing && <Badge tone="ok">Submitted</Badge>}
           </div>
           {!showPortfolio && !replacing && !draft && <p className="text-small text-muted">Bring your Course reports together when you’re ready to submit.</p>}

@@ -13,6 +13,18 @@ test("no page or component names a color or a text size of its own", () => {
   expect(css.split("No color is written below this line.")[1].match(/#[0-9a-f]{3,8}\b|\brgba?\(/gi)).toBeNull()
 })
 
+/** Where the parts that draw a bar, a heading and a field are; everything else uses them, so that a page cannot drift. */
+test("bars, headings and fields come from the shared parts", () => {
+  const own = Object.entries(sources).flatMap(([f, s]) => [
+    ...(f.endsWith("components/ui.tsx") ? [] : s.match(/className=(?:"|\{`)(?:[^"`]* )?prog[ "`].*/g) ?? []),
+    // A section, a part, the name of a thing, or the title of a window; Home's and Portfolio's own are in their style sheets.
+    ...(s.match(/<h[234][ >][^\n]*/g) ?? []).filter((h) => !/\b(?:section-title|part|name|side-title|bar|sr-only|home-next-copy|portfolio-heading)\b/.test(h)),
+    // In the page editor's own boxes a choice is part of the text.
+    ...(f.includes("/edit/page/") ? [] : (s.match(/<(?:select|textarea)\b[^>]*?className="[^"]*"/g) ?? []).filter((x) => !/className="(?:[^"]* )?input\b/.test(x))),
+  ].map((m) => `${f}: ${m.slice(0, 120)}`))
+  expect(own).toEqual([])
+})
+
 type Color = [number, number, number, number]
 const hex = (h: string): Color => {
   const v = h.slice(1).replace(/^(.)(.)(.)$/, "$1$1$2$2$3$3")
@@ -41,7 +53,7 @@ test("WCAG AA contrast", () => {
   }
   for (const g of ["bg", "panel", "control", "hover", "active", "fill", "window"]) {
     for (const fg of ["danger", "gold", "green", "blue", "violet", "pink", "orange"]) pair(fg, g, 4.5)
-    pair("border", g, 3)
+    for (const fg of ["border", "red"]) pair(fg, g, 3)
   }
   for (const g of ["primary", "grad"]) pair("on-primary", g, 4.5)
   pair("on-art", "art", 4.5)

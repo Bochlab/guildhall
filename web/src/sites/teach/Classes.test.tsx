@@ -18,8 +18,8 @@ const classProgress: ClassProgress = {
   }],
 }
 const classes: Class[] = [
-  { id: 10, name: "Morning", yours: true, instructors: [], members: [], assigned: [] },
-  { id: 20, name: "Evening", yours: false, instructors: [], members: [], assigned: [] },
+  { id: 10, name: "Morning", yours: true, instructors: [], members: [], assigned: [], organizationId: 0, organization: "" },
+  { id: 20, name: "Evening", yours: false, instructors: [], members: [], assigned: [], organizationId: 0, organization: "" },
 ]
 
 function classPage(search = "", progress = classProgress) {
@@ -46,14 +46,14 @@ test("defaults to a single Course with an evidence action and explicit Class nav
   expect(html).toContain("Check the next required Unit")
   expect(html).toContain("/teach/courses/linux/people/5")
   expect(html).not.toContain("/teach/courses/windows/people")
-  expect(html).not.toContain("Add someone")
+  expect(html).not.toContain("Add learners")
 })
 
 test("opens the People tab directly and applies the existing Class membership permission", () => {
   const html = classPage("?tab=people")
-  expect(html).toContain("Add someone")
+  expect(html).toContain("Add learners")
   expect(html).not.toContain("Next step")
-  expect(classPage("?tab=people", { ...classProgress, yours: false })).not.toContain("Add someone")
+  expect(classPage("?tab=people", { ...classProgress, yours: false })).not.toContain("Add learners")
 })
 
 test("missed items use only the selected Class and published version", () => {

@@ -92,7 +92,7 @@ export function PendingRemarks({ remarks, d, r }: { remarks: Remarks; d: Project
   const rest = useRest(remarks.list.length)
   return (
     <section aria-labelledby="remarks-title" className="mt-4 border-t border-line pt-3">
-      <h3 id="remarks-title" className="mb-1 text-body font-bold">Your comments</h3>
+      <h3 id="remarks-title" className="part mb-1">Your comments</h3>
       <div ref={rest} tabIndex={-1} className="outline-none">
         {remarks.list.length === 0 ? <p className="text-small text-muted">Press the number of a changed line to comment on it. Comments go to the Author when you send the release back.</p> : (
           <>

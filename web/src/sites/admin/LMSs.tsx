@@ -78,7 +78,7 @@ function Entry({ l, onEdit, onRemove }: { l: LMS; onEdit: () => void; onRemove: 
   return (
     <section className="panel" aria-labelledby={`lms-${l.id}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 id={`lms-${l.id}`} className="text-lead font-bold [overflow-wrap:anywhere]">{l.name}</h2>
+        <h2 id={`lms-${l.id}`} className="name [overflow-wrap:anywhere]">{l.name}</h2>
         <Badge tone={l.enabled ? "ok" : "dim"}>{l.enabled ? "May launch" : "Off"}</Badge>
         {l.private && <Badge tone="dim">Private network</Badge>}
         <span className="flex-1" />

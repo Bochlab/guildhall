@@ -3,7 +3,7 @@ import { Activity, Check, Clock, ListChecks, Target, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { api } from "@/api/client"
 import type { Course, Miss, CourseMisses, CourseReport, CourseStanding, CourseTrainee, Timeline, TimelineEvent, TraineeAttempts } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import { Avatar, Badge, Bar, Button, EmptyState, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ShowToo } from "@/components/more"
 import { STANDING } from "@/lib/course"
 import { day, minute } from "@/lib/format"
@@ -34,9 +34,7 @@ export function StandingBadges({ s, version, hidePastDue }: { s: CourseStanding;
 export function UnitsBar({ s, who }: { s: CourseStanding; who: string }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="prog min-w-14 flex-1" role="progressbar" aria-label={`Units ${who} did`} aria-valuenow={s.unitsPassed} aria-valuemin={0} aria-valuemax={s.units}>
-        <i style={{ width: `${s.units ? (100 * s.unitsPassed) / s.units : 0}%` }} />
-      </div>
+      <Bar className="min-w-14 flex-1" label={`Units ${who} did`} value={s.unitsPassed} max={s.units} />
       <span className="text-small whitespace-nowrap">{s.unitsPassed}/{s.units}</span>
     </div>
   )
@@ -71,7 +69,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
   return (
     <>
       {/* Two scopes, each titled: this version's report, then the people across every version. */}
-      <h3 className="section-title mb-1.5">This version, v{c.version}</h3>
+      <h3 className="part mb-1.5">This version, v{c.version}</h3>
       <VersionReport courseId={c.id} titleOf={(k) => titles.get(k) ?? k} />
       <Misses key={c.id} k={k} c={c} />
       {approved && (
@@ -79,7 +77,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
           People take v{approved.version}, the published version. <Link to={k.at("/people", String(approved.id))} className="text-accent hover:underline">Open v{approved.version}</Link>
         </p>
       )}
-      <h3 className="section-title mt-1 mb-1.5">Everyone taking the Course</h3>
+      <h3 className="part mt-1 mb-1.5">Everyone taking the Course</h3>
       <p className="mb-2 text-small text-muted">Each on the version they work on. Open a person for their evidence.</p>
       <FilterLine what="people" total={list.length} shown={shown.length} value={search} onChange={setSearch} />
       {shown.length === 0 ? <p className="text-small text-muted">Nobody matches this filter.</p> : (
@@ -146,7 +144,7 @@ export function ClassMissedItems({ slug, classId }: { slug: string; classId: num
   return (
     <section className="panel mb-4 grid gap-3" id="class-missed-items" aria-labelledby="missed-title">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="missed-title" className="mr-auto text-ui font-semibold">Missed items{list.isSuccess && version && ` · v${version.version}`}</h2>
+        <h2 id="missed-title" className="section-title mr-auto">Missed items{list.isSuccess && version && ` · v${version.version}`}</h2>
         {list.isSuccess && version && entry.versions.length > 1 && (
           <label className="flex flex-wrap items-center gap-2 text-small text-muted">
             Version
@@ -188,7 +186,7 @@ function Misses({ k, c }: { k: OpenCourse; c: Course }) {
   }
   return (
     <section className="mb-4" aria-label="What people get wrong">
-      <h3 className="section-title mb-1">What people get wrong</h3>
+      <h3 className="part mb-1">What people get wrong</h3>
       <p className="mb-2 text-small text-muted">Learners who tried it and never got it right on this version, the most missed first.{c.style === "exam" && " An Exam counts once it is signed off."}</p>
       {(classes.length > 0 || group) && (
         <label className="mb-2 flex w-fit items-center gap-2 text-small">Class
@@ -281,7 +279,7 @@ function TimelineFold({ courseId, personId, version }: { courseId: number; perso
   return (
     <section className="mt-4" aria-label="Timeline">
       <details className="panel" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer"><h3 className="section-title inline">Timeline, v{version}</h3> <span className="text-small text-muted">Every launch, Attempt and statement as recorded.</span></summary>
+        <summary className="cursor-pointer"><h3 className="part">Timeline, v{version}</h3> <span className="text-small text-muted">Every launch, Attempt and statement as recorded.</span></summary>
         {open && <div className="mt-3"><TimelineView courseId={courseId} personId={personId} /></div>}
       </details>
     </section>
@@ -367,7 +365,7 @@ function TraineeAttemptsView({ courseId, personId, guide }: { guide?: OpenCourse
           {guide && <CoachLink t={t} at={guide} />}
           {t.sittings.length > 0 && (
             <section className="mt-1" aria-label="Sittings">
-              <h3 className="section-title mb-1.5">Sittings</h3>
+              <h3 className="part mb-1.5">Sittings</h3>
               <ul className="rounded-md border border-line bg-control">
                 {t.sittings.map((s) => (
                   <li key={s.assignmentId} className="flex flex-wrap items-center gap-2 border-t border-line px-2 py-1.5 text-small first:border-t-0">
@@ -385,7 +383,7 @@ function TraineeAttemptsView({ courseId, personId, guide }: { guide?: OpenCourse
           {t.activities.length > 0 && (
             // What was recorded of each activity, at a glance, before the Range Units' full Attempts.
             <section className="mt-3" aria-label="Activities">
-              <h3 className="section-title mb-1.5">Activities, v{t.measuredVersion}</h3>
+              <h3 className="part mb-1.5">Activities, v{t.measuredVersion}</h3>
               <div className="rounded-md border border-line bg-control">
                 <OutlineLines label="Activities" lines={t.activities.map((a) => ({
                   key: a.key, kind: a.kind, title: a.title,
@@ -397,7 +395,7 @@ function TraineeAttemptsView({ courseId, personId, guide }: { guide?: OpenCourse
           )}
           {t.units.map((u) => (
             <section key={u.key} className="mt-3" aria-label={`Attempts at ${u.title}`}>
-              <h3 className="section-title mb-1.5 flex flex-wrap items-center gap-2">
+              <h3 className="part mb-1.5 flex flex-wrap items-center gap-2">
                 {u.title}
                 {u.passedAt && <Badge tone="ok"><Check aria-hidden /> Passed {day(u.passedAt)}</Badge>}
                 {!u.passedAt && u.earnedAt && <Badge tone="dim">Earned on an earlier version {day(u.earnedAt)}</Badge>}

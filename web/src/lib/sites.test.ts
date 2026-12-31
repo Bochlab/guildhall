@@ -3,8 +3,8 @@ import { siteOf, within } from "./sites"
 
 describe("siteOf", () => {
   it("names the site of an address, and Learn for every other", () => {
-    expect(["/arena/first-flag", "/teach", "/teach/classes/3", "/forge/preview/x", "/admin/ludus"].map(siteOf)).toEqual(["arena", "teach", "teach", "forge", "admin"])
-    expect(["/", "/courses/arena", "/teaching", "/administration", "/ranges"].map(siteOf)).toEqual(["learn", "learn", "learn", "learn", "learn"])
+    expect(["/arena/first-flag", "/teach", "/teach/classes/3", "/org/roles/3", "/forge/preview/x", "/admin/ludus"].map(siteOf)).toEqual(["arena", "teach", "teach", "org", "forge", "admin"])
+    expect(["/", "/courses/arena", "/teaching", "/organizations", "/administration", "/ranges"].map(siteOf)).toEqual(["learn", "learn", "learn", "learn", "learn", "learn"])
   })
 })
 

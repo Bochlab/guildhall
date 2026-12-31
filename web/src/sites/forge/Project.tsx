@@ -193,7 +193,7 @@ function Revisions({ d, at, linked, dirty }: { d: ProjectDetail; at: string; lin
       {compare && (
         <section aria-labelledby="compare-title" className="mt-4 border-t border-line pt-3">
           <div className="mb-3 flex flex-wrap items-end gap-3">
-            <h3 id="compare-title" className="section-title self-center">Compare</h3>
+            <h3 id="compare-title" className="part self-center">Compare</h3>
             {pick("from", "From")}
             {pick("to", "To")}
             <Button variant="plain" size="sm" onClick={() => setCompare(null)}>Close</Button>

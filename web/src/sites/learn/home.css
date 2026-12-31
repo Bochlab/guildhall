@@ -48,11 +48,10 @@
 .home-next-progress {
   position: absolute;
   inset: auto 0 0;
-  height: 0.1875rem;
+  height: 0.3125rem;
+  border: 0;
   border-radius: 0 0 0.5rem 0.5rem;
-  overflow: hidden;
 }
-.home-next-progress span { display: block; height: 100%; background: var(--accent); }
 .home-agenda-link { color: var(--accent); text-underline-offset: 0.15em; }
 .home-agenda-link:hover { text-decoration: underline; }
 .home-schedule .home-agenda-link { color: var(--ink); }

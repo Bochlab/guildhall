@@ -17,9 +17,11 @@ test("a learner's pages", () => everyPage("learner", [
   "/arena",
   "/arena/first-flag",
   "/arena/first-flag/flag",
+  "/roles",
   "/ranges",
   "/profile",
   "/teach",
+  "/org",
   "/forge",
   "/admin",
 ]))

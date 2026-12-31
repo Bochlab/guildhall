@@ -41,19 +41,19 @@ export default function LearnerView({ d, dirty, busy, start, edit }: {
             {!!p.live && mayEnter(me, "teach") && c.style !== "exam" && <Button asChild variant="plain"><Link to={`/teach/courses/${p.slug}/guide?v=${p.live}`}>Instructor guide</Link></Button>}
           </div>
           <Link className="text-small text-accent underline" to="/forge/paths">{membership.length ? "Paths · " + membership.join(", ") : "Manage Paths"}</Link>
-          <h2>What learners see</h2>
+          <h2 className="section-title">What learners see</h2>
           <p className="text-small text-muted">Saved revision {p.revision} · Check the description, objectives and Range requirements.</p>
           <Button variant="plain" aria-expanded={open} aria-controls="course-preview" onClick={toggle}>
             {open ? "Close Course preview" : "Open Course preview"} <ArrowRight aria-hidden className={open ? "-rotate-90" : "rotate-90"} />
           </Button>
           <div hidden={!open} id="course-preview" role="region" aria-label="Course preview" className="w-full min-w-0">
-            <h3 className="mt-1">{c.title}</h3>
+            <h3 className="name mt-1">{c.title}</h3>
             {c.description && <p className="mt-2">{c.description}</p>}
             {c.objectives.length > 0 && <>
-              <h3 className="mt-4">What you’ll learn</h3>
+              <h3 className="part mt-4">What you’ll learn</h3>
               <ul className="mt-2 list-disc space-y-1 pl-5">{c.objectives.map(o => <li key={o}>{o}</li>)}</ul>
             </>}
-            <h3 className="mt-4">Outline</h3>
+            <h3 className="part mt-4">Outline</h3>
             <p className="my-2 text-small text-muted">{plural(c.progress?.units ?? 0, "required Unit")} · {!labs.length ? "No Range" : labs.every(u => u.moveOn === "NotApplicable") ? "Range optional" : "Range required"}</p>
             <ol className="divide-y divide-border">{c.units.map(u => <li key={u.key} className="py-2">
               <b>{u.title}</b>
@@ -61,7 +61,7 @@ export default function LearnerView({ d, dirty, busy, start, edit }: {
             </li>)}</ol>
           </div>
           <div className="mt-1 w-full border-t border-border pt-4">
-            <h3>Try the activities</h3>
+            <h3 className="part">Try the activities</h3>
             <p className="mt-1 text-small text-muted">Preview records no learner progress.{labs.length > 0 && " Range results are simulated. Use Test runs to verify the Checks."}</p>
           </div>
           <Button disabled={busy || dirty} variant="normal" onClick={start}><FlaskConical aria-hidden /> Try Course</Button>

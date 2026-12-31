@@ -63,7 +63,7 @@
   --bg: #080a1c; --panel: #101639; --control: #070a1f; --hover: #17224f; --active: #1e3269;
   --line: #2b3570; --border: #6c7dd8; --ink: #e8ebf7; --muted: #a6b1d3;
   --accent: #5ee7ff; --primary: #4da3ff; --on-primary: #050a1c; --danger: #ff8fa0;
-  --gold: #f5c451; --green: #4ade9a; --blue: #5fb2ff; --violet: #b79bff; --pink: #ff8ab0; --orange: #ffa143;
+  --gold: #f5c451; --green: #4ade9a; --blue: #5fb2ff; --violet: #b79bff; --pink: #ff8ab0; --orange: #ffa143; --red: #ff5a6e;
   /* The surfaces: a panel, a window over the page, the bars around it, and what is lifted out as the next step */
   --fill: linear-gradient(180deg, #121940cc, #0b0f26cc); --window: #0a1330; --window-bar: #11214b; --window-line: #4da3ff;
   --bar: #070917; --next: linear-gradient(100deg, #1b3478, #0d1128 75%); --here: linear-gradient(90deg, #1c3570, #201a49);
@@ -82,6 +82,7 @@
 [data-site="learn"] { --site: var(--blue); }
 [data-site="arena"] { --site: var(--pink); }
 [data-site="teach"] { --site: var(--green); }
+[data-site="org"] { --site: var(--gold); }
 [data-site="forge"] { --site: var(--orange); }
 [data-site="admin"] { --site: var(--violet); }
 /* What the bars at the top and, on a phone, at the bottom cover: what sticks or is scrolled to stays clear of them. */
@@ -101,8 +102,8 @@
   html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: var(--gutter, auto); }
   body { position: relative; min-height: 100dvh; font: 0.9375rem/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
   h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; overflow-wrap: anywhere; }
-  h1 { font-size: 1.875rem; line-height: 1.2; font-weight: 700; }
-  @media (width < 640px) { h1 { font-size: 1.625rem; } }
+  h1 { font-size: 2.125rem; line-height: 1.2; font-weight: 700; }
+  @media (width < 640px) { h1 { font-size: 1.75rem; } }
   h1 + p { color: var(--muted); }
   :is(h1, h2, h3, b)[tabindex="-1"] { outline: none; }
   /* A link within a sentence shows without its color. */
@@ -193,9 +194,15 @@
   @media (min-width: 3000px) { .brand::before { width: 48px; height: 48px; } }
   .brand > b { font-weight: 400; background: var(--hot); background-clip: text; color: transparent; filter: drop-shadow(1.5px 1.5px 0 var(--hot-edge)); }
 
-  /* Headings of a part: pixel capitals with a diamond */
-  .section-title { display: flex; align-items: center; gap: 0.5625rem; color: var(--accent); font: 700 0.8125rem/1.5 var(--pixel); letter-spacing: 0.115em; text-transform: uppercase; }
-  :is(h3, h4).section-title { font-size: 0.75rem; }
+  /* The levels of a page, told apart by size, accent and mark: the page's title with the bar of its site's gradient, a section
+     in pixel capitals with a diamond and a line, a part with a thin bar, and the name of a thing in a list without a mark. */
+  .shell > main h1:not(.sr-only) { position: relative; padding-left: 1rem; }
+  .shell > main h1:not(.sr-only)::before { content: ""; position: absolute; left: 0; top: 0.14em; bottom: 0.14em; width: 5px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), var(--violet)); }
+  .part { padding-left: 0.625rem; border-left: 3px solid var(--accent); color: var(--ink); font: 600 1.0625rem/1.3 var(--font-display); }
+  h4.part { border-left-color: var(--border); color: var(--muted); font-size: 0.9375rem; }
+  .name { font: 600 1.0625rem/1.35 var(--font-display); }
+  .side-title { margin-bottom: 0.25rem; padding-right: 2.5rem; font: 700 1.375rem/1.25 var(--font-display); }
+  .section-title { display: flex; align-items: center; gap: 0.5625rem; color: var(--accent); font: 700 1rem/1.5 var(--pixel); letter-spacing: 0.08em; text-transform: uppercase; }
   /* A line goes on from it to the end of its row, and at the top of a panel it is the panel's own bar. */
   .section-title:not(.inline)::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); opacity: 0.6; }
   .panel > .section-title:first-child { margin: -1.125rem -1.125rem 0.875rem !important; padding: 0.625rem 1.125rem; border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; background: var(--window-bar); }
@@ -289,6 +296,8 @@
 
   .input { width: 100%; min-width: 0; min-height: 2.25rem; padding: 0.3125rem 0.625rem; border-width: 1px; border-radius: 6px; font-size: 0.875rem; }
   .input:is([readonly], :disabled) { border-style: dashed; color: var(--muted); }
+  .input:hover:not([readonly], :disabled) { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
   .input[aria-invalid="true"] { border-color: var(--danger); }
   /* A finger needs more room than a mouse. */
   @media (max-width: 640px), (pointer: coarse) {
@@ -334,11 +343,14 @@
   .rk-SP { --r: var(--pink); box-shadow: 0 0 14px color-mix(in srgb, var(--r) 65%, transparent); }
   .xpt { color: var(--orange); font: 700 0.8125rem/1.4 var(--pixel); white-space: nowrap; }
 
-  .prog { height: 0.5rem; overflow: hidden; border: 1px solid var(--border); border-radius: 4px; background: var(--control); }
-  .prog > i { display: block; height: 100%; background: var(--grad); }
-  .prog.hot > i { background: var(--xp); }
-  progress.prog { appearance: none; --bar-fill: var(--grad); }
-  progress.prog.hot { --bar-fill: var(--xp); }
+  /* How far something is (Bar in components/ui.tsx, colors in lib/bar.ts) */
+  .prog { --bar-fill: var(--grad); display: block; height: 0.625rem; overflow: hidden; border: 1px solid var(--border); border-radius: 5px; background: var(--control); }
+  .prog.xp { --bar-fill: var(--xp); }
+  .prog[data-tone="red"] { --bar-fill: var(--red); }
+  .prog[data-tone="gold"] { --bar-fill: var(--gold); }
+  .prog[data-tone="green"] { --bar-fill: var(--green); }
+  .prog > i { display: block; height: 100%; background: var(--bar-fill); }
+  progress.prog { appearance: none; }
   progress.prog::-webkit-progress-bar { background: var(--control); }
   progress.prog::-webkit-progress-value { background: var(--bar-fill); }
   progress.prog::-moz-progress-bar { background: var(--bar-fill); }

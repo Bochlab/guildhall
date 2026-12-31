@@ -2,7 +2,7 @@ import { CalendarDays, FileText, ListChecks, Network } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import type { LearnCourse, Me } from "@/api/types"
-import { Badge, Button, EmptyState, RankGem } from "@/components/ui"
+import { Badge, Bar, Button, EmptyState, RankGem } from "@/components/ui"
 import { courseHref, duration, examState, plural, rangeUnits, STANDING, topRank } from "@/lib/course"
 import { mayEnter } from "@/lib/sites"
 import { days } from "@/lib/format"
@@ -119,7 +119,7 @@ export function CourseCardFace({ c, when, src }: { c: LearnCourse; when?: string
       <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5">
         <div className="flex min-h-9 items-center gap-2">
           <RankGem rank={rank} decorative />
-          <h2 className="text-lead">{c.title}</h2>
+          <h2 className="name">{c.title}</h2>
         </div>
         {c.description && <p className="line-clamp-2 text-small text-muted" title={c.description}>{c.description}</p>}
         {c.style === "course" && [false, true].map((optional) => {
@@ -138,9 +138,7 @@ export function CourseCardFace({ c, when, src }: { c: LearnCourse; when?: string
         <div className="flex min-h-5 items-center gap-2 text-small text-muted">
           {c.exam ? <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden />{days(c.exam)}</span> : c.progress?.units ? (
             <>
-              <div className="prog flex-1" role="progressbar" aria-label="Units done" aria-valuenow={c.progress.unitsPassed} aria-valuemin={0} aria-valuemax={c.progress.units}>
-                <i style={{ width: `${(100 * c.progress.unitsPassed) / c.progress.units}%` }} />
-              </div>
+              <Bar className="flex-1" label="Units done" value={c.progress.unitsPassed} max={c.progress.units} />
               <span>{c.progress.unitsPassed}/{c.progress.units} required</span>
             </>
           ) : <span>{units.length > 0 ? "Nothing in it counts toward passing" : activities > 0 ? "No Range to launch: its activities play here" : "Reading only: no Range to launch"}</span>}

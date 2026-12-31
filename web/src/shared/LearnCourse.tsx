@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { AUOutcome, AUOutcomes, Launch, LearnCourse, LearnUnit, Scoreboard } from "@/api/types"
-import { Avatar, Badge, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import { Avatar, Badge, Bar, Button, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { cookiesApart } from "@/lib/cookies"
 import { auRow, duration, examState, KIND_WORD, outlineUnits, plural, rangeUnits, segments, styleBadge, submitsLeft, summaryOf, topRank, unitHref } from "@/lib/course"
 import { day, days, minute, until } from "@/lib/format"
@@ -105,16 +105,12 @@ export function LearnCoursePage() {
           </ul>
           {exam ? units.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <div className="prog min-w-24 flex-1" role="progressbar" aria-label="Submits used" aria-valuenow={used} aria-valuemin={0} aria-valuemax={submits}>
-                <i style={{ width: `${(100 * used) / Math.max(submits, 1)}%` }} />
-              </div>
+              <Bar className="min-w-24 flex-1" kind="load" label="Submits used" value={used} max={submits} />
               <span className="text-small text-muted">{used} of {plural(submits, "Submit")} used{exam.state === "open" && exam.closesAt && ` · closes ${until(exam.closesAt)}`}</span>
             </div>
           ) : !preview && total > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <div className="prog min-w-24 flex-1" role="progressbar" aria-label="Units done" aria-valuenow={passed} aria-valuemin={0} aria-valuemax={total}>
-                <i style={{ width: `${(100 * passed) / Math.max(total, 1)}%` }} />
-              </div>
+              <Bar className="min-w-24 flex-1" label="Units done" value={passed} max={total} />
               <span className="text-small text-muted">{passed} of {total} required done</span>
             </div>
           )}
@@ -438,7 +434,7 @@ function Outline({ c, outline, next, stale }: { c: LearnCourse; outline: LearnUn
         </section>
       ) : !asPath && (
         <div key={`b${gi}`} className="grid gap-2">
-          {g.block && <h3 className="text-small font-semibold text-muted">{g.block}</h3>}
+          {g.block && <h3 className="part">{g.block}</h3>}
           <ol className="rows" aria-label={g.block ? `Outline: ${g.block}` : "Outline"}>
             {g.units.map((u) => {
               const n = outline.indexOf(u) + 1

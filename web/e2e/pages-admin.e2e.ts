@@ -13,6 +13,7 @@ test("an Admin's pages", () => everyPage("admin", [
   "/admin",
   "/admin/people",
   "/admin/people?person=:person",
+  "/admin/people/organizations",
   "/admin/ludus",
   "/admin/ludus/ranges", // with the Instructor's failed Range open on it
   "/admin/ludus/content",

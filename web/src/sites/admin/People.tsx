@@ -3,7 +3,7 @@ import { LogOut, UserPlus } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { Class, EraseRequest, Invite, LMS, Me, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
+import type { Class, EraseRequest, Invite, LMS, Me, NameRequest, Person, PersonImpact, PersonUpdate, Receipt, SessionsRevoked, SetupStatus, SSOLink } from "@/api/types"
 import { Badge, Button, Input, nameOf, Note, PageHeader, ReadError, ReadState, roleOf } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { minute } from "@/lib/format"
@@ -88,7 +88,7 @@ export function People() {
 
 /** A line of the person's window. */
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid gap-1.5 border-t border-line py-3"><h3 className="slot-label">{label}</h3>{children}</div>
+  <div className="grid gap-1.5 border-t border-line py-3"><h3 className="part">{label}</h3>{children}</div>
 )
 
 /** One person, with everything an Admin may change about them. */
@@ -127,6 +127,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
     <Window side title={p.actor || nameOf(p.email)} line={<span className="[overflow-wrap:anywhere]">{p.email}</span>} onClose={onClose}>
       <div className="mt-4">{reads}</div>
       <fieldset className="min-w-0" disabled={locked}>
+        {!p.deleting && <Line label="Name"><NameOf p={p} onDone={done} /></Line>}
         <Line label="Role">
           {p.lms ? <>
             <LMSBadge id={p.lms} />
@@ -253,6 +254,20 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
   )
 }
 
+/** The name somebody goes by, which an Admin may put right. */
+function NameOf({ p, onDone }: { p: Person; onDone: () => void }) {
+  const qc = useQueryClient()
+  const save = useMutation({ mutationFn: (name: string) => api(`/api/people/${p.id}/name`, { name } satisfies NameRequest), onSuccess: () => { onDone(); void qc.invalidateQueries({ queryKey: ["names"] }) } })
+  return (
+    <form className="flex flex-wrap gap-1.5" onSubmit={(e) => { e.preventDefault(); save.mutate(String(new FormData(e.currentTarget).get("name")).trim()) }}>
+      <Input name="name" maxLength={80} autoComplete="off" defaultValue={p.name} placeholder={p.email.split("@")[0]} aria-label={`Name of ${p.email}`} className="min-w-36 flex-1" />
+      <Button type="submit" variant="normal" disabled={save.isPending}>Save name</Button>
+      {save.isSuccess && <p role="status" className="w-full text-small text-green">Name saved.</p>}
+      {save.isError && <p role="alert" className="w-full text-small text-danger">{save.error.message}</p>}
+    </form>
+  )
+}
+
 /** Erases a person with their records, once the Admin has read what goes and what stays and typed whom it is about. */
 function EraseWindow({ p, impact, locked, onCancel, onDone }: { p: Person; impact: UseQueryResult<PersonImpact>; locked: boolean; onCancel: () => void; onDone: () => void }) {
   const [typed, setTyped] = useState("")
@@ -266,14 +281,14 @@ function EraseWindow({ p, impact, locked, onCancel, onDone }: { p: Person; impac
       extra={<>
         {impact.isError && <ReadError what={`${p.email}'s records`} error={impact.error} onRetry={() => impact.refetch()} retrying={impact.isFetching} className="mt-3" />}
         {n && <div className="mt-3 grid gap-3 text-small">
-          <section aria-labelledby="goes"><h3 id="goes" className="slot-label">Goes</h3>
+          <section aria-labelledby="goes"><h3 id="goes" className="part">Goes</h3>
             <ul className="grid list-disc gap-0.5 pl-4.5">
               <li>Their account{goes!.length > 0 && `, with ${goes!.join(", ")}`} and every statement</li>
               {(p.ludusUserID || p.ludusUserUnsure) && <li>{p.ludusUserLinked && p.ludusUserID ? "The link to their Ludus user, which stays in Ludus" : "The Ludus user Guildhall made for them"}</li>}
-              <li>Their places in Classes, Assignments and Scoreboards</li>
+              <li>Their places in Classes, Organizations, Work Roles, Assignments and Scoreboards</li>
               <li>Every export kept here, as any may hold them</li>
             </ul></section>
-          <section aria-labelledby="stays"><h3 id="stays" className="slot-label">Stays</h3>
+          <section aria-labelledby="stays"><h3 id="stays" className="part">Stays</h3>
             <ul className="grid list-disc gap-0.5 pl-4.5">
               <li>{stays!.length > 0 ? `What others use, as made by an "erased person": ${stays!.join(", ")}` : "Nothing they made that others use"}</li>
               <li>The audit of what they did, without their email</li>

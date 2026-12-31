@@ -25,7 +25,7 @@ export function ReadyOffer({ me }: { me: Me }) {
     <section className="way main mb-5" aria-labelledby="ready-title">
       <span className="ic"><Package aria-hidden /></span>
       <div className="min-w-[min(100%,12rem)] flex-1">
-        <h2 id="ready-title" className="font-display text-body font-semibold">Start with {n === 1 ? ready[0].title : `${n} ready-made Courses and Range designs`}</h2>
+        <h2 id="ready-title" className="name">Start with {n === 1 ? ready[0].title : `${n} ready-made Courses and Range designs`}</h2>
         <p className="text-small text-muted">{n === 1 ? "It comes with Guildhall and is" : "They come with Guildhall and are"} tested. One button publishes {n === 1 ? "it" : "them"}.</p>
       </div>
       <span className="acts">

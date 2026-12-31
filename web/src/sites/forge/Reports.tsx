@@ -27,7 +27,7 @@ export default function Reports({ at, onUnit, onClose }: { at: string; onUnit: (
       {units.map((list) => (
         <section key={list[0].unit} aria-labelledby={"unit-" + list[0].unit} className="mt-4.5">
           <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 id={"unit-" + list[0].unit} className="min-w-0 flex-1 text-body font-bold [overflow-wrap:anywhere]">{list.at(-1)!.title}</h3>
+            <h3 id={"unit-" + list[0].unit} className="name min-w-0 flex-1 [overflow-wrap:anywhere]">{list.at(-1)!.title}</h3>
             <Button type="button" variant="plain" size="sm" onClick={() => onUnit(list[0].unit)}><Pencil aria-hidden /> Open the unit<span className="sr-only"> {list.at(-1)!.title}</span></Button>
           </div>
           <ul aria-label={"Reports on " + list.at(-1)!.title}>{list.map((r) => <Open key={r.id} r={r} at={at} />)}</ul>

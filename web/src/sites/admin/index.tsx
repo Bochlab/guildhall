@@ -4,6 +4,7 @@ import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Fram
 import { Home } from "./Home"
 
 const People = onOpen(() => import("./People"), "People")
+const Organizations = onOpen(() => import("./Organizations"), "Organizations")
 const Ludus = onOpen(() => import("./Ludus"), "LudusLink")
 const Content = onOpen(() => import("./Content"), "Content")
 const Sources = onOpen(() => import("./Sources"), "Sources")
@@ -20,7 +21,7 @@ const LMSs = onOpen(() => import("./LMSs"), "LMSs")
 const Health = onOpen(() => import("./Health"), "Health")
 
 const MENU: MenuEntry[] = [
-  { path: "/admin/people", label: "People", icon: Users },
+  { path: "/admin/people", label: "People", icon: Users, tabs: [{ path: "/admin/people", label: "Accounts" }, { path: "/admin/people/organizations", label: "Organizations" }] },
   { path: "/admin/ludus", label: "Ludus", icon: Server, count: true, tabs: [{ path: "/admin/ludus", label: "Connection" }, { path: "/admin/ludus/ranges", label: "Everyone's Ranges" }, { path: "/admin/ludus/content", label: "Roles and templates" }, { path: "/admin/ludus/sources", label: "Sources" }] },
   { path: "/admin/library", label: "Range Library", icon: Library, tabs: [
     { path: "/admin/library", label: "Images and templates" },
@@ -36,6 +37,7 @@ const MENU: MenuEntry[] = [
 const PAGES: SitePage[] = [
   { path: "/admin", title: "Admin", Page: Home },
   { path: "/admin/people", title: "People", Page: People, wide: true },
+  { path: "/admin/people/organizations", title: "Organizations", Page: Organizations, wide: true },
   { path: "/admin/ludus", title: "Ludus", Page: Ludus },
   { path: "/admin/ludus/ranges", title: "Everyone's Ranges", Page: Ranges, wide: true },
   { path: "/admin/ludus/content", title: "Roles and templates", Page: Content, wide: true },

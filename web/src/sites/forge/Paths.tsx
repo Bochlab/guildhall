@@ -80,11 +80,11 @@ export function Paths() {
       </section>
       {!draft || !edit ? <EmptyState title={all.length ? "Choose a Path to review" : "Start with a learning goal"}>Select Courses, arrange them, then preview the sequence before publishing.</EmptyState> :
         <section className="panel grid min-w-0 gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2>{preview ? "Learner preview" : "Course order"}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">{preview ? "Learner preview" : "Course order"}</h2>
             <Button variant="normal" onClick={() => setPreview(!preview)}>{preview ? "Edit Path" : "Preview"}</Button>
           </div>
           <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
-            {preview ? <h3>{draft.title || "Untitled Path"}</h3> : <label>Path name<Input value={draft.title} maxLength={160} onChange={e => update({ title: e.target.value })} /></label>}
+            {preview ? <h3 className="name">{draft.title || "Untitled Path"}</h3> : <label>Path name<Input value={draft.title} maxLength={160} onChange={e => update({ title: e.target.value })} /></label>}
             {unavailable && <Note tone="warn">Every Course must be public and published before this Path can appear in Learn.</Note>}
             {!slugs.length && <p className="text-muted">Add a first Course below.</p>}
             <ol className="divide-y divide-border">{slugs.map((slug, i) => {

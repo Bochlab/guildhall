@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, GraduationCap, Hammer, House, LogOut, type LucideIcon, School, Swords, Wrench } from "lucide-react"
+import { ArrowLeft, Building2, GraduationCap, Hammer, House, LogOut, type LucideIcon, School, Swords, Wrench } from "lucide-react"
 import { type ComponentType, lazy, Suspense, useEffect, useState } from "react"
 import { Link, matchPath, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { Me, Range, Status, Waiting } from "@/api/types"
-import { Avatar, Button, Loading, nameOf, Note, PlainHTTPBanner, roleOf, useLogout } from "@/components/ui"
+import { Avatar, Button, Loading, nameOf, Note, PlainHTTPBanner, useLogout } from "@/components/ui"
 import { loginPath } from "@/lib/signin"
 import { levelProgress } from "@/lib/level"
-import { mayEnter, type Site, SITES, waitingOn, within } from "@/lib/sites"
+import { mayEnter, type Site, SITES, waitingOn, within, roleOfMe } from "@/lib/sites"
 import { useLive, useNews } from "./live"
 import { mayExtend } from "@/lib/countdown"
 import { Expiring } from "./Expiring"
@@ -27,7 +27,7 @@ export type MenuEntry = { path: string; label: string; icon: LucideIcon; count?:
 /** A page that loads when it is first opened: a site starts with its home alone. */
 export const onOpen = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
-const ICON: Record<Site, LucideIcon> = { learn: GraduationCap, arena: Swords, teach: School, forge: Hammer, admin: Wrench }
+const ICON: Record<Site, LucideIcon> = { learn: GraduationCap, arena: Swords, teach: School, org: Building2, forge: Hammer, admin: Wrench }
 
 /** One site: its pages, each in the frame with the site's own menu. */
 export function SiteRoutes({ me, site, menu, pages }: { me: Me; site: Site; menu: MenuEntry[]; pages: SitePage[] }) {
@@ -103,11 +103,11 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
   const goBack = useReturn()
   // The Range Lifetime warning shows on every page, for the person's own Ranges.
   const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
-  const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.isAdmin || me.isInstructor || me.isAuthor })
+  const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.sites.some((s) => s !== "learn" && s !== "arena") })
   // What is left of the limits follows the Ranges, and the lists of what waits follow their count.
   const qc = useQueryClient()
   useNews(ranges.data, () => qc.invalidateQueries({ queryKey: ["status"] }))
-  useNews(waiting.data, () => { for (const k of ["reviews", "forge"]) qc.invalidateQueries({ queryKey: [k], exact: true }) })
+  useNews(waiting.data, () => { for (const k of ["reviews", "forge", "org"]) qc.invalidateQueries({ queryKey: [k], exact: true }) })
   const ending = pathname === "/ranges" || !ranges.isSuccess ? [] : ranges.data?.filter((r) => r.warning) ?? []
   // The most specific of the tabs' addresses that this page is at or below.
   const tab = entry?.tabs?.filter((t) => within(t.path, pathname)).sort((a, b) => b.path.length - a.path.length)[0]
@@ -152,7 +152,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
           <div className="me">
             <Link to="/profile">
               <Avatar email={me.email} avatar={me.avatar} size={34} />
-              <span className="min-w-0"><b className="block truncate" title={me.email}>{nameOf(me.email)}</b><span className="who">{roleOf(me)} · Level {levelProgress(me.xp).level}</span></span>
+              <span className="min-w-0"><b className="block truncate" title={me.email}>{nameOf(me.email)}</b><span className="who">{roleOfMe(me)} · Level {levelProgress(me.xp).level}</span></span>
             </Link>
             {signOut}
           </div>

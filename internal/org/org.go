@@ -528,7 +528,7 @@ func (o *Orgs) lastEvents(ctx context.Context, q *db.Queries, organization, pers
 
 // Page is what an Owner reads of their Organization or team besides its people, with that of the teams in it.
 func (o *Orgs) Page(ctx context.Context, r Reach, organization int64) (api.OrgPage, error) {
-	out := api.OrgPage{ID: organization, Classes: []api.OrgClass{}, Lately: []api.RoleEvent{}, Retired: []api.RoleName{}}
+	out := api.OrgPage{ID: organization, Classes: []api.OrgClass{}, Lately: []api.RoleEvent{}, Retired: []api.RetiredTeam{}}
 	if !r.Runs(organization) {
 		return out, ErrNotFound
 	}
@@ -539,8 +539,9 @@ func (o *Orgs) Page(ctx context.Context, r Reach, organization int64) (api.OrgPa
 	}
 	in := within(orgs, organization)
 	for _, x := range orgs {
-		if x.ParentID.Int64 == organization && x.RetiredAt.Valid {
-			out.Retired = append(out.Retired, api.RoleName{ID: x.ID, Name: x.Name})
+		up := slices.IndexFunc(orgs, func(o db.Organization) bool { return o.ID == x.ParentID.Int64 })
+		if x.RetiredAt.Valid && up >= 0 && in[orgs[up].ID] && !orgs[up].RetiredAt.Valid { // what is in a retired one comes back with it
+			out.Retired = append(out.Retired, api.RetiredTeam{ID: x.ID, Name: x.Name, Description: x.Description, In: orgs[up].Name})
 		}
 	}
 	classes, _, err := o.classes(ctx, q, in)

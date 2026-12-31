@@ -143,7 +143,7 @@ export function Banner({ w, path, url }: { w: Work; path: string; url?: string }
   const art = "pixelated mb-2 w-full max-w-96 rounded-md border"
   return (
     <div className="mt-4 border-t border-line pt-3">
-      <h3 className="mb-1.5 text-small font-semibold">Picture on its card</h3>
+      <h3 className="part mb-1.5">Picture on its card</h3>
       {url && <img src={url} alt="The card's picture now" className={art} />}
       {mine ? (
         <Note tone="warn" role="alert">

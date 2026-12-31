@@ -4,6 +4,7 @@ import type { AuditEvent } from "@/api/types"
 export const GROUPS: [prefix: string, one: string, all: string][] = [
   ["login", "Sign-in", "Sign-ins"], ["logout", "Sign-out", "Sign-outs"], ["sessions", "Sign-ins", "Signing everyone out"], ["setup", "Setup", "Setup"],
   ["person", "Person", "People"], ["class", "Class", "Classes"], ["assignment", "Assignment", "Assignments"], ["exam", "Exam", "Exams"],
+  ["organization", "Organization", "Organizations"], ["role", "Work Role", "Work Roles"],
   ["campaign", "Campaign", "Campaign assessments"],
   ["scenario", "Scenario", "Scenarios"], ["simulation", "Simulation", "Simulations"],
   ["path", "Path", "Paths"], ["guide", "Instructor guide", "Instructor guides"],
@@ -30,6 +31,8 @@ export function doneTo(target: string) {
 
 /** Why, or what about it: a Class by its name, a word of the server's in plain letters, and else as it is kept. */
 export function reasonOf(reason: string, classes: { id: number; name: string }[] = []) {
+  const org = /^(organization|role):(\d+)$/.exec(reason)
+  if (org) return `${org[1] === "role" ? "Work Role" : "Organization"} ${org[2]}`
   const id = /^class:(\d+)$/.exec(reason)?.[1]
   if (id) return `Class ${classes.find((c) => c.id === Number(id))?.name ?? id}`
   return /^[a-z_]+$/.test(reason) ? reason.replace(/_/g, " ") : reason

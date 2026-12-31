@@ -3,10 +3,10 @@ import { ArrowRight, CalendarDays, Check, Users } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Scenario, SimulationPerson, Status } from "@/api/types"
-import { Avatar, Badge, Button, Input, Loading, Note, ReadError } from "@/components/ui"
+import type { Scenario, Status } from "@/api/types"
+import { Badge, Button, Input, Loading, Note, ReadError } from "@/components/ui"
 import { until } from "@/lib/format"
-import { SearchBox } from "@/shared/SearchBox"
+import { FaceOf, PeoplePicker, usePickable, useSelection } from "@/shared/Picker"
 import { base } from "./SimulationList"
 import { estimate, localStart } from "./schedule"
 
@@ -55,9 +55,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
   const [description, setDescription] = useState(sc?.description ?? "")
   const [when, setWhen] = useState("")
   const startsAt = localStart(when)
-  const [selected, select] = useState<number[]>([])
-  const [search, setSearch] = useState("")
-  const [group, setGroup] = useState("")
+  const of = useSelection("participants"), selected = of.ids
   // Browser Back changes the step. A reload starts fresh without saving account details in history.
   const details = sc?.vms && startsAt && name.trim() && description.trim()
   const step = !details ? 0 : params.get("step") === "review" && selected.length ? 2 : params.get("step") === "people" ? 1 : 0
@@ -66,16 +64,14 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
   }, [step, params, go, scenarioId])
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [step])
-  const people = useQuery({ queryKey: ["simulation-people"], queryFn: () => api<SimulationPerson[]>(base + "/people"), enabled: step > 0 })
+  const people = usePickable(step > 0)
   const rows = people.data ?? []
-  const classes = [...new Set(rows.flatMap(p => p.classes))].sort()
-  const visible = rows.filter(p => (!group || p.classes.includes(group)) && p.email.toLowerCase().includes(search.toLowerCase().trim()))
   const chosen = new Set(selected)
-  const roster = rows.filter(p => chosen.has(p.id))
+  const roster = rows.filter(p => chosen.has(p.id) && !p.why)
   const cache = useQueryClient()
   const create = useMutation({
     mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt, scenarioId, people: selected }),
-    onSuccess: async result => { await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
+    onSuccess: async result => { of.done(); await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
     onError: () => people.refetch(),
   })
   const choose = (id: number) => {
@@ -92,7 +88,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
       </li>)}</ol>
     {sc && <Plan scenario={sc} seats={chosen.size} startsAt={startsAt} />}
     <section className="panel grid min-w-0 gap-4 max-sm:gap-2 max-sm:p-3 lg:col-start-1 lg:row-start-2">
-      <h2 ref={heading} tabIndex={-1} className="text-lead font-bold">{headings[step]}</h2>
+      <h2 ref={heading} tabIndex={-1} className="section-title">{headings[step]}</h2>
       {step === 0 ? <>
         {!sc?.vms && <Note tone="warn">This Scenario is unavailable. Choose another published release.</Note>}
         <label className="grid min-w-0 gap-1">Scenario<select className="input min-w-0" value={sc?.id ?? ""} onChange={e => choose(Number(e.target.value))}>
@@ -105,36 +101,16 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
         <p className="text-small text-muted">Participants see their local time. You open access. Timed runs are unavailable because existing connections may reach prepared machines.</p>
         <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
       </> : <>
-        {people.isPending && <Loading what="accounts" />}
-        {people.isError && <ReadError what="Participants" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} />}
+        {step === 2 && people.isPending && <Loading what="accounts" />}
+        {step === 2 && people.isError && <ReadError what="Participants" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} />}
         {missing && <Note tone="warn">An account is no longer available. Clear the selection and choose active participants again.</Note>}
         {step === 1 ? <>
-          <p className="text-small text-muted">Add people individually or by Class. Later Class changes leave this roster intact.</p>
-          <div className="flex flex-wrap gap-2">
-            <SearchBox className="min-w-0 flex-1 basis-40" label="Find people" value={search} onChange={setSearch} />
-            <select className="input w-auto max-w-full" aria-label="Class" value={group} onChange={e => setGroup(e.target.value)}>
-              <option value="">All Classes</option>{classes.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <b className="mr-auto">{chosen.size} selected</b>
-            <Button variant="normal" size="sm" disabled={!visible.length} onClick={() => select([...new Set([...selected, ...visible.map(p => p.id)])])}>Add all shown ({visible.length})</Button>
-            <Button variant="plain" size="sm" onClick={() => select([])}>Clear</Button>
-          </div>
-          <div className="max-h-64 divide-y divide-line overflow-auto">
-            {visible.map(p => <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded p-2 hover:bg-hover has-checked:bg-active">
-              <input className="size-5 shrink-0" type="checkbox" aria-label={p.email} checked={chosen.has(p.id)} onChange={e => select(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
-              <Avatar email={p.email} size={32} />
-              <span>{p.email}<span className="block text-small text-muted">{p.classes.join(", ")}</span></span>
-            </label>)}
-            {people.isSuccess && !visible.length && <p>No matching accounts.</p>}
-          </div>
-          {roster.length > 0 && (group || search) && <div className="max-h-32 overflow-auto text-small"><b>Full selection</b>{roster.map(p => <p key={p.id}>{p.email}</p>)}</div>}
+          <PeoplePicker query={people} selection={of} line="These people get a seat, and nobody else: whoever joins or leaves a Class later changes nothing here. For work that follows a Class, assign it to the Class instead." />
         </> : <>
-          <div><h3 className="text-lead">{name}</h3><p className="mt-1 whitespace-pre-wrap">{description}</p></div>
+          <div><h3 className="name">{name}</h3><p className="mt-1 whitespace-pre-wrap">{description}</p></div>
           <div>
-            <h3 className="mb-2 flex items-center gap-2"><Users className="size-4 text-green" aria-hidden />Participants ({roster.length})</h3>
-            <ul className="grid max-h-56 gap-2 overflow-auto">{roster.map(p => <li className="flex items-center gap-2" key={p.id}><Avatar email={p.email} size={28} />{p.email}</li>)}</ul>
+            <h3 className="part mb-2 flex items-center gap-2"><Users className="size-4 text-green" aria-hidden />Participants ({roster.length})</h3>
+            <ul className="grid max-h-56 gap-2 overflow-auto">{roster.map(p => <li key={p.id}><FaceOf p={p} /></li>)}</ul>
           </div>
           <Note tone="info">Schedule Simulation sends a Learn invitation and adds one calendar entry per person. No Ranges start or reserve capacity until you prepare or launch.</Note>
           {create.isError && <Note tone="bad" role="alert">{create.error.message}</Note>}

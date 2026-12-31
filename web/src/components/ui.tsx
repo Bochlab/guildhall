@@ -3,6 +3,7 @@ import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tan
 import { cloneElement, lazy, Suspense, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import { api, ApiError } from "@/api/client"
 import type { SetupStatus } from "@/api/types"
+import { type BarKind, barTone } from "@/lib/bar"
 import { dropUnsaved, unsavedTitles } from "@/lib/unsaved"
 
 const SignOut = lazy(() => import("@/shared/SignOut"))
@@ -30,6 +31,17 @@ export function PageHeader({ title, line, children }: { title: ReactNode; line?:
       </div>
       {children}
     </div>
+  )
+}
+
+/** How far something is, as a bar: the one part that draws it. kind says what a full one means (lib/bar.ts). The number stands
+ * beside it in words, as the color says nothing alone. Without a value it only says that something is at work. */
+export function Bar({ label, value, max, kind = "done", text, className = "" }: { label: string; value?: number; max: number; kind?: BarKind; text?: string; className?: string }) {
+  if (value === undefined) return <progress className={`prog ${kind} ${className}`} aria-label={label} aria-valuetext={text} />
+  return (
+    <span className={`prog ${kind} ${className}`} data-tone={barTone(kind, value, max)} role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-valuetext={text}>
+      <i style={{ width: `${max > 0 ? Math.min(100, (100 * value) / max) : 0}%` }} />
+    </span>
   )
 }
 
@@ -156,8 +168,7 @@ export function Avatar({ email, avatar, size = 34 }: { email: string; avatar?: s
   )
 }
 
-/** The name a person goes by here: their email before the @. */
-export const nameOf = (email: string) => email.split("@")[0]
+export { nameOf } from "@/lib/names"
 
 /** A person's role in words. An Author may be an Instructor too; an Admin may do both. */
 export const roleOf = (p: { isAdmin: boolean; isInstructor: boolean; isAuthor: boolean }) =>

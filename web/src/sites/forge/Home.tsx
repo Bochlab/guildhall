@@ -41,7 +41,7 @@ export function Home() {
             <section className="way rounded-md" aria-labelledby="agent-title">
               <span className="ic"><Bot aria-hidden /></span>
               <div className="min-w-[min(100%,12rem)] flex-1">
-                <h2 id="agent-title" className="font-display text-body font-semibold">Let an AI agent help</h2>
+                <h2 id="agent-title" className="name">Let an AI agent help</h2>
                 <p className="text-small text-muted">With a key of yours it can change drafts, make a release and start a Test run on real machines. Only people approve and publish. <Link to="/profile#keys" className="text-accent underline">Your API keys</Link></p>
               </div>
               <Button type="button" variant="normal" onClick={() => setHelping(true)}>Set it up</Button>
