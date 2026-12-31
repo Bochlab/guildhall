@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"fmt"
-	"github.com/Bochlab/guildhall/internal/jobs"
 	"io"
 	"net"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/fakevm"
+	"github.com/Bochlab/guildhall/internal/jobs"
 )
 
 // audited is what the audit keeps of the participants of a Simulation, the oldest first.
