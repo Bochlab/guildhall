@@ -175,8 +175,8 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
       <>{me.isAdmin && <Button asChild variant="normal"><Link to="/admin/people"><UserPlus aria-hidden /> Invite someone</Link></Button>}{takeBack}</>],
     approved: [open?.problem ? <>It could not go live: {open.problem}{open.triesAt && <> Guildhall tries again at {minute(open.triesAt)}.</>}</> : "It goes live once Ludus holds what it needs.",
       <Button disabled={live.isPending} onClick={() => live.mutate(open!)}><RotateCcw aria-hidden /> {live.isPending ? "Trying..." : "Try again now"}</Button>, takeBack],
-    done: ["", p.kind === "course" && mayEnter(me, "teach") && <Button asChild variant="normal"><Link to={`/teach/assignments/new?course=${encodeURIComponent(p.slug)}`}>Assign it</Link></Button>, <InLibrary p={p}>Open it in the Library</InLibrary>],
-    retired: ["", undefined, <InLibrary p={p}>Bring it back in the Library</InLibrary>],
+    done: ["", p.kind === "course" && mayEnter(me, "teach") && <Button asChild variant="normal"><Link to={`/teach/assignments/new?course=${encodeURIComponent(p.slug)}`}>Assign it</Link></Button>, <InLibrary p={p}>View published release</InLibrary>],
+    retired: ["", undefined, <InLibrary p={p}>Review retired release</InLibrary>],
   }
   const [line, main, more] = says[now]
   return (

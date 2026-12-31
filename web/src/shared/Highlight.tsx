@@ -9,6 +9,16 @@ for (const [name, grammar] of Object.entries({ bash, python, json, yaml, powersh
   hljs.registerLanguage(name, grammar)
 }
 
+// Packer files use HCL. Highlight common tokens for review and leave expressions intact.
+hljs.registerLanguage("hcl", h => ({
+  contains: [
+    h.HASH_COMMENT_MODE, h.C_LINE_COMMENT_MODE, h.C_BLOCK_COMMENT_MODE, h.QUOTE_STRING_MODE,
+    { scope: "attr", match: /[\w-]+(?=\s*=)/ },
+    { scope: "keyword", match: /\b(?:source|build|variable|provisioner|locals|packer|post-processor)\b/ },
+    { scope: "literal", match: /\b(?:true|false|null)\b/ }, h.NUMBER_MODE,
+  ],
+}))
+
 /** Where the colors of a text go: from, to and the class of each. */
 export function colors(source: string, language: string) {
   const all: { from: number; to: number; class: string }[] = []

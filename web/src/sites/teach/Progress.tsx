@@ -55,7 +55,7 @@ export function CourseTrainees({ k, c, list, person }: { k: OpenCourse; c: Cours
   const from = (useLocation().state as { from?: number } | null)?.from
   useEffect(() => { if (person === null && from) document.getElementById(`trainee-${from}`)?.focus() }, [person, from])
   const titles = new Map(c.units.map((u) => [u.key, u.title]))
-  if (person !== null) return <TraineeAttemptsView courseId={c.id} personId={person} />
+  if (person !== null) return <TraineeAttemptsView guide={c.style === "exam" ? undefined : k.at} courseId={c.id} personId={person} />
   if (list.length === 0) {
     const past = c.status === "retired" || c.status === "replaced"
     return (
@@ -339,7 +339,7 @@ function TimelineView({ courseId, personId }: { courseId: number; personId: numb
 }
 
 /** One person's Attempts in a Course, each Check beside what it expected and what was found. */
-function TraineeAttemptsView({ courseId, personId }: { courseId: number; personId: number }) {
+function TraineeAttemptsView({ courseId, personId, guide }: { guide?: OpenCourse["at"]; courseId: number; personId: number }) {
   const q = useQuery({ queryKey: ["trainee-attempts", courseId, personId], queryFn: () => api<TraineeAttempts>(`/api/courses/${courseId}/trainees/${personId}`) })
   const t = q.data
   // Opened, focus goes to the person's name, as Reviews moves it to the picked item's detail.
@@ -364,6 +364,7 @@ function TraineeAttemptsView({ courseId, personId }: { courseId: number; personI
               <span className="w-32"><UnitsBar s={t.standing} who={nameOf(t.email)} /></span>
             </span>
           </div>
+          {guide && <CoachLink t={t} at={guide} />}
           {t.sittings.length > 0 && (
             <section className="mt-1" aria-label="Sittings">
               <h3 className="section-title mb-1.5">Sittings</h3>
@@ -414,4 +415,14 @@ function TraineeAttemptsView({ courseId, personId }: { courseId: number; personI
       )}
     </>
   )
+}
+
+function CoachLink({ t, at }: { t: TraineeAttempts; at: OpenCourse["at"] }) {
+  const last = t.units.flatMap(u => u.attempts.filter(a => a.gradedAt && !a.givenBack && a.courseVersion === t.measuredVersion).map(a => ({ u, a }))).sort((a, b) => b.a.id - a.a.id)[0]
+  const missed = last?.a.results.find(r => !r.passed && !r.reason)
+  const focus = missed ? "&" + new URLSearchParams({ unit: last.u.key, check: missed.key }) : ""
+  return <div className="panel mb-4 grid justify-items-start gap-2">
+    {missed && <p>Last attempt · {last.u.title} · {missed.description}</p>}
+    <Button asChild variant="normal"><Link to={at("/guide", String(t.measuredId)) + focus}>Instructor guide · v{t.measuredVersion}</Link></Button>
+  </div>
 }

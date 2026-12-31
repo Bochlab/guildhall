@@ -74,6 +74,8 @@ type Attempt struct {
 	RangeConfirmed bool
 	Note           string
 	GivenBack      bool
+	SimulationID   int64
+	Incomplete     bool
 }
 
 type AuSession struct {
@@ -174,6 +176,7 @@ type CampaignPortfolio struct {
 	Mark           string
 	PreviousMark   string
 	SharedFeedback string
+	ReleasedAt     Time
 }
 
 type CampaignReceipt struct {
@@ -335,6 +338,12 @@ type CourseSetting struct {
 	Scoreboard bool
 }
 
+type CourseStart struct {
+	PersonID  int64
+	CourseID  int64
+	StartedAt Time
+}
+
 type CourseVersionLaunch struct {
 	PersonID   int64
 	CourseID   int64
@@ -408,6 +417,12 @@ type HintsOpened struct {
 	CheckKey string
 	Opened   int32
 	OpenedAt Time
+}
+
+type InstructorGuide struct {
+	CourseID int64
+	Revision int64
+	Notes    string
 }
 
 type Job struct {
@@ -753,6 +768,20 @@ type RevisionFile struct {
 	Sha256     string
 }
 
+type Scenario struct {
+	ID          int64
+	Name        string
+	Description string
+	BlueprintID int64
+	CourseID    int64
+	Unit        string
+	Previous    int64
+	Minutes     int32
+	Rules       string
+	Resources   string
+	Guide       string
+}
+
 type Session struct {
 	TokenHash []byte
 	PersonID  int64
@@ -784,6 +813,53 @@ type SignInPlace struct {
 	At       Time
 }
 
+type Simulation struct {
+	ID               int64
+	ScenarioID       int64
+	InstructorID     sql.NullInt64
+	Name             string
+	Description      string
+	StartsAt         Time
+	State            string
+	ScheduleRevision int64
+	PreviousStart    Time
+	Cancelled        bool
+}
+
+type SimulationHelp struct {
+	SimulationID int64
+	PersonID     int64
+	Task         string
+	Requested    Time
+	Acknowledged Time
+	Resolved     Time
+}
+
+type SimulationPriorRange struct {
+	SimulationID int64
+	PersonID     int64
+	RangeID      int64
+}
+
+type SimulationRemoval struct {
+	SimulationID int64
+	PersonID     int64
+	RangeID      int64
+	Observation  string
+}
+
+type SimulationSeat struct {
+	SimulationID   int64
+	PersonID       int64
+	RangeID        sql.NullInt64
+	LastRange      int64
+	Problem        string
+	RetryAt        Time
+	RemovalStalled bool
+	Feedback       string
+	ReviewedAt     Time
+}
+
 type Source struct {
 	ID            int64
 	Url           string
@@ -799,6 +875,14 @@ type Source struct {
 	Problem       string
 	LinkedBy      int64
 	CreatedBy     string
+}
+
+type StudyPath struct {
+	ID          int64
+	Revision    int64
+	Draft       string
+	Published   string
+	PublishedAt Time
 }
 
 type TestRun struct {

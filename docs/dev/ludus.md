@@ -49,9 +49,21 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - `GET /vm/console/ticket?VMID=<proxmoxID>` works as the user named, and answers 404 for a VM outside their Ranges. The ticket is good for one WebSocket (`/vm/console/view?ticket=`, raw VNC), the one path that needs no API key.
 - There is no clipboard: Proxmox can offer one, but Ludus does not turn it on. So Guildhall opens the Workstation by [remote desktop](ranges.md#access-to-a-range), and this screen only while that does not answer.
 
+## Template reviews
+
+The Admin upload accepts a Packer file or an archive through the existing bounded archive reader. The Forge checks the Packer name and paths. Review shows the files from the same archive format used for installation. A single-use approval binds the Admin, upload bytes, Ludus server, address and certificate for 15 minutes. Recheck access, name availability, storage and trust before saving the approved dependency. The separate install confirmation uses the existing dependency checks, upload without force and build path. The audit records the approved digest. Never log the files or review token.
+
+Ludus 2.3.11 combines visible Packer recipes with Proxmox QEMU templates by name. A VM template may have no readable recipe. Keep the Source's reported state separate from what the service identity sees. Source links prefill a review, and never authorize an install. A catalog sync could change the content behind a name.
+
 ## Sources, roles and collections
 
-Admin → Ludus → Sources reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
+Standalone Galaxy installation uses the Community API in Ludus 2.3.11. The Admin reviews an exact release. A single-use confirmation lasts 15 minutes and belongs to that Admin. Under the same name claim as publication and repair, Guildhall checks the package, server, affected designs and Admin access again. Existing copies and additional downloads block the change. Ludus has no switch here to suppress dependency installation.
+
+For roles, Guildhall resolves the Galaxy repository and prepares a deterministic tar from its GitHub tag. The upload includes a matching `meta/version.yml` for Ludus to record. For collections, Guildhall checks the Galaxy artifact digest and asks Ludus to download the exact version through `POST /ansible/collection`. Neither installation uses force. Only a matching global receipt from `GET /ansible` completes the install. It cannot verify installed bytes. Audit records the digest and outcome. A Galaxy dependency's archive holds its reviewed digest so repairs and Test run restores can reject changed packages.
+
+The Range Library reads the Community routes `GET /templates`, `GET /templates/status` and `GET /ansible` once per refresh. A failed read leaves the previous snapshot visible with its timestamp and disables changes. A global receipt describes the shared version. The service account's personal copy can differ, and says nothing about other users' copies. A template name alone cannot identify the recipe behind a manually created VM. A build gives no evidence of a successful Test run.
+
+The library reads a separate index of Source offers so that polling builds never fetches all the catalogs. The Sources tab itself reads `GET /sources` and requests `GET /sources/{id}/catalog` only after selection. The admin identity sees Sources from other owners. Keep both requests behind the Admin permission. Validate Source IDs on list and lookup. Filter address-like values even in descriptions and version fields. Repository addresses, raw sync errors and Git collection URLs can contain secrets. A catalog reports installation state from Ludus. It cannot confer Guildhall approval. Forge linked repositories remain a separate authoring workflow.
 
 The repository root provides a native Source for the [directory course drafts](../../courses/README.md). Register a clean archive with the Source picker before testing installation.
 

@@ -95,8 +95,9 @@ test("an Admin who works alone changes a Course and publishes it", async () => {
   await page.goto("/forge")
   const text = main(page).getByRole("textbox", { name: "Page" })
   await takes("change and publish", async (press) => {
-    await press(menu(page, "Projects"))
+    await press(menu(page, "Courses"))
     await press(main(page).getByRole("link", { name: /^Linux first steps/ }))
+    await press(main(page).getByRole("button", { name: "Edit Course", exact: true }))
     await text.press("ControlOrMeta+End")
     await page.keyboard.type(" Ask when you are stuck.")
     await press(page.getByRole("button", { name: "Save", exact: true }))

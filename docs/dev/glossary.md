@@ -14,9 +14,21 @@ _Avoid_: Module, lesson (for the whole)
 
 The Learn page for assigned Campaigns and self-paced collections of Public Courses. A self-paced path suggests an order. It grants no access and creates no Class record. The Path button inside an outline shows its map.
 
-**My learning**
+**Instructor guide**
 
-Home shows the next lesson once, above My learning. Open Path returns to a saved path. Other active and saved Courses link to their previews. Expand Completed to review passed Courses. Save for later stores version IDs in the signed-in learner’s browser. It records no attempt. A replacement version needs a new bookmark. Removing a link leaves recorded work intact.
+A teaching aid tied to a Course version. Instructors and Admins can read coaching prompts, hints, solutions and verification steps in Teach, and share notes for that version. Exams have no guide.
+
+**Scenario**
+
+A reusable exercise in Forge. It links to a published Range design for practice or a specific Course Lab or CTF activity for grading. An instructor can use it for several Simulations.
+
+**Simulation**
+
+One scheduled run of a Scenario. The instructor chooses participants, prepares a separate Range for each person, opens access and ends the run in Teach. Each participant sees their own invitation, workspace and results in Learn. Graded runs keep separate scores from the Course.
+
+**Portfolio**
+
+Home links to the learner’s private Portfolio. Results holds recorded outcomes, Current collects active work, Schedule lists dates and Saved holds bookmarks. A Campaign submission is a report shared for review within one Campaign. Open Path returns to a saved path. Start Course records the release on the server, even before the first VM launch or submission. Continue resumes active work. Saved Courses open their previews. Open Results to review completed work. Save for later stores version IDs in the signed-in learner’s browser. It records no attempt. A replacement version needs a new bookmark. Removing a link leaves recorded work intact.
 
 **Course package**:
 The cmi5 ZIP of one Course: its `cmi5.xml`, one Guildhall entry and learner data per assignable unit, and the Course's pages and media, never its answers, Checks or range configs. Guildhall generates it the same way every time.
@@ -169,6 +181,9 @@ _Avoid_: Rank (that is a Range design's), tier, grade
 
 ## Ranges
 
+**Range Library**:
+The Admin pages for images and templates, Ansible roles and collections, Ludus Sources and Jobs. Forge groups published content with Courses and Ranges.
+
 **Range design**:
 What a Range is made from: its VMs and networks, with the roles and templates it needs. An Author writes one in the Forge, and several Courses may use it. Files, code and the API call it `blueprint`, which is Ludus's word.
 _Avoid_: Blueprint (in what people read), lab, environment, scenario, template (for the whole range)
@@ -212,7 +227,7 @@ The part of Guildhall where Authors make, test and publish content.
 _Avoid_: editor (for the whole)
 
 **Project**:
-One Course (a CTF or an Exam too) or one Range design in the Forge, with its revisions and releases. An Author can make it there, upload it or link it to a Git repository. The pages show one state: Draft, Being tested, Waiting for review, Published or Retired, and Published with newer changes shows both.
+The internal name for one Course (including CTFs and Exams) or one Range design in the Forge, with its revisions and releases. An Author can make it there, upload it or link it to a Git repository. The pages show one state: Draft, Being tested, Waiting for review, Published or Retired, and Published with newer changes shows both.
 _Avoid_: Repository, folder, workspace
 
 **Revision**:

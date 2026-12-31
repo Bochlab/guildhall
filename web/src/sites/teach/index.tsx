@@ -1,8 +1,10 @@
-import { ClipboardCheck, ClipboardList, Users } from "lucide-react"
+import { Play, BookOpen, Activity, ClipboardCheck, ClipboardList, Users } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
 
+const Active = onOpen(() => import("./Coaching"), "Active")
+const Guide = onOpen(() => import("./Coaching"), "Guide")
 const Classes = onOpen(() => import("./Classes"), "Classes")
 const Everyone = onOpen(() => import("./Classes"), "Everyone")
 const ClassPage = onOpen(() => import("./Classes"), "ClassPage")
@@ -17,14 +19,22 @@ const AssignmentRange = onOpen(() => import("./Range"), "AssignmentRange")
 const ClassRange = onOpen(() => import("./Range"), "ClassRange")
 const Reviews = onOpen(() => import("./Reviews"), "Reviews")
 
+const Simulations = onOpen(() => import("./Simulations"), "Simulations")
+
 const MENU: MenuEntry[] = [
+  { path: "/teach/active", label: "Active", icon: Activity },
+  { path: "/teach/courses", label: "Courses", icon: BookOpen },
   { path: "/teach/classes", label: "Classes", icon: Users, tabs: [{ path: "/teach/classes", label: "Classes" }, { path: "/teach/classes/everyone", label: "Everyone" }] },
+  { path: "/teach/simulations", label: "Simulations", icon: Play },
   { path: "/teach/assignments", label: "Assignments", icon: ClipboardList,
-    tabs: [{ path: "/teach/assignments", label: "Assigned" }, { path: "/teach/courses", label: "Courses" }, { path: "/teach/designs", label: "Range designs" }] },
+    tabs: [{ path: "/teach/assignments", label: "Assigned" }, { path: "/teach/designs", label: "Range designs" }] },
   { path: "/teach/reviews", label: "Reviews", icon: ClipboardCheck, count: true },
 ]
 
 const PAGES: SitePage[] = [
+  { path: "/teach/simulations", title: "Simulations", Page: Simulations, wide: true },
+  { path: "/teach/active", title: "In progress", Page: Active, wide: true },
+  { path: "/teach/courses/:slug/guide", title: "Instructor guide", Page: Guide },
   { path: "/teach", title: "Teach", Page: Home },
   { path: "/teach/classes", title: "Classes", Page: Classes, wide: true },
   { path: "/teach/classes/everyone", title: "Everyone", Page: Everyone, wide: true },

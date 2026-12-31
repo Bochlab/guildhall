@@ -12,8 +12,8 @@ import (
 // accessEnds matches the statements that can take a person's access away: a role, a disable, a Class left, an Assignment, a
 // Course made Private, an Exam ended, an LMS turned off. A Course retired is none: who started it goes on.
 var accessEnds = regexp.MustCompile(`(?s)^(UPDATE people SET .*\b(is_admin|is_instructor|disabled) =|` +
-	`DELETE FROM (classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
-	`UPDATE (assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
+	`DELETE FROM (ranges|classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
+	`UPDATE (simulations|assignments|assignment_people|assignment_classes|campaign_courses|course_settings)\b|` +
 	`UPDATE lms SET name\b|INSERT INTO course_settings .*\bpublic\b|INSERT INTO exam_takes .*\bended_at =)`)
 
 // endLostDeliveries ends each delivery, and the grants of each AU in progress, whose person no longer has any of the

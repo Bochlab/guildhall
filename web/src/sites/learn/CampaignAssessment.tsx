@@ -93,7 +93,7 @@ export function LearnCampaignAssessment({ id, open, locked, steps, completed }: 
         <FolderOpen aria-hidden className="size-5 shrink-0 text-violet" />
         <div className="min-w-0 flex-1 basis-48">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id={`${heading}-portfolio`} className="font-display text-lead font-bold">Portfolio</h3>
+            <h3 id={`${heading}-portfolio`} className="font-display text-lead font-bold">Campaign submission</h3>
             {draft ? <Badge tone="warn">Unsubmitted changes</Badge> : replacing && <Badge tone="ok">Submitted</Badge>}
           </div>
           {!showPortfolio && !replacing && !draft && <p className="text-small text-muted">Bring your Course reports together when you’re ready to submit.</p>}
@@ -105,7 +105,7 @@ export function LearnCampaignAssessment({ id, open, locked, steps, completed }: 
         {(showPortfolio || expanded !== undefined) && <>
           {!mark && !open && <Note tone="warn">The Campaign submission window is closed.</Note>}
           {canEdit || draft ? <div className="grid min-w-0 max-w-[75ch] gap-2">
-            <p id={`${heading}-guidance`} className="text-small text-muted">Only the portfolio below goes to staff. Edits stay in this tab until you submit. Remove passwords, access tokens, private keys and personal data.</p>
+            <p id={`${heading}-guidance`} className="text-small text-muted">Only this Campaign submission goes to staff. Your personal Portfolio stays private. Edits stay in this tab until you submit. Remove passwords, access tokens, private keys and personal data.</p>
             <Suspense fallback={<Loading what="the portfolio editor" />}>
               <PortfolioEditor steps={steps} value={text} readOnly={!canEdit || save.isPending || conflict}
                 describedBy={`${heading}-guidance ${heading}-count`} invalid={tooLong}

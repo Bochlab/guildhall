@@ -279,3 +279,29 @@ func (s *Server) ludusSources(w http.ResponseWriter, r *http.Request, _ identity
 		fail(w, http.StatusBadGateway, "Could not read Sources from Ludus.")
 	}
 }
+
+func (s *Server) library(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	ctx, cancel := context.WithTimeout(s.ludus.Pin(r.Context()), 20*time.Second)
+	defer cancel()
+	data, err := s.cat.Library(ctx)
+	libraryReply(w, data, err)
+}
+
+func (s *Server) libraryOffers(w http.ResponseWriter, r *http.Request, _ identity.Person) {
+	ctx, cancel := context.WithTimeout(s.ludus.Pin(r.Context()), 20*time.Second)
+	defer cancel()
+	data, err := s.cat.LibraryOffers(ctx)
+	libraryReply(w, data, err)
+}
+
+func libraryReply(w http.ResponseWriter, data any, err error) {
+	var status *ludus.StatusError
+	switch {
+	case err == nil:
+		reply(w, http.StatusOK, data)
+	case errors.As(err, &status) && (status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden):
+		fail(w, http.StatusBadGateway, "Ludus refused access. Check the Admin key and its permissions on the Ludus page.")
+	default:
+		fail(w, http.StatusBadGateway, "Check the connection on the Ludus page, then retry.")
+	}
+}

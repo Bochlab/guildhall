@@ -248,7 +248,7 @@ test("Home offers to continue the Range Unit last worked on", async () => {
 
 test("follow a Course's Trainees to an Attempt, and a Class's grid", async () => {
   test.setTimeout(180_000)
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Linux first steps", exact: true }).click()
   const drawer = page.getByRole("main")
   await drawer.getByRole("link", { name: /^People/ }).click()

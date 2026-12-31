@@ -149,6 +149,7 @@ test("Approve on a page whose release a newer one replaced is refused, and the p
   await page.keyboard.press("Escape")
   await page.goto("/forge/projects")
   await page.getByRole("main").getByRole("link", { name: /Geology/ }).first().click()
+  await page.getByRole("button", { name: "Read the changes" }).click()
   await expect(page.getByRole("button", { name: "Approve and publish" })).toBeEnabled()
   // An activity of a publisher's can give answers away where Guildhall cannot see it: the approver is told.
   await expect(page.getByText(/It holds a publisher's cmi5 package/)).toBeVisible()
@@ -166,7 +167,7 @@ test("Approve on a page whose release a newer one replaced is refused, and the p
   expect(list.filter((c) => c.slug === slug && c.status === "approved")).toHaveLength(1)
   await page.getByRole("button", { name: "Approve and publish" }).click()
   await expect(stands(page).getByText("Published", { exact: true })).toBeVisible()
-  await page.getByRole("link", { name: "Open it in the Library" }).click()
+  await page.getByRole("link", { name: "View published release" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Introduction to Geology" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Retire" })).toBeEnabled()
 })

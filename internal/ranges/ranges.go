@@ -85,6 +85,7 @@ var (
 // Unit names the Range Unit of a Course a Range is launched for; the zero Unit is a Range launched by itself.
 // Checks are the unit's, as stored: the launch makes a Range's secrets for those that name a VM.
 type Unit struct {
+	Simulation    int64
 	Course, Key   string
 	CourseID      int64 // the Course version launched from, when known
 	Sitting       int64 // the Exam sitting (its Assignment) launched in; 0 outside an Exam
@@ -228,7 +229,7 @@ func New(pool *db.DB, lc *ludus.Client, cfg Config, log *slog.Logger) (*Ranges, 
 	r.held = held
 	r.jobs = jobs.New(pool, log, cfg.Poll, []jobs.Kind{
 		{Name: jobRange, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.gaveUp, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, false) }},
-		{Name: jobDestroy, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.destroyGaveUp, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, true) }},
+		{Name: jobDestroy, Limit: workers, Timeout: cfg.Timeout, GaveUp: r.destroyGaveUp, RetryChanged: seatRetry, Run: func(ctx context.Context, j jobs.Job) error { return r.work(ctx, j, true) }},
 		{Name: jobGrade, Limit: workers, Timeout: 2 * time.Minute, Run: r.grade}, // an events query may take 90 seconds
 		{Name: jobTest, Limit: workers, Timeout: 2 * time.Minute, Run: r.gradeTest},
 		{Name: jobLudusUser, Limit: workers, Timeout: 3 * time.Minute, Run: r.deleteLudusUser},
@@ -373,7 +374,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 				state = "queued"
 			}
 		}
-		if unit.Course != "" {
+		if unit.Course != "" && unit.Simulation == 0 {
 			held, err := q.HoldsUnitRange(ctx, db.HoldsUnitRangeParams{PersonID: p.ID, Course: unit.Course, Unit: unit.Key})
 			if err != nil || held {
 				return cmp.Or(err, ErrUnitHeld)
@@ -417,13 +418,25 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 		if err != nil {
 			return err
 		}
+		if unit.Simulation != 0 {
+			if err := q.KeepPreviousSeat(ctx, db.KeepPreviousSeatParams{SimulationID: unit.Simulation, PersonID: p.ID}); err != nil {
+				return err
+			}
+			n, err := q.BindSeat(ctx, db.BindSeatParams{SimulationID: unit.Simulation, PersonID: p.ID, NewRange: row.ID})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return ErrUnitHeld
+			}
+		}
 		if run.ID != 0 {
 			if err := q.TestRunRange(ctx, db.TestRunRangeParams{ID: run.ID, RangeID: row.ID}); err != nil {
 				return err
 			}
 		}
 		// A launch from the Ranges page of the Approved version is what a Blueprint Assignment asks for; a test deploy or a Range Unit is not.
-		if unit.Course == "" && unit.Release == 0 && b.Status == "approved" {
+		if unit.Simulation == 0 && unit.Course == "" && unit.Release == 0 && b.Status == "approved" {
 			if err := q.RecordLaunch(ctx, db.RecordLaunchParams{PersonID: p.ID, Slug: b.Slug}); err != nil {
 				return err
 			}
@@ -437,7 +450,7 @@ func (r *Ranges) Launch(ctx context.Context, p db.Person, blueprintID int64, wor
 			}
 		}
 		// A Range Unit's launch is activity in its Course, kept after the Range is gone.
-		if unit.Course != "" {
+		if unit.Course != "" && unit.Simulation == 0 {
 			if err := q.RecordCourseLaunch(ctx, db.RecordCourseLaunchParams{PersonID: p.ID, Course: unit.Course}); err != nil {
 				return err
 			}
@@ -714,6 +727,8 @@ func (r *Ranges) list(ctx context.Context, who db.People) ([]api.Range, error) {
 			EndsAt: x.EndsAt, Extended: x.Extended, Workstation: x.Workstation, Course: x.Course, Unit: x.Unit,
 			Steps: x.Steps, Step: x.Step, CreateAttemptedAt: x.CreateAttemptedAt},
 			x.BlueprintName, x.BlueprintVersion, x.OwnerEmail, s.RangeLifetimeOn, x.Usual)
+		rg.Release = x.CourseID.Int64
+		rg.Simulation, rg.SimulationID = x.Simulation != 0, x.Simulation
 		rg.Position, rg.CourseTitle = place[x.ID], x.CourseTitle
 		if x.Unit != "" {
 			us, ok := units[x.CourseID.Int64]
@@ -787,6 +802,27 @@ type DestroyRequest struct {
 	Retry        bool
 }
 
+func removalRequest(p db.Person, row db.Range) DestroyRequest {
+	d := DestroyRequest{OwnerID: row.PersonID, Reason: ReasonOwner, Retry: row.State == "destroying"}
+	// As in destroy, a number means the create may have reached Ludus even without an acknowledgement.
+	if row.Number.Valid {
+		d.LudusRangeID = row.LudusRangeID
+	}
+	switch queued := row.State == "queued"; {
+	case row.PersonID != p.ID && p.IsAdmin && queued:
+		d.Reason = ReasonAdminLeftQueue
+	case row.PersonID != p.ID && p.IsAdmin:
+		d.Reason = ReasonAdmin
+	case row.PersonID != p.ID && queued:
+		d.Reason = ReasonInstructorLeftQueue
+	case row.PersonID != p.ID:
+		d.Reason = ReasonInstructor
+	case queued:
+		d.Reason = ReasonOwnerLeftQueue
+	}
+	return d
+}
+
 // Destroy marks a Range p looks after for removal from Ludus and queues it. keep records the request in the same
 // transaction: the request, the move to destroying and the queued job commit together, or none does. The Range keeps
 // correlation, the request's ID, as the cause its worker reports under, unless it was being destroyed already.
@@ -802,23 +838,7 @@ func (r *Ranges) Destroy(ctx context.Context, p db.Person, id int64, useSubmit b
 		if err != nil {
 			return err
 		}
-		d = DestroyRequest{OwnerID: row.PersonID, Reason: ReasonOwner, Retry: row.State == "destroying"}
-		// As in destroy, a number means the create may have reached Ludus even without an acknowledgement.
-		if row.Number.Valid {
-			d.LudusRangeID = row.LudusRangeID
-		}
-		switch queued := row.State == "queued"; {
-		case row.PersonID != p.ID && p.IsAdmin && queued:
-			d.Reason = ReasonAdminLeftQueue
-		case row.PersonID != p.ID && p.IsAdmin:
-			d.Reason = ReasonAdmin
-		case row.PersonID != p.ID && queued:
-			d.Reason = ReasonInstructorLeftQueue
-		case row.PersonID != p.ID:
-			d.Reason = ReasonInstructor
-		case queued:
-			d.Reason = ReasonOwnerLeftQueue
-		}
+		d = removalRequest(p, row)
 		if row.PersonID == p.ID && !d.Retry {
 			waiting, err := q.WaitingExamAttempts(ctx, id)
 			if err != nil {
@@ -1033,6 +1053,10 @@ func (r *Ranges) Topology(ctx context.Context, p db.Person, id int64) (api.Topol
 		}
 		live = lr.VMs
 	}
+	return topologyOf(t, live)
+}
+
+func topologyOf(t target, live []ludus.VM) (api.Topology, error) {
 	vms, network, err := catalog.Network(t.config, t.ws)
 	if err != nil {
 		return api.Topology{}, err
@@ -1166,6 +1190,10 @@ func (r *Ranges) target(ctx context.Context, p db.Person, id int64) (target, err
 	if err != nil {
 		return target{}, err
 	}
+	return r.targetOf(ctx, row)
+}
+
+func (r *Ranges) targetOf(ctx context.Context, row db.Range) (target, error) {
 	q := db.New(r.pool)
 	owner, err := q.GetPerson(ctx, row.PersonID)
 	if err != nil {
@@ -1217,6 +1245,15 @@ func (r *Ranges) owned(ctx context.Context, p db.Person, id int64) (db.Range, er
 	row, err := db.Or(ctx, r.pool).GetRange(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.PersonID != p.ID && !p.IsAdmin) {
 		return db.Range{}, ErrNotFound
+	}
+	if err == nil && !p.IsAdmin {
+		locked, e := db.Or(ctx, r.pool).LockedSeat(ctx, sql.NullInt64{Int64: id, Valid: true})
+		if e != nil {
+			return row, e
+		}
+		if locked {
+			return db.Range{}, ErrNotFound
+		}
 	}
 	return row, err
 }
@@ -1372,8 +1409,15 @@ func (r *Ranges) gaveUp(ctx context.Context, q *db.Queries, id int64, err error)
 	return r.endTest(ctx, q, id, err.Error())
 }
 
+func seatRetry(ctx context.Context, q *db.Queries, id int64, at db.Time) error {
+	return q.SeatRetry(ctx, db.SeatRetryParams{Equipment: id, RetryAt: at})
+}
+
 // destroyGaveUp says in the audit that a Range's destroy was given up. It stays destroying, for a later Destroy to retry.
 func (r *Ranges) destroyGaveUp(ctx context.Context, q *db.Queries, id int64, _ error) error {
+	if err := q.SeatRetry(ctx, db.SeatRetryParams{Equipment: id, RemovalStalled: true}); err != nil {
+		return err
+	}
 	return r.stillDestroying(ctx, q, id, "range.destroy_gave_up")
 }
 
@@ -2169,6 +2213,9 @@ func (r *Ranges) forget(ctx context.Context, row db.Range, userID string, lr lud
 // A Destroy may have committed or another observer removed the Range during the Ludus lookup.
 // Only the caller that removes the row records its final observation, under the cause on that row.
 func (r *Ranges) finish(ctx context.Context, q *db.Queries, id int64, action string) error {
+	if err := q.ObserveSeatRemoval(ctx, db.ObserveSeatRemovalParams{Equipment: id, Observation: action}); err != nil {
+		return err
+	}
 	row, err := q.DeleteRange(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil

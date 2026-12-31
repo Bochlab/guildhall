@@ -21,6 +21,12 @@ Draw when the picture says something that a list cannot: what is joined to what,
 - **It fits its page.** It is laid out for the width there is, scrolls with the page, and does not zoom or pan by accident.
 - A screenshot decides. Look at line ends and labels at full size, at 390 and 1440 pixels, and at 2560 when the layout is new.
 
+### Ordered Paths and Simulation rosters
+
+A self-paced Path suggests an order. A Campaign enforces it. Put the learning goal, entry knowledge, equipment and known effort above the list and map so both views explain the same choices. Keep version IDs in saved Path links. Match an assigned sequence by its visible ordered releases, even when the name changes. Preserve separate assignment windows.
+
+An author edits one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a comparison table and an adjacent read-only machine panel. On narrow screens the table becomes cards and the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
+
 ## React Flow
 
 | Drawing | Where | What it uses |

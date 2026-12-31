@@ -961,6 +961,20 @@ func (q *Queries) AddRevisionFile(ctx context.Context, arg AddRevisionFileParams
 	return err
 }
 
+const addSeat = `-- name: AddSeat :exec
+INSERT INTO simulation_seats (simulation_id,person_id) VALUES ($1,$2)
+`
+
+type AddSeatParams struct {
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) AddSeat(ctx context.Context, arg AddSeatParams) error {
+	_, err := q.db.ExecContext(ctx, addSeat, arg.SimulationID, arg.PersonID)
+	return err
+}
+
 const addSource = `-- name: AddSource :one
 INSERT INTO sources (url, ref, private, username, credential, host_key, linked_by, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, url, ref, private, username, credential, host_key, commit_id, commit_author, commit_message, pulled_at, problem, linked_by, created_by
 `
@@ -1054,6 +1068,17 @@ type AddStatementTermParams struct {
 func (q *Queries) AddStatementTerm(ctx context.Context, arg AddStatementTermParams) error {
 	_, err := q.db.ExecContext(ctx, addStatementTerm, arg.StatementID, arg.Term, arg.Broad)
 	return err
+}
+
+const addStudyPath = `-- name: AddStudyPath :one
+INSERT INTO study_paths (draft) VALUES ($1) RETURNING id
+`
+
+func (q *Queries) AddStudyPath(ctx context.Context, draft string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, addStudyPath, draft)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const addTestRun = `-- name: AddTestRun :one
@@ -1283,6 +1308,35 @@ func (q *Queries) ApprovedCourse(ctx context.Context, slug string) (int64, error
 	return id, err
 }
 
+const askForHelp = `-- name: AskForHelp :execrows
+INSERT INTO simulation_help (simulation_id,person_id,task,requested)
+SELECT s.id,z.person_id,CAST($1 AS text),CAST($2 AS timestamptz)
+FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id
+WHERE s.id = $3 AND z.person_id = $4 AND s.state <> 'ended'
+ON CONFLICT(simulation_id,person_id) DO UPDATE SET task=excluded.task,requested=excluded.requested,acknowledged=NULL,resolved=NULL
+WHERE simulation_help.resolved IS NOT NULL AND simulation_help.requested < excluded.requested
+`
+
+type AskForHelpParams struct {
+	Task       string
+	At         Time
+	Simulation int64
+	Person     int64
+}
+
+func (q *Queries) AskForHelp(ctx context.Context, arg AskForHelpParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, askForHelp,
+		arg.Task,
+		arg.At,
+		arg.Simulation,
+		arg.Person,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const assignmentReach = `-- name: AssignmentReach :many
 SELECT CAST('person' AS text) AS kind, ap.person_id AS id FROM assignment_people ap WHERE ap.assignment_id = $1
 UNION ALL SELECT CAST('class' AS text), ac.class_id FROM assignment_classes ac WHERE ac.assignment_id = $1
@@ -1466,8 +1520,23 @@ func (q *Queries) AuditEvents(ctx context.Context, arg AuditEventsParams) ([]Aud
 	return items, nil
 }
 
+const beginCourse = `-- name: BeginCourse :exec
+INSERT INTO course_starts (person_id, course_id) VALUES ($1, $2)
+ON CONFLICT (person_id, course_id) DO NOTHING
+`
+
+type BeginCourseParams struct {
+	PersonID int64
+	CourseID int64
+}
+
+func (q *Queries) BeginCourse(ctx context.Context, arg BeginCourseParams) error {
+	_, err := q.db.ExecContext(ctx, beginCourse, arg.PersonID, arg.CourseID)
+	return err
+}
+
 const beingGraded = `-- name: BeingGraded :many
-SELECT DISTINCT person_id FROM attempts WHERE course = $1 AND graded_at IS NULL
+SELECT DISTINCT person_id FROM attempts WHERE simulation_id=0 AND course = $1 AND graded_at IS NULL
 `
 
 // The people with a Submit of the Course that is not graded yet.
@@ -1492,6 +1561,26 @@ func (q *Queries) BeingGraded(ctx context.Context, course string) ([]int64, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const bindSeat = `-- name: BindSeat :execrows
+UPDATE simulation_seats SET range_id = CAST($1 AS bigint), last_range = CAST($1 AS bigint), problem = '', retry_at = NULL, removal_stalled = false
+WHERE simulation_id = $2 AND person_id = $3 AND range_id IS NULL
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = $2 AND s.state IN ('preparing','live'))
+`
+
+type BindSeatParams struct {
+	NewRange     int64
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) BindSeat(ctx context.Context, arg BindSeatParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, bindSeat, arg.NewRange, arg.SimulationID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const blueprintCollections = `-- name: BlueprintCollections :many
@@ -1930,6 +2019,19 @@ func (q *Queries) CampaignRosterAssignment(ctx context.Context, arg CampaignRost
 	return i, err
 }
 
+const cancelSimulation = `-- name: CancelSimulation :execrows
+UPDATE simulations SET state = 'ended', cancelled = true
+WHERE id = $1 AND state IN ('scheduled','preparing')
+`
+
+func (q *Queries) CancelSimulation(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, cancelSimulation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const carryLMSStatement = `-- name: CarryLMSStatement :exec
 UPDATE lms_statements SET session_id = $1, seq = 0 WHERE id = $2
 `
@@ -1943,6 +2045,24 @@ type CarryLMSStatementParams struct {
 func (q *Queries) CarryLMSStatement(ctx context.Context, arg CarryLMSStatementParams) error {
 	_, err := q.db.ExecContext(ctx, carryLMSStatement, arg.SessionID, arg.ID)
 	return err
+}
+
+const changeSimulation = `-- name: ChangeSimulation :execrows
+UPDATE simulations SET state = $1 WHERE id = $2 AND state = $3
+`
+
+type ChangeSimulationParams struct {
+	State    string
+	ID       int64
+	Previous string
+}
+
+func (q *Queries) ChangeSimulation(ctx context.Context, arg ChangeSimulationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, changeSimulation, arg.State, arg.ID, arg.Previous)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const classMemberIDs = `-- name: ClassMemberIDs :many
@@ -2735,14 +2855,15 @@ func (q *Queries) CourseSources(ctx context.Context) ([]CourseSourcesRow, error)
 
 const courseVersionWorkers = `-- name: CourseVersionWorkers :one
 SELECT CAST(count(DISTINCT x.person_id) AS integer) FROM (
-    SELECT a.person_id FROM attempts a WHERE a.course_id = CAST($1 AS bigint)
+    SELECT a.person_id FROM attempts a WHERE a.simulation_id=0 AND a.course_id = CAST($1 AS bigint)
     UNION SELECT v.person_id FROM course_version_launches v WHERE v.course_id = CAST($1 AS bigint)
+    UNION SELECT s.person_id FROM course_starts s WHERE s.course_id = CAST($1 AS bigint)
     UNION SELECT g.person_id FROM registrations g JOIN launches l ON l.registration_id = g.id WHERE g.course_id = CAST($1 AS bigint)
     UNION SELECT e.person_id FROM exam_takes e WHERE e.course_id = CAST($1 AS bigint)
 ) x
 `
 
-// How many people worked on Course version $1, as the standing counts it (ListVersionActivity): made an Attempt at it,
+// How many people worked on Course version $1, as the standing counts it (ListVersionActivity): started, made an Attempt at it,
 // launched one of its Range Units or AUs, or took a sitting on it.
 func (q *Queries) CourseVersionWorkers(ctx context.Context, dollar_1 int64) (int32, error) {
 	row := q.db.QueryRowContext(ctx, courseVersionWorkers, dollar_1)
@@ -3015,6 +3136,41 @@ func (q *Queries) CreateRange(ctx context.Context, arg CreateRangeParams) (Range
 		&i.Why,
 	)
 	return i, err
+}
+
+const createScenario = `-- name: CreateScenario :one
+INSERT INTO scenarios (name,description,blueprint_id,course_id,unit,previous,minutes,rules,resources,guide) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id
+`
+
+type CreateScenarioParams struct {
+	Name        string
+	Description string
+	BlueprintID int64
+	CourseID    int64
+	Unit        string
+	Previous    int64
+	Minutes     int32
+	Rules       string
+	Resources   string
+	Guide       string
+}
+
+func (q *Queries) CreateScenario(ctx context.Context, arg CreateScenarioParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createScenario,
+		arg.Name,
+		arg.Description,
+		arg.BlueprintID,
+		arg.CourseID,
+		arg.Unit,
+		arg.Previous,
+		arg.Minutes,
+		arg.Rules,
+		arg.Resources,
+		arg.Guide,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const createSession = `-- name: CreateSession :execrows
@@ -4169,7 +4325,7 @@ func (q *Queries) ExportActors(ctx context.Context, arg ExportActorsParams) ([]E
 const exportAttempts = `-- name: ExportAttempts :many
 SELECT a.id, a.person_id, a.course, a.course_id, v.version, a.unit, a.assignment_id, a.points, a.total, a.passed, a.graded_at, a.created_at
 FROM attempts a JOIN courses v ON v.id = a.course_id
-WHERE NOT a.given_back AND (CAST($1 AS bigint) IS NULL OR a.person_id = $1)
+WHERE a.simulation_id=0 AND NOT a.given_back AND (CAST($1 AS bigint) IS NULL OR a.person_id = $1)
     AND (CAST($2 AS bigint) IS NULL OR a.course_id = $2)
     AND (CAST($3 AS text) IS NULL OR a.course = $3)
     AND (CAST($4 AS timestamptz) IS NULL OR a.created_at >= $4)
@@ -4813,7 +4969,7 @@ func (q *Queries) GetAssignmentPerson(ctx context.Context, arg GetAssignmentPers
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back FROM attempts WHERE id = $1
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE id = $1
 `
 
 func (q *Queries) GetAttempt(ctx context.Context, id int64) (Attempt, error) {
@@ -4844,6 +5000,8 @@ func (q *Queries) GetAttempt(ctx context.Context, id int64) (Attempt, error) {
 		&i.RangeConfirmed,
 		&i.Note,
 		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
 	)
 	return i, err
 }
@@ -5584,6 +5742,29 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Revis
 	return i, err
 }
 
+const getScenario = `-- name: GetScenario :one
+SELECT id, name, description, blueprint_id, course_id, unit, previous, minutes, rules, resources, guide FROM scenarios WHERE id = $1
+`
+
+func (q *Queries) GetScenario(ctx context.Context, id int64) (Scenario, error) {
+	row := q.db.QueryRowContext(ctx, getScenario, id)
+	var i Scenario
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.BlueprintID,
+		&i.CourseID,
+		&i.Unit,
+		&i.Previous,
+		&i.Minutes,
+		&i.Rules,
+		&i.Resources,
+		&i.Guide,
+	)
+	return i, err
+}
+
 const getSessionPerson = `-- name: GetSessionPerson :one
 SELECT people.id, people.email, people.password_hash, people.keeps_password, people.is_admin, people.created_at, people.is_instructor, people.ludus_user_id, people.invite_hash, people.invite_expires_at, people.reset_hash, people.reset_expires_at, people.disabled, people.ludus_user_linked, people.admin_from_oidc, people.avatar, people.deleting, people.erasing, people.oidc_issuer, people.oidc_subject, people.sso_link_issuer, people.sso_at, people.ludus_user_marker, people.is_author, people.ludus_user_attempted_at, people.lms_id, people.lms_home, people.lms_name, people.invited_by, sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2 AND NOT people.disabled
@@ -5822,18 +6003,19 @@ func (q *Queries) GiveRelease(ctx context.Context, arg GiveReleaseParams) error 
 }
 
 const gradeAttempt = `-- name: GradeAttempt :execrows
-UPDATE attempts SET graded_at = now(), points = $1, total = $2, passed = $3, results = $4, note = $5, given_back = $6
-WHERE id = $7 AND graded_at IS NULL
+UPDATE attempts SET graded_at = now(), points = $1, total = $2, passed = $3, results = $4, note = $5, given_back = $6, incomplete = $7
+WHERE id = $8 AND graded_at IS NULL
 `
 
 type GradeAttemptParams struct {
-	Points    int32
-	Total     int32
-	Passed    bool
-	Results   JSON
-	Note      string
-	GivenBack bool
-	ID        int64
+	Points     int32
+	Total      int32
+	Passed     bool
+	Results    JSON
+	Note       string
+	GivenBack  bool
+	Incomplete bool
+	ID         int64
 }
 
 func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (int64, error) {
@@ -5844,6 +6026,7 @@ func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (int
 		arg.Results,
 		arg.Note,
 		arg.GivenBack,
+		arg.Incomplete,
 		arg.ID,
 	)
 	if err != nil {
@@ -5885,6 +6068,39 @@ type GrowProjectParams struct {
 func (q *Queries) GrowProject(ctx context.Context, arg GrowProjectParams) error {
 	_, err := q.db.ExecContext(ctx, growProject, arg.More, arg.ID)
 	return err
+}
+
+const guideNotes = `-- name: GuideNotes :one
+SELECT revision, notes FROM instructor_guides WHERE course_id = $1
+`
+
+type GuideNotesRow struct {
+	Revision int64
+	Notes    string
+}
+
+func (q *Queries) GuideNotes(ctx context.Context, courseID int64) (GuideNotesRow, error) {
+	row := q.db.QueryRowContext(ctx, guideNotes, courseID)
+	var i GuideNotesRow
+	err := row.Scan(&i.Revision, &i.Notes)
+	return i, err
+}
+
+const hideStudyPath = `-- name: HideStudyPath :execrows
+UPDATE study_paths SET published = '', published_at = NULL, revision = revision + 1 WHERE id = $1 AND revision = $2
+`
+
+type HideStudyPathParams struct {
+	ID   int64
+	Base int64
+}
+
+func (q *Queries) HideStudyPath(ctx context.Context, arg HideStudyPathParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, hideStudyPath, arg.ID, arg.Base)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const hintsOpened = `-- name: HintsOpened :many
@@ -6034,7 +6250,7 @@ func (q *Queries) HoldsExamRange(ctx context.Context, personID int64) (bool, err
 }
 
 const holdsUnitRange = `-- name: HoldsUnitRange :one
-SELECT EXISTS (SELECT 1 FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3)
+SELECT EXISTS (SELECT 1 FROM ranges WHERE ranges.person_id = $1 AND course = $2 AND unit = $3 AND NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id))
 `
 
 type HoldsUnitRangeParams struct {
@@ -6052,9 +6268,9 @@ func (q *Queries) HoldsUnitRange(ctx context.Context, arg HoldsUnitRangeParams) 
 }
 
 const insertAttempt = `-- name: InsertAttempt :one
-INSERT INTO attempts (person_id, course, unit, course_id, range_id, answers, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed)
+INSERT INTO attempts (person_id, course, unit, course_id, range_id, answers, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed,simulation_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12, $13, $14, $15) RETURNING id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back
+    $9, $10, $11, $12, $13, $14, $15,$16) RETURNING id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete
 `
 
 type InsertAttemptParams struct {
@@ -6073,6 +6289,7 @@ type InsertAttemptParams struct {
 	LaunchID       sql.NullInt64
 	Action         sql.NullString
 	RangeConfirmed bool
+	SimulationID   int64
 }
 
 func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (Attempt, error) {
@@ -6092,6 +6309,7 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (A
 		arg.LaunchID,
 		arg.Action,
 		arg.RangeConfirmed,
+		arg.SimulationID,
 	)
 	var i Attempt
 	err := row.Scan(
@@ -6119,6 +6337,8 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (A
 		&i.RangeConfirmed,
 		&i.Note,
 		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
 	)
 	return i, err
 }
@@ -6276,6 +6496,61 @@ func (q *Queries) InsertExamRecord(ctx context.Context, arg InsertExamRecordPara
 	return err
 }
 
+const inspectSeat = `-- name: InspectSeat :one
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE s.id = $1 AND r.id = $2 AND r.person_id = z.person_id
+AND (CAST($3 AS bigint) = 0 OR s.instructor_id = $3)
+AND s.state IN ('preparing','live') AND r.state = 'deployed'
+`
+
+type InspectSeatParams struct {
+	Simulation int64
+	RangeID    int64
+	Instructor int64
+}
+
+func (q *Queries) InspectSeat(ctx context.Context, arg InspectSeatParams) (Range, error) {
+	row := q.db.QueryRowContext(ctx, inspectSeat, arg.Simulation, arg.RangeID, arg.Instructor)
+	var i Range
+	err := row.Scan(
+		&i.ID,
+		&i.LudusRangeID,
+		&i.PersonID,
+		&i.BlueprintID,
+		&i.Number,
+		&i.Created,
+		&i.State,
+		&i.StateSince,
+		&i.Error,
+		&i.DestroySentAt,
+		&i.CreatedAt,
+		&i.Workstation,
+		&i.EndsAt,
+		&i.Extended,
+		&i.Course,
+		&i.Unit,
+		&i.Grader,
+		&i.LogsSince,
+		&i.LogMarks,
+		&i.LudusMarker,
+		&i.Exam,
+		&i.CourseID,
+		&i.Sitting,
+		&i.DestroyReason,
+		&i.DestroyCorrelation,
+		&i.DestroyAttemptedAt,
+		&i.CreateAttemptedAt,
+		&i.DeployAttemptedAt,
+		&i.TestOf,
+		&i.TestRun,
+		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
+	)
+	return i, err
+}
+
 const installDependency = `-- name: InstallDependency :exec
 UPDATE dependencies SET status = 'approved', approved_at = coalesce(approved_at, now()), installed_at = now(), installed_unsure = false, lent_over = NULL, problem = '' WHERE id = $1
 `
@@ -6372,6 +6647,22 @@ UPDATE people SET deleting = false WHERE id = $1
 // A removal refused because the person has records: they stay, disabled.
 func (q *Queries) KeepPerson(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, keepPerson, id)
+	return err
+}
+
+const keepPreviousSeat = `-- name: KeepPreviousSeat :exec
+INSERT INTO simulation_prior_ranges (simulation_id,person_id,range_id)
+SELECT z.simulation_id,z.person_id,z.last_range FROM simulation_seats z
+WHERE z.simulation_id = $1 AND z.person_id = $2 AND z.range_id IS NULL AND z.last_range <> 0
+`
+
+type KeepPreviousSeatParams struct {
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) KeepPreviousSeat(ctx context.Context, arg KeepPreviousSeatParams) error {
+	_, err := q.db.ExecContext(ctx, keepPreviousSeat, arg.SimulationID, arg.PersonID)
 	return err
 }
 
@@ -6706,9 +6997,9 @@ const lMSSessionsToEnd = `-- name: LMSSessionsToEnd :many
 SELECT s.id, s.lms_id, s.person_id, s.course_id, s.slug, s.unit, s.au, s.login, s.fetch_hash, s.endpoint, s.token, s.actor, s.registration, s.activity, s.template, s.mode, s.mastery, s.return_url, s.started_at, s.seen_at, s.ending, s.ended_at, s.graded, s.passed, s.points, s.total, s.problem, s.stopped FROM lms_sessions s WHERE s.ended_at IS NULL
     AND (s.ending
         OR s.seen_at < $1
-        OR (s.seen_at < $2 AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit AND r.state <> 'failed'))
-        OR (s.graded AND NOT EXISTS (SELECT 1 FROM ranges r WHERE r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit)))
-    AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.person_id = s.person_id AND a.course = s.slug AND a.unit = s.unit AND a.graded_at IS NULL)
+        OR (s.seen_at < $2 AND NOT EXISTS (SELECT 1 FROM ranges r WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) AND r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit AND r.state <> 'failed'))
+        OR (s.graded AND NOT EXISTS (SELECT 1 FROM ranges r WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) AND r.person_id = s.person_id AND r.course = s.slug AND r.unit = s.unit)))
+    AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.simulation_id=0 AND a.person_id = s.person_id AND a.course = s.slug AND a.unit = s.unit AND a.graded_at IS NULL)
 `
 
 type LMSSessionsToEndParams struct {
@@ -7012,7 +7303,7 @@ func (q *Queries) LateExamSubmits(ctx context.Context, arg LateExamSubmitsParams
 }
 
 const latestLaunchAttempt = `-- name: LatestLaunchAttempt :one
-SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back FROM attempts WHERE launch_id = $1 ORDER BY id DESC LIMIT 1
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE launch_id = $1 ORDER BY id DESC LIMIT 1
 `
 
 // The latest Attempt made on launch $1.
@@ -7044,12 +7335,14 @@ func (q *Queries) LatestLaunchAttempt(ctx context.Context, launchID sql.NullInt6
 		&i.RangeConfirmed,
 		&i.Note,
 		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
 	)
 	return i, err
 }
 
 const launchAttemptByAction = `-- name: LaunchAttemptByAction :one
-SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back FROM attempts WHERE launch_id = $1 AND action = $2
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE launch_id = $1 AND action = $2
 `
 
 type LaunchAttemptByActionParams struct {
@@ -7086,6 +7379,8 @@ func (q *Queries) LaunchAttemptByAction(ctx context.Context, arg LaunchAttemptBy
 		&i.RangeConfirmed,
 		&i.Note,
 		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
 	)
 	return i, err
 }
@@ -7140,7 +7435,7 @@ func (q *Queries) LaunchOf(ctx context.Context, arg LaunchOfParams) (LaunchOfRow
 }
 
 const launchOutcome = `-- name: LaunchOutcome :one
-SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back FROM attempts WHERE launch_id = $1 AND assignment_id IS NULL AND NOT given_back
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE launch_id = $1 AND assignment_id IS NULL AND NOT given_back
 `
 
 // The ordinary Attempt holding launch $1's one outcome, if any. One given back holds none.
@@ -7172,6 +7467,8 @@ func (q *Queries) LaunchOutcome(ctx context.Context, launchID sql.NullInt64) (At
 		&i.RangeConfirmed,
 		&i.Note,
 		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
 	)
 	return i, err
 }
@@ -7194,6 +7491,65 @@ func (q *Queries) LearnerClassNames(ctx context.Context, personID int64) ([]stri
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const learningSources = `-- name: LearningSources :many
+SELECT g.assignment_id, g.class_id, g.class_name,
+ CAST(cr.assignment_id IS NOT NULL AS boolean) AS assessed,
+ CAST(coalesce(p.submission,'')<>'' AS boolean) AS submitted,
+ CAST(coalesce(p.shared_feedback,'')<>'' AS boolean) AS feedback,
+ CAST(coalesce(p.mark,'null') AS text) AS mark
+FROM (
+ SELECT ap.assignment_id, CAST(0 AS bigint) AS class_id, CAST('' AS text) AS class_name
+ FROM assignment_people ap WHERE ap.person_id = $1
+ UNION ALL
+ SELECT ac.assignment_id, c.id, c.name FROM class_people cp JOIN assignment_classes ac ON ac.class_id=cp.class_id
+ JOIN classes c ON c.id=ac.class_id WHERE cp.person_id = $1
+) g LEFT JOIN campaign_rubrics cr ON cr.assignment_id=g.assignment_id
+LEFT JOIN campaign_portfolios p ON p.assignment_id=cr.assignment_id AND p.person_id = $1
+ORDER BY g.assignment_id,g.class_id
+`
+
+type LearningSourcesRow struct {
+	AssignmentID int64
+	ClassID      int64
+	ClassName    string
+	Assessed     bool
+	Submitted    bool
+	Feedback     bool
+	Mark         string
+}
+
+// Only the person's own Classes and direct grants. No other roster names.
+func (q *Queries) LearningSources(ctx context.Context, person int64) ([]LearningSourcesRow, error) {
+	rows, err := q.db.QueryContext(ctx, learningSources, person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LearningSourcesRow
+	for rows.Next() {
+		var i LearningSourcesRow
+		if err := rows.Scan(
+			&i.AssignmentID,
+			&i.ClassID,
+			&i.ClassName,
+			&i.Assessed,
+			&i.Submitted,
+			&i.Feedback,
+			&i.Mark,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -7289,6 +7645,42 @@ func (q *Queries) LetCode(ctx context.Context, arg LetCodeParams) error {
 		arg.CodeAffects,
 	)
 	return err
+}
+
+const libraryPins = `-- name: LibraryPins :many
+SELECT d.kind, d.name, d.version FROM dependencies d JOIN dependency_archives a ON a.dependency_id = d.id
+WHERE d.origin = 'galaxy' AND d.status = 'approved' AND d.installed_at IS NOT NULL AND d.lent_over IS NULL
+ORDER BY d.kind, d.name
+`
+
+type LibraryPinsRow struct {
+	Kind    string
+	Name    string
+	Version string
+}
+
+// Only standalone approvals have a Galaxy archive with the reviewed package digest.
+func (q *Queries) LibraryPins(ctx context.Context) ([]LibraryPinsRow, error) {
+	rows, err := q.db.QueryContext(ctx, libraryPins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LibraryPinsRow
+	for rows.Next() {
+		var i LibraryPinsRow
+		if err := rows.Scan(&i.Kind, &i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const linkDependency = `-- name: LinkDependency :exec
@@ -7535,10 +7927,10 @@ func (q *Queries) ListAssignments(ctx context.Context) ([]Assignment, error) {
 }
 
 const listAttempts = `-- name: ListAttempts :many
-SELECT attempts.id, attempts.person_id, attempts.course, attempts.unit, attempts.course_id, attempts.range_id, attempts.answers, attempts.graded_at, attempts.points, attempts.total, attempts.passed, attempts.results, attempts.created_at, attempts.xp, attempts.assignment_id, attempts.logs_since, attempts.logs_until, attempts.log_marks, attempts.log_ends, attempts.launch_id, attempts.action, attempts.range_confirmed, attempts.note, attempts.given_back, CAST(unit_passes.attempt_id IS NOT NULL AS boolean) AS earned
+SELECT attempts.id, attempts.person_id, attempts.course, attempts.unit, attempts.course_id, attempts.range_id, attempts.answers, attempts.graded_at, attempts.points, attempts.total, attempts.passed, attempts.results, attempts.created_at, attempts.xp, attempts.assignment_id, attempts.logs_since, attempts.logs_until, attempts.log_marks, attempts.log_ends, attempts.launch_id, attempts.action, attempts.range_confirmed, attempts.note, attempts.given_back, attempts.simulation_id, attempts.incomplete, CAST(unit_passes.attempt_id IS NOT NULL AS boolean) AS earned
 FROM attempts LEFT JOIN unit_passes ON unit_passes.attempt_id = attempts.id
     AND unit_passes.person_id = attempts.person_id AND unit_passes.course = attempts.course AND unit_passes.unit = attempts.unit -- its key
-WHERE attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC
+WHERE attempts.simulation_id=0 AND attempts.person_id = $1 AND attempts.course = $2 ORDER BY attempts.id DESC
 `
 
 type ListAttemptsParams struct {
@@ -7586,6 +7978,8 @@ func (q *Queries) ListAttempts(ctx context.Context, arg ListAttemptsParams) ([]L
 			&i.Attempt.RangeConfirmed,
 			&i.Attempt.Note,
 			&i.Attempt.GivenBack,
+			&i.Attempt.SimulationID,
+			&i.Attempt.Incomplete,
 			&i.Earned,
 		); err != nil {
 			return nil, err
@@ -8519,7 +8913,7 @@ func (q *Queries) ListExamTakes(ctx context.Context, arg ListExamTakesParams) ([
 
 const listHeldRanges = `-- name: ListHeldRanges :many
 SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at, r.exam, r.sitting
-FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id ORDER BY r.id
+FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) ORDER BY r.id
 `
 
 type ListHeldRangesRow struct {
@@ -9140,6 +9534,7 @@ func (q *Queries) ListPrivateBlueprints(ctx context.Context) ([]string, error) {
 
 const listProjects = `-- name: ListProjects :many
 SELECT p.id, p.kind, p.slug, p.source_id, p.created_at, p.bytes, CAST(coalesce(r.number, 0) AS integer) AS revision, CAST(coalesce(r.email, '') AS text) AS saved_by, r.created_at AS saved_at, CAST(coalesce(r.by_key, false) AS boolean) AS saved_by_key,
+    CAST(EXISTS (SELECT 1 FROM revision_files rf WHERE rf.revision_id = r.id AND rf.path = ('courses/' || p.slug || '/banner.png')) AS boolean) AS banner,
     CAST(coalesce(l.id, 0) AS bigint) AS release_id, CAST(CASE WHEN l.state = 'published' AND EXISTS (SELECT 1 FROM courses c WHERE c.id = l.course_id AND c.status = 'retired'
         UNION ALL SELECT 1 FROM blueprints b WHERE b.id = l.blueprint_id AND b.status = 'retired') THEN 'retired' ELSE coalesce(l.state, '') END AS text) AS state, CAST(coalesce(l.number, 0) AS integer) AS number,
     CAST(coalesce(l.revision, 0) AS integer) AS release_revision, CAST(coalesce(l.email, '') AS text) AS submitter,
@@ -9169,6 +9564,7 @@ type ListProjectsRow struct {
 	SavedBy         string
 	SavedAt         Time
 	SavedByKey      bool
+	Banner          bool
 	ReleaseID       int64
 	State           string
 	Number          int32
@@ -9202,6 +9598,7 @@ func (q *Queries) ListProjects(ctx context.Context, projectID int64) ([]ListProj
 			&i.SavedBy,
 			&i.SavedAt,
 			&i.SavedByKey,
+			&i.Banner,
 			&i.ReleaseID,
 			&i.State,
 			&i.Number,
@@ -9361,10 +9758,11 @@ func (q *Queries) ListRangeUse(ctx context.Context) ([]ListRangeUseRow, error) {
 }
 
 const listRanges = `-- name: ListRanges :many
-SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why, CAST(coalesce((SELECT ss.simulation_id FROM simulation_seats ss WHERE ss.range_id=r.id),0) AS bigint) AS simulation, b.name AS blueprint_name, b.version AS blueprint_version, p.email AS owner_email, COALESCE(c.title, '') AS course_title, COALESCE(c.units, '[]') AS course_units, COALESCE(t.launch_usual, 0) AS usual
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id JOIN people p ON p.id = r.person_id LEFT JOIN courses c ON c.id = r.course_id
 LEFT JOIN blueprint_settings t ON t.slug = b.slug
 WHERE r.person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
+AND ($1 <> $2 OR NOT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id WHERE z.range_id=r.id AND s.state <> 'live'))
 ORDER BY r.created_at, r.id
 `
 
@@ -9408,6 +9806,7 @@ type ListRangesRow struct {
 	Steps              Strings
 	Step               int32
 	Why                string
+	Simulation         int64
 	BlueprintName      string
 	BlueprintVersion   string
 	OwnerEmail         string
@@ -9461,6 +9860,7 @@ func (q *Queries) ListRanges(ctx context.Context, arg ListRangesParams) ([]ListR
 			&i.Steps,
 			&i.Step,
 			&i.Why,
+			&i.Simulation,
 			&i.BlueprintName,
 			&i.BlueprintVersion,
 			&i.OwnerEmail,
@@ -9821,6 +10221,45 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 	return items, nil
 }
 
+const listScenarios = `-- name: ListScenarios :many
+SELECT id, name, description, blueprint_id, course_id, unit, previous, minutes, rules, resources, guide FROM scenarios ORDER BY id DESC
+`
+
+func (q *Queries) ListScenarios(ctx context.Context) ([]Scenario, error) {
+	rows, err := q.db.QueryContext(ctx, listScenarios)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Scenario
+	for rows.Next() {
+		var i Scenario
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.BlueprintID,
+			&i.CourseID,
+			&i.Unit,
+			&i.Previous,
+			&i.Minutes,
+			&i.Rules,
+			&i.Resources,
+			&i.Guide,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScoreboardCourses = `-- name: ListScoreboardCourses :many
 SELECT slug FROM course_settings WHERE scoreboard ORDER BY slug
 `
@@ -10116,8 +10555,9 @@ func (q *Queries) ListUnitPasses(ctx context.Context, personID int64) ([]ListUni
 
 const listVersionActivity = `-- name: ListVersionActivity :many
 SELECT CAST(x.person_id AS bigint) AS person_id, CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(sum(x.attempts) AS integer) AS attempts, CAST(max(x.at) AS timestamptz) AS last_at FROM (
-    SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts
+    SELECT person_id, course_id, coalesce(assignment_id, 0) AS sitting, CASE WHEN given_back THEN 0 ELSE 1 END AS attempts, created_at AS at FROM attempts WHERE simulation_id=0
     UNION ALL SELECT person_id, course_id, 0, 0, launched_at FROM course_version_launches
+    UNION ALL SELECT person_id, course_id, 0, 0, started_at FROM course_starts
     UNION ALL SELECT g.person_id, g.course_id, g.sitting, 0, coalesce(l.settled_at, l.created_at) FROM launches l
         JOIN registrations g ON g.id = l.registration_id
 ) x WHERE x.person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
@@ -10171,7 +10611,7 @@ func (q *Queries) ListVersionActivity(ctx context.Context, arg ListVersionActivi
 
 const listVersionPasses = `-- name: ListVersionPasses :many
 SELECT person_id, CAST(course_id AS bigint) AS course_id, unit, CAST(min(graded_at) AS timestamptz) AS at FROM attempts
-WHERE passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
+WHERE simulation_id=0 AND passed AND graded_at IS NOT NULL AND assignment_id IS NULL AND course_id IS NOT NULL
     AND person_id BETWEEN CAST($1 AS bigint) AND CAST($2 AS bigint)
 GROUP BY person_id, course_id, unit
 `
@@ -10220,7 +10660,7 @@ func (q *Queries) ListVersionPasses(ctx context.Context, arg ListVersionPassesPa
 
 const listVersionScores = `-- name: ListVersionScores :many
 SELECT a.person_id, a.unit, a.points, a.created_at, a.id FROM attempts a
-WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND a.assignment_id IS NULL
+WHERE a.simulation_id=0 AND a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND a.assignment_id IS NULL
 ORDER BY a.created_at, a.id
 `
 
@@ -10267,14 +10707,15 @@ func (q *Queries) ListVersionScores(ctx context.Context, courseID int64) ([]List
 const listWorkedOn = `-- name: ListWorkedOn :many
 SELECT CAST(x.course_id AS bigint) AS course_id, CAST(x.sitting AS bigint) AS sitting, CAST(x.unit AS text) AS unit, CAST(x.au AS integer) AS au FROM (
     SELECT course_id, coalesce(assignment_id, 0) AS sitting, unit, -1 AS au, created_at AS at FROM attempts
-        WHERE attempts.person_id = $1 AND course_id IS NOT NULL
+        WHERE attempts.simulation_id=0 AND attempts.person_id = $1 AND course_id IS NOT NULL
     UNION ALL
-    SELECT course_id, sitting, unit, -1, created_at FROM ranges WHERE ranges.person_id = $1 AND course_id IS NOT NULL AND unit <> ''
+    SELECT course_id, sitting, unit, -1, created_at FROM ranges WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id) AND ranges.person_id = $1 AND course_id IS NOT NULL AND unit <> ''
     UNION ALL
     SELECT g.course_id, g.sitting, '', l.au_index, l.created_at FROM launches l JOIN registrations g ON g.id = l.registration_id
         WHERE g.person_id = $1 AND l.mode = 'Normal'
     UNION ALL
     SELECT course_id, 0, '', -1, launched_at FROM course_version_launches WHERE course_version_launches.person_id = $1
+    UNION ALL SELECT course_id, 0, '', -1, started_at FROM course_starts WHERE course_starts.person_id = $1
 ) x GROUP BY x.course_id, x.sitting, x.unit, x.au ORDER BY max(x.at) DESC
 `
 
@@ -10503,6 +10944,69 @@ func (q *Queries) LiveReach(ctx context.Context) ([]LiveReachRow, error) {
 	return items, nil
 }
 
+const liveSeatRange = `-- name: LiveSeatRange :one
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM ranges r JOIN simulation_seats z ON z.range_id=r.id AND z.person_id=r.person_id
+JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+WHERE s.id = $1 AND s.state='live' AND z.person_id = $2 AND r.id = $3
+AND sc.course_id = $4 AND sc.unit = $5 AND r.course_id=sc.course_id AND r.unit=sc.unit AND r.blueprint_id=sc.blueprint_id
+`
+
+type LiveSeatRangeParams struct {
+	Simulation int64
+	Person     int64
+	Equipment  int64
+	Release    int64
+	Activity   string
+}
+
+func (q *Queries) LiveSeatRange(ctx context.Context, arg LiveSeatRangeParams) (Range, error) {
+	row := q.db.QueryRowContext(ctx, liveSeatRange,
+		arg.Simulation,
+		arg.Person,
+		arg.Equipment,
+		arg.Release,
+		arg.Activity,
+	)
+	var i Range
+	err := row.Scan(
+		&i.ID,
+		&i.LudusRangeID,
+		&i.PersonID,
+		&i.BlueprintID,
+		&i.Number,
+		&i.Created,
+		&i.State,
+		&i.StateSince,
+		&i.Error,
+		&i.DestroySentAt,
+		&i.CreatedAt,
+		&i.Workstation,
+		&i.EndsAt,
+		&i.Extended,
+		&i.Course,
+		&i.Unit,
+		&i.Grader,
+		&i.LogsSince,
+		&i.LogMarks,
+		&i.LudusMarker,
+		&i.Exam,
+		&i.CourseID,
+		&i.Sitting,
+		&i.DestroyReason,
+		&i.DestroyCorrelation,
+		&i.DestroyAttemptedAt,
+		&i.CreateAttemptedAt,
+		&i.DeployAttemptedAt,
+		&i.TestOf,
+		&i.TestRun,
+		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
+	)
+	return i, err
+}
+
 const liveUnits = `-- name: LiveUnits :many
 SELECT units FROM courses WHERE slug = $1 AND approved_at IS NOT NULL ORDER BY id DESC
 `
@@ -10529,6 +11033,17 @@ func (q *Queries) LiveUnits(ctx context.Context, slug string) ([]JSON, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockedSeat = `-- name: LockedSeat :one
+SELECT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = $1 AND s.state <> 'live')
+`
+
+func (q *Queries) LockedSeat(ctx context.Context, rangeID sql.NullInt64) (bool, error) {
+	row := q.db.QueryRowContext(ctx, lockedSeat, rangeID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const ludusRangeIDs = `-- name: LudusRangeIDs :many
@@ -10877,6 +11392,22 @@ func (q *Queries) OIDCSignIn(ctx context.Context, arg OIDCSignInParams) (Person,
 		&i.InvitedBy,
 	)
 	return i, err
+}
+
+const observeSeatRemoval = `-- name: ObserveSeatRemoval :exec
+INSERT INTO simulation_removals (simulation_id, person_id, range_id, observation)
+SELECT z.simulation_id, z.person_id, z.range_id, CAST($1 AS text)
+FROM simulation_seats z WHERE z.range_id = CAST($2 AS bigint)
+`
+
+type ObserveSeatRemovalParams struct {
+	Observation string
+	Equipment   int64
+}
+
+func (q *Queries) ObserveSeatRemoval(ctx context.Context, arg ObserveSeatRemovalParams) error {
+	_, err := q.db.ExecContext(ctx, observeSeatRemoval, arg.Observation, arg.Equipment)
+	return err
 }
 
 const oldestAuditEvent = `-- name: OldestAuditEvent :one
@@ -11534,7 +12065,7 @@ func (q *Queries) PersonStatements(ctx context.Context, arg PersonStatementsPara
 
 const personVersionAttempts = `-- name: PersonVersionAttempts :many
 SELECT id, unit, created_at, graded_at, given_back, points, total, passed, CAST(coalesce(launch_id, 0) AS bigint) AS launch_id, CAST(coalesce(assignment_id, 0) AS bigint) AS assignment_id
-FROM attempts WHERE person_id = $1 AND course_id = $2 ORDER BY id
+FROM attempts WHERE simulation_id=0 AND person_id = $1 AND course_id = $2 ORDER BY id
 `
 
 type PersonVersionAttemptsParams struct {
@@ -11638,6 +12169,250 @@ func (q *Queries) PersonVersionLaunches(ctx context.Context, arg PersonVersionLa
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personalHistory = `-- name: PersonalHistory :many
+WITH grants AS (
+ SELECT assignment_id FROM assignment_people WHERE assignment_people.person_id = $1
+ UNION
+ SELECT ac.assignment_id FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE cp.person_id = $1
+), visible AS (
+ SELECT slug FROM course_settings WHERE public
+ UNION
+ SELECT a.slug FROM assignments a JOIN grants g ON g.assignment_id = a.id WHERE a.kind='course'
+), seats AS (
+ SELECT z.simulation_id, z.last_range AS equipment FROM simulation_seats z WHERE z.person_id = $1 AND z.last_range > 0
+ UNION ALL
+ SELECT h.simulation_id, h.range_id FROM simulation_prior_ranges h WHERE h.person_id = $1
+), tries AS (
+ SELECT a.id, a.course_id, a.unit, a.created_at, a.graded_at, a.given_back, a.passed, a.points, a.total, a.incomplete,
+        pass.attempt_id AS counted, CASE WHEN pass.attempt_id=a.id THEN a.xp ELSE 0 END AS xp,
+        coalesce(nullif(a.simulation_id,0),s.simulation_id,0) AS run
+ FROM attempts a LEFT JOIN seats s ON a.simulation_id=0 AND s.equipment=a.range_id
+ LEFT JOIN unit_passes pass ON pass.person_id=a.person_id AND pass.course=a.course AND pass.unit=a.unit
+ JOIN courses c ON c.id=a.course_id
+ WHERE a.person_id = $1 AND a.assignment_id IS NULL AND c.style <> 'exam'
+), facts AS (
+ SELECT CAST('campaign' AS text) AS kind, r.id AS ref, r.completed_at AS happened, r.title AS label,
+        CAST(0 AS bigint) AS release_id, CAST('completed' AS text) AS outcome, CAST(0 AS bigint) AS evidence,
+        r.assignment_id AS activity, CAST(0 AS integer) AS xp
+ FROM campaign_receipts r WHERE r.person_id = $1
+ UNION ALL
+ SELECT 'portfolio',p.assignment_id,p.released_at,a.title,0,
+        CASE WHEN strpos(p.mark,'"passed":true')>0 AND strpos(p.mark,'"complete":true')>0 THEN 'passed' ELSE 'released' END,
+        0,p.assignment_id,0
+ FROM campaign_portfolios p JOIN assignments a ON a.id=p.assignment_id JOIN grants g ON g.assignment_id=p.assignment_id
+ WHERE p.person_id = $1 AND strpos(p.mark,'"released":true')>0
+ UNION ALL
+ SELECT c.style,g.id,g.satisfied_at,'',c.id,'passed',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id
+ WHERE g.person_id = $1 AND g.sitting=0 AND c.style <> 'exam' AND g.satisfied_at IS NOT NULL
+ UNION ALL
+ SELECT 'exam',e.assignment_id,coalesce(e.signed_at,e.ended_at),'',e.course_id,
+        CASE WHEN e.signed_at IS NULL THEN 'pending' ELSE e.result END,0,e.assignment_id,0
+ FROM exam_takes e WHERE e.person_id = $1 AND (e.ended_at IS NOT NULL OR e.signed_at IS NOT NULL) AND e.course_id IS NOT NULL
+ UNION ALL
+ SELECT 'simulation',s.id,s.starts_at,s.name,sc.course_id,CASE WHEN z.last_range=0 OR z.problem<>'' THEN 'unavailable' ELSE 'ungraded' END,
+        coalesce((SELECT t.id FROM tries t WHERE t.run=s.id AND t.graded_at IS NOT NULL AND NOT t.given_back AND NOT t.incomplete
+          ORDER BY t.passed DESC,t.points DESC,t.id LIMIT 1),(SELECT max(t.id) FROM tries t WHERE t.run=s.id),0),s.id,0
+ FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+ WHERE z.person_id = $1 AND s.state='ended' AND NOT s.cancelled
+ UNION ALL
+ SELECT 'attempt',t.id,coalesce(t.graded_at,t.created_at),'',t.course_id,
+        CASE WHEN t.given_back THEN 'returned' WHEN t.graded_at IS NULL THEN 'pending' WHEN t.passed THEN 'passed' ELSE 'unsuccessful' END,
+        t.id,t.run,t.xp FROM tries t
+ UNION ALL
+ SELECT 'quiz',l.id,coalesce(l.settled_at,l.created_at),'',g.course_id,'graded',0,0,0
+ FROM registrations g JOIN courses c ON c.id=g.course_id JOIN launches l ON l.registration_id=g.id JOIN au_sessions u ON u.launch_id=l.id
+ WHERE g.person_id = $1 AND g.sitting=0 AND c.style <> 'exam' AND l.mode='Normal' AND u.score IS NOT NULL
+), named AS (
+ SELECT f.kind, f.ref, f.happened, f.label, f.release_id, f.outcome, f.evidence, f.activity, f.xp, f.kind || '-' || CAST(f.ref AS text) AS record_key, coalesce(c.version,0) AS edition,
+   CASE WHEN f.label<>'' THEN f.label WHEN v.slug IS NOT NULL THEN c.title ELSE 'Unavailable release' END AS display_name
+ FROM facts f LEFT JOIN courses c ON c.id=f.release_id LEFT JOIN visible v ON v.slug=c.slug
+), matching AS (
+ SELECT kind, ref, happened, label, release_id, outcome, evidence, activity, xp, record_key, edition, display_name FROM named n WHERE (CAST($2 AS text)='' OR n.record_key = $2)
+ AND (CAST($3 AS text)='' OR n.kind = $3)
+ AND (NOT CAST($4 AS boolean) OR n.outcome IN ('completed','passed'))
+ AND (CAST($5 AS text)='' OR strpos(lower(n.display_name),lower($5))>0)
+), part AS (
+ SELECT kind, ref, happened, label, release_id, outcome, evidence, activity, xp, record_key, edition, display_name FROM matching ORDER BY happened DESC NULLS LAST,record_key LIMIT $7 OFFSET $6
+)
+SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT count(*) FROM matching) AS bigint) AS found,
+ CAST(coalesce(p.record_key,'') AS text) AS record_key, CAST(coalesce(p.kind,'') AS text) AS kind,
+ CAST(coalesce(p.display_name,'') AS text) AS display_name, CAST(p.happened AS timestamptz) AS happened,
+ CAST(coalesce(p.outcome,'') AS text) AS outcome, CAST(coalesce(p.release_id,0) AS bigint) AS release_id,
+ CAST(coalesce(p.edition,0) AS integer) AS edition, CAST(coalesce(p.evidence,0) AS bigint) AS evidence,
+ CAST(coalesce(p.activity,0) AS bigint) AS activity, CAST(coalesce(p.xp,0) AS integer) AS xp,
+ CAST(coalesce(t.points,0) AS integer) AS points, CAST(coalesce(t.total,0) AS integer) AS total,
+ CAST(coalesce(t.given_back,false) AS boolean) AS returned, CAST(coalesce(t.passed,false) AS boolean) AS passed,
+ CAST(t.graded_at AS timestamptz) AS graded_at, CAST(coalesce(u.score,0) AS double precision) AS scaled,
+ CAST(CASE WHEN t.run>0 THEN coalesce((SELECT x.id FROM tries x WHERE x.run=t.run AND x.graded_at IS NOT NULL AND NOT x.given_back AND NOT x.incomplete
+  ORDER BY x.passed DESC,x.points DESC,x.id LIMIT 1),0) ELSE coalesce(counted.id,0) END AS bigint) AS counted,
+ CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
+ CAST(coalesce(checks.results,'[]') AS text) AS checks,
+ CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
+ CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note
+FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
+LEFT JOIN attempts checks ON checks.id=t.id AND checks.person_id = $1
+LEFT JOIN tries counted ON counted.id=t.counted AND counted.course_id=t.course_id AND counted.run=t.run
+LEFT JOIN campaign_portfolios cp ON p.kind='portfolio' AND cp.assignment_id=p.activity AND cp.person_id = $1
+LEFT JOIN exam_takes e ON p.kind='exam' AND e.assignment_id=p.activity AND e.person_id = $1
+LEFT JOIN au_sessions u ON p.kind='quiz'  AND u.launch_id=p.ref
+ORDER BY p.happened DESC NULLS LAST,p.record_key
+`
+
+type PersonalHistoryParams struct {
+	Person int64
+	Record string
+	Kind   string
+	Earned bool
+	Search string
+	Skip   int32
+	Take   int32
+}
+
+type PersonalHistoryRow struct {
+	Available    int64
+	Found        int64
+	RecordKey    string
+	Kind         string
+	DisplayName  string
+	Happened     Time
+	Outcome      string
+	ReleaseID    int64
+	Edition      int32
+	Evidence     int64
+	Activity     int64
+	Xp           int32
+	Points       int32
+	Total        int32
+	Returned     bool
+	Passed       bool
+	GradedAt     Time
+	Scaled       float64
+	Counted      int64
+	Latest       int64
+	Checks       string
+	ReleasedMark string
+	ExamNote     string
+}
+
+// Resolve ownership and redact withdrawn titles before search, counts and paging.
+// An equipment ID is evidence of an attempt, never a grant. No raw answers or reports.
+func (q *Queries) PersonalHistory(ctx context.Context, arg PersonalHistoryParams) ([]PersonalHistoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, personalHistory,
+		arg.Person,
+		arg.Record,
+		arg.Kind,
+		arg.Earned,
+		arg.Search,
+		arg.Skip,
+		arg.Take,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonalHistoryRow
+	for rows.Next() {
+		var i PersonalHistoryRow
+		if err := rows.Scan(
+			&i.Available,
+			&i.Found,
+			&i.RecordKey,
+			&i.Kind,
+			&i.DisplayName,
+			&i.Happened,
+			&i.Outcome,
+			&i.ReleaseID,
+			&i.Edition,
+			&i.Evidence,
+			&i.Activity,
+			&i.Xp,
+			&i.Points,
+			&i.Total,
+			&i.Returned,
+			&i.Passed,
+			&i.GradedAt,
+			&i.Scaled,
+			&i.Counted,
+			&i.Latest,
+			&i.Checks,
+			&i.ReleasedMark,
+			&i.ExamNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personalReceipt = `-- name: PersonalReceipt :many
+SELECT CAST(coalesce(c.version,0) AS integer) AS version FROM campaign_receipts r
+JOIN campaign_receipt_courses rc ON rc.receipt_id=r.id LEFT JOIN courses c ON c.id=rc.course_id
+WHERE r.person_id = $1 AND r.assignment_id = $2 ORDER BY rc.position
+`
+
+type PersonalReceiptParams struct {
+	Person   int64
+	Activity int64
+}
+
+func (q *Queries) PersonalReceipt(ctx context.Context, arg PersonalReceiptParams) ([]int32, error) {
+	rows, err := q.db.QueryContext(ctx, personalReceipt, arg.Person, arg.Activity)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var version int32
+		if err := rows.Scan(&version); err != nil {
+			return nil, err
+		}
+		items = append(items, version)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personalStarts = `-- name: PersonalStarts :many
+SELECT course_id FROM course_starts WHERE person_id = $1
+`
+
+func (q *Queries) PersonalStarts(ctx context.Context, personID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, personalStarts, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var course_id int64
+		if err := rows.Scan(&course_id); err != nil {
+			return nil, err
+		}
+		items = append(items, course_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -11799,6 +12574,24 @@ func (q *Queries) PublishRelease(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const publishStudyPath = `-- name: PublishStudyPath :execrows
+UPDATE study_paths SET published = draft, published_at = now(), revision = revision + 1 WHERE id = $1 AND revision = $2 AND draft = $3
+`
+
+type PublishStudyPathParams struct {
+	ID       int64
+	Base     int64
+	Reviewed string
+}
+
+func (q *Queries) PublishStudyPath(ctx context.Context, arg PublishStudyPathParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, publishStudyPath, arg.ID, arg.Base, arg.Reviewed)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const putDocument = `-- name: PutDocument :exec
 INSERT INTO cmi5_documents (registration_id, resource, activity, agent, context_registration, doc_id, content_type, content, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -11860,7 +12653,7 @@ func (q *Queries) PutLMSResult(ctx context.Context, arg PutLMSResultParams) erro
 	return err
 }
 
-const putOffJob = `-- name: PutOffJob :exec
+const putOffJob = `-- name: PutOffJob :execrows
 UPDATE jobs SET run_at = $1, attempts = $2, error = $3 WHERE kind = $4 AND target = $5 AND asked = $6
 `
 
@@ -11873,8 +12666,8 @@ type PutOffJobParams struct {
 	Asked    int64
 }
 
-func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) error {
-	_, err := q.db.ExecContext(ctx, putOffJob,
+func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, putOffJob,
 		arg.RunAt,
 		arg.Attempts,
 		arg.Error,
@@ -11882,7 +12675,10 @@ func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) error {
 		arg.Target,
 		arg.Asked,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const queueCopy = `-- name: QueueCopy :exec
@@ -11914,10 +12710,13 @@ WITH reach AS (
 SELECT r.id FROM ranges r JOIN people p ON p.id = r.person_id
 WHERE r.test_of = 0 AND r.test_run = 0
     AND (CAST($1 AS bigint) IS NULL OR r.id = $1)
-    AND (EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
+    AND (EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations sim ON sim.id = z.simulation_id
+                 WHERE z.range_id = r.id AND sim.state <> 'ended' AND COALESCE(sim.instructor_id, 0) = CAST($2 AS bigint))
+        OR NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id = r.id) AND (
+        EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id AND k.theirs AND (k.since OR NOT (p.is_admin OR p.is_instructor OR p.is_author)))
         OR NOT (p.is_admin OR p.is_instructor OR p.is_author) AND NOT r.exam
             AND EXISTS (SELECT 1 FROM class_people cp JOIN class_instructors ci ON ci.class_id = cp.class_id WHERE cp.person_id = p.id AND ci.person_id = $2)
-            AND NOT EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id))
+            AND NOT EXISTS (SELECT 1 FROM asked k WHERE k.range_id = r.id)))
 ORDER BY r.id
 `
 
@@ -11932,7 +12731,8 @@ type ReachedRangesParams struct {
 // no Assignment asks for. One that only another's Assignment asks for is not theirs: anyone can be put in a Class, so
 // being in it opens nothing of what others gave the person. Of a colleague, who is staff, only those launched since for
 // such an Assignment: whatever else a colleague launches is their own work. An Exam's Range is of its own sitting alone.
-// Never a test's: that is the Forge's.
+// Never a test's: that is the Forge's. A Simulation seat belongs only to its
+// own instructor, even when a second instructor adds its owner to a Class.
 func (q *Queries) ReachedRanges(ctx context.Context, arg ReachedRangesParams) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, reachedRanges, arg.OnlyRange, arg.InstructorID, arg.InstructorEmail)
 	if err != nil {
@@ -12257,6 +13057,38 @@ func (q *Queries) ReleaseProjects(ctx context.Context) ([]ReleaseProjectsRow, er
 	return items, nil
 }
 
+const releaseSimulationFeedback = `-- name: ReleaseSimulationFeedback :execrows
+UPDATE simulation_seats SET feedback = $1, reviewed_at=CAST($2 AS timestamptz)
+WHERE simulation_id = $3 AND person_id = $4 AND feedback = $5
+AND EXISTS (SELECT 1 FROM simulations s JOIN scenarios sc ON s.scenario_id=sc.id
+WHERE s.id = $3 AND s.state='ended' AND NOT s.cancelled AND sc.course_id<>0
+AND (CAST($6 AS bigint)=0 OR s.instructor_id = $6))
+`
+
+type ReleaseSimulationFeedbackParams struct {
+	Feedback   string
+	At         Time
+	Simulation int64
+	Person     int64
+	Previous   string
+	Owner      int64
+}
+
+func (q *Queries) ReleaseSimulationFeedback(ctx context.Context, arg ReleaseSimulationFeedbackParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, releaseSimulationFeedback,
+		arg.Feedback,
+		arg.At,
+		arg.Simulation,
+		arg.Person,
+		arg.Previous,
+		arg.Owner,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const releaseState = `-- name: ReleaseState :execrows
 UPDATE releases SET state = $1, reason = $2, problem = '' WHERE id = $3 AND state = $4
 `
@@ -12280,6 +13112,69 @@ func (q *Queries) ReleaseState(ctx context.Context, arg ReleaseStateParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const removableSeat = `-- name: RemovableSeat :one
+SELECT r.id, r.ludus_range_id, r.person_id, r.blueprint_id, r.number, r.created, r.state, r.state_since, r.error, r.destroy_sent_at, r.created_at, r.workstation, r.ends_at, r.extended, r.course, r.unit, r.grader, r.logs_since, r.log_marks, r.ludus_marker, r.exam, r.course_id, r.sitting, r.destroy_reason, r.destroy_correlation, r.destroy_attempted_at, r.create_attempted_at, r.deploy_attempted_at, r.test_of, r.test_run, r.look_until, r.steps, r.step, r.why FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE s.id = $1 AND r.id = $2 AND z.last_range = r.id
+AND (CAST($3 AS bigint)=0 OR s.instructor_id = $3)
+AND ((CAST($4 AS boolean) AND s.state='ended') OR (NOT $4 AND s.state IN ('preparing','live') AND r.state='failed'))
+AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'destroy' AND j.target = r.id)
+`
+
+type RemovableSeatParams struct {
+	Simulation int64
+	Equipment  int64
+	Instructor int64
+	Retry      bool
+}
+
+func (q *Queries) RemovableSeat(ctx context.Context, arg RemovableSeatParams) (Range, error) {
+	row := q.db.QueryRowContext(ctx, removableSeat,
+		arg.Simulation,
+		arg.Equipment,
+		arg.Instructor,
+		arg.Retry,
+	)
+	var i Range
+	err := row.Scan(
+		&i.ID,
+		&i.LudusRangeID,
+		&i.PersonID,
+		&i.BlueprintID,
+		&i.Number,
+		&i.Created,
+		&i.State,
+		&i.StateSince,
+		&i.Error,
+		&i.DestroySentAt,
+		&i.CreatedAt,
+		&i.Workstation,
+		&i.EndsAt,
+		&i.Extended,
+		&i.Course,
+		&i.Unit,
+		&i.Grader,
+		&i.LogsSince,
+		&i.LogMarks,
+		&i.LudusMarker,
+		&i.Exam,
+		&i.CourseID,
+		&i.Sitting,
+		&i.DestroyReason,
+		&i.DestroyCorrelation,
+		&i.DestroyAttemptedAt,
+		&i.CreateAttemptedAt,
+		&i.DeployAttemptedAt,
+		&i.TestOf,
+		&i.TestRun,
+		&i.LookUntil,
+		&i.Steps,
+		&i.Step,
+		&i.Why,
+	)
+	return i, err
 }
 
 const removalPortfolios = `-- name: RemovalPortfolios :many
@@ -12486,6 +13381,24 @@ func (q *Queries) RequestedReviewer(ctx context.Context, releaseID int64) (strin
 	return email, err
 }
 
+const rescheduleSimulation = `-- name: RescheduleSimulation :execrows
+UPDATE simulations SET previous_start = starts_at, starts_at = $1, schedule_revision = schedule_revision + 1
+WHERE id = $2 AND state IN ('scheduled','preparing')
+`
+
+type RescheduleSimulationParams struct {
+	StartsAt Time
+	ID       int64
+}
+
+func (q *Queries) RescheduleSimulation(ctx context.Context, arg RescheduleSimulationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rescheduleSimulation, arg.StartsAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const resetOpen = `-- name: ResetOpen :one
 SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = $1 AND reset_expires_at > $2 AND NOT disabled AND NOT deleting)
 `
@@ -12549,6 +13462,38 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) (P
 		&i.InvitedBy,
 	)
 	return i, err
+}
+
+const respondToHelp = `-- name: RespondToHelp :execrows
+UPDATE simulation_help SET acknowledged=coalesce(acknowledged,CAST($1 AS timestamptz)),
+ resolved=CASE WHEN CAST($2 AS boolean) THEN CAST($1 AS timestamptz) ELSE resolved END
+WHERE simulation_id = $3 AND person_id = $4 AND requested = $5 AND resolved IS NULL
+AND (acknowledged IS NULL OR CAST($2 AS boolean))
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = $3 AND s.state <> 'ended' AND (CAST($6 AS bigint)=0 OR s.instructor_id = $6))
+`
+
+type RespondToHelpParams struct {
+	At         Time
+	Resolve    bool
+	Simulation int64
+	Person     int64
+	Requested  Time
+	Owner      int64
+}
+
+func (q *Queries) RespondToHelp(ctx context.Context, arg RespondToHelpParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, respondToHelp,
+		arg.At,
+		arg.Resolve,
+		arg.Simulation,
+		arg.Person,
+		arg.Requested,
+		arg.Owner,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const restartLifetimes = `-- name: RestartLifetimes :exec
@@ -12766,11 +13711,11 @@ func (q *Queries) SaveArchive(ctx context.Context, arg SaveArchiveParams) error 
 }
 
 const saveCampaignPortfolio = `-- name: SaveCampaignPortfolio :exec
-INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback)
-VALUES ($1, $2, 1, $3, $4, 'null', $5)
+INSERT INTO campaign_portfolios (assignment_id, person_id, revision, submission, mark, previous_mark, shared_feedback, released_at)
+VALUES ($1, $2, 1, $3, $4, 'null', $5, $6)
 ON CONFLICT (assignment_id, person_id) DO UPDATE SET
     revision = campaign_portfolios.revision + 1, submission = excluded.submission, mark = excluded.mark,
-    shared_feedback = excluded.shared_feedback,
+    shared_feedback = excluded.shared_feedback, released_at = excluded.released_at,
     previous_mark = CASE WHEN excluded.mark = 'null' AND campaign_portfolios.mark <> 'null'
                          THEN campaign_portfolios.mark ELSE campaign_portfolios.previous_mark END
 `
@@ -12781,6 +13726,7 @@ type SaveCampaignPortfolioParams struct {
 	Submission     string
 	Mark           string
 	SharedFeedback string
+	ReleasedAt     Time
 }
 
 // The caller checks the shared revision in the same write transaction.
@@ -12791,6 +13737,7 @@ func (q *Queries) SaveCampaignPortfolio(ctx context.Context, arg SaveCampaignPor
 		arg.Submission,
 		arg.Mark,
 		arg.SharedFeedback,
+		arg.ReleasedAt,
 	)
 	return err
 }
@@ -12930,6 +13877,122 @@ type SaveRegistrationParams struct {
 
 func (q *Queries) SaveRegistration(ctx context.Context, arg SaveRegistrationParams) error {
 	_, err := q.db.ExecContext(ctx, saveRegistration, arg.Progress, arg.Satisfied, arg.ID)
+	return err
+}
+
+const scheduleSimulation = `-- name: ScheduleSimulation :one
+INSERT INTO simulations (scenario_id,instructor_id,name,description,starts_at) VALUES ($1,$2,$3,$4,$5) RETURNING id
+`
+
+type ScheduleSimulationParams struct {
+	ScenarioID   int64
+	InstructorID sql.NullInt64
+	Name         string
+	Description  string
+	StartsAt     Time
+}
+
+func (q *Queries) ScheduleSimulation(ctx context.Context, arg ScheduleSimulationParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, scheduleSimulation,
+		arg.ScenarioID,
+		arg.InstructorID,
+		arg.Name,
+		arg.Description,
+		arg.StartsAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const seatAction = `-- name: SeatAction :one
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE simulation_id=$1 AND person_id=$2 AND action=$3
+`
+
+type SeatActionParams struct {
+	SimulationID int64
+	PersonID     int64
+	Action       sql.NullString
+}
+
+func (q *Queries) SeatAction(ctx context.Context, arg SeatActionParams) (Attempt, error) {
+	row := q.db.QueryRowContext(ctx, seatAction, arg.SimulationID, arg.PersonID, arg.Action)
+	var i Attempt
+	err := row.Scan(
+		&i.ID,
+		&i.PersonID,
+		&i.Course,
+		&i.Unit,
+		&i.CourseID,
+		&i.RangeID,
+		&i.Answers,
+		&i.GradedAt,
+		&i.Points,
+		&i.Total,
+		&i.Passed,
+		&i.Results,
+		&i.CreatedAt,
+		&i.Xp,
+		&i.AssignmentID,
+		&i.LogsSince,
+		&i.LogsUntil,
+		&i.LogMarks,
+		&i.LogEnds,
+		&i.LaunchID,
+		&i.Action,
+		&i.RangeConfirmed,
+		&i.Note,
+		&i.GivenBack,
+		&i.SimulationID,
+		&i.Incomplete,
+	)
+	return i, err
+}
+
+const seatGrading = `-- name: SeatGrading :one
+SELECT EXISTS (SELECT 1 FROM attempts WHERE simulation_id=$1 AND person_id=$2 AND graded_at IS NULL)
+`
+
+type SeatGradingParams struct {
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) SeatGrading(ctx context.Context, arg SeatGradingParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, seatGrading, arg.SimulationID, arg.PersonID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const seatProblem = `-- name: SeatProblem :exec
+UPDATE simulation_seats SET problem = $1 WHERE simulation_id = $2 AND person_id = $3 AND range_id IS NULL
+`
+
+type SeatProblemParams struct {
+	Problem      string
+	SimulationID int64
+	PersonID     int64
+}
+
+func (q *Queries) SeatProblem(ctx context.Context, arg SeatProblemParams) error {
+	_, err := q.db.ExecContext(ctx, seatProblem, arg.Problem, arg.SimulationID, arg.PersonID)
+	return err
+}
+
+const seatRetry = `-- name: SeatRetry :exec
+UPDATE simulation_seats SET retry_at = $1, removal_stalled = $2
+WHERE range_id = CAST($3 AS bigint)
+`
+
+type SeatRetryParams struct {
+	RetryAt        Time
+	RemovalStalled bool
+	Equipment      int64
+}
+
+func (q *Queries) SeatRetry(ctx context.Context, arg SeatRetryParams) error {
+	_, err := q.db.ExecContext(ctx, seatRetry, arg.RetryAt, arg.RemovalStalled, arg.Equipment)
 	return err
 }
 
@@ -13636,6 +14699,410 @@ func (q *Queries) SignedInFrom(ctx context.Context, arg SignedInFromParams) (Tim
 	return at, err
 }
 
+const simulationDirectory = `-- name: SimulationDirectory :many
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,
+ EXISTS (SELECT 1 FROM simulation_help h WHERE h.simulation_id=s.id AND h.person_id=z.person_id AND h.resolved IS NULL) AS needs_help,
+ CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
+ CAST(coalesce(r.state,'') AS text) AS range_state
+FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
+LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
+LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
+WHERE (CAST($1 AS bigint)=0 OR s.instructor_id = $1)
+ORDER BY s.id DESC
+`
+
+type SimulationDirectoryRow struct {
+	ID             int64
+	Name           string
+	StartsAt       Time
+	State          string
+	Cancelled      bool
+	RangeID        sql.NullInt64
+	LastRange      int64
+	Problem        string
+	NeedsHelp      bool
+	Removal        string
+	RetryAt        Time
+	RemovalStalled bool
+	Unavailable    bool
+	RangeState     string
+}
+
+// No instructions, identities, attempts or deployment logs on the directory and Home.
+func (q *Queries) SimulationDirectory(ctx context.Context, instructor int64) ([]SimulationDirectoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationDirectory, instructor)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationDirectoryRow
+	for rows.Next() {
+		var i SimulationDirectoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.StartsAt,
+			&i.State,
+			&i.Cancelled,
+			&i.RangeID,
+			&i.LastRange,
+			&i.Problem,
+			&i.NeedsHelp,
+			&i.Removal,
+			&i.RetryAt,
+			&i.RemovalStalled,
+			&i.Unavailable,
+			&i.RangeState,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const simulationEquipment = `-- name: SimulationEquipment :many
+SELECT r.id, r.person_id, r.state, r.number, r.ludus_range_id
+FROM simulation_seats z JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id
+WHERE z.simulation_id = $1 AND r.id = z.last_range
+`
+
+type SimulationEquipmentRow struct {
+	ID           int64
+	PersonID     int64
+	State        string
+	Number       sql.NullInt32
+	LudusRangeID string
+}
+
+func (q *Queries) SimulationEquipment(ctx context.Context, simulationID int64) ([]SimulationEquipmentRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationEquipment, simulationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationEquipmentRow
+	for rows.Next() {
+		var i SimulationEquipmentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PersonID,
+			&i.State,
+			&i.Number,
+			&i.LudusRangeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const simulationEvidence = `-- name: SimulationEvidence :many
+SELECT a.id,a.person_id,a.created_at,a.graded_at,a.points,a.total,a.passed,a.given_back,a.results,a.note
+FROM simulation_seats z JOIN simulations s ON s.id=z.simulation_id JOIN scenarios sc ON sc.id=s.scenario_id
+JOIN attempts a ON a.person_id=z.person_id AND a.course_id=sc.course_id AND a.unit=sc.unit
+AND (a.simulation_id=z.simulation_id OR (a.simulation_id=0 AND (a.range_id=z.last_range OR a.range_id IN
+(SELECT h.range_id FROM simulation_prior_ranges h WHERE h.person_id=z.person_id AND h.simulation_id=z.simulation_id))))
+WHERE z.simulation_id = $1 AND (CAST($2 AS bigint)=0 OR z.person_id = $2)
+ORDER BY a.id DESC
+`
+
+type SimulationEvidenceParams struct {
+	Simulation int64
+	Person     int64
+}
+
+type SimulationEvidenceRow struct {
+	ID        int64
+	PersonID  int64
+	CreatedAt Time
+	GradedAt  Time
+	Points    int32
+	Total     int32
+	Passed    bool
+	GivenBack bool
+	Results   JSON
+	Note      string
+}
+
+func (q *Queries) SimulationEvidence(ctx context.Context, arg SimulationEvidenceParams) ([]SimulationEvidenceRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationEvidence, arg.Simulation, arg.Person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationEvidenceRow
+	for rows.Next() {
+		var i SimulationEvidenceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PersonID,
+			&i.CreatedAt,
+			&i.GradedAt,
+			&i.Points,
+			&i.Total,
+			&i.Passed,
+			&i.GivenBack,
+			&i.Results,
+			&i.Note,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const simulationGuide = `-- name: SimulationGuide :one
+SELECT sc.guide FROM scenarios sc JOIN simulations s ON sc.id=s.scenario_id
+WHERE s.id = $1 AND sc.guide <> '' AND (CAST($2 AS bigint)=0 OR s.instructor_id = $2)
+`
+
+type SimulationGuideParams struct {
+	Simulation int64
+	Owner      int64
+}
+
+func (q *Queries) SimulationGuide(ctx context.Context, arg SimulationGuideParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, simulationGuide, arg.Simulation, arg.Owner)
+	var guide string
+	err := row.Scan(&guide)
+	return guide, err
+}
+
+const simulationPlace = `-- name: SimulationPlace :one
+SELECT count(*) FROM (
+ SELECT DISTINCT person_id FROM attempts
+ WHERE simulation_id = $1 AND graded_at IS NOT NULL AND NOT given_back AND NOT incomplete
+ AND (passed AND NOT CAST($2 AS boolean) OR passed = $2 AND points > $3)
+) ahead
+`
+
+type SimulationPlaceParams struct {
+	Simulation int64
+	Passed     bool
+	Points     int32
+}
+
+// Only the participant's position is public. Equal scores share a place.
+func (q *Queries) SimulationPlace(ctx context.Context, arg SimulationPlaceParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, simulationPlace, arg.Simulation, arg.Passed, arg.Points)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const simulationRoster = `-- name: SimulationRoster :many
+SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, s.schedule_revision, s.previous_start, s.cancelled, z.person_id, z.range_id, z.last_range, z.problem, p.email, r.state_since,
+ z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
+ sc.minutes, sc.rules, sc.resources, CAST(coalesce(c.style,'') AS text) AS style,
+ CAST(coalesce((SELECT teacher.email FROM people teacher WHERE teacher.id=s.instructor_id),'') AS text) AS instructor_email,
+ CAST(coalesce(m.observation,'') AS text) AS removal,
+ z.retry_at, z.removal_stalled,
+ CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
+ CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
+ CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
+FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
+JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
+LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
+LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
+LEFT JOIN simulation_help help ON help.simulation_id=s.id AND help.person_id=z.person_id
+LEFT JOIN attempts a ON a.id = (SELECT x.id FROM attempts x WHERE (x.range_id = z.last_range OR x.range_id IN
+    (SELECT h.range_id FROM simulation_prior_ranges h WHERE h.simulation_id = z.simulation_id AND h.person_id = z.person_id))
+ AND x.person_id = z.person_id AND x.graded_at IS NOT NULL AND NOT x.given_back AND NOT x.incomplete
+ ORDER BY x.passed DESC,x.points DESC,x.id LIMIT 1)
+WHERE (CAST($1 AS bigint) = 0 OR s.id = $1)
+AND z.person_id BETWEEN CAST($2 AS bigint) AND CAST($3 AS bigint)
+AND ($2 <> $3 OR s.state <> 'ended' OR s.cancelled OR $1 <> 0)
+AND (CAST($4 AS bigint) = 0 OR s.instructor_id = $4)
+ORDER BY s.starts_at DESC,s.id DESC,p.email
+`
+
+type SimulationRosterParams struct {
+	Simulation int64
+	FromPerson int64
+	ToPerson   int64
+	Instructor int64
+}
+
+type SimulationRosterRow struct {
+	ID               int64
+	ScenarioID       int64
+	InstructorID     sql.NullInt64
+	Name             string
+	Description      string
+	StartsAt         Time
+	State            string
+	ScheduleRevision int64
+	PreviousStart    Time
+	Cancelled        bool
+	PersonID         int64
+	RangeID          sql.NullInt64
+	LastRange        int64
+	Problem          string
+	Email            string
+	StateSince       Time
+	Feedback         string
+	ReviewedAt       Time
+	Requested        Time
+	Acknowledged     Time
+	Resolved         Time
+	CurrentTask      string
+	Minutes          int32
+	Rules            string
+	Resources        string
+	Style            string
+	InstructorEmail  string
+	Removal          string
+	RetryAt          Time
+	RemovalStalled   bool
+	Unavailable      bool
+	BlueprintID      int64
+	CourseID         int64
+	Unit             string
+	RangeState       string
+	Slug             string
+	Points           int32
+	Total            int32
+}
+
+func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterParams) ([]SimulationRosterRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationRoster,
+		arg.Simulation,
+		arg.FromPerson,
+		arg.ToPerson,
+		arg.Instructor,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationRosterRow
+	for rows.Next() {
+		var i SimulationRosterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ScenarioID,
+			&i.InstructorID,
+			&i.Name,
+			&i.Description,
+			&i.StartsAt,
+			&i.State,
+			&i.ScheduleRevision,
+			&i.PreviousStart,
+			&i.Cancelled,
+			&i.PersonID,
+			&i.RangeID,
+			&i.LastRange,
+			&i.Problem,
+			&i.Email,
+			&i.StateSince,
+			&i.Feedback,
+			&i.ReviewedAt,
+			&i.Requested,
+			&i.Acknowledged,
+			&i.Resolved,
+			&i.CurrentTask,
+			&i.Minutes,
+			&i.Rules,
+			&i.Resources,
+			&i.Style,
+			&i.InstructorEmail,
+			&i.Removal,
+			&i.RetryAt,
+			&i.RemovalStalled,
+			&i.Unavailable,
+			&i.BlueprintID,
+			&i.CourseID,
+			&i.Unit,
+			&i.RangeState,
+			&i.Slug,
+			&i.Points,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const simulationSteps = `-- name: SimulationSteps :many
+SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
+JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE (CAST($1 AS bigint) = 0 OR s.instructor_id = $1)
+AND (CAST($2 AS bigint)=0 OR s.id = $2)
+AND r.state IN ('launching','deploying','snapshotting','failed')
+`
+
+type SimulationStepsParams struct {
+	Instructor int64
+	Simulation int64
+}
+
+type SimulationStepsRow struct {
+	ID                int64
+	State             string
+	Steps             Strings
+	Step              int32
+	CreateAttemptedAt Time
+}
+
+func (q *Queries) SimulationSteps(ctx context.Context, arg SimulationStepsParams) ([]SimulationStepsRow, error) {
+	rows, err := q.db.QueryContext(ctx, simulationSteps, arg.Instructor, arg.Simulation)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SimulationStepsRow
+	for rows.Next() {
+		var i SimulationStepsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.Steps,
+			&i.Step,
+			&i.CreateAttemptedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sourceProblem = `-- name: SourceProblem :exec
 UPDATE sources SET problem = $2 WHERE id = $1
 `
@@ -13759,6 +15226,39 @@ func (q *Queries) StatementPlace(ctx context.Context, arg StatementPlaceParams) 
 	var i StatementPlaceRow
 	err := row.Scan(&i.StoredAt, &i.Seq)
 	return i, err
+}
+
+const studyPaths = `-- name: StudyPaths :many
+SELECT id, revision, draft, published, published_at FROM study_paths ORDER BY id
+`
+
+func (q *Queries) StudyPaths(ctx context.Context) ([]StudyPath, error) {
+	rows, err := q.db.QueryContext(ctx, studyPaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudyPath
+	for rows.Next() {
+		var i StudyPath
+		if err := rows.Scan(
+			&i.ID,
+			&i.Revision,
+			&i.Draft,
+			&i.Published,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const submitRelease = `-- name: SubmitRelease :execrows
@@ -13899,7 +15399,7 @@ func (q *Queries) TrackingOutside(ctx context.Context) (bool, error) {
 }
 
 const ungradedSubmit = `-- name: UngradedSubmit :one
-SELECT EXISTS (SELECT 1 FROM attempts WHERE person_id = $1 AND course = $2 AND unit = $3 AND graded_at IS NULL)
+SELECT EXISTS (SELECT 1 FROM attempts WHERE simulation_id=0 AND person_id = $1 AND course = $2 AND unit = $3 AND graded_at IS NULL)
 `
 
 type UngradedSubmitParams struct {
@@ -13938,7 +15438,8 @@ func (q *Queries) UninstallName(ctx context.Context, arg UninstallNameParams) er
 }
 
 const unitRange = `-- name: UnitRange :one
-SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why FROM ranges WHERE person_id = $1 AND course = $2 AND unit = $3
+SELECT id, ludus_range_id, person_id, blueprint_id, number, created, state, state_since, error, destroy_sent_at, created_at, workstation, ends_at, extended, course, unit, grader, logs_since, log_marks, ludus_marker, exam, course_id, sitting, destroy_reason, destroy_correlation, destroy_attempted_at, create_attempted_at, deploy_attempted_at, test_of, test_run, look_until, steps, step, why FROM ranges WHERE ranges.person_id = $1 AND ranges.course = $2 AND ranges.unit = $3
+AND NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=ranges.id)
 `
 
 type UnitRangeParams struct {
@@ -14079,6 +15580,24 @@ func (q *Queries) UpdateCampaign(ctx context.Context, arg UpdateCampaignParams) 
 		arg.DueOn,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateStudyPath = `-- name: UpdateStudyPath :execrows
+UPDATE study_paths SET draft = $1, revision = revision + 1 WHERE id = $2 AND revision = $3
+`
+
+type UpdateStudyPathParams struct {
+	Draft string
+	ID    int64
+	Base  int64
+}
+
+func (q *Queries) UpdateStudyPath(ctx context.Context, arg UpdateStudyPathParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateStudyPath, arg.Draft, arg.ID, arg.Base)
 	if err != nil {
 		return 0, err
 	}
@@ -14232,7 +15751,7 @@ func (q *Queries) VersionQuizScores(ctx context.Context, courseID int64) ([]Vers
 
 const versionResults = `-- name: VersionResults :many
 SELECT a.person_id, a.unit, a.results FROM attempts a
-WHERE a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST($2 AS boolean)
+WHERE a.simulation_id=0 AND a.course_id = $1 AND a.graded_at IS NOT NULL AND NOT a.given_back AND (a.assignment_id IS NULL AND NOT CAST($2 AS boolean)
     OR EXISTS (SELECT 1 FROM exam_takes t WHERE t.assignment_id = a.assignment_id AND t.person_id = a.person_id AND t.result <> ''))
 `
 
@@ -14274,7 +15793,7 @@ func (q *Queries) VersionResults(ctx context.Context, arg VersionResultsParams) 
 
 const versionScores = `-- name: VersionScores :many
 SELECT unit, CAST(count(*) AS integer) AS attempts, CAST(max(points) AS integer) AS best, CAST(max(total) AS integer) AS total FROM attempts
-WHERE course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit
+WHERE simulation_id=0 AND course_id = $1 AND graded_at IS NOT NULL AND NOT given_back GROUP BY unit ORDER BY unit
 `
 
 type VersionScoresRow struct {
@@ -14348,8 +15867,35 @@ func (q *Queries) VersionSessions(ctx context.Context, courseID int64) ([]Versio
 	return items, nil
 }
 
+const visibleStudyPaths = `-- name: VisibleStudyPaths :many
+SELECT published FROM study_paths WHERE published_at IS NOT NULL ORDER BY published_at, id
+`
+
+func (q *Queries) VisibleStudyPaths(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, visibleStudyPaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var published string
+		if err := rows.Scan(&published); err != nil {
+			return nil, err
+		}
+		items = append(items, published)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const waitingExamAttempts = `-- name: WaitingExamAttempts :many
-SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back FROM attempts WHERE range_id = $1 AND assignment_id IS NOT NULL AND graded_at IS NULL ORDER BY id
+SELECT id, person_id, course, unit, course_id, range_id, answers, graded_at, points, total, passed, results, created_at, xp, assignment_id, logs_since, logs_until, log_marks, log_ends, launch_id, action, range_confirmed, note, given_back, simulation_id, incomplete FROM attempts WHERE range_id = $1 AND assignment_id IS NOT NULL AND graded_at IS NULL ORDER BY id
 `
 
 // The Submits of an Exam on Range $1 not graded yet.
@@ -14387,6 +15933,8 @@ func (q *Queries) WaitingExamAttempts(ctx context.Context, rangeID int64) ([]Att
 			&i.RangeConfirmed,
 			&i.Note,
 			&i.GivenBack,
+			&i.SimulationID,
+			&i.Incomplete,
 		); err != nil {
 			return nil, err
 		}
@@ -14427,6 +15975,26 @@ func (q *Queries) WaitingReleases(ctx context.Context, now Time) ([]int64, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const writeGuide = `-- name: WriteGuide :execrows
+INSERT INTO instructor_guides (course_id, revision, notes) VALUES ($1, CAST($2 AS bigint) + 1, $3)
+ON CONFLICT (course_id) DO UPDATE SET notes = excluded.notes, revision = excluded.revision
+WHERE instructor_guides.revision = CAST($2 AS bigint)
+`
+
+type WriteGuideParams struct {
+	CourseID int64
+	Base     int64
+	Notes    string
+}
+
+func (q *Queries) WriteGuide(ctx context.Context, arg WriteGuideParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, writeGuide, arg.CourseID, arg.Base, arg.Notes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const wrongAnswers = `-- name: WrongAnswers :many

@@ -94,7 +94,7 @@ test("another page takes the focus to its heading, and a window or a kept tab do
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true) // the page as it opened
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Assignments/ }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Assignments" })).toBeFocused()
-  await page.getByRole("main").getByRole("link", { name: "Courses" }).click()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Courses" }).click()
   await expect(page.getByRole("heading", { level: 1, name: "Courses" })).toBeFocused()
   await page.goBack()
   await page.getByRole("link", { name: "New Assignment" }).click()
@@ -170,7 +170,7 @@ test("who has more roles works in one of them, and a page of another offers the 
   await expect(p.getByText("The Author role opens it, and you work as Learner now.")).toBeVisible()
   await checkAll(p, "a site another role of theirs opens")
   await anew(() => p.getByRole("button", { name: "Switch to Author" }).click())
-  await expect(p.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible()
+  await expect(p.getByRole("heading", { level: 1, name: "Courses" })).toBeVisible()
   await expect(sites).toHaveText([/^Learn/, /^Arena/, /^Forge/])
   // The browser asks before it loads the page anew over unsaved work. Whoever stays has the page of the new role all the
   // same, and their work.

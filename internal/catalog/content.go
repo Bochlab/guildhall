@@ -114,12 +114,16 @@ func (c *Catalog) checkTemplates(ctx context.Context, need []dep, s tree) error 
 	return &FolderError{Reason: msg, cause: &fieldError{s.blueprints[0].config, field, errors.New(msg)}, unit: unit, field: field}
 }
 
+// Ludus 2.3.11 guesses Linux for a built Commando VM if this caller
+// cannot see its Packer recipe. The standard image uses Windows and WinRM.
+const commandoTemplate = "commando-vm-template"
+
 // Templates are those of the Ludus server, built or not: what a Range design may use.
 func (c *Catalog) Templates(ctx context.Context) ([]api.LudusTemplate, error) {
 	ts, err := c.ludus.Templates(ctx)
 	out := []api.LudusTemplate{}
 	for _, t := range ts {
-		out = append(out, api.LudusTemplate{Name: t.Name, Built: t.Built, Windows: t.OS == "windows"})
+		out = append(out, api.LudusTemplate{Name: t.Name, Built: t.Built, Windows: strings.EqualFold(t.OS, "windows") || t.Name == commandoTemplate})
 	}
 	slices.SortFunc(out, func(a, b api.LudusTemplate) int { return strings.Compare(a.Name, b.Name) })
 	return out, err

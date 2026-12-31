@@ -29,10 +29,14 @@ One guild hall with five doors, always on top: Learn, Arena, Teach, Forge and Ad
 - **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its units (`details`), which open in place. It is read when it is opened.
 - Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
 - What costs something says so before it runs: VMs, RAM, the network, how long it lives.
-- Home puts the next Unit first. Class names and calendar dates come from that learner’s record. Keep empty schedules secondary. A Campaign opens on the current Course in the timeline or the learner’s saved Path view.
+- Home has one illustrated next action, up to three other obligations and a link to Portfolio. Keep the first blocked invitation and each urgent Range visible. The calendar and latest earned milestone sit alongside the work on desktop. Keep Results, Current, Schedule and Saved together on one scrollable Portfolio. The header links jump to sections without resetting filters. Show the upcoming dates first and offer the month grid on request. A Campaign opens on the current Course in the timeline or the learner’s saved Path view.
 - Course cards distinguish required and optional Range Units. A lesson starts with the outline folded below 1280 px so the reading column has room on a small laptop. An explicit Outline choice takes precedence.
 - **Range** opens a nonmodal panel directly above the bottom-right button, even with the outline open. Keep **Minimize** in view and the lesson scrollable. Show progress in place after launch. Keep refusals visible. Minimize on outside click, keyboard focus returning to the lesson, or Escape. Keep status on the button. The Range Unit itself owns instructions, Checks and Submit.
 - In Teach, a Class opens on Progress with one Course or Campaign in focus. Compare all shows the full roster grid. Keep enrollment controls under People and scope missed items to the selected Class and Course version.
+
+## Authoring and running a Simulation
+
+Use a compact cover grid for finding a Course and an explicit edit action inside its overview. Use an ordered list with keyboard controls for Paths. Keep Scenario authoring in Forge. Teach Home links directly to active rosters and outstanding cleanup. The Simulation list groups Live, Upcoming and History. Needs attention crosses all three and includes removals until confirmed. A run link keeps its ID and filter. Load only summaries until someone opens a roster. In Teach, show the roster and resource totals before commitment. During launch, name the current step beside each progress bar and give a ready participant a View Range control. In Learn, open the same personal Simulation page from Home, the calendar, notifications and Portfolio. Keep the briefing visible before release, the task beside a live workstation and a read-only result after End. An Arena challenge keeps the run ID and a return link.
 
 ## Windows
 

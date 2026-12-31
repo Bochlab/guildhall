@@ -1,9 +1,10 @@
+import { Boxes, Network, Users } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 import { api } from "@/api/client"
 import type { RangesPage, ServiceHealth, Status } from "@/api/types"
 import { CheckRow } from "@/components/more"
-import { Loading, Note, PageHeader, ReadError } from "@/components/ui"
+import { Button, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { local, minute } from "@/lib/format"
 import { useLive } from "@/shared/live"
 
@@ -17,7 +18,32 @@ export function Home() {
   const ranges = useLive<RangesPage>(["ranges", "count"], "/api/ranges/page?limit=0").data?.ranges
   return (
     <>
-      <PageHeader title="Admin" />
+      <PageHeader title="Admin" line="Find templates and manage Ansible roles and collections in the Range Library.">
+        <Button asChild variant="primary"><Link to="/admin/library">Range Library</Link></Button>
+      </PageHeader>
+      <section className="panel mb-5" aria-labelledby="range-setup">
+        <h2 className="section-title" id="range-setup">Set up a practice lab</h2>
+        <ol className="grid gap-2 lg:grid-cols-3">
+          <li><Link className="way" to={status?.ludusVersion ? "/admin/library" : "/admin/ludus"}>
+            <span className="ic"><Boxes aria-hidden /></span>
+            <span className="min-w-0 flex-1"><b>{status?.ludusVersion ? "Choose a VM template" : "Connect to Ludus"}</b>
+              <span className="block text-small text-muted">{status?.ludusVersion ? "Use a built image or add a new one." : "Check access before choosing an image."}</span>
+            </span>
+          </Link></li>
+          <li><Link className="way" to="/forge/ranges">
+            <span className="ic"><Network aria-hidden /></span>
+            <span className="min-w-0 flex-1"><b>Design a Range in the Forge</b>
+              <span className="block text-small text-muted">Connect VMs, test and publish.</span>
+            </span>
+          </Link></li>
+          <li><Link className="way" to="/teach/assignments/new">
+            <span className="ic"><Users aria-hidden /></span>
+            <span className="min-w-0 flex-1"><b>Assign in Teach</b>
+              <span className="block text-small text-muted">Courses and Ranges appear in Learn. CTFs open in Arena.</span>
+            </span>
+          </Link></li>
+        </ol>
+      </section>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4.5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]">
         <section className="panel" aria-labelledby="wrong-title">
           <h2 id="wrong-title" className="section-title mb-2">Needs attention</h2>

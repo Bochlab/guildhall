@@ -14,6 +14,8 @@ import { ConfirmWindow, Window } from "@/components/Window"
 import { historyText, replacedNotes } from "@/lib/replacedNotes"
 import { useKept } from "@/shared/place"
 
+import { ReviewFiles } from "./ReviewFiles"
+
 const STATUSES = ["all", "candidate", "approved", "replaced"] as const
 type StatusFilter = (typeof STATUSES)[number]
 
@@ -32,14 +34,16 @@ export function Content() {
   const open = all.find((d) => d.id === openID)
   const [search, setSearch] = useKept("search", "")
   const counts = Object.fromEntries(STATUSES.map((s) => [s, entries.filter((e) => hasStatus(e, s)).length])) as Record<StatusFilter, number>
-  const shown = entries.filter((e) => hasStatus(e, status) && found(search, [e.shown.name, e.shown.kind, ORIGIN[e.shown.origin]]))
+  const shown = entries.filter((e) => hasStatus(e, status) && found(search, [e.shown.name, e.shown.kind, sourceLabel(e.shown)]))
   const count = (f: (x: Dependency) => boolean) => entries.filter((e) => e.versions.some(f)).length
   const building = count((x) => x.build === "building")
   const toInstall = count((x) => x.status === "approved" && !x.installed && !x.historical)
   const drifted = count((x) => x.drift === "missing" || x.drift === "differs")
   return (
     <>
-      <PageHeader title="Roles and templates" line="What Range designs need on your Ludus server: roles, collections and templates, and the version of each that it holds." />
+      <PageHeader title="Roles and templates" line="Open a name to inspect its files and versions. Review proposed changes with the Range design in the Forge.">
+        <Button asChild><Link to="/admin/library">Open Range Library</Link></Button>
+      </PageHeader>
       {toInstall > 0 && (
         <Note tone="warn" className="mb-4">
           <b>{toInstall} approved {toInstall === 1 ? "role or template is" : "roles and templates are"} not installed on Ludus.</b> Range designs that need {toInstall === 1 ? "it" : "them"} launch once you install {toInstall === 1 ? "it" : "them"}.
@@ -60,7 +64,7 @@ export function Content() {
         empty={
           <EmptyState art="/art/empty-deps.png" title="No roles or templates yet"
             action={<Button asChild variant="normal"><Link to="/forge/ranges">Open the Forge</Link></Button>}>
-            They arrive with Range designs: once one has a release, the roles, collections, and templates it needs are listed here.
+            This list tracks versions saved by Guildhall. The Range Library also shows what Ludus already has.
           </EmptyState>
         }>
         <Table label="Roles and templates" head={["Name", "Kind", "Source", "Build", "Used by", "Status", null]}>
@@ -77,6 +81,10 @@ const DRIFT: Record<string, { tone: string; text: (d: Dependency) => string }> =
   missing: { tone: "text-danger", text: () => "No longer on the Ludus server" },
   differs: { tone: "text-danger", text: (d) => `Ludus reports version ${d.ludusVersion}` },
   unknown: { tone: "text-muted", text: () => "Ludus reports no comparable version, so a change cannot be seen" },
+}
+
+function sourceLabel(d: Dependency) {
+  return d.kind === "template" && d.origin === "folder" ? "Uploaded files" : ORIGIN[d.origin] ?? d.origin
 }
 
 /** A version as people read it: a short content digest, the galaxy version, or where it comes from. */
@@ -127,7 +135,7 @@ function Row({ e, onOpen }: { e: Entry<Dependency>; onOpen: (id: number) => void
       </td>
       <Cell label="Kind" className="text-muted">{d.kind}</Cell>
       <Cell label="Source" className="text-muted">
-        {ORIGIN[d.origin]}
+        {sourceLabel(d)}
         {d.version && (d.version.length > 16
           ? <span className="text-ink"> @ {d.version.slice(0, 12)}<span className="sr-only">{d.version.slice(12)}</span></span>
           : <span className="text-ink"> @ {d.version}</span>)}
@@ -181,7 +189,7 @@ function actionOf(d: Dependency) {
  * version's ID, so a list refresh that changes which version a row shows closes a confirmation opened for another;
  * the request goes to the version the confirmation showed. versioned names the
  * version in the button's name, as in a row's list of versions. */
-function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
+export function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
   const qc = useQueryClient()
   // The version as it was when its confirmation opened: what the Admin reviewed, kept while the list refreshes, so a
   // refresh never makes Install send another replacement than the one shown .
@@ -220,6 +228,7 @@ function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
             : confirm.affects.length > 0 || confirm.onServer
             ? <>Ludus keeps one shared copy of each {confirm.kind}, so this version replaces the shared copy on the server: {replaces(confirm)}.</>
             : <>It becomes the shared copy on the Ludus server. No Approved Range design here uses another version of it.</>}
+          {d.kind === "template" && !d.restores && <span className="mt-2 block">Ludus will start a build. This can download installation media and use CPU, memory and storage. Follow the build in Jobs.</span>}
           {" "}Future deployments that use the shared copy pick up the change; an author's own copy of the same name still comes first in their own Ranges.
           {act.isError && <p role="alert" className="mt-2 text-danger">{act.error.message}</p>}
         </ConfirmWindow>
@@ -236,10 +245,10 @@ function Action({ d, versioned }: { d: Dependency; versioned?: boolean }) {
 
 /** One Dependency version, read-only: what Guildhall recorded of it, and its files as stored when it is from the
  * Forge. */
-function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: Dependency[]; onOpen: (id: number) => void; onClose: () => void }) {
+export function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: Dependency[]; onOpen: (id: number) => void; onClose: () => void }) {
   const files = useQuery({ queryKey: ["dependency-files", d.id], queryFn: () => api<DependencyFiles>(`/api/dependencies/${d.id}/files`), enabled: d.origin === "folder" })
   const rows: [string, string][] = [
-    ["Version", d.version || "-"], ["Source", ORIGIN[d.origin] ?? d.origin],
+    ["Version", d.version || "-"], ["Source", sourceLabel(d)],
     ["Made", provenance(d)],
     ["Approved", d.approvedAt ? minute(d.approvedAt) : "-"],
     ["Installed", d.installedAt ? minute(d.installedAt) : d.installed ? "built into Ludus" : "-"],
@@ -247,7 +256,7 @@ function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: D
     ["Used by", bySlug(d.usedBy).join("; ") || "-"],
   ]
   return (
-    <Window side title={`${d.kind} ${d.name}`} line="One recorded version, read only: it never changes." onClose={onClose} className="wide">
+    <Window side title={`${d.kind} ${d.name}`} line="These are the files and details Guildhall saved for this version." onClose={onClose} className="files">
         <div className="mb-3 flex flex-wrap items-center gap-2"><StatusBadge status={d.status} /></div>
         <dl className="mb-4 grid gap-1 text-small">
           {rows.map(([k, v]) => (
@@ -271,22 +280,13 @@ function Revision({ d, versions, onOpen, onClose }: { d: Dependency; versions: D
             </ul>
           </section>
         )}
+        {d.status === "candidate" && <p className="mb-4 text-small">To approve this change, <Link className="font-semibold text-accent underline" to="/forge/releases">review the release in the Forge</Link>.</p>}
+        {files.isPending && d.origin === "folder" && <p role="status">Loading files...</p>}
         {files.isError && <p role="alert" className="text-danger">{files.error.message}</p>}
         {files.data && (
           <>
             <h3 className="section-title mb-2">Files</h3>
-            <ul className="grid gap-1.5" aria-label="Files">
-              {files.data.files.map((f) => (
-                <li key={f.path}>
-                  <details className="rounded-md border bg-control">
-                    <summary className="cursor-pointer px-2.5 py-1.5 font-mono text-small">{f.path}</summary>
-                    {f.binary
-                      ? <p className="px-2.5 pb-2 text-small text-muted">Binary file, {f.size} bytes.</p>
-                      : <pre role="region" aria-label={f.path} tabIndex={0} className="max-h-80 overflow-auto border-t px-2.5 py-2 font-mono text-small whitespace-pre-wrap">{f.text}</pre>}
-                  </details>
-                </li>
-              ))}
-            </ul>
+            <ReviewFiles files={files.data.files} />
           </>
         )}
     </Window>

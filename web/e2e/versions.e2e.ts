@@ -77,9 +77,9 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
     await inReview(page.request, "courses/linux-first-steps")
   }
   // Nobody can be given one that was never published, so Teach leaves it out; the Forge's Library has it.
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await expect(page.getByText("No Courses yet")).toBeVisible()
-  await nav(page, "Forge", /^Library/)
+  await nav(page, "Forge", /^Courses/, /^All versions/)
   const submitted = page.getByRole("region", { name: "Courses", exact: true })
   await expect(submitted.locator("tbody tr").first()).toBeVisible()
   await once(submitted.locator("tbody tr"), keysOf("/api/courses", (c) => c.slug), "the Courses table")

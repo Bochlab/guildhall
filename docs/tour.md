@@ -8,13 +8,17 @@ Open **Learn > Courses**. Each card shows the topic, progress and whether a Rang
 
 ![Course cards for GOAD, DRACARYS and other directory labs with Range labels](assets/courses.webp)
 
-Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** puts the Course on Home without starting it.
+Open a card to read the objectives and outline. **Start Course** opens the first available Unit. **Save for later** saves that release under **Portfolio > Saved** in this browser for your account without starting it.
 
 ![Preview of Limit delegated authority with Start Course, Save for later and two optional Range Units](assets/preview.webp)
 
-**Home** brings you back to your current lesson. The calendar shows upcoming deadlines. Your Classes and assigned work appear alongside your own choices.
+Return to **Home** to see the next action and why it comes first. On your first visit you can preview an open Course without starting it. If a Range is about to expire, follow its warning to check the equipment or extend it when allowed.
 
-![Home with a lesson to continue, two assigned Campaigns, a Class and the monthly calendar](assets/home.webp)
+Open **Portfolio** to see your personal record on one page. Scroll or choose a section under your name. **Current** combines Class assignments and work you started on your own. **Saved** keeps previews on this browser. **Results** includes attempts, released feedback and Campaign receipts. Open a result to see what counted. To send a report to an instructor, open the Campaign and find **Campaign submission**.
+
+Choose a date on Home or follow **Full schedule** to **Portfolio > Schedule**. Use **Choose a date** to browse other months. Assignment dates stay on the day set by the instructor. Simulation times use your local time zone. When an instructor releases a run, open **Simulations** to join once your Range is ready.
+
+![Home with a Course, a next action and the monthly calendar](assets/home.webp)
 
 ## Keep a private notebook
 
@@ -26,7 +30,7 @@ At the end of an assigned Campaign, choose **Open portfolio** if it’s closed, 
 
 ## Follow a Path
 
-**Learn > Paths** separates work assigned to your Class from self-paced paths. Choose a self-paced path to explore the Courses in any order. Save it to reopen it from Home.
+**Learn > Paths** separates work assigned to your Class from self-paced paths. Search by topic or goal and filter by role when listed. Compare entry knowledge, equipment and estimated practice time. Open a self-paced Path to explore the Courses in any order. Save it to reopen it from **Portfolio > Saved**.
 
 ![Two assigned Campaigns above self-paced paths for developers and security assessment](assets/paths.webp)
 
@@ -70,7 +74,9 @@ In **Teach > Assignments**, open the Campaign and change **Closes** to end its l
 
 ## Check what learners will see
 
-In **Forge > Projects**, open a Course and select **Learner view**. Check the saved card and preview. Use **Try Course** for a separate practice run.
+In **Teach > Active**, find a learner by name, Course or Class. Open their progress and choose **Instructor guide** for the release they are taking. Start with a question or a hint. Reveal the solution privately and check the result together.
+
+In **Forge > Courses**, select a card to open **Overview**. Check the saved card and preview. Use **Try Course** for a separate practice run.
 
 ![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
 

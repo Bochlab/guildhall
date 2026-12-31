@@ -20,8 +20,6 @@
 }
 @media (max-width: 1119px) {
   .home-main, .home-side { display: contents; }
-  .home-classes { order: 1; }
-  .home-ranges { order: 2; }
 }
 .home-box {
   min-width: 0;
@@ -32,6 +30,7 @@
 }
 .home-next {
   position: relative;
+  overflow-wrap: anywhere;
   padding: 1.5rem;
   border-color: var(--border);
   background: var(--fill), var(--control);
@@ -98,18 +97,6 @@ button.home-date::after {
   font-size: var(--text-lead);
   font-weight: 700;
   line-height: 1.1;
-}
-.home-class-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: 0.75rem; }
-.home-class-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  background: var(--control);
-  overflow-wrap: anywhere;
 }
 .home-assignment {
   position: relative;
@@ -194,3 +181,9 @@ button.home-date::after {
   background: color-mix(in srgb, var(--accent) 10%, var(--panel));
 }
 .home-learning-link:is(:hover, :focus-visible) .home-open-path { border-color: currentColor; }
+.home-next h2[data-resume="true"] { font-size: var(--text-lead); }
+
+.home-schedule { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 800px) {
+  .full-agenda { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); gap: 2rem; }
+}

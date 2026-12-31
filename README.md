@@ -26,7 +26,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
 
-**Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Projects → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
+**Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Courses → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
 
 **Follow a Path.** Continue the next lesson from Home or switch to the [Course map](docs/tour.md#follow-a-path) to see what opens next. Keep a private notebook and share a report when you’re ready.
 

@@ -79,7 +79,7 @@ test("a link within a lesson does not make the breadcrumb go anywhere but up", a
 })
 
 test("the Forge's Projects come back past their first page, and People keeps its filter behind a person", async () => {
-  await nav(page, "Forge", /^Projects/)
+  await nav(page, "Forge", /^Courses/)
   const rows = listed()
   await expect(rows).toHaveCount(50)
   await page.getByRole("button", { name: /^Show \d+ more/ }).click()

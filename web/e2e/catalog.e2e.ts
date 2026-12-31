@@ -182,7 +182,7 @@ test("upload a Range design, test it, and publish it", async () => {
   await shots(page, "forge-publish")
   await ask.getByRole("button", { name: "Publish" }).click()
   await expect(stands().getByText("Published", { exact: true })).toBeVisible()
-  await page.getByRole("link", { name: "Open it in the Library" }).click()
+  await page.getByRole("link", { name: "View published release" }).click()
   const drawer = page.getByRole("main")
   await expect(drawer.getByRole("button", { name: "Retire" })).toBeVisible() // only an Approved Range design can be retired
   await checkAll(page, "an Approved Range design in the Library")
@@ -259,7 +259,7 @@ test("the release that waited goes live, and a Course on it is published and mad
   await expect(stands().getByText("Published", { exact: true })).toBeVisible()
   await publish(page.request, "courses/linux-first-steps")
 
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.reload()
   await expect(page.getByRole("link", { name: "Linux first steps", exact: true })).toBeVisible()
   await checkAll(page, "Courses")

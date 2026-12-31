@@ -544,6 +544,10 @@ export interface VM {
    */
   ip?: string;
   poweredOn?: boolean;
+  /**
+   * Reported distinguishes a stopped VM from one missing from the Simulation inspection.
+   */
+  reported?: boolean;
 }
 export interface Network {
   interVlanDefault: string;
@@ -1742,6 +1746,9 @@ export interface Check {
  * Range is one Range Guildhall created, as the Ranges page shows it.
  */
 export interface Range {
+  simulationId?: number /* int64 */;
+  release?: number /* int64 */;
+  simulation?: boolean;
   id: number /* int64 */;
   blueprint: string;
   blueprintVersion: string;
@@ -2648,6 +2655,20 @@ export interface ScoreSource {
  * A local bookmark never grants access or changes a Course standing.
  */
 export interface HomeCourse {
+  /**
+   * Discovery details only for open steps. Minutes count known Range estimates.
+   */
+  goal?: string;
+  minutes?: number /* int */;
+  equipment?: string;
+  topics?: string[];
+  version?: number /* int32 */;
+  style?: string;
+  independent?: boolean;
+  open?: boolean;
+  public?: boolean;
+  next?: Continue;
+  order?: number /* int */;
   banner?: boolean;
   /**
    * PathTags carries the ordering tags of open Public Courses only.
@@ -2732,6 +2753,12 @@ export interface Continue {
  * MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
  */
 export interface MyAssignment {
+  release?: number /* int64 */;
+  sources?: LearningSource[];
+  portfolio?: string;
+  closesAt?: string /* RFC 3339 */;
+  activeSitting?: boolean;
+  next?: Continue;
   id: number /* int64 */;
   /**
    * Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
@@ -3505,6 +3532,7 @@ export interface Forge {
  * Project is one Course or Range design, once in any list, with its releases inside.
  */
 export interface Project {
+  banner?: boolean;
   id: number /* int64 */;
   kind: string; // course or design
   slug: string; // its folder's name
@@ -3641,6 +3669,7 @@ export interface Problem {
  * ProjectCreate makes a project: a course, ctf, exam or design.
  */
 export interface ProjectCreate {
+  template?: string;
   kind: string;
   slug: string;
   title: string;
@@ -4108,6 +4137,7 @@ export interface LudusSource {
  * LudusAsset is a catalog entry, never the configuration, installer or repository address.
  */
 export interface LudusAsset {
+  galaxy?: boolean;
   kind: string;
   name: string;
   id: string;
@@ -4193,4 +4223,230 @@ export interface RemovalImpact {
   grades: number /* int */;
   drafts: number /* int */;
   review: string;
+}
+/**
+ * RangeLibrary keeps provider observations separate from reviewed versions.
+ */
+export interface RangeLibrary {
+  checkedAt: string /* RFC 3339 */;
+  items: LibraryItem[];
+  dependencies: Dependency[];
+}
+export interface LibraryItem {
+  starter?: boolean;
+  kind: string;
+  name: string;
+  scope: string;
+  version: string;
+  build: string;
+}
+export interface LibraryOffers {
+  offers: LibraryOffer[];
+}
+export interface LibraryOffer {
+  source: string;
+  kind: string;
+  name: string;
+  version: string;
+}
+/**
+ * GalaxyRequest takes a registry identifier, never an arbitrary URL or an installer argument.
+ */
+export interface GalaxyRequest {
+  kind: string;
+  name: string;
+  version: string;
+  approval: string;
+}
+export interface GalaxyReview {
+  origin: string;
+  digest: string;
+  dependencies: string[];
+  designs: string[];
+  blocked: string;
+  approval: string;
+}
+/**
+ * TemplateReview shows the exact files to approve before any host operation.
+ */
+export interface TemplateReview {
+  name: string;
+  digest: string;
+  files: ContentFile[];
+  approval: string;
+}
+/**
+ * ActiveCourse is one learner on their retained Course release.
+ */
+export interface ActiveCourse extends CourseTrainee {
+  nextUnit?: string;
+  rangeState?: string;
+  courseId: number /* int64 */;
+  slug: string;
+  title: string;
+}
+/**
+ * InstructorGuide is read separately from all learner material.
+ */
+export interface InstructorGuide {
+  revision: number /* int64 */;
+  notes: string;
+  items: GuideItem[];
+}
+export interface GuideItem {
+  unit: string;
+  title: string;
+  key: string;
+  prompt: string;
+  ask: string;
+  hints: string[];
+  solution: string;
+  verify: string;
+}
+export interface StudyPath {
+  title: string;
+  courses: string[];
+}
+export interface PathDraft {
+  id: number /* int64 */;
+  revision: number /* int64 */;
+  draft: StudyPath;
+  published?: StudyPath;
+}
+/**
+ * Scenario refers to a single approved design or one graded activity of a specific release.
+ */
+export interface Scenario {
+  pilot?: boolean;
+  style?: string;
+  minutes?: number /* int32 */;
+  rules?: string;
+  resources?: string;
+  task?: SimulationTask;
+  previous?: number /* int64 */;
+  id: number /* int64 */;
+  name: string;
+  description: string;
+  blueprintId: number /* int64 */;
+  courseId?: number /* int64 */;
+  unit?: string;
+  target: string;
+  vms: number /* int */;
+  ram: number /* float64 */;
+}
+export interface SimulationLimits {
+  budget?: number /* int32 */;
+  perPerson?: number /* int32 */;
+  concurrent?: number /* int32 */;
+  hours?: number /* int32 */;
+}
+export interface SimulationTask {
+  title?: string;
+  text?: string;
+  passMark?: number /* float64 */;
+  checks?: LearnCheck[];
+}
+export interface Simulation {
+  place?: number /* int */;
+  style?: string;
+  minutes?: number /* int32 */;
+  rules?: string;
+  resources?: string;
+  task?: SimulationTask;
+  instructor?: string;
+  previousStart?: string /* RFC 3339 */;
+  cancelled?: boolean;
+  review?: string;
+  limits?: SimulationLimits;
+  id: number /* int64 */;
+  scenarioId: number /* int64 */;
+  name: string;
+  description: string;
+  startsAt: string /* RFC 3339 */;
+  state: string;
+  slug?: string;
+  unit?: string;
+  seats: SimulationSeat[];
+}
+export interface SimulationHelp {
+  requested?: string /* RFC 3339 */;
+  acknowledged?: string /* RFC 3339 */;
+  resolved?: string /* RFC 3339 */;
+  task?: string;
+}
+export interface SimulationAttempt {
+  id?: number /* int64 */;
+  at?: string /* RFC 3339 */;
+  outcome?: string;
+  points?: number /* int */;
+  total?: number /* int */;
+  passed?: boolean;
+  results?: CheckResult[];
+}
+export interface SimulationSeat {
+  help?: SimulationHelp;
+  feedback?: string;
+  reviewedAt?: string /* RFC 3339 */;
+  attempts?: SimulationAttempt[];
+  counted?: number /* int64 */;
+  best?: number /* int64 */;
+  stateSince?: string /* RFC 3339 */;
+  cleanupId?: number /* int64 */;
+  retryAt?: string /* RFC 3339 */;
+  cleanup?: string;
+  readiness?: string;
+  progress?: Progress;
+  personId?: number /* int64 */;
+  email?: string;
+  rangeId?: number /* int64 */;
+  state: string;
+  problem?: string;
+  points?: number /* int32 */;
+  total?: number /* int32 */;
+}
+export interface SimulationPerson {
+  id: number /* int64 */;
+  email: string;
+  classes: string[];
+}
+export interface SimulationRow {
+  cancelled?: boolean;
+  id: number /* int64 */;
+  name: string;
+  state: string;
+  startsAt: string /* RFC 3339 */;
+  participants: number /* int */;
+  ready: number /* int */;
+  issues: number /* int */;
+}
+/**
+ * LearningResult is personal evidence, never permission to reopen the activity.
+ */
+export interface LearningResult {
+  counted?: number /* int64 */;
+  latest?: number /* int64 */;
+  feedback?: string;
+  grade?: number /* float64 */;
+  key: string;
+  kind: string;
+  title: string;
+  at: string /* RFC 3339 */;
+  outcome: string;
+  release?: number /* int64 */;
+  version?: number /* int */;
+  activity?: number /* int64 */;
+  attempt?: number /* int64 */;
+  points: number /* int */;
+  total?: number /* int */;
+  xp?: number /* int */;
+  versions?: number /* int */[];
+}
+export interface LearningHistory {
+  items: LearningResult[];
+  total: number /* int */;
+  found: number /* int */;
+}
+export interface LearningSource {
+  classId?: number /* int64 */;
+  name?: string;
 }

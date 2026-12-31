@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router"
 import type { Home } from "@/api/types"
 import { Button, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { courseHref, STANDING } from "@/lib/course"
-import { studyPaths, type StudyPath } from "@/lib/paths"
+import { pathInfo, studyPaths, type StudyPath } from "@/lib/paths"
 import { CourseArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
 import type { Stop } from "@/shared/PathMap"
@@ -12,12 +12,13 @@ import { StorageError, useSaved } from "@/shared/SavedCourses"
 import { useTrail } from "@/shared/trail"
 import { useWay, Way } from "@/shared/WayView"
 import { CampaignProgress, Step } from "./Campaign"
+import { PathFacts } from "./PathFacts"
 import { CampaignCurrent } from "./CampaignCurrent"
 
 export function Explore() {
   const { key } = useParams()
   const home = useLive<Home>(["home"], "/api/home")
-  const path = studyPaths(home.data?.courses).find((p) => p.key === key)
+  const path = studyPaths(home.isSuccess ? home.data.courses : []).find((p) => p.key === key)
   useTrail(path?.title)
   if (home.isSuccess && path) return <PathDetail key={path.key} path={path} />
   return <>
@@ -52,11 +53,18 @@ function PathDetail({ path }: { path: StudyPath }) {
         <Button variant="normal" onClick={() => toggle(path.key)}>
           {saved(path.key) ? <><BookmarkCheck aria-hidden />Remove from saved</> : <><Bookmark aria-hidden />Save path</>}
         </Button>
-        <p className="text-small" role="status">{saved(path.key) ? "Saved to Home in this browser." : "Take these Courses in any order."}</p>
+        <p className="text-small" role="status">{saved(path.key) ? <Link className="underline" to="/learning/saved">Saved to Portfolio in this browser.</Link> : "Take these Courses in any order."}</p>
         {error && <StorageError />}
       </div>
       <CampaignProgress label="Path progress" done={done} total={steps.length} position={here?.position} progress={c?.progress} />
     </section>
+    <div className="campaign-overview">
+      <div><h2 className="text-lead">Learning goal</h2>
+        <p className="mt-1 text-ui text-muted">{steps.at(-1)?.goal || path.title}</p>
+        <p className="mt-1 text-small">Every Course is open. {here ? `Next suggested · ${here.title}` : "All Courses passed."}</p>
+      </div>
+      <PathFacts info={pathInfo(path.courses)} />
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">Suggested order</h2>{choice}</div>
     {map ? <><Way stops={stops} label={label} />{current}</> :
       <ol className="campaign-timeline" role="list" aria-label={label}>

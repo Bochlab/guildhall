@@ -1,6 +1,6 @@
 # Write, test and publish content
 
-To try a lesson without a lab, [publish a ready-made Course](#ready-made-courses). To create your own, open **Forge > Projects** and choose how to start.
+To try a lesson without a lab, [publish a ready-made Course](#ready-made-courses). To create your own, open **Forge > Courses** and choose how to start.
 
 ## The files
 
@@ -32,17 +32,23 @@ For your server’s templates, roles and networks, read the [Forge instructions]
 Guildhall includes seven Courses, a [CTF](first-ctf.md) and their Range designs. Start with a short lesson or explore Linux, Windows, networks, SSH tunnels and Active Directory.
 
 - **During setup**, select Course cards and press **Publish selected**. Review the Range designs and confirm. **Go to Guildhall** skips publishing.
-- **After setup**, open **Forge > Library > Ready-made**. Check which Courses need Ludus or an unbuilt template. **Publish** publishes everything ready at once. Return when more is ready.
+- **After setup**, open **Forge > Courses > Ready-made**. Check which Courses need Ludus or an unbuilt template. **Publish** publishes everything ready at once. Return when more is ready.
 
 Everyone who signs in can find the published content in **Learn** and **Arena**. This works offline.
 
 The bundled files were tested with this version of Guildhall, so they need no additional Test run or review. Edited copies follow the usual process. An update leaves existing content alone and publishes nothing automatically.
 
+## Arrange a Path
+
+Open **Forge > Paths** and choose **New Path**. Add at least two Courses. Move them up or down, preview the order, then save the draft. An Admin can publish the reviewed order when every step is public. A Path grants no access on its own.
+
+Choose **Assign published Path** to copy the order into a Campaign in Teach. Later Path edits leave that Campaign unchanged.
+
 ## Check the learner view
 
-Open a Course project in **Forge → Projects → Learner view**. The card reflects the saved revision. The status above it tells you who can find the live release. Save edits before checking them.
+Open a card in **Forge → Courses**. Start on **Overview** and choose **Edit Course** when you want to make changes. The card reflects the saved revision. The status above it tells you who can find the live release. Save edits before checking them.
 
-- **Open Course preview** shows the description, objectives, outline and Range requirements.
+- The expanded **Course preview** shows the description, objectives, outline and Range requirements.
 - **Try Course** plays a temporary Preview. It records no learner progress. Range results are simulated. Use **Test runs** to check a real Range.
 
 ![Saved Course card with Open Course preview and Try Course controls](assets/learner-view.webp)
@@ -51,15 +57,15 @@ Open a Course project in **Forge → Projects → Learner view**. The card refle
 
 For optional practice, check the optional label in the outline and finish the required Units without launching a Range. In a real rehearsal, pass the practice Unit and check that its Debrief is still available after destroying the Range.
 
-For an imported publisher ZIP, review its package outline in the Library. Publisher activities run only after publication.
+For an imported publisher ZIP, review its package outline under **Courses > All versions**. Publisher activities run only after publication.
 
 ## Offer one Course or a Campaign
 
 ### Study at your own pace
 
-In **Learn > Courses**, open a card to see the description, outline and Range requirements. Choose **Start Course** to open the first available Unit, or **Save for later** to bookmark that release under **My learning** on Home in this browser. A bookmark records no progress and launches no Range. Home also shows the next lesson and keeps passed Courses under **Completed**.
+In **Learn > Courses**, open a card to see the description, outline and Range requirements. Choose **Start Course** to open the first available Unit, or **Save for later** to bookmark that release under **Portfolio > Saved** for your account in this browser. A bookmark records no progress and launches no Range. Home shows the next lesson. Find completed work in **Portfolio > Results**.
 
-In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link on Home.
+In **Learn > Paths**, open a Class Campaign or explore a self-paced path through Public Courses. Self-paced paths suggest an order and let you open any step. Choose **Save path** to get an **Open Path** link under **Portfolio > Saved**.
 
 ### Keep notes and draft a report
 
@@ -141,7 +147,7 @@ A Campaign receipt records Course completion independently of the portfolio grad
 
 ## Use the same content on several installations
 
-Keep your team’s content in a Git repository with the project folders at its root. Link it in **Forge > Projects** with a read-only credential if needed.
+Keep your team’s content in a Git repository with the project folders at its root. Link it in **Forge > Courses** with a read-only credential if needed.
 
 - **Ongoing work**. Track a branch and use **Pull** to refresh it.
 - **Same revision everywhere**. Enter the full 40-character commit ID on each installation. If the server only allows branches or tags, compare the fetched commit with the one you reviewed.
@@ -149,7 +155,7 @@ Keep your team’s content in a Git repository with the project folders at its r
 
 The Forge saves drafts in that installation's database. A container restart or image update never imports or publishes content. Keep the data volume or claim and back up the installation, including the database and keys. Git alone cannot restore approvals, Assignments or learner records.
 
-**Forge > Library** shows releases and their history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. An Exam and the Range designs it launches stay Private, so nobody can try them outside it: an Admin makes a Public design Private before the Exam is published. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
+**Forge > Courses > All versions** shows released Courses. Open a Course card and choose **Releases** for its history. After publication, an Instructor can assign a Course in Teach or an Admin can make it Public. An Exam and the Range designs it launches stay Private, so nobody can try them outside it: an Admin makes a Public design Private before the Exam is published. Learners find Courses and Exams in **Learn > Courses**, CTFs in **Arena**, and Assignments and work to resume on **Home**. A CTF needs a graded Range Unit.
 
 ## Roles of an Ansible collection
 
@@ -353,7 +359,7 @@ A Range Unit takes a `debrief` in Markdown, without images. A passing Attempt un
 
 ## What learners report
 
-Under every unit a learner finds **Report a problem**: it is unclear, wrong or out of date, with a line of their own if they like. The project then shows how many reports are open, under **Projects** and on its page. Press it to read them by unit, each with the release it is about and without the learner's name, and to open the unit in the editor. Close a report with a reason once it is dealt with; a new release closes none by itself. A report is a learner's own text, so treat what it asks for as you would any stranger's.
+Under every unit a learner finds **Report a problem**: it is unclear, wrong or out of date, with a line of their own if they like. The Course card and its overview show how many reports are open. Press it to read them by unit, each with the release it is about and without the learner's name, and to open the unit in the editor. Close a report with a reason once it is dealt with; a new release closes none by itself. A report is a learner's own text, so treat what it asks for as you would any stranger's.
 
 One person has at most three open reports on a unit and 20 on a Course. An Exam takes reports only after its sign-off.
 

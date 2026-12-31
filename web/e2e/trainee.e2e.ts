@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test"
 import { checkAll } from "./check"
 import { test, vmFilesURL } from "./server"
-import { approvedCourse, approvedExam, approvedSeed, destroy, failUntilRetry, menu, nav, onAdminPage, page, post, shots } from "./staff"
+import { approvedCourse, approvedExam, approvedSeed, destroy, failUntilRetry, menu, nav, onAdminPage, page, person, post, shots } from "./staff"
 
 // A Trainee takes a Course, a CTF and an Exam, and staff follow them.
 
@@ -190,6 +190,58 @@ test("a Trainee takes a Course from Home to passed, after waiting in the Launch 
   await learner.unroute("**/api/learn/courses/linux-first-steps")
   await learner.reload()
   await destroy(learner, /Kali desktop/)
+
+  // Equipment has gone. The learner keeps the evidence and sees exactly
+  // which staff can read the Level and XP in the directory.
+  const me = await (await learner.request.get("/api/me")).json()
+  expect(me.xp).toBeGreaterThan(0)
+  const mine = "/api/learn/history/page"
+  const results = await (await learner.request.get(mine + "?only=attempt")).json()
+  expect(results.items.length).toBeGreaterThan(1)
+  expect(results.items.reduce((sum: number, r: { xp?: number }) => sum + (r.xp ?? 0), 0)).toBe(me.xp)
+  const detail = mine + "?record=" + encodeURIComponent(results.items[0].key)
+  expect((await learner.request.get(detail)).status()).toBe(200)
+  const teacher = await person("guide@example.com", { isInstructor: true })
+  const unrelated = await person("visitor@example.com", { isInstructor: true })
+  const classmate = await person("neighbour@example.com", {})
+  const group = await (await teacher.request.post("/api/classes", { data: { name: "Workshop" } })).json()
+  for (const p of [learner, classmate]) {
+    const member = await (await p.request.get("/api/me")).json()
+    await post(`/api/classes/${group.id}/learners`, { personId: member.id, learns: true })
+    expect((await p.request.get("/api/people")).status()).toBe(403)
+    expect((await p.request.get("/api/people/page")).status()).toBe(403)
+    await p.goto("/profile")
+    await expect(p.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: "Teach" })).toHaveCount(0)
+  }
+  for (const p of [teacher, unrelated, page]) {
+    const data = await (await p.request.get("/api/people/page?search=learner%40example.com")).json()
+    expect(data.items.find((x: { id: number }) => x.id === me.id)?.xp).toBe(me.xp)
+    await p.goto(p === page ? "/admin/people" : "/teach/classes/everyone")
+    const row = p.getByRole("region", { name: "People" }).locator("tbody tr").filter({ hasText: me.email })
+    await expect(row).toContainText(`${me.xp} XP`)
+  }
+  for (const p of [teacher, unrelated, page, classmate]) {
+    expect((await p.request.get(detail)).status()).toBe(404)
+    expect((await (await p.request.get(mine + "?personId=" + me.id)).json()).items).toEqual([])
+    if (p !== page) await p.context().close()
+  }
+  await expect(learner.getByRole("region", { name: "Progress" })).toContainText(`${me.xp} XP`)
+  await expect(learner.getByText(/all Instructors and Admins/)).toBeVisible()
+  const picker = learner.getByRole("button", { name: "Choose avatar" })
+  await expect(picker).toHaveAttribute("aria-expanded", "false")
+  await shots(learner, "profile-progress")
+  await picker.press("Enter")
+  await expect(learner.getByRole("group", { name: "Your avatar" })).toBeVisible()
+  await learner.getByRole("button", { name: "Hide avatars" }).press("Enter")
+  await learner.getByRole("button", { name: "Change password" }).press("Enter")
+  await expect(learner.getByLabel("Current password")).toBeVisible()
+  await learner.getByRole("button", { name: "Cancel" }).press("Enter")
+  await learner.getByRole("main").getByRole("link", { name: "Portfolio" }).press("Enter")
+  await learner.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Results" }).click()
+  await learner.getByLabel("Activity type").selectOption("attempt")
+  await learner.getByRole("region", { name: "Results", exact: true }).getByRole("listitem").first().getByRole("button").click()
+  await expect(learner.getByText(/Counted pass #.*Latest #/)).toBeVisible()
+  await shots(learner, "results-attempts")
   await learner.context().close()
   await page.goto("/admin/settings")
   await page.getByLabel("Server Budget", { exact: true }).uncheck()
@@ -227,6 +279,25 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
   await learner.getByRole("link", { name: /^Start: First flag/ }).click()
   await learner.getByRole("button", { name: "Launch Range" }).click()
   await expect(learner.getByRole("region", { name: /Kali desktop/ }).getByText("Deployed", { exact: true })).toBeVisible({ timeout: 30_000 })
+
+  // A real sitting outranks live invitations. Opening Home must not start
+  // another sitting or order equipment, even with several ready alternatives.
+  const dashboard = await learner.context().newPage()
+  const starts = new Date().toISOString()
+  const runs = [1,2,3,4,5].map(id => ({ name: "Workshop", id, startsAt: starts, state: "live", seats: [{ state: id > 3 ? "failed" : "deployed", rangeId: 100 + id }] }))
+  await dashboard.route("**/api/learn/simulations", r => r.fulfill({ json: runs }))
+  const writes: string[] = []
+  dashboard.on("request", r => { if (r.method() !== "GET") writes.push(r.method()) })
+  await dashboard.goto("/")
+  const primary = dashboard.getByRole("region", { name: "Your progress and what to do next" })
+  await expect(dashboard.getByText(/5 live · 3 ready/)).toBeVisible()
+  await expect(primary).toContainText("Active Exam")
+  await expect(primary).toContainText("First flag")
+  await expect(primary).toContainText("Ends")
+  await expect(dashboard.getByRole("link", { name: "Join Simulation" })).toHaveCount(0)
+  expect(writes).toEqual([])
+  await shots(dashboard, "home-active-exam")
+  await dashboard.close()
 
   // A Submit asks first, as it counts, and shows only that it was received: no result, no hint.
   const checks = learner.getByRole("region", { name: "Checks" })
@@ -387,7 +458,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
 
   // Staff follow the Exam's Submit to its sitting's Review on the Timeline; the answer and the Check output show in
   // the Attempt's Check detail only, never in the Timeline or the report.
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Final exam", exact: true }).click()
   const examDrawer = page.getByRole("main")
   await examDrawer.getByRole("link", { name: /^People/ }).click()
@@ -436,7 +507,7 @@ test("a Trainee takes an Exam: each Submit is only received, an Instructor ends 
 })
 
 test("retire a Course, which then cannot be started", async () => {
-  await nav(page, "Teach", /^Assignments/, /^Courses/)
+  await nav(page, "Teach", /^Courses/)
   await page.getByRole("link", { name: "Linux first steps", exact: true }).click()
   const drawer = page.getByRole("main")
   await drawer.getByRole("button", { name: "Retire" }).click()

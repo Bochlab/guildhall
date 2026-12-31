@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react"
 import { type KeyboardEvent as Key, type PointerEvent as Pointer, useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "react-router"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { Console as VncTicket, Desktop, LMSSession, Range } from "@/api/types"
 import { Button, PlainHTTPBanner } from "@/components/ui"
 import { kept, keep } from "@/lib/kept"
@@ -16,16 +16,25 @@ import type { Screen } from "./screen"
  * Checks and what acts on the machine. launched: another LMS opened the Range Unit, and there is no Range page then. */
 export function Console({ launched }: { launched?: LMSSession }) {
   const id = Number(useParams().id)
+  const access = useLive<Range>(["range", String(id)], `/api/ranges/${id}`, { enabled: !launched })
+  if (!launched && access.error instanceof ApiError && [401, 403, 404].includes(access.error.status ?? 0)) {
+    return <main className="panel m-4 grid gap-4"><h1>Workstation access closed</h1>
+      <p>This Range is no longer available to this session.</p><a className="underline" href="/ranges">Open Ranges</a></main>
+  }
+  return <Session key={id} id={id} launched={launched} range={access.data} />
+}
+
+function Session({ id, launched, range }: { id: number; launched?: LMSSession; range?: Range }) {
   const me = useMe()
-  const range = useLive<Range>(["range", String(id)], `/api/ranges/${id}`, { enabled: !launched }).data
-  const slug = launched?.slug ?? range?.course ?? ""
+  const slug = range?.simulation ? "" : launched?.slug ?? range?.course ?? ""
   // Somebody else's Range is there to be looked at. The lesson and its Checks beside it would be the viewer's own.
   const theirs = !!range && !!me && range.owner !== me.email
   const course = useLearnCourse(slug, !!slug && !theirs)
   const u = course.data?.units.find((x) => x.key === (launched?.unit ?? range?.unit))
   const r = range ?? (u?.range?.id === id ? u.range : undefined)
-  const lesson = course.data && u?.range?.id === id ? { course: { ...course, data: course.data }, u } : undefined
-  const back = lesson ? { to: launched ? `/courses/${encodeURIComponent(launched.slug)}/${encodeURIComponent(launched.unit)}` : unitHref(lesson.course.data, lesson.u), name: "Range Unit" }
+  const lesson = !course.isError && course.data && u?.range?.id === id ? { course: { ...course, data: course.data }, u } : undefined
+  const simulation = !theirs && range?.simulationId
+  const back = simulation ? { to: "/simulations/"+simulation, name: "Simulation" } : lesson ? { to: launched ? `/courses/${encodeURIComponent(launched.slug)}/${encodeURIComponent(launched.unit)}` : unitHref(lesson.course.data, lesson.u), name: "Range Unit" }
     : { to: theirs ? `/admin/ludus/ranges?range=${id}` : `/ranges?range=${id}`, name: "Ranges" }
   const name = r?.blueprint ?? "Workstation"
   useEffect(() => { document.title = `${name} - Guildhall` }, [name])
@@ -34,7 +43,7 @@ export function Console({ launched }: { launched?: LMSSession }) {
 
   // Beside a lesson the panel is there from the start. What the person did with it last holds from then on.
   const [folded, setFolded] = useState(() => kept("console-folded"))
-  const open = folded === undefined ? !!lesson : folded !== "yes"
+  const open = folded === undefined ? !!lesson || !!simulation : folded !== "yes"
   const [wide, setWide] = useState(() => Number(kept("console-width")) || 26)
   const panel = useRef<HTMLElement>(null)
   const show = useCallback((is: boolean) => { setFolded(is ? "no" : "yes"); keep("console-folded", is ? "no" : "yes") }, [])

@@ -144,7 +144,7 @@ func dayOf(d db.Date) string {
 
 // grantsOf names the original grants a launch may continue through. A Campaign's grant also names
 // this stay in its Class and the versions that unlocked the Course, so a lost grant cannot revive.
-func (a access) grantsOf(slug string) []string {
+func (a access) grantsOf(slug, unit string) []string {
 	var out []string
 	if a.v.Staff {
 		out = append(out, "staff")

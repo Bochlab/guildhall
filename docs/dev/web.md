@@ -25,3 +25,13 @@ How the pages are built and kept up to date. How they look is in [Look and feel]
 - One set of components on plain HTML (`web/src/components`): a window or drawer is a native `dialog`, so there is no component library.
 - There is one look, the `:root` tokens in `web/src/index.css`, so the page is the same file for everyone and its first paint is right.
 - [design/README.md](design/README.md) is the one page on the look: what a page, a list and a window do, with eight pictures. Large screens get larger text, and everything else is sized by it.
+
+## Personal work
+
+Current groups ordinary grants by the retained release. An Exam sitting, a Simulation seat and a Portfolio obligation have their own identities. Assignment sources come from current memberships, including every applicable Class and direct grant. A receipt never settles an outstanding Portfolio. The browser combines these reads with the learner's own Ranges and invitations. Only the server selects eligible Units.
+
+Home leads with a started, open Exam sitting, then a ready live Simulation, work closing today, recent work, other open obligations and practice. A reminder does not close an activity. An equipment expiry is the actual Range lifetime, never a Simulation timer. Preserve a focused action only while its exact target remains eligible.
+
+The agenda keeps Assignment days in the server calendar. Session instants use the browser zone with the offset or zone shown. Only scheduled invitations appear there. Once released, the same run opens in Simulations. Home marks work that is already visible and previews two other commitments. Portfolio shows the full schedule in date order. The month grid opens on request or from a dated Home link. The existing /learning addresses focus the matching section. Back restores the originating section when the same destination also appears elsewhere. History uses the watched `/api/learn/history/page` route so a filter or a single milestone can share the event stream with invitations.
+
+Path discovery reads facts from the authorized outline of each visible step. The goal for a self-paced sequence comes from the final Course’s first objective or description. A Course tag such as `entry:Reading logs` on the first Course describes entry knowledge. A tag such as `role:Operator` enables an optional filter. These are author descriptions and grant no rights. Known time covers Range estimates alone. Unavailable steps never supply search matches.

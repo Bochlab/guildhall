@@ -13,11 +13,11 @@ test("before anything is published, the empty pages say so to a learner and lead
   for (const [path, title] of [["/", "Nothing assigned"], ["/courses", "No Courses yet"], ["/arena", "No CTFs yet"]]) {
     await page.goto(path)
     await expect(page.getByText(title, { exact: true })).toBeVisible()
-    await expect(page.getByRole("link", { name: "Open Projects in the Forge" })).toHaveAttribute("href", "/forge/projects")
+    await expect(page.getByRole("link", { name: "Open Courses in the Forge" })).toHaveAttribute("href", "/forge/projects")
     await shots(page, "empty-" + (path.slice(1) || "home"))
     await learner.goto(path)
     await expect(learner.getByText(title, { exact: true })).toBeVisible()
-    await expect(learner.getByRole("link", { name: /Open Projects in the Forge|Open Courses in Teach/ })).toHaveCount(0)
+    await expect(learner.getByRole("link", { name: /Open Courses in the Forge|Open Courses in Teach/ })).toHaveCount(0)
   }
   await learner.context().close()
 })
@@ -28,7 +28,7 @@ test("empty lists direct Authors to the Forge and Instructors to Teach", async (
     for (const path of ["/courses", "/arena"]) {
       await staff.goto(path)
       await expect(staff.getByText(path === "/arena" ? "No CTFs yet" : "No Courses yet")).toBeVisible()
-      await expect(staff.getByRole("link", { name: "Open Projects in the Forge" })).toHaveCount(isAuthor ? 1 : 0)
+      await expect(staff.getByRole("link", { name: "Open Courses in the Forge" })).toHaveCount(isAuthor ? 1 : 0)
       await expect(staff.getByRole("link", { name: "Open Courses in Teach" })).toHaveCount(isAuthor ? 0 : 1)
     }
     await staff.context().close()
@@ -49,8 +49,8 @@ test("an Admin publishes the ready-made Courses with one button, and learners fi
   await page.reload()
   await expect(page.getByText("Nothing waits for you", { exact: true })).toBeVisible()
   await expect(offer).toHaveCount(0)
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Library/ }).click()
-  await page.getByRole("link", { name: "Ready-made" }).click()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Courses/ }).click()
+  await page.getByRole("link", { name: "Ready-made", exact: true }).click()
 
   // An Author reads what there is, and who publishes it.
   const author = await person("writer@example.com", { isAuthor: true })
@@ -95,6 +95,7 @@ test("an Admin publishes the ready-made Courses with one button, and learners fi
   await page.goto("/forge/projects")
   await expect(page.getByRole("list", { name: "Published" }).getByRole("listitem")).toHaveCount(8)
   await page.getByRole("link", { name: /^File permissions/ }).click()
+  await page.getByRole("button", { name: "Edit Course", exact: true }).click()
   await expect(stands()).toContainText("Learners take release 1.")
   await expect(stands().getByRole("button")).toHaveCount(0)
   await page.getByRole("button", { name: "Preview", exact: true }).click()

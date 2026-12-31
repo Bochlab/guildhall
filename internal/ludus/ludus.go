@@ -151,10 +151,22 @@ func (c *Client) WireGuard(ctx context.Context, userID string) (string, error) {
 // as the ludus CLI packs one. Ludus names the role after the uploaded file, minus
 // its archive suffix (InstallRoleFromTar, api_ansible.go at 2.3.11).
 func (c *Client) UploadRole(ctx context.Context, name string, tarball []byte) error {
+	return c.uploadRole(ctx, name, tarball, true)
+}
+
+// AddGalaxy never forces a replacement over a shared copy that arrived after review.
+func (c *Client) AddGalaxy(ctx context.Context, kind, name, version string, role []byte) error {
+	if kind == "role" {
+		return c.uploadRole(ctx, name, role, false)
+	}
+	return c.installCollection(ctx, name, version, false)
+}
+
+func (c *Client) uploadRole(ctx context.Context, name string, tarball []byte, force bool) error {
 	var b bytes.Buffer
 	mw := multipart.NewWriter(&b)
 	mw.WriteField("global", "true")
-	mw.WriteField("force", "true") // without it Ludus answers success and keeps the old content
+	mw.WriteField("force", strconv.FormatBool(force)) // without it Ludus answers success and keeps the old content
 	fw, _ := mw.CreateFormFile("file", name+".tar")
 	fw.Write(tarball)
 	mw.Close()
@@ -169,7 +181,11 @@ func (c *Client) InstallRole(ctx context.Context, name, version string) error {
 
 // InstallCollection installs a galaxy collection at version.
 func (c *Client) InstallCollection(ctx context.Context, name, version string) error {
-	body, _ := json.Marshal(map[string]any{"collection": name, "version": version, "action": "install", "global": true, "force": true})
+	return c.installCollection(ctx, name, version, true)
+}
+
+func (c *Client) installCollection(ctx context.Context, name, version string, force bool) error {
+	body, _ := json.Marshal(map[string]any{"collection": name, "version": version, "action": "install", "global": true, "force": force})
 	return c.Do(ctx, http.MethodPost, "/ansible/collection", "application/json", bytes.NewReader(body), nil)
 }
 
@@ -404,17 +420,23 @@ type Installed struct {
 
 // Global lists the roles and collections installed for every user, with their versions.
 func (c *Client) Global(ctx context.Context) ([]Installed, error) {
+	global, _, err := c.Ansible(ctx)
+	return global, err
+}
+
+// Ansible reads both scopes with the service identity. Only the global copy is shared by Ranges.
+func (c *Client) Ansible(ctx context.Context) (global, personal []Installed, err error) {
 	var out []struct {
 		Name, Type string
 		Version    *string
 		Global     bool
 	}
 	if err := c.get(ctx, "/ansible", &out); err != nil {
-		return nil, err // never a partial list: a missing item must mean Ludus does not hold it
+		return nil, nil, err // never a partial list: a missing item must mean Ludus does not hold it
 	}
-	items := []Installed{} // a successful answer with nothing global is an empty inventory, not no answer
+	global = []Installed{} // a successful answer with nothing global is an empty inventory, not no answer
 	for _, x := range out {
-		if !x.Global || (x.Type != "role" && x.Type != "collection") {
+		if x.Type != "role" && x.Type != "collection" {
 			continue
 		}
 		v := ""
@@ -423,9 +445,14 @@ func (c *Client) Global(ctx context.Context) ([]Installed, error) {
 		if x.Version != nil && *x.Version != "(unknown version)" && *x.Version != "null" {
 			v = *x.Version
 		}
-		items = append(items, Installed{Kind: x.Type, Name: x.Name, Version: v})
+		item := Installed{Kind: x.Type, Name: x.Name, Version: v}
+		if x.Global {
+			global = append(global, item)
+		} else {
+			personal = append(personal, item)
+		}
 	}
-	return items, nil
+	return global, personal, nil
 }
 
 // roles names the roles GET /ansible lists for query, the global ones or the user's own.

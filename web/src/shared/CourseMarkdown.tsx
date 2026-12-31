@@ -139,15 +139,17 @@ export function imageUrl(files: string, path: string, url: string) {
  * served from the copy stored at Submit (or, in a staff Preview, files: the Preview's snapshot), by its path in the
  * Course folder; anything else is not shown.
  */
-export function CourseMarkdown({ courseId, files, path, text, headingStart = 4 }: { courseId: number; files?: string; path: string; text: string; headingStart?: HeadingStart }) {
+export function CourseMarkdown({ courseId, files, path, text, headingStart = 4, standalone }: { standalone?: boolean; courseId: number; files?: string; path: string; text: string; headingStart?: HeadingStart }) {
   return (
     <div className="md">
       <Markdown
         remarkPlugins={[remarkGfm, callouts, [markdownHeadings, headingStart]]} rehypePlugins={[headings]}
         urlTransform={(url, key) => key === "src" ? imageUrl(files ?? `/api/courses/${courseId}/files`, path, url) : defaultUrlTransform(url)}
         components={{
+          // A stand-alone exercise grants its instructions, not the rest of the Course or its file collection.
+          ...(standalone && { img: ({ alt }: {alt?: string}) => <span>{alt || "Ask your instructor for this illustration."}</span> }),
           // The notes at the foot of a page have links of their own; any other # is a unit of the Course.
-          a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? <ToUnit unit={unitKey(rest.href)}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
+          a: ({ node: _, ...rest }) => rest.href?.startsWith("#user-content-") ? <a {...rest} /> : rest.href?.startsWith("#") ? standalone ? rest.children : <ToUnit unit={unitKey(rest.href)}>{rest.children}</ToUnit> : <a {...rest} target="_blank" rel="noreferrer" />,
           p: ({ children }) => {
             const diagram = isValidElement<{ src?: string }>(children) && children.type === "img" && children.props.src
             return <p>{diagram

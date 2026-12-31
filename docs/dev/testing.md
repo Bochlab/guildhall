@@ -52,6 +52,8 @@ The caches on main hold downloads and compiled Go code, never a test result, a d
 
 ## Traps in the tests
 
+- **A generated query still contains a named parameter.** Keep spaces around comparisons in `internal/db/queries.sql`. With `s.id=@simulation`, a repeated parameter survived generation as literal SQL. Use `s.id = @simulation`, run `go generate ./...`, check the generated placeholders and exercise the query on both databases.
+
 - **Health expects a 5 GB storage limit.** The tracking case in `admin.e2e.ts` sets it. Include both with `-g 'an Admin tracks Ranges|Health counts'` when filtering.
 - **The disabled person test cannot find its account.** The logout case in `recovery.e2e.ts` creates that person. When filtering, include both with `-g 'a logout leaves|on a phone every control'`.
 - **The phone test scrolls to the bottom but Save is still off screen.** Settings shows its heading while the Limits form loads. Wait for the form before scrolling so the browser measures the full page.

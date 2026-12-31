@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight } from "lucide-react"
 import { Link, Navigate, useParams, useSearchParams } from "react-router"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { Launch, LearnUnit } from "@/api/types"
 import { Button, Loading, Note, PageHeader } from "@/components/ui"
 import { courseHref, outlineUnits, practiceLine, unitHref } from "@/lib/course"
@@ -11,10 +11,36 @@ import { Player, type PlayTarget } from "@/shared/Player"
 import { ReportProblem, takesReports } from "@/shared/Report"
 import { NoCourse, RangeUnit, resultWord, useLearnCourse, useOwnSite } from "@/shared/RangeUnit"
 import { leftOut, readingLinks } from "@/shared/ToUnit"
+import { useSimulations } from "./SimulationNotice"
+import { onOpen } from "./Frame"
 import { useTrail } from "@/shared/trail"
 
 /** One unit of a Course: a lesson, a quiz or a Range Unit, each at the address its key gives it. */
+const SimulationPage = onOpen(() => import("./SimulationPage"), "SimulationPage")
+
 export function Activity() {
+  const [params] = useSearchParams()
+  if (params.has("simulation")) return <SimulationPage />
+  return <CourseActivity />
+}
+
+// Unqualified private Arena bookmarks may refer to a single active invitation.
+// An ordinary Course grant always keeps its own player.
+function PrivateChallenge({ course, slug, unit }: { course: ReturnType<typeof useLearnCourse>; slug: string; unit: string }) {
+  const runs = useSimulations()
+  const matches = runs.data?.filter((r) => r.state === "live" && r.slug === slug && r.unit === unit)
+  if (runs.isPending) return <Loading what="invitations" />
+  if (matches?.length === 1) return <Navigate replace to={"?simulation=" + matches[0].id} />
+  if (matches?.length)
+    return (
+      <Link className="underline" to="/simulations">
+        Choose your Simulation
+      </Link>
+    )
+  return <NoCourse course={course} />
+}
+
+function CourseActivity() {
   const { slug = "", unit = "" } = useParams()
   const [params] = useSearchParams()
   const course = useLearnCourse(slug)
@@ -25,7 +51,7 @@ export function Activity() {
   const elsewhere = useOwnSite(c)
   const home = courseHref(slug, c?.style)
   useTrail(c && { name: c.title, to: home }, u?.title ?? (c && "Activity"))
-  if (!c) return <><PageHeader title="Activity" />{course.isError ? <NoCourse course={course} /> : <Loading what="the activity" />}</>
+  if (!c) return <><PageHeader title="Activity" />{course.error instanceof ApiError && course.error.status===404 && location.pathname.startsWith("/arena/") ? <PrivateChallenge course={course} slug={slug} unit={unit}/> : course.isError ? <NoCourse course={course} /> : <Loading what="the activity" />}</>
   if (elsewhere) return elsewhere
   // A link names the version it was made for: one made for another than the Course has now launches nothing here, so no
   // session ends and nothing else opens until the learner picks from the current outline.

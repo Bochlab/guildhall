@@ -67,7 +67,7 @@ export function byCourse(assigned: MyAssignment[]): MyAssignment[][] {
   const out = new Map<string, MyAssignment[]>()
   for (const a of assigned) {
     // An Exam's sittings and each Campaign stay apart, as each is its own.
-    const k = a.kind === "campaign" ? `campaign:${a.id}` : a.style === "exam" ? `exam:${a.id}` : `${a.kind}:${a.slug}`
+    const k = a.kind === "campaign" ? `campaign:${a.id}` : a.style === "exam" ? `exam:${a.id}` : `${a.kind}:${a.release ?? a.slug}`
     out.set(k, [...(out.get(k) ?? []), a])
   }
   return [...out.values()].map((g) => [...g.filter((a) => a.open), ...g.filter((a) => !a.open)])
@@ -135,9 +135,9 @@ export function assignmentDates(groups: MyAssignment[][]): AssignmentDate[] {
   }).sort((a, b) => a.day.localeCompare(b.day))
 }
 
-export function calendarAgenda(dates: AssignmentDate[], today: string, month: string, selected?: string) {
+export function calendarAgenda(dates: AssignmentDate[], today: string, month: string, selected?: string, wholeMonth = false) {
   if (selected) return dates.filter((event) => event.day === selected)
-  if (month !== today.slice(0, 7)) return dates.filter((event) => event.day.startsWith(month))
+  if (wholeMonth || month !== today.slice(0, 7)) return dates.filter((event) => event.day.startsWith(month))
   return dates.filter((event) => event.day >= today && !assignmentFinished(event.assignment))
 }
 

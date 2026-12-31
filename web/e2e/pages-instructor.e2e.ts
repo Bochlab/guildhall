@@ -6,6 +6,7 @@ onAdminPage(published)
 
 test("an Instructor's pages", () => everyPage("instructor", [
   "/teach",
+  "/teach/simulations",
   "/teach/classes",
   "/teach/classes/everyone",
   "/teach/classes/:class",

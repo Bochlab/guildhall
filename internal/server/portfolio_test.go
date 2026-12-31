@@ -127,6 +127,12 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	roster(colleague, nil, 0)
 	check(instructor, staffPath, "First draft", 2, "Private feedback")
 	check(learner, learnerPath, "First draft", 2, "")
+	history := func() string {
+		return fmt.Sprint(call(200, learner, "GET", "/api/learn/history/page?only=portfolio", nil))
+	}
+	if h := history(); !strings.Contains(h, "found:0") || strings.Contains(h, "Private feedback") {
+		t.Fatal(h)
+	}
 	call(409, instructor, "POST", staffPath, review)
 	restore := a.failQuery("commit after SaveCampaignPortfolio", "portfolio commit failed")
 	call(500, learner, "POST", learnerPath, api.PortfolioRequest{Revision: 2, Text: "Failed draft"})
@@ -149,6 +155,14 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	call(204, instructor, "POST", staffPath, review)
 	check(learner, learnerPath, "Second draft", 4, "Released feedback")
 	roster(instructor, "released", 0)
+	if h := history(); !strings.Contains(h, "found:1") || strings.Contains(h, "Second draft") || strings.Contains(h, "Released feedback") {
+		t.Fatal(h)
+	}
+	detail := fmt.Sprintf("/api/learn/history/page?record=portfolio-%v", id)
+	if h := fmt.Sprint(call(200, learner, "GET", detail, nil)); !strings.Contains(h, "Released feedback") || strings.Contains(h, "Second draft") || strings.Contains(h, "Private feedback") {
+		t.Fatal(h)
+	}
+	call(404, outsider, "GET", detail, nil)
 	score := func(cookie, path string, complete bool, total float64) {
 		t.Helper()
 		got := call(200, cookie, "GET", path, nil)
@@ -177,6 +191,7 @@ func TestCampaignPortfolioMarking(t *testing.T) {
 	review.Release, review.Revision = false, 4
 	call(204, instructor, "POST", staffPath, review)
 	check(learner, learnerPath, "Second draft", 5, "")
+	call(404, learner, "GET", detail, nil)
 	roster(instructor, "submitted", 1)
 	score(instructor, staffPath, true, 95)
 	call(204, learner, "POST", learnerPath, api.PortfolioRequest{Revision: 5, Text: "Third draft"})

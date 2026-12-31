@@ -25,8 +25,10 @@ export function Home() {
   const mine = all.filter((p) => !p.waits && (p.savedBy === me?.email || kept(p))).sort((a, b) => kept(b) - kept(a) || b.savedAt.localeCompare(a.savedAt)).slice(0, SHOWN)
   return (
     <>
-      <PageHeader title="The Forge">
-        <Button asChild variant="normal"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New project</Link></Button>
+      <PageHeader title="The Forge" line="Create Courses and the Ranges they use. Test and publish here, then assign in Teach.">
+        <Button asChild variant="normal"><Link to="/forge/library/ready">Ready-made</Link></Button>
+        <Button asChild variant="normal"><Link to="/forge/ranges">Range designs</Link></Button>
+        <Button asChild variant="normal"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New Course</Link></Button>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}
@@ -46,7 +48,7 @@ export function Home() {
             </section>
           </div>
           <ProjectSection title="You worked on" of={mine}
-            none={<EmptyState small title={waits.length ? "Nothing else yet" : "Nothing yet"} action={<Button asChild variant="normal" size="sm"><Link to="/forge/projects">Open Projects</Link></Button>}>What you save here shows up, the newest first.</EmptyState>} />
+            none={<EmptyState small title={waits.length ? "Nothing else yet" : "Nothing yet"} action={<Button asChild variant="normal" size="sm"><Link to="/forge/projects">Open Courses</Link></Button>}>What you save here shows up, the newest first.</EmptyState>} />
         </div>
       )}
       {helping && <Suspense><AgentWindow onClose={() => setHelping(false)} /></Suspense>}

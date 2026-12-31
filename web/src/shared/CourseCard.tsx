@@ -20,12 +20,12 @@ export function EmptyCourses({ me, arena = false }: { me?: Me; arena?: boolean }
   return (
     <EmptyState art={arena ? "/art/empty-ranges.png" : "/art/empty-blueprints.png"} title={arena ? "No CTFs yet" : "No Courses yet"}
       action={(author || instructor) && <>
-        {author && <Button asChild><Link to="/forge/projects">Open Projects in the Forge</Link></Button>}
+        {author && <Button asChild><Link to="/forge/projects">Open Courses in the Forge</Link></Button>}
         {instructor && <Button asChild variant={author ? "normal" : "primary"}><Link to="/teach/courses">Open Courses in Teach</Link></Button>}
       </>}>
       {author && <p className="mb-2">{arena
-        ? "Create a CTF in the Forge with at least one graded Range Unit, then send it for review."
-        : "Preview a draft in the Forge, upload an archive or link a Git repository. Send the Course for review when it is ready."}</p>}
+        ? "In the Forge, choose New Course, then CTF. Add a graded Range Unit and send it for review."
+        : "Start a new Course in the Forge and choose Preview to try it. After publication, assign it in Teach."}</p>}
       A published {item} appears here when an Instructor assigns it to you or an Admin makes it Public.
     </EmptyState>
   )

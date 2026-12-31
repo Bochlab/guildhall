@@ -398,6 +398,8 @@ type VM struct {
 	// IP and PoweredOn are a Range's VM as Ludus reports it now; a Blueprint's VMs have neither.
 	IP        string `json:"ip,omitempty"`
 	PoweredOn bool   `json:"poweredOn,omitempty"`
+	// Reported distinguishes a stopped VM from one missing from the Simulation inspection.
+	Reported bool `json:"reported,omitempty"`
 }
 
 type Network struct {
@@ -1238,6 +1240,10 @@ type Check struct {
 
 // Range is one Range Guildhall created, as the Ranges page shows it.
 type Range struct {
+	SimulationID int64 `json:"simulationId,omitempty"`
+	Release      int64 `json:"release,omitempty"`
+
+	Simulation       bool   `json:"simulation,omitempty"`
 	ID               int64  `json:"id"`
 	Blueprint        string `json:"blueprint"`
 	BlueprintVersion string `json:"blueprintVersion"`
@@ -1853,7 +1859,21 @@ type ScoreSource struct {
 // HomeCourse lets Home match saved versions to the Courses still visible to the learner.
 // A local bookmark never grants access or changes a Course standing.
 type HomeCourse struct {
-	Banner bool `json:"banner,omitempty"`
+	// Discovery details only for open steps. Minutes count known Range estimates.
+	Goal      string   `json:"goal,omitempty"`
+	Minutes   int      `json:"minutes,omitempty"`
+	Equipment string   `json:"equipment,omitempty"`
+	Topics    []string `json:"topics,omitempty"`
+
+	Version     int32  `json:"version,omitempty"`
+	Style       string `json:"style,omitempty"`
+	Independent bool   `json:"independent,omitempty"`
+	Open        bool   `json:"open,omitempty"`
+	Public      bool   `json:"public,omitempty"`
+
+	Next   *Continue `json:"next,omitempty"`
+	Order  int       `json:"order,omitempty"`
+	Banner bool      `json:"banner,omitempty"`
 	// PathTags carries the ordering tags of open Public Courses only.
 	PathTags []string `json:"pathTags,omitempty"`
 	ID       int64    `json:"id"`
@@ -1913,6 +1933,13 @@ type Continue struct {
 
 // MyAssignment is an Assignment that reaches the person asking, as their Home shows it: never who else is on it.
 type MyAssignment struct {
+	Release       int64            `json:"release,omitempty"`
+	Sources       []LearningSource `json:"sources,omitempty"`
+	Portfolio     string           `json:"portfolio,omitempty"`
+	ClosesAt      *time.Time       `json:"closesAt,omitempty"`
+	ActiveSitting bool             `json:"activeSitting,omitempty"`
+	Next          *Continue        `json:"next,omitempty"`
+
 	ID int64 `json:"id"`
 	// Kind is course, blueprint or campaign. Slug names a Course or Blueprint across its versions.
 	Kind  string           `json:"kind"`
@@ -2533,10 +2560,11 @@ type Forge struct {
 
 // Project is one Course or Range design, once in any list, with its releases inside.
 type Project struct {
-	ID    int64  `json:"id"`
-	Kind  string `json:"kind"` // course or design
-	Slug  string `json:"slug"` // its folder's name
-	Title string `json:"title"`
+	Banner bool   `json:"banner,omitempty"`
+	ID     int64  `json:"id"`
+	Kind   string `json:"kind"` // course or design
+	Slug   string `json:"slug"` // its folder's name
+	Title  string `json:"title"`
 	// SourceID is the linked repository it comes from: it is read-only here. 0 for none.
 	SourceID int64     `json:"sourceId"`
 	Revision int32     `json:"revision"` // the newest
@@ -2636,9 +2664,10 @@ type Problem struct {
 
 // ProjectCreate makes a project: a course, ctf, exam or design.
 type ProjectCreate struct {
-	Kind  string `json:"kind"`
-	Slug  string `json:"slug"`
-	Title string `json:"title"`
+	Template string `json:"template,omitempty"`
+	Kind     string `json:"kind"`
+	Slug     string `json:"slug"`
+	Title    string `json:"title"`
 }
 
 // ProjectSave writes and deletes files of a project. Base is the revision it was made from: a newer one by someone
@@ -3017,6 +3046,7 @@ type LudusSource struct {
 
 // LudusAsset is a catalog entry, never the configuration, installer or repository address.
 type LudusAsset struct {
+	Galaxy           bool     `json:"galaxy,omitempty"`
 	Kind             string   `json:"kind"`
 	Name             string   `json:"name"`
 	ID               string   `json:"id"`
@@ -3103,4 +3133,235 @@ type RemovalImpact struct {
 	Grades      int    `json:"grades"`
 	Drafts      int    `json:"drafts"`
 	Review      string `json:"review"`
+}
+
+// RangeLibrary keeps provider observations separate from reviewed versions.
+type RangeLibrary struct {
+	CheckedAt    time.Time     `json:"checkedAt"`
+	Items        []LibraryItem `json:"items"`
+	Dependencies []Dependency  `json:"dependencies"`
+}
+
+type LibraryItem struct {
+	Starter bool   `json:"starter,omitempty"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Scope   string `json:"scope"`
+	Version string `json:"version"`
+	Build   string `json:"build"`
+}
+
+type LibraryOffers struct {
+	Offers []LibraryOffer `json:"offers"`
+}
+
+type LibraryOffer struct {
+	Source  string `json:"source"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// GalaxyRequest takes a registry identifier, never an arbitrary URL or an installer argument.
+type GalaxyRequest struct {
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Approval string `json:"approval"`
+}
+
+type GalaxyReview struct {
+	Origin       string   `json:"origin"`
+	Digest       string   `json:"digest"`
+	Dependencies []string `json:"dependencies"`
+	Designs      []string `json:"designs"`
+	Blocked      string   `json:"blocked"`
+	Approval     string   `json:"approval"`
+}
+
+// TemplateReview shows the exact files to approve before any host operation.
+type TemplateReview struct {
+	Name     string        `json:"name"`
+	Digest   string        `json:"digest"`
+	Files    []ContentFile `json:"files"`
+	Approval string        `json:"approval"`
+}
+
+// ActiveCourse is one learner on their retained Course release.
+type ActiveCourse struct {
+	NextUnit      string `json:"nextUnit,omitempty"`
+	RangeState    string `json:"rangeState,omitempty"`
+	CourseTrainee `tstype:",extends"`
+	CourseID      int64  `json:"courseId"`
+	Slug          string `json:"slug"`
+	Title         string `json:"title"`
+}
+
+// InstructorGuide is read separately from all learner material.
+type InstructorGuide struct {
+	Revision int64       `json:"revision"`
+	Notes    string      `json:"notes"`
+	Items    []GuideItem `json:"items"`
+}
+
+type GuideItem struct {
+	Unit     string   `json:"unit"`
+	Title    string   `json:"title"`
+	Key      string   `json:"key"`
+	Prompt   string   `json:"prompt"`
+	Ask      string   `json:"ask"`
+	Hints    []string `json:"hints"`
+	Solution string   `json:"solution"`
+	Verify   string   `json:"verify"`
+}
+
+type StudyPath struct {
+	Title   string   `json:"title"`
+	Courses []string `json:"courses"`
+}
+
+type PathDraft struct {
+	ID        int64      `json:"id"`
+	Revision  int64      `json:"revision"`
+	Draft     StudyPath  `json:"draft"`
+	Published *StudyPath `json:"published,omitempty"`
+}
+
+// Scenario refers to a single approved design or one graded activity of a specific release.
+type Scenario struct {
+	Pilot       bool            `json:"pilot,omitempty"`
+	Style       string          `json:"style,omitempty"`
+	Minutes     int32           `json:"minutes,omitempty"`
+	Rules       string          `json:"rules,omitempty"`
+	Resources   string          `json:"resources,omitempty"`
+	Task        *SimulationTask `json:"task,omitempty"`
+	Previous    int64           `json:"previous,omitempty"`
+	ID          int64           `json:"id"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	BlueprintID int64           `json:"blueprintId"`
+	CourseID    int64           `json:"courseId,omitempty"`
+	Unit        string          `json:"unit,omitempty"`
+	Target      string          `json:"target"`
+	VMs         int             `json:"vms"`
+	RAM         float64         `json:"ram"`
+}
+type SimulationLimits struct {
+	Budget     int32 `json:"budget,omitempty"`
+	PerPerson  int32 `json:"perPerson,omitempty"`
+	Concurrent int32 `json:"concurrent,omitempty"`
+	Hours      int32 `json:"hours,omitempty"`
+}
+type SimulationTask struct {
+	Title    string       `json:"title,omitempty"`
+	Text     string       `json:"text,omitempty"`
+	PassMark float64      `json:"passMark,omitempty"`
+	Checks   []LearnCheck `json:"checks,omitempty"`
+}
+type Simulation struct {
+	Place         int               `json:"place,omitempty"`
+	Style         string            `json:"style,omitempty"`
+	Minutes       int32             `json:"minutes,omitempty"`
+	Rules         string            `json:"rules,omitempty"`
+	Resources     string            `json:"resources,omitempty"`
+	Task          *SimulationTask   `json:"task,omitempty"`
+	Instructor    string            `json:"instructor,omitempty"`
+	PreviousStart *time.Time        `json:"previousStart,omitempty"`
+	Cancelled     bool              `json:"cancelled,omitempty"`
+	Review        string            `json:"review,omitempty"`
+	Limits        *SimulationLimits `json:"limits,omitempty"`
+	ID            int64             `json:"id"`
+	ScenarioID    int64             `json:"scenarioId"`
+	Name          string            `json:"name"`
+	Description   string            `json:"description"`
+	StartsAt      time.Time         `json:"startsAt"`
+	State         string            `json:"state"`
+	Slug          string            `json:"slug,omitempty"`
+	Unit          string            `json:"unit,omitempty"`
+	Seats         []SimulationSeat  `json:"seats"`
+}
+type SimulationHelp struct {
+	Requested    time.Time  `json:"requested,omitempty"`
+	Acknowledged *time.Time `json:"acknowledged,omitempty"`
+	Resolved     *time.Time `json:"resolved,omitempty"`
+	Task         string     `json:"task,omitempty"`
+}
+type SimulationAttempt struct {
+	ID      int64         `json:"id,omitempty"`
+	At      time.Time     `json:"at,omitempty"`
+	Outcome string        `json:"outcome,omitempty"`
+	Points  int           `json:"points,omitempty"`
+	Total   int           `json:"total,omitempty"`
+	Passed  bool          `json:"passed,omitempty"`
+	Results []CheckResult `json:"results,omitempty"`
+}
+type SimulationSeat struct {
+	Help       *SimulationHelp     `json:"help,omitempty"`
+	Feedback   string              `json:"feedback,omitempty"`
+	ReviewedAt *time.Time          `json:"reviewedAt,omitempty"`
+	Attempts   []SimulationAttempt `json:"attempts,omitempty"`
+	Counted    int64               `json:"counted,omitempty"`
+	Best       int64               `json:"best,omitempty"`
+	StateSince *time.Time          `json:"stateSince,omitempty"`
+	CleanupID  int64               `json:"cleanupId,omitempty"`
+	RetryAt    *time.Time          `json:"retryAt,omitempty"`
+	Cleanup    string              `json:"cleanup,omitempty"`
+	Readiness  string              `json:"readiness,omitempty"`
+	Progress   *Progress           `json:"progress,omitempty"`
+	PersonID   int64               `json:"personId,omitempty"`
+	Email      string              `json:"email,omitempty"`
+	RangeID    int64               `json:"rangeId,omitempty"`
+	State      string              `json:"state"`
+	Problem    string              `json:"problem,omitempty"`
+	Points     int32               `json:"points,omitempty"`
+	Total      int32               `json:"total,omitempty"`
+}
+type SimulationPerson struct {
+	ID      int64    `json:"id"`
+	Email   string   `json:"email"`
+	Classes []string `json:"classes"`
+}
+
+type SimulationRow struct {
+	Cancelled    bool      `json:"cancelled,omitempty"`
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	State        string    `json:"state"`
+	StartsAt     time.Time `json:"startsAt"`
+	Participants int       `json:"participants"`
+	Ready        int       `json:"ready"`
+	Issues       int       `json:"issues"`
+}
+
+// LearningResult is personal evidence, never permission to reopen the activity.
+type LearningResult struct {
+	Counted  int64    `json:"counted,omitempty"`
+	Latest   int64    `json:"latest,omitempty"`
+	Feedback string   `json:"feedback,omitempty"`
+	Grade    *float64 `json:"grade,omitempty"`
+
+	Key      string    `json:"key"`
+	Kind     string    `json:"kind"`
+	Title    string    `json:"title"`
+	At       time.Time `json:"at"`
+	Outcome  string    `json:"outcome"`
+	Release  int64     `json:"release,omitempty"`
+	Version  int       `json:"version,omitempty"`
+	Activity int64     `json:"activity,omitempty"`
+	Attempt  int64     `json:"attempt,omitempty"`
+	Points   int       `json:"points"`
+	Total    int       `json:"total,omitempty"`
+	XP       int       `json:"xp,omitempty"`
+	Versions []int     `json:"versions,omitempty"`
+}
+
+type LearningHistory struct {
+	Items []LearningResult `json:"items"`
+	Total int              `json:"total"`
+	Found int              `json:"found"`
+}
+
+type LearningSource struct {
+	ClassID int64  `json:"classId,omitempty"`
+	Name    string `json:"name,omitempty"`
 }

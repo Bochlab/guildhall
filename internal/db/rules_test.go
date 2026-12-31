@@ -43,9 +43,12 @@ func TestEachQueryGoesWhereItBelongs(t *testing.T) {
 
 // Every write on a table that access depends on either ends what lost access opened, or is known to take none away.
 func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
-	writes := regexp.MustCompile(`\b(INSERT INTO|UPDATE|DELETE FROM) (people|classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings|exam_takes|courses)\b`)
+	writes := regexp.MustCompile(`\b(INSERT INTO|UPDATE|DELETE FROM) (people|classes|class_people|assignments|assignment_people|assignment_classes|campaign_courses|course_settings|exam_takes|courses|simulations|simulation_seats)\b`)
 	harmless := map[string]string{
-		"CreatePerson": "someone new", "InvitePerson": "the invite only", "CreateOIDCPerson": "someone new", "AddLMSPerson": "someone new",
+		"ScheduleSimulation": "not yet live", "AddSeat": "no range yet", "BindSeat": "gives access", "SeatProblem": "explanation only",
+		"SeatRetry":                 "removal status only",
+		"ReleaseSimulationFeedback": "feedback on an ended run only",
+		"CreatePerson":              "someone new", "InvitePerson": "the invite only", "CreateOIDCPerson": "someone new", "AddLMSPerson": "someone new",
 		"forgetUsers": "the Ludus user only", "clearUser": "the Ludus user only", "SetLudusUserMarker": "the Ludus user only", "MarkLudusUserAttempt": "the Ludus user only",
 		"SetLudusUserID": "the Ludus user only", "LinkLudusUser": "the Ludus user only",
 		"AcceptInvite": "the sign-in only", "SetPassword": "the sign-in only", "SetResetLink": "the sign-in only", "ResetPassword": "the sign-in only", "OIDCSignIn": "the sign-in only", "SetSSOLink": "the sign-in only",
@@ -57,6 +60,16 @@ func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
 		"SetCourseScoreboard": "the scoreboard only", "TakeExam": "begins one", "SignOffExam": "the result only", "KeepStaffSittings": "a note for the signer",
 	}
 	all := queries(t)
+	// Sharing a review cannot change the participant, equipment or grants.
+	feedback := strings.Join(strings.Fields(statement(all["ReleaseSimulationFeedback"])), " ")
+	if !strings.HasPrefix(feedback, "UPDATE simulation_seats SET feedback = $1, reviewed_at=CAST($2 AS timestamptz) WHERE ") || !strings.Contains(feedback, "s.state='ended' AND NOT s.cancelled") {
+		t.Error("check that feedback only changes a review after End")
+	}
+	// Retry notices may update only the cleanup metadata of the bound Range.
+	const retry = "UPDATE simulation_seats SET retry_at = $1, removal_stalled = $2 WHERE range_id = CAST($3 AS bigint)"
+	if strings.Join(strings.Fields(statement(all["SeatRetry"])), " ") != retry {
+		t.Error("check that SeatRetry still changes only the removal status of the bound Range")
+	}
 	for name, q := range all {
 		if q = statement(q); !writes.MatchString(q) {
 			continue

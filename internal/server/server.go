@@ -45,6 +45,8 @@ type Server struct {
 	plainHTTP bool
 	// consoles maps each console handle handed out to what it was issued for (issued).
 	consoles sync.Map
+	// screens maps each active browser transport to its Range, including upgrades in flight.
+	screens sync.Map
 	// playback is the publisher site (WithPlayback).
 	playback Playback
 	// cert is the certificate Guildhall serves HTTPS with, nil when it does not (WithCertificate).

@@ -53,6 +53,19 @@ type rule struct {
 // player launches, destroy requests and refusals. Only the target and the cause fields for destroy requests are
 // taken from the details. Actions outside the list stay in the diagnostic log.
 var allowlist = map[string]rule{
+	"scenario.create":       {key: "scenario", kind: "scenario"},
+	"simulation.schedule":   {key: "simulation", kind: "simulation"},
+	"simulation.deploy":     {key: "simulation", kind: "simulation"},
+	"simulation.launch":     {key: "simulation", kind: "simulation"},
+	"simulation.end":        {key: "simulation", kind: "simulation"},
+	"simulation.reschedule": {key: "simulation", kind: "simulation"},
+	"simulation.cancel":     {key: "simulation", kind: "simulation"},
+
+	"path.save":    {key: "path", kind: "path"},
+	"path.publish": {key: "path", kind: "path"},
+	"path.hide":    {key: "path", kind: "path"},
+	"guide.read":   {key: "course", kind: "course"},
+	"guide.write":  {key: "course", kind: "course"},
 	// Identity.
 	"setup.first_admin":              {key: "person", kind: "person"},
 	"setup.refused":                  {kind: "setup", outcome: audit.Denied},
@@ -109,6 +122,9 @@ var allowlist = map[string]rule{
 	"catalog.course_visibility":    {key: "slug", kind: "course"},
 	"catalog.course_scoreboard":    {key: "slug", kind: "course"},
 	"catalog.install_dependency":   {key: "dependency", kind: "dependency"},
+	"catalog.approve_galaxy":       {key: "package", kind: "galaxy", why: true},
+	"catalog.approve_template":     {key: "package", kind: "template", why: true},
+	"catalog.install_galaxy":       {key: "package", kind: "galaxy", why: true},
 	"catalog.lend_dependency":      {key: "dependency", kind: "dependency"},
 	"catalog.put_back":             {key: "dependency", kind: "dependency"},
 	"catalog.build_template":       {key: "dependency", kind: "dependency"},

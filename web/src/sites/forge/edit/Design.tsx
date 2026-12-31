@@ -1,10 +1,12 @@
+import { Link } from "react-router"
+import { useMe } from "@/shared/me"
 import { NetworkRound } from "./NetworkRound"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { Fragment, type ReactNode, startTransition, useContext, useMemo, useRef, useState } from "react"
 import { api, bytes } from "@/api/client"
-import type { Blueprint, Dependency, FileChange, Forge, LudusTemplate, ProjectDetail, VM } from "@/api/types"
-import { Button, Input, Label, Note } from "@/components/ui"
+import type { Blueprint, Dependency, FileChange, Forge, LibraryItem, LudusTemplate, ProjectDetail, VM } from "@/api/types"
+import { Button, Input, Label, Note, ReadState } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { fileUrl, textOf } from "@/lib/forge"
 import { shortHost } from "@/lib/theme"
@@ -30,7 +32,9 @@ const num = (v: unknown) => number(text(v)) ?? 0
 const word = (v: unknown) => String(number(text(v)) ?? text(v))
 export const shortName = (hostname: string) => shortHost(hostname)
 const PREFIX = /^\{\{\s*range_id\s*\}\}-/
+const commando = "commando-vm-template"
 const windowsLike = (template: string) => template.startsWith("win")
+const windowsDefault = (template: string) => template === commando || windowsLike(template)
 
 /** What a range config makes, as the server reads it: its VMs, the router first, and its network. The map follows what is
  * typed, which the server has not seen, so the browser reads it too; yaml_edit_test.go holds both readings together. */
@@ -147,14 +151,14 @@ function useTemplates(w: Work) {
     const there = all.data?.templates ?? [], names = there.map((t) => t.name)
     return [
       ...there.map((t) => ({ ...t, says: t.built ? "" : "not built yet" })),
-      ...(mine.data ?? []).filter((n) => n && !names.includes(n)).map((name) => ({ name, windows: windowsLike(name), says: "this project's own: an Admin approves it" })),
+      ...(mine.data ?? []).filter((n) => n && !names.includes(n)).map((name) => ({ name, windows: windowsDefault(name), says: "this project's own: an Admin approves it" })),
     ].sort((a, b) => a.name.localeCompare(b.name))
   }, [all.data, mine.data])
 }
 type Templates = ReturnType<typeof useTemplates>
 const labelled = (all: Templates) => all.map((t): [string, string] => [t.name, t.name + (t.says && " (" + t.says + ")")])
 /** Whether a template is of Windows: as Ludus says, or else by its name. */
-const isWindows = (all: Templates, name: string) => all.find((t) => t.name === name)?.windows ?? windowsLike(name)
+const isWindows = (all: Templates, name: string) => all.find((t) => t.name === name)?.windows ?? windowsDefault(name)
 
 export function NewVM({ x, onClose }: { x: Design; onClose: () => void }) {
   const { go } = useContext(Editing)
@@ -194,7 +198,7 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
   const templates = useTemplates(w)
   if (y.get(at) === BY_HAND) return <Panel id="item-title" title="VM"><Note tone="info">This VM is written by hand, with YAML that no form shows. Change it in the range config.</Note></Panel>
   const windows = vm.windows !== undefined, full = inRange(text(vm.hostname)).length
-  const long = (windows || windowsLike(template)) && full > 15 && full
+  const long = (windows || windowsDefault(template)) && full > 15 && full
   // The Workstation is named by the VM's name, and offers its template.
   const rename = (short: string) => {
     const to = (PREFIX.exec(name)?.[0] ?? "") + short.replace(/\s+/g, "-")
@@ -235,7 +239,10 @@ export function VMView({ x, i, n }: { x: Design; i: number; n: number }) {
         <NumberField y={y} at={[...at, "cpus"]} label="CPUs" min={1} max={512} />
         <div className="mt-3.5">
           <Label htmlFor={id + "/system"} className="mb-1.5 text-small font-semibold">System</Label>
-          <select id={id + "/system"} className="input" value={windows ? "windows" : "linux"} onChange={(e) => y.run((s) => system(s, e.target.value === "windows"), at)}><option value="linux">Linux</option><option value="windows">Windows</option></select>
+          <select id={id + "/system"} className="input" value={windows ? "windows" : "linux"} aria-describedby={template === commando && !windows ? id + "/system-hint" : undefined} onChange={(e) => y.run((s) => system(s, e.target.value === "windows"), at)}><option value="linux">Linux</option><option value="windows">Windows</option></select>
+          {template === commando && !windows && <p id={id + "/system-hint"} role="alert" className="mt-2 text-small text-gold">
+            Commando needs Windows. Select Windows here so Ludus can connect to the VM.
+          </p>}
         </div>
         <TextField y={y} at={[...at, "hostname"]} label="Hostname" mono bad={badHostname(text(vm.hostname))} hint={long ? `With the Range's ID it has ${long} characters, and Windows keeps the first 15.` : undefined} />
       </div>
@@ -281,9 +288,12 @@ async function roleFolder(name: string, paths: string[], read: (path: string) =>
   }
 }
 
-/** The roles of a VM. Offered are those a published Range design uses, which are no new code, and the project's own. */
+/** The roles of a VM. An Admin can also pin reviewed Galaxy releases from the library. */
 function Roles({ x, at }: { x: Design; at: Path }) {
   const { w } = useContext(Editing)
+  const me = useMe()
+  const pins = useQuery({ queryKey: ["galaxy-pins"], queryFn: () => api<LibraryItem[]>("/api/ludus/galaxy"), enabled: !!me?.isAdmin && !w.linked })
+  const library = pins.isSuccess ? pins.data : []
   const live = useQuery({ queryKey: ["blueprints"], queryFn: () => api<Blueprint[]>("/api/blueprints") })
   const [problem, setProblem] = useState(""), [busy, setBusy] = useState(false)
   const removeRole = useRemove(x.config)
@@ -292,7 +302,18 @@ function Roles({ x, at }: { x: Design; at: Path }) {
   const known = new Map<string, { d: Dependency; slug: string }>()
   for (const b of (live.data ?? []).filter((b) => b.status === "approved")) for (const d of b.dependencies ?? []) if (d.kind === "role" && d.installed && (d.origin === "folder" || d.origin === "galaxy")) known.set(d.name, { d, slug: b.slug })
   const pinned = rows(x.needs.get(["roles"])).map((r) => text(row(r).name))
-  const offered = [...new Set([...own, ...pinned, ...known.keys()])].filter((r) => !used.includes(r)).sort()
+  const roles = library.filter(d => d.kind === "role")
+  const collections = rows(x.needs.get(["collections"])).map(row)
+  const available = library.filter(d => d.kind === "collection" && !collections.some(c => c.name === d.name))
+  const ready = x.needs.gone || typeof x.needs.text === "string"
+  const pin = (list: string, name: string, version: string) => {
+    if (x.needs.gone) {
+      w.set(x.needs.file, list + ":\n  - name: " + JSON.stringify(name) + "\n    version: " + JSON.stringify(version) + "\n")
+      return true
+    }
+    return x.needs.run(s => addItem(s, [list], { name, version }), [list])
+  }
+  const offered = [...new Set([...own, ...pinned, ...known.keys(), ...roles.map(d => d.name)])].filter((r) => !used.includes(r)).sort()
   const isNew = (r: string) => !known.has(r)
   // A role's variables are named after it. They go with it, and all of them with the last role.
   const vars = [...at.slice(0, -1), "role_vars"], set = Object.keys(row(x.config.get(vars)))
@@ -310,12 +331,11 @@ function Roles({ x, at }: { x: Design; at: Path }) {
     setProblem("")
     setBusy(true)
     try {
-      if (k && !own.includes(name) && !pinned.includes(name)) {
-        if (k.d.origin === "galaxy") {
-          const need = { name, version: k.d.version }
-          if (x.needs.gone) w.set(x.needs.file, "roles:\n  - name: " + JSON.stringify(name) + "\n    version: " + JSON.stringify(k.d.version) + "\n")
-          else if (!x.needs.run((s) => addItem(s, ["roles"], need), ["roles"])) return
-        } else await copyRole(w, name, k.slug)
+      if (!own.includes(name) && !pinned.includes(name)) {
+        const role = roles.find(d => d.name === name)
+        if (role || k?.d.origin === "galaxy") {
+          if (!pin("roles", name, role?.version ?? k!.d.version)) return
+        } else if (k) await copyRole(w, name, k.slug)
       }
       x.config.run((s) => addItem(s, at, name), at)
     } catch (e) { setProblem((e as Error).message) } finally { setBusy(false) }
@@ -334,12 +354,31 @@ function Roles({ x, at }: { x: Design; at: Path }) {
         ))}
         <Undo y={x.config} list={at} i={used.length} as="li" />
       </ul>
+      {!w.linked && <>
+        <h3 className="mt-3 text-small font-semibold">Add configuration</h3>
+        <ReadState query={live} what="published roles" />
+        {!ready && <ReadState query={x.needs.q} what="design requirements" />}
+        {me?.isAdmin && <ReadState query={pins} what="Range Library versions" />}
+        {live.isSuccess && !offered.length && <p className="text-small text-muted">No more roles to add from this project or published designs.</p>}
+        {me?.isAdmin ? <Link className="text-small font-semibold text-accent hover:underline" to="/admin/library/ansible">Open Ansible in the Range Library</Link>
+          : <p className="text-small text-muted">Ask an Admin to review missing roles in the Range Library.</p>}
+      </>}
       {!w.linked && offered.length > 0 && (
-        <select aria-label="Add a role" className="input mt-1.5" value="" disabled={busy} onChange={(e) => void add(e.target.value)}>
+        <select aria-label="Add a role" className="input mt-1.5" value="" disabled={busy || !ready} onChange={(e) => void add(e.target.value)}>
           <option value="">{busy ? "Adding..." : "Add a role"}</option>
           {offered.map((r) => <option key={r} value={r}>{r}{isNew(r) ? " (new: an Admin approves it)" : ""}</option>)}
         </select>
       )}
+      {!w.linked && available.length > 0 && <select aria-label="Add a collection" disabled={!ready} className="input mt-1.5" value="" onChange={e => {
+        const d = available.find(x => x.name === e.target.value)
+        if (d) pin("collections", d.name, d.version)
+      }}>
+        <option value="">Add a collection for the design</option>
+        {available.map(d => <option key={d.name} value={d.name}>{d.name} {d.version}</option>)}
+      </select>}
+      {collections.length > 0 && <div className="mt-2 text-small">Collections for the whole design
+        {collections.map((c, i) => <p key={i} className="text-muted [overflow-wrap:anywhere]">{text(c.name)} {text(c.version)}</p>)}
+      </div>}
       {problem && <Note tone="bad" role="alert" className="mt-2">{problem}</Note>}
     </fieldset>
   )

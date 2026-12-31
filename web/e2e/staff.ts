@@ -133,6 +133,7 @@ async function fakeLudus(what: string, q: Record<string, string>) {
 }
 /** The fake Ludus fails the next call of a method to a path, as when it breaks mid-install. */
 export const failLudusOnce = (method: string, path: string) => fakeLudus("/ludus-fail-once", { method, path })
+export const pauseDelete = (pause: boolean) => fakeLudus("/ludus-pause-delete", { pause: pause ? "yes" : "no" })
 /** The next deploy fails, once Ludus has run it. */
 export const failDeploy = () => fakeLudus("/ludus-fail-deploy", {})
 /** The fake Ludus ends the build of a template. */
@@ -167,7 +168,10 @@ export const menu = (page: Page, name: RegExp) => page.getByRole("navigation", {
 
 /** Goes to a site by the switcher, then to an entry of its menu, and to one of that entry's tabs when named. */
 export async function nav(page: Page, site: "Learn" | "Arena" | "Teach" | "Forge" | "Admin", name: RegExp, tab?: RegExp) {
-  await page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: new RegExp(`^${site}`) }).click()
+  const to = page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: new RegExp(`^${site}`) })
+  await to.click()
+  // Learn, Teach and the Forge each have Courses in their menu: wait until the menu is this site's.
+  await expect(to).toHaveAttribute("aria-current", "true")
   await menu(page, name).click()
   if (tab) await page.getByRole("main").getByRole("navigation").getByRole("link", { name: tab }).click()
 }

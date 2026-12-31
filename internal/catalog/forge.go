@@ -461,9 +461,25 @@ func (c *Catalog) Create(ctx context.Context, p db.Person, req api.ProjectCreate
 	case KindDesign:
 		k.Kind = KindDesign
 		type m = map[string]any
+		vm := m{"vm_name": "{{ range_id }}-server", "hostname": "{{ range_id }}-server", "template": routerTemplate,
+			"vlan": 10, "ip_last_octet": 10, "ram_gb": 2, "cpus": 2, "linux": true}
+		if req.Template != "" {
+			templates, err := c.Templates(ctx)
+			if err != nil {
+				return api.Imported{}, refused("Could not check Ludus. Refresh the Range Library and try again.")
+			}
+			i := slices.IndexFunc(templates, func(t api.LudusTemplate) bool { return t.Name == req.Template && t.Built })
+			if i < 0 || !templateName.MatchString(req.Template) {
+				return api.Imported{}, refused("That template is no longer built. Choose a built template in the Range Library.")
+			}
+			vm["template"] = req.Template
+			if templates[i].Windows || strings.HasPrefix(strings.ToLower(req.Template), "win") {
+				delete(vm, "linux")
+				vm["windows"] = m{"sysprep": false}
+			}
+		}
 		err = errors.Join(add("blueprint.yml", struct{ ID, Name, Version, Description, Config string }{req.Slug, title, "1.0.0", "Say what this Range is for.", "range-config.yml"}),
-			add("range-config.yml", m{"ludus": []m{{"vm_name": "{{ range_id }}-server", "hostname": "{{ range_id }}-server", "template": routerTemplate,
-				"vlan": 10, "ip_last_octet": 10, "ram_gb": 2, "cpus": 2, "linux": true}}}))
+			add("range-config.yml", m{"ludus": []m{vm}}))
 	default:
 		err = &FolderError{Reason: "a project is a course, ctf, exam or design"}
 	}
@@ -560,7 +576,7 @@ func (c *Catalog) WaitingProjects(ctx context.Context, by identity.Person, secon
 }
 
 func toProject(r db.ListProjectsRow) api.Project {
-	return api.Project{ID: r.ID, Kind: r.Kind, Slug: r.Slug, Title: r.Title, SourceID: r.SourceID.Int64, Revision: r.Revision, SavedBy: r.SavedBy, SavedAt: r.SavedAt.Time, SavedByKey: r.SavedByKey,
+	return api.Project{Banner: r.Banner, ID: r.ID, Kind: r.Kind, Slug: r.Slug, Title: r.Title, SourceID: r.SourceID.Int64, Revision: r.Revision, SavedBy: r.SavedBy, SavedAt: r.SavedAt.Time, SavedByKey: r.SavedByKey,
 		ReleaseID: r.ReleaseID, State: r.State, Number: r.Number, ReleaseRevision: r.ReleaseRevision, Live: r.Live, Testing: r.Testing, Reports: r.Reports}
 }
 
