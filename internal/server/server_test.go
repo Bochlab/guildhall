@@ -104,6 +104,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv("GUILDHALL_TEST_SLOW_WRITE") == "" { // which looks for a hash inside a write
 		argonMemory, argonTime = 64, 1
 	}
+	// Closing any httptest server also closes the idle connections of http.DefaultTransport, which the parallel tests share:
+	// a POST that has just taken one up fails. Without the method in sight, httptest leaves them alone.
+	http.DefaultTransport = struct{ http.RoundTripper }{http.DefaultTransport}
 	drop, err := makeTemplate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "make the template database:", err)
