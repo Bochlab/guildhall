@@ -171,8 +171,12 @@ func (s *Server) rangesPage(r *http.Request, p identity.Person) (any, error) {
 	return out, s.cat.ClosedTo(r.Context(), s.viewer(p), out.Ranges.Items)
 }
 
-func (s *Server) simulationsPage(r *http.Request, p identity.Person) (any, error) {
-	rows, err := s.cat.SimulationDirectory(r.Context(), p)
+func (s *Server) simulationsPage(r *http.Request, _ identity.Person) (any, error) {
+	l, err := s.session(r)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.cat.SimulationDirectory(r.Context(), l)
 	if err != nil {
 		return nil, err
 	}

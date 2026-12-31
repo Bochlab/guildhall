@@ -1,9 +1,11 @@
 import { Play, BookOpen, Activity, ClipboardCheck, ClipboardList, Users } from "lucide-react"
+import { Navigate } from "react-router"
 import type { Me } from "@/api/types"
+import { isStaff } from "@/lib/sites"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
 
-const Active = onOpen(() => import("./Coaching"), "Active")
+const Active = onOpen(() => import("./Active"), "Active")
 const Guide = onOpen(() => import("./Coaching"), "Guide")
 const Classes = onOpen(() => import("./Classes"), "Classes")
 const Everyone = onOpen(() => import("./Classes"), "Everyone")
@@ -25,10 +27,10 @@ const MENU: MenuEntry[] = [
   { path: "/teach/active", label: "Active", icon: Activity },
   { path: "/teach/courses", label: "Courses", icon: BookOpen },
   { path: "/teach/classes", label: "Classes", icon: Users, tabs: [{ path: "/teach/classes", label: "Classes" }, { path: "/teach/classes/everyone", label: "Everyone" }] },
-  { path: "/teach/simulations", label: "Simulations", icon: Play },
+  { path: "/teach/simulations", label: "Simulations", icon: Play, count: "simulations" },
   { path: "/teach/assignments", label: "Assignments", icon: ClipboardList,
     tabs: [{ path: "/teach/assignments", label: "Assigned" }, { path: "/teach/designs", label: "Range designs" }] },
-  { path: "/teach/reviews", label: "Reviews", icon: ClipboardCheck, count: true },
+  { path: "/teach/reviews", label: "Reviews", icon: ClipboardCheck, count: "teach" },
 ]
 
 const PAGES: SitePage[] = [
@@ -54,6 +56,10 @@ const PAGES: SitePage[] = [
   { path: "/teach/reviews/:assignment/:person", title: "Reviews", Page: Reviews, wide: true },
 ]
 
+// A trainer runs the Simulations of their Work Roles here, and reads nothing of Classes, grades or other people's work.
+const TRAINER: SitePage[] = [...PAGES.filter((p) => p.path === "/teach/simulations"), { path: "/teach", title: "Teach", Page: () => <Navigate to="/teach/simulations" replace /> }]
+
 export default function Teach({ me }: { me: Me }) {
-  return <SiteRoutes me={me} site="teach" menu={MENU} pages={PAGES} />
+  const staff = isStaff(me)
+  return <SiteRoutes me={me} site="teach" home={staff} menu={staff ? MENU : MENU.filter((m) => m.path === "/teach/simulations")} pages={staff ? PAGES : TRAINER} />
 }

@@ -25,7 +25,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 
 A self-paced Path suggests an order. A Campaign enforces it. Put the learning goal, entry knowledge, equipment and known effort above the list and map so both views explain the same choices. Keep version IDs in saved Path links. Match an assigned sequence by its visible ordered releases, even when the name changes. Preserve separate assignment windows.
 
-An author edits one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring uses a comparison table and an adjacent read-only machine panel. On narrow screens the table becomes cards and the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
+An author edits one order. Use Move up and Move down with focus following the moved Course, and a read-only preview. Simulation monitoring shows each participant as a card, those who wait for something first, and a read-only machine panel beside them. On narrow screens the machines open in a drawer. Neither task needs graph editing or an additional canvas dependency.
 
 ## React Flow
 

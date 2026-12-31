@@ -25,7 +25,7 @@ export function themeForTags(tags: string[]): Theme | undefined {
 }
 
 /** themeOf picks a Blueprint's card art from its tags, then from its VM templates. */
-export function themeOf(b: Blueprint): Theme {
+export function themeOf(b: Pick<Blueprint, "tags"> & { vms: { template: string }[] }): Theme {
   return (
     themeForTags(b.tags) ??
     THEMES.find((t) => t.template && b.vms.some((v) => t.template!.test(v.template)))?.theme ??

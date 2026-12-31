@@ -1,12 +1,12 @@
-import { useState } from "react"
-import type { Blueprint, LearnCourse } from "@/api/types"
+import { type ReactNode, useState } from "react"
+import type { Blueprint, LearnCourse, Simulation } from "@/api/types"
 import { themeForTags, themeOf } from "@/lib/theme"
 
 /** The grid that cards stand in. */
 export const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-4"
 
 /** A Blueprint's banner over its hue: pixel art for its kind of lab, with the category; src is other art in its place, such as a Course's own banner. */
-export function BlueprintArt({ b, src, className = "", category }: { b: Blueprint; src?: string; className?: string; category?: string }) {
+export function BlueprintArt({ b, src, className = "", category }: { b: Pick<Blueprint, "id" | "banner" | "tags"> & { vms: { template: string }[] }; src?: string; className?: string; category?: string }) {
   const theme = themeOf(b)
   const [failed, setFailed] = useState(false)
   return (
@@ -28,3 +28,18 @@ export function CourseArt({ c, src, className = "", showCourseTag = false }: { c
       {category && <span className="cat">{category}</span>}
     </div>
 }
+
+/** A picture that heads a page or a list, with the words that lead it. Without the picture the words stay. */
+export function Hero({ src, className = "", children }: { src: string; className?: string; children: ReactNode }) {
+  const [failed, setFailed] = useState("")
+  return (
+    <div className={`hero ${className}`}>
+      {failed !== src && <img src={src} alt="" onError={() => setFailed(src)} />}
+      <div className="grid gap-2.5 [overflow-wrap:anywhere]">{children}</div>
+    </div>
+  )
+}
+
+/** The picture of a Simulation: that of its Range design where it has one of its own, else one for its kind, which tells
+ * nothing about what is inside before it starts. */
+export const runArt = (s: Pick<Simulation, "banner" | "style">) => (s.banner ? `/api/blueprints/${s.banner}/banner` : `/art/banner-${s.style === "ctf" ? "red" : s.style === "course" ? "blue" : "network"}.png`)

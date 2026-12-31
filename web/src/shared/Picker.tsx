@@ -11,13 +11,13 @@ import { SearchBox } from "./SearchBox"
 
 export type Face = Pick<Pickable, "id" | "email" | "name" | "avatar">
 
-/** Somebody's picture, name and address in a list to choose from. */
-export function FaceOf({ p, children }: { p: Face; children?: ReactNode }) {
+/** Somebody's picture and name, with their address or another line under it. */
+export function FaceOf({ p, line = p.email, size = 30, children }: { p: Face; line?: ReactNode; size?: number; children?: ReactNode }) {
   const name = nameOf(p.email, p.name)
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2.5">
-      <Avatar email={p.email} avatar={p.avatar} size={30} />
-      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block leading-snug">{name}</b><span className="block text-small text-muted">{p.email}</span>{children}</span>
+      <Avatar email={p.email} avatar={p.avatar} size={size} />
+      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block leading-snug" title={p.email}>{name}</b>{line && <span className="block text-small text-muted">{line}</span>}{children}</span>
     </span>
   )
 }
@@ -116,7 +116,7 @@ export function PeoplePicker({ query, selection: of, line, children }: { query: 
                     <FaceOf p={p}>
                       {(p.why || !!p.classes?.length || !!p.organizations?.length) && <span className="block text-small text-muted">{[p.why, p.organizations?.join(", "), p.classes?.join(", ")].filter(Boolean).join(" · ")}</span>}
                     </FaceOf>
-                    {p.why ? <Badge tone="dim">Not possible</Badge> : p.staff && <Badge tone="info">Staff</Badge>}
+                    {p.why ? <span className="max-sm:hidden"><Badge tone="dim">Not possible</Badge></span> : p.staff && <Badge tone="info">Staff</Badge>}
                   </label>
                 </li>
               ))}

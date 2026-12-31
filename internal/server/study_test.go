@@ -127,3 +127,43 @@ func TestPathFactsFollowVisibleSteps(t *testing.T) {
 		t.Fatal("lost access left entry knowledge visible")
 	}
 }
+
+// Teach reads how often somebody missed the unit they are at, until they pass it.
+func TestActiveCountsTries(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	learner := a.addPerson("starter@example.com", false, false)
+	a.addPerson("other@example.com", false, false)
+	teacher := a.addPerson("coach@example.com", false, true)
+	a.approvedKali(admin)
+	a.publicCourse(admin, "two-flags", map[string]string{"course.yml": oneFlagCourse()["course.yml"] + `  - key: two
+    title: Two
+    blueprint: kali-desktop
+    instructions: one.md
+    checks:
+      - {key: fixed, kind: flag, description: The answer, points: 10, answer: def}
+`, "one.md": "Find it.\n"})
+	id := a.launchUnit(learner, "two-flags", "one").body["id"].(float64)
+	a.waitState(learner, id, "deploying")
+	a.ludus.FinishDeploy(rangeOf(t, a.ludus, "guildhallp2").RangeID, "SUCCESS")
+	a.waitState(learner, id, "deployed")
+	row := func() map[string]any {
+		t.Helper()
+		_, rows := a.list(teacher, "/api/teaching/active")
+		if len(rows) != 1 || rows[0]["email"] != "starter@example.com" {
+			t.Fatalf("active: %v", rows)
+		}
+		return rows[0]
+	}
+	for n := 1.0; n < 4; n++ {
+		a.graded(learner, "two-flags", map[string]string{"fixed": "wrong"})
+		if r := row(); r["tries"] != n || r["nextUnit"] != "One" {
+			t.Fatalf("after %v misses: %v tries at %v", n, r["tries"], r["nextUnit"])
+		}
+	}
+	a.graded(learner, "two-flags", map[string]string{"fixed": "abc"})
+	if r := row(); r["tries"] != nil || r["nextUnit"] != "Two" {
+		t.Errorf("after the pass: %v tries at %v", r["tries"], r["nextUnit"])
+	}
+}

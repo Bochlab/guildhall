@@ -6,23 +6,17 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/db"
+	people "github.com/Bochlab/guildhall/internal/identity"
 )
 
-func simulationOwner(p db.Person) int64 {
-	if p.IsAdmin {
-		return 0
-	}
-	return p.ID
-}
-
 // SimulationProgress uses saved milestones for the entire roster. Refreshing Teach
-// never calls Ludus per participant or discloses the source log.
-func (r *Ranges) SimulationProgress(ctx context.Context, p db.Person, list []api.Simulation) error {
-	args := db.SimulationStepsParams{Instructor: simulationOwner(p)}
+// never calls Ludus per participant or discloses the source log. list is what whoever asks may run (catalog.RunsOf).
+func (r *Ranges) SimulationProgress(ctx context.Context, list []api.Simulation) error {
+	only := int64(0)
 	if len(list) == 1 {
-		args.Simulation = list[0].ID
+		only = list[0].ID
 	}
-	rows, err := db.Or(ctx, r.pool).SimulationSteps(ctx, args)
+	rows, err := db.Or(ctx, r.pool).SimulationSteps(ctx, only)
 	if err != nil {
 		return err
 	}
@@ -38,13 +32,18 @@ func (r *Ranges) SimulationProgress(ctx context.Context, p db.Person, list []api
 	return nil
 }
 
-// SimulationVMs permits inspection of this instructor's deployed seat only.
+// SimulationVMs permits whoever may run the Simulation to inspect its deployed seats.
 // Normal access to consoles, credentials, logs and power controls is unchanged.
-func (r *Ranges) SimulationVMs(ctx context.Context, p db.Person, sim, id int64) ([]api.VM, error) {
-	if !p.IsAdmin && !p.IsInstructor {
+func (r *Ranges) SimulationVMs(ctx context.Context, l people.Login, sim, id int64) ([]api.VM, error) {
+	q := db.Or(ctx, r.pool)
+	runs, err := catalog.RunsOf(ctx, q, l, sim)
+	if err != nil {
+		return nil, err
+	}
+	if !runs.Has(sim) {
 		return nil, ErrNotFound
 	}
-	row, err := db.Or(ctx, r.pool).InspectSeat(ctx, db.InspectSeatParams{Simulation: sim, RangeID: id, Instructor: simulationOwner(p)})
+	row, err := q.InspectSeat(ctx, db.InspectSeatParams{Simulation: sim, RangeID: id})
 	if err != nil {
 		return nil, db.NoRow(err, ErrNotFound)
 	}
@@ -94,11 +93,7 @@ func (r *Ranges) EndSimulation(ctx context.Context, q *db.Queries, by db.Person,
 		if x.State == "destroying" {
 			continue
 		}
-		d := removalRequest(by, db.Range{PersonID: x.PersonID, Number: x.Number, State: x.State, LudusRangeID: x.LudusRangeID})
-		if err := q.StartDestroy(ctx, db.StartDestroyParams{ID: x.ID, Reason: d.Reason, Correlation: correlation}); err != nil {
-			return err
-		}
-		if err := keep(x.ID, d); err != nil {
+		if err := r.startRemoval(ctx, q, by, db.Range{ID: x.ID, PersonID: x.PersonID, Number: x.Number, State: x.State, LudusRangeID: x.LudusRangeID}, correlation, keep); err != nil {
 			return err
 		}
 		ids = append(ids, x.ID)
@@ -106,10 +101,38 @@ func (r *Ranges) EndSimulation(ctx context.Context, q *db.Queries, by db.Person,
 	return r.jobs.Add(ctx, q, jobDestroy, ids...)
 }
 
-// RemoveSeat clears one failed deployment or revives one stopped cleanup job.
+func (r *Ranges) startRemoval(ctx context.Context, q *db.Queries, by db.Person, row db.Range, correlation string, keep func(int64, DestroyRequest) error) error {
+	d := removalRequest(by, row)
+	if err := q.StartDestroy(ctx, db.StartDestroyParams{ID: row.ID, Reason: d.Reason, Correlation: correlation}); err != nil {
+		return err
+	}
+	return keep(row.ID, d)
+}
+
+// How somebody has the Range of one seat removed: a failed one cleared, a removal that stopped tried again by an Admin, or
+// any other destroyed while the Simulation goes on.
+const (
+	ClearSeat   = "clear"
+	RetrySeat   = "retry"
+	DestroySeat = "destroy"
+)
+
+// DestroySeatIn starts the removal of the Range a seat has now, in the transaction of q that decided it.
+func (r *Ranges) DestroySeatIn(ctx context.Context, q *db.Queries, by db.Person, sim, id int64, correlation string, keep func(int64, DestroyRequest) error) error {
+	row, err := q.RemovableSeat(ctx, db.RemovableSeatParams{Simulation: sim, Equipment: id, How: DestroySeat})
+	if err != nil {
+		return db.NoRow(err, catalog.ErrSimulation)
+	}
+	if err := r.startRemoval(ctx, q, by, row, correlation, keep); err != nil {
+		return err
+	}
+	return r.jobs.Add(ctx, q, jobDestroy, id)
+}
+
+// RemoveSeat has the Range of one seat removed. id is that exact Range: a request made for the one before it takes nothing.
 // Verify the binding and role in the write transaction. The worker checks the
 // provider identity again before deletion. Never reset an active retry schedule.
-func (r *Ranges) RemoveSeat(ctx context.Context, retry bool, actor func(context.Context) (db.Person, error), sim, id int64, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) error {
+func (r *Ranges) RemoveSeat(ctx context.Context, how string, actor catalog.Ask, sim, id int64, correlation string, keep func(context.Context, *db.Queries, DestroyRequest) error) error {
 	return r.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
@@ -117,14 +140,18 @@ func (r *Ranges) RemoveSeat(ctx context.Context, retry bool, actor func(context.
 		if err != nil {
 			return err
 		}
-		if current.Disabled || current.Deleting || !current.IsAdmin && (retry || !current.IsInstructor) {
+		runs, err := catalog.RunsOf(ctx, q, current, sim)
+		if err != nil {
+			return err
+		}
+		if !runs.Has(sim) || how == RetrySeat && !current.IsAdmin {
 			return catalog.ErrSimulation
 		}
-		row, err := q.RemovableSeat(ctx, db.RemovableSeatParams{Simulation: sim, Equipment: id, Instructor: simulationOwner(current), Retry: retry})
+		row, err := q.RemovableSeat(ctx, db.RemovableSeatParams{Simulation: sim, Equipment: id, How: how})
 		if err != nil {
 			return db.NoRow(err, catalog.ErrSimulation)
 		}
-		d := removalRequest(current, row)
+		d := removalRequest(current.Person, row)
 		// An older End might have been interrupted before it could enqueue the first job.
 		if err := q.StartDestroy(ctx, db.StartDestroyParams{ID: id, Reason: d.Reason, Correlation: correlation}); err != nil {
 			return err

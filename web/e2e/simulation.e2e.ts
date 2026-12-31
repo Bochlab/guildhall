@@ -198,7 +198,7 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   await page.getByRole("button", { name: "Clear failed Range" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Clear failed Range" }).click()
   await expect(page.getByRole("button", { name: "Needs attention (1)" })).toBeVisible()
-  await expect(page.getByText("Removed", { exact: true })).toBeVisible()
+  await expect(page.getByText("Range gone", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: /Replace Range for/ }).click()
   await expect(page.getByRole("dialog")).toContainText("1 new Range")
   await expect(page.getByRole("dialog")).toContainText("2 VMs")
@@ -214,11 +214,13 @@ test("launch a Class, diagnose a failed seat and retry without replacing its nei
   await page.goBack()
   await expect(page.getByRole("button", { name: "View Range" })).toHaveCount(2)
   await page.setViewportSize({ width: 1440, height: 940 })
-  for (const name of ["Participant", "Readiness", "Progress", "Last change", "Help age", "Result"]) {
-    await expect(page.getByRole("columnheader", { name, exact: true })).toBeVisible()
+  const alex = page.getByRole("listitem", { name: "alex@example.com", exact: true })
+  const maria = page.getByRole("listitem", { name: "maria@example.com", exact: true })
+  for (const seat of [alex, maria]) {
+    await expect(seat.getByText("Ready", { exact: true })).toBeVisible()
+    await expect(seat.getByRole("progressbar", { name: /Launch for/ })).toHaveAttribute("aria-valuenow", "1")
+    await expect(seat.getByText(/^since /)).toBeVisible()
   }
-  const alex = page.getByRole("row").filter({ hasText: "alex@example.com" })
-  const maria = page.getByRole("row").filter({ hasText: "maria@example.com" })
   await alex.getByRole("button", { name: /View Range/ }).click()
   const machines = page.getByRole("region", { name: "Machines for alex@example.com" })
   await expect(machines).toContainText("Checked")

@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, Eye, XCircle } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, Copy, Eye, XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { minute } from "@/lib/format"
 import { Badge, Button, RankGem, type Tone } from "./ui"
@@ -48,6 +48,41 @@ export function Versions({ versions, current, onOpen, detail }: { versions: Vers
         ))}
       </ul>
     </section>
+  )
+}
+
+/** Moves an open menu into the page where it would stick out at the side, as on a phone. */
+function inside(menu: HTMLElement) {
+  const box = menu.lastElementChild as HTMLElement, at = menu.getBoundingClientRect(), edge = 8
+  const left = Math.max(edge, Math.min(at.right, document.documentElement.clientWidth - edge) - box.offsetWidth)
+  box.style.right = "auto"
+  box.style.left = `${left - at.left}px`
+}
+
+/** What few need of a page, behind one button beside its title: ways in, exports and links. */
+export function More({ label = "More", small, children }: { label?: ReactNode; small?: boolean; children: ReactNode }) {
+  return (
+    <details className="more" onToggle={(e) => { if (e.currentTarget.open) inside(e.currentTarget) }} onKeyDown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus() } }}
+      onClick={(e) => { if ((e.target as Element).closest("a, button")) e.currentTarget.open = false }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
+      <summary className={`btn normal ${small ? "sm" : ""}`}>{label}<ChevronDown aria-hidden /></summary>
+      <div tabIndex={-1}>{children}</div>
+    </details>
+  )
+}
+
+/** A few numbers side by side, each with its word: how much something has, takes or costs. */
+export const Stats = ({ of, live }: { of: [value: ReactNode, word: string][]; live?: boolean }) => (
+  <dl className="stats" aria-live={live ? "polite" : undefined}>{of.map(([value, word]) => <div key={word}><dt>{word}</dt><dd>{value}</dd></div>)}</dl>
+)
+
+/** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset. */
+export function Choice({ name, title, checked, disabled, onPick, children }: { name: string; title: string; checked: boolean; disabled?: boolean; onPick: () => void; children?: ReactNode }) {
+  return (
+    <label className="choice">
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onPick} />
+      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className="block text-small text-muted">{children}</span>}</span>
+    </label>
   )
 }
 

@@ -5,14 +5,18 @@ import { Button, PageHeader, ReadState } from "@/components/ui"
 import { people, plural } from "@/lib/course"
 import { useLive } from "@/shared/live"
 import { Event } from "@/shared/RoleEvent"
+import { orphan, RoleRunRow, useRoleRuns } from "./RoleRuns"
 import { Asking, below, pathOf, Person, RoleCard, Switch, together, WithOrg } from "./parts"
 
 /** What waits for an Owner or a trainer, and the Organization or team at a glance. */
 export function Home() {
+  const runs = useRoleRuns()
   return (
     <WithOrg>{(one, site, go) => {
       const all = site.organizations, tree = below(all, one)
       const roles = together(tree.flatMap((o) => o.roles).filter((r) => !r.archived))
+      const mine = new Set(all.filter((o) => o.owner).flatMap((o) => o.roles.map((r) => r.id)))
+      const lost = (runs.data ?? []).filter((r) => orphan(r) && mine.has(r.roleId)), waits = site.waiting.length + lost.length
       const tops = new Set(site.waiting.map((w) => w.organizationId)).size
       return (
         <>
@@ -23,9 +27,10 @@ export function Home() {
           <div className={one.owner ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]" : "grid gap-5"}>
             <div className="grid min-w-0 gap-6">
               <section aria-labelledby="waiting">
-                <h2 id="waiting" className="section-title mb-3">Waiting for you{site.waiting.length > 0 && <span className="count">{site.waiting.length}</span>}</h2>
-                {site.waiting.length ? <ul className="rows">{site.waiting.map((a) => <Asking key={`${a.roleId} ${a.person.id}`} a={a} role more={tops > 1 || a.organizationId !== one.id} />)}</ul>
-                  : <p className="panel none">Nothing waits. Requests for a Work Role show here.</p>}
+                <h2 id="waiting" className="section-title mb-3">Waiting for you{waits > 0 && <span className="count">{waits}</span>}</h2>
+                {runs.isError && <ReadState query={runs} what="Simulations of your Work Roles" />}
+                {waits ? <ul className="rows">{lost.map((r) => <RoleRunRow key={`run ${r.id}`} r={r} role />)}{site.waiting.map((a) => <Asking key={`${a.roleId} ${a.person.id}`} a={a} role more={tops > 1 || a.organizationId !== one.id} />)}</ul>
+                  : <p className="panel none">Nothing waits. Requests for a Work Role show here, and Simulations that nobody is left to run.</p>}
               </section>
               <section aria-labelledby="roles">
                 <h2 id="roles" className="section-title mb-3">Work Roles</h2>

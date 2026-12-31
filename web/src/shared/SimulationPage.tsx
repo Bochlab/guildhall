@@ -2,12 +2,14 @@ import { ArrowLeft, Crosshair, Flag, Monitor } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
 import type { Range, Simulation } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, Note, ReadError } from "@/components/ui"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { until } from "@/lib/format"
-import { ready, runState } from "@/lib/learning"
+import { paused, ready, runState } from "@/lib/learning"
 import { Detail } from "./Range"
 import { Evidence, Help, useRun, Work } from "./SimulationWork"
+import { Hero, runArt } from "./Art"
 import { useLive } from "./live"
+import { FaceOf } from "./Picker"
 
 export function SimulationPage() {
   const { id, slug, unit } = useParams()
@@ -37,16 +39,17 @@ export function SimulationPage() {
       ) : list.isError ? (
         <ReadError what="Simulation" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />
       ) : !run || invalid || outside ? (
-        <EmptyState title={outside ? "Simulation access closed" : "Invitation unavailable"}>
-          Check your account or contact your instructor.
-        </EmptyState>
+        <><PageHeader title="Simulation" />
+        <EmptyState title={outside ? "Simulation access closed" : "Invitation unavailable"} action={<Button asChild variant="normal"><Link to="/simulations">Your Simulations</Link></Button>}>
+          Check your account or contact your instructor. If you took part before, what you submitted is kept.
+        </EmptyState></>
       ) : (
         <>
-          <header className="grid gap-3 rounded-xl border border-line bg-panel p-5 shadow-sm">
+          <header><Hero src={runArt(run)}>
             <div className="flex flex-wrap items-center gap-3 text-small font-semibold text-accent">
               <Crosshair size={19} aria-hidden />
               SIMULATION · {run.id}
-              <Badge tone={ready(run) ? "ok" : "dim"}>{run.cancelled ? "Cancelled" : closed ? "Simulation ended" : runState(run)}</Badge>
+              <Badge tone={ready(run) ? "ok" : paused(run) && !closed ? "warn" : "dim"}>{run.cancelled ? "Cancelled" : closed ? "Simulation ended" : runState(run)}</Badge>
               <span className="text-muted">{run.style === "ctf" ? "Arena CTF" : run.style === "course" ? "Graded Lab" : "Practice"}</span>
             </div>
             <h1 id={"simulation-" + run.id} tabIndex={-1} ref={heading}>
@@ -64,7 +67,7 @@ export function SimulationPage() {
                 <span className="text-muted">{run.place ? "Your place · #" + run.place : "No score yet"}</span>
               </p>
             )}
-          </header>
+          </Hero></header>
           {run.cancelled ? (
             <Note tone="info">Your instructor cancelled this session. No equipment will be opened.</Note>
           ) : closed ? (
@@ -81,6 +84,13 @@ export function SimulationPage() {
                 </>
               )}
               <p className="text-ui text-muted">Access to this Range and submissions has closed.</p>
+            </section>
+          ) : paused(run) ? (
+            <section className="panel grid gap-3">
+              <h2 className="section-title">Your place is paused</h2>
+              <p>Your instructor closed your access for now. Your Range, desktop and Submit open again as soon as they let you back in, and this page shows it by itself.</p>
+              {!!run.style && <Evidence seat={run.seats[0]} />}
+              {run.lead && <FaceOf p={run.lead} line="Ask them if you do not know why" />}
             </section>
           ) : (
             <Briefing run={run} arena={arena} />
@@ -155,9 +165,7 @@ function Briefing({ run, arena }: { run: Simulation; arena: boolean }) {
           <h2 className="section-title">
             <Monitor size={17} aria-hidden /> Session details
           </h2>
-          <p>
-            <b>Instructor</b> · {run.instructor || "Contact your training team"}
-          </p>
+          {run.lead ? <FaceOf p={run.lead} line="Leads this session" /> : <p>Your training team is choosing who leads this session. It goes on meanwhile.</p>}
           {!live && <p>Your instructor opens access when the group is ready. Check back here if the scheduled time passes.</p>}
           <p className="whitespace-pre-wrap">
             <b>Rules</b> · {run.rules || "Work only on your assigned Range."}

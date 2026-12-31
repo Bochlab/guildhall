@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
+	"github.com/Bochlab/guildhall/internal/identity"
 )
 
 var ErrSimulation = errors.New("This Simulation changed or is unavailable. Refresh and check the roster and released content.")
@@ -261,12 +263,20 @@ func whyNot(p db.Person) string {
 
 const unusedInvite = "Has not used the invite yet"
 
-func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, people []int64) (int64, error) {
+// Schedule makes a Simulation of a Scenario for people, which who may run. Whoever schedules it leads it and may always run it.
+func (c *Catalog) Schedule(ctx context.Context, ask Ask, x api.Simulation, people []int64, who api.RunnersRequest) (int64, api.SimulationRunners, error) {
+	var out api.SimulationRunners
 	if len(people) == 0 || x.StartsAt.IsZero() {
-		return 0, ErrRoster
+		return 0, out, ErrRoster
 	}
 	var id int64
-	err := c.pool.Write(ctx, func(q *db.Queries) error {
+	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
+		ctx := db.InTx(ctx, tx)
+		q := db.New(tx)
+		l, err := ask(ctx)
+		if err != nil || !maySchedule(l) {
+			return ErrSimulation
+		}
 		sc, err := q.GetScenario(ctx, x.ScenarioID)
 		if err != nil {
 			return db.NoRow(err, ErrScenario)
@@ -280,7 +290,7 @@ func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, peop
 		if !simulationText(x.Name, x.Description) {
 			return ErrScenario
 		}
-		id, err = q.ScheduleSimulation(ctx, db.ScheduleSimulationParams{ScenarioID: sc.ID, InstructorID: sql.NullInt64{Int64: by, Valid: true}, Name: x.Name, Description: x.Description, StartsAt: db.At(x.StartsAt.UTC())})
+		id, err = q.ScheduleSimulation(ctx, db.ScheduleSimulationParams{ScenarioID: sc.ID, Name: x.Name, Description: x.Description, StartsAt: db.At(x.StartsAt.UTC())})
 		if err != nil {
 			return err
 		}
@@ -290,20 +300,30 @@ func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, peop
 				continue
 			}
 			seen[person] = true
-			p, err := q.GetPerson(ctx, person)
-			if err != nil {
-				return db.NoRow(err, ErrRoster)
-			}
-			if !eligible(p) {
-				return ErrRoster
+			if err := invite(ctx, q, person); err != nil {
+				return err
 			}
 			if err = q.AddSeat(ctx, db.AddSeatParams{SimulationID: id, PersonID: person}); err != nil {
 				return err
 			}
 		}
-		return nil
+		sim, err := q.GetSimulation(ctx, id)
+		if err != nil {
+			return err
+		}
+		out, err = choose(ctx, q, l, sim, who, out, true, people)
+		return err
 	})
-	return id, err
+	return id, out, err
+}
+
+// invite checks that a person can take part.
+func invite(ctx context.Context, q *db.Queries, person int64) error {
+	p, err := q.GetPerson(ctx, person)
+	if err == nil && !eligible(p) {
+		err = ErrRoster
+	}
+	return db.NoRow(err, ErrRoster)
 }
 
 // Readiness is the recorded deployment state. Machine connectivity is a separate check.
@@ -334,8 +354,10 @@ func readiness(r db.SimulationRosterRow) string {
 	}
 }
 
+// cleanup is how far the removal of a seat's Range is: of every one once the Simulation is over, and before that of one
+// that is being replaced.
 func cleanup(r db.SimulationRosterRow) string {
-	if r.State != "ended" {
+	if r.State != "ended" && (!r.RangeID.Valid || r.RangeState != "destroying") {
 		return ""
 	}
 	if r.RangeID.Valid {
@@ -364,22 +386,31 @@ func cleanup(r db.SimulationRosterRow) string {
 	}
 }
 
-func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id int64) ([]api.Simulation, error) {
+// Simulations are those l takes part in, with learn, or those l may run. With id it is that one alone, in full.
+func (c *Catalog) Simulations(ctx context.Context, by identity.Login, learn bool, id int64) ([]api.Simulation, error) {
 	who := db.Who(0)
 	if learn {
 		who = db.Who(by.ID)
 	}
 	args := db.SimulationRosterParams{Simulation: id, FromPerson: who.FromPerson, ToPerson: who.ToPerson}
-	if !learn && !by.IsAdmin {
-		args.Instructor = by.ID
+	q := db.Or(ctx, c.pool)
+	var runs Runs
+	if !learn {
+		var err error
+		if runs, err = RunsOf(ctx, q, by, id); err != nil {
+			return nil, err
+		}
 	}
-	rows, err := db.Or(ctx, c.pool).SimulationRoster(ctx, args)
+	rows, err := q.SimulationRoster(ctx, args)
 	if err != nil {
 		return nil, err
 	}
+	if !learn {
+		rows = slices.DeleteFunc(rows, func(r db.SimulationRosterRow) bool { return !runs.Has(r.ID) })
+	}
 	var limits api.SimulationLimits
 	if !learn {
-		cfg, err := db.Or(ctx, c.pool).GetSettings(ctx)
+		cfg, err := q.GetSettings(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -407,10 +438,22 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 		if len(out) == 0 || out[len(out)-1].ID != r.ID {
 			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
 			s.Cancelled = r.Cancelled
+			s.Minutes, s.Style = r.Minutes, r.Style
+			if r.Banner {
+				s.Banner = r.BlueprintID
+			}
+			if learn || id != 0 {
+				who, err := runners(ctx, q, db.Simulation{ID: r.ID, RunBy: r.RunBy, ClassID: r.ClassID, WorkRoleID: r.WorkRoleID, InstructorID: r.InstructorID})
+				if err != nil {
+					return nil, err
+				}
+				if s.Lead = who.Lead; !learn {
+					s.Runners = &who
+				}
+			}
 			if id != 0 {
-				s.Instructor, s.Minutes, s.Rules, s.Resources, s.Style = r.InstructorEmail, r.Minutes, r.Rules, r.Resources, r.Style
-				if learn && r.CourseID != 0 && r.State == "live" && gradedStyle(r.Style) {
-					q := db.Or(ctx, c.pool)
+				s.Rules, s.Resources = r.Rules, r.Resources
+				if learn && r.CourseID != 0 && r.State == "live" && r.Access == SeatOpen && gradedStyle(r.Style) {
 					u, err := c.RangeUnit(ctx, r.CourseID, r.Unit)
 					if err != nil {
 						return nil, err
@@ -436,7 +479,7 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			}
 			out = append(out, s)
 		}
-		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
+		seat := api.SimulationSeat{PersonID: r.PersonID, Email: r.Email, Name: r.PersonName, Avatar: r.PersonAvatar, Access: r.Access, RangeID: r.RangeID.Int64, State: r.RangeState, Problem: r.Problem, Points: r.Points, Total: r.Total}
 		if id != 0 {
 			if r.Requested.Valid {
 				seat.Help = &api.SimulationHelp{Task: r.CurrentTask, Requested: r.Requested.Time}
@@ -461,13 +504,17 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 			if seat.Cleanup == "retrying" {
 				seat.RetryAt = &r.RetryAt.Time
 			}
-			if by.IsAdmin && r.State == "ended" {
+			if by.IsAdmin && (r.State == "ended" || seat.Cleanup != "") {
 				seat.CleanupID = r.LastRange
 			}
 		} else {
+			// Before the start they read how far their machines are, and never which they are.
+			if r.State != "ended" && r.Access == SeatOpen {
+				seat.Readiness = readiness(r)
+			}
 			seat.PersonID, seat.Problem = 0, ""
-			seat.Email = ""
-			if r.State != "live" {
+			seat.Email, seat.Name, seat.Avatar = "", "", ""
+			if r.State != "live" || r.Access != SeatOpen {
 				seat.RangeID = 0
 				seat.State = ""
 			}
@@ -478,7 +525,7 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 				seat.Problem = "Account unavailable. Check the participant’s access."
 			}
 			// Ignore transient progress and scores. A replacement must invalidate even a second removal.
-			fmt.Fprintf(review, "|%d %q %d %d %q %q", r.PersonID, r.Email, r.LastRange, seat.RangeID, seat.Readiness, seat.Problem)
+			fmt.Fprintf(review, "|%d %q %d %d %q %q %s", r.PersonID, r.Email, r.LastRange, seat.RangeID, seat.Readiness, seat.Problem, r.Access)
 			if i+1 == len(rows) || rows[i+1].ID != s.ID {
 				s.Review = fmt.Sprintf("%x", review.Sum(nil))
 			}
@@ -497,6 +544,154 @@ func (c *Catalog) Simulations(ctx context.Context, by db.Person, learn bool, id 
 	return out, nil
 }
 
+// The states of a seat. Whoever is suspended or removed has no way into their Range, the task, Submit or a request for help,
+// and keeps every result.
+const (
+	SeatOpen      = "open"
+	SeatSuspended = "suspended"
+	SeatRemoved   = "removed"
+)
+
+// openSeats are the seats a start waits for and prepares.
+func openSeats(seats []api.SimulationSeat) (out []api.SimulationSeat) {
+	for _, s := range seats {
+		if s.Access == SeatOpen {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// onRun runs f in a write transaction on Simulation id as l may run it and sees it now, which is what review names.
+func (c *Catalog) onRun(ctx context.Context, ask Ask, id int64, review string, f func(ctx context.Context, q *db.Queries, l identity.Login, sim api.Simulation) error) (out api.Simulation, err error) {
+	err = c.pool.Tx(ctx, func(tx *db.Tx) error {
+		ctx := db.InTx(ctx, tx)
+		l, err := ask(ctx)
+		if err != nil || !maySchedule(l) {
+			return ErrSimulation
+		}
+		list, err := c.Simulations(ctx, l, false, id)
+		if err != nil {
+			return err
+		}
+		if id <= 0 || len(list) != 1 || list[0].Review != review || list[0].State == "ended" {
+			return ErrSimulation
+		}
+		if err := f(ctx, db.New(tx), l, list[0]); err != nil {
+			return err
+		}
+		if list, err = c.Simulations(ctx, l, false, id); err != nil {
+			return err
+		}
+		if len(list) != 1 {
+			return ErrSimulation
+		}
+		out = list[0]
+		return nil
+	})
+	return out, err
+}
+
+// AddParticipants gives people a seat, or opens the one of whoever was removed, and returns the Simulation as it is then.
+// It starts no Range. An End that came first wins, and so does whoever else added one of them.
+func (c *Catalog) AddParticipants(ctx context.Context, ask Ask, id int64, req api.AddParticipants) (api.Simulation, error) {
+	return c.onRun(ctx, ask, id, req.Review, func(ctx context.Context, q *db.Queries, _ identity.Login, sim api.Simulation) error {
+		people := slices.Compact(slices.Sorted(slices.Values(req.People)))
+		if len(people) == 0 || len(people) != len(req.People) {
+			return ErrRoster
+		}
+		if req.Deploy {
+			if sim.State != "preparing" && sim.State != "live" {
+				return ErrSimulation
+			}
+			sc, err := q.GetScenario(ctx, sim.ScenarioID)
+			if err != nil {
+				return err
+			}
+			if _, err := scenarioTarget(ctx, q, sc); err != nil {
+				return err
+			}
+		}
+		for _, person := range people {
+			if err := c.mayJoin(ctx, q, sim, person); err != nil {
+				return err
+			}
+			i := slices.IndexFunc(sim.Seats, func(s api.SimulationSeat) bool { return s.PersonID == person })
+			if i < 0 {
+				if err := q.AddSeat(ctx, db.AddSeatParams{SimulationID: id, PersonID: person}); err != nil {
+					return err
+				}
+				continue
+			}
+			n, err := q.SeatAccess(ctx, db.SeatAccessParams{SimulationID: id, PersonID: person, Access: SeatOpen, Was: SeatRemoved})
+			if err != nil {
+				return err
+			}
+			if n != 1 { // here already
+				return ErrRoster
+			}
+		}
+		return nil
+	})
+}
+
+// mayJoin checks that a person can take part, and that they are in the Work Role a Simulation is for.
+func (c *Catalog) mayJoin(ctx context.Context, q *db.Queries, sim api.Simulation, person int64) error {
+	if err := invite(ctx, q, person); err != nil || sim.Runners == nil || sim.Runners.By != runRole || sim.Runners.RoleID == 0 {
+		return err
+	}
+	w, err := q.GetWorkRole(ctx, sim.Runners.RoleID)
+	if err != nil {
+		return err
+	}
+	in, err := inRole(ctx, q, w)
+	if err == nil && !in[person] {
+		err = ErrRoleRoster
+	}
+	return err
+}
+
+// ChangeSeat opens, suspends or removes one participant, and nothing else of theirs: their Range, results and rights outside
+// this Simulation stay. With Destroy, who is removed loses their Range too, in the same step.
+func (c *Catalog) ChangeSeat(ctx context.Context, ask Ask, id int64, req api.SeatChange, destroy func(ctx context.Context, q *db.Queries, by db.Person, rangeID int64) error) (before, after api.SimulationSeat, err error) {
+	_, err = c.onRun(ctx, ask, id, req.Review, func(ctx context.Context, q *db.Queries, l identity.Login, sim api.Simulation) error {
+		i := slices.IndexFunc(sim.Seats, func(s api.SimulationSeat) bool { return s.PersonID == req.PersonID })
+		if i < 0 {
+			return ErrSimulation
+		}
+		before = sim.Seats[i]
+		if after = before; before.Access == req.Access || req.Destroy && req.Access != SeatRemoved {
+			return ErrSimulation
+		}
+		switch req.Access {
+		case SeatOpen:
+			if err := c.mayJoin(ctx, q, sim, req.PersonID); err != nil {
+				return err
+			}
+		case SeatSuspended:
+			if before.Access != SeatOpen {
+				return ErrSimulation
+			}
+		case SeatRemoved:
+		default:
+			return ErrSimulation
+		}
+		n, err := q.SeatAccess(ctx, db.SeatAccessParams{SimulationID: id, PersonID: req.PersonID, Access: req.Access, Was: before.Access})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrSimulation
+		}
+		after.Access = req.Access
+		if req.Destroy && before.RangeID != 0 && before.State != "destroying" {
+			return destroy(ctx, q, l.Person, before.RangeID)
+		}
+		return nil
+	})
+	return before, after, err
+}
+
 type SimulationDecision struct {
 	StartsAt time.Time `json:"startsAt"`
 	Review   string    `json:"review"`
@@ -504,13 +699,13 @@ type SimulationDecision struct {
 	Partial  bool      `json:"partial"`
 }
 
-func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Context) (db.Person, error), id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
+func (c *Catalog) SimulationAction(ctx context.Context, actor Ask, id int64, action string, req SimulationDecision, closeRanges func(context.Context, *db.Queries, db.Person, int64) error) (api.Simulation, error) {
 	var out api.Simulation
 	err := c.pool.Tx(ctx, func(tx *db.Tx) error {
 		ctx = db.InTx(ctx, tx)
 		q := db.New(tx)
 		current, err := actor(ctx)
-		if err != nil || !eligible(current) || (!current.IsAdmin && !current.IsInstructor) {
+		if err != nil || !maySchedule(current) {
 			return ErrSimulation
 		}
 		list, err := c.Simulations(ctx, current, false, id)
@@ -521,6 +716,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 			return ErrSimulation
 		}
 		out = list[0]
+		seats := openSeats(out.Seats)
 		if (action == "cancel" || action == "reschedule" || req.Review != "" || req.PersonID != 0 || req.Partial || len(out.Seats) > 1 && action != "end") && req.Review != out.Review {
 			return ErrSimulation
 		}
@@ -529,7 +725,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 				return ErrSimulation
 			}
 			var found bool
-			for _, seat := range out.Seats {
+			for _, seat := range seats {
 				if seat.PersonID == req.PersonID && seat.RangeID == 0 && seat.Readiness != "unknown" {
 					found = true
 				}
@@ -537,7 +733,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 			if !found {
 				return ErrSimulation
 			}
-		} else if action == "deploy" && out.State != "scheduled" && len(out.Seats) > 1 {
+		} else if action == "deploy" && (out.State != "scheduled" && len(out.Seats) > 1 || len(seats) == 0) {
 			return ErrSimulation
 		}
 		if req.Partial && (action != "launch" || out.State != "preparing" || out.Unit != "") {
@@ -568,7 +764,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 			}
 			if action == "cancel" {
 				out.State, out.Cancelled = "ended", true
-				return closeRanges(ctx, q, current, id)
+				return closeRanges(ctx, q, current.Person, id)
 			}
 			return nil
 		}
@@ -589,12 +785,12 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 			if action == "launch" {
 				switch state {
 				case "scheduled":
-					if sc.CourseID != 0 && len(out.Seats) > 1 {
+					if len(seats) == 0 || sc.CourseID != 0 && len(seats) > 1 {
 						return ErrSimulation
 					}
 				case "preparing":
 					ready := 0
-					for _, seat := range out.Seats {
+					for _, seat := range seats {
 						switch seat.Readiness {
 						case "ready":
 							ready++
@@ -606,7 +802,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 							return ErrSimulation
 						}
 					}
-					if ready == 0 || req.Partial && ready == len(out.Seats) {
+					if ready == 0 || req.Partial && ready == len(seats) {
 						return ErrSimulation
 					}
 				default:
@@ -626,7 +822,7 @@ func (c *Catalog) SimulationAction(ctx context.Context, actor func(context.Conte
 		}
 		out.State = state
 		if action == "end" {
-			return closeRanges(ctx, q, current, id)
+			return closeRanges(ctx, q, current.Person, id)
 		}
 		return nil
 	})
@@ -657,10 +853,14 @@ func (c *Catalog) SeatProblem(ctx context.Context, sim, person int64, problem st
 	})
 }
 
-func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person int64, by db.Person) error {
+// RecheckSeat checks in the transaction of a launch that l may still start a Range for the person, and that their seat is open.
+func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person int64, l identity.Login) error {
 	q := db.Or(ctx, c.pool)
-	instructor, err := q.GetPerson(ctx, by.ID)
-	if err != nil || !eligible(instructor) || (!instructor.IsInstructor && !instructor.IsAdmin) {
+	runs, err := RunsOf(ctx, q, l, sim.ID)
+	if err != nil {
+		return err
+	}
+	if !maySchedule(l) || !runs.Has(sim.ID) {
 		return ErrSimulation
 	}
 	_, sc, _, err := c.Seat(ctx, sim, person)
@@ -674,27 +874,37 @@ func (c *Catalog) RecheckSeat(ctx context.Context, sim api.Simulation, person in
 }
 
 // SimulationDirectory applies the same readiness and removal rules as an open roster.
-func (c *Catalog) SimulationDirectory(ctx context.Context, by db.Person) ([]api.SimulationRow, error) {
-	instructor := by.ID
-	if by.IsAdmin {
-		instructor = 0
-	}
-	rows, err := db.Or(ctx, c.pool).SimulationDirectory(ctx, instructor)
+func (c *Catalog) SimulationDirectory(ctx context.Context, by identity.Login) ([]api.SimulationRow, error) {
+	q := db.Or(ctx, c.pool)
+	runs, err := RunsOf(ctx, q, by, 0)
 	if err != nil {
 		return nil, err
 	}
+	rows, err := q.SimulationDirectory(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows = slices.DeleteFunc(rows, func(r db.SimulationDirectoryRow) bool { return !runs.Has(r.ID) })
 	var list []api.SimulationRow
 	for _, r := range rows {
 		if len(list) == 0 || list[len(list)-1].ID != r.ID {
 			list = append(list, api.SimulationRow{Cancelled: r.Cancelled, ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time})
 		}
 		run := &list[len(list)-1]
-		run.Participants++
+		if r.Access == SeatOpen {
+			run.Participants++
+		}
 		seat := db.SimulationRosterRow{State: r.State, RangeID: r.RangeID, LastRange: r.LastRange, RangeState: r.RangeState, Unavailable: r.Unavailable, Problem: r.Problem, Removal: r.Removal, RemovalStalled: r.RemovalStalled, RetryAt: r.RetryAt}
 		if r.State == "ended" {
 			switch cleanup(seat) {
 			case "removed", "absent", "unallocated", "cancelled":
 			default:
+				run.Issues++
+			}
+			continue
+		}
+		if r.Access != SeatOpen { // nobody waits there, but a Range that cannot be removed still takes its memory
+			if cleanup(seat) == "stalled" {
 				run.Issues++
 			}
 			continue
@@ -715,6 +925,23 @@ func (c *Catalog) SimulationDirectory(ctx context.Context, by db.Person) ([]api.
 				run.Issues++
 			}
 		default:
+			run.Issues++
+		}
+	}
+	for i := range list {
+		run := &list[i]
+		if run.State == "ended" && run.Issues == 0 {
+			continue // nobody has to do anything there
+		}
+		sim, err := q.GetSimulation(ctx, run.ID)
+		if err != nil {
+			return nil, err
+		}
+		who, err := runners(ctx, q, sim)
+		if err != nil {
+			return nil, err
+		}
+		if run.Lead, run.Nobody = who.Lead, len(who.People) == 0; run.Nobody {
 			run.Issues++
 		}
 	}

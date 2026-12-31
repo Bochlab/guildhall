@@ -2,9 +2,9 @@
 
 An Owner of an Organization can connect an agent too, to ask who is in which team and Work Role, or to change it: see [below](#an-agent-for-your-organization).
 
-Your own AI agent can write Range designs and Courses with you in the Forge. It speaks MCP with Guildhall at `<GUILDHALL_URL>/mcp`, with an API key of yours.
+Your own AI agent can write Range designs, Courses and Scenarios with you in the Forge. It speaks MCP with Guildhall at `<GUILDHALL_URL>/mcp`, with an API key of yours.
 
-A key can read and change drafts, make a release and start its Test run. It can never submit for review, approve or publish, and it ends on its date. What a key saved is marked on the project's page.
+A key can read and change drafts, make a release, start its Test run and make a Scenario from what is published. It can never submit for review, approve or publish, nor schedule, run or end a Simulation, and it ends on its date. What a key saved is marked on the project's page.
 
 ## Connect an agent
 
@@ -57,6 +57,8 @@ Start it with `agy`. It needs no key file, as it asks for the key and keeps it i
 - To see that it works, type `/mcp` in the agent (`/mcps` in opencode). Then ask it to read Guildhall's instructions and guide, and make something with you.
 - To add an illustration, ask the agent to open the art guide with `read_guide` and save the image with the page in one draft revision. The limit includes the encoded image and the rest of the request. Add larger pictures, recordings and packages in the Forge. See the [MCP tool reference](api.md#tools) for formats and the size limit.
 - Confirm the project, release and Unit with the agent before a Test run, which deploys a real Range. Do the solution on that Range yourself, or give the agent a way in.
+
+- For a group exercise, ask it something like "Make a Scenario from the Small network design for people new to the team, and show me the briefing first." Read the briefing before it is made, as it does not change after: participants see it before they start, so it holds no answers. Then schedule it in **Teach > Simulations**.
 
 Any other agent that speaks MCP over HTTP needs the address and the header `Authorization: Bearer <key>`. If one does not connect, see [Troubleshooting](troubleshooting.md#an-agent-does-not-reach-guildhall).
 

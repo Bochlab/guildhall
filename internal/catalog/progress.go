@@ -51,7 +51,7 @@ func (c *Catalog) CourseTrainees(ctx context.Context, id int64, today string) ([
 			continue
 		}
 		m := p.staff(x.ID, v)
-		t := api.CourseTrainee{ID: x.ID, Email: x.Email, Avatar: x.Avatar, Classes: in.names(x.ID, class), Assigned: len(p.reach[k]) > 0, CourseStanding: m.CourseStanding,
+		t := api.CourseTrainee{ID: x.ID, Email: x.Email, Name: x.Name, Avatar: x.Avatar, Classes: in.names(x.ID, class), Assigned: len(p.reach[k]) > 0, CourseStanding: m.CourseStanding,
 			Version: m.version.Version}
 		if a, ok := p.work(x.ID, m.version, m.sitting); ok { // the measured version's (and sitting's) work alone
 			t.Attempts = int(a.Attempts)

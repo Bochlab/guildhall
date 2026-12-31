@@ -187,9 +187,11 @@ test("an Admin gives up a Ludus server that is gone, and is sent back to one tha
 
 test("browse Ludus Sources and find a blueprint by its dependency", async ({ page }) => {
   await page.goto("/forge/ranges")
+  await expect(page.getByRole("button", { name: "New Range design" })).toBeVisible()
+  await shots(page, "forge-sources")
+  await page.locator("summary").filter({ hasText: "More" }).click()
   const browse = page.getByRole("link", { name: "Browse Ludus Sources" })
   await expect(browse).toBeVisible()
-  await shots(page, "forge-sources")
   await browse.click()
   await page.getByRole("button", { name: /Training labs/ }).click()
   await expect(page.getByRole("heading", { name: "Directory lab" })).toBeVisible()

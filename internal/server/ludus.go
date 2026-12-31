@@ -38,6 +38,9 @@ func (s *Server) waiting(w http.ResponseWriter, r *http.Request, p identity.Pers
 	if instructor.may(p) {
 		n.Teach, err = s.cat.WaitingReviews(r.Context(), s.viewer(p).Today)
 	}
+	if err == nil && p.IsAdmin {
+		n.Simulations, err = s.cat.Unled(r.Context())
+	}
 	if err == nil && author.may(p) {
 		var set api.Settings
 		if set, err = s.ranges.Settings(r.Context()); err == nil {
@@ -47,7 +50,11 @@ func (s *Server) waiting(w http.ResponseWriter, r *http.Request, p identity.Pers
 	if err == nil {
 		var l identity.Login
 		if l, err = s.session(r); err == nil {
-			n.Org, err = s.orgs.Waiting(r.Context(), l)
+			if n.Org, err = s.orgs.Waiting(r.Context(), l); err == nil && l.Owner {
+				var left int
+				left, err = s.unled(r.Context(), l)
+				n.Org += left
+			}
 		}
 	}
 	if err != nil {
@@ -55,6 +62,21 @@ func (s *Server) waiting(w http.ResponseWriter, r *http.Request, p identity.Pers
 		return
 	}
 	reply(w, http.StatusOK, n)
+}
+
+// unled counts the Simulations of the Work Roles l is an Owner of that nobody but an Admin may run any more.
+func (s *Server) unled(ctx context.Context, l identity.Login) (n int, err error) {
+	reach, err := s.orgs.Reach(ctx, l)
+	if err != nil {
+		return 0, err
+	}
+	runs, err := s.cat.RoleRuns(ctx, l, reach.Runs)
+	for _, x := range runs {
+		if x.State != "ended" && len(x.Runners.People) == 0 {
+			n++
+		}
+	}
+	return n, err
 }
 
 func (s *Server) ludusLink(w http.ResponseWriter, r *http.Request, _ identity.Person) {

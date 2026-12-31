@@ -1727,9 +1727,15 @@ func (r *Ranges) create(ctx context.Context, row db.Range, owner db.Person, b db
 	if row.CreateAttemptedAt.Valid {
 		// An earlier try sent the create and did not record what came of it: Ludus says.
 		running := r.mayRun(row.CreateAttemptedAt, createLimit)
-		switch id, _, err := r.identify(ctx, row); {
+		switch id, lr, err := r.identify(ctx, row); {
 		case err != nil:
 			return wait, err
+		case id == notMine && lr.Name == rangeName(row) && ludus.UsableNumber(lr.RangeNumber, r.cfg.Reserved):
+			// The marker is this launch's own, so this Range is too: Guildhall made it after the backup that this record
+			// was restored from. It keeps the number it has in Ludus.
+			return next, r.pool.Write(ctx, func(q *db.Queries) error {
+				return q.SetRangeNumber(ctx, db.SetRangeNumberParams{ID: row.ID, Number: sql.NullInt32{Int32: int32(lr.RangeNumber), Valid: true}})
+			})
 		case id == notMine:
 			return wait, fmt.Errorf("the Range %s exists in Ludus but does not match Guildhall's record", row.LudusRangeID)
 		case id == mine:

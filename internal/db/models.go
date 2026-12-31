@@ -852,6 +852,9 @@ type Simulation struct {
 	ScheduleRevision int64
 	PreviousStart    Time
 	Cancelled        bool
+	RunBy            string
+	ClassID          sql.NullInt64
+	WorkRoleID       sql.NullInt64
 }
 
 type SimulationHelp struct {
@@ -886,6 +889,12 @@ type SimulationSeat struct {
 	RemovalStalled bool
 	Feedback       string
 	ReviewedAt     Time
+	Access         string
+}
+
+type SimulationStaff struct {
+	SimulationID int64
+	PersonID     int64
 }
 
 type Source struct {

@@ -566,7 +566,65 @@ func (c *Catalog) Projects(ctx context.Context, by identity.Person, second bool)
 		}
 		out = append(out, p)
 	}
+	if err != nil {
+		return nil, err
+	}
+	cards, err := c.designCards(ctx)
+	if err != nil || len(cards) == 0 {
+		return out, err
+	}
+	people, err := db.Or(ctx, c.pool).ListPeople(ctx)
+	faces := make(map[string]*api.OrgFace, len(people))
+	for _, p := range people {
+		faces[p.Email] = faceOf(p.ID, p.Email, p.Name, p.Avatar)
+	}
+	for i := range out {
+		if d := cards[out[i].ID]; d != nil {
+			d.By = faces[out[i].SavedBy]
+			out[i].Design = d
+		}
+	}
 	return out, err
+}
+
+// designCards is what the list of Range designs says of each, by project. One whose range config does not read has none:
+// its page says what is wrong with it.
+func (c *Catalog) designCards(ctx context.Context) (map[int64]*api.DesignCard, error) {
+	q, out := db.Or(ctx, c.pool), map[int64]*api.DesignCard{}
+	rows, err := q.DesignCards(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if d := designCard(r.RangeConfig); d != nil {
+			d.BlueprintID, d.Banner, d.Tags = r.ID, r.Banner, append(d.Tags, r.Tags...)
+			d.Courses, d.Scenarios = r.Courses, r.Scenarios
+			out[r.ProjectID] = d
+		}
+	}
+	drafts, err := q.DraftConfigs(ctx)
+	for _, r := range drafts {
+		if d := designCard(string(r.Data)); d != nil {
+			out[r.ProjectID] = d
+		}
+	}
+	return out, err
+}
+
+func designCard(config string) *api.DesignCard {
+	vms, _, err := Network(config, nil)
+	if err != nil || len(vms) == 0 {
+		return nil
+	}
+	d := &api.DesignCard{Tags: []string{}, Templates: []string{}}
+	for _, vm := range vms {
+		d.VMs++
+		d.RAM += vm.RAMGB
+		if !vm.Router && !slices.Contains(d.Templates, vm.Template) {
+			d.Templates = append(d.Templates, vm.Template)
+		}
+	}
+	return d
 }
 
 // WaitingProjects counts what Projects marks as waiting for by.

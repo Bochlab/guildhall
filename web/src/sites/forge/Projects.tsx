@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
-import { Download, GitBranch, Link2, Plus, Unlink, Upload } from "lucide-react"
+import { Download, GitBranch, Globe, Link2, PackageCheck, Plus, Server, Unlink, Upload } from "lucide-react"
 import { useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { api, ApiError, upload } from "@/api/client"
 import type { Error as ApiFailure, Forge as ForgeData, Imported, Moved, Project, ProjectCreate, Source, SourceLink } from "@/api/types"
 import { Button, EmptyState, Input, Label, Loading, Note, PageHeader, ReadError } from "@/components/ui"
-import { LongId } from "@/components/more"
+import { LongId, More } from "@/components/more"
 import { KIND, plain, projectPath, STATES, statesOf } from "@/lib/forge"
 import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
@@ -57,20 +57,24 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   const repo = new Map((d?.sources ?? []).map((s) => [s.id, s]))
   return (
     <>
-      <PageHeader title={title} line={line}>
-        {kind === "design" && <Button asChild variant="plain"><Link to={READY}>Ready-made</Link></Button>}
-        {kind === "design" && me?.isAdmin && <Button asChild variant="normal"><Link to="/admin/library">Choose a VM template</Link></Button>}
-        {kind === "design" && me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/library/sources">Browse Ludus Sources</Link></Button>}
-        <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>
+      <PageHeader title={title} line={line}><div className="flex flex-wrap gap-2.5 max-sm:flex-row-reverse max-sm:justify-end">
+        {kind === "design" ? <More>
+          <Button asChild variant="plain"><Link to={READY}><PackageCheck aria-hidden /> Ready-made</Link></Button>
+          <Button type="button" variant="plain" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> Bring in files</Button>
+          {me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/library"><Server aria-hidden /> Choose a VM template</Link></Button>}
+          {me?.isAdmin && <Button asChild variant="plain"><Link to="/admin/library/sources"><Globe aria-hidden /> Browse Ludus Sources</Link></Button>}
+          <Button asChild variant="plain"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>
+        </More> : <Button variant="normal" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> {archive.isPending ? "Uploading..." : "Bring in files"}</Button>}
         <input ref={file} type="file" hidden aria-label="Archive" accept=".zip,.tar,.tar.gz,.tgz" onChange={(e) => {
           const f = e.currentTarget.files?.[0]
           e.currentTarget.value = "" // the same file again is a new upload
           if (f) { setBrought(null); archive.mutate({ f, over: [] }) }
         }} />
-        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New Course"}</Button>
+        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New Course"}</Button></div>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!d} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}
+      {kind === "design" && archive.isPending && <Loading what="the archive" className="mb-4" />}
       {archive.isError && over.length === 0 && <Note tone="bad" role="alert" className="mb-4">{archive.variables?.f.name}: {archive.error.message}</Note>}
       {over.length > 0 && (
         <ConfirmWindow title="Save it on top of what is here?" action="Save on top" tone="primary" safeFirst onConfirm={() => archive.mutate({ f: archive.variables!.f, over })} onCancel={() => archive.reset()}>
@@ -88,16 +92,16 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
       {d && all.length > 0 && (
         <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {kind === "course" && <button className="chip" aria-pressed={!cards} onClick={() => setCards(!cards)}>List view</button>}
+            <button className="chip" aria-pressed={!cards} onClick={() => setCards(!cards)}>List view</button>
             <SearchBox label={kind === "design" ? "Filter Ranges" : "Filter Courses"} className="w-60 max-sm:w-full" value={search} onChange={(s) => { setSearch(s); setMax(PAGE) }} />
             <span className="text-small text-muted">Showing {Math.min(max, found.length)} of {all.length}</span>
             <span className="flex-1" />
-            <Button asChild variant="plain" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>
+            {kind === "course" && <Button asChild variant="plain" size="sm"><a href="/api/forge/instructions" download="guildhall-authoring.md"><Download aria-hidden /> Authoring instructions</a></Button>}
           </div>
           {found.length === 0 && <EmptyState small title="No matches" action={<Button variant="normal" size="sm" onClick={() => setSearch("")}>Clear filter</Button>} />}
           {groups.map((g) => {
             const of = shown.filter((p) => groupOf(p) === g.title)
-            return of.length > 0 && <ProjectSection cards={cards && kind === "course"} key={g.title} {...g} of={of} repo={(p) => repo.get(p.sourceId)?.url} />
+            return of.length > 0 && <ProjectSection cards={cards && kind} key={g.title} {...g} of={of} repo={(p) => repo.get(p.sourceId)?.url} />
           })}
           <ShowMore shown={Math.min(max, found.length)} total={found.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
         </div>

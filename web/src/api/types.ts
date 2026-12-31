@@ -153,7 +153,11 @@ export interface Status {
 export interface Waiting {
   teach: number /* int */; // Exams to sign off
   forge: number /* int */; // releases to review, and their own sent back or not live yet
-  org: number /* int */; // people who ask for a Work Role
+  org: number /* int */; // people who ask for a Work Role, and Simulations of one that nobody is left to run
+  /**
+   * Simulations are those, of every kind, for an Admin.
+   */
+  simulations: number /* int */;
 }
 /**
  * TeachHome is what Teach's first page shows: the Exams that wait longest for a sign-off, and the Assignments that are
@@ -1263,6 +1267,7 @@ export interface CheckResult {
 export interface CourseTrainee extends CourseStanding {
   id: number /* int64 */;
   email: string;
+  name: string;
   avatar: string;
   /**
    * Classes are the names of the Classes the person learns in, in order.
@@ -3668,6 +3673,28 @@ export interface Project {
    * Reports counts what learners reported on the Course that is still open.
    */
   reports: number /* int32 */;
+  /**
+   * Design is what the list of Range designs says of one; only that list has it, and only where its range config reads.
+   */
+  design?: DesignCard;
+}
+/**
+ * DesignCard is a Range design in the list: its art, what one Range of it takes, and how many published Courses and
+ * Scenarios start from it. They are those of the release people get, else of the newest one, else of the draft.
+ */
+export interface DesignCard {
+  blueprintId?: number /* int64 */;
+  banner?: boolean;
+  tags: string[];
+  templates: string[];
+  vms: number /* int */;
+  ram: number /* float64 */;
+  courses: number /* int32 */;
+  scenarios: number /* int32 */;
+  /**
+   * By is who saved it last, while they have an account.
+   */
+  by?: OrgFace;
 }
 /**
  * ProjectDetail is a project's page.
@@ -4384,6 +4411,10 @@ export interface TemplateReview {
  * ActiveCourse is one learner on their retained Course release.
  */
 export interface ActiveCourse extends CourseTrainee {
+  /**
+   * Tries is how often they pressed Submit in NextUnit, on any version, without passing it.
+   */
+  tries?: number /* int */;
   nextUnit?: string;
   rangeState?: string;
   courseId: number /* int64 */;
@@ -4458,7 +4489,18 @@ export interface Simulation {
   rules?: string;
   resources?: string;
   task?: SimulationTask;
-  instructor?: string;
+  /**
+   * Banner is the Range design release whose own picture stands for it; 0 for one without a picture.
+   */
+  banner?: number /* int64 */;
+  /**
+   * Lead is who leads it now, for those who take part too. Nobody leads it once whoever did may not run it any more.
+   */
+  lead?: OrgFace;
+  /**
+   * Runners says who may run it, to those who may.
+   */
+  runners?: SimulationRunners;
   previousStart?: string /* RFC 3339 */;
   cancelled?: boolean;
   review?: string;
@@ -4503,6 +4545,12 @@ export interface SimulationSeat {
   progress?: Progress;
   personId?: number /* int64 */;
   email?: string;
+  name?: string;
+  avatar?: string;
+  /**
+   * Access is open, suspended while the person is kept out for now, or removed once they are out of the Simulation.
+   */
+  access: string;
   rangeId?: number /* int64 */;
   state: string;
   problem?: string;
@@ -4530,7 +4578,105 @@ export interface PickPerson {
   why?: string;
   invited?: boolean;
 }
+/**
+ * SimulationRunner is a person who may run a Simulation, with why: named, class, role or instructors.
+ */
+export interface SimulationRunner extends OrgFace {
+  how: string[];
+}
+/**
+ * SimulationRunners says who may run a Simulation besides Admins, who always may: the people named, and with By class, role
+ * or instructors also the Instructors of a Class, the trainers of a Work Role or every Instructor, as they are now.
+ */
+export interface SimulationRunners {
+  by: string;
+  classId?: number /* int64 */;
+  class?: string;
+  roleId?: number /* int64 */;
+  role?: string;
+  organization?: string;
+  people: SimulationRunner[];
+  lead?: OrgFace;
+  /**
+   * Left led it and may not run it any more.
+   */
+  left?: OrgFace;
+  /**
+   * Review names this answer, and a change names it back.
+   */
+  review: string;
+}
+/**
+ * RunnersRequest chooses who may run a Simulation. People are named besides what By says. Without LeadID, whoever leads goes
+ * on, or whoever asks does. Leave says that whoever asks means to give up the right.
+ */
+export interface RunnersRequest {
+  by: string;
+  classId?: number /* int64 */;
+  roleId?: number /* int64 */;
+  people: number /* int64 */[];
+  leadId?: number /* int64 */;
+  review?: string;
+  leave?: boolean;
+}
+/**
+ * RunnerChoices is what whoever asks may choose from. Staff may choose a Class, every Instructor or people alone; a trainer
+ * has a Work Role of theirs.
+ */
+export interface RunnerChoices {
+  staff: boolean;
+  classes: RoleName[];
+  roles: RunnerRole[];
+  instructors: PickPerson[];
+}
+/**
+ * RunnerRole is a Work Role a Simulation can be for, with the people in it: they are who can take part.
+ */
+export interface RunnerRole {
+  id: number /* int64 */;
+  name: string;
+  organization: string;
+  people: PickPerson[];
+}
+/**
+ * RoleRun is a Simulation of a Work Role as its Owners see it: when it is and who may run it, and nothing of who takes part.
+ */
+export interface RoleRun {
+  id: number /* int64 */;
+  name: string;
+  state: string;
+  cancelled?: boolean;
+  startsAt: string /* RFC 3339 */;
+  roleId: number /* int64 */;
+  runners?: SimulationRunners;
+  /**
+   * Runs is true when whoever asks may run it themself.
+   */
+  runs: boolean;
+}
+/**
+ * AddParticipants adds people to a Simulation. Deploy starts a Range for each of them at once.
+ */
+export interface AddParticipants {
+  people: number /* int64 */[];
+  deploy: boolean;
+  review: string;
+}
+/**
+ * SeatChange opens, suspends or removes the seat of one participant. Destroy also destroys the Range of whoever is removed.
+ */
+export interface SeatChange {
+  personId: number /* int64 */;
+  access: string;
+  destroy?: boolean;
+  review: string;
+}
 export interface SimulationRow {
+  lead?: OrgFace;
+  /**
+   * Nobody is true when only an Admin may run it any more.
+   */
+  nobody?: boolean;
   cancelled?: boolean;
   id: number /* int64 */;
   name: string;

@@ -24,6 +24,11 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | A page's title | `PageHeader` | `components/ui.tsx` |
 | A heading below it | `.section-title`, `.part`, `.name` | `index.css` |
 | How far something is | `Bar`, with its `kind` | `components/ui.tsx`, `lib/bar.ts` |
+| A few numbers side by side | `Stats` | `components/more.tsx` |
+| One of a few ways to go on, each with what it means | `Choice` in a fieldset | `components/more.tsx` |
+| What few need of a page or a card | `More`; the one main button stays beside it | `components/more.tsx` |
+| The top of a page about one thing, with its picture | `Hero` | `shared/Art.tsx` |
+| A card somebody has to look at, or one that is out | `.panel.waits`, `.panel.off` | `index.css` |
 | A table | `Table`, `Cell`; `nums` and `num` for a number | `shared/Listing.tsx` |
 | A long list | `Listing`, `FilterLine`, `ShowMore` | `shared/Listing.tsx` |
 | A field, a search | `Label`, `Input`, `.input`, `SearchBox` | `components/ui.tsx`, `shared/SearchBox.tsx` |

@@ -56,7 +56,7 @@ func (c *Catalog) ActiveCourses(ctx context.Context, viewer db.Person, today str
 	byID := map[int64]api.CourseTrainee{}
 	for _, x := range people {
 		if !x.Deleting {
-			byID[x.ID] = api.CourseTrainee{ID: x.ID, Email: x.Email, Avatar: x.Avatar, Classes: in.names(x.ID, classes)}
+			byID[x.ID] = api.CourseTrainee{ID: x.ID, Email: x.Email, Name: x.Name, Avatar: x.Avatar, Classes: in.names(x.ID, classes)}
 		}
 	}
 	held, err := q.ListHeldRanges(ctx)
@@ -79,6 +79,14 @@ func (c *Catalog) ActiveCourses(ctx context.Context, viewer db.Person, today str
 			}
 			states[k][r.Unit] = r.State
 		}
+	}
+	missed, err := q.ListTries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tries := make(map[db.ListTriesRow]int, len(missed))
+	for _, m := range missed {
+		tries[db.ListTriesRow{PersonID: m.PersonID, Course: m.Course, Unit: m.Unit}] = int(m.Tries)
 	}
 	titles := map[int64]map[string]string{}
 	out := []api.ActiveCourse{}
@@ -119,6 +127,7 @@ func (c *Catalog) ActiveCourses(ctx context.Context, viewer db.Person, today str
 			if !u.satisfied {
 				row.NextUnit = titles[row.CourseID][u.key]
 				row.RangeState = states[k][u.key]
+				row.Tries = tries[db.ListTriesRow{PersonID: k.person, Course: k.slug, Unit: u.key}]
 				break
 			}
 		}

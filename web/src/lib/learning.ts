@@ -14,11 +14,15 @@ export type Work = {
 }
 
 export function ready(s: Simulation) {
-  return !s.cancelled && s.state === "live" && !!s.seats[0]?.rangeId && s.seats[0].state === "deployed"
+  return !s.cancelled && s.state === "live" && !paused(s) && !!s.seats[0]?.rangeId && s.seats[0].state === "deployed"
 }
+
+/** Whether whoever runs it keeps this person out for now. */
+export const paused = (s: Simulation) => s.seats[0]?.access === "suspended"
 
 export function runState(s: Simulation) {
   if (s.cancelled) return "Cancelled"
+  if (paused(s)) return "Paused"
   if (s.state !== "live") return "Upcoming"
   if (ready(s)) return "Ready"
   const seat = s.seats[0]

@@ -20,20 +20,20 @@ import { ViewAs } from "./ViewAs"
 /** A page of a site: its address, what the browser's tab calls it, and what draws it. A page is as wide as is good
  * to read and fill in, and a wide one, such as a table, cards or the editor, takes all the room of a large screen. */
 export type SitePage = { path: string; title: string; Page: ComponentType; wide?: true }
-/** An entry of a site's menu. count says that what waits on the site waits there. A part of the site with several pages
+/** An entry of a site's menu. count names what waits there: true for all that waits on the site, else a part of it. A part of the site with several pages
  * has tabs, which show on each of them and not on the pages below. Every menu begins with the site's Home by itself. */
-export type MenuEntry = { path: string; label: string; icon: LucideIcon; count?: boolean; also?: string[]; tabs?: { path: string; label: string }[] }
+export type MenuEntry = { path: string; label: string; icon: LucideIcon; count?: true | keyof Waiting; also?: string[]; tabs?: { path: string; label: string }[] }
 
 /** A page that loads when it is first opened: a site starts with its home alone. */
 export const onOpen = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
 const ICON: Record<Site, LucideIcon> = { learn: GraduationCap, arena: Swords, teach: School, org: Building2, forge: Hammer, admin: Wrench }
 
-/** One site: its pages, each in the frame with the site's own menu. */
-export function SiteRoutes({ me, site, menu, pages }: { me: Me; site: Site; menu: MenuEntry[]; pages: SitePage[] }) {
+/** One site: its pages, each in the frame with the site's own menu. home: whether it has a home of its own for this person. */
+export function SiteRoutes({ me, site, home = true, menu, pages }: { me: Me; site: Site; home?: boolean; menu: MenuEntry[]; pages: SitePage[] }) {
   return (
     <Routes>
-      <Route element={<Frame me={me} site={site} menu={menu} pages={pages} />}>
+      <Route element={<Frame me={me} site={site} home={home} menu={menu} pages={pages} />}>
         {pages.map((p) => <Route key={p.path} path={p.path} element={<p.Page />} />)}
       </Route>
       <Route path="*" element={<Navigate to={SITES[site].path} replace />} />
@@ -86,8 +86,8 @@ function useHeadingFocus(pathname: string) {
   }, [pathname, state])
 }
 
-function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: MenuEntry[]; pages: SitePage[] }) {
-  const menu: MenuEntry[] = [{ path: SITES[site].path, label: "Home", icon: House }, ...entries]
+function Frame({ me, site, home, menu: entries, pages }: { me: Me; site: Site; home: boolean; menu: MenuEntry[]; pages: SitePage[] }) {
+  const menu: MenuEntry[] = home ? [{ path: SITES[site].path, label: "Home", icon: House }, ...entries] : entries
   const logout = useLogout()
   // The top bar counts the person's Ranges on every page, and an Admin is told how Ludus is.
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/api/status") })
@@ -145,7 +145,7 @@ function Frame({ me, site, menu: entries, pages }: { me: Me; site: Site; menu: M
           <nav aria-label="Main" className="nav">
             {menu.map((m) => (
               <Link key={m.path} to={m.path} aria-current={m === entry ? "page" : undefined}>
-                <m.icon aria-hidden />{m.label}{m.count && <Count n={waits(site)} />}
+                <m.icon aria-hidden />{m.label}{m.count && <Count n={m.count === true ? waits(site) : waiting.data?.[m.count] ?? 0} />}
               </Link>
             ))}
           </nav>

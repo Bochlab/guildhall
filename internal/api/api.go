@@ -119,7 +119,9 @@ type Status struct {
 type Waiting struct {
 	Teach int `json:"teach"` // Exams to sign off
 	Forge int `json:"forge"` // releases to review, and their own sent back or not live yet
-	Org   int `json:"org"`   // people who ask for a Work Role
+	Org   int `json:"org"`   // people who ask for a Work Role, and Simulations of one that nobody is left to run
+	// Simulations are those, of every kind, for an Admin.
+	Simulations int `json:"simulations"`
 }
 
 // TeachHome is what Teach's first page shows: the Exams that wait longest for a sign-off, and the Assignments that are
@@ -912,6 +914,7 @@ type CheckResult struct {
 type CourseTrainee struct {
 	ID     int64  `json:"id"`
 	Email  string `json:"email"`
+	Name   string `json:"name"`
 	Avatar string `json:"avatar"`
 	// Classes are the names of the Classes the person learns in, in order.
 	Classes []string `json:"classes"`
@@ -2653,6 +2656,23 @@ type Project struct {
 	Waits bool `json:"waits"`
 	// Reports counts what learners reported on the Course that is still open.
 	Reports int32 `json:"reports"`
+	// Design is what the list of Range designs says of one; only that list has it, and only where its range config reads.
+	Design *DesignCard `json:"design,omitempty"`
+}
+
+// DesignCard is a Range design in the list: its art, what one Range of it takes, and how many published Courses and
+// Scenarios start from it. They are those of the release people get, else of the newest one, else of the draft.
+type DesignCard struct {
+	BlueprintID int64    `json:"blueprintId,omitempty"`
+	Banner      bool     `json:"banner,omitempty"`
+	Tags        []string `json:"tags"`
+	Templates   []string `json:"templates"`
+	VMs         int      `json:"vms"`
+	RAM         float64  `json:"ram"`
+	Courses     int32    `json:"courses"`
+	Scenarios   int32    `json:"scenarios"`
+	// By is who saved it last, while they have an account.
+	By *OrgFace `json:"by,omitempty"`
 }
 
 // ProjectDetail is a project's page.
@@ -3261,6 +3281,8 @@ type TemplateReview struct {
 
 // ActiveCourse is one learner on their retained Course release.
 type ActiveCourse struct {
+	// Tries is how often they pressed Submit in NextUnit, on any version, without passing it.
+	Tries         int    `json:"tries,omitempty"`
 	NextUnit      string `json:"nextUnit,omitempty"`
 	RangeState    string `json:"rangeState,omitempty"`
 	CourseTrainee `tstype:",extends"`
@@ -3331,26 +3353,31 @@ type SimulationTask struct {
 	Checks   []LearnCheck `json:"checks,omitempty"`
 }
 type Simulation struct {
-	Place         int               `json:"place,omitempty"`
-	Style         string            `json:"style,omitempty"`
-	Minutes       int32             `json:"minutes,omitempty"`
-	Rules         string            `json:"rules,omitempty"`
-	Resources     string            `json:"resources,omitempty"`
-	Task          *SimulationTask   `json:"task,omitempty"`
-	Instructor    string            `json:"instructor,omitempty"`
-	PreviousStart *time.Time        `json:"previousStart,omitempty"`
-	Cancelled     bool              `json:"cancelled,omitempty"`
-	Review        string            `json:"review,omitempty"`
-	Limits        *SimulationLimits `json:"limits,omitempty"`
-	ID            int64             `json:"id"`
-	ScenarioID    int64             `json:"scenarioId"`
-	Name          string            `json:"name"`
-	Description   string            `json:"description"`
-	StartsAt      time.Time         `json:"startsAt"`
-	State         string            `json:"state"`
-	Slug          string            `json:"slug,omitempty"`
-	Unit          string            `json:"unit,omitempty"`
-	Seats         []SimulationSeat  `json:"seats"`
+	Place     int             `json:"place,omitempty"`
+	Style     string          `json:"style,omitempty"`
+	Minutes   int32           `json:"minutes,omitempty"`
+	Rules     string          `json:"rules,omitempty"`
+	Resources string          `json:"resources,omitempty"`
+	Task      *SimulationTask `json:"task,omitempty"`
+	// Banner is the Range design release whose own picture stands for it; 0 for one without a picture.
+	Banner int64 `json:"banner,omitempty"`
+	// Lead is who leads it now, for those who take part too. Nobody leads it once whoever did may not run it any more.
+	Lead *OrgFace `json:"lead,omitempty"`
+	// Runners says who may run it, to those who may.
+	Runners       *SimulationRunners `json:"runners,omitempty"`
+	PreviousStart *time.Time         `json:"previousStart,omitempty"`
+	Cancelled     bool               `json:"cancelled,omitempty"`
+	Review        string             `json:"review,omitempty"`
+	Limits        *SimulationLimits  `json:"limits,omitempty"`
+	ID            int64              `json:"id"`
+	ScenarioID    int64              `json:"scenarioId"`
+	Name          string             `json:"name"`
+	Description   string             `json:"description"`
+	StartsAt      time.Time          `json:"startsAt"`
+	State         string             `json:"state"`
+	Slug          string             `json:"slug,omitempty"`
+	Unit          string             `json:"unit,omitempty"`
+	Seats         []SimulationSeat   `json:"seats"`
 }
 type SimulationHelp struct {
 	Requested    time.Time  `json:"requested,omitempty"`
@@ -3382,11 +3409,15 @@ type SimulationSeat struct {
 	Progress   *Progress           `json:"progress,omitempty"`
 	PersonID   int64               `json:"personId,omitempty"`
 	Email      string              `json:"email,omitempty"`
-	RangeID    int64               `json:"rangeId,omitempty"`
-	State      string              `json:"state"`
-	Problem    string              `json:"problem,omitempty"`
-	Points     int32               `json:"points,omitempty"`
-	Total      int32               `json:"total,omitempty"`
+	Name       string              `json:"name,omitempty"`
+	Avatar     string              `json:"avatar,omitempty"`
+	// Access is open, suspended while the person is kept out for now, or removed once they are out of the Simulation.
+	Access  string `json:"access"`
+	RangeID int64  `json:"rangeId,omitempty"`
+	State   string `json:"state"`
+	Problem string `json:"problem,omitempty"`
+	Points  int32  `json:"points,omitempty"`
+	Total   int32  `json:"total,omitempty"`
 }
 
 // PickPerson is somebody to choose, in the list every page chooses people from.
@@ -3405,7 +3436,90 @@ type PickPerson struct {
 	Invited bool   `json:"invited,omitempty"`
 }
 
+// SimulationRunner is a person who may run a Simulation, with why: named, class, role or instructors.
+type SimulationRunner struct {
+	OrgFace `tstype:",extends"`
+	How     []string `json:"how"`
+}
+
+// SimulationRunners says who may run a Simulation besides Admins, who always may: the people named, and with By class, role
+// or instructors also the Instructors of a Class, the trainers of a Work Role or every Instructor, as they are now.
+type SimulationRunners struct {
+	By           string             `json:"by"`
+	ClassID      int64              `json:"classId,omitempty"`
+	Class        string             `json:"class,omitempty"`
+	RoleID       int64              `json:"roleId,omitempty"`
+	Role         string             `json:"role,omitempty"`
+	Organization string             `json:"organization,omitempty"`
+	People       []SimulationRunner `json:"people"`
+	Lead         *OrgFace           `json:"lead,omitempty"`
+	// Left led it and may not run it any more.
+	Left *OrgFace `json:"left,omitempty"`
+	// Review names this answer, and a change names it back.
+	Review string `json:"review"`
+}
+
+// RunnersRequest chooses who may run a Simulation. People are named besides what By says. Without LeadID, whoever leads goes
+// on, or whoever asks does. Leave says that whoever asks means to give up the right.
+type RunnersRequest struct {
+	By      string  `json:"by"`
+	ClassID int64   `json:"classId,omitempty"`
+	RoleID  int64   `json:"roleId,omitempty"`
+	People  []int64 `json:"people"`
+	LeadID  int64   `json:"leadId,omitempty"`
+	Review  string  `json:"review,omitempty"`
+	Leave   bool    `json:"leave,omitempty"`
+}
+
+// RunnerChoices is what whoever asks may choose from. Staff may choose a Class, every Instructor or people alone; a trainer
+// has a Work Role of theirs.
+type RunnerChoices struct {
+	Staff       bool         `json:"staff"`
+	Classes     []RoleName   `json:"classes"`
+	Roles       []RunnerRole `json:"roles"`
+	Instructors []PickPerson `json:"instructors"`
+}
+
+// RunnerRole is a Work Role a Simulation can be for, with the people in it: they are who can take part.
+type RunnerRole struct {
+	ID           int64        `json:"id"`
+	Name         string       `json:"name"`
+	Organization string       `json:"organization"`
+	People       []PickPerson `json:"people"`
+}
+
+// RoleRun is a Simulation of a Work Role as its Owners see it: when it is and who may run it, and nothing of who takes part.
+type RoleRun struct {
+	ID        int64              `json:"id"`
+	Name      string             `json:"name"`
+	State     string             `json:"state"`
+	Cancelled bool               `json:"cancelled,omitempty"`
+	StartsAt  time.Time          `json:"startsAt"`
+	RoleID    int64              `json:"roleId"`
+	Runners   *SimulationRunners `json:"runners"`
+	// Runs is true when whoever asks may run it themself.
+	Runs bool `json:"runs"`
+}
+
+// AddParticipants adds people to a Simulation. Deploy starts a Range for each of them at once.
+type AddParticipants struct {
+	People []int64 `json:"people"`
+	Deploy bool    `json:"deploy"`
+	Review string  `json:"review"`
+}
+
+// SeatChange opens, suspends or removes the seat of one participant. Destroy also destroys the Range of whoever is removed.
+type SeatChange struct {
+	PersonID int64  `json:"personId"`
+	Access   string `json:"access"`
+	Destroy  bool   `json:"destroy,omitempty"`
+	Review   string `json:"review"`
+}
+
 type SimulationRow struct {
+	Lead *OrgFace `json:"lead,omitempty"`
+	// Nobody is true when only an Admin may run it any more.
+	Nobody       bool      `json:"nobody,omitempty"`
 	Cancelled    bool      `json:"cancelled,omitempty"`
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`

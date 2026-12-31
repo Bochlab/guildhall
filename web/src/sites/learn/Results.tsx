@@ -12,7 +12,7 @@ const kinds: Record<string, string> = {
   course: "Course", ctf: "CTF", exam: "Exam", campaign: "Campaign receipt", quiz: "Quiz",
   portfolio: "Campaign submission", simulation: "Simulation", attempt: "Range Attempt",
 }
-const outcomes: Record<string, string> = {
+export const outcomes: Record<string, string> = {
   pending: "Pending", returned: "Returned · no score", technical: "Technical issue · incomplete comparison",
   unavailable: "Evidence unavailable", ungraded: "Ungraded", unsuccessful: "Not passed", failed: "Not passed",
   passed: "Passed", completed: "Completed", graded: "Graded",
