@@ -93,7 +93,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
         <span className={`grid size-7 place-items-center rounded-full border border-current ${step === i ? "bg-green text-control" : ""}`}>{i < step ? <Check size={16} aria-hidden /> : i + 1}</span>{text}
       </li>)}</ol>
     {sc && <Plan scenario={sc} seats={chosen.size} startsAt={startsAt} />}
-    <section className="panel grid min-w-0 gap-4 max-sm:gap-2 max-sm:p-3 lg:col-start-1 lg:row-start-2">
+    <section className="panel grid min-w-0 gap-4 lg:col-start-1 lg:row-start-2">
       <h2 ref={heading} tabIndex={-1} className="section-title">{headings[step]}</h2>
       {step === 0 ? <>
         {!sc?.vms && <Note tone="warn">This Scenario is unavailable. Choose another published release.</Note>}

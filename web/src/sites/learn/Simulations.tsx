@@ -70,7 +70,7 @@ function Live({ s, main }: { s: Simulation; main: boolean }) {
   return (
     <article id={`simulation-${s.id}`} tabIndex={-1} aria-label={s.name} className="scroll-mt-20">
       <Hero src={runArt(s)} className={can ? "border-accent!" : ""}>
-        <div className="flex flex-wrap items-center gap-2"><Badge tone="ok">Live</Badge><span className="text-small text-muted">{kind(s)} · {long(s)} · began {minute(s.startsAt)}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><Badge tone="ok">Live</Badge><span className="text-small text-muted">{kind(s)} · {long(s)}{Date.parse(s.startsAt) < Date.now() && ` · since ${minute(s.startsAt)}`}</span></div>
         <h2 className="name text-title!">{s.name}</h2>
         <p className="line-clamp-3 max-w-prose whitespace-pre-wrap">{s.description}</p>
         {s.lead && <FaceOf p={s.lead} line="Leads it" />}

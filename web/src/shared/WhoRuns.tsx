@@ -60,7 +60,9 @@ export function ChooseRunners({ who, set, choices, fixed, me }: { who: Who; set:
                 <Button type="button" variant="danger" size="icon-sm" onClick={() => set({ ...who, people: who.people.filter((x) => x.id !== p.id), leadId: who.leadId === p.id ? undefined : who.leadId })}><X aria-hidden /><span className="sr-only">Take out {nameOf(p.email, p.name)}</span></Button></li>
             ))}</ul>
           )}
-          <PersonFinder query={{ data: others } as never} label={who.by === "named" ? "Name an Instructor" : "Name an Instructor, too"} action="Name" onPick={(p) => set({ ...who, people: [...who.people, p] })} />
+          {!choices.staff && (choices.instructors.length ? <p className="text-small text-muted">You can name the Instructors of your Organization.</p> :
+            fixed && <Note tone="info">No Instructor is in your Organization yet. An Owner can invite one, or make somebody a trainer of the Work Role. An Admin can name anybody who teaches.</Note>)}
+          {(choices.staff || choices.instructors.length > 0) && <PersonFinder query={{ data: others } as never} label={who.by === "named" ? "Name an Instructor" : "Name an Instructor, too"} action="Name" onPick={(p) => set({ ...who, people: [...who.people, p] })} />}
         </div>
       )}
     </div>

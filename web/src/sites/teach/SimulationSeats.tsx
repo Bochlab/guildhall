@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { AddParticipants, Scenario, SeatChange, Simulation, SimulationSeat, Status } from "@/api/types"
-import { Choice, Stats } from "@/components/more"
+import { Choice, More, Stats } from "@/components/more"
 import { Badge, Bar, Button, Label, Loading, nameOf, Note, type Tone } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { minute, until } from "@/lib/format"
@@ -69,7 +69,7 @@ function Seat({ sim, seat, busy, shown, show, repair, ask }: {
         <FaceOf p={face(seat)} size={38} />
         <Badge tone={tone}>{word}</Badge>
       </div>
-      {!ended && isOpen && <div className="grid gap-1.5">
+      {!ended && isOpen && !(sim.state === "scheduled" && !seat.rangeId) && <div className="grid gap-1.5">
         <Bar kind="steps" label={`Launch for ${seat.email}`} text={stage ? word + " · " + stage.says : word}
           value={ready ? 1 : stage ? stage.step / (stage.steps + 1) : seat.readiness === "unallocated" || seat.readiness === "removed" ? 0 : undefined} max={1} />
         <p className="flex flex-wrap justify-between gap-x-3 text-small text-muted">
@@ -102,11 +102,13 @@ function Seat({ sim, seat, busy, shown, show, repair, ask }: {
           <Button size="sm" variant="edit" disabled={busy} onClick={repair}><RefreshCw aria-hidden /> Replace Range{of}</Button> :
           <Button size="sm" variant="add" disabled={busy} onClick={repair}><Play aria-hidden /> {seat.problem ? "Retry deployment" : "Deploy Range"}{of}</Button>)}
         {failed && <Button size="sm" variant="danger" onClick={() => ask("clear")}><Trash2 aria-hidden /> Clear failed Range{of}</Button>}
-        {!ended && isOpen && <Button size="sm" variant="edit" onClick={() => ask("suspend")}><Ban aria-hidden /> Suspend<span className="sr-only"> {seat.email}</span></Button>}
         {!ended && seat.access === "suspended" && <Button size="sm" variant="add" onClick={() => ask("restore")}><Undo2 aria-hidden /> Give access again<span className="sr-only"> to {seat.email}</span></Button>}
         {!ended && seat.access === "removed" && <Button size="sm" variant="add" onClick={() => ask("readmit")}><Undo2 aria-hidden /> Bring back<span className="sr-only"> {seat.email}</span></Button>}
-        {!ended && !!seat.rangeId && !failed && !removing && <Button size="sm" variant="danger" onClick={() => ask("destroy")}><Trash2 aria-hidden /> Destroy Range{of}</Button>}
-        {!ended && seat.access !== "removed" && <Button size="sm" variant="danger" onClick={() => ask("remove")}><UserMinus aria-hidden /> Remove<span className="sr-only"> {seat.email}</span></Button>}
+        {!ended && (seat.access !== "removed" || !!seat.rangeId && !failed && !removing) && <More small label={<>More{of}</>}>
+          {isOpen && <Button size="sm" variant="edit" onClick={() => ask("suspend")}><Ban aria-hidden /> Suspend<span className="sr-only"> {seat.email}</span></Button>}
+          {!!seat.rangeId && !failed && !removing && <Button size="sm" variant="danger" onClick={() => ask("destroy")}><Trash2 aria-hidden /> Destroy Range{of}</Button>}
+          {seat.access !== "removed" && <Button size="sm" variant="danger" onClick={() => ask("remove")}><UserMinus aria-hidden /> Remove<span className="sr-only"> {seat.email}</span></Button>}
+        </More>}
       </div>
     </li>
   )
@@ -139,7 +141,7 @@ function SeatWindow({ sim, scenario, ask, close }: { sim: Simulation; scenario?:
   return (
     <ConfirmWindow safeFirst title={TITLES[op](name)} action={op === "remove" && destroy ? "Remove and destroy Range" : DOES[op]} tone={red ? "danger" : "primary"}
       busy={save.isPending} disabled={stale} onCancel={close} onConfirm={() => save.mutate()}
-      extra={op === "remove" && !!seat.rangeId && seat.state !== "destroying" && !stale && <Label className="mt-3 items-start rounded-md border border-line bg-control p-3 font-normal">
+      extra={op === "remove" && !!seat.rangeId && seat.state !== "destroying" && !stale && <Label className="mt-3 items-start rounded-md border border-line bg-control p-3 font-normal!">
         <input type="checkbox" className="mt-0.5 size-4 flex-none" checked={destroy} onChange={(e) => setDestroy(e.target.checked)} />
         <span><b>Also destroy their Range{one && `: ${one.vms} VMs, ${one.ram} GB`}</b><span className="block text-small text-muted">What is on the machines is lost for good. Without this the Range runs on until you destroy it or end the Simulation.</span></span>
       </Label>}>

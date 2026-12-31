@@ -57,13 +57,13 @@ function Learner({ r }: { r: ActiveCourse }) {
   return (
     <li data-key={r.id + "-" + r.courseId} className="flex">
       <Link className={`panel ${why ? "waits" : ""} flex w-full flex-col gap-2.5 [overflow-wrap:anywhere] hover:border-accent`} to={`/teach/courses/${encodeURIComponent(r.slug)}/people/${r.id}?release=${r.courseId}`}>
-        <span className="flex items-start justify-between gap-2"><FaceOf p={r} size={38} />{why && <Badge tone="warn">{why.kind === "tries" ? <Repeat aria-hidden /> : <Clock aria-hidden />} {why.kind === "tries" ? `${r.tries} tries` : "Quiet"}</Badge>}</span>
+        <FaceOf p={r} size={38} />
         <span><b>{r.title}</b> <span className="text-small text-muted">v{r.version} · {r.assigned ? "Assigned" : "Self-started"}{r.classes.length ? " · " + r.classes.join(", ") : ""}</span></span>
         <UnitsBar s={r} who={r.email} />
-        {why ? <span className="text-small text-gold">{why.says}</span> : r.nextUnit && <span className="text-small">Next · {r.nextUnit}</span>}
-        <span className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-small text-muted">
-          <span>{r.rangeState ? "Range " + r.rangeState : r.attempts ? plural(r.attempts, "Range attempt") : "No Range attempts"}{r.lastActivity && <> · <span title={minute(r.lastActivity)}>{isoDay(r.lastActivity) === isoDay(new Date()) ? "active today" : "last active " + inDays(isoDay(r.lastActivity), isoDay(new Date()))}</span></>}</span>
-          <ArrowRight className="size-4" aria-hidden />
+        {why ? <span className="grid justify-items-start gap-1.5 text-small text-gold"><Badge tone="warn">{why.kind === "tries" ? <Repeat aria-hidden /> : <Clock aria-hidden />} {why.kind === "tries" ? `${r.tries} tries` : "Quiet"}</Badge>{why.says}</span> : r.nextUnit && <span className="text-small">Next · {r.nextUnit}</span>}
+        <span className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-2 text-small text-muted">
+          <span>{r.rangeState ? "Range " + r.rangeState : r.attempts ? plural(r.attempts, "Range attempt") : "No Range attempts"}{r.lastActivity && why?.kind !== "quiet" && <> · <span title={minute(r.lastActivity)}>{isoDay(r.lastActivity) === isoDay(new Date()) ? "active today" : "last active " + inDays(isoDay(r.lastActivity), isoDay(new Date()))}</span></>}</span>
+          <ArrowRight className="size-4 flex-none" aria-hidden />
         </span>
       </Link>
     </li>

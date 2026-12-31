@@ -2,7 +2,7 @@ import { ArrowLeft, Crosshair, Flag, Monitor } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
 import type { Range, Simulation } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, Note, ReadError } from "@/components/ui"
+import { Badge, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
 import { until } from "@/lib/format"
 import { paused, ready, runState } from "@/lib/learning"
 import { Detail } from "./Range"
@@ -39,9 +39,10 @@ export function SimulationPage() {
       ) : list.isError ? (
         <ReadError what="Simulation" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />
       ) : !run || invalid || outside ? (
+        <><PageHeader title="Simulation" />
         <EmptyState title={outside ? "Simulation access closed" : "Invitation unavailable"} action={<Button asChild variant="normal"><Link to="/simulations">Your Simulations</Link></Button>}>
           Check your account or contact your instructor. If you took part before, what you submitted is kept.
-        </EmptyState>
+        </EmptyState></>
       ) : (
         <>
           <header><Hero src={runArt(run)}>

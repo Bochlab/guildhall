@@ -51,13 +51,21 @@ export function Versions({ versions, current, onOpen, detail }: { versions: Vers
   )
 }
 
+/** Moves an open menu into the page where it would stick out at the side, as on a phone. */
+function inside(menu: HTMLElement) {
+  const box = menu.lastElementChild as HTMLElement, at = menu.getBoundingClientRect(), edge = 8
+  const left = Math.max(edge, Math.min(at.right, document.documentElement.clientWidth - edge) - box.offsetWidth)
+  box.style.right = "auto"
+  box.style.left = `${left - at.left}px`
+}
+
 /** What few need of a page, behind one button beside its title: ways in, exports and links. */
-export function More({ label = "More", children }: { label?: string; children: ReactNode }) {
+export function More({ label = "More", small, children }: { label?: ReactNode; small?: boolean; children: ReactNode }) {
   return (
-    <details className="more" onKeyDown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus() } }}
+    <details className="more" onToggle={(e) => { if (e.currentTarget.open) inside(e.currentTarget) }} onKeyDown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus() } }}
       onClick={(e) => { if ((e.target as Element).closest("a, button")) e.currentTarget.open = false }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false }}>
-      <summary className="btn normal">{label}<ChevronDown aria-hidden /></summary>
+      <summary className={`btn normal ${small ? "sm" : ""}`}>{label}<ChevronDown aria-hidden /></summary>
       <div tabIndex={-1}>{children}</div>
     </details>
   )

@@ -74,7 +74,9 @@ export function SimulationList() {
     if (row) row.focus()
     else if (selected) document.querySelector<HTMLElement>("main .chip[aria-current]")?.focus()
   }, [back, opened, page.list.isSuccess, selected])
-  return <Listing what="Simulations" {...paged(page)} empty={<EmptyState title="No Simulations yet">Choose New Simulation to schedule a CTF or a practice lab. Nothing deploys until you confirm.</EmptyState>}
+  return <Listing what="Simulations" {...paged(page)} empty={<EmptyState art="/art/empty-blueprints.png" title="No Simulations yet">
+    <p>A Simulation gives chosen people a task and machines of their own at a set time, while you watch and help.</p>
+    <p className="mt-2">It starts from a Scenario of the Forge. Nothing deploys until you say so.</p></EmptyState>}
     filters={<div className="flex flex-wrap gap-2">
       {Object.entries(filters).map(([key, label]) => <Link key={key} className="chip" aria-current={only === key ? "page" : undefined} to={only === key ? directory : "?only=" + key}>
         {label} ({counts[key] ?? 0})

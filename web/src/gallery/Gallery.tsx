@@ -1,7 +1,7 @@
 import { Check, Clock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { Organization, OrgPerson } from "@/api/types"
-import { CheckRow, Choice, CopyButton, RankFilter, Stats, StatusBadge } from "@/components/more"
+import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge } from "@/components/more"
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { RANKS } from "@/lib/course"
@@ -75,6 +75,7 @@ function Buttons() {
         <One name={'size="sm", in a table'}><span className="flex gap-1.5"><Button type="button" variant="add" size="sm"><Plus aria-hidden /> Team</Button><Button type="button" variant="edit" size="sm"><Pencil aria-hidden /> Edit</Button><Button type="button" variant="danger" size="sm"><Trash2 aria-hidden /> Retire</Button></span></One>
         <One name={'size="icon-sm", with its word for a reader'}><Button type="button" variant="danger" size="icon-sm"><X aria-hidden /><span className="sr-only">Take out Dana Reyes</span></Button></One>
         <One name="CopyButton"><CopyButton text="guildhall version" /></One>
+        <One name="More, for what few need"><More><Button type="button" variant="plain">Bring in files</Button><Button type="button" variant="plain">Authoring instructions</Button></More></One>
         <One name="FormWindow"><Button type="button" variant="add" onClick={() => setOpen("form")}><UserPlus aria-hidden /> Show a form</Button></One>
         <One name="ConfirmWindow"><Button type="button" variant="normal" onClick={() => setOpen("confirm")}>Show a question</Button></One>
       </Row>
@@ -141,6 +142,7 @@ export function Gallery() {
         </Row>
         <Row>{RANKS.map((r) => <One key={r} name={r}><RankGem rank={r} /></One>)}</Row>
         <div className="grid gap-2.5 md:grid-cols-2"><Note tone="ok">The Course is published.</Note><Note tone="warn">Two seats wait for a Range.</Note><Note tone="bad">Ludus refused the Range.</Note><Note tone="info">Your trainer sees this.</Note></div>
+        <div className="grid gap-2.5 md:grid-cols-2"><One name="panel waits, for a card somebody has to look at"><div className="panel waits w-full">Omar Haddad has been quiet for 8 days.</div></One><One name="panel off, for one that is out of it"><div className="panel off w-full">Maya Lindholm was taken out.</div></One></div>
         <ul className="chk panel text-small"><CheckRow state="ok" name="Database" value="Current" /><CheckRow state="warn" name="Storage" value="82% used" /><CheckRow state="fail" name="Ludus" value="No answer" /></ul>
       </Family>
 

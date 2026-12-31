@@ -116,7 +116,7 @@ export function PeoplePicker({ query, selection: of, line, children }: { query: 
                     <FaceOf p={p}>
                       {(p.why || !!p.classes?.length || !!p.organizations?.length) && <span className="block text-small text-muted">{[p.why, p.organizations?.join(", "), p.classes?.join(", ")].filter(Boolean).join(" · ")}</span>}
                     </FaceOf>
-                    {p.why ? <Badge tone="dim">Not possible</Badge> : p.staff && <Badge tone="info">Staff</Badge>}
+                    {p.why ? <span className="max-sm:hidden"><Badge tone="dim">Not possible</Badge></span> : p.staff && <Badge tone="info">Staff</Badge>}
                   </label>
                 </li>
               ))}

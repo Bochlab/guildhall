@@ -57,7 +57,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
   const repo = new Map((d?.sources ?? []).map((s) => [s.id, s]))
   return (
     <>
-      <PageHeader title={title} line={line}>
+      <PageHeader title={title} line={line}><div className="flex flex-wrap gap-2.5 max-sm:flex-row-reverse max-sm:justify-end">
         {kind === "design" ? <More>
           <Button asChild variant="plain"><Link to={READY}><PackageCheck aria-hidden /> Ready-made</Link></Button>
           <Button type="button" variant="plain" disabled={archive.isPending} onClick={() => setMaking("bring")}><Upload aria-hidden /> Bring in files</Button>
@@ -70,7 +70,7 @@ function ProjectList({ kind, title, line }: { kind: "course" | "design"; title: 
           e.currentTarget.value = "" // the same file again is a new upload
           if (f) { setBrought(null); archive.mutate({ f, over: [] }) }
         }} />
-        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New Course"}</Button>
+        <Button onClick={() => { create.reset(); setMaking("project") }}><Plus aria-hidden /> {kind === "design" ? "New Range design" : "New Course"}</Button></div>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!d} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}

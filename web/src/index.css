@@ -207,6 +207,7 @@
   .section-title:not(.inline)::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); opacity: 0.6; }
   .panel > .section-title:first-child { margin: -1.125rem -1.125rem 0.875rem !important; padding: 0.625rem 1.125rem; border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; background: var(--window-bar); }
   .panel > .section-title:first-child::after { display: none; }
+  .panel.grid > .section-title:first-child { margin-bottom: 0.125rem !important; } /* its grid has a gap already */
   .console-panel .panel > .section-title:first-child { margin: 0 0 0.625rem !important; padding: 0; border: 0; background: none; }
 
   /* Buttons: one primary on a page, which is the next step. */
@@ -461,9 +462,8 @@
   .more > summary { list-style: none; }
   .more > summary::-webkit-details-marker { display: none; }
   .more[open] > summary > svg { transform: rotate(180deg); }
-  .more > div { position: absolute; z-index: 25; top: calc(100% + 0.375rem); right: 0; display: grid; width: max-content; max-width: calc(100vw - 2rem); padding: 0.3125rem; border: 1px solid var(--window-line); border-radius: 6px; background: var(--window); box-shadow: var(--lift); }
+  .more > div { position: absolute; z-index: 25; top: calc(100% + 0.375rem); right: 0; display: grid; width: max-content; gap: 0.25rem; max-width: calc(100vw - 2rem); padding: 0.375rem; border: 1px solid var(--window-line); border-radius: 6px; background: var(--window); box-shadow: var(--lift); }
   .more > div > .btn { justify-content: flex-start; width: 100%; }
-  @media (width < 640px) { .more > div { right: auto; left: 0; } }
 
   /* One of a few ways to go on, with what it means: a radio button as a card */
   .choice { display: flex; gap: 0.625rem; align-items: flex-start; min-width: 0; padding: 0.75rem 0.875rem; border: 1px solid var(--line); border-radius: 6px; background: var(--control); cursor: pointer; }
