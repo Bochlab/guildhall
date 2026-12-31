@@ -72,6 +72,16 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 
 In **Teach > Assignments**, open the Campaign and change **Closes** to end its launch window. This keeps submissions and grading records. **Remove Campaign** permanently deletes the rubric, submitted portfolios, previous reviews, feedback and grades even for people who left the Class. The results export omits these assessment records. Attempts, passes, Ranges and completion receipts remain. If work changes during confirmation, cancel and reopen the review to see the new counts.
 
+## Run an Organization
+
+An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Teams** nest to any depth and show who is where, from the whole Organization down to a team of two. Name the **proficiency levels** in your own words.
+
+![The teams of Harbor Security Operations as a drawing: an arrow leads to each team, and each box names the people right there](assets/teams.webp)
+
+In **Work Roles**, make one for each job people train for and choose its levels. Tick a trainer, who then answers requests for that role and sees nothing else of the Organization. Learners ask in **Learn > Work Roles** and read the answer there. In **People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
+
+Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
+
 ## Check what learners will see
 
 In **Teach > Active**, find a learner by name, Course or Class. Open their progress and choose **Instructor guide** for the release they are taking. Start with a question or a hint. Reveal the solution privately and check the result together.

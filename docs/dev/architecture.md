@@ -51,10 +51,10 @@ Each has its reason. When a better way exists, change the code and its page toge
 | [Grading](grading.md) | Checks, Submits, Exams, CTFs, Campaigns |
 | [Courses and records](cmi5.md) | the cmi5 LMS, xAPI statements, record readers, other LMSs |
 | [The publisher site](publisher-site.md) | packages of other publishers, on an origin of their own |
-| [The web app](web.md) | the five sites, live pages, what the browser loads |
+| [The web app](web.md) | the six sites, live pages, what the browser loads |
 | [Running it](operations.md) | the audit, connections, backups, the database, packaging |
 
-What comes next is planned in [Organizations, Work Roles and Skillbooks](organizations.md).
+[Organizations, Work Roles and Skillbooks](organizations.md) says what is built of them and what comes next.
 
 For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](testing.md).
 

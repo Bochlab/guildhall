@@ -20,7 +20,7 @@ export function useMakeKey() {
 export const OPENS: Record<string, { name: string; can: string }> = {
   forge: { name: "Making content", can: "It reads and changes drafts, makes a release and starts a Test run on real machines. It can never approve or publish." },
   org: { name: "Reading my Organizations", can: "It reads the people, teams and Work Roles of the Organizations you own, and changes nothing. Good for a dashboard or a report." },
-  "org-edit": { name: "Reading and changing my Organizations", can: "It also makes teams and Work Roles, places people and answers requests in the Organizations you own, in your name. It can name no Owner." },
+  "org-edit": { name: "Reading and changing my Organizations", can: "It also makes teams and Work Roles and puts people in them, in your name. It invites nobody, names no Owner or trainer and answers no request." },
 }
 
 /** Whom the key is for is a choice where the person may make several kinds. */

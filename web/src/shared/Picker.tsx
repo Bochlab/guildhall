@@ -76,7 +76,7 @@ export const usePickable = (enabled = true) => useQuery({ queryKey: ["pickable"]
 const STEP = 50
 
 /** The one place to choose people from: a search that finds exact names first, a Class and an Organization to narrow it to,
- * and who is chosen beside it. A person of several of them is there once. children: what to do with the selection. */
+ * and who is chosen beside it, or below it where there is no room. A person of several of them is there once. children: what to do with the selection. */
 export function PeoplePicker({ query, selection: of, line, children }: { query: UseQueryResult<Pickable[]>; selection: Selection; line?: ReactNode; children?: ReactNode }) {
   const [search, setSearch] = useKept("pick search", "")
   const [group, setGroup] = useKept("pick class", "")
@@ -90,7 +90,8 @@ export function PeoplePicker({ query, selection: of, line, children }: { query: 
   const more = free.filter((p) => !of.has(p.id)).length, there = found.filter((p) => of.has(p.id))
   const narrow = (f: () => void) => { f(); setMax(STEP) }
   return (
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
+    <div className="@container min-w-0">
+    <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
       <div className="grid min-w-0 gap-3">
         {line && <p className="text-small text-muted">{line}</p>}
         <div className="flex flex-wrap items-end gap-3">
@@ -124,7 +125,8 @@ export function PeoplePicker({ query, selection: of, line, children }: { query: 
           <ShowMore shown={shown.length} total={found.length} step={STEP} onMore={() => setMax(max + STEP)} />
         </>}
       </div>
-      <div className="lg:sticky lg:top-[calc(var(--top)+1rem)]"><Selected of={of} shown={found.map((p) => p.id)} empty="Tick people, and they gather here.">{children}</Selected></div>
+      <div className="@3xl:sticky @3xl:top-[calc(var(--top)+1rem)]"><Selected of={of} shown={found.map((p) => p.id)} empty="Tick people, and they gather here.">{children}</Selected></div>
+    </div>
     </div>
   )
 }

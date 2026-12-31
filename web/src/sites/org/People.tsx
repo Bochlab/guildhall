@@ -90,9 +90,9 @@ function Row({ p, you, of }: { p: OrgPerson; you: boolean; of: Selection }) {
   const active = p.roles.filter((r) => r.state === "active"), asking = p.roles.filter((r) => r.state === "requested")
   const state = p.deleting ? "Deleting" : p.disabled ? "Disabled" : p.invited ? "Invited" : !p.member ? "Only learns here" : ""
   return (
-    <tr className="has-checked:bg-active">
-      <td className="w-10"><input type="checkbox" className="size-4.5" aria-label={`Select ${nameOf(p.email, p.name)}, ${p.email}`} checked={of.has(p.id)} onChange={() => of.toggle(p)} /></td>
-      <td><Person p={p} line={<>{p.email}{you && " (you)"}</>} />{(p.owner || state) && <span className="mt-1.5 flex flex-wrap gap-1.5">{p.owner && <Badge tone="info">Owner</Badge>}{state && <Badge tone={p.disabled ? "bad" : "dim"}>{state}</Badge>}</span>}</td>
+    <tr className="relative has-checked:bg-active">
+      <td className="w-10 max-sm:absolute max-sm:top-4 max-sm:right-2"><input type="checkbox" className="size-4.5" aria-label={`Select ${nameOf(p.email, p.name)}, ${p.email}`} checked={of.has(p.id)} onChange={() => of.toggle(p)} /></td>
+      <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{you && " (you)"}</>} />{(p.owner || state) && <span className="mt-1.5 flex flex-wrap gap-1.5">{p.owner && <Badge tone="info">Owner</Badge>}{state && <Badge tone={p.disabled ? "bad" : "dim"}>{state}</Badge>}</span>}</td>
       {p.teams.length ? <Cell label="Teams">{p.teams.map((t) => t.name).join(", ")}</Cell> : <NoCell />}
       {p.roles.length + p.trains.length ? (
         <Cell label="Work Roles">

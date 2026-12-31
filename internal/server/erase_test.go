@@ -109,7 +109,7 @@ func TestErasingLeavesNoName(t *testing.T) {
 	// Their place in an Organization, what they decided there, and the name they are shown by.
 	soc := a.organization(admin, "SOC", "olga@example.com")
 	a.must(201, a.do("POST", soc.at("/invites"), map[string]any{"list": email + "\nann@example.com"}, "Cookie", soc.owner))
-	a.sql("UPDATE people SET name = 'Samuel Quill' WHERE id = $1", id)
+	a.must(204, a.do("POST", unit+"/name", map[string]any{"name": "Samuel Quill"}, "Cookie", admin))
 	a.sql("UPDATE organization_people SET owner = true WHERE person_id = $1", id)
 	a.sql("INSERT INTO work_role_trainers (work_role_id, person_id) VALUES ($1, $2)", soc.role("Analyst"), id)
 	a.sql("INSERT INTO work_role_people (work_role_id, person_id, state) SELECT id, $1, 'active' FROM work_roles", id)

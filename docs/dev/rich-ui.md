@@ -18,7 +18,7 @@ Draw when the picture says something that a list cannot: what is joined to what,
 - **Only what helps moves.** One line at most: the step a person is at. It moves for a few seconds, as the page opens. With reduced motion it stands still.
 - **A grip shows only where something can be changed**, once for each box and away from the lines. A drawing to read has none.
 - **The same is there in words**: the rules under the map, the list in place of the path, the text below a diagram. The list is what a page opens with, unless the drawing is why people come.
-- **It fits its page.** It is laid out for the width there is, scrolls with the page, and does not zoom or pan by accident.
+- **It fits its page.** It is laid out for the width there is, and the wheel scrolls the page past it. The teams of an Organization can also be dragged, and zoomed with buttons, a pinch or Ctrl and the wheel, as they grow with every team.
 - A screenshot decides. Look at line ends and labels at full size, at 390 and 1440 pixels, and at 2560 when the layout is new.
 
 ### Ordered Paths and Simulation rosters
@@ -33,6 +33,7 @@ An author edits one order. Use Move up and Move down with focus following the mo
 | --- | --- | --- |
 | The map of a Range | `web/src/shared/RangeMap.tsx`, places in `layout.ts` | own nodes and edges, labels on edges, VMs inside a VLAN (`parentId`), dragging a VM to a VLAN (`getIntersectingNodes`), drawing a rule |
 | The way through a Course or Campaign | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
+| The teams of an Organization | `web/src/sites/org/OrgChart.tsx` | own nodes with the people right there, an arrow from what a team is in, the way to the chosen team lit |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 
 A learner gets a plain SVG (`Diagram.tsx`). Keep its width in rem so a narrow screen preserves the label size. Shrinking the drawing to 80% made 12 px labels less than 10 px. A wide drawing scrolls inside its own keyboard-focusable region. The Sheet fits it to the paper. In forced colors, use the system canvas for boxes and the system text color for lettering, lines and arrowheads.
@@ -56,7 +57,7 @@ What else [its examples](https://reactflow.dev/examples) show, and what we made 
 | a toolbar beside a chosen box | worth having in the diagram editor, once boxes have more than two fields |
 | animate places when the layout changes | worth having where a person adds a box; not on pages to read |
 | collapse and expand branches, contextual zoom, a mini map | for more than about 30 boxes. No drawing here has that many |
-| layouts by dagre, elkjs, d3 | our two layouts are small and know what a VLAN and a step are. A new kind of graph would be the time to look again |
+| layouts by dagre, elkjs, d3 | our layouts are small and know what a VLAN and a step are. A new kind of graph would be the time to look again |
 | undo, copy and paste | the page editor and the YAML already have them for the same text |
 | download as a picture | the text of a diagram is what is shared, and a page prints |
 | glowing gradient boxes, dots that run along lines | no: they take the eye from what the drawing says |

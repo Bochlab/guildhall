@@ -3,7 +3,7 @@ import { Check, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Organization, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
+import type { Organization, OrgFace, OrgPerson, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { FormWindow } from "@/components/Window"
 import { people } from "@/lib/course"
@@ -33,6 +33,21 @@ export function below(all: Organization[], o: Organization): Organization[] {
   const ids = new Set([o.id])
   return all.filter((x) => { if (x.id !== o.id && !ids.has(x.parentId)) return false; ids.add(x.id); return true })
 }
+/** Who is right in each Organization and team, its Owners first: in it, and in no team of it. */
+export function whoIsWhere(all: Organization[], root: number, list: OrgPerson[]) {
+  const out = new Map(all.map((o) => [o.id, [] as OrgPerson[]]))
+  for (const p of list) {
+    const ids = new Set([root, ...p.teams.map((t) => t.id)])
+    for (const o of all) if (ids.has(o.id) && !all.some((x) => x.parentId === o.id && ids.has(x.id))) out.get(o.id)!.push(p)
+  }
+  for (const o of all) {
+    const owns = new Set(o.owners?.map((p) => p.id))
+    out.get(o.id)!.sort((a, b) => Number(owns.has(b.id)) - Number(owns.has(a.id)))
+  }
+  return out
+}
+/** How many Work Roles are in use there, whatever levels each has. */
+export const rolesIn = (o: Organization) => new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size
 /** The names of all a team is in, and its own. */
 export const pathOf = (o: Organization) => [...o.within, o.name].join(" / ")
 

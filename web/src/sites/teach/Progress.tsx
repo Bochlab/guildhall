@@ -279,7 +279,7 @@ function TimelineFold({ courseId, personId, version }: { courseId: number; perso
   return (
     <section className="mt-4" aria-label="Timeline">
       <details className="panel" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer"><h3 className="part">Timeline, v{version}</h3> <span className="text-small text-muted">Every launch, Attempt and statement as recorded.</span></summary>
+        <summary className="cursor-pointer"><h3 className="part ml-1 inline">Timeline, v{version}</h3> <span className="ml-2 text-small text-muted">Every launch, Attempt and statement as recorded.</span></summary>
         {open && <div className="mt-3"><TimelineView courseId={courseId} personId={personId} /></div>}
       </details>
     </section>

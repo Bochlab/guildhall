@@ -29,9 +29,7 @@ Polish is part of a change, not a later step. A page that works but is hard to r
 - **A field looks like a field.** It has a border, a label and an accented focus. Long writing gets Tiptap, not a bare box.
 - **A drawing where it explains more than words**, with React Flow, by the rules in [rich-ui.md](../rich-ui.md).
 - **Art where it helps somebody know a place**: a banner, an empty page, an example. New art is made in this style with the `guildhall-art` skill.
-- **One part for one thing.** Bars, headings and fields come from the shared parts and `index.css`, so a page cannot drift from the others.
-
-The app does not follow the rules for bars and headings everywhere yet: [#249](https://github.com/Bochlab/guildhall/issues/249).
+- **One part for one thing.** A bar is `Bar`, which finds its color in `web/src/lib/bar.ts`. A heading is the `h1` of `PageHeader`, `.section-title`, `.part` or `.name`. A field is `.input`, and a box to tick has its look in `index.css`. `look.test.ts` holds their contrast, so a page cannot drift from the others.
 
 ## A page
 
