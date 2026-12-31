@@ -34,6 +34,12 @@ A restore goes only into an installation without accounts, of the same release o
 - Every login, API key and open publisher launch ends, so everyone signs in again and makes new keys.
 - Whatever was done after the backup is undone. Check in People and Settings that a person disabled, an invite withdrawn, a password changed or reset, or a record reader removed since then is so again.
 
+An open Simulation comes back as it was, with its people, submissions and Ranges, and nothing starts again by itself: a Range that is ready stays ready. What was still on its way goes on.
+
+- A Range that was made after the backup for a launch the backup holds is found again by its ID and its marker, so no second one is made.
+- A Range that the backup does not hold at all, or whose person got their first Range after the backup, stays in Ludus, where Guildhall cannot remove it. Compare the Ranges in Ludus with Active in Teach and with Ranges in the Forge, and delete by hand what nobody has.
+- Submissions, feedback and people added after the backup are lost. Deploying or ending again what the backup shows as done is refused.
+
 **To move between SQLite and Postgres**, back up, and restore into an empty installation on the other engine.
 
 **To look at a backup while the original runs**, set `GUILDHALL_FENCED=true` in the copy's settings before its first start. It then calls no Ludus and runs no job.
