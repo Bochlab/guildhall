@@ -1,46 +1,10 @@
-import { useLive } from "@/shared/live"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { ActiveCourse, GuideItem, InstructorGuide } from "@/api/types"
-import { Button, EmptyState, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import type { GuideItem, InstructorGuide } from "@/api/types"
+import { Button, EmptyState, Loading, Note, ReadError } from "@/components/ui"
 import { CourseHead, useCourse } from "@/shared/Course"
-import { SearchBox } from "@/shared/SearchBox"
-import { useKept } from "@/shared/place"
-import { minute } from "@/lib/format"
-import { UnitsBar } from "./Progress"
-
-export function Active() {
-  const list = useLive<ActiveCourse[]>(["teaching-active"], "/api/teaching/active")
-  const [search, setSearch] = useKept("search", "")
-  const [filter, setFilter] = useKept("source", "")
-  const rows = list.data?.filter(r => (!filter || r.assigned === (filter === "assigned")) &&
-    [r.title, r.email, nameOf(r.email), ...r.classes].some(s => s.toLowerCase().includes(search.trim().toLowerCase())))
-  return <>
-    <PageHeader title="In progress" line="Open a learner’s work to see their attempts and coach them on the same Course version.">
-      <Button asChild variant="normal"><Link to="/teach/courses">Browse instructor guides</Link></Button>
-    </PageHeader>
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <SearchBox label="Find a learner, Course or Class" value={search} onChange={setSearch} className="w-full sm:w-80" />
-      {["", "assigned", "independent"].map((key, i) => <button className="chip" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{["All", "Assigned", "Self-started"][i]}</button>)}
-    </div>
-    {list.isPending && <Loading what="active learners" />}
-    {list.isError && <ReadError what="Active learners" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />}
-    {list.isSuccess && (rows?.length ? <ul className="rows">{rows.map(r => <li key={r.id + "-" + r.courseId} data-key={r.id + "-" + r.courseId}>
-      <Link className="way grid! gap-3 [overflow-wrap:anywhere] md:grid-cols-[1fr_1.2fr_1fr_1fr]" to={`/teach/courses/${encodeURIComponent(r.slug)}/people/${r.id}?release=${r.courseId}`}>
-        <span><b>{nameOf(r.email)}</b><span className="block text-small text-muted">{r.email}</span></span>
-        <span><b>{r.title}</b> · v{r.version}<span className="block text-small text-muted">{r.assigned ? "Assigned" : "Self-started"}{r.classes.length ? " · " + r.classes.join(", ") : ""}</span></span>
-        <span className="grid gap-1">
-          <UnitsBar s={r} who={r.email} />
-          {r.nextUnit && <span className="text-small">Next · {r.nextUnit}</span>}
-          <span className="text-small text-muted">{r.rangeState && "Range " + r.rangeState + " · "}{r.attempts ? r.attempts + (r.attempts === 1 ? " Range attempt" : " Range attempts") : "No Range attempts"}</span>
-        </span>
-        <span className="text-small">{r.lastActivity && minute(r.lastActivity)}<span className="block font-semibold text-accent">View progress →</span></span>
-      </Link>
-    </li>)}</ul> : <EmptyState title={list.data.length ? "No matching learners" : "No Courses in progress"}>{list.data.length ? "Clear the filters to see all learners." : "When someone starts a Course, their work appears here, even without an Assignment."}</EmptyState>)}
-  </>
-}
 
 export function Guide() {
   const k = useCourse("/teach/courses")

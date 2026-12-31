@@ -3758,6 +3758,57 @@ func (q *Queries) Delivery(ctx context.Context, arg DeliveryParams) (DeliveryRow
 	return i, err
 }
 
+const designCards = `-- name: DesignCards :many
+SELECT l.project_id, b.id, b.tags, CAST(b.banner IS NOT NULL AS boolean) AS banner, b.range_config,
+    CAST((SELECT count(DISTINCT c.slug) FROM course_designs d JOIN courses c ON c.id = d.course_id WHERE d.slug = b.slug AND c.status = 'approved') AS integer) AS courses,
+    CAST((SELECT count(*) FROM scenarios sc JOIN blueprints x ON x.id = sc.blueprint_id WHERE x.slug = b.slug AND sc.course_id = 0) AS integer) AS scenarios
+FROM releases l JOIN blueprints b ON b.id = l.blueprint_id
+WHERE l.id = coalesce((SELECT max(x.id) FROM releases x JOIN blueprints y ON y.id = x.blueprint_id WHERE x.project_id = l.project_id AND y.status = 'approved'),
+    (SELECT max(x.id) FROM releases x WHERE x.project_id = l.project_id))
+`
+
+type DesignCardsRow struct {
+	ProjectID   int64
+	ID          int64
+	Tags        Strings
+	Banner      bool
+	RangeConfig string
+	Courses     int32
+	Scenarios   int32
+}
+
+// What the list of Range designs says of each: the release people get, else its newest, and what uses the design.
+func (q *Queries) DesignCards(ctx context.Context) ([]DesignCardsRow, error) {
+	rows, err := q.db.QueryContext(ctx, designCards)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DesignCardsRow
+	for rows.Next() {
+		var i DesignCardsRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.ID,
+			&i.Tags,
+			&i.Banner,
+			&i.RangeConfig,
+			&i.Courses,
+			&i.Scenarios,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const designTests = `-- name: DesignTests :many
 SELECT CAST(r.blueprint_id AS bigint) AS blueprint, t.id, t.release_id, t.unit, t.range_id, t.person, t.email, t.state, t.problem, t.workstation, t.drift, t.answers, t.untouched, t.solved, t.created_at FROM test_runs t JOIN releases r ON r.id = t.release_id
 WHERE r.blueprint_id IS NOT NULL AND t.id = coalesce((SELECT max(x.id) FROM test_runs x WHERE x.release_id = r.id AND x.state IN ('passed', 'failed')),
@@ -3830,6 +3881,43 @@ func (q *Queries) DesignWaits(ctx context.Context, blueprintID int64) ([]DesignW
 	for rows.Next() {
 		var i DesignWaitsRow
 		if err := rows.Scan(&i.Kind, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const draftConfigs = `-- name: DraftConfigs :many
+SELECT p.id AS project_id, d.data FROM projects p
+JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)
+JOIN revision_files f ON f.revision_id = r.id AND f.path = 'blueprints/' || p.slug || '/range-config.yml'
+JOIN project_files d ON d.project_id = p.id AND d.sha256 = f.sha256
+WHERE p.kind = 'design' AND NOT EXISTS (SELECT 1 FROM releases l WHERE l.project_id = p.id)
+`
+
+type DraftConfigsRow struct {
+	ProjectID int64
+	Data      []byte
+}
+
+// The range configs of the designs nobody made a release of yet, as they were saved last.
+func (q *Queries) DraftConfigs(ctx context.Context) ([]DraftConfigsRow, error) {
+	rows, err := q.db.QueryContext(ctx, draftConfigs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DraftConfigsRow
+	for rows.Next() {
+		var i DraftConfigsRow
+		if err := rows.Scan(&i.ProjectID, &i.Data); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -11229,6 +11317,49 @@ func (q *Queries) ListTrainers(ctx context.Context, organizationID int64) ([]Lis
 	return items, nil
 }
 
+const listTries = `-- name: ListTries :many
+SELECT a.person_id, a.course, a.unit, CAST(count(*) AS integer) AS tries FROM attempts a
+WHERE a.simulation_id=0 AND NOT a.passed AND NOT a.given_back AND a.graded_at IS NOT NULL
+AND NOT EXISTS (SELECT 1 FROM attempts b WHERE b.person_id=a.person_id AND b.course=a.course AND b.unit=a.unit AND b.passed AND NOT b.given_back AND b.id>a.id)
+GROUP BY a.person_id, a.course, a.unit
+`
+
+type ListTriesRow struct {
+	PersonID int64
+	Course   string
+	Unit     string
+	Tries    int32
+}
+
+// How often each person missed a unit since they last passed it, on any version of the Course.
+func (q *Queries) ListTries(ctx context.Context) ([]ListTriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTriesRow
+	for rows.Next() {
+		var i ListTriesRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Course,
+			&i.Unit,
+			&i.Tries,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUngraded = `-- name: ListUngraded :many
 SELECT id FROM attempts WHERE graded_at IS NULL AND NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'grade' AND target = attempts.id)
 ORDER BY id LIMIT $1
@@ -16301,9 +16432,10 @@ SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
+ CAST(bp.banner IS NOT NULL AS boolean) AS banner,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
-FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
+FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id JOIN blueprints bp ON bp.id = sc.blueprint_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
@@ -16365,6 +16497,7 @@ type SimulationRosterRow struct {
 	BlueprintID      int64
 	CourseID         int64
 	Unit             string
+	Banner           bool
 	RangeState       string
 	Slug             string
 	Points           int32
@@ -16421,6 +16554,7 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.BlueprintID,
 			&i.CourseID,
 			&i.Unit,
+			&i.Banner,
 			&i.RangeState,
 			&i.Slug,
 			&i.Points,

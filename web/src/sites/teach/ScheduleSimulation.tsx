@@ -4,21 +4,19 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { Scenario, Status } from "@/api/types"
+import { Stats } from "@/components/more"
 import { Badge, Button, Input, Loading, Note, ReadError } from "@/components/ui"
 import { until } from "@/lib/format"
+import { isStaff } from "@/lib/sites"
+import { useMe } from "@/shared/me"
 import { FaceOf, PeoplePicker, usePickable, useSelection } from "@/shared/Picker"
+import { ChooseRunners, useRunnerChoices, type Who, whoRequest, whoSays } from "@/shared/WhoRuns"
 import { base } from "./SimulationList"
 import { estimate, localStart } from "./schedule"
 
 export function Capacity({ scenario, seats }: { scenario: Scenario; seats: number }) {
   const { vms, ram } = estimate(seats, scenario.vms, scenario.ram)
-  return <div className="grid grid-cols-3 gap-2" aria-live="polite">
-    {[`${seats} seat${seats === 1 ? "" : "s"}`, vms === undefined ? "Unknown" : vms + " VMs", ram === undefined ? "Unknown" : Number(ram.toFixed(2)) + " GB"].map((value, i) =>
-      <div key={i} className="grid content-start gap-1 rounded-md border border-line bg-control p-2 sm:p-3">
-        <strong className="font-display text-lead text-green">{value}</strong>
-        <span className="text-small text-muted">{["Participants", "Including routers", "Total RAM"][i]}</span>
-      </div>)}
-  </div>
+  return <Stats live of={[[`${seats} seat${seats === 1 ? "" : "s"}`, "Participants"], [vms === undefined ? "Unknown" : vms + " VMs", "Including routers"], [ram === undefined ? "Unknown" : Number(ram.toFixed(2)) + " GB", "Total RAM"]]} />
 }
 
 function Plan({ scenario, seats, startsAt }: { scenario: Scenario; seats: number; startsAt?: string }) {
@@ -56,21 +54,28 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
   const [when, setWhen] = useState("")
   const startsAt = localStart(when)
   const of = useSelection("participants"), selected = of.ids
+  const me = useMe(), staff = isStaff(me)
+  const choices = useRunnerChoices()
+  const [picked, setWho] = useState<Who>()
+  // A trainer schedules for a Work Role they train, which is what they start with.
+  const who: Who = picked ?? (staff ? { by: "named", people: [] } : { by: "role", roleId: choices.data?.roles[0]?.id, people: [] })
+  const role = who.by === "role" ? choices.data?.roles.find((r) => r.id === who.roleId) : undefined
   // Browser Back changes the step. A reload starts fresh without saving account details in history.
-  const details = sc?.vms && startsAt && name.trim() && description.trim()
+  const details = sc?.vms && startsAt && name.trim() && description.trim() && (who.by !== "role" || role) && (who.by !== "class" || who.classId)
   const step = !details ? 0 : params.get("step") === "review" && selected.length ? 2 : params.get("step") === "people" ? 1 : 0
   useEffect(() => {
     if (!step && params.has("step")) go({ scenario: String(scenarioId) }, { replace: true })
   }, [step, params, go, scenarioId])
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [step])
-  const people = usePickable(step > 0)
+  const everybody = usePickable(step > 0 && staff && who.by !== "role")
+  const people = who.by === "role" ? { ...choices, data: role?.people } as typeof everybody : everybody
   const rows = people.data ?? []
   const chosen = new Set(selected)
   const roster = rows.filter(p => chosen.has(p.id) && !p.why)
   const cache = useQueryClient()
   const create = useMutation({
-    mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt, scenarioId, people: selected }),
+    mutationFn: () => api<{ id: number }>(base, { name: name.trim(), description: description.trim(), startsAt, scenarioId, people: selected, who: whoRequest(who) }),
     onSuccess: async result => { await cache.invalidateQueries({ queryKey: ["simulations"] }); close(result.id) },
     onError: () => people.refetch(),
   })
@@ -80,6 +85,7 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
     if (!name || name === sc?.name) setName(next.name)
     if (!description || description === sc?.description) setDescription(next.description)
   }
+  const outside = people.isSuccess && role ? of.list.filter(p => !rows.some(x => x.id === p.id)) : []
   const missing = people.isSuccess && roster.length !== chosen.size
   return <div className="mx-auto grid max-w-6xl gap-4 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1.55fr)_minmax(21rem,1fr)] lg:items-start">
     <ol className="flex items-center justify-between gap-2 lg:col-span-2" aria-label="Scheduling steps">{steps.map((text, i) =>
@@ -100,17 +106,26 @@ export function Schedule({ scenarios, initial, close }: { scenarios: Scenario[];
         {when && !startsAt && <Note tone="warn">Choose a valid local time. Check for a clock change on this date.</Note>}
         <p className="text-small text-muted">Participants see their local time. You open access. Timed runs are unavailable because existing connections may reach prepared machines.</p>
         <label className="grid gap-1">Description and instructions<textarea className="input min-h-28" value={description} maxLength={8000} onChange={e => setDescription(e.target.value)} /></label>
+        {choices.isPending && <Loading what="who can run it" />}
+        {choices.isError && <ReadError what="Who can run it" error={choices.error} onRetry={() => choices.refetch()} retrying={choices.isFetching} />}
+        {choices.data && (!staff && !choices.data.roles.length ? <Note tone="warn">You train no Work Role now, so there is nobody to schedule a Simulation for.</Note> :
+          <ChooseRunners who={who} set={setWho} choices={choices.data} me={me?.email} />)}
       </> : <>
         {step === 2 && people.isPending && <Loading what="accounts" />}
         {step === 2 && people.isError && <ReadError what="Participants" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} />}
-        {missing && <Note tone="warn">An account is no longer available. Clear the selection and choose active participants again.</Note>}
+        {outside.length > 0 ? <Note tone="warn">{outside.map(p => p.email).join(", ")} {outside.length === 1 ? "is" : "are"} not in {role!.name}, which this Simulation is for. <button type="button" className="font-semibold underline" onClick={() => of.drop(outside.map(p => p.id))}>Take them out</button></Note> : missing && <Note tone="warn">An account is no longer available. Clear the selection and choose active participants again.</Note>}
         {step === 1 ? <>
-          <PeoplePicker query={people} selection={of} line="These people get a seat, and nobody else: whoever joins or leaves a Class later changes nothing here. For work that follows a Class, assign it to the Class instead." />
+          <PeoplePicker query={people} selection={of} line={role ? `The people in ${role.name}. Whoever you pick gets a seat; you can add others later, also while it runs.` : "These people get a seat, and nobody else: whoever joins or leaves a Class later changes nothing here. You can add others later, also while it runs."} />
         </> : <>
           <div><h3 className="name">{name}</h3><p className="mt-1 whitespace-pre-wrap">{description}</p></div>
           <div>
             <h3 className="part mb-2 flex items-center gap-2"><Users className="size-4 text-green" aria-hidden />Participants ({roster.length})</h3>
             <ul className="grid max-h-56 gap-2 overflow-auto">{roster.map(p => <li key={p.id}><FaceOf p={p} /></li>)}</ul>
+          </div>
+          <div>
+            <h3 className="part mb-2">Who runs it</h3>
+            <p className="text-ui">{whoSays({ by: who.by, class: choices.data?.classes.find(c => c.id === who.classId)?.name, role: role?.name, organization: role?.organization })}. {me && "You lead it."}</p>
+            {who.people.length > 0 && <ul className="mt-2 grid gap-2">{who.people.map(p => <li key={p.id}><FaceOf p={p} /></li>)}</ul>}
           </div>
           <Note tone="info">Schedule Simulation sends a Learn invitation and adds one calendar entry per person. No Ranges start or reserve capacity until you prepare or launch.</Note>
           {create.isError && <Note tone="bad" role="alert">{create.error.message}</Note>}

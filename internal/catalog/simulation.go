@@ -354,8 +354,10 @@ func readiness(r db.SimulationRosterRow) string {
 	}
 }
 
+// cleanup is how far the removal of a seat's Range is: of every one once the Simulation is over, and before that of one
+// that is being replaced.
 func cleanup(r db.SimulationRosterRow) string {
-	if r.State != "ended" {
+	if r.State != "ended" && (!r.RangeID.Valid || r.RangeState != "destroying") {
 		return ""
 	}
 	if r.RangeID.Valid {
@@ -437,6 +439,9 @@ func (c *Catalog) Simulations(ctx context.Context, by identity.Login, learn bool
 			s := api.Simulation{ID: r.ID, ScenarioID: r.ScenarioID, Name: r.Name, Description: r.Description, StartsAt: r.StartsAt.Time, State: r.State, Slug: r.Slug, Unit: r.Unit}
 			s.Cancelled = r.Cancelled
 			s.Minutes, s.Style = r.Minutes, r.Style
+			if r.Banner {
+				s.Banner = r.BlueprintID
+			}
 			if learn || id != 0 {
 				who, err := runners(ctx, q, db.Simulation{ID: r.ID, RunBy: r.RunBy, ClassID: r.ClassID, WorkRoleID: r.WorkRoleID, InstructorID: r.InstructorID})
 				if err != nil {
@@ -499,7 +504,7 @@ func (c *Catalog) Simulations(ctx context.Context, by identity.Login, learn bool
 			if seat.Cleanup == "retrying" {
 				seat.RetryAt = &r.RetryAt.Time
 			}
-			if by.IsAdmin && r.State == "ended" {
+			if by.IsAdmin && (r.State == "ended" || seat.Cleanup != "") {
 				seat.CleanupID = r.LastRange
 			}
 		} else {

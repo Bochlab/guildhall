@@ -1267,6 +1267,7 @@ export interface CheckResult {
 export interface CourseTrainee extends CourseStanding {
   id: number /* int64 */;
   email: string;
+  name: string;
   avatar: string;
   /**
    * Classes are the names of the Classes the person learns in, in order.
@@ -3672,6 +3673,28 @@ export interface Project {
    * Reports counts what learners reported on the Course that is still open.
    */
   reports: number /* int32 */;
+  /**
+   * Design is what the list of Range designs says of one; only that list has it, and only where its range config reads.
+   */
+  design?: DesignCard;
+}
+/**
+ * DesignCard is a Range design in the list: its art, what one Range of it takes, and how many published Courses and
+ * Scenarios start from it. They are those of the release people get, else of the newest one, else of the draft.
+ */
+export interface DesignCard {
+  blueprintId?: number /* int64 */;
+  banner?: boolean;
+  tags: string[];
+  templates: string[];
+  vms: number /* int */;
+  ram: number /* float64 */;
+  courses: number /* int32 */;
+  scenarios: number /* int32 */;
+  /**
+   * By is who saved it last, while they have an account.
+   */
+  by?: OrgFace;
 }
 /**
  * ProjectDetail is a project's page.
@@ -4388,6 +4411,10 @@ export interface TemplateReview {
  * ActiveCourse is one learner on their retained Course release.
  */
 export interface ActiveCourse extends CourseTrainee {
+  /**
+   * Tries is how often they pressed Submit in NextUnit, on any version, without passing it.
+   */
+  tries?: number /* int */;
   nextUnit?: string;
   rangeState?: string;
   courseId: number /* int64 */;
@@ -4462,6 +4489,10 @@ export interface Simulation {
   rules?: string;
   resources?: string;
   task?: SimulationTask;
+  /**
+   * Banner is the Range design release whose own picture stands for it; 0 for one without a picture.
+   */
+  banner?: number /* int64 */;
   /**
    * Lead is who leads it now, for those who take part too. Nobody leads it once whoever did may not run it any more.
    */

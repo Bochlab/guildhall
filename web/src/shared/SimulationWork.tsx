@@ -3,7 +3,7 @@ import { CheckCircle2, LifeBuoy, Send } from "lucide-react"
 import { useRef, useState } from "react"
 import { api } from "@/api/client"
 import type { Simulation, SimulationAttempt, SimulationSeat } from "@/api/types"
-import { Button, Input, Note } from "@/components/ui"
+import { Bar, Button, Input, nameOf, Note } from "@/components/ui"
 import { useAnswers } from "@/lib/answers"
 import { until } from "@/lib/format"
 import { ready } from "@/lib/learning"
@@ -36,6 +36,7 @@ export function Evidence({ seat }: { seat: SimulationSeat }) {
       <p className="font-semibold text-accent">
         {counted ? "Counted · " + result(counted) : rows.length ? "No counted score yet" : "No submission"}
       </p>
+      {!!counted?.total && <Bar label={"Counted score" + (seat.email ? " of " + seat.email : "")} value={counted.points ?? 0} max={counted.total} />}
       {rows.length > 0 && (
         <details>
           <summary className="cursor-pointer">Latest · {result(rows[0])}</summary>
@@ -106,7 +107,7 @@ export function Help({ run }: { run: Simulation }) {
         </Note>
       )}
       <p className="text-small text-muted">
-        If you’re waiting, contact {run.instructor || "your instructor"} directly and mention run {run.id}. Keep passwords private.
+        If you’re waiting, contact {run.lead ? nameOf(run.lead.email, run.lead.name) : "your instructor"} directly and mention run {run.id}. Keep passwords private.
       </p>
     </section>
   )

@@ -4,9 +4,9 @@ import { useMe } from "@/shared/me"
 import { useReturningToRow } from "@/shared/place"
 import { LevelMeter } from "./Home"
 import "./portfolio.css"
-import { Link, useLocation } from "react-router"
+import { useLocation } from "react-router"
 import type { Home } from "@/api/types"
-import { Avatar, EmptyState, Loading, nameOf, PageHeader, ReadError } from "@/components/ui"
+import { Avatar, Loading, nameOf, ReadError } from "@/components/ui"
 import { assignmentDates, byCourse } from "@/lib/home"
 import { HomeCalendar } from "./HomeCalendar"
 import { Results } from "./Results"
@@ -14,29 +14,6 @@ import { Current } from "./Current"
 import { useLive } from "@/shared/live"
 import { Saved } from "@/shared/SavedCourses"
 import { SimulationNotice, useSimulations } from "@/shared/SimulationNotice"
-
-export function Simulations() {
-  const list = useSimulations()
-  return <>
-    <PageHeader title="Simulations" />
-    {list.isPending ? <Loading what="your invitations" /> : list.isError ?
-      <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} /> :
-      list.data.length ? <SimulationNotice directory /> :
-        <EmptyState small title="No invitations yet">Your instructor’s invitations will appear here.</EmptyState>}
-    <RecentRuns />
-    <Link to="/learning/results?only=simulation" className="text-accent underline">View results</Link>
-  </>
-}
-
-function RecentRuns() {
-  const list=useLive<import("@/api/types").LearningHistory>(["history","recent-runs"],"/api/learn/history/page?only=simulation&limit=5")
-  return <section className="panel mb-3 grid gap-3"><h2 className="section-title">Results</h2>
-    {list.isPending ? <Loading what="results"/> : list.isError ? <ReadError what="Results" error={list.error} onRetry={()=>list.refetch()} retrying={list.isFetching}/> :
-      list.data.items.length ? list.data.items.map(x=><Link className="flex flex-wrap justify-between gap-2 rounded-md bg-control p-3 hover:underline" key={x.key} to={"/simulations/"+x.activity}>
-        <b>{x.title}</b><span className="text-accent">{new Date(x.at).toLocaleDateString()} · View result</span></Link>) :
-      <p className="text-ui text-muted">Your results will appear here after a Simulation ends.</p>}
-  </section>
-}
 
 const sections = [
   { id: "results", label: "Results", icon: Award },

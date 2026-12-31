@@ -29,8 +29,11 @@ export const roleOfMe = (me: Me) => {
   return all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0] ?? ROLE.learner
 }
 
+/** Whether they work as an Instructor or an Admin now. A trainer opens Teach for the Simulations of their Work Roles alone. */
+export const isStaff = (me: Me | undefined) => !!me && (me.viewAs ? me.viewAs === "instructor" || me.viewAs === "admin" : me.roles.includes("instructor") || me.roles.includes("admin"))
+
 export const mayEnter = (me: Me | undefined, site: Site) => !!me?.sites.includes(site)
 
 /** How much waits for the person on a site: for an Admin, a Ludus that Guildhall cannot use. */
 export const waitingOn = (site: Site, waiting?: Waiting, status?: Status) =>
-  site === "learn" || site === "arena" ? 0 : site === "admin" ? Number(!!status && !status.ludusVersion) : waiting?.[site] ?? 0
+  site === "learn" || site === "arena" ? 0 : site === "admin" ? Number(!!status && !status.ludusVersion) : site === "teach" ? (waiting?.teach ?? 0) + (waiting?.simulations ?? 0) : waiting?.[site] ?? 0

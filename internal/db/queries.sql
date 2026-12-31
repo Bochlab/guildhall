@@ -1757,6 +1757,13 @@ SELECT CAST(x.person_id AS bigint) AS person_id, CAST(x.course_id AS bigint) AS 
 ) x WHERE x.person_id BETWEEN CAST(@from_person AS bigint) AND CAST(@to_person AS bigint)
 GROUP BY x.person_id, x.course_id, x.sitting;
 
+-- name: ListTries :many
+-- How often each person missed a unit since they last passed it, on any version of the Course.
+SELECT a.person_id, a.course, a.unit, CAST(count(*) AS integer) AS tries FROM attempts a
+WHERE a.simulation_id=0 AND NOT a.passed AND NOT a.given_back AND a.graded_at IS NOT NULL
+AND NOT EXISTS (SELECT 1 FROM attempts b WHERE b.person_id=a.person_id AND b.course=a.course AND b.unit=a.unit AND b.passed AND NOT b.given_back AND b.id>a.id)
+GROUP BY a.person_id, a.course, a.unit;
+
 -- name: Ready :one
 -- Readiness: the database answers.
 SELECT CAST(1 AS integer) AS ready;
@@ -2070,6 +2077,23 @@ LEFT JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number
 LEFT JOIN releases l ON l.project_id = p.id AND l.id = (SELECT max(x.id) FROM releases x WHERE x.project_id = p.id)
 WHERE CAST(@project_id AS bigint) = 0 OR p.id = @project_id
 ORDER BY p.kind, p.slug;
+
+-- name: DesignCards :many
+-- What the list of Range designs says of each: the release people get, else its newest, and what uses the design.
+SELECT l.project_id, b.id, b.tags, CAST(b.banner IS NOT NULL AS boolean) AS banner, b.range_config,
+    CAST((SELECT count(DISTINCT c.slug) FROM course_designs d JOIN courses c ON c.id = d.course_id WHERE d.slug = b.slug AND c.status = 'approved') AS integer) AS courses,
+    CAST((SELECT count(*) FROM scenarios sc JOIN blueprints x ON x.id = sc.blueprint_id WHERE x.slug = b.slug AND sc.course_id = 0) AS integer) AS scenarios
+FROM releases l JOIN blueprints b ON b.id = l.blueprint_id
+WHERE l.id = coalesce((SELECT max(x.id) FROM releases x JOIN blueprints y ON y.id = x.blueprint_id WHERE x.project_id = l.project_id AND y.status = 'approved'),
+    (SELECT max(x.id) FROM releases x WHERE x.project_id = l.project_id));
+
+-- name: DraftConfigs :many
+-- The range configs of the designs nobody made a release of yet, as they were saved last.
+SELECT p.id AS project_id, d.data FROM projects p
+JOIN revisions r ON r.project_id = p.id AND r.number = (SELECT max(x.number) FROM revisions x WHERE x.project_id = p.id)
+JOIN revision_files f ON f.revision_id = r.id AND f.path = 'blueprints/' || p.slug || '/range-config.yml'
+JOIN project_files d ON d.project_id = p.id AND d.sha256 = f.sha256
+WHERE p.kind = 'design' AND NOT EXISTS (SELECT 1 FROM releases l WHERE l.project_id = p.id);
 
 -- name: GetProject :one
 SELECT * FROM projects WHERE id = $1;
@@ -2673,9 +2697,10 @@ SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable, sc.blueprint_id, sc.course_id, sc.unit,
+ CAST(bp.banner IS NOT NULL AS boolean) AS banner,
  CAST(coalesce(r.state, '') AS text) AS range_state, CAST(coalesce(c.slug, '') AS text) AS slug,
  CAST(coalesce(a.points,0) AS integer) AS points, CAST(coalesce(a.total,0) AS integer) AS total
-FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id
+FROM simulations s JOIN scenarios sc ON sc.id = s.scenario_id JOIN blueprints bp ON bp.id = sc.blueprint_id
 JOIN simulation_seats z ON z.simulation_id = s.id JOIN people p ON p.id = z.person_id
 LEFT JOIN ranges r ON r.id = z.range_id AND r.person_id = z.person_id LEFT JOIN courses c ON c.id = sc.course_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id

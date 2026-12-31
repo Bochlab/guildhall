@@ -17,6 +17,7 @@ import { useTrail } from "@/shared/trail"
 import { useAgain } from "@/shared/again"
 import { Asking, Person, ReasonWindow, useDecide, useOrg, useRoleChoices } from "./parts"
 import { Event } from "@/shared/RoleEvent"
+import { RoleRuns } from "./RoleRuns"
 
 /** One Work Role at one of its levels: who asks for it, who is in it, and its trainers. */
 export function Role() {
@@ -72,6 +73,7 @@ function One({ w, site }: { w: WorkRole; site?: OrgSite }) {
               </Table>
             )}
           </section>
+          <RoleRuns of={w.id} />
         </div>
         <Trainers w={w} />
       </div>

@@ -5,7 +5,7 @@ import { Home } from "./Home"
 
 const Learning = onOpen(() => import("./Learning"), "Learning")
 const SimulationPage = onOpen(() => import("@/shared/SimulationPage"), "SimulationPage")
-const Simulations = onOpen(() => import("./Learning"), "Simulations")
+const Simulations = onOpen(() => import("./Simulations"), "Simulations")
 const portfolioPaths = ["/learning", "/learning/saved", "/learning/results", "/learning/agenda"]
 const LearnCourses = onOpen(() => import("./Courses"), "LearnCourses")
 const LearnCoursePage = onOpen(() => import("@/shared/LearnCourse"), "LearnCoursePage")
@@ -30,7 +30,7 @@ const MENU: MenuEntry[] = [
 const PAGES: SitePage[] = [
   ...portfolioPaths.map(path => ({ path, title: "Portfolio", Page: Learning })),
   { path: "/simulations/:id", title: "Simulation", Page: SimulationPage },
-  { path: "/simulations", title: "Simulations", Page: Simulations },
+  { path: "/simulations", title: "Simulations", Page: Simulations, wide: true },
   { path: "/", title: "Home", Page: Home },
   { path: "/campaigns", title: "Paths", Page: Paths },
   { path: "/campaigns/explore/:key", title: "Path", Page: Explore },

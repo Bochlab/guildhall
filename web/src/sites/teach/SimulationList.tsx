@@ -1,8 +1,8 @@
-import { ArrowRight, CalendarDays, Radio, Users } from "lucide-react"
+import { ArrowRight, CalendarDays, Radio, UserX, Users } from "lucide-react"
 import { useEffect } from "react"
 import { Link, useNavigationType, useSearchParams } from "react-router"
 import type { Page, SimulationRow } from "@/api/types"
-import { Badge, EmptyState, Loading, ReadError } from "@/components/ui"
+import { Avatar, Badge, EmptyState, Loading, nameOf, ReadError } from "@/components/ui"
 import { minute } from "@/lib/format"
 import { Listing, paged } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
@@ -16,23 +16,26 @@ const groups = ["live", "upcoming", "history"]
 const filters: Record<string, string> = { live: "Live", upcoming: "Upcoming", history: "History", attention: "Needs attention" }
 
 function Row({ run, only = "", selected = false }: { run: SimulationRow; only?: string; selected?: boolean }) {
-  const { id, name, state, startsAt, participants, issues, ready } = run
+  const { id, name, state, startsAt, participants, ready, lead, nobody } = run
+  const issues = run.issues - Number(!!nobody) // that nobody is left says itself
   const ended = state === "ended"
-  const action = ended ? issues ? "Track cleanup" : run.cancelled ? "View cancellation" : "View results" : issues ? "Review seats" :
+  const action = nobody && !ended ? "Name somebody" : ended ? issues ? "Track cleanup" : run.cancelled ? "View cancellation" : "View results" : issues ? "Review seats" :
     state === "scheduled" ? "Review setup" : state === "preparing" && ready === participants ? "Review release" : "Open roster"
   return <li>
     <Link className={`way ${selected ? "main" : ""}`} aria-current={selected || undefined} to={directory + "?id=" + id + (only ? "&only=" + only : "")}>
       <span className="grid min-w-0 flex-1 basis-56 gap-1">
         <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={state === "live" ? "ok" : "dim"}>{run.cancelled ? "Cancelled" : labels[state]}</Badge>
+          <Badge tone={state === "live" ? "ok" : state === "preparing" ? "warn" : "dim"}>{run.cancelled ? "Cancelled" : labels[state]}</Badge>
           <b className="text-lead [overflow-wrap:anywhere]">{name}</b>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-small text-muted">
           <CalendarDays size={15} aria-hidden />{minute(startsAt)}
           <Users size={15} aria-hidden />{participants} participant{participants !== 1 && "s"}
+          {lead && <span className="flex items-center gap-1.5"><Avatar email={lead.email} avatar={lead.avatar} size={20} /><span title={lead.email}>{nameOf(lead.email, lead.name)} leads</span></span>}
         </span>
       </span>
       <span className="acts">
+        {nobody && <Badge tone="warn"><UserX aria-hidden /> Nobody to run it</Badge>}
         {issues > 0 ? <Badge tone="warn">{issues} {ended ? "pending removal" : issues === 1 ? "needs attention" : "need attention"}</Badge> :
           state !== "scheduled" && !ended && <span className="text-small">{ready} ready</span>}
         <b className="flex items-center gap-2 text-green">{action}<ArrowRight size={17} aria-hidden /></b>

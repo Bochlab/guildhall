@@ -8,6 +8,9 @@ import { plural } from "@/lib/course"
 import { minute } from "@/lib/format"
 import { isUnsaved } from "@/lib/unsaved"
 import { useMe } from "@/shared/me"
+import { BlueprintArt, CARDS } from "@/shared/Art"
+import { FaceOf } from "@/shared/Picker"
+import { Stats } from "@/components/more"
 import { Standing } from "./Standing"
 
 /** Projects in one panel, each a link to its page. repo names its repository. */
@@ -41,9 +44,9 @@ export function ProjectRows({ label, of, repo }: { label: string; of: Project[];
 }
 
 /** Projects under a title, with a line on them. none: what stands there without any. */
-export function ProjectSection({ cards, title, line, none, of, repo }: { cards?: boolean; title: string; line?: string; none?: ReactNode; of: Project[]; repo?: (p: Project) => string | undefined }) {
+export function ProjectSection({ cards, title, line, none, of, repo }: { cards?: Project["kind"] | false; title: string; line?: string; none?: ReactNode; of: Project[]; repo?: (p: Project) => string | undefined }) {
   const id = useId()
-  return <section aria-labelledby={id}><h2 id={id} className={`section-title ${line ? "mb-1" : "mb-2.5"}`}>{title}</h2>{line && <p className="mb-2.5 text-small text-muted">{line}</p>}{of.length === 0 ? none : cards ? <CourseCards label={title} of={of} /> : <ProjectRows label={title} of={of} repo={repo} />}</section>
+  return <section aria-labelledby={id}><h2 id={id} className={`section-title ${line ? "mb-1" : "mb-2.5"}`}>{title}</h2>{line && <p className="mb-2.5 text-small text-muted">{line}</p>}{of.length === 0 ? none : cards === "design" ? <DesignCards label={title} of={of} /> : cards ? <CourseCards label={title} of={of} /> : <ProjectRows label={title} of={of} repo={repo} />}</section>
 }
 
 /** What an archive or a repository brought. */
@@ -79,5 +82,35 @@ function CourseCards({ label, of }: { label: string; of: Project[] }) {
         </div>
       </Link>
     </li>)}
+  </ul>
+}
+
+/** Range designs as cards: what each looks like, what one Range of it takes, what uses it and where it stands. */
+function DesignCards({ label, of }: { label: string; of: Project[] }) {
+  const me = useMe()
+  return <ul className={CARDS} aria-label={label}>
+    {of.map((p) => {
+      const d = p.design
+      const uses = d ? [d.courses && plural(d.courses, "Course"), d.scenarios && plural(d.scenarios, "Scenario")].filter(Boolean) : []
+      return <li key={p.id} data-key={`design:${p.slug}`} className="flex">
+        <Link className="bp" to={projectPath(p.id)}>
+          <BlueprintArt b={{ id: d?.blueprintId ?? 0, banner: !!d?.banner, tags: d?.tags ?? [], vms: (d?.templates ?? []).map((template) => ({ template })) }} />
+          <div className="flex flex-1 flex-col gap-3 px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
+            <b className="font-display text-lead">{p.title || p.slug}</b>
+            {d ? <Stats of={[[d.vms, d.vms === 1 ? "VM" : "VMs"], [Number(d.ram.toFixed(1)) + " GB", "RAM"], [d.courses + d.scenarios, d.courses + d.scenarios === 1 ? "use" : "uses"]]} /> : <p className="text-small text-gold">Its range config cannot be read yet. Open it to see why.</p>}
+            {d && <p className="text-small text-muted">{uses.length ? `In ${uses.join(" and ")}` : "Nothing uses it yet"}</p>}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!!p.live && <Badge tone="ok">Live v{p.live}</Badge>}
+              <Standing p={p} under={label} />
+              {p.waits && p.state === "returned" && <Badge tone="warn">Sent back to you</Badge>}
+              {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
+              {p.reports > 0 && <Badge tone="warn"><Flag aria-hidden /> {plural(p.reports, "report")}</Badge>}
+              {p.sourceId > 0 && <Badge tone="info"><GitBranch aria-hidden /> Linked</Badge>}
+            </div>
+            <div className="mt-auto border-t border-line pt-2.5">{d?.by ? <FaceOf p={d.by} line={`Saved ${minute(p.savedAt)}${p.savedByKey ? " with an API key" : ""}`} /> : <span className="text-small text-muted">Saved by {nameOf(p.savedBy)}, {minute(p.savedAt)}</span>}</div>
+          </div>
+        </Link>
+      </li>
+    })}
   </ul>
 }

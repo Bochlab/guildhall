@@ -20,8 +20,10 @@ import (
 
 func (s *Server) simulationOK(w http.ResponseWriter, err error) bool {
 	switch {
-	case errors.Is(err, catalog.ErrScenario), errors.Is(err, catalog.ErrRoster), errors.Is(err, catalog.ErrRoleRoster), errors.Is(err, catalog.ErrRunner), errors.Is(err, catalog.ErrNoRunner), errors.Is(err, catalog.ErrYourself), errors.Is(err, catalog.ErrLeave), errors.Is(err, catalog.ErrLead):
+	case errors.Is(err, catalog.ErrScenario), errors.Is(err, catalog.ErrRoster), errors.Is(err, catalog.ErrRoleRoster), errors.Is(err, catalog.ErrRunner), errors.Is(err, catalog.ErrNoRunner), errors.Is(err, catalog.ErrYourself), errors.Is(err, catalog.ErrLead):
 		fail(w, 400, err.Error())
+	case errors.Is(err, catalog.ErrLeave):
+		reply(w, 400, api.Error{Error: err.Error(), Code: "leave"})
 	case errors.Is(err, catalog.ErrSimulation):
 		fail(w, 409, err.Error())
 	default:

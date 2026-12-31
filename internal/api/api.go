@@ -914,6 +914,7 @@ type CheckResult struct {
 type CourseTrainee struct {
 	ID     int64  `json:"id"`
 	Email  string `json:"email"`
+	Name   string `json:"name"`
 	Avatar string `json:"avatar"`
 	// Classes are the names of the Classes the person learns in, in order.
 	Classes []string `json:"classes"`
@@ -2655,6 +2656,23 @@ type Project struct {
 	Waits bool `json:"waits"`
 	// Reports counts what learners reported on the Course that is still open.
 	Reports int32 `json:"reports"`
+	// Design is what the list of Range designs says of one; only that list has it, and only where its range config reads.
+	Design *DesignCard `json:"design,omitempty"`
+}
+
+// DesignCard is a Range design in the list: its art, what one Range of it takes, and how many published Courses and
+// Scenarios start from it. They are those of the release people get, else of the newest one, else of the draft.
+type DesignCard struct {
+	BlueprintID int64    `json:"blueprintId,omitempty"`
+	Banner      bool     `json:"banner,omitempty"`
+	Tags        []string `json:"tags"`
+	Templates   []string `json:"templates"`
+	VMs         int      `json:"vms"`
+	RAM         float64  `json:"ram"`
+	Courses     int32    `json:"courses"`
+	Scenarios   int32    `json:"scenarios"`
+	// By is who saved it last, while they have an account.
+	By *OrgFace `json:"by,omitempty"`
 }
 
 // ProjectDetail is a project's page.
@@ -3263,6 +3281,8 @@ type TemplateReview struct {
 
 // ActiveCourse is one learner on their retained Course release.
 type ActiveCourse struct {
+	// Tries is how often they pressed Submit in NextUnit, on any version, without passing it.
+	Tries int `json:"tries,omitempty"`
 	NextUnit      string `json:"nextUnit,omitempty"`
 	RangeState    string `json:"rangeState,omitempty"`
 	CourseTrainee `tstype:",extends"`
@@ -3339,6 +3359,8 @@ type Simulation struct {
 	Rules     string          `json:"rules,omitempty"`
 	Resources string          `json:"resources,omitempty"`
 	Task      *SimulationTask `json:"task,omitempty"`
+	// Banner is the Range design release whose own picture stands for it; 0 for one without a picture.
+	Banner int64 `json:"banner,omitempty"`
 	// Lead is who leads it now, for those who take part too. Nobody leads it once whoever did may not run it any more.
 	Lead *OrgFace `json:"lead,omitempty"`
 	// Runners says who may run it, to those who may.

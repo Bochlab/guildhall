@@ -1,10 +1,11 @@
 import { Check, Clock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { Organization, OrgPerson } from "@/api/types"
-import { CheckRow, CopyButton, RankFilter, StatusBadge } from "@/components/more"
+import { CheckRow, Choice, CopyButton, RankFilter, Stats, StatusBadge } from "@/components/more"
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { RANKS } from "@/lib/course"
+import { Hero } from "@/shared/Art"
 import Changes from "@/shared/Changes"
 import Highlight from "@/shared/Highlight"
 import { Cell, NoCell, Table } from "@/shared/Listing"
@@ -84,7 +85,7 @@ function Buttons() {
 }
 
 function Fields() {
-  const [search, setSearch] = useState(""), [rank, setRank] = useState("")
+  const [search, setSearch] = useState(""), [rank, setRank] = useState(""), [way, setWay] = useState("add")
   return (
     <div className="panel grid gap-4 md:grid-cols-2">
       <div><Label htmlFor="g-name" className="mb-1.5">Name</Label><Input id="g-name" placeholder="Day Watch" /></div>
@@ -93,6 +94,10 @@ function Fields() {
       <div><p className="mb-1.5 text-ui font-semibold">Search</p><SearchBox label="Search people" value={search} onChange={setSearch} /></div>
       <Label className="self-end pb-2"><input type="checkbox" defaultChecked className="size-4" /> Trainer of this Work Role</Label>
       <div className="md:col-span-2"><RankFilter ranks={RANKS.slice(0, 4)} counts={{ E: 4, D: 3, C: 2, B: 1 }} total={10} value={rank} onChange={setRank} /></div>
+      <fieldset className="grid gap-2 sm:grid-cols-2 md:col-span-2"><legend className="mb-1.5 text-ui font-semibold">Choice, where each way needs a word</legend>
+        <Choice name="g-way" title="Add only" checked={way === "add"} onPick={() => setWay("add")}>Nothing starts.</Choice>
+        <Choice name="g-way" title="Add and deploy" checked={way === "deploy"} onPick={() => setWay("deploy")}>2 more Ranges start now.</Choice>
+      </fieldset>
     </div>
   )
 }
@@ -139,15 +144,16 @@ export function Gallery() {
         <ul className="chk panel text-small"><CheckRow state="ok" name="Database" value="Current" /><CheckRow state="warn" name="Storage" value="82% used" /><CheckRow state="fail" name="Ludus" value="No answer" /></ul>
       </Family>
 
-      <Family id="bars" title="Bars" from="Bar in ui.tsx; its colors in web/src/lib/bar.ts" rule="A bar that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse it turns round. The number stands beside it.">
+      <Family id="bars" title="Bars and numbers" from="Bar in ui.tsx; its colors in web/src/lib/bar.ts; Stats in more.tsx" rule="A bar that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse it turns round. The number stands beside it.">
         <div className="panel grid gap-3.5">
           {[["Host Analyst, Basic", 2, 10, "done"], ["Network Analyst, Basic", 6, 10, "done"], ["Linux Triage", 10, 10, "done"], ["Server RAM", 58, 64, "load"], ["XP to the next Level", 260, 400, "xp"]].map(([label, value, max, kind]) => (
             <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-small"><span>{label}</span><span>{value} of {max}</span><Bar label={String(label)} value={Number(value)} max={Number(max)} kind={kind as "done" | "load" | "xp"} className="col-span-2" /></div>
           ))}
         </div>
+        <div className="max-w-md"><One name="Stats, a few numbers side by side"><div className="w-full"><Stats of={[[4, "VMs"], ["18 GB", "RAM"], [3, "Courses"]]} /></div></One></div>
       </Family>
 
-      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
+      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter and Choice in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
 
       <Family id="tables" title="Tables" from="Table, Cell and NoCell in web/src/shared/Listing.tsx" rule="A number stands in the middle under its heading (nums, num). A phone shows each row as a card. A name in a list starts with a capital in each word.">
         <Table label="Teams" head={["Team", "People", "Lead", null]} nums={["People"]}>
@@ -171,7 +177,8 @@ export function Gallery() {
         <div className="flex flex-wrap gap-2.5">{AVATARS.map((a) => <span key={a} title={a}><Avatar email="" avatar={a} size={44} /></span>)}</div>
       </Family>
 
-      <Family id="art" title="Banners and art" from="web/public/art; BlueprintArt and CourseArt in web/src/shared/Art.tsx" rule={<>16-bit pixel art on its own night. Make more with the <code>guildhall-art</code> skill, so that it matches.</>}>
+      <Family id="art" title="Banners and art" from="web/public/art; BlueprintArt, CourseArt and Hero in web/src/shared/Art.tsx" rule={<>16-bit pixel art on its own night. Hero heads a page or a list with one thing that comes first. Make more with the <code>guildhall-art</code> skill, so that it matches.</>}>
+        <Hero src="/art/banner-blue.png"><div className="flex gap-2"><Badge tone="ok">Live</Badge></div><h3 className="name">Night Watch</h3><p>Find out what the visitor did before they return.</p><div><Button type="button" variant="normal">Open</Button></div></Hero>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4">{BANNERS.map((b) => <figure key={b}><img src={`/art/banner-${b}.png`} alt="" className="pixelated w-full rounded-lg border border-line" /><figcaption className="mt-1 font-mono text-count text-muted">banner-{b}.png</figcaption></figure>)}</div>
         <Row>{EMPTY.map((e) => <One key={e} name={`empty-${e}.png`}><img src={`/art/empty-${e}.png`} alt="" className="pixelated size-24" /></One>)}</Row>
       </Family>
