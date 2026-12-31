@@ -19,7 +19,10 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/jobs"
 )
@@ -610,6 +613,43 @@ func (id *Identity) SetAvatar(ctx context.Context, p Person, avatar string) erro
 		return ErrBadAvatar
 	}
 	return id.q.SetAvatar(ctx, db.SetAvatarParams{ID: p.ID, Avatar: avatar})
+}
+
+// maxName is the longest name of a person, in characters.
+const maxName = 80
+
+// ErrBadName refuses a name nobody could read as one.
+var ErrBadName = fmt.Errorf("a name is one line of at most %d characters, without an @", maxName)
+
+// CleanName is a person's name as Guildhall keeps it. It may be empty, and never looks like an email address: a page shows
+// the name where another person's address stands without one.
+func CleanName(name string) (string, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if utf8.RuneCountInString(name) > maxName || strings.Contains(name, "@") || strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return "", ErrBadName
+	}
+	return name, nil
+}
+
+// SetName records how the person is shown; empty shows their email's first part.
+func (id *Identity) SetName(ctx context.Context, personID int64, name string) (Person, error) {
+	name, err := CleanName(name)
+	if err != nil {
+		return Person{}, err
+	}
+	p, err := id.q.SetName(ctx, db.SetNameParams{ID: personID, Name: name})
+	return p, db.NoRow(err, ErrNoPerson)
+}
+
+// Names are the names people chose, of those p meets by email: Instructors and Admins read everyone's, an Author those of
+// all staff, and anybody those of who assigned something to them.
+func (id *Identity) Names(ctx context.Context, p Person) ([]api.Named, error) {
+	rows, err := id.q.NamesFor(ctx, db.NamesForParams{Everyone: p.IsAdmin || p.IsInstructor, Staff: p.IsAuthor, PersonID: p.ID})
+	out := make([]api.Named, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, api.Named{Email: r.Email, Name: r.Name})
+	}
+	return out, err
 }
 
 // RevokeAll ends every login except the one holding keep, the Admin who asked, and returns how many live ones it

@@ -60,6 +60,9 @@ func New(pool *db.DB, lc *ludus.Client, secret []byte) *Catalog {
 	return c
 }
 
+// Pool is the database the catalog works on.
+func (c *Catalog) Pool() *db.DB { return c.pool }
+
 // Blueprints lists every Blueprint version with its Dependencies, what
 // blocks or warns about approving it.
 func (c *Catalog) Blueprints(ctx context.Context) ([]api.Blueprint, error) {

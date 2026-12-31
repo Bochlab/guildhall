@@ -27,6 +27,7 @@ type asked func(http.ResponseWriter, *http.Request, identity.Person)
 type guard struct {
 	open    bool // no login is asked for
 	may     func(identity.Person) bool
+	works   func(identity.Login) bool                     // or, of who works in an Organization: that is no role of the person
 	refusal string                                        // what anyone else is told
 	refused func(*Server, *http.Request, identity.Person) // what a refusal ends, if anything
 	within  time.Duration                                 // bounds the answer, the sign-in check included
@@ -52,22 +53,36 @@ var (
 	content     = &guard{may: func(p identity.Person) bool { return staff(p) || catalog.Author(p) }, refusal: "only Authors, Instructors and Admins can do this"}
 	admin       = &guard{may: isAdmin, refusal: "only Admins can do this"}
 	adminInTime = &guard{may: isAdmin, refusal: admin.refusal, within: healthWithin}
+
+	// owner runs an Organization, and trainer decides in a Work Role. Which one it is, the handler asks (package org).
+	owner   = &guard{works: func(l identity.Login) bool { return l.Owner }, refusal: "only Owners of an Organization and Admins can do this"}
+	trainer = &guard{works: func(l identity.Login) bool { return l.Owner || l.Trainer }, refusal: "only Owners, trainers and Admins work in Org"}
+	// worker is whoever something waits for: they have a site besides Learn and Arena.
+	worker = &guard{works: func(l identity.Login) bool { return trainer.lets(l) || content.lets(l) }, refusal: "only people who work in Teach, Org or the Forge can do this"}
 )
+
+// lets reports whether the guard lets in l.
+func (g *guard) lets(l identity.Login) bool {
+	if g.works != nil {
+		return g.works(l)
+	}
+	return g.may(l.Person)
+}
 
 func isAdmin(p identity.Person) bool { return p.IsAdmin }
 
-// sites are the five sites of the web app and who may enter each, by the guard its routes have: the menu shows a person
+// sites are the six sites of the web app and who may enter each, by the guard its routes have: the menu shows a person
 // what the server lets them do.
 var sites = []struct {
 	name string
 	who  *guard
-}{{"learn", everyone}, {"arena", everyone}, {"teach", instructor}, {"forge", author}, {"admin", admin}}
+}{{"learn", everyone}, {"arena", everyone}, {"teach", instructor}, {"org", trainer}, {"forge", author}, {"admin", admin}}
 
-// sitesOf is where p may go. A login another LMS opened has its one Range Unit and no site.
-func sitesOf(p identity.Person) []string {
+// sitesOf is where l may go. A login another LMS opened has its one Range Unit and no site.
+func sitesOf(l identity.Login) []string {
 	out := []string{}
 	for _, x := range sites {
-		if !p.LmsID.Valid && x.who.may(p) {
+		if !l.LmsID.Valid && x.who.lets(l) {
 			out = append(out, x.name)
 		}
 	}
@@ -96,7 +111,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/me", everyone, s.me},
 		{"POST /api/view-as", everyone, sent(s.viewAs)},
 		{"GET /api/status", everyone, s.status},
-		{"GET /api/waiting", content, s.waiting},
+		{"GET /api/waiting", worker, s.waiting},
 		{"GET /api/events", everyone, s.events},
 		{"GET /api/forge/scenarios", author, shows(s.catalogErr, s.scenarios)},
 		{"GET /api/forge/scenarios/choices", author, shows(s.catalogErr, s.scenarioChoices)},
@@ -105,7 +120,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/ranges/{range}/retry", admin, s.removeSeat(true)},
 		{"POST /api/teach/simulations/{id}/ranges/{range}/clear", instructor, s.removeSeat(false)},
 		{"GET /api/teach/simulations/{id}/ranges/{range}", instructor, s.inspectSeat},
-		{"GET /api/teach/simulations/people", instructor, shows(s.catalogErr, s.simulationPeople)},
+		{"GET /api/teach/choices", instructor, shows(s.catalogErr, s.choices)},
 		{"GET /api/teach/simulations/page", instructor, shows(s.catalogErr, s.simulationsPage)},
 		{"GET /api/teach/simulations/{id}", instructor, s.simulationList(false)},
 		{"GET /api/teach/simulations", instructor, s.simulationList(false)},
@@ -121,12 +136,36 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/end", instructor, s.simulationAction("end")},
 		{"POST /api/teach/simulations/{id}/reschedule", instructor, s.simulationAction("reschedule")},
 		{"POST /api/teach/simulations/{id}/cancel", instructor, s.simulationAction("cancel")},
+		{"GET /api/org", trainer, s.onReach(s.orgSite)},
+		{"GET /api/org/{id}", owner, s.onReach(s.orgPage)},
+		{"GET /api/org/{id}/people/page", owner, s.onReach(s.orgPeople)},
+		{"POST /api/org/{id}/people", owner, sent(s.changeOrgPeople)},
+		{"POST /api/org/{id}/invites", owner, sent(s.orgInvite)},
+		{"POST /api/org/{id}/roles", owner, sent(s.createRole)},
+		{"POST /api/org/{id}/levels", owner, sent(s.setLevels)},
+		{"POST /api/org/{id}/teams", owner, sent(s.createTeam)},
+		{"POST /api/org/{id}", owner, sent(s.changeOrganization)},
+		{"GET /api/work-roles/{id}", trainer, s.onReach(s.workRole)},
+		{"POST /api/work-roles/{id}", owner, sent(s.changeRole)},
+		{"GET /api/work-roles/{id}/choices", trainer, s.onReach(s.roleChoices)},
+		{"POST /api/work-roles/{id}/trainers", trainer, sent(s.setTrainer)},
+		{"GET /api/work-roles/{id}/people/{person}", trainer, s.onReach(s.roleHistory)},
+		{"POST /api/work-roles/{id}/people/{person}/{decision}", trainer, sent(s.decideRole)},
+		{"GET /api/learn/roles", everyone, shows(s.readErr, s.learnRoles)},
+		{"POST /api/learn/roles/{id}/{step}", everyone, sent(s.askRole)},
+		{"GET /api/organizations", admin, shows(s.readErr, s.organizations)},
+		{"POST /api/organizations", admin, sent(s.createOrganization)},
+		{"POST /api/organizations/{id}", admin, sent(s.changeOrganization)},
+		{"POST /api/organizations/{id}/owners", admin, sent(s.setOwner)},
 		{"GET /api/home", everyone, s.home},
 		{"GET /api/learn/history/page", everyone, s.history},
 		{"POST /api/learn/courses/{slug}/start", everyone, sent(s.startCourse)},
 		{"GET /api/teaching/active", instructor, shows(s.catalogErr, s.activeCourses)},
 		{"GET /api/courses/{id}/guide", instructor, s.guide},
 		{"POST /api/courses/{id}/guide", instructor, sent(s.writeGuide)},
+		{"POST /api/me/name", everyone, sent(s.setOwnName)},
+		{"GET /api/names", everyone, s.names},
+		{"POST /api/people/{id}/name", admin, onID(s.setName)},
 		{"POST /api/me/password", everyone, sent(s.changePassword)},
 		{"POST /api/me/ludus-key", instructor, s.ludusKey},
 		{"POST /api/invites", instructor, sent(s.invite)},
@@ -152,6 +191,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/classes", instructor, shows(s.classErr, s.classes)},
 		{"POST /api/classes", instructor, sent(s.createClass)},
 		{"POST /api/classes/{id}", admin, onID(s.renameClass)},
+		{"POST /api/classes/{id}/people", instructor, sent(s.changeLearners)},
 		{"POST /api/classes/{id}/learners", instructor, onID(s.setLearner)},
 		{"POST /api/classes/{id}/instructors", instructor, onID(s.setInstructor)},
 		{"POST /api/classes/{id}/delete", admin, onID(s.deleteClass)},
@@ -330,7 +370,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 // register puts the routes on mux, each behind its guard.
 func (s *Server) register(mux *http.ServeMux, all []endpoint) error {
 	for _, rt := range all {
-		if rt.who == nil || !rt.who.open && rt.who.may == nil {
+		if rt.who == nil || !rt.who.open && rt.who.may == nil && rt.who.works == nil {
 			return fmt.Errorf("server: %s does not say who may use it", rt.pattern)
 		}
 		var h http.Handler = s.guarded(rt)
@@ -352,11 +392,12 @@ func (s *Server) guarded(rt endpoint) http.HandlerFunc {
 			rt.do(w, r, identity.Person{})
 			return
 		}
-		p, ok := s.person(w, r)
+		l, ok := s.asking(w, r)
 		if !ok {
 			return
 		}
-		if !rt.who.may(p) {
+		p := l.Person
+		if !rt.who.lets(l) {
 			if rt.who.refused != nil {
 				rt.who.refused(s, r, p)
 			}

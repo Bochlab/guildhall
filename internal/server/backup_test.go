@@ -138,6 +138,11 @@ func TestABackupRestoresIntoAnEmptyInstallation(t *testing.T) {
 	}
 	a.sql("INSERT INTO sources (url, ref, private, credential, commit_id, linked_by, created_by) VALUES ('https://git.example/x', 'main', false, $1, 'abc', 1, 'admin@example.com')", []byte{1, 2})
 	a.sql("INSERT INTO test_runs (release_id, unit, person, email, range_id, state, answers, untouched, solved) SELECT id, 'one', 1, 'admin@example.com', 1, 'passed', '{}', '[]', '[]' FROM releases LIMIT 1")
+	soc := a.organization(admin, "SOC", "ann@example.com")
+	soc.trainer("tom@example.com", soc.role("Analyst"))
+	a.must(201, a.do("POST", soc.at("/teams"), map[string]any{"name": "Night shift"}, "Cookie", soc.owner))
+	a.sql("INSERT INTO work_role_people (work_role_id, person_id, state) SELECT id, 1, 'active' FROM work_roles")
+	a.sql("INSERT INTO work_role_events (role_person_id, kind, by_id) SELECT id, 'assigned', 1 FROM work_role_people")
 	a.rg.Stop(t.Context()) // nothing writes between the backup and the comparison
 	code, file, errs := a.backupCmd(nil, "backup")
 	if code != 0 || !strings.Contains(errs, "keep it private") {
@@ -173,7 +178,7 @@ func TestABackupRestoresIntoAnEmptyInstallation(t *testing.T) {
 		t.Fatalf("the tables: %v\nrestored: %v", slices.Sorted(maps.Keys(was)), slices.Sorted(maps.Keys(is)))
 	}
 	for name, rows := range was {
-		if len(rows) == 0 && slices.Contains([]string{"course_people", "course_designs", "sources", "projects", "project_files", "revisions", "revision_files", "releases", "test_runs"}, name) {
+		if len(rows) == 0 && slices.Contains([]string{"course_people", "course_designs", "sources", "projects", "project_files", "revisions", "revision_files", "releases", "test_runs", "organizations", "organization_people", "proficiency_levels", "work_roles", "work_role_trainers", "work_role_people", "work_role_events"}, name) {
 			t.Errorf("%s has no row to restore", name)
 		}
 		if !slices.Equal(rows, is[name]) && name != "launches" && name != "deliveries" { // a restore ends launches

@@ -13,8 +13,9 @@ import (
 const acceptInvite = `-- name: AcceptInvite :one
 UPDATE people SET password_hash = $1, invite_hash = NULL, invite_expires_at = NULL
 WHERE people.invite_hash = $2 AND people.invite_expires_at > $3 AND NOT people.disabled
-    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
-RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type AcceptInviteParams struct {
@@ -56,6 +57,7 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (Per
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -467,7 +469,7 @@ func (q *Queries) AddLMS(ctx context.Context, arg AddLMSParams) (int64, error) {
 }
 
 const addLMSPerson = `-- name: AddLMSPerson :one
-INSERT INTO people (email, password_hash, lms_id, lms_home, lms_name) VALUES ($1, '', $2, $3, $4) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+INSERT INTO people (email, password_hash, lms_id, lms_home, lms_name) VALUES ($1, '', $2, $3, $4) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type AddLMSPersonParams struct {
@@ -515,6 +517,7 @@ func (q *Queries) AddLMSPerson(ctx context.Context, arg AddLMSPersonParams) (Per
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -650,6 +653,29 @@ func (q *Queries) AddLaunch(ctx context.Context, arg AddLaunchParams) (int64, er
 	return id, err
 }
 
+const addLevel = `-- name: AddLevel :one
+INSERT INTO proficiency_levels (organization_id, name, key, place) VALUES ($1, $2, $3, $4) RETURNING id
+`
+
+type AddLevelParams struct {
+	OrganizationID int64
+	Name           string
+	Key            string
+	Place          int64
+}
+
+func (q *Queries) AddLevel(ctx context.Context, arg AddLevelParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, addLevel,
+		arg.OrganizationID,
+		arg.Name,
+		arg.Key,
+		arg.Place,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const addLogin = `-- name: AddLogin :exec
 INSERT INTO sessions (token_hash, person_id, expires_at) VALUES ($1, $2, $3)
 `
@@ -663,6 +689,26 @@ type AddLoginParams struct {
 func (q *Queries) AddLogin(ctx context.Context, arg AddLoginParams) error {
 	_, err := q.db.ExecContext(ctx, addLogin, arg.TokenHash, arg.PersonID, arg.ExpiresAt)
 	return err
+}
+
+const addOrganizationPerson = `-- name: AddOrganizationPerson :execrows
+INSERT INTO organization_people (organization_id, person_id) SELECT CAST($1 AS bigint), p.id FROM people p
+WHERE p.id = $2 AND NOT p.deleting AND p.lms_id IS NULL
+ON CONFLICT (organization_id, person_id) DO NOTHING
+`
+
+type AddOrganizationPersonParams struct {
+	OrganizationID int64
+	PersonID       int64
+}
+
+// Nobody being deleted joins one, nor an account of another LMS.
+func (q *Queries) AddOrganizationPerson(ctx context.Context, arg AddOrganizationPersonParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, addOrganizationPerson, arg.OrganizationID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const addProject = `-- name: AddProject :one
@@ -961,6 +1007,46 @@ func (q *Queries) AddRevisionFile(ctx context.Context, arg AddRevisionFileParams
 	return err
 }
 
+const addRoleEvent = `-- name: AddRoleEvent :exec
+INSERT INTO work_role_events (role_person_id, kind, by_id, at, reason) VALUES ($1, $2, $3, $4, $5)
+`
+
+type AddRoleEventParams struct {
+	RolePersonID int64
+	Kind         string
+	ByID         sql.NullInt64
+	At           Time
+	Reason       string
+}
+
+func (q *Queries) AddRoleEvent(ctx context.Context, arg AddRoleEventParams) error {
+	_, err := q.db.ExecContext(ctx, addRoleEvent,
+		arg.RolePersonID,
+		arg.Kind,
+		arg.ByID,
+		arg.At,
+		arg.Reason,
+	)
+	return err
+}
+
+const addRolePerson = `-- name: AddRolePerson :one
+INSERT INTO work_role_people (work_role_id, person_id, state) VALUES ($1, $2, $3) RETURNING id
+`
+
+type AddRolePersonParams struct {
+	WorkRoleID int64
+	PersonID   int64
+	State      string
+}
+
+func (q *Queries) AddRolePerson(ctx context.Context, arg AddRolePersonParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, addRolePerson, arg.WorkRoleID, arg.PersonID, arg.State)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const addSeat = `-- name: AddSeat :exec
 INSERT INTO simulation_seats (simulation_id,person_id) VALUES ($1,$2)
 `
@@ -1119,6 +1205,23 @@ func (q *Queries) AddTestRun(ctx context.Context, arg AddTestRunParams) (TestRun
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const addTrainer = `-- name: AddTrainer :execrows
+INSERT INTO work_role_trainers (work_role_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddTrainerParams struct {
+	WorkRoleID int64
+	PersonID   int64
+}
+
+func (q *Queries) AddTrainer(ctx context.Context, arg AddTrainerParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, addTrainer, arg.WorkRoleID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const admitRange = `-- name: AdmitRange :exec
@@ -2047,6 +2150,51 @@ func (q *Queries) CarryLMSStatement(ctx context.Context, arg CarryLMSStatementPa
 	return err
 }
 
+const changeLevel = `-- name: ChangeLevel :exec
+UPDATE proficiency_levels SET name = $1, key = $2, place = $3 WHERE id = $4
+`
+
+type ChangeLevelParams struct {
+	Name  string
+	Key   string
+	Place int64
+	ID    int64
+}
+
+func (q *Queries) ChangeLevel(ctx context.Context, arg ChangeLevelParams) error {
+	_, err := q.db.ExecContext(ctx, changeLevel,
+		arg.Name,
+		arg.Key,
+		arg.Place,
+		arg.ID,
+	)
+	return err
+}
+
+const changeOrganization = `-- name: ChangeOrganization :execrows
+UPDATE organizations SET name = $1, key = $2, description = $3 WHERE id = $4
+`
+
+type ChangeOrganizationParams struct {
+	Name        string
+	Key         string
+	Description string
+	ID          int64
+}
+
+func (q *Queries) ChangeOrganization(ctx context.Context, arg ChangeOrganizationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, changeOrganization,
+		arg.Name,
+		arg.Key,
+		arg.Description,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const changeSimulation = `-- name: ChangeSimulation :execrows
 UPDATE simulations SET state = $1 WHERE id = $2 AND state = $3
 `
@@ -2059,6 +2207,35 @@ type ChangeSimulationParams struct {
 
 func (q *Queries) ChangeSimulation(ctx context.Context, arg ChangeSimulationParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, changeSimulation, arg.State, arg.ID, arg.Previous)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const changeWorkRole = `-- name: ChangeWorkRole :execrows
+UPDATE work_roles SET name = $1, key = $2, description = $3, archived_at = $4, revision = revision + 1
+WHERE id = $5 AND revision = $6
+`
+
+type ChangeWorkRoleParams struct {
+	Name        string
+	Key         string
+	Description string
+	ArchivedAt  Time
+	ID          int64
+	Base        int64
+}
+
+func (q *Queries) ChangeWorkRole(ctx context.Context, arg ChangeWorkRoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, changeWorkRole,
+		arg.Name,
+		arg.Key,
+		arg.Description,
+		arg.ArchivedAt,
+		arg.ID,
+		arg.Base,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -2561,6 +2738,19 @@ func (q *Queries) CountOtherSessions(ctx context.Context, arg CountOtherSessions
 	return count, err
 }
 
+const countOwners = `-- name: CountOwners :one
+SELECT count(*) FROM organization_people m JOIN people p ON p.id = m.person_id
+WHERE m.organization_id = $1 AND m.owner AND NOT p.disabled AND NOT p.deleting
+`
+
+// The Owners of an Organization who can sign in.
+func (q *Queries) CountOwners(ctx context.Context, organizationID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOwners, organizationID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPeople = `-- name: CountPeople :one
 SELECT count(*) FROM people
 `
@@ -2931,16 +3121,17 @@ func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) 
 }
 
 const createClass = `-- name: CreateClass :one
-INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id
+INSERT INTO classes (name, key, organization_id) VALUES ($1, $2, $3) RETURNING id
 `
 
 type CreateClassParams struct {
-	Name string
-	Key  string
+	Name           string
+	Key            string
+	OrganizationID sql.NullInt64
 }
 
 func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createClass, arg.Name, arg.Key)
+	row := q.db.QueryRowContext(ctx, createClass, arg.Name, arg.Key, arg.OrganizationID)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -2950,7 +3141,7 @@ const createOIDCPerson = `-- name: CreateOIDCPerson :one
 INSERT INTO people (email, password_hash, is_admin, admin_from_oidc, oidc_issuer, oidc_subject, sso_at)
 VALUES ($1, '', CAST($2 AS boolean), CAST($2 AS boolean), $3, $4, $5)
 ON CONFLICT (email) DO NOTHING
-RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type CreateOIDCPersonParams struct {
@@ -3002,12 +3193,36 @@ func (q *Queries) CreateOIDCPerson(ctx context.Context, arg CreateOIDCPersonPara
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
 
+const createOrganization = `-- name: CreateOrganization :one
+INSERT INTO organizations (parent_id, name, key, description) VALUES ($1, $2, $3, $4) RETURNING id
+`
+
+type CreateOrganizationParams struct {
+	ParentID    sql.NullInt64
+	Name        string
+	Key         string
+	Description string
+}
+
+func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganizationParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createOrganization,
+		arg.ParentID,
+		arg.Name,
+		arg.Key,
+		arg.Description,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createPerson = `-- name: CreatePerson :one
-INSERT INTO people (email, password_hash, is_admin, keeps_password) VALUES ($1, $2, true, true) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+INSERT INTO people (email, password_hash, is_admin, keeps_password) VALUES ($1, $2, true, true) RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type CreatePersonParams struct {
@@ -3049,6 +3264,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (Per
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -3199,6 +3415,31 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (i
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const createWorkRole = `-- name: CreateWorkRole :one
+INSERT INTO work_roles (organization_id, level_id, name, key, description) VALUES ($1, $2, $3, $4, $5) RETURNING id
+`
+
+type CreateWorkRoleParams struct {
+	OrganizationID int64
+	LevelID        sql.NullInt64
+	Name           string
+	Key            string
+	Description    string
+}
+
+func (q *Queries) CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createWorkRole,
+		arg.OrganizationID,
+		arg.LevelID,
+		arg.Name,
+		arg.Key,
+		arg.Description,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteAssignment = `-- name: DeleteAssignment :one
@@ -5092,7 +5333,7 @@ func (q *Queries) GetCampaignRubric(ctx context.Context, assignmentID int64) (st
 }
 
 const getClass = `-- name: GetClass :one
-SELECT id, name, key, created_at FROM classes WHERE id = $1
+SELECT id, name, key, created_at, organization_id FROM classes WHERE id = $1
 `
 
 func (q *Queries) GetClass(ctx context.Context, id int64) (Class, error) {
@@ -5103,6 +5344,7 @@ func (q *Queries) GetClass(ctx context.Context, id int64) (Class, error) {
 		&i.Name,
 		&i.Key,
 		&i.CreatedAt,
+		&i.OrganizationID,
 	)
 	return i, err
 }
@@ -5458,8 +5700,44 @@ func (q *Queries) GetLudusConnection(ctx context.Context) (LudusConnection, erro
 	return i, err
 }
 
+const getOrganization = `-- name: GetOrganization :one
+SELECT id, parent_id, name, key, description, example, created_at, retired_at FROM organizations WHERE id = $1
+`
+
+func (q *Queries) GetOrganization(ctx context.Context, id int64) (Organization, error) {
+	row := q.db.QueryRowContext(ctx, getOrganization, id)
+	var i Organization
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Name,
+		&i.Key,
+		&i.Description,
+		&i.Example,
+		&i.CreatedAt,
+		&i.RetiredAt,
+	)
+	return i, err
+}
+
+const getOrganizationPerson = `-- name: GetOrganizationPerson :one
+SELECT organization_id, person_id, owner FROM organization_people WHERE organization_id = $1 AND person_id = $2
+`
+
+type GetOrganizationPersonParams struct {
+	OrganizationID int64
+	PersonID       int64
+}
+
+func (q *Queries) GetOrganizationPerson(ctx context.Context, arg GetOrganizationPersonParams) (OrganizationPerson, error) {
+	row := q.db.QueryRowContext(ctx, getOrganizationPerson, arg.OrganizationID, arg.PersonID)
+	var i OrganizationPerson
+	err := row.Scan(&i.OrganizationID, &i.PersonID, &i.Owner)
+	return i, err
+}
+
 const getPerson = `-- name: GetPerson :one
-SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE id = $1
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name FROM people WHERE id = $1
 `
 
 func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
@@ -5495,12 +5773,13 @@ func (q *Queries) GetPerson(ctx context.Context, id int64) (Person, error) {
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
 
 const getPersonByEmail = `-- name: GetPersonByEmail :one
-SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE email = $1
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name FROM people WHERE email = $1
 `
 
 func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, error) {
@@ -5536,12 +5815,13 @@ func (q *Queries) GetPersonByEmail(ctx context.Context, email string) (Person, e
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
 
 const getPersonByOIDC = `-- name: GetPersonByOIDC :one
-SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE oidc_issuer = $1 AND oidc_subject = $2
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name FROM people WHERE oidc_issuer = $1 AND oidc_subject = $2
 `
 
 type GetPersonByOIDCParams struct {
@@ -5582,6 +5862,7 @@ func (q *Queries) GetPersonByOIDC(ctx context.Context, arg GetPersonByOIDCParams
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -5742,6 +6023,30 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Revis
 	return i, err
 }
 
+const getRolePerson = `-- name: GetRolePerson :one
+SELECT id, work_role_id, person_id, state, skillbook, qualified_at, revision FROM work_role_people WHERE work_role_id = $1 AND person_id = $2
+`
+
+type GetRolePersonParams struct {
+	WorkRoleID int64
+	PersonID   int64
+}
+
+func (q *Queries) GetRolePerson(ctx context.Context, arg GetRolePersonParams) (WorkRolePerson, error) {
+	row := q.db.QueryRowContext(ctx, getRolePerson, arg.WorkRoleID, arg.PersonID)
+	var i WorkRolePerson
+	err := row.Scan(
+		&i.ID,
+		&i.WorkRoleID,
+		&i.PersonID,
+		&i.State,
+		&i.Skillbook,
+		&i.QualifiedAt,
+		&i.Revision,
+	)
+	return i, err
+}
+
 const getScenario = `-- name: GetScenario :one
 SELECT id, name, description, blueprint_id, course_id, unit, previous, minutes, rules, resources, guide FROM scenarios WHERE id = $1
 `
@@ -5766,7 +6071,13 @@ func (q *Queries) GetScenario(ctx context.Context, id int64) (Scenario, error) {
 }
 
 const getSessionPerson = `-- name: GetSessionPerson :one
-SELECT people.id, people.email, people.password_hash, people.keeps_password, people.is_admin, people.created_at, people.is_instructor, people.ludus_user_id, people.invite_hash, people.invite_expires_at, people.reset_hash, people.reset_expires_at, people.disabled, people.ludus_user_linked, people.admin_from_oidc, people.avatar, people.deleting, people.erasing, people.oidc_issuer, people.oidc_subject, people.sso_link_issuer, people.sso_at, people.ludus_user_marker, people.is_author, people.ludus_user_attempted_at, people.lms_id, people.lms_home, people.lms_name, people.invited_by, sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
+SELECT people.id, people.email, people.password_hash, people.keeps_password, people.is_admin, people.created_at, people.is_instructor, people.ludus_user_id, people.invite_hash, people.invite_expires_at, people.reset_hash, people.reset_expires_at, people.disabled, people.ludus_user_linked, people.admin_from_oidc, people.avatar, people.deleting, people.erasing, people.oidc_issuer, people.oidc_subject, people.sso_link_issuer, people.sso_at, people.ludus_user_marker, people.is_author, people.ludus_user_attempted_at, people.lms_id, people.lms_home, people.lms_name, people.invited_by, people.name, sessions.view_as,
+    CAST((people.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
+        OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2 AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
     AND (people.lms_id IS NULL OR EXISTS (SELECT 1 FROM lms_sessions s JOIN lms ON lms.id = s.lms_id WHERE s.login = sessions.token_hash AND lms.enabled))
@@ -5780,8 +6091,11 @@ type GetSessionPersonParams struct {
 type GetSessionPersonRow struct {
 	Person Person
 	ViewAs string
+	Owns   bool
+	Trains bool
 }
 
+// owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
 func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonParams) (GetSessionPersonRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionPerson, arg.TokenHash, arg.Now)
 	var i GetSessionPersonRow
@@ -5815,7 +6129,10 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 		&i.Person.LmsHome,
 		&i.Person.LmsName,
 		&i.Person.InvitedBy,
+		&i.Person.Name,
 		&i.ViewAs,
+		&i.Owns,
+		&i.Trains,
 	)
 	return i, err
 }
@@ -5906,6 +6223,27 @@ func (q *Queries) GetTestRun(ctx context.Context, id int64) (TestRun, error) {
 		&i.Untouched,
 		&i.Solved,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getWorkRole = `-- name: GetWorkRole :one
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at FROM work_roles WHERE id = $1
+`
+
+func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
+	row := q.db.QueryRowContext(ctx, getWorkRole, id)
+	var i WorkRole
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.LevelID,
+		&i.Name,
+		&i.Key,
+		&i.Description,
+		&i.PathID,
+		&i.Revision,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
@@ -6563,7 +6901,8 @@ func (q *Queries) InstallDependency(ctx context.Context, id int64) error {
 }
 
 const inviteOpen = `-- name: InviteOpen :one
-SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL))
     WHERE p.invite_hash = $1 AND p.invite_expires_at > $2 AND NOT p.disabled)
 `
 
@@ -6583,10 +6922,11 @@ func (q *Queries) InviteOpen(ctx context.Context, arg InviteOpenParams) (bool, e
 const invitePerson = `-- name: InvitePerson :one
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
 ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
-    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))
         THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
-RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type InvitePersonParams struct {
@@ -6636,6 +6976,7 @@ func (q *Queries) InvitePerson(ctx context.Context, arg InvitePersonParams) (Per
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -6817,7 +7158,7 @@ func (q *Queries) LMSCourses(ctx context.Context, id int64) ([]string, error) {
 }
 
 const lMSPerson = `-- name: LMSPerson :one
-SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people WHERE lms_id = $1 AND lms_home = $2 AND lms_name = $3
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name FROM people WHERE lms_id = $1 AND lms_home = $2 AND lms_name = $3
 `
 
 type LMSPersonParams struct {
@@ -6859,6 +7200,7 @@ func (q *Queries) LMSPerson(ctx context.Context, arg LMSPersonParams) (Person, e
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -7250,6 +7592,61 @@ func (q *Queries) LastRevision(ctx context.Context, projectID int64) (Revision, 
 	return i, err
 }
 
+const lastRoleEvents = `-- name: LastRoleEvents :many
+SELECT r.work_role_id, r.person_id, e.kind, e.at, e.reason, CAST(coalesce(b.email, '') AS text) AS by_email, CAST(coalesce(b.name, '') AS text) AS by_name
+FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id
+JOIN work_role_events e ON e.id = (SELECT max(x.id) FROM work_role_events x WHERE x.role_person_id = r.id)
+LEFT JOIN people b ON b.id = e.by_id
+WHERE (CAST($1 AS bigint) = 0 OR w.organization_id = $1) AND (CAST($2 AS bigint) = 0 OR r.person_id = $2)
+`
+
+type LastRoleEventsParams struct {
+	OrganizationID int64
+	PersonID       int64
+}
+
+type LastRoleEventsRow struct {
+	WorkRoleID int64
+	PersonID   int64
+	Kind       string
+	At         Time
+	Reason     string
+	ByEmail    string
+	ByName     string
+}
+
+// The last decision about each person in each Work Role of an Organization, or with 0 of all.
+func (q *Queries) LastRoleEvents(ctx context.Context, arg LastRoleEventsParams) ([]LastRoleEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, lastRoleEvents, arg.OrganizationID, arg.PersonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastRoleEventsRow
+	for rows.Next() {
+		var i LastRoleEventsRow
+		if err := rows.Scan(
+			&i.WorkRoleID,
+			&i.PersonID,
+			&i.Kind,
+			&i.At,
+			&i.Reason,
+			&i.ByEmail,
+			&i.ByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastStored = `-- name: LastStored :one
 SELECT CAST((SELECT stored_at FROM cmi5_statements ORDER BY stored_at DESC LIMIT 1) AS timestamptz) AS at
 `
@@ -7558,6 +7955,22 @@ func (q *Queries) LearningSources(ctx context.Context, person int64) ([]Learning
 		return nil, err
 	}
 	return items, nil
+}
+
+const learnsIn = `-- name: LearnsIn :one
+SELECT EXISTS (SELECT 1 FROM class_people WHERE class_id = $1 AND person_id = $2)
+`
+
+type LearnsInParams struct {
+	ClassID  int64
+	PersonID int64
+}
+
+func (q *Queries) LearnsIn(ctx context.Context, arg LearnsInParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, learnsIn, arg.ClassID, arg.PersonID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const lend = `-- name: Lend :exec
@@ -8335,7 +8748,7 @@ func (q *Queries) ListCampaignReceipts(ctx context.Context, personID sql.NullInt
 }
 
 const listClassInstructors = `-- name: ListClassInstructors :many
-SELECT ci.class_id, p.id, p.email, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
+SELECT ci.class_id, p.id, p.email, p.name, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
 WHERE NOT p.disabled AND NOT p.deleting AND (p.is_admin OR p.is_instructor) ORDER BY p.email
 `
 
@@ -8343,6 +8756,7 @@ type ListClassInstructorsRow struct {
 	ClassID int64
 	ID      int64
 	Email   string
+	Name    string
 	Avatar  string
 }
 
@@ -8360,6 +8774,7 @@ func (q *Queries) ListClassInstructors(ctx context.Context) ([]ListClassInstruct
 			&i.ClassID,
 			&i.ID,
 			&i.Email,
+			&i.Name,
 			&i.Avatar,
 		); err != nil {
 			return nil, err
@@ -8376,13 +8791,14 @@ func (q *Queries) ListClassInstructors(ctx context.Context) ([]ListClassInstruct
 }
 
 const listClassMembers = `-- name: ListClassMembers :many
-SELECT cp.class_id, p.id, p.email, p.avatar, p.deleting FROM class_people cp JOIN people p ON p.id = cp.person_id ORDER BY p.email, cp.class_id
+SELECT cp.class_id, p.id, p.email, p.name, p.avatar, p.deleting FROM class_people cp JOIN people p ON p.id = cp.person_id ORDER BY p.email, cp.class_id
 `
 
 type ListClassMembersRow struct {
 	ClassID  int64
 	ID       int64
 	Email    string
+	Name     string
 	Avatar   string
 	Deleting bool
 }
@@ -8400,6 +8816,7 @@ func (q *Queries) ListClassMembers(ctx context.Context) ([]ListClassMembersRow, 
 			&i.ClassID,
 			&i.ID,
 			&i.Email,
+			&i.Name,
 			&i.Avatar,
 			&i.Deleting,
 		); err != nil {
@@ -8417,7 +8834,7 @@ func (q *Queries) ListClassMembers(ctx context.Context) ([]ListClassMembersRow, 
 }
 
 const listClasses = `-- name: ListClasses :many
-SELECT id, name, key, created_at FROM classes ORDER BY key
+SELECT id, name, key, created_at, organization_id FROM classes ORDER BY key
 `
 
 func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
@@ -8434,6 +8851,7 @@ func (q *Queries) ListClasses(ctx context.Context) ([]Class, error) {
 			&i.Name,
 			&i.Key,
 			&i.CreatedAt,
+			&i.OrganizationID,
 		); err != nil {
 			return nil, err
 		}
@@ -9198,6 +9616,40 @@ func (q *Queries) ListLaunchTimes(ctx context.Context) ([]ListLaunchTimesRow, er
 	return items, nil
 }
 
+const listLevels = `-- name: ListLevels :many
+SELECT id, organization_id, name, key, place FROM proficiency_levels ORDER BY organization_id, place, id
+`
+
+// The proficiency levels of each Organization, the lowest first.
+func (q *Queries) ListLevels(ctx context.Context) ([]ProficiencyLevel, error) {
+	rows, err := q.db.QueryContext(ctx, listLevels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProficiencyLevel
+	for rows.Next() {
+		var i ProficiencyLevel
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Key,
+			&i.Place,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listManifests = `-- name: ListManifests :many
 SELECT course_id, manifest FROM course_packages WHERE strpos($1, '//' || CAST(course_id AS text) || '//') > 0
 `
@@ -9218,6 +9670,96 @@ func (q *Queries) ListManifests(ctx context.Context, ids string) ([]ListManifest
 	for rows.Next() {
 		var i ListManifestsRow
 		if err := rows.Scan(&i.CourseID, &i.Manifest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrganizationPeople = `-- name: ListOrganizationPeople :many
+SELECT m.organization_id, m.owner, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting, CAST(p.invite_hash IS NOT NULL AS boolean) AS invited
+FROM organization_people m JOIN people p ON p.id = m.person_id
+WHERE CAST($1 AS bigint) = 0 OR m.organization_id = $1 ORDER BY p.email, m.organization_id
+`
+
+type ListOrganizationPeopleRow struct {
+	OrganizationID int64
+	Owner          bool
+	ID             int64
+	Email          string
+	Name           string
+	Avatar         string
+	Disabled       bool
+	Deleting       bool
+	Invited        bool
+}
+
+// Who belongs to one Organization, or with 0 to any of them.
+func (q *Queries) ListOrganizationPeople(ctx context.Context, organizationID int64) ([]ListOrganizationPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrganizationPeople, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrganizationPeopleRow
+	for rows.Next() {
+		var i ListOrganizationPeopleRow
+		if err := rows.Scan(
+			&i.OrganizationID,
+			&i.Owner,
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Avatar,
+			&i.Disabled,
+			&i.Deleting,
+			&i.Invited,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrganizations = `-- name: ListOrganizations :many
+
+SELECT id, parent_id, name, key, description, example, created_at, retired_at FROM organizations ORDER BY key
+`
+
+// Organizations and Work Roles.
+func (q *Queries) ListOrganizations(ctx context.Context) ([]Organization, error) {
+	rows, err := q.db.QueryContext(ctx, listOrganizations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Organization
+	for rows.Next() {
+		var i Organization
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Key,
+			&i.Description,
+			&i.Example,
+			&i.CreatedAt,
+			&i.RetiredAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -9280,7 +9822,7 @@ func (q *Queries) ListOutsideRanges(ctx context.Context) ([]ListOutsideRangesRow
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by FROM people ORDER BY email
+SELECT id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name FROM people ORDER BY email
 `
 
 func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
@@ -9322,6 +9864,7 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 			&i.LmsHome,
 			&i.LmsName,
 			&i.InvitedBy,
+			&i.Name,
 		); err != nil {
 			return nil, err
 		}
@@ -10221,6 +10764,122 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 	return items, nil
 }
 
+const listRoleEvents = `-- name: ListRoleEvents :many
+SELECT e.id, r.work_role_id, r.person_id, e.kind, e.at, e.reason, CAST(coalesce(b.id, 0) AS bigint) AS by_id, CAST(coalesce(b.email, '') AS text) AS by_email, CAST(coalesce(b.name, '') AS text) AS by_name
+FROM work_role_events e JOIN work_role_people r ON r.id = e.role_person_id JOIN work_roles w ON w.id = r.work_role_id
+LEFT JOIN people b ON b.id = e.by_id
+WHERE (CAST($1 AS bigint) = 0 OR w.organization_id = $1) AND (CAST($2 AS bigint) = 0 OR r.person_id = $2)
+ORDER BY e.id DESC LIMIT $3
+`
+
+type ListRoleEventsParams struct {
+	OrganizationID int64
+	PersonID       int64
+	Max            int32
+}
+
+type ListRoleEventsRow struct {
+	ID         int64
+	WorkRoleID int64
+	PersonID   int64
+	Kind       string
+	At         Time
+	Reason     string
+	ByID       int64
+	ByEmail    string
+	ByName     string
+}
+
+// What was decided in the Work Roles of an Organization, the last first. With person_id only about them.
+func (q *Queries) ListRoleEvents(ctx context.Context, arg ListRoleEventsParams) ([]ListRoleEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRoleEvents, arg.OrganizationID, arg.PersonID, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoleEventsRow
+	for rows.Next() {
+		var i ListRoleEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkRoleID,
+			&i.PersonID,
+			&i.Kind,
+			&i.At,
+			&i.Reason,
+			&i.ByID,
+			&i.ByEmail,
+			&i.ByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolePeople = `-- name: ListRolePeople :many
+SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
+FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id JOIN people p ON p.id = r.person_id
+WHERE CAST($1 AS bigint) = 0 OR w.organization_id = $1 ORDER BY p.email, w.key
+`
+
+type ListRolePeopleRow struct {
+	RolePersonID   int64
+	WorkRoleID     int64
+	OrganizationID int64
+	State          string
+	Revision       int64
+	ID             int64
+	Email          string
+	Name           string
+	Avatar         string
+	Disabled       bool
+	Deleting       bool
+}
+
+// Everyone who has or had a Work Role of an Organization, or with 0 of any.
+func (q *Queries) ListRolePeople(ctx context.Context, organizationID int64) ([]ListRolePeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRolePeople, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRolePeopleRow
+	for rows.Next() {
+		var i ListRolePeopleRow
+		if err := rows.Scan(
+			&i.RolePersonID,
+			&i.WorkRoleID,
+			&i.OrganizationID,
+			&i.State,
+			&i.Revision,
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Avatar,
+			&i.Disabled,
+			&i.Deleting,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScenarios = `-- name: ListScenarios :many
 SELECT id, name, description, blueprint_id, course_id, unit, previous, minutes, rules, resources, guide FROM scenarios ORDER BY id DESC
 `
@@ -10484,6 +11143,56 @@ func (q *Queries) ListTestRuns(ctx context.Context, releaseID int64) ([]ListTest
 	return items, nil
 }
 
+const listTrainers = `-- name: ListTrainers :many
+SELECT t.work_role_id, w.organization_id, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting FROM work_role_trainers t
+JOIN work_roles w ON w.id = t.work_role_id JOIN people p ON p.id = t.person_id
+WHERE CAST($1 AS bigint) = 0 OR w.organization_id = $1 ORDER BY p.email, w.key
+`
+
+type ListTrainersRow struct {
+	WorkRoleID     int64
+	OrganizationID int64
+	ID             int64
+	Email          string
+	Name           string
+	Avatar         string
+	Disabled       bool
+	Deleting       bool
+}
+
+// The trainers of the Work Roles of one Organization, or with 0 of all.
+func (q *Queries) ListTrainers(ctx context.Context, organizationID int64) ([]ListTrainersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTrainers, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrainersRow
+	for rows.Next() {
+		var i ListTrainersRow
+		if err := rows.Scan(
+			&i.WorkRoleID,
+			&i.OrganizationID,
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Avatar,
+			&i.Disabled,
+			&i.Deleting,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUngraded = `-- name: ListUngraded :many
 SELECT id FROM attempts WHERE graded_at IS NULL AND NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'grade' AND target = attempts.id)
 ORDER BY id LIMIT $1
@@ -10690,6 +11399,45 @@ func (q *Queries) ListVersionScores(ctx context.Context, courseID int64) ([]List
 			&i.Points,
 			&i.CreatedAt,
 			&i.ID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkRoles = `-- name: ListWorkRoles :many
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
+ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = work_roles.level_id), -1), id
+`
+
+// The Work Roles of one Organization, or with 0 of all.
+func (q *Queries) ListWorkRoles(ctx context.Context, organizationID int64) ([]WorkRole, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkRoles, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkRole
+	for rows.Next() {
+		var i WorkRole
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.LevelID,
+			&i.Name,
+			&i.Key,
+			&i.Description,
+			&i.PathID,
+			&i.Revision,
+			&i.ArchivedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -11193,6 +11941,19 @@ func (q *Queries) MarkPersonErasing(ctx context.Context, id int64) error {
 	return err
 }
 
+const mayStillInvite = `-- name: MayStillInvite :one
+SELECT EXISTS (SELECT 1 FROM people i WHERE i.id = CAST($1 AS bigint) AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))
+`
+
+// Whether person id may invite people: only then do the links they made work.
+func (q *Queries) MayStillInvite(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRowContext(ctx, mayStillInvite, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const moveRange = `-- name: MoveRange :execrows
 UPDATE ranges SET state = $1, error = $2, state_since = CASE WHEN state = $1 THEN state_since ELSE now() END WHERE id = $3 AND state = $4
 `
@@ -11290,6 +12051,52 @@ func (q *Queries) NameInUse(ctx context.Context, arg NameInUseParams) (bool, err
 	return in_use, err
 }
 
+const namesFor = `-- name: NamesFor :many
+SELECT p.email, p.name FROM people p WHERE p.name <> '' AND (CAST($1 AS boolean)
+    OR CAST($2 AS boolean) AND (p.is_admin OR p.is_instructor OR p.is_author)
+    OR p.id = CAST($3 AS bigint)
+    OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = p.email AND (
+        EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = a.id AND ap.person_id = CAST($3 AS bigint))
+        OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE ac.assignment_id = a.id AND cp.person_id = CAST($3 AS bigint)))))
+ORDER BY p.email
+`
+
+type NamesForParams struct {
+	Everyone bool
+	Staff    bool
+	PersonID int64
+}
+
+type NamesForRow struct {
+	Email string
+	Name  string
+}
+
+// The names people chose, of those a person already meets in Guildhall by email: with everyone, of all; with staff, of who
+// works in Teach, the Forge or Admin; and always of who assigned something that reaches them.
+func (q *Queries) NamesFor(ctx context.Context, arg NamesForParams) ([]NamesForRow, error) {
+	rows, err := q.db.QueryContext(ctx, namesFor, arg.Everyone, arg.Staff, arg.PersonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NamesForRow
+	for rows.Next() {
+		var i NamesForRow
+		if err := rows.Scan(&i.Email, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextJob = `-- name: NextJob :one
 SELECT run_at FROM jobs WHERE run_at > $1 ORDER BY run_at LIMIT 1
 `
@@ -11333,8 +12140,9 @@ WHERE people.id = $4 AND NOT people.disabled
     AND ((people.oidc_issuer = $1 AND people.oidc_subject = $2)
         OR (people.email = $5 AND (people.sso_link_issuer = $1
             OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST($3 AS timestamptz)
-                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
-RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))))))
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type OIDCSignInParams struct {
@@ -11390,6 +12198,7 @@ func (q *Queries) OIDCSignIn(ctx context.Context, arg OIDCSignInParams) (Person,
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -11551,6 +12360,44 @@ func (q *Queries) OpenReports(ctx context.Context, arg OpenReportsParams) (OpenR
 	return i, err
 }
 
+const organizationsOf = `-- name: OrganizationsOf :many
+SELECT o.id, o.parent_id, o.name, o.key, o.description, o.example, o.created_at, o.retired_at FROM organizations o JOIN organization_people m ON m.organization_id = o.id
+WHERE m.person_id = $1 AND o.retired_at IS NULL ORDER BY o.key
+`
+
+// The Organizations a person belongs to, those not retired.
+func (q *Queries) OrganizationsOf(ctx context.Context, personID int64) ([]Organization, error) {
+	rows, err := q.db.QueryContext(ctx, organizationsOf, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Organization
+	for rows.Next() {
+		var i Organization
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Key,
+			&i.Description,
+			&i.Example,
+			&i.CreatedAt,
+			&i.RetiredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const otherVersions = `-- name: OtherVersions :many
 SELECT c.id FROM courses c JOIN course_packages p ON p.course_id = c.id WHERE c.slug = $1 AND c.id <> $2
 `
@@ -11593,6 +12440,35 @@ func (q *Queries) OutsideRAM(ctx context.Context) (float64, error) {
 	var column_1 float64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const ownedOrganizations = `-- name: OwnedOrganizations :many
+SELECT m.organization_id FROM organization_people m JOIN organizations o ON o.id = m.organization_id
+WHERE m.person_id = $1 AND m.owner AND o.retired_at IS NULL
+`
+
+// The Organizations and teams a person is named an Owner of, those not retired. They run every team in these too.
+func (q *Queries) OwnedOrganizations(ctx context.Context, personID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, ownedOrganizations, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var organization_id int64
+		if err := rows.Scan(&organization_id); err != nil {
+			return nil, err
+		}
+		items = append(items, organization_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const passUnit = `-- name: PassUnit :exec
@@ -13257,6 +14133,51 @@ func (q *Queries) RemoveClassPerson(ctx context.Context, arg RemoveClassPersonPa
 	return result.RowsAffected()
 }
 
+const removeLevel = `-- name: RemoveLevel :exec
+DELETE FROM proficiency_levels WHERE id = $1
+`
+
+func (q *Queries) RemoveLevel(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, removeLevel, id)
+	return err
+}
+
+const removeOrganizationPerson = `-- name: RemoveOrganizationPerson :execrows
+DELETE FROM organization_people WHERE organization_id = $1 AND person_id = $2
+`
+
+type RemoveOrganizationPersonParams struct {
+	OrganizationID int64
+	PersonID       int64
+}
+
+func (q *Queries) RemoveOrganizationPerson(ctx context.Context, arg RemoveOrganizationPersonParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeOrganizationPerson, arg.OrganizationID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const removeOrganizationTrainer = `-- name: RemoveOrganizationTrainer :execrows
+DELETE FROM work_role_trainers WHERE person_id = $1
+    AND work_role_id IN (SELECT w.id FROM work_roles w WHERE w.organization_id = $2)
+`
+
+type RemoveOrganizationTrainerParams struct {
+	PersonID       int64
+	OrganizationID int64
+}
+
+// Who leaves an Organization or a team trains none of its Work Roles.
+func (q *Queries) RemoveOrganizationTrainer(ctx context.Context, arg RemoveOrganizationTrainerParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeOrganizationTrainer, arg.PersonID, arg.OrganizationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const removePerson = `-- name: RemovePerson :exec
 DELETE FROM people WHERE id = $1
 `
@@ -13267,22 +14188,69 @@ func (q *Queries) RemovePerson(ctx context.Context, id int64) error {
 	return err
 }
 
-const renameClass = `-- name: RenameClass :execrows
-UPDATE classes SET name = $2, key = $3 WHERE id = $1
+const removeTrainer = `-- name: RemoveTrainer :execrows
+DELETE FROM work_role_trainers WHERE work_role_id = $1 AND person_id = $2
 `
 
-type RenameClassParams struct {
-	ID   int64
-	Name string
-	Key  string
+type RemoveTrainerParams struct {
+	WorkRoleID int64
+	PersonID   int64
 }
 
-func (q *Queries) RenameClass(ctx context.Context, arg RenameClassParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, renameClass, arg.ID, arg.Name, arg.Key)
+func (q *Queries) RemoveTrainer(ctx context.Context, arg RemoveTrainerParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeTrainer, arg.WorkRoleID, arg.PersonID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const renameClass = `-- name: RenameClass :execrows
+UPDATE classes SET name = $2, key = $3, organization_id = $4 WHERE id = $1
+`
+
+type RenameClassParams struct {
+	ID             int64
+	Name           string
+	Key            string
+	OrganizationID sql.NullInt64
+}
+
+func (q *Queries) RenameClass(ctx context.Context, arg RenameClassParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameClass,
+		arg.ID,
+		arg.Name,
+		arg.Key,
+		arg.OrganizationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const renameWorkRoles = `-- name: RenameWorkRoles :exec
+UPDATE work_roles SET name = $1, key = $2, revision = revision + 1 WHERE organization_id = $3 AND key = $4 AND id <> $5
+`
+
+type RenameWorkRolesParams struct {
+	Name           string
+	Key            string
+	OrganizationID int64
+	Was            string
+	ID             int64
+}
+
+// The other levels of a Work Role keep its name.
+func (q *Queries) RenameWorkRoles(ctx context.Context, arg RenameWorkRolesParams) error {
+	_, err := q.db.ExecContext(ctx, renameWorkRoles,
+		arg.Name,
+		arg.Key,
+		arg.OrganizationID,
+		arg.Was,
+		arg.ID,
+	)
+	return err
 }
 
 const replaceLiveBlueprints = `-- name: ReplaceLiveBlueprints :many
@@ -13418,7 +14386,7 @@ func (q *Queries) ResetOpen(ctx context.Context, arg ResetOpenParams) (bool, err
 const resetPassword = `-- name: ResetPassword :one
 UPDATE people SET password_hash = $1, reset_hash = NULL, reset_expires_at = NULL
 WHERE reset_hash = $2 AND reset_expires_at > $3 AND NOT disabled AND NOT deleting
-RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type ResetPasswordParams struct {
@@ -13460,6 +14428,7 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) (P
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -13541,6 +14510,24 @@ func (q *Queries) RetireCourse(ctx context.Context, id int64) (RetireCourseRow, 
 	var i RetireCourseRow
 	err := row.Scan(&i.Slug, &i.Version)
 	return i, err
+}
+
+const retireOrganization = `-- name: RetireOrganization :execrows
+UPDATE organizations SET retired_at = $1 WHERE id = $2
+`
+
+type RetireOrganizationParams struct {
+	RetiredAt Time
+	ID        int64
+}
+
+// Retires an Organization or a team, or with no time brings it back.
+func (q *Queries) RetireOrganization(ctx context.Context, arg RetireOrganizationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, retireOrganization, arg.RetiredAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const revisionContent = `-- name: RevisionContent :many
@@ -13642,6 +14629,40 @@ func (q *Queries) RevisionTree(ctx context.Context, revisionID int64) ([]Revisio
 	for rows.Next() {
 		var i RevisionTreeRow
 		if err := rows.Scan(&i.Path, &i.Sha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rolesOf = `-- name: RolesOf :many
+SELECT r.work_role_id, r.state, r.revision FROM work_role_people r WHERE r.person_id = $1
+`
+
+type RolesOfRow struct {
+	WorkRoleID int64
+	State      string
+	Revision   int64
+}
+
+// What one person has, had or asked for in the Work Roles in use.
+func (q *Queries) RolesOf(ctx context.Context, personID int64) ([]RolesOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, rolesOf, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RolesOfRow
+	for rows.Next() {
+		var i RolesOfRow
+		if err := rows.Scan(&i.WorkRoleID, &i.State, &i.Revision); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -14136,7 +15157,7 @@ func (q *Queries) SetDestroySent(ctx context.Context, arg SetDestroySentParams) 
 }
 
 const setGroupAdmin = `-- name: SetGroupAdmin :one
-UPDATE people SET is_admin = $1, admin_from_oidc = $2 WHERE id = $3 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET is_admin = $1, admin_from_oidc = $2 WHERE id = $3 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type SetGroupAdminParams struct {
@@ -14178,6 +15199,7 @@ func (q *Queries) SetGroupAdmin(ctx context.Context, arg SetGroupAdminParams) (P
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -14356,6 +15378,71 @@ func (q *Queries) SetLudusUserMarker(ctx context.Context, arg SetLudusUserMarker
 	return result.RowsAffected()
 }
 
+const setName = `-- name: SetName :one
+UPDATE people SET name = $2 WHERE id = $1 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
+`
+
+type SetNameParams struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) SetName(ctx context.Context, arg SetNameParams) (Person, error) {
+	row := q.db.QueryRowContext(ctx, setName, arg.ID, arg.Name)
+	var i Person
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.KeepsPassword,
+		&i.IsAdmin,
+		&i.CreatedAt,
+		&i.IsInstructor,
+		&i.LudusUserID,
+		&i.InviteHash,
+		&i.InviteExpiresAt,
+		&i.ResetHash,
+		&i.ResetExpiresAt,
+		&i.Disabled,
+		&i.LudusUserLinked,
+		&i.AdminFromOidc,
+		&i.Avatar,
+		&i.Deleting,
+		&i.Erasing,
+		&i.OidcIssuer,
+		&i.OidcSubject,
+		&i.SsoLinkIssuer,
+		&i.SsoAt,
+		&i.LudusUserMarker,
+		&i.IsAuthor,
+		&i.LudusUserAttemptedAt,
+		&i.LmsID,
+		&i.LmsHome,
+		&i.LmsName,
+		&i.InvitedBy,
+		&i.Name,
+	)
+	return i, err
+}
+
+const setOwner = `-- name: SetOwner :execrows
+UPDATE organization_people SET owner = $3 WHERE organization_id = $1 AND person_id = $2
+`
+
+type SetOwnerParams struct {
+	OrganizationID int64
+	PersonID       int64
+	Owner          bool
+}
+
+func (q *Queries) SetOwner(ctx context.Context, arg SetOwnerParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setOwner, arg.OrganizationID, arg.PersonID, arg.Owner)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setPassword = `-- name: SetPassword :execrows
 UPDATE people SET password_hash = $1, reset_hash = NULL WHERE id = $2 AND password_hash = $3
 `
@@ -14430,7 +15517,7 @@ func (q *Queries) SetRangeWhy(ctx context.Context, arg SetRangeWhyParams) error 
 }
 
 const setResetLink = `-- name: SetResetLink :one
-UPDATE people SET reset_hash = $2, reset_expires_at = $3 WHERE id = $1 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET reset_hash = $2, reset_expires_at = $3 WHERE id = $1 RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type SetResetLinkParams struct {
@@ -14473,8 +15560,27 @@ func (q *Queries) SetResetLink(ctx context.Context, arg SetResetLinkParams) (Per
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
+}
+
+const setRolePersonState = `-- name: SetRolePersonState :execrows
+UPDATE work_role_people SET state = $1, revision = revision + 1 WHERE id = $2 AND revision = $3
+`
+
+type SetRolePersonStateParams struct {
+	State string
+	ID    int64
+	Base  int64
+}
+
+func (q *Queries) SetRolePersonState(ctx context.Context, arg SetRolePersonStateParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setRolePersonState, arg.State, arg.ID, arg.Base)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setRoles = `-- name: SetRoles :exec
@@ -14505,7 +15611,7 @@ func (q *Queries) SetRoles(ctx context.Context, arg SetRolesParams) error {
 }
 
 const setSSOLink = `-- name: SetSSOLink :one
-UPDATE people SET sso_link_issuer = $1 WHERE id = $2 AND NOT deleting AND lms_id IS NULL RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by
+UPDATE people SET sso_link_issuer = $1 WHERE id = $2 AND NOT deleting AND lms_id IS NULL RETURNING id, email, password_hash, keeps_password, is_admin, created_at, is_instructor, ludus_user_id, invite_hash, invite_expires_at, reset_hash, reset_expires_at, disabled, ludus_user_linked, admin_from_oidc, avatar, deleting, erasing, oidc_issuer, oidc_subject, sso_link_issuer, sso_at, ludus_user_marker, is_author, ludus_user_attempted_at, lms_id, lms_home, lms_name, invited_by, name
 `
 
 type SetSSOLinkParams struct {
@@ -14548,6 +15654,7 @@ func (q *Queries) SetSSOLink(ctx context.Context, arg SetSSOLinkParams) (Person,
 		&i.LmsHome,
 		&i.LmsName,
 		&i.InvitedBy,
+		&i.Name,
 	)
 	return i, err
 }
@@ -15396,6 +16503,40 @@ func (q *Queries) TrackingOutside(ctx context.Context) (bool, error) {
 	var track_outside_ranges bool
 	err := row.Scan(&track_outside_ranges)
 	return track_outside_ranges, err
+}
+
+const trainedRoles = `-- name: TrainedRoles :many
+SELECT w.id, w.organization_id FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
+WHERE t.person_id = $1 AND w.archived_at IS NULL AND o.retired_at IS NULL
+`
+
+type TrainedRolesRow struct {
+	ID             int64
+	OrganizationID int64
+}
+
+// The Work Roles a person is a trainer of, those in use.
+func (q *Queries) TrainedRoles(ctx context.Context, personID int64) ([]TrainedRolesRow, error) {
+	rows, err := q.db.QueryContext(ctx, trainedRoles, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TrainedRolesRow
+	for rows.Next() {
+		var i TrainedRolesRow
+		if err := rows.Scan(&i.ID, &i.OrganizationID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ungradedSubmit = `-- name: UngradedSubmit :one

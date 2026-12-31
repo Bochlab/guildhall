@@ -200,10 +200,11 @@ type CampaignRubric struct {
 }
 
 type Class struct {
-	ID        int64
-	Name      string
-	Key       string
-	CreatedAt Time
+	ID             int64
+	Name           string
+	Key            string
+	CreatedAt      Time
+	OrganizationID sql.NullInt64
 }
 
 type ClassInstructor struct {
@@ -557,6 +558,23 @@ type LudusUnbound struct {
 	At       Time
 }
 
+type Organization struct {
+	ID          int64
+	ParentID    sql.NullInt64
+	Name        string
+	Key         string
+	Description string
+	Example     string
+	CreatedAt   Time
+	RetiredAt   Time
+}
+
+type OrganizationPerson struct {
+	OrganizationID int64
+	PersonID       int64
+	Owner          bool
+}
+
 type OutsideRange struct {
 	LudusRangeID string
 	LudusUserID  string
@@ -595,6 +613,15 @@ type Person struct {
 	LmsHome              sql.NullString
 	LmsName              sql.NullString
 	InvitedBy            sql.NullInt64
+	Name                 string
+}
+
+type ProficiencyLevel struct {
+	ID             int64
+	OrganizationID int64
+	Name           string
+	Key            string
+	Place          int64
 }
 
 type Project struct {
@@ -923,4 +950,40 @@ type UnitReport struct {
 	ClosedAt  Time
 	ClosedBy  string
 	Reason    string
+}
+
+type WorkRole struct {
+	ID             int64
+	OrganizationID int64
+	LevelID        sql.NullInt64
+	Name           string
+	Key            string
+	Description    string
+	PathID         sql.NullInt64
+	Revision       int64
+	ArchivedAt     Time
+}
+
+type WorkRoleEvent struct {
+	ID           int64
+	RolePersonID int64
+	Kind         string
+	ByID         sql.NullInt64
+	At           Time
+	Reason       string
+}
+
+type WorkRolePerson struct {
+	ID          int64
+	WorkRoleID  int64
+	PersonID    int64
+	State       string
+	Skillbook   string
+	QualifiedAt Time
+	Revision    int64
+}
+
+type WorkRoleTrainer struct {
+	WorkRoleID int64
+	PersonID   int64
 }

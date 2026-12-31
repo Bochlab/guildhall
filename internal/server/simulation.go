@@ -32,9 +32,6 @@ func (s *Server) scenarios(r *http.Request, _ identity.Person) (any, error) {
 func (s *Server) scenarioChoices(r *http.Request, _ identity.Person) (any, error) {
 	return s.cat.ScenarioChoices(r.Context())
 }
-func (s *Server) simulationPeople(r *http.Request, _ identity.Person) (any, error) {
-	return s.cat.SimulationPeople(r.Context())
-}
 
 func (s *Server) newScenario(w http.ResponseWriter, r *http.Request, p identity.Person, req api.Scenario) {
 	id, err := s.cat.NewScenario(r.Context(), req)

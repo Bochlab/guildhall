@@ -1,0 +1,299 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/Bochlab/guildhall/internal/api"
+	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/org"
+)
+
+// asker reads the login of r whenever a write asks who does it.
+func (s *Server) asker(r *http.Request) org.Asker {
+	return func(ctx context.Context) (identity.Login, error) { return s.id.Session(ctx, loginToken(r)) }
+}
+
+// reach is what whoever asks may do in the Organizations now, or writes the error reply.
+func (s *Server) reach(w http.ResponseWriter, r *http.Request) (org.Reach, bool) {
+	l, err := s.session(r)
+	if err == nil {
+		var reach org.Reach
+		if reach, err = s.orgs.Reach(r.Context(), l); err == nil {
+			return reach, true
+		}
+	}
+	s.orgErr(w, r, l.Person, err)
+	return org.Reach{}, false
+}
+
+// onReach is a handler that only reads, of what whoever asks may see of the Organizations.
+func (s *Server) onReach(get func(*http.Request, org.Reach) (any, error)) asked {
+	return func(w http.ResponseWriter, r *http.Request, p identity.Person) {
+		reach, ok := s.reach(w, r)
+		if !ok {
+			return
+		}
+		v, err := get(r, reach)
+		if s.orgErr(w, r, p, err) {
+			reply(w, http.StatusOK, v)
+		}
+	}
+}
+
+// orgErr writes the reply for what cannot be done in an Organization and reports whether err was nil.
+func (s *Server) orgErr(w http.ResponseWriter, r *http.Request, p identity.Person, err error) bool {
+	var bad *org.TextError
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, identity.ErrNoSession):
+		fail(w, http.StatusUnauthorized, err.Error())
+	case errors.Is(err, org.ErrNotFound), errors.Is(err, org.ErrNoMember):
+		fail(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself):
+		s.forbid(w, r, p, err.Error())
+	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen):
+		fail(w, http.StatusBadRequest, err.Error())
+	default:
+		return s.classErr(w, err)
+	}
+	return false
+}
+
+func (s *Server) orgSite(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Site(r.Context(), reach)
+}
+
+func (s *Server) orgPage(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Page(r.Context(), reach, pathID(r))
+}
+
+// orgPeople is a page of the people of an Organization. ?only= is owners, trainers, asking, here, team:ID, role:ID or class:ID, and nobody
+// who only learns in one of its Classes shows but for that Class.
+func (s *Server) orgPeople(r *http.Request, reach org.Reach) (any, error) {
+	list, err := s.orgs.People(r.Context(), reach, pathID(r))
+	if err != nil {
+		return nil, err
+	}
+	kind, target, _ := strings.Cut(r.FormValue("only"), ":")
+	id, _ := strconv.ParseInt(target, 10, 64)
+	if kind != "class" {
+		list = slices.DeleteFunc(list, func(p api.OrgPerson) bool { return !p.Member })
+	}
+	return pageOf(r, list, func(p api.OrgPerson) []string {
+		texts := []string{p.Email, p.Name}
+		for _, x := range p.Teams {
+			texts = append(texts, x.Name)
+		}
+		for _, w := range p.Roles {
+			texts = append(texts, w.Name)
+		}
+		for _, w := range p.Trains {
+			texts = append(texts, w.Name)
+		}
+		for _, c := range p.Classes {
+			texts = append(texts, c.Name)
+		}
+		return texts
+	}, []string{"owners", "trainers", "asking", "here"}, func(p api.OrgPerson, name string) bool {
+		switch {
+		case name == "owners":
+			return p.Owner
+		case name == "here": // and in no team of it
+			return p.Member && len(p.Teams) == 0
+		case name == "trainers":
+			return len(p.Trains) > 0
+		case name == "asking":
+			return slices.ContainsFunc(p.Roles, func(w api.PersonRole) bool { return w.State == "requested" })
+		case kind == "team":
+			return slices.ContainsFunc(p.Teams, func(x api.RoleName) bool { return x.ID == id })
+		case kind == "role":
+			return slices.ContainsFunc(p.Roles, func(w api.PersonRole) bool { return w.ID == id && w.State == "active" })
+		case kind == "class":
+			return slices.ContainsFunc(p.Classes, func(c api.OrgClass) bool { return c.ID == id })
+		}
+		return false
+	}), nil
+}
+
+// orgInvite invites people into an Organization. An Owner's link makes an account without any role.
+func (s *Server) orgInvite(w http.ResponseWriter, r *http.Request, p identity.Person, req api.InviteRequest) {
+	s.inviteTo(w, r, p, req, s.orgs.Acting(s.asker(r)), pathID(r))
+}
+
+// changeOrgPeople changes several people of an Organization, or only says what that would do.
+func (s *Server) changeOrgPeople(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest) {
+	out, err := s.orgs.Several(r.Context(), s.asker(r), pathID(r), req)
+	s.changed(w, r, p, req, pathID(r), out, err)
+}
+
+// changed answers for a change of several people, with an audit line for each one it did change.
+func (s *Server) changed(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest, organization int64, out []api.Change, err error) {
+	action, why := map[string]string{"learn": "class.add_learner", "unlearn": "class.remove_learner", "assign": "role.assign",
+		"join": "organization.add_person", "move": "organization.move_person", "own": "organization.add_owner", "disown": "organization.remove_owner", "remove": "organization.remove_person"}[req.Do], fmt.Sprintf("organization:%d", organization)
+	switch req.Do {
+	case "learn", "unlearn":
+		why = fmt.Sprintf("class:%d", req.TargetID)
+	case "join", "move":
+		why = fmt.Sprintf("organization:%d", req.TargetID)
+	case "assign":
+		why = fmt.Sprintf("role:%d", req.TargetID)
+	}
+	some := false
+	for _, x := range out {
+		if x.Done {
+			some = true
+			s.audit(r, action, p.Email, "person", x.Email, "reason", why)
+		}
+	}
+	switch {
+	case some && err != nil: // the lines say who was not reached
+		s.log.Error("a change of several people stopped", "action", action, "request", requestID(r), "err", diagnosticKind(err))
+	case errors.Is(err, catalog.ErrNotYours):
+		s.forbid(w, r, p, err.Error())
+		return
+	case !s.orgErr(w, r, p, err):
+		return
+	}
+	reply(w, http.StatusOK, out)
+}
+
+func (s *Server) createRole(w http.ResponseWriter, r *http.Request, p identity.Person, req api.WorkRoleRequest) {
+	id, err := s.orgs.CreateRole(r.Context(), s.asker(r), pathID(r), req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "role.create", p.Email, "role", id, "reason", fmt.Sprintf("organization:%d", pathID(r)))
+		reply(w, http.StatusCreated, api.Created{ID: id})
+	}
+}
+
+func (s *Server) workRole(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Role(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) roleChoices(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Choices(r.Context(), reach, pathID(r))
+}
+
+func pathPerson(r *http.Request) int64 {
+	id, _ := strconv.ParseInt(r.PathValue("person"), 10, 64)
+	return id
+}
+
+func (s *Server) roleHistory(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.History(r.Context(), reach, pathID(r), pathPerson(r))
+}
+
+func (s *Server) changeRole(w http.ResponseWriter, r *http.Request, p identity.Person, req api.WorkRoleRequest) {
+	turned, err := s.orgs.ChangeRole(r.Context(), s.asker(r), pathID(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	action := "role.change"
+	if turned {
+		action = map[bool]string{true: "role.archive", false: "role.bring_back"}[req.Archived]
+	}
+	s.audit(r, action, p.Email, "role", pathID(r))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) setTrainer(w http.ResponseWriter, r *http.Request, p identity.Person, req api.TrainerRequest) {
+	who, changed, err := s.orgs.SetTrainer(r.Context(), s.asker(r), pathID(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	if changed {
+		s.audit(r, map[bool]string{true: "role.add_trainer", false: "role.remove_trainer"}[req.Trains], p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d", pathID(r)))
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) decideRole(w http.ResponseWriter, r *http.Request, p identity.Person, req api.RoleDecision) {
+	decision := r.PathValue("decision")
+	who, err := s.orgs.Decide(r.Context(), s.asker(r), pathID(r), pathPerson(r), decision, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "role."+decision, p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d", pathID(r)))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) learnRoles(r *http.Request, p identity.Person) (any, error) {
+	return s.orgs.Learn(r.Context(), p.ID)
+}
+
+// askRole has the person ask for a Work Role, or take that back.
+func (s *Server) askRole(w http.ResponseWriter, r *http.Request, p identity.Person, req api.RoleDecision) {
+	step := r.PathValue("step")
+	changed, err := s.orgs.Ask(r.Context(), s.asker(r), pathID(r), step, req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	if changed {
+		s.audit(r, "role."+step, p.Email, "role", pathID(r))
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// organizations lists every Organization, for an Admin.
+func (s *Server) organizations(r *http.Request, _ identity.Person) (any, error) {
+	return s.orgs.List(r.Context())
+}
+
+func (s *Server) createOrganization(w http.ResponseWriter, r *http.Request, p identity.Person, req api.OrganizationRequest) {
+	s.newOrganization(w, r, p, 0, req)
+}
+
+// setLevels gives an Organization its proficiency levels.
+func (s *Server) setLevels(w http.ResponseWriter, r *http.Request, p identity.Person, req api.LevelsRequest) {
+	if s.orgErr(w, r, p, s.orgs.SetLevels(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "organization.levels", p.Email, "organization", pathID(r))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// createTeam makes a team in an Organization, or in another team.
+func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, p identity.Person, req api.OrganizationRequest) {
+	s.newOrganization(w, r, p, pathID(r), req)
+}
+
+func (s *Server) newOrganization(w http.ResponseWriter, r *http.Request, p identity.Person, parent int64, req api.OrganizationRequest) {
+	id, err := s.orgs.Create(r.Context(), s.asker(r), parent, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "organization.create", p.Email, "organization", id)
+		reply(w, http.StatusCreated, api.Created{ID: id})
+	}
+}
+
+// changeOrganization renames or retires an Organization, by an Admin, or a team, by whoever runs what it is in.
+func (s *Server) changeOrganization(w http.ResponseWriter, r *http.Request, p identity.Person, req api.OrganizationRequest) {
+	turned, err := s.orgs.Change(r.Context(), s.asker(r), pathID(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	action := "organization.change"
+	if turned {
+		action = map[bool]string{true: "organization.retire", false: "organization.bring_back"}[req.Retired]
+	}
+	s.audit(r, action, p.Email, "organization", pathID(r))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// setOwner has an Admin name an Owner, or take that away: also the first and the last.
+func (s *Server) setOwner(w http.ResponseWriter, r *http.Request, p identity.Person, req api.OwnerRequest) {
+	who, changed, err := s.orgs.SetOwner(r.Context(), s.asker(r), pathID(r), req.PersonID, req.Owner)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	if changed {
+		s.audit(r, map[bool]string{true: "organization.add_owner", false: "organization.remove_owner"}[req.Owner], p.Email, "person", who.Email, "reason", fmt.Sprintf("organization:%d", pathID(r)))
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

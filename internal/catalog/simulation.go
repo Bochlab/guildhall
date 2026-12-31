@@ -205,7 +205,8 @@ func eligible(p db.Person) bool {
 	return !p.Disabled && !p.Deleting && !p.LmsID.Valid && len(p.InviteHash) == 0
 }
 
-func (c *Catalog) SimulationPeople(ctx context.Context) ([]api.SimulationPerson, error) {
+// Pickable is everybody a page of Teach may choose people from, with why somebody cannot be.
+func (c *Catalog) Pickable(ctx context.Context) ([]api.PickPerson, error) {
 	q := db.Or(ctx, c.pool)
 	people, err := q.ListPeople(ctx)
 	if err != nil {
@@ -219,13 +220,43 @@ func (c *Catalog) SimulationPeople(ctx context.Context) ([]api.SimulationPerson,
 	if err != nil {
 		return nil, err
 	}
-	out := []api.SimulationPerson{}
-	for _, p := range people {
-		if eligible(p) {
-			out = append(out, api.SimulationPerson{ID: p.ID, Email: p.Email, Classes: in.names(p.ID, groups)})
+	belongs, err := q.ListOrganizationPeople(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	orgs, err := q.ListOrganizations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	of := map[int64][]string{}
+	for _, o := range orgs { // by name
+		for _, m := range belongs {
+			if m.OrganizationID == o.ID && !o.RetiredAt.Valid {
+				of[m.ID] = append(of[m.ID], o.Name)
+			}
 		}
 	}
+	out := []api.PickPerson{}
+	for _, p := range people {
+		out = append(out, api.PickPerson{ID: p.ID, Email: p.Email, Name: p.Name, Avatar: p.Avatar, Classes: in.names(p.ID, groups), Organizations: append([]string{}, of[p.ID]...),
+			Staff: p.IsAdmin || p.IsInstructor || p.IsAuthor, Why: whyNot(p)})
+	}
 	return out, nil
+}
+
+// whyNot is why nobody can choose p for anything, or "".
+func whyNot(p db.Person) string {
+	switch {
+	case p.Deleting:
+		return "Being deleted"
+	case p.Disabled:
+		return "Disabled"
+	case p.LmsID.Valid:
+		return "Comes from another LMS"
+	case len(p.InviteHash) > 0:
+		return "Has not used the invite yet"
+	}
+	return ""
 }
 
 func (c *Catalog) Schedule(ctx context.Context, by int64, x api.Simulation, people []int64) (int64, error) {
