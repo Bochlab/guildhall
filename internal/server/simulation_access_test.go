@@ -245,6 +245,10 @@ func TestOnlyThoseChosenRunASimulation(t *testing.T) {
 		t.Error("the single page answers otherwise than the list")
 	}
 
+	if r := d.act(soc.trainer, byRole, "people", map[string]any{"people": []any{alex}}); r.status != 400 {
+		t.Errorf("somebody without the Work Role is added: %d", r.status)
+	}
+
 	// Who may be chosen, and what for.
 	for what, r := range map[string]resp{
 		"a trainer without their role":              d.plan(soc.trainer, "x", nil, soc.person),

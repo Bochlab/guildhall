@@ -208,9 +208,9 @@ func TestAParticipantIsSuspendedRemovedAndBack(t *testing.T) {
 	}
 	cut := func(what string, c net.Conn) {
 		t.Helper()
-		c.SetReadDeadline(time.Now().Add(2 * time.Second))
-		_, err := io.ReadFull(c, make([]byte, 1))
-		if e, ok := err.(net.Error); err == nil || ok && e.Timeout() {
+		started := time.Now()
+		c.SetReadDeadline(started.Add(2 * time.Second))
+		if _, err := io.ReadFull(c, make([]byte, 1)); err == nil || time.Since(started) >= 2*time.Second { // a deadline is no net.Error here
 			t.Errorf("%s: the desktop is still connected: %v", what, err)
 		}
 	}
@@ -293,6 +293,21 @@ func TestAParticipantIsSuspendedRemovedAndBack(t *testing.T) {
 	d.must(200, d.act(coach, path, "end", nil))
 	if r := change("open", nil); r.status != 409 {
 		t.Errorf("back after End: %d", r.status)
+	}
+
+	// Suspended before it starts: nothing is deployed for them, and nobody waits for them.
+	cal, _ := d.person("cal", false)
+	dee, _ := d.person("dee", false)
+	next := d.run(coach, "Next", nil, cal, dee)
+	d.must(200, d.act(coach, next, "seat", map[string]any{"personId": cal, "access": "suspended"}))
+	d.up(coach, next)
+	if s := d.seat(next, cal); s["rangeId"] != nil || d.seat(next, dee)["rangeId"] == nil {
+		t.Errorf("who is suspended has %v", s["rangeId"])
+	}
+	for _, x := range sliceOf(d.must(200, d.do("GET", "/api/teach/simulations/page?search=Next", nil, "Cookie", coach))["items"]) {
+		if x := x.(map[string]any); x["participants"] != 1.0 || x["ready"] != 1.0 || x["issues"] != 0.0 {
+			t.Errorf("the list counts %v", x)
+		}
 	}
 }
 
