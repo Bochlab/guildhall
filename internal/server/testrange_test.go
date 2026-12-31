@@ -25,7 +25,12 @@ func (a *app) withKey(key, method, path, body string) int {
 
 func (a *app) key(cookie string) string {
 	a.t.Helper()
-	return a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 7}, "Cookie", cookie))["key"].(string)
+	return a.keyFor(cookie, "")
+}
+
+func (a *app) keyFor(cookie, opens string) string {
+	a.t.Helper()
+	return a.must(201, a.do("POST", "/api/me/keys", map[string]any{"name": "agent", "days": 7, "opens": opens}, "Cookie", cookie))["key"].(string)
 }
 
 func (a *app) testUnit(cookie string, release any, unit string) resp {

@@ -78,11 +78,11 @@ function Entry({ l, onEdit, onRemove }: { l: LMS; onEdit: () => void; onRemove: 
   return (
     <section className="panel" aria-labelledby={`lms-${l.id}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 id={`lms-${l.id}`} className="text-lead font-bold [overflow-wrap:anywhere]">{l.name}</h2>
+        <h2 id={`lms-${l.id}`} className="name [overflow-wrap:anywhere]">{l.name}</h2>
         <Badge tone={l.enabled ? "ok" : "dim"}>{l.enabled ? "May launch" : "Off"}</Badge>
         {l.private && <Badge tone="dim">Private network</Badge>}
         <span className="flex-1" />
-        <Button size="sm" variant="plain" onClick={onEdit}><Pencil aria-hidden /> Change<span className="sr-only"> {l.name}</span></Button>
+        <Button size="sm" variant="edit" onClick={onEdit}><Pencil aria-hidden /> Change<span className="sr-only"> {l.name}</span></Button>
         {l.people === 0 && <Button size="sm" variant="danger" onClick={onRemove}><Trash2 aria-hidden /> Remove<span className="sr-only"> {l.name}</span></Button>}
       </div>
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-small [&>dd]:[overflow-wrap:anywhere] [&>dt]:text-muted">

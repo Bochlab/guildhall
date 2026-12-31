@@ -21,7 +21,14 @@ DELETE FROM sessions WHERE sessions.person_id = @person_id AND sessions.token_ha
     SELECT s.token_hash FROM sessions s WHERE s.person_id = @person_id ORDER BY s.expires_at DESC LIMIT @keep);
 
 -- name: GetSessionPerson :one
-SELECT sqlc.embed(people), sessions.view_as FROM sessions JOIN people ON people.id = sessions.person_id
+-- owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
+SELECT sqlc.embed(people), sessions.view_as,
+    CAST((people.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
+        OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = @token_hash AND sessions.expires_at > @now AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
     AND (people.lms_id IS NULL OR EXISTS (SELECT 1 FROM lms_sessions s JOIN lms ON lms.id = s.lms_id WHERE s.login = sessions.token_hash AND lms.enabled));
@@ -548,14 +555,21 @@ SELECT * FROM people ORDER BY email;
 -- invite of whoever made the first, while that person may still invite.
 INSERT INTO people (email, password_hash, invite_hash, invite_expires_at, invited_by) VALUES ($1, '', $2, $3, $4)
 ON CONFLICT (email) DO UPDATE SET invite_hash = excluded.invite_hash, invite_expires_at = excluded.invite_expires_at,
-    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+    invited_by = CASE WHEN EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))
         THEN people.invited_by ELSE excluded.invited_by END
 WHERE people.invite_hash IS NOT NULL
 RETURNING *;
 
+-- name: MayStillInvite :one
+-- Whether person id may invite people: only then do the links they made work.
+SELECT EXISTS (SELECT 1 FROM people i WHERE i.id = CAST(@id AS bigint) AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)));
+
 -- name: InviteOpen :one
 -- An invite holds while who made it may still invite.
-SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor)
+SELECT EXISTS (SELECT 1 FROM people p JOIN people i ON i.id = p.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL))
     WHERE p.invite_hash = @invite_hash AND p.invite_expires_at > @now AND NOT p.disabled);
 
 -- name: ResetOpen :one
@@ -564,7 +578,8 @@ SELECT EXISTS (SELECT 1 FROM people WHERE reset_hash = @reset_hash AND reset_exp
 -- name: AcceptInvite :one
 UPDATE people SET password_hash = @password_hash, invite_hash = NULL, invite_expires_at = NULL
 WHERE people.invite_hash = @invite_hash AND people.invite_expires_at > @now AND NOT people.disabled
-    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))
+    AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))
 RETURNING *;
 
 -- name: SetResetLink :one
@@ -760,7 +775,8 @@ WHERE people.id = @id AND NOT people.disabled
     AND ((people.oidc_issuer = @issuer AND people.oidc_subject = @subject)
         OR (people.email = sqlc.narg(email) AND (people.sso_link_issuer = @issuer
             OR (people.oidc_subject IS NULL AND people.invite_hash IS NOT NULL AND people.invite_expires_at > CAST(@now AS timestamptz)
-                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor))))))
+                AND EXISTS (SELECT 1 FROM people i WHERE i.id = people.invited_by AND NOT i.disabled AND NOT i.deleting AND (i.is_admin OR i.is_instructor
+            OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = i.id AND m.owner AND o.retired_at IS NULL)))))))
 RETURNING *;
 
 -- name: SetGroupAdmin :one
@@ -773,6 +789,20 @@ UPDATE people SET sso_link_issuer = sqlc.narg(issuer) WHERE id = @id AND NOT del
 
 -- name: SetAvatar :exec
 UPDATE people SET avatar = $2 WHERE id = $1;
+
+-- name: SetName :one
+UPDATE people SET name = $2 WHERE id = $1 RETURNING *;
+
+-- name: NamesFor :many
+-- The names people chose, of those a person already meets in Guildhall by email: with everyone, of all; with staff, of who
+-- works in Teach, the Forge or Admin; and always of who assigned something that reaches them.
+SELECT p.email, p.name FROM people p WHERE p.name <> '' AND (CAST(@everyone AS boolean)
+    OR CAST(@staff AS boolean) AND (p.is_admin OR p.is_instructor OR p.is_author)
+    OR p.id = CAST(@person_id AS bigint)
+    OR EXISTS (SELECT 1 FROM assignments a WHERE a.created_by = p.email AND (
+        EXISTS (SELECT 1 FROM assignment_people ap WHERE ap.assignment_id = a.id AND ap.person_id = CAST(@person_id AS bigint))
+        OR EXISTS (SELECT 1 FROM assignment_classes ac JOIN class_people cp ON cp.class_id = ac.class_id WHERE ac.assignment_id = a.id AND cp.person_id = CAST(@person_id AS bigint)))))
+ORDER BY p.email;
 
 -- name: InsertCoursePackage :exec
 INSERT INTO course_packages (course_id, source, build_revision, fingerprint, zip_sha256, zip_size, zip, manifest,
@@ -1210,11 +1240,14 @@ SELECT CAST(count(DISTINCT x.person_id) AS integer) FROM (
 SELECT * FROM classes ORDER BY key;
 
 -- name: ListClassMembers :many
-SELECT cp.class_id, p.id, p.email, p.avatar, p.deleting FROM class_people cp JOIN people p ON p.id = cp.person_id ORDER BY p.email, cp.class_id;
+SELECT cp.class_id, p.id, p.email, p.name, p.avatar, p.deleting FROM class_people cp JOIN people p ON p.id = cp.person_id ORDER BY p.email, cp.class_id;
 
 -- name: ClassesOf :many
 -- The Classes one person learns in.
 SELECT class_id FROM class_people WHERE person_id = $1 ORDER BY class_id;
+
+-- name: LearnsIn :one
+SELECT EXISTS (SELECT 1 FROM class_people WHERE class_id = @class_id AND person_id = @person_id);
 
 -- name: LearnerClassNames :many
 SELECT c.name FROM class_people p JOIN classes c ON c.id = p.class_id
@@ -1224,11 +1257,11 @@ WHERE p.person_id = $1 ORDER BY c.key;
 SELECT * FROM classes WHERE id = $1;
 
 -- name: CreateClass :one
-INSERT INTO classes (name, key) VALUES ($1, $2) RETURNING id;
+INSERT INTO classes (name, key, organization_id) VALUES ($1, $2, $3) RETURNING id;
 
 -- name: ListClassInstructors :many
 -- Who teaches each Class now. Whoever is disabled or no longer staff does not, and does again once that is undone.
-SELECT ci.class_id, p.id, p.email, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
+SELECT ci.class_id, p.id, p.email, p.name, p.avatar FROM class_instructors ci JOIN people p ON p.id = ci.person_id
 WHERE NOT p.disabled AND NOT p.deleting AND (p.is_admin OR p.is_instructor) ORDER BY p.email;
 
 -- name: AddClassInstructor :execrows
@@ -1238,7 +1271,7 @@ INSERT INTO class_instructors (class_id, person_id) VALUES ($1, $2) ON CONFLICT 
 DELETE FROM class_instructors WHERE class_id = $1 AND person_id = $2;
 
 -- name: RenameClass :execrows
-UPDATE classes SET name = $2, key = $3 WHERE id = $1;
+UPDATE classes SET name = $2, key = $3, organization_id = $4 WHERE id = $1;
 
 -- name: DeleteClass :one
 DELETE FROM classes WHERE id = $1 RETURNING name;
@@ -2320,7 +2353,7 @@ WHERE r.blueprint_id IS NOT NULL AND t.id = coalesce((SELECT max(x.id) FROM test
 UPDATE test_runs SET state = @state, answers = @answers, untouched = @untouched, solved = @solved WHERE id = @id AND state = @was;
 
 -- name: AddKey :one
-INSERT INTO api_keys (person_id, name, hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING *;
+INSERT INTO api_keys (person_id, name, hash, expires_at, opens) VALUES ($1, $2, $3, $4, $5) RETURNING *;
 
 -- name: ListKeys :many
 SELECT * FROM api_keys WHERE person_id = $1 ORDER BY id;
@@ -2333,8 +2366,11 @@ DELETE FROM api_keys WHERE person_id = $1;
 
 -- name: PersonOfKey :one
 -- Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
--- since @sso_since: the identity provider tells Guildhall of nobody who left.
-SELECT p.id, k.id AS key_id, k.used_at FROM api_keys k JOIN people p ON p.id = k.person_id
+-- since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+SELECT p.id, k.id AS key_id, k.used_at, k.opens,
+    CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > @sso_since);
 
@@ -2565,8 +2601,11 @@ UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = 
 WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL
 AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state IN ('preparing','live'));
 
--- name: LockedSeat :one
-SELECT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = $1 AND s.state <> 'live');
+-- name: RangeAndLock :one
+-- A Range, and whether its Simulation keeps its participant out. One statement: between two, the Range can go, and its
+-- seat then no longer says that it was closed.
+SELECT sqlc.embed(ranges), CAST(EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = ranges.id AND s.state <> 'live') AS boolean) AS locked
+FROM ranges WHERE ranges.id = $1;
 
 -- name: SimulationSteps :many
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
@@ -2819,3 +2858,149 @@ SELECT count(*) FROM (
 -- name: SimulationGuide :one
 SELECT sc.guide FROM scenarios sc JOIN simulations s ON sc.id=s.scenario_id
 WHERE s.id = @simulation AND sc.guide <> '' AND (CAST(@owner AS bigint)=0 OR s.instructor_id = @owner);
+
+-- Organizations and Work Roles.
+
+-- name: ListOrganizations :many
+SELECT * FROM organizations ORDER BY key;
+
+-- name: GetOrganization :one
+SELECT * FROM organizations WHERE id = $1;
+
+-- name: CreateOrganization :one
+INSERT INTO organizations (parent_id, name, key, description) VALUES ($1, $2, $3, $4) RETURNING id;
+
+-- name: ChangeOrganization :execrows
+UPDATE organizations SET name = @name, key = @key, description = @description WHERE id = @id;
+
+-- name: RetireOrganization :execrows
+-- Retires an Organization or a team, or with no time brings it back.
+UPDATE organizations SET retired_at = sqlc.narg(retired_at) WHERE id = @id;
+
+-- name: OwnedOrganizations :many
+-- The Organizations and teams a person is named an Owner of, those not retired. They run every team in these too.
+SELECT m.organization_id FROM organization_people m JOIN organizations o ON o.id = m.organization_id
+WHERE m.person_id = $1 AND m.owner AND o.retired_at IS NULL;
+
+-- name: TrainedRoles :many
+-- The Work Roles a person is a trainer of, those in use.
+SELECT w.id, w.organization_id FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
+WHERE t.person_id = $1 AND w.archived_at IS NULL AND o.retired_at IS NULL;
+
+-- name: ListOrganizationPeople :many
+-- Who belongs to one Organization, or with 0 to any of them.
+SELECT m.organization_id, m.owner, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting, CAST(p.invite_hash IS NOT NULL AS boolean) AS invited
+FROM organization_people m JOIN people p ON p.id = m.person_id
+WHERE CAST(@organization_id AS bigint) = 0 OR m.organization_id = @organization_id ORDER BY p.email, m.organization_id;
+
+-- name: GetOrganizationPerson :one
+SELECT * FROM organization_people WHERE organization_id = $1 AND person_id = $2;
+
+-- name: CountOwners :one
+-- The Owners of an Organization who can sign in.
+SELECT count(*) FROM organization_people m JOIN people p ON p.id = m.person_id
+WHERE m.organization_id = $1 AND m.owner AND NOT p.disabled AND NOT p.deleting;
+
+-- name: AddOrganizationPerson :execrows
+-- Nobody being deleted joins one, nor an account of another LMS.
+INSERT INTO organization_people (organization_id, person_id) SELECT CAST(@organization_id AS bigint), p.id FROM people p
+WHERE p.id = @person_id AND NOT p.deleting AND p.lms_id IS NULL
+ON CONFLICT (organization_id, person_id) DO NOTHING;
+
+-- name: SetOwner :execrows
+UPDATE organization_people SET owner = $3 WHERE organization_id = $1 AND person_id = $2;
+
+-- name: RemoveOrganizationPerson :execrows
+DELETE FROM organization_people WHERE organization_id = $1 AND person_id = $2;
+
+-- name: RemoveOrganizationTrainer :execrows
+-- Who leaves an Organization or a team trains none of its Work Roles.
+DELETE FROM work_role_trainers WHERE person_id = @person_id
+    AND work_role_id IN (SELECT w.id FROM work_roles w WHERE w.organization_id = @organization_id);
+
+-- name: ListWorkRoles :many
+-- The Work Roles of one Organization, or with 0 of all.
+SELECT * FROM work_roles WHERE CAST(@organization_id AS bigint) = 0 OR organization_id = @organization_id
+ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = work_roles.level_id), -1), id;
+
+-- name: GetWorkRole :one
+SELECT * FROM work_roles WHERE id = $1;
+
+-- name: CreateWorkRole :one
+INSERT INTO work_roles (organization_id, level_id, name, key, description) VALUES ($1, $2, $3, $4, $5) RETURNING id;
+
+-- name: RenameWorkRoles :exec
+-- The other levels of a Work Role keep its name.
+UPDATE work_roles SET name = @name, key = @key, revision = revision + 1 WHERE organization_id = @organization_id AND key = @was AND id <> @id;
+
+-- name: ListLevels :many
+-- The proficiency levels of each Organization, the lowest first.
+SELECT * FROM proficiency_levels ORDER BY organization_id, place, id;
+
+-- name: AddLevel :one
+INSERT INTO proficiency_levels (organization_id, name, key, place) VALUES ($1, $2, $3, $4) RETURNING id;
+
+-- name: ChangeLevel :exec
+UPDATE proficiency_levels SET name = @name, key = @key, place = @place WHERE id = @id;
+
+-- name: RemoveLevel :exec
+DELETE FROM proficiency_levels WHERE id = $1;
+
+-- name: ChangeWorkRole :execrows
+UPDATE work_roles SET name = @name, key = @key, description = @description, archived_at = sqlc.narg(archived_at), revision = revision + 1
+WHERE id = @id AND revision = @base;
+
+-- name: ListTrainers :many
+-- The trainers of the Work Roles of one Organization, or with 0 of all.
+SELECT t.work_role_id, w.organization_id, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting FROM work_role_trainers t
+JOIN work_roles w ON w.id = t.work_role_id JOIN people p ON p.id = t.person_id
+WHERE CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization_id ORDER BY p.email, w.key;
+
+-- name: AddTrainer :execrows
+INSERT INTO work_role_trainers (work_role_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveTrainer :execrows
+DELETE FROM work_role_trainers WHERE work_role_id = $1 AND person_id = $2;
+
+-- name: ListRolePeople :many
+-- Everyone who has or had a Work Role of an Organization, or with 0 of any.
+SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
+FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id JOIN people p ON p.id = r.person_id
+WHERE CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization_id ORDER BY p.email, w.key;
+
+-- name: GetRolePerson :one
+SELECT * FROM work_role_people WHERE work_role_id = $1 AND person_id = $2;
+
+-- name: AddRolePerson :one
+INSERT INTO work_role_people (work_role_id, person_id, state) VALUES ($1, $2, $3) RETURNING id;
+
+-- name: SetRolePersonState :execrows
+UPDATE work_role_people SET state = @state, revision = revision + 1 WHERE id = @id AND revision = @base;
+
+-- name: AddRoleEvent :exec
+INSERT INTO work_role_events (role_person_id, kind, by_id, at, reason) VALUES ($1, $2, $3, $4, $5);
+
+-- name: ListRoleEvents :many
+-- What was decided in the Work Roles of an Organization, the last first. With person_id only about them.
+SELECT e.id, r.work_role_id, r.person_id, e.kind, e.at, e.reason, CAST(coalesce(b.id, 0) AS bigint) AS by_id, CAST(coalesce(b.email, '') AS text) AS by_email, CAST(coalesce(b.name, '') AS text) AS by_name
+FROM work_role_events e JOIN work_role_people r ON r.id = e.role_person_id JOIN work_roles w ON w.id = r.work_role_id
+LEFT JOIN people b ON b.id = e.by_id
+WHERE (CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization_id) AND (CAST(@person_id AS bigint) = 0 OR r.person_id = @person_id)
+ORDER BY e.id DESC LIMIT @max;
+
+-- name: LastRoleEvents :many
+-- The last decision about each person in each Work Role of an Organization, or with 0 of all.
+SELECT r.work_role_id, r.person_id, e.kind, e.at, e.reason, CAST(coalesce(b.email, '') AS text) AS by_email, CAST(coalesce(b.name, '') AS text) AS by_name
+FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id
+JOIN work_role_events e ON e.id = (SELECT max(x.id) FROM work_role_events x WHERE x.role_person_id = r.id)
+LEFT JOIN people b ON b.id = e.by_id
+WHERE (CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization_id) AND (CAST(@person_id AS bigint) = 0 OR r.person_id = @person_id);
+
+-- name: RolesOf :many
+-- What one person has, had or asked for in the Work Roles in use.
+SELECT r.work_role_id, r.state, r.revision FROM work_role_people r WHERE r.person_id = $1;
+
+-- name: OrganizationsOf :many
+-- The Organizations a person belongs to, those not retired.
+SELECT o.* FROM organizations o JOIN organization_people m ON m.organization_id = o.id
+WHERE m.person_id = $1 AND o.retired_at IS NULL ORDER BY o.key;

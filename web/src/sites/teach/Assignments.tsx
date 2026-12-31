@@ -3,10 +3,11 @@ import { ArrowDown, ArrowUp, Check, Copy, Pencil, Plus, X } from "lucide-react"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useLocation, useSearchParams, useParams, useNavigate } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { RemovalImpact, AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Created, Person } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import type { RemovalImpact, AssignedPerson, Assignment, AssignmentRequest, AssignmentRow, Blueprint, Class, Course, Created, Person, Home } from "@/api/types"
+import { Avatar, Badge, Bar, Button, EmptyState, Input, Loading, nameOf, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { courseHref, examState } from "@/lib/course"
 import { day, isoDay, kindOf, windowText } from "@/lib/format"
+import { studyPaths } from "@/lib/paths"
 import { campaignNext, evidenceOf, peopleWord } from "@/lib/home"
 import { levelOf } from "@/lib/level"
 import { Cell, FilterLine, found, Listing, NoCell, paged, Table } from "@/shared/Listing"
@@ -47,7 +48,7 @@ export function Assignments() {
   return (
     <>
           <PageHeader title="Assignments">
-            <Button asChild variant="normal"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
+            <Button asChild variant="add"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
             <Button asChild><Link to="/teach/assignments/new"><Plus aria-hidden /> New Assignment</Link></Button>
           </PageHeader>
       <Listing what="Assignments" {...paged(l)} onClear={() => pick("")}
@@ -157,9 +158,7 @@ function Progress({ a, n, of: t }: { a: Assignment; n: number; of: number }) {
   const what = a.kind === "course" ? "passed" : "launched"
   return (
     <div className="flex items-center gap-2">
-      <div className="prog flex-1" role="progressbar" aria-label={`People who ${what} it`} aria-valuenow={n} aria-valuemin={0} aria-valuemax={t}>
-        <i style={{ width: `${t ? (100 * n) / t : 0}%` }} />
-      </div>
+      <Bar className="flex-1" label={`People who ${what} it`} value={n} max={t} />
       <span className="text-small whitespace-nowrap">{n}/{t} {what}</span>
     </div>
   )
@@ -187,7 +186,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="plain"><Link to={course ? courseHref(a.slug, a.style) : `/teach/designs/${encodeURIComponent(a.slug)}`}>{!course ? "Open Range design" : a.style === "ctf" ? "Open in Arena" : "Open in Learn"}</Link></Button>
           {course && <Button asChild variant="normal"><Link to={evidenceOf(a.slug)}>People and evidence</Link></Button>}
-          <Button variant="normal" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
+          <Button variant="edit" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
         </div>
       </PageHeader>
       {stale}
@@ -245,16 +244,14 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                     {p.doneAt && <span className="text-muted">{day(p.doneAt)}</span>}
                     {p.examState && <Badge tone={examState(p.examState)[1]}>{examState(p.examState)[0]}</Badge>}
                     {p.examState === "open" && (
-                      <Button size="sm" variant="normal" disabled={locked} onClick={() => setEnding(p)}>End Exam<span className="sr-only"> for {nameOf(p.email)}</span></Button>
+                      <Button size="sm" variant="danger" disabled={locked} onClick={() => setEnding(p)}>End Exam<span className="sr-only"> for {nameOf(p.email)}</span></Button>
                     )}
                   </span>
                 </Cell>
                 {course && (
                   <Cell label="Units done" className="sm:w-48">
                     <div className="flex items-center gap-2">
-                      <div className="prog flex-1" role="progressbar" aria-label={`Units ${nameOf(p.email)} did`} aria-valuenow={p.unitsPassed} aria-valuemin={0} aria-valuemax={p.units}>
-                        <i style={{ width: `${p.units ? (100 * p.unitsPassed) / p.units : 0}%` }} />
-                      </div>
+                      <Bar className="flex-1" label={`Units ${nameOf(p.email)} did`} value={p.unitsPassed} max={p.units} />
                       <span>{p.unitsPassed}/{p.units}</span>
                       {other(p) && <span className="text-muted">on v{p.version}</span>}
                     </div>
@@ -438,7 +435,7 @@ function RemoveWindow({ a, locked, onDone, onCancel, onEdit }: { onEdit: () => v
         Someone has started this Exam through it, and it holds their sitting and its sign-off, so it cannot be removed. Change its people or days instead.
       </ConfirmWindow>
     ) : <ConfirmWindow safeFirst title={`Remove the Assignment of ${a.title}?`} action="Remove"
-      extra={campaign && <Button variant="plain" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
+      extra={campaign && <Button variant="edit" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
       disabled={locked || (campaign && (!result || impact.isError || remove.isError))} busy={remove.isPending} onConfirm={() => remove.mutate()} onCancel={onCancel}>
       <p>This one is for {peopleWord(a.people.length)} now, {windowText(a) || "always open"}:</p>
       <ul className="my-1.5 list-disc pl-5 font-semibold text-ink [overflow-wrap:anywhere]">
@@ -478,7 +475,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
       <PageHeader title={<span className="[overflow-wrap:anywhere]">{a.title}</span>} line={`Campaign for ${a.to}, ${locked ? "" : `${peopleWord(a.people.length)} now, `}by ${a.createdBy} on ${day(a.createdAt)}.${windowText(a) ? ` Window: ${windowText(a)}.` : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="plain" onClick={onAgain}><Copy aria-hidden /> Use again</Button>
-          <Button variant="normal" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
+          <Button variant="edit" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
         </div>
       </PageHeader>
       {stale}
@@ -537,9 +534,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
                 <td><Who email={p.email} avatar={p.avatar} to={at && evidenceOf(at.slug!, p.id, at.version)} opens={at && ` (${p.email}): open their evidence in ${at.title}${at.version ? ` v${at.version}` : ""}`} /></td>
                 <Cell label="Courses done">
                   <span className="flex items-center gap-2">
-                    <span className="prog w-16 flex-none" role="progressbar" aria-label={`Courses that count for ${p.email}`} aria-valuenow={c?.stepsDone ?? 0} aria-valuemin={0} aria-valuemax={n}>
-                      <i style={{ width: `${n ? (100 * (c?.stepsDone ?? 0)) / n : 0}%` }} />
-                    </span>
+                    <Bar className="w-16 flex-none" label={`Courses that count for ${p.email}`} value={c?.stepsDone ?? 0} max={n} />
                     <span className="whitespace-nowrap">{c?.stepsDone ?? 0}/{n} done</span>
                   </span>
                 </Cell>
@@ -566,7 +561,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
 
 /** The way out, away from the page's work. */
 const Remove = ({ what, locked, onRemove }: { what: string; locked: boolean; onRemove: () => void }) => (
-  <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" disabled={locked} onClick={onRemove}>Remove {what}</Button>
+  <Button variant="danger" className="mt-4.5" disabled={locked} onClick={onRemove}>Remove {what}</Button>
 )
 
 /** New Campaign: a title, a goal, at least two live Courses or CTFs in order, one Class, and its days. With from, one
@@ -588,6 +583,8 @@ function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?
   })
   // A Campaign never holds an Exam.
   const fits = new Map((courses.data ?? []).filter((c) => c.status === "approved" && c.style !== "exam").map((c) => [c.slug, c]))
+  const home = useQuery({ queryKey: ["home"], queryFn: () => api<Home>("/api/home"), enabled: !start })
+  const paths = studyPaths(home.data?.courses).filter((p) => p.courses.every((c) => fits.has(c.slug)))
   const titleOf = (slug: string) => fits.get(slug)?.title ?? start?.steps?.find((s) => s.slug === slug)?.title ?? slug
   const fixed = a?.steps?.length ?? 0
   // A copy starts without the Courses that have no live release any more.
@@ -620,6 +617,14 @@ function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?
               setAdding("")
               save.reset()
             }} />}
+            {!start && paths.length > 0 && <div className="mb-3">
+              <label htmlFor="cmp-path" className="mb-1 block text-small font-semibold">Start from a Path <span className="font-normal text-muted">(optional)</span></label>
+              <select id="cmp-path" className="input" value="" disabled={save.isPending} onChange={(e) => { const p = paths.find((x) => x.key === e.target.value); if (p) { setTitle(p.title); setChosen(p.courses.map((c) => c.slug)); setAdding(""); save.reset() } }}>
+                <option value="">Choose a Path</option>
+                {paths.map((p) => <option key={p.key} value={p.key}>{p.title} ({p.courses.length} Courses)</option>)}
+              </select>
+              <p className="mt-1 text-small text-muted">It fills in the title and its Courses in their order, each in the version that is live now.</p>
+            </div>}
             <label htmlFor="cmp-title" className="mb-1 block text-small font-semibold">Title</label>
             <Input id="cmp-title" name="title" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} className="mb-3" />
             <label htmlFor="cmp-goal-text" className="mb-1 block text-small font-semibold">Goal</label>
@@ -652,7 +657,7 @@ function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?
                     <option value="">{courses.isPending ? "Loading Courses..." : "Choose a Course to add"}</option>
                     {[...fits.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}{c.style === "ctf" ? ", CTF" : ""}){c.public ? "" : " (Private)"}</option>)}
                   </select>
-                  <Button type="button" variant="normal" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
+                  <Button type="button" variant="add" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
                 </div>
               )}
               {courses.isError && <ReadError what="The Courses to choose from" error={courses.error} stale={!!courses.data} retrying={courses.isFetching} onRetry={() => courses.refetch()} className="mt-1.5" />}

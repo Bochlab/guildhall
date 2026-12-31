@@ -29,7 +29,7 @@ export function ProjectRows({ label, of, repo }: { label: string; of: Project[];
             <span className="acts">
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
             {p.reports > 0 && <Badge tone="warn"><Flag aria-hidden /> {plural(p.reports, "report")}</Badge>}
-            {p.sourceId > 0 && <Badge tone="dim"><GitBranch aria-hidden /> Linked</Badge>}
+            {p.sourceId > 0 && <Badge tone="info"><GitBranch aria-hidden /> Linked</Badge>}
             <Standing p={p} under={label} />
             <ArrowRight className="size-4 text-muted max-sm:hidden" aria-hidden />
             </span>
@@ -74,7 +74,7 @@ function CourseCards({ label, of }: { label: string; of: Project[] }) {
             <Standing p={p} under={label} />
             {isUnsaved(me?.email, p.id) && <Badge tone="warn">Unsaved changes</Badge>}
             {p.reports > 0 && <Badge tone="warn">{plural(p.reports, "report")}</Badge>}
-            {p.sourceId > 0 && <Badge tone="dim">Linked</Badge>}
+            {p.sourceId > 0 && <Badge tone="info">Linked</Badge>}
           </div>
         </div>
       </Link>

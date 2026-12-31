@@ -51,7 +51,7 @@ function HeldRange({ above }: { above: Step }) {
   const failed = r.state === "failed"
   const leaving = r.state === "destroying"
   const destroy = (
-    <Button variant="normal" className="enabled:text-danger" disabled={one.isError} onClick={() => setAsking(true)}>
+    <Button variant="danger" disabled={one.isError} onClick={() => setAsking(true)}>
       <Trash2 aria-hidden /> {r.state === "queued" ? "Take out of the Launch Queue" : "Destroy"}
     </Button>
   )
@@ -61,7 +61,7 @@ function HeldRange({ above }: { above: Step }) {
       {one.isError && <ReadError what="The Range" error={one.error} onRetry={() => one.refetch()} retrying={one.isFetching} stale className="mb-4" />}
       <section className="panel" aria-labelledby="range-title">
         <div className="mb-3 flex items-center gap-3">
-          <h2 id="range-title" className="min-w-0 flex-1 text-lead font-bold">{r.blueprint} <span className="text-small font-normal text-muted">v{r.blueprintVersion}</span></h2>
+          <h2 id="range-title" className="name min-w-0 flex-1">{r.blueprint} <span className="text-small font-normal text-muted">v{r.blueprintVersion}</span></h2>
           <StateBadge state={r.state} />
         </div>
         <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-small">
@@ -85,7 +85,7 @@ function HeldRange({ above }: { above: Step }) {
         {leaving && <Note tone="info" className="mb-3">Guildhall is removing it. Once it is gone, {name} can launch again.</Note>}
         {failed && destroy}
         {r.state !== "queued" && <>
-          <h3 className="section-title mt-5 mb-1.5">Deploy log</h3>
+          <h3 className="part mt-5 mb-1.5">Deploy log</h3>
           <p className="mb-2 text-small text-muted">It can hold flags and logins, so learners never see it.</p>
           <Log id={r.id} />
         </>}

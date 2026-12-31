@@ -167,7 +167,7 @@ export async function person(email: string, roles: { isInstructor?: boolean; isA
 export const menu = (page: Page, name: RegExp) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name })
 
 /** Goes to a site by the switcher, then to an entry of its menu, and to one of that entry's tabs when named. */
-export async function nav(page: Page, site: "Learn" | "Arena" | "Teach" | "Forge" | "Admin", name: RegExp, tab?: RegExp) {
+export async function nav(page: Page, site: "Learn" | "Arena" | "Teach" | "Org" | "Forge" | "Admin", name: RegExp, tab?: RegExp) {
   const to = page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: new RegExp(`^${site}`) })
   await to.click()
   // Learn, Teach and the Forge each have Courses in their menu: wait until the menu is this site's.

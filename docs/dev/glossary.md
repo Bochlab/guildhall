@@ -247,7 +247,7 @@ A release deployed on a real Range before review: every Check of a Range Unit mu
 _Avoid_: Test deploy, dry run, Attempt
 
 **API key**:
-A secret with which an agent or CI works in the Forge as its person, on drafts and Test runs only.
+A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in their Organizations, to read them or also to change them.
 _Avoid_: Token, password
 
 ## Catalog
@@ -309,6 +309,30 @@ _Avoid_: teacher
 **Trainee**:
 A person who launches assigned or self-selected training and works in its Range. The pages say person, and Learner where they name the role.
 _Avoid_: Student, user
+
+**Organization**:
+A company, a department or a command with its own people, Work Roles and Owners. Belonging to one changes no Class, grade or right.
+_Avoid_: Tenant, company, workspace
+
+**Team**:
+A part of an Organization or of another team, to any depth. Whoever is in a team belongs to everything it is in.
+_Avoid_: Group, unit, department (for the thing)
+
+**Owner**:
+Runs an Organization or a team, and every team in it: its people, Work Roles, trainers and Classes. It is no server role.
+_Avoid_: Manager, organization admin
+
+**Work Role**:
+A job somebody trains for in an Organization, such as Host Analyst. It opens no site and no Course by itself.
+_Avoid_: Position, billet, job role
+
+**Proficiency level**:
+How far somebody is in a Work Role, such as Basic, Senior and Master. Each Organization names its own.
+_Avoid_: Level (alone: that is of XP), grade, rank
+
+**Trainer**:
+A checkbox on a person for one Work Role, at one level: they answer who asks for it. They need not be an Instructor.
+_Avoid_: Mentor, evaluator
 
 **Class**:
 A named group of Trainees that can receive Assignments together. A person learns in as many Classes as they are put in. Joining one gives them what it was assigned, and leaving it takes only that. A Class has one or more Instructors, who choose its people; an Admin does so in every Class. Staff may learn in a Class too.

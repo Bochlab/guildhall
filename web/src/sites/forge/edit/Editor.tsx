@@ -69,7 +69,7 @@ function Outline({ what, entries, here, go, add, row }: { row?: boolean; what: s
       <div className={"p-4.5 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" + (row ? " halved:flex halved:flex-wrap halved:items-center halved:gap-x-2 halved:px-3 halved:py-2" : "")}>
       <h2 className={"section-title mb-2" + (row ? " halved:hidden" : "")}>{what}</h2>
       {own.length > 0 && <ol aria-label={what} className={"-mx-1.5 grid grid-cols-[minmax(0,1fr)]" + (row ? " halved:hidden" : "")}>{own.map(line)}</ol>}
-      {add && <Button variant="normal" size="sm" className={"mt-1.5" + (row ? " halved:mt-0" : "")} onClick={add.run}><Plus aria-hidden /> {add.label}</Button>}
+      {add && <Button variant="add" size="sm" className={"mt-1.5" + (row ? " halved:mt-0" : "")} onClick={add.run}><Plus aria-hidden /> {add.label}</Button>}
       <ul className={"-mx-1.5 mt-2.5 grid grid-cols-[minmax(0,1fr)] border-t border-line pt-2" + (row ? " halved:m-0 halved:flex halved:flex-wrap halved:border-0 halved:p-0" : "")}>{rest.map(line)}</ul>
       </div>
     </nav>
@@ -228,7 +228,7 @@ function Files({ w, place, go }: { w: Work; place: Place; go: Go }) {
       <Panel id="files-title" title="Files" className="xl:order-2">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Input type="search" aria-label="Filter files" placeholder="Filter files" className="min-w-32 flex-1" value={search} onChange={(e) => { setSearch(e.target.value); setMax(FILES) }} />
-          {!w.linked && <Button variant="normal" size="sm" onClick={() => setMaking(true)}><FilePlus aria-hidden /> New file</Button>}
+          {!w.linked && <Button variant="add" size="sm" onClick={() => setMaking(true)}><FilePlus aria-hidden /> New file</Button>}
           {!w.linked && <UploadFiles w={w} root={rootOf(w.d)} onDone={(p) => go({ file: p })} />}
         </div>
         <ul aria-label="Files" className="-mx-1 grid max-h-[60dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto p-1 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
@@ -265,7 +265,7 @@ function OneFile({ w, path, line }: { w: Work; path: string; line: number }) {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="min-w-[min(100%,12rem)] flex-1 font-mono text-small [overflow-wrap:anywhere]">{path}</b>
         {f && <Button asChild variant="plain" size="sm"><a href={url} download>Download<span className="sr-only"> {path} as it was saved</span></a></Button>}
-        {!w.linked && !t.gone && <Button variant="plain" size="sm" onClick={() => w.set(path, null)}><Trash2 aria-hidden /> Delete<span className="sr-only"> {path}</span></Button>}
+        {!w.linked && !t.gone && <Button variant="danger" size="sm" onClick={() => w.set(path, null)}><Trash2 aria-hidden /> Delete<span className="sr-only"> {path}</span></Button>}
       </div>
       {t.gone ? (
         <Note tone="info">

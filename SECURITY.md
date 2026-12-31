@@ -34,7 +34,7 @@ Install only from that verified directory. For Linux and Proxmox, use its archiv
 
 For offline staging, carry the verified files and image in an OCI archive that preserves the manifest index. Record the approved revision, tag, checksum of checksums.txt and image digest separately on a trusted channel. At the destination verify that checksum first, then run `sha256sum --strict --check checksums.txt` inside the transferred directory. Check the imported index digest in the destination registry before using it. Never substitute a fresh tag lookup or a different platform image. Installation and normal operation need no ongoing connection to the verification service.
 
-The licences of what is in a release are in `THIRD_PARTY_NOTICES.txt` of the archive, under `/usr/share/doc/guildhall` in the image, and at `/licenses.txt` of a running Guildhall.
+The licenses of what is in a release are in `THIRD_PARTY_NOTICES.txt` of the archive, under `/usr/share/doc/guildhall` in the image, and at `/licenses.txt` of a running Guildhall.
 
 ## What counts
 

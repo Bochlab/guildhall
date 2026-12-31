@@ -29,9 +29,9 @@ func queryTexts(t *testing.T) map[string]string {
 	return out
 }
 
-// ofContent are the tables that grow with what is published, not with people; each is read whole by some page of one
+// ofContent are the tables that grow with what is published or set up, not with people; each is read whole by some page of one
 // person's.
-var ofContent = []string{"settings", "blueprints", "blueprint_settings", "blueprint_dependencies", "dependencies", "courses", "course_settings", "course_files", "course_packages", "course_designs"}
+var ofContent = []string{"settings", "blueprints", "blueprint_settings", "blueprint_dependencies", "dependencies", "courses", "course_settings", "course_files", "course_packages", "course_designs", "organizations", "work_roles"}
 
 // One person's pages cost the same however many others there are: no query of theirs reads a table whole that has rows
 // of people. The Launch Queue is the exception, as a place in it is counted from the Ranges there are.
@@ -116,7 +116,11 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 	course := a.publicCourse(admin, "flags", flagCourse())
 	class := a.newClass(admin, "Night shift").body["id"]
 	id := a.testDeploy(admin, a.publishedDesign(admin, "kali-desktop")["id"])
+	soc := a.organization(admin, "SOC", "ann@example.com")
 	fill := map[string]string{
+		"GET /api/org/{id}":                     fmt.Sprint(soc.id),
+		"GET /api/org/{id}/people/page":         fmt.Sprint(soc.id),
+		"GET /api/work-roles/{id}":              fmt.Sprint(soc.role("Analyst")),
 		"GET /api/teach/simulations/{id}":       "1",
 		"GET /api/learn/simulations/{id}":       "1",
 		"GET /api/ranges/{id}":                  fmt.Sprint(id),

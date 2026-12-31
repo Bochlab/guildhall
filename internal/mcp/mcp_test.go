@@ -18,7 +18,7 @@ func TestAKeyThatEndsInTheMiddleOfACall(t *testing.T) {
 	var m message
 	m.Method, m.Params.Name = "tools/call", "save_files"
 	m.Params.Arguments = json.RawMessage(`{"project": 7, "revision": 3, "files": [{"path": "a.md", "text": "x"}]}`)
-	out, no := m.answer(ask, false)
+	out, no := m.answer(Forge, ask, false)
 	text := out["content"].([]result)[0]["text"].(string)
 	if no != nil || out["isError"] != true || !strings.Contains(text, "saved as revision 4, but not checked") || !strings.Contains(text, "this API key has ended") {
 		t.Errorf("the agent reads %v", out)

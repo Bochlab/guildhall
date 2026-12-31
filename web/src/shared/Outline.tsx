@@ -43,7 +43,7 @@ export function OutlineRow({ id, n, of, kind, next = false, gem, title, to, what
       <span className="w-4 flex-none text-center text-muted"><span aria-hidden>{n}</span><span className="sr-only">Unit {n} of {of}</span></span>
       {kind && <KindSign kind={kind} />}
       <div className="grid min-w-[min(100%,12rem)] flex-1 gap-1">
-        <h3 className="text-body font-bold">{to ? <Link to={to} className="opens">{title}</Link> : title}</h3>
+        <h3 className="name">{to ? <Link to={to} className="opens">{title}</Link> : title}</h3>
         <p className="text-small text-muted">{what}</p>
         {children}
       </div>

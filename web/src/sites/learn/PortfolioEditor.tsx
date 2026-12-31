@@ -14,7 +14,7 @@ export default function PortfolioEditor({ steps, ...editor }: Props) {
   const [adding, setAdding] = useState(false)
   const choices = steps.filter(s => s.slug && !s.locked && s.style === "course")
   return <>
-    {!editor.readOnly && !!choices.length && <Button type="button" className="w-fit" variant="normal" onClick={() => setAdding(true)}>Add Course report</Button>}
+    {!editor.readOnly && !!choices.length && <Button type="button" className="w-fit" variant="add" onClick={() => setAdding(true)}>Add Course report</Button>}
     {adding && !editor.readOnly && !!choices.length && <ChooseReport steps={choices} value={editor.value} cancel={() => setAdding(false)}
       onChange={text => { editor.onChange(text); setAdding(false) }} />}
     <ReportEditor {...editor} label="Redacted portfolio" initialMode="Markdown" />
@@ -54,7 +54,7 @@ function ChooseReport({ steps, value, cancel, onChange }: Pick<Props, "steps" | 
         : <>
           <div className="flex items-center justify-between gap-2">
             <span className="text-small font-semibold">{editing ? "Report copy · Markdown" : "Saved report"}</span>
-            <Button type="button" variant="normal" size="sm" onClick={() => setCopy(editing ? undefined : { slug, text: report })}>
+            <Button type="button" variant={editing ? "normal" : "edit"} size="sm" onClick={() => setCopy(editing ? undefined : { slug, text: report })}>
               {editing ? "Reset copy" : "Edit copy"}
             </Button>
           </div>

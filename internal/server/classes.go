@@ -21,7 +21,15 @@ func (s *Server) classProgress(r *http.Request, p identity.Person) (any, error) 
 }
 
 func (s *Server) createClass(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ClassRequest) {
-	id, name, err := s.cat.CreateClass(r.Context(), p, req.Name)
+	actor, organization := catalog.Actor{Person: p}, int64(0)
+	if req.OrganizationID != nil && *req.OrganizationID != 0 {
+		reach, ok := s.reach(w, r)
+		if !ok {
+			return
+		}
+		actor, organization = reach.Actor(), *req.OrganizationID
+	}
+	id, name, err := s.cat.CreateClass(r.Context(), actor, req.Name, organization)
 	if s.classErr(w, err) {
 		s.audit(r, "class.create", p.Email, "class", id, "name", name)
 		reply(w, http.StatusCreated, api.Created{ID: id})
@@ -33,9 +41,14 @@ func (s *Server) renameClass(w http.ResponseWriter, r *http.Request, p identity.
 	if !decode(w, r, &req) {
 		return
 	}
-	name, was, err := s.cat.RenameClass(r.Context(), id, req.Name)
+	is, was, err := s.cat.RenameClass(r.Context(), id, req.Name, req.OrganizationID)
 	if s.classErr(w, err) {
-		s.audit(r, "class.rename", p.Email, "class", id, "name", name, "was", was)
+		if is.Name != was.Name {
+			s.audit(r, "class.rename", p.Email, "class", id, "name", is.Name, "was", was.Name)
+		}
+		if is.OrganizationID != was.OrganizationID {
+			s.audit(r, "class.organization", p.Email, "class", id, "reason", fmt.Sprintf("organization:%d", is.OrganizationID.Int64))
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -47,6 +60,22 @@ func (s *Server) deleteClass(w http.ResponseWriter, r *http.Request, p identity.
 		s.audit(r, "class.delete", p.Email, "class", id, "name", name)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// changeLearners has several people learn in a Class, or no more, or only says what that would do.
+func (s *Server) changeLearners(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest) {
+	if req.Do != "learn" && req.Do != "unlearn" {
+		fail(w, http.StatusBadRequest, "say whether they learn in the Class or not")
+		return
+	}
+	req.TargetID = pathID(r)
+	out, err := s.cat.Learners(r.Context(), s.staffActing(r), req.TargetID, req.Do == "learn", req, nil)
+	s.changed(w, r, p, req, 0, out, err)
+}
+
+// choices is everybody a page of Teach may choose people from.
+func (s *Server) choices(r *http.Request, _ identity.Person) (any, error) {
+	return s.cat.Pickable(r.Context())
 }
 
 // setLearner has a person learn in a Class, or no more. Whether the caller may, SetLearner asks.
@@ -99,11 +128,11 @@ func (s *Server) classErr(w http.ResponseWriter, err error) bool {
 	switch {
 	case err == nil:
 		return true
-	case errors.Is(err, catalog.ErrNoClass), errors.Is(err, catalog.ErrNoMember):
+	case errors.Is(err, catalog.ErrNoClass), errors.Is(err, catalog.ErrNoMember), errors.Is(err, catalog.ErrNoOrganization), errors.Is(err, catalog.ErrNotYourOrganization):
 		fail(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, catalog.ErrClassTaken), errors.Is(err, catalog.ErrNotStaff), errors.Is(err, catalog.ErrLastTeaches):
 		fail(w, http.StatusConflict, err.Error())
-	case errors.As(err, &bad):
+	case errors.As(err, &bad), errors.Is(err, catalog.ErrTooManyChosen):
 		fail(w, http.StatusBadRequest, err.Error())
 	default:
 		s.internal(w, err)

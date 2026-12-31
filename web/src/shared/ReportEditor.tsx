@@ -2,6 +2,8 @@ import { Fragment, lazy, Suspense, useState, type ReactNode } from "react"
 import type { Nodes } from "mdast"
 import { parse } from "./markdownSyntax"
 
+const Highlight = lazy(() => import("./Highlight"))
+
 type InputProps = {
   value: string
   onChange: (value: string) => void
@@ -88,7 +90,7 @@ export function ReportPreview({ text }: { text: string }) {
       case "break": return <br />
       case "thematicBreak": return <hr />
       case "blockquote": return <blockquote>{children(node.children)}</blockquote>
-      case "code": return node.lang === "diagram" ? <p>{raw(node)}</p> : <pre><code>{node.value}</code></pre>
+      case "code": return node.lang === "diagram" ? <p>{raw(node)}</p> : <pre><code>{node.lang ? <Suspense fallback={node.value}><Highlight source={node.value} language={node.lang.toLowerCase()} /></Suspense> : node.value}</code></pre>
       case "list": return node.ordered ? <ol start={node.start ?? undefined}>{children(node.children)}</ol> : <ul>{children(node.children)}</ul>
       case "listItem": return <li>{node.checked == null ? children(node.children) : raw(node)}</li>
       case "table": {

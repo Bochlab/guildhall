@@ -23,6 +23,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/lms"
 	"github.com/Bochlab/guildhall/internal/lrs"
 	"github.com/Bochlab/guildhall/internal/ludus"
+	"github.com/Bochlab/guildhall/internal/org"
 	"github.com/Bochlab/guildhall/internal/ranges"
 )
 
@@ -37,6 +38,7 @@ type Server struct {
 	id     *identity.Identity
 	ludus  *ludus.Client
 	cat    *catalog.Catalog
+	orgs   *org.Orgs
 	ranges *ranges.Ranges
 	log    *slog.Logger
 	url    string // GUILDHALL_URL
@@ -85,7 +87,7 @@ type Server struct {
 // New returns the HTTP handler. publicURL is GUILDHALL_URL; ui is the built UI and may be nil.
 func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *ranges.Ranges, log *slog.Logger,
 	publicURL string, ui fs.FS, opts ...Option) (http.Handler, error) {
-	s := &Server{id: id, ludus: lc, cat: cat, ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, callWait: 30 * time.Second}
+	s := &Server{id: id, ludus: lc, cat: cat, orgs: org.New(cat), ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, callWait: 30 * time.Second}
 	for _, o := range opts {
 		o(s)
 	}
@@ -250,10 +252,7 @@ func (s *Server) revokeAll(w http.ResponseWriter, r *http.Request, p identity.Pe
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request, p identity.Person) {
-	l, err := identity.Login{Person: p, Roles: identity.RolesOf(p)}, error(nil)
-	if !byKey(r) {
-		l, err = s.id.Session(r.Context(), loginToken(r))
-	}
+	l, err := s.session(r)
 	s.replyMe(w, r, l, err)
 }
 
@@ -283,32 +282,44 @@ func (s *Server) replyMe(w http.ResponseWriter, r *http.Request, l identity.Logi
 		s.internal(w, err)
 	default:
 		m := me(l.Person)
-		m.XP, m.Launched, m.Sites, m.Roles, m.ViewAs, m.LudusKey = xp[l.ID], l.LmsID.Valid, sitesOf(l.Person), l.Roles, l.ViewAs, key
+		m.XP, m.Launched, m.Sites, m.Roles, m.ViewAs, m.LudusKey = xp[l.ID], l.LmsID.Valid, sitesOf(l), l.Roles, l.ViewAs, key
 		reply(w, http.StatusOK, m)
 	}
 }
 
-// person returns who is logged in, or writes the error reply.
-func (s *Server) person(w http.ResponseWriter, r *http.Request) (identity.Person, bool) {
-	p, err := s.sessionPerson(r)
+// asking returns the login that asks, or writes the error reply.
+func (s *Server) asking(w http.ResponseWriter, r *http.Request) (identity.Login, bool) {
+	l, err := s.session(r)
 	if errors.Is(err, identity.ErrNoSession) {
 		fail(w, http.StatusUnauthorized, err.Error())
-		return p, false
+		return l, false
 	} else if err != nil {
 		s.internal(w, err)
-		return p, false
+		return l, false
 	}
 	if a, ok := w.(*answer); ok {
-		a.admin = p.IsAdmin
+		a.admin = l.IsAdmin
 	}
-	return p, true
+	return l, true
+}
+
+// person returns who is logged in, or writes the error reply.
+func (s *Server) person(w http.ResponseWriter, r *http.Request) (identity.Person, bool) {
+	l, ok := s.asking(w, r)
+	return l.Person, ok
+}
+
+// session is the login of r. An API key is one too, with the rights identity.ByKey gives it.
+func (s *Server) session(r *http.Request) (identity.Login, error) {
+	if k, ok := keyed(r); ok {
+		return k.Login, nil
+	}
+	return s.id.Session(r.Context(), loginToken(r))
 }
 
 func (s *Server) sessionPerson(r *http.Request) (identity.Person, error) {
-	if p, ok := r.Context().Value(keyPerson{}).(identity.Person); ok {
-		return p, nil
-	}
-	return s.id.Person(r.Context(), loginToken(r))
+	l, err := s.session(r)
+	return l.Person, err
 }
 
 // loginToken is the session token r carries, or empty.
@@ -369,7 +380,7 @@ func notConnected(err error, admin bool) error {
 }
 
 func me(p identity.Person) api.Me {
-	return api.Me{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar}
+	return api.Me{ID: p.ID, Email: p.Email, Name: p.Name, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Avatar: p.Avatar}
 }
 
 func setCookie(w http.ResponseWriter, token string, maxAge int) {

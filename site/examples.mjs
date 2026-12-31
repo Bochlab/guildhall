@@ -16,6 +16,13 @@ const examples = {
   start_test_run: [{ release: 7, unit: "find-the-file" }, "The test run's Range is being deployed (its id is 41; read_release says which number people see)."],
   send_test_answers: [{ test_run: 3, answers: { owner: "sam" } }, "It is being graded. Look with read_release in a minute."],
   destroy_test_range: [{ range: 41 }, "The Range is being destroyed."],
+  list_organizations: [{}, "Organization 3: Harbor Security Operations, people 24, in none of its teams 2\n  - Level 1: Basic\n  - Work Role 9: Host Analyst, Basic, people 4, asking 1, trainers 2\n  Team 5: Night Shift, people 8, in none of its teams 8\n"],
+  read_organization: [{ organization: 3 }, "Class 4: Autumn Intake, learners 12\n2026-12-20 assigned Host Analyst, Basic for Person 17, Sam Reyes <sam@example.com> by olive@example.com\n"],
+  list_people: [{ organization: 3, work_role: 9 }, "Person 17, Sam Reyes <sam@example.com>. Teams: Night Shift. Work Roles: Host Analyst, Basic\n"],
+  read_work_role: [{ work_role: 9 }, "Work Role 9: Host Analyst, Basic, in Harbor Security Operations. Reads what happens on a computer.\nTrainer: Person 21, Theo Marsh <theo@example.com>\nPerson 17, Sam Reyes <sam@example.com>: active, 2026-12-20 assigned by olive@example.com\n"],
+  change_people: [{ organization: 3, do: "join", target: 5, people: [{ id: 17 }] }, "Nothing is changed yet. Show your person this, then call again with confirm and each seen.\nPerson 17, sam@example.com: would change, from in none of its teams to Night Shift (seen \"...\")\n"],
+  make_team: [{ in: 3, name: "Night Shift" }, "Made team 5."],
+  make_work_role: [{ organization: 3, name: "Host Analyst", description: "Reads what happens on a computer.", levels: [1, 2] }, "Made Work Role 9. list_organizations shows each of its levels."],
 }
 
 const json = value => JSON.stringify(value, null, 2)

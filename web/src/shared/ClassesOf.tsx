@@ -15,7 +15,7 @@ export function ClassesOf({ p, classes }: { p: Pick<Person, "id" | "email" | "cl
           {classes.filter((c) => p.classIds.includes(c.id)).map((c) => (
             <li key={c.id} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.name}</span>
-              {c.yours && <Button type="button" variant="plain" size="sm" disabled={busy} onClick={() => learn.mutate({ classId: c.id, personId: p.id, learns: false })}>Remove<span className="sr-only"> from {c.name}</span></Button>}
+              {c.yours && <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => learn.mutate({ classId: c.id, personId: p.id, learns: false })}>Remove<span className="sr-only"> from {c.name}</span></Button>}
             </li>
           ))}
         </ul>

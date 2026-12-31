@@ -125,7 +125,7 @@ function ItemRow({ item, onOpen, current }: { item: Item; onOpen: (id: number) =
             : tracked ? "The build has not finished successfully. Check the build on Ludus before trying again."
             : "Ludus lists a recipe without a built VM. Guildhall cannot read that recipe for approval. Have its owner verify the files and build it in Ludus, then refresh here."}</p>
             : <p>{personal ? "Personal means the Guildhall service account. Other users can have different versions. " : ""}A shared version applies unless a user has a personal copy. To approve code used by a design, review its release in the Forge.</p>}
-          {versions.length > 0 && <section><h3 className="section-title">Saved versions</h3>
+          {versions.length > 0 && <section><h3 className="part">Saved versions</h3>
             {versions.map(d => <button key={d.id} className={"mt-2 block text-left " + link} onClick={() => { setInspect(false); onOpen(d.id) }}>
               <StatusBadge status={d.status} /> {d.version || "Ludus copy"} · Inspect files and usage
             </button>)}

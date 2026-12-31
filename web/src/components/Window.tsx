@@ -40,7 +40,7 @@ export function Window({ title, line, before, side, big, busy, first, back, onCl
       <div className={side ? "panel" : "window"}>
         {(side || big) && <Button type="button" variant="plain" size="icon-sm" className={side ? "absolute top-3 right-3 z-10" : "absolute top-1 right-1.5 z-10"} onClick={close}><X aria-hidden /><span className="sr-only">Close</span></Button>}
         {before}
-        <h2 id={id} className={side ? "mb-1 pr-10 text-lead" : "bar"}>{title}</h2>
+        <h2 id={id} className={side ? "side-title" : "bar"}>{title}</h2>
         <div className={side ? "contents" : "p-4.5"}>
           {line && <div id={id + "-line"} className="text-ui text-muted">{line}</div>}
           {children}

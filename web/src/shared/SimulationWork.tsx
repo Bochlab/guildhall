@@ -71,7 +71,7 @@ export function Help({ run }: { run: Simulation }) {
   })
   return (
     <section id="instructor-help" className="grid min-w-0 scroll-mt-20 gap-2 rounded-lg border border-line bg-control p-4 text-ui">
-      <h2 className="inline-flex items-center gap-2 font-bold">
+      <h2 className="name inline-flex items-center gap-2">
         <LifeBuoy aria-hidden size={18} className="text-accent" />
         Instructor help
       </h2>
@@ -238,7 +238,7 @@ export function ConsoleWork({ id, range }: { id: number; range: number }) {
   const run = list.data?.[0]
   return list.isSuccess && run && ready(run) && run.seats[0]?.rangeId === range ? (
     <>
-      <h2 className="mb-2 font-display text-lead">{run.name}</h2>
+      <h2 className="name mb-2">{run.name}</h2>
       <p className="mb-4 whitespace-pre-wrap">{run.description}</p>
       <Work run={run} />
     </>

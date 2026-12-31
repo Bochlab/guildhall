@@ -58,7 +58,7 @@ The Range Unit holds the practical instructions and Checks. An optional exercise
 
 Open **Teach > Classes**. Use **Assign** to give work to the selected Class. On **Progress**, choose a Course or Campaign to see each learner’s next step. Open **People** for membership changes.
 
-![Six learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
+![Eight learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
 
 Use **Compare all** to see progress across assignments, then **Return to focus** to work through one at a time.
 
@@ -72,13 +72,23 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 
 In **Teach > Assignments**, open the Campaign and change **Closes** to end its launch window. This keeps submissions and grading records. **Remove Campaign** permanently deletes the rubric, submitted portfolios, previous reviews, feedback and grades even for people who left the Class. The results export omits these assessment records. Attempts, passes, Ranges and completion receipts remain. If work changes during confirmation, cancel and reopen the review to see the new counts.
 
+## Run an Organization
+
+This is new since v0.3.0 and comes with the next release. An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Teams** nest to any depth and show who is where, from the whole Organization down to a team of two. Name the **proficiency levels** in your own words.
+
+![The teams of Harbor Security Operations as a drawing: an arrow leads to each team, and each box names the people right there](assets/teams.webp)
+
+In **Work Roles**, make one for each job people train for and choose its levels. Tick a trainer, who then answers requests for that role and sees nothing else of the Organization. Learners ask in **Learn > Work Roles** and read the answer there. In **People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
+
+Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
+
 ## Check what learners will see
 
 In **Teach > Active**, find a learner by name, Course or Class. Open their progress and choose **Instructor guide** for the release they are taking. Start with a question or a hint. Reveal the solution privately and check the result together.
 
 In **Forge > Courses**, select a card to open **Overview**. Check the saved card and preview. Use **Try Course** for a separate practice run.
 
-![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
+![The saved Course card beside what learners see: the objectives and the outline](assets/learner-view.webp)
 
 ## Edit a Range beside its YAML
 
@@ -92,6 +102,6 @@ For an eligible Range design, **Network > Preview a variant** shows how a round 
 
 ## Check Ludus requirements
 
-An Admin can open **Admin > Ludus > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
+An Admin can open **Admin > Range Library > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
 
 ![A registered training Source showing a blueprint, template and collection with installation states](assets/sources.webp)

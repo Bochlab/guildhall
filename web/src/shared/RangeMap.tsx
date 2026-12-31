@@ -168,7 +168,7 @@ export default function RangeMap({ vms, network, live, roles, edit }: MapProps) 
   const listed = edit ? network.rules.filter((r) => r.vlanSrc === r.vlanDst) : network.rules // the others are arrows
   return (
     <>
-      <h3 className="section-title mt-5 mb-2">Network</h3>
+      <h3 className="part mt-5 mb-2">Network</h3>
       <p className="mb-2 text-small text-muted">
         {network.interVlanDefault === "ACCEPT" ? "Between VLANs everything passes but what a red arrow stops." : "Between VLANs nothing passes but what a green arrow lets through."}
         {network.externalDefault === "ACCEPT" ? " The VMs reach the internet" : " The VMs reach the internet only where an arrow leads there"}

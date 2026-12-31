@@ -265,7 +265,7 @@ export function Revision({ d, versions, onOpen, onClose }: { d: Dependency; vers
         </dl>
         {versions.length > 1 && (
           <section aria-labelledby="revisions-title" className="mb-4 rounded-md border border-line bg-control px-3 py-2">
-            <h3 id="revisions-title" className="section-title mb-1.5">Versions</h3>
+            <h3 id="revisions-title" className="part mb-1.5">Versions</h3>
             <ul aria-label="Versions" className="grid gap-1">
               {versions.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line pb-1 text-small last:border-0 last:pb-0">
@@ -285,7 +285,7 @@ export function Revision({ d, versions, onOpen, onClose }: { d: Dependency; vers
         {files.isError && <p role="alert" className="text-danger">{files.error.message}</p>}
         {files.data && (
           <>
-            <h3 className="section-title mb-2">Files</h3>
+            <h3 className="part mb-2">Files</h3>
             <ReviewFiles files={files.data.files} />
           </>
         )}

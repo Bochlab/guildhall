@@ -225,7 +225,7 @@ func TestAnInviteUsedMeanwhileStays(t *testing.T) {
 		}
 		return "", db.Person{}, fmt.Errorf("nobody else is on the list: %s", email)
 	}
-	got, err := catalog.New(a.pool, nil, nil).Invite(t.Context(), boss, []string{"ana@example.com"}, class, true, late)
+	got, err := catalog.New(a.pool, nil, nil).Invite(t.Context(), catalog.As(boss), []string{"ana@example.com"}, catalog.Invitation{ClassID: class, Renew: true}, late)
 	if err != nil || len(got) != 1 || got[0].State != "account" || got[0].Link || !got[0].Joins || members(a.classes(admin)["SOC"]) != "ana@example.com" {
 		t.Fatalf("renewed: %v %+v", err, got)
 	}

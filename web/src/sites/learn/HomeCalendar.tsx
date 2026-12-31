@@ -59,7 +59,7 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, par
         onClick={() => toggle(!calendar)}>{calendar ? "Hide calendar" : "Choose a date"}</button>}
       <div id="month-grid" hidden={full && !calendar}>
         <div className="flex items-center justify-between gap-1.5">
-          <h2 id="home-month" className="text-lead font-bold" aria-live="polite">{monthTitle}</h2>
+          <h2 id="home-month" className="name" aria-live="polite">{monthTitle}</h2>
           <div className="flex shrink-0">
             <button type="button" className="home-month-arrow" aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft aria-hidden /></button>
             <button type="button" className="home-month-arrow" aria-label="Next month" onClick={() => move(1)}><ChevronRight aria-hidden /></button>
@@ -101,7 +101,7 @@ export function HomeCalendar({ dates, today, simulations = [], full = false, par
         </div>
       </div>
       <div id="home-agenda" className="min-w-0">
-        <h3 className="section-title mb-3" aria-live="polite">{chosen ? day(chosen) : view.month ? monthTitle : "Coming up"}</h3>
+        <h3 className="part mb-3" aria-live="polite">{chosen ? day(chosen) : view.month ? monthTitle : "Coming up"}</h3>
         {visible.length > 0 && <ul className="grid gap-3">
           {visible.map(e => <li key={e.date + e.id} className="flex min-w-0 items-center gap-3">
             <time className="home-agenda-date" dateTime={e.date} aria-hidden>

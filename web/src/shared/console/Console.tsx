@@ -146,7 +146,7 @@ function Away({ over, why, onAgain }: { over: boolean; why: string; onAgain: () 
         <section className="window w-full max-w-sm text-center" aria-labelledby="over-title">
           <div className="p-5">
             <img src="/art/no-signal.png" alt="" aria-hidden className="pixelated mx-auto mb-2 size-24" onError={(e) => { e.currentTarget.style.display = "none" }} />
-            <h2 id="over-title" className="mb-1 text-lead font-bold">No signal</h2>
+            <h2 id="over-title" className="name mb-1">No signal</h2>
             <p className="mb-4 text-small text-muted">{why || "The machine closed the connection. Signing out there or a restart does that."}</p>
             <Button variant="normal" onClick={onAgain}><RotateCw aria-hidden /> Reconnect</Button>
           </div>

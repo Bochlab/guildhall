@@ -106,6 +106,15 @@ func TestErasingLeavesNoName(t *testing.T) {
 	if im := a.must(200, a.do("GET", unit+"/impact", nil, "Cookie", admin)); im["eraseWaits"] != "" || im["revisions"] != 1.0 || im["releases"] != 1.0 || im["signOffs"] != 1.0 || im["assignments"] == 0.0 {
 		t.Fatalf("what stays: %v", im)
 	}
+	// Their place in an Organization, what they decided there, and the name they are shown by.
+	soc := a.organization(admin, "SOC", "olga@example.com")
+	a.must(201, a.do("POST", soc.at("/invites"), map[string]any{"list": email + "\nann@example.com"}, "Cookie", soc.owner))
+	a.must(204, a.do("POST", unit+"/name", map[string]any{"name": "Samuel Quill"}, "Cookie", admin))
+	a.sql("UPDATE organization_people SET owner = true WHERE person_id = $1", id)
+	a.sql("INSERT INTO work_role_trainers (work_role_id, person_id) VALUES ($1, $2)", soc.role("Analyst"), id)
+	a.sql("INSERT INTO work_role_people (work_role_id, person_id, state) SELECT id, $1, 'active' FROM work_roles", id)
+	a.sql("INSERT INTO work_role_people (work_role_id, person_id, state) SELECT id, $1, 'active' FROM work_roles", annID)
+	a.sql("INSERT INTO work_role_events (role_person_id, kind, by_id) SELECT id, 'assigned', $1 FROM work_role_people", id)
 	user := a.person(admin, id)["ludusUserID"].(string)
 	actor := a.dbRows("SELECT name FROM actors WHERE person_id = $1", id)[0]
 
@@ -122,13 +131,16 @@ func TestErasingLeavesNoName(t *testing.T) {
 	}
 	for _, name := range tables {
 		for _, row := range a.dbRows("SELECT * FROM " + name) {
-			if l := strings.ReplaceAll(strings.ToLower(row), "bosam@example.com", ""); strings.Contains(l, "sam@example.com") || strings.Contains(l, "sam <") || strings.Contains(row, actor) {
+			if l := strings.ReplaceAll(strings.ToLower(row), "bosam@example.com", ""); strings.Contains(l, "sam@example.com") || strings.Contains(l, "sam <") || strings.Contains(l, "quill") || strings.Contains(row, actor) {
 				t.Errorf("%s still holds %s", name, row)
 			}
 		}
 	}
 	if got := a.dbRows("SELECT commit_emails FROM revisions WHERE project_id = $1", pr)[0]; got != "erased person\nx@example.com\nerased person" {
 		t.Errorf("the emails of their commit: %q", got)
+	}
+	if got := a.dbRows("SELECT p.email, e.kind, e.by_id FROM work_role_events e JOIN work_role_people r ON r.id = e.role_person_id JOIN people p ON p.id = r.person_id"); len(got) != 1 || !strings.Contains(got[0], "ann@example.com") {
+		t.Errorf("Ann's record in the Work Role: %v", got)
 	}
 	if n := a.count("SELECT count(*) FROM sources WHERE commit_author = 'Bo <bosam@example.com>'"); n != 1 {
 		t.Error("another person's commit lost its author")

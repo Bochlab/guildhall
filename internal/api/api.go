@@ -34,8 +34,10 @@ type Me struct {
 	// ID scopes browser preferences without storing an email address.
 	ID    int64  `json:"id"`
 	Email string `json:"email"`
-	// Roles are the roles the person has, of learner, instructor, author and admin. Everyone is a learner, and an
-	// Admin has all four.
+	// Name is how the person asks to be shown; empty for the part of their email before the @.
+	Name string `json:"name"`
+	// Roles are the roles the person has, of learner, instructor, author, trainer, owner and admin. Everyone is a learner,
+	// and an Admin has all: owner once there is an Organization, and trainer once there is a Work Role.
 	Roles []string `json:"roles"`
 	// ViewAs is the one of Roles they work in now, and empty for all their rights together. IsAdmin, IsInstructor, IsAuthor
 	// and Sites say what holds in it.
@@ -49,7 +51,7 @@ type Me struct {
 	Avatar string `json:"avatar"`
 	// XP is what the person earned; their Level is computed from it.
 	XP int `json:"xp"`
-	// Sites are the sites the person may enter, of learn, arena, teach, forge and admin; none for a Launched login.
+	// Sites are the sites the person may enter, of learn, arena, teach, org, forge and admin; none for a Launched login.
 	Sites []string `json:"sites"`
 	// Launched is true for a login another LMS's launch opened: it reaches one Range Unit.
 	Launched bool `json:"launched,omitempty"`
@@ -65,6 +67,17 @@ type ViewAs struct {
 // AvatarRequest picks the person's own avatar; empty goes back to the default.
 type AvatarRequest struct {
 	Avatar string `json:"avatar"`
+}
+
+// NameRequest sets how a person is shown; empty goes back to their email.
+type NameRequest struct {
+	Name string `json:"name"`
+}
+
+// Named is the name a person chose, for a page that has their email.
+type Named struct {
+	Email string `json:"email"`
+	Name  string `json:"name"`
 }
 
 // LudusKey is a staff member's own Ludus user key, shown once and never kept by Guildhall.
@@ -106,6 +119,7 @@ type Status struct {
 type Waiting struct {
 	Teach int `json:"teach"` // Exams to sign off
 	Forge int `json:"forge"` // releases to review, and their own sent back or not live yet
+	Org   int `json:"org"`   // people who ask for a Work Role
 }
 
 // TeachHome is what Teach's first page shows: the Exams that wait longest for a sign-off, and the Assignments that are
@@ -1363,6 +1377,7 @@ type Desktop struct {
 type Person struct {
 	ID           int64  `json:"id"`
 	Email        string `json:"email"`
+	Name         string `json:"name"`
 	IsAdmin      bool   `json:"isAdmin"`
 	IsInstructor bool   `json:"isInstructor"`
 	IsAuthor     bool   `json:"isAuthor"`
@@ -1432,6 +1447,9 @@ type Class struct {
 	Members     []ClassMember `json:"members"`
 	// Assigned are the Assignments that name it, newest first.
 	Assigned []ClassAssignment `json:"assigned"`
+	// OrganizationID is the Organization whose Owners choose its learners too, 0 for none, and Organization its name.
+	OrganizationID int64  `json:"organizationId"`
+	Organization   string `json:"organization"`
 }
 
 // ClassAssignment is an Assignment that names a Class.
@@ -1447,12 +1465,15 @@ type ClassAssignment struct {
 type ClassMember struct {
 	ID     int64  `json:"id"`
 	Email  string `json:"email"`
+	Name   string `json:"name"`
 	Avatar string `json:"avatar"`
 }
 
 // ClassRequest makes or renames a Class.
 type ClassRequest struct {
 	Name string `json:"name"`
+	// OrganizationID is the Organization whose Owners choose its learners too: 0 for none, and absent to leave it.
+	OrganizationID *int64 `json:"organizationId,omitempty"`
 }
 
 // ClassLearner has a person learn in a Class, or learn in it no more. Their other Classes stay as they are.
@@ -1487,6 +1508,9 @@ type InviteRequest struct {
 	Check bool `json:"check"`
 	// Days is how long the links work, 1 to 30; absent for 14.
 	Days int `json:"days,omitempty"`
+	// Seen is Invited.Seen of each person as the Check answered it, by email. Whoever is no longer as they were then is
+	// left alone and reported. Without it nothing is compared.
+	Seen map[string]string `json:"seen,omitempty"`
 }
 
 // InviteList is what an InviteRequest did, or with Check would do.
@@ -1514,6 +1538,50 @@ type Invited struct {
 	// Joins is true when they are put in the Class asked for too. Why says why someone is not.
 	Joins bool   `json:"joins"`
 	Why   string `json:"why,omitempty"`
+	// Name is the name they chose, where whoever asks may know it.
+	Name string `json:"name,omitempty"`
+	// Member is true when they belong to the Organization asked for, and Enters when they are added to it.
+	Member bool `json:"member,omitempty"`
+	Enters bool `json:"enters,omitempty"`
+	// Seen says how they were found, for the request that confirms it.
+	Seen string `json:"seen"`
+	// Failed is true when nothing was done for them, for the reason in Why. The others of the list are done.
+	Failed bool `json:"failed,omitempty"`
+}
+
+// Chosen is a person picked for a change of several, and how the Check found them.
+type Chosen struct {
+	ID   int64  `json:"id"`
+	Seen string `json:"seen,omitempty"`
+}
+
+// ChangeRequest changes several people at once, or with Check only says what that would do. At most 200.
+type ChangeRequest struct {
+	People []Chosen `json:"people"`
+	Check  bool     `json:"check"`
+	// Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
+	// unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+	Do       string `json:"do"`
+	TargetID int64  `json:"targetId,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+// Change is what a ChangeRequest does to one person.
+type Change struct {
+	ID     int64  `json:"id"`
+	Email  string `json:"email"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar"`
+	// Now and Then are where they stand and where they would, in words.
+	Now  string `json:"now"`
+	Then string `json:"then"`
+	// Changes is true when something changes for them. Why says why not, or what else happens.
+	Changes bool   `json:"changes"`
+	Why     string `json:"why,omitempty"`
+	Seen    string `json:"seen"`
+	// Done is true once it is made, and Failed when it was not, for the reason in Why.
+	Done   bool `json:"done"`
+	Failed bool `json:"failed"`
 }
 
 // WrongLine is a line of the list nobody can be invited from.
@@ -2942,8 +3010,10 @@ type SourceLink struct {
 
 // Key is an API key of the person asking. Key itself is given once, when it is made.
 type Key struct {
-	ID        int64      `json:"id"`
-	Name      string     `json:"name"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+	Opens     string     `json:"opens"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
 	UsedAt    *time.Time `json:"usedAt"`
@@ -2952,7 +3022,9 @@ type Key struct {
 
 type KeyCreate struct {
 	Name string `json:"name"`
-	Days int    `json:"days"`
+	// Opens is forge when left out.
+	Opens string `json:"opens,omitempty"`
+	Days  int    `json:"days"`
 }
 
 // LMS is another cmi5 LMS that may launch Range Units here, and the only addresses a launch from it may name.
@@ -3316,10 +3388,21 @@ type SimulationSeat struct {
 	Points     int32               `json:"points,omitempty"`
 	Total      int32               `json:"total,omitempty"`
 }
-type SimulationPerson struct {
-	ID      int64    `json:"id"`
-	Email   string   `json:"email"`
-	Classes []string `json:"classes"`
+
+// PickPerson is somebody to choose, in the list every page chooses people from.
+type PickPerson struct {
+	ID            int64    `json:"id"`
+	Email         string   `json:"email"`
+	Name          string   `json:"name"`
+	Avatar        string   `json:"avatar"`
+	Classes       []string `json:"classes"`
+	Organizations []string `json:"organizations"`
+	// Staff is true for an Admin, Instructor or Author: they are chosen one by one, never with a group.
+	Staff bool `json:"staff"`
+	// Why says why they can have no seat or role now, and is empty when they can. With Invited it is only that they did not
+	// use their invite yet: such a person can be in a Class, or be named an Owner.
+	Why     string `json:"why,omitempty"`
+	Invited bool   `json:"invited,omitempty"`
 }
 
 type SimulationRow struct {
@@ -3364,4 +3447,227 @@ type LearningHistory struct {
 type LearningSource struct {
 	ClassID int64  `json:"classId,omitempty"`
 	Name    string `json:"name,omitempty"`
+}
+
+// OrgSite is what Org shows of the Organizations and Work Roles whoever asks works with (GET /api/org).
+type OrgSite struct {
+	Organizations []Organization `json:"organizations"`
+	// Waiting are the people who ask for a Work Role and whom this person may answer, the longest wait first.
+	Waiting []RoleRequest `json:"waiting"`
+}
+
+// Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
+// teams in it.
+type Organization struct {
+	ID int64 `json:"id"`
+	// ParentID is what a team is in, 0 for an Organization, and Within the names of all it is in, the Organization first.
+	ParentID    int64    `json:"parentId"`
+	Within      []string `json:"within"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	// Owner is true when whoever asks may manage it: an Owner of it or of what it is in, and an Admin. A trainer of one of
+	// its Work Roles sees that role alone.
+	Owner bool `json:"owner"`
+	// Edits is true when they may also rename and retire it: whoever runs what it is in, and an Admin.
+	Edits   bool `json:"edits"`
+	Retired bool `json:"retired"`
+	// People is how many belong to it, for its Owners, and Here how many of them are in no team of it.
+	People int `json:"people"`
+	Here   int `json:"here"`
+	// Levels are the proficiency levels, the lowest first: a team has those of its Organization.
+	Levels []RoleName  `json:"levels"`
+	Roles  []RoleBrief `json:"roles"`
+	// Owners are named to its Owners and Admins.
+	Owners []OrgFace `json:"owners"`
+}
+
+// OrgFace names a person.
+type OrgFace struct {
+	ID     int64  `json:"id"`
+	Email  string `json:"email"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar"`
+}
+
+// RoleBrief is a Work Role in a list.
+type RoleBrief struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Level       string `json:"level"` // its proficiency level, empty for a role without
+	Description string `json:"description"`
+	Archived    bool   `json:"archived"`
+	People      int    `json:"people"` // who has it
+	Asking      int    `json:"asking"`
+	Trainers    int    `json:"trainers"`
+}
+
+// RoleRequest is a person who asks for a Work Role.
+type RoleRequest struct {
+	Person         OrgFace   `json:"person"`
+	RoleID         int64     `json:"roleId"`
+	Role           string    `json:"role"`
+	OrganizationID int64     `json:"organizationId"`
+	Organization   string    `json:"organization"`
+	At             time.Time `json:"at"`
+	Reason         string    `json:"reason"`
+	Revision       int64     `json:"revision"`
+}
+
+// OrgPage is what an Owner reads of their Organization besides its people (GET /api/org/{id}).
+type OrgPage struct {
+	ID      int64      `json:"id"`
+	Classes []OrgClass `json:"classes"`
+	// Lately are the last decisions about its Work Roles.
+	Lately []RoleEvent `json:"lately"`
+	// Retired are the teams in it that were retired, to bring back.
+	Retired []RetiredTeam `json:"retired"`
+}
+
+// RetiredTeam is a team nobody works in any more. In is what it is in.
+type RetiredTeam struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	In          string `json:"in"`
+}
+
+// OrgClass is a Class whose learners the Owners of an Organization choose.
+type OrgClass struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Learners int    `json:"learners"`
+}
+
+// OrgPerson is somebody of an Organization as its Owners see them: nothing of what they do elsewhere.
+type OrgPerson struct {
+	OrgFace `tstype:",extends"`
+	// Member is false for somebody who only learns in one of its Classes.
+	Member   bool `json:"member"`
+	Owner    bool `json:"owner"`
+	Invited  bool `json:"invited"` // has not used their invite yet
+	Disabled bool `json:"disabled"`
+	Deleting bool `json:"deleting"`
+	// Teams are the teams of the Organization they are in, each before those in it.
+	Teams []RoleName `json:"teams"`
+	// Roles are the Work Roles they have or ask for here, and Trains the ones they are a trainer of.
+	Roles   []PersonRole `json:"roles"`
+	Trains  []RoleName   `json:"trains"`
+	Classes []OrgClass   `json:"classes"`
+}
+
+// RoleName names a Work Role with its level, a team or a level.
+type RoleName struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
+type PersonRole struct {
+	RoleName `tstype:",extends"`
+	State    string `json:"state"`
+	// From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
+	From string `json:"from"`
+}
+
+// WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
+type WorkRole struct {
+	ID             int64  `json:"id"`
+	OrganizationID int64  `json:"organizationId"`
+	Organization   string `json:"organization"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	// Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
+	Level    string     `json:"level"`
+	Levels   []RoleName `json:"levels"`
+	Archived bool       `json:"archived"`
+	Revision int64      `json:"revision"`
+	// Owner is true when whoever asks may edit it, assign it and remove a trainer.
+	Owner    bool         `json:"owner"`
+	People   []RolePerson `json:"people"`
+	Trainers []OrgFace    `json:"trainers"`
+}
+
+// RolePerson is a person who has, had or asks for a Work Role, with the last decision about them.
+type RolePerson struct {
+	OrgFace  `tstype:",extends"`
+	State    string    `json:"state"`
+	Revision int64     `json:"revision"`
+	Trainer  bool      `json:"trainer"`
+	Last     RoleEvent `json:"last"`
+}
+
+// RoleEvent is one decision about a person in a Work Role: who, when and why. Kind is requested, withdrawn, approved,
+// declined, assigned or ended. ByEmail is empty once whoever decided was erased.
+type RoleEvent struct {
+	Kind    string    `json:"kind"`
+	At      time.Time `json:"at"`
+	Reason  string    `json:"reason"`
+	ByEmail string    `json:"byEmail"`
+	ByName  string    `json:"byName"`
+	// Person and Role are named in a list of several.
+	Person *OrgFace  `json:"person,omitempty"`
+	Role   *RoleName `json:"role,omitempty"`
+}
+
+// LevelsRequest sets the proficiency levels of an Organization, the lowest first. One with an ID keeps its Work Roles under
+// a new name or place, one with 0 is new, and one left out goes, unless a Work Role has it.
+type LevelsRequest struct {
+	Levels []RoleName `json:"levels"`
+}
+
+// WorkRoleRequest makes or edits a Work Role. Revision is the one the page showed. A new one is made at each of the levels,
+// or without one.
+type WorkRoleRequest struct {
+	LevelIDs    []int64 `json:"levelIds"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	Archived    bool    `json:"archived"`
+	Revision    int64   `json:"revision"`
+}
+
+// TrainerRequest ticks or unticks a person as a trainer of a Work Role.
+type TrainerRequest struct {
+	PersonID int64 `json:"personId"`
+	Trains   bool  `json:"trains"`
+}
+
+// RoleDecision is a decision about a person in a Work Role, made on the revision the page showed.
+type RoleDecision struct {
+	Reason   string `json:"reason"`
+	Revision int64  `json:"revision"`
+}
+
+// LearnRoles are the Work Roles of a person, and those they can ask for (GET /api/learn/roles).
+type LearnRoles struct {
+	// Organizations are the ones they belong to: they can ask for the Work Roles of these.
+	Organizations []string    `json:"organizations"`
+	Roles         []LearnRole `json:"roles"`
+}
+
+// LearnRole is a Work Role as a learner sees it. State is empty when they never had to do with it.
+type LearnRole struct {
+	ID           int64      `json:"id"`
+	Name         string     `json:"name"`
+	Level        string     `json:"level"`
+	Description  string     `json:"description"`
+	Organization string     `json:"organization"`
+	Archived     bool       `json:"archived"`
+	State        string     `json:"state"`
+	Revision     int64      `json:"revision"`
+	Last         *RoleEvent `json:"last,omitempty"`
+	// Open is true when they can ask for it now.
+	Open bool `json:"open"`
+}
+
+// OrganizationRequest makes or changes an Organization, by an Admin, or a team, by whoever runs what it is in.
+type OrganizationRequest struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Retired     bool   `json:"retired"`
+}
+
+// OwnerRequest names a person an Owner of an Organization, or takes that away.
+type OwnerRequest struct {
+	PersonID int64 `json:"personId"`
+	Owner    bool  `json:"owner"`
 }

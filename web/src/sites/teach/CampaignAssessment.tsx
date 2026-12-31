@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router"
 import { assessmentEdits } from "@/lib/unsaved"
 import { api, ApiError } from "@/api/client"
 import type { Assignment, CampaignPortfolio, CampaignRubric, MarkingRequest } from "@/api/types"
-import { Badge, Button, Input, Label, Loading, Note, ReadError } from "@/components/ui"
+import { Badge, Button, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { assessmentAccessLost, AssessmentText, SubmittedReport, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
 
@@ -230,17 +230,17 @@ function LearnerMark({ path, email, rubric, locked, onGuard, opened }: {
 
   return <section ref={opened} className="grid min-w-0 gap-3 [overflow-wrap:anywhere]" aria-labelledby={id}>
     <div className="flex flex-wrap items-center gap-2">
-      <h3 id={id} className="text-lead">Assessment for {email}</h3>
+      <h3 id={id} className="part">Assessment for {nameOf(email)}</h3>
       <Badge tone={released ? "ok" : "dim"}>{released ? "Released" : hasText ? "Submitted" : "Awaiting submission"}</Badge>
     </div>
     {failure}
     <section className="panel min-w-0" aria-labelledby={`${id}-submission`}>
-      <h4 id={`${id}-submission`} className="mb-2 font-semibold">Submitted portfolio</h4>
+      <h4 id={`${id}-submission`} className="part mb-2">Submitted portfolio</h4>
       {hasText ? <SubmittedReport text={portfolio.text} /> : <p className="text-small text-muted">No portfolio submitted. A learner must submit a portfolio before you can release their grade.</p>}
     </section>
     {mark && !draft && <div className="flex flex-wrap items-center gap-2"><span className="text-small text-muted">{released ? "Released grade" : "Current score"}</span><CampaignGrade mark={mark} /></div>}
     {portfolio.sharedFeedback && <div className="panel grid gap-1">
-      <h4 className="font-semibold">Latest shared feedback</h4>
+      <h4 className="part">Latest shared feedback</h4>
       <AssessmentText>{portfolio.sharedFeedback}</AssessmentText>
     </div>}
     {portfolio.previous && !released && <details className="panel">

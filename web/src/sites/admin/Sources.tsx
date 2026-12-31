@@ -146,7 +146,7 @@ function Asset({ asset: a, inventory, kinds, current }: {
       {attention > 0 && <Badge tone="warn">{attention} {attention === 1 ? "requirement" : "requirements"} to check</Badge>}
       {a.state === "upgrade_available" && <Badge tone="warn">Update available</Badge>}
     </div>
-    <h3 className="mt-1 font-semibold">{a.name || a.id}</h3>
+    <h3 className="name mt-1">{a.name || a.id}</h3>
     {a.description && <p className="mt-1 text-small text-muted">{a.description}</p>}
     {kind !== "blueprint" && copies && <div className="mt-2 text-small">
       {!copies.length && <p className={listed ? "text-gold" : "text-muted"}>{listed

@@ -38,8 +38,12 @@ export interface Me {
   id: number /* int64 */;
   email: string;
   /**
-   * Roles are the roles the person has, of learner, instructor, author and admin. Everyone is a learner, and an
-   * Admin has all four.
+   * Name is how the person asks to be shown; empty for the part of their email before the @.
+   */
+  name: string;
+  /**
+   * Roles are the roles the person has, of learner, instructor, author, trainer, owner and admin. Everyone is a learner,
+   * and an Admin has all: owner once there is an Organization, and trainer once there is a Work Role.
    */
   roles: string[];
   /**
@@ -65,7 +69,7 @@ export interface Me {
    */
   xp: number /* int */;
   /**
-   * Sites are the sites the person may enter, of learn, arena, teach, forge and admin; none for a Launched login.
+   * Sites are the sites the person may enter, of learn, arena, teach, org, forge and admin; none for a Launched login.
    */
   sites: string[];
   /**
@@ -88,6 +92,19 @@ export interface ViewAs {
  */
 export interface AvatarRequest {
   avatar: string;
+}
+/**
+ * NameRequest sets how a person is shown; empty goes back to their email.
+ */
+export interface NameRequest {
+  name: string;
+}
+/**
+ * Named is the name a person chose, for a page that has their email.
+ */
+export interface Named {
+  email: string;
+  name: string;
 }
 /**
  * LudusKey is a staff member's own Ludus user key, shown once and never kept by Guildhall.
@@ -136,6 +153,7 @@ export interface Status {
 export interface Waiting {
   teach: number /* int */; // Exams to sign off
   forge: number /* int */; // releases to review, and their own sent back or not live yet
+  org: number /* int */; // people who ask for a Work Role
 }
 /**
  * TeachHome is what Teach's first page shows: the Exams that wait longest for a sign-off, and the Assignments that are
@@ -1921,6 +1939,7 @@ export interface Desktop {
 export interface Person {
   id: number /* int64 */;
   email: string;
+  name: string;
   isAdmin: boolean;
   isInstructor: boolean;
   isAuthor: boolean;
@@ -2028,6 +2047,11 @@ export interface Class {
    * Assigned are the Assignments that name it, newest first.
    */
   assigned: ClassAssignment[];
+  /**
+   * OrganizationID is the Organization whose Owners choose its learners too, 0 for none, and Organization its name.
+   */
+  organizationId: number /* int64 */;
+  organization: string;
 }
 /**
  * ClassAssignment is an Assignment that names a Class.
@@ -2047,6 +2071,7 @@ export interface ClassAssignment {
 export interface ClassMember {
   id: number /* int64 */;
   email: string;
+  name: string;
   avatar: string;
 }
 /**
@@ -2054,6 +2079,10 @@ export interface ClassMember {
  */
 export interface ClassRequest {
   name: string;
+  /**
+   * OrganizationID is the Organization whose Owners choose its learners too: 0 for none, and absent to leave it.
+   */
+  organizationId?: number /* int64 */;
 }
 /**
  * ClassLearner has a person learn in a Class, or learn in it no more. Their other Classes stay as they are.
@@ -2100,6 +2129,11 @@ export interface InviteRequest {
    * Days is how long the links work, 1 to 30; absent for 14.
    */
   days?: number /* int */;
+  /**
+   * Seen is Invited.Seen of each person as the Check answered it, by email. Whoever is no longer as they were then is
+   * left alone and reported. Without it nothing is compared.
+   */
+  seen?: { [key: string]: string};
 }
 /**
  * InviteList is what an InviteRequest did, or with Check would do.
@@ -2143,6 +2177,69 @@ export interface Invited {
    */
   joins: boolean;
   why?: string;
+  /**
+   * Name is the name they chose, where whoever asks may know it.
+   */
+  name?: string;
+  /**
+   * Member is true when they belong to the Organization asked for, and Enters when they are added to it.
+   */
+  member?: boolean;
+  enters?: boolean;
+  /**
+   * Seen says how they were found, for the request that confirms it.
+   */
+  seen: string;
+  /**
+   * Failed is true when nothing was done for them, for the reason in Why. The others of the list are done.
+   */
+  failed?: boolean;
+}
+/**
+ * Chosen is a person picked for a change of several, and how the Check found them.
+ */
+export interface Chosen {
+  id: number /* int64 */;
+  seen?: string;
+}
+/**
+ * ChangeRequest changes several people at once, or with Check only says what that would do. At most 200.
+ */
+export interface ChangeRequest {
+  people: Chosen[];
+  check: boolean;
+  /**
+   * Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
+   * unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+   */
+  do: string;
+  targetId?: number /* int64 */;
+  reason?: string;
+}
+/**
+ * Change is what a ChangeRequest does to one person.
+ */
+export interface Change {
+  id: number /* int64 */;
+  email: string;
+  name: string;
+  avatar: string;
+  /**
+   * Now and Then are where they stand and where they would, in words.
+   */
+  now: string;
+  then: string;
+  /**
+   * Changes is true when something changes for them. Why says why not, or what else happens.
+   */
+  changes: boolean;
+  why?: string;
+  seen: string;
+  /**
+   * Done is true once it is made, and Failed when it was not, for the reason in Why.
+   */
+  done: boolean;
+  failed: boolean;
 }
 /**
  * WrongLine is a line of the list nobody can be invited from.
@@ -4018,6 +4115,10 @@ export interface SourceLink {
 export interface Key {
   id: number /* int64 */;
   name: string;
+  /**
+   * Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+   */
+  opens: string;
   createdAt: string /* RFC 3339 */;
   expiresAt: string /* RFC 3339 */;
   usedAt?: string /* RFC 3339 */;
@@ -4025,6 +4126,10 @@ export interface Key {
 }
 export interface KeyCreate {
   name: string;
+  /**
+   * Opens is forge when left out.
+   */
+  opens?: string;
   days: number /* int */;
 }
 /**
@@ -4404,10 +4509,26 @@ export interface SimulationSeat {
   points?: number /* int32 */;
   total?: number /* int32 */;
 }
-export interface SimulationPerson {
+/**
+ * PickPerson is somebody to choose, in the list every page chooses people from.
+ */
+export interface PickPerson {
   id: number /* int64 */;
   email: string;
+  name: string;
+  avatar: string;
   classes: string[];
+  organizations: string[];
+  /**
+   * Staff is true for an Admin, Instructor or Author: they are chosen one by one, never with a group.
+   */
+  staff: boolean;
+  /**
+   * Why says why they can have no seat or role now, and is empty when they can. With Invited it is only that they did not
+   * use their invite yet: such a person can be in a Class, or be named an Owner.
+   */
+  why?: string;
+  invited?: boolean;
 }
 export interface SimulationRow {
   cancelled?: boolean;
@@ -4449,4 +4570,282 @@ export interface LearningHistory {
 export interface LearningSource {
   classId?: number /* int64 */;
   name?: string;
+}
+/**
+ * OrgSite is what Org shows of the Organizations and Work Roles whoever asks works with (GET /api/org).
+ */
+export interface OrgSite {
+  organizations: Organization[];
+  /**
+   * Waiting are the people who ask for a Work Role and whom this person may answer, the longest wait first.
+   */
+  waiting: RoleRequest[];
+}
+/**
+ * Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
+ * teams in it.
+ */
+export interface Organization {
+  id: number /* int64 */;
+  /**
+   * ParentID is what a team is in, 0 for an Organization, and Within the names of all it is in, the Organization first.
+   */
+  parentId: number /* int64 */;
+  within: string[];
+  name: string;
+  description: string;
+  /**
+   * Owner is true when whoever asks may manage it: an Owner of it or of what it is in, and an Admin. A trainer of one of
+   * its Work Roles sees that role alone.
+   */
+  owner: boolean;
+  /**
+   * Edits is true when they may also rename and retire it: whoever runs what it is in, and an Admin.
+   */
+  edits: boolean;
+  retired: boolean;
+  /**
+   * People is how many belong to it, for its Owners, and Here how many of them are in no team of it.
+   */
+  people: number /* int */;
+  here: number /* int */;
+  /**
+   * Levels are the proficiency levels, the lowest first: a team has those of its Organization.
+   */
+  levels: RoleName[];
+  roles: RoleBrief[];
+  /**
+   * Owners are named to its Owners and Admins.
+   */
+  owners: OrgFace[];
+}
+/**
+ * OrgFace names a person.
+ */
+export interface OrgFace {
+  id: number /* int64 */;
+  email: string;
+  name: string;
+  avatar: string;
+}
+/**
+ * RoleBrief is a Work Role in a list.
+ */
+export interface RoleBrief {
+  id: number /* int64 */;
+  name: string;
+  level: string; // its proficiency level, empty for a role without
+  description: string;
+  archived: boolean;
+  people: number /* int */; // who has it
+  asking: number /* int */;
+  trainers: number /* int */;
+}
+/**
+ * RoleRequest is a person who asks for a Work Role.
+ */
+export interface RoleRequest {
+  person: OrgFace;
+  roleId: number /* int64 */;
+  role: string;
+  organizationId: number /* int64 */;
+  organization: string;
+  at: string /* RFC 3339 */;
+  reason: string;
+  revision: number /* int64 */;
+}
+/**
+ * OrgPage is what an Owner reads of their Organization besides its people (GET /api/org/{id}).
+ */
+export interface OrgPage {
+  id: number /* int64 */;
+  classes: OrgClass[];
+  /**
+   * Lately are the last decisions about its Work Roles.
+   */
+  lately: RoleEvent[];
+  /**
+   * Retired are the teams in it that were retired, to bring back.
+   */
+  retired: RetiredTeam[];
+}
+/**
+ * RetiredTeam is a team nobody works in any more. In is what it is in.
+ */
+export interface RetiredTeam {
+  id: number /* int64 */;
+  name: string;
+  description: string;
+  in: string;
+}
+/**
+ * OrgClass is a Class whose learners the Owners of an Organization choose.
+ */
+export interface OrgClass {
+  id: number /* int64 */;
+  name: string;
+  learners: number /* int */;
+}
+/**
+ * OrgPerson is somebody of an Organization as its Owners see them: nothing of what they do elsewhere.
+ */
+export interface OrgPerson extends OrgFace {
+  /**
+   * Member is false for somebody who only learns in one of its Classes.
+   */
+  member: boolean;
+  owner: boolean;
+  invited: boolean; // has not used their invite yet
+  disabled: boolean;
+  deleting: boolean;
+  /**
+   * Teams are the teams of the Organization they are in, each before those in it.
+   */
+  teams: RoleName[];
+  /**
+   * Roles are the Work Roles they have or ask for here, and Trains the ones they are a trainer of.
+   */
+  roles: PersonRole[];
+  trains: RoleName[];
+  classes: OrgClass[];
+}
+/**
+ * RoleName names a Work Role with its level, a team or a level.
+ */
+export interface RoleName {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
+ */
+export interface PersonRole extends RoleName {
+  state: string;
+  /**
+   * From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
+   */
+  from: string;
+}
+/**
+ * WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
+ */
+export interface WorkRole {
+  id: number /* int64 */;
+  organizationId: number /* int64 */;
+  organization: string;
+  name: string;
+  description: string;
+  /**
+   * Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
+   */
+  level: string;
+  levels: RoleName[];
+  archived: boolean;
+  revision: number /* int64 */;
+  /**
+   * Owner is true when whoever asks may edit it, assign it and remove a trainer.
+   */
+  owner: boolean;
+  people: RolePerson[];
+  trainers: OrgFace[];
+}
+/**
+ * RolePerson is a person who has, had or asks for a Work Role, with the last decision about them.
+ */
+export interface RolePerson extends OrgFace {
+  state: string;
+  revision: number /* int64 */;
+  trainer: boolean;
+  last: RoleEvent;
+}
+/**
+ * RoleEvent is one decision about a person in a Work Role: who, when and why. Kind is requested, withdrawn, approved,
+ * declined, assigned or ended. ByEmail is empty once whoever decided was erased.
+ */
+export interface RoleEvent {
+  kind: string;
+  at: string /* RFC 3339 */;
+  reason: string;
+  byEmail: string;
+  byName: string;
+  /**
+   * Person and Role are named in a list of several.
+   */
+  person?: OrgFace;
+  role?: RoleName;
+}
+/**
+ * LevelsRequest sets the proficiency levels of an Organization, the lowest first. One with an ID keeps its Work Roles under
+ * a new name or place, one with 0 is new, and one left out goes, unless a Work Role has it.
+ */
+export interface LevelsRequest {
+  levels: RoleName[];
+}
+/**
+ * WorkRoleRequest makes or edits a Work Role. Revision is the one the page showed. A new one is made at each of the levels,
+ * or without one.
+ */
+export interface WorkRoleRequest {
+  levelIds: number /* int64 */[];
+  name: string;
+  description: string;
+  archived: boolean;
+  revision: number /* int64 */;
+}
+/**
+ * TrainerRequest ticks or unticks a person as a trainer of a Work Role.
+ */
+export interface TrainerRequest {
+  personId: number /* int64 */;
+  trains: boolean;
+}
+/**
+ * RoleDecision is a decision about a person in a Work Role, made on the revision the page showed.
+ */
+export interface RoleDecision {
+  reason: string;
+  revision: number /* int64 */;
+}
+/**
+ * LearnRoles are the Work Roles of a person, and those they can ask for (GET /api/learn/roles).
+ */
+export interface LearnRoles {
+  /**
+   * Organizations are the ones they belong to: they can ask for the Work Roles of these.
+   */
+  organizations: string[];
+  roles: LearnRole[];
+}
+/**
+ * LearnRole is a Work Role as a learner sees it. State is empty when they never had to do with it.
+ */
+export interface LearnRole {
+  id: number /* int64 */;
+  name: string;
+  level: string;
+  description: string;
+  organization: string;
+  archived: boolean;
+  state: string;
+  revision: number /* int64 */;
+  last?: RoleEvent;
+  /**
+   * Open is true when they can ask for it now.
+   */
+  open: boolean;
+}
+/**
+ * OrganizationRequest makes or changes an Organization, by an Admin, or a team, by whoever runs what it is in.
+ */
+export interface OrganizationRequest {
+  name: string;
+  description: string;
+  retired: boolean;
+}
+/**
+ * OwnerRequest names a person an Owner of an Organization, or takes that away.
+ */
+export interface OwnerRequest {
+  personId: number /* int64 */;
+  owner: boolean;
 }

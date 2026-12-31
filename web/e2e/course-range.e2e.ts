@@ -149,13 +149,15 @@ test("launch the chosen Range from the first lesson and grade on its Unit", asyn
   const viewport = learner.viewportSize()!
   for (const width of [320, 390]) {
     await learner.setViewportSize({ width, height: 844 })
-    const profile = learner.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Profile" })
-    const profileBox = (await profile.boundingBox())!
+    // The button stands over the last of the menu, and covers neither it nor the way to Profile at the top.
+    const last = learner.getByRole("navigation", { name: "Main" }).getByRole("link").filter({ visible: true }).last()
+    const lastBox = (await last.boundingBox())!
     const dock = (await range.boundingBox())!
-    expect(dock.y + dock.height).toBeLessThanOrEqual(profileBox.y)
+    expect(dock.y + dock.height).toBeLessThanOrEqual(lastBox.y)
     expect(dock.x + dock.width).toBeLessThanOrEqual(width)
     expect(dock.x + dock.width).toBeGreaterThan(width - 32)
-    await profile.click({ trial: true })
+    await last.click({ trial: true })
+    await learner.getByRole("link", { name: "Your Profile" }).click({ trial: true })
     await range.click({ trial: true })
   }
   await learner.setViewportSize(viewport)

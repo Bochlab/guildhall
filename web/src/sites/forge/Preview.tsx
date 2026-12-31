@@ -97,7 +97,7 @@ export function PreviewPage() {
             It plays revision {p.revision} of the project. A newer revision, or a new release of a Range design it launches, ends it.
           </p>
           {end.isError && <Note tone="bad" role="alert">{end.error.message}</Note>}
-          <Button variant="normal" className="w-fit" disabled={end.isPending} onClick={() => end.mutate()}><Power aria-hidden /> End Preview</Button>
+          <Button variant="danger" className="w-fit" disabled={end.isPending} onClick={() => end.mutate()}><Power aria-hidden /> End Preview</Button>
         </aside>
       </div>
     </>

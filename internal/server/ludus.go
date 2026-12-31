@@ -44,6 +44,12 @@ func (s *Server) waiting(w http.ResponseWriter, r *http.Request, p identity.Pers
 			n.Forge, err = s.cat.WaitingProjects(r.Context(), p, *set.SecondPerson)
 		}
 	}
+	if err == nil {
+		var l identity.Login
+		if l, err = s.session(r); err == nil {
+			n.Org, err = s.orgs.Waiting(r.Context(), l)
+		}
+	}
 	if err != nil {
 		s.internal(w, err)
 		return

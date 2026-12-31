@@ -102,7 +102,7 @@ export function LudusConnect({ link, onDone, onCancel, intro }: { link: LudusLin
     )
     return (
       <section aria-labelledby="cert-h" className="mt-1 grid gap-3 text-small">
-        <h2 id="cert-h" ref={heading} tabIndex={-1} className="font-semibold">{changed ? "The certificate changed. Is this still your Ludus server?" : "Is this your Ludus server?"}</h2>
+        <h2 id="cert-h" ref={heading} tabIndex={-1} className="name">{changed ? "The certificate changed. Is this still your Ludus server?" : "Is this your Ludus server?"}</h2>
         {changed && (
           <Note tone="bad">
             It is not the one an Admin confirmed for {seen.url}. That is expected only if someone reinstalled Ludus or renewed its certificate. Otherwise something else may be answering, and would get the admin key.
@@ -164,7 +164,7 @@ export function OtherServer({ heading, old, busy, onBack, onGone }: {
   )
   return (
     <section aria-labelledby="other-h" className="mt-1 grid gap-3 text-small">
-      <h2 id="other-h" ref={heading} tabIndex={-1} className="font-semibold">This is not the server Guildhall's Ranges are on</h2>
+      <h2 id="other-h" ref={heading} tabIndex={-1} className="name">This is not the server Guildhall's Ranges are on</h2>
       <p>
         {plural(old.ranges, "Range")} of Guildhall's {old.ranges === 1 ? "is" : "are"} on the Ludus server{old.oldURL && <> last found at <span className="font-mono text-small [overflow-wrap:anywhere]">{old.oldURL}</span></>}.
         Nothing has changed yet.

@@ -40,6 +40,7 @@ func WithStreamIdle(d time.Duration) Option { return func(s *Server) { s.streamI
 var watched = []string{
 	"GET /api/learn/history/page", "GET /api/home", "GET /api/learn/simulations", "GET /api/learn/simulations/{id}", "GET /api/teach/simulations", "GET /api/teach/simulations/page", "GET /api/teach/simulations/{id}", "GET /api/teaching/active", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people/page", "GET /api/people/{id}",
 	"GET /api/assignments/page", "GET /api/ranges/page", "GET /api/courses/page", "GET /api/blueprints/page", "GET /api/teach", "GET /api/assignments/{id}", "GET /api/classes/{id}/progress", "GET /api/outside-ranges", "GET /api/settings/records",
+	"GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/learn/roles",
 	"GET /api/learn/courses/{slug}", "GET /api/reviews/{id}/{person}", "GET /api/forge/projects/{id}/progress",
 }
 
@@ -74,12 +75,16 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, p identity.Perso
 		return
 	}
 	defer end()
+	asked, err := s.session(r)
+	if err != nil {
+		return
+	}
 	tags := map[string]string{}
 	pause, said := streamPause, time.Now()
 	for idle := 0; ; {
 		changed := s.ranges.Changed() // before the reads: what is written during them is news
 		// With other rights it ends, and the browser asks again: what was refused before may be read now.
-		if now, err := s.sessionPerson(r); err != nil || now.IsAdmin != p.IsAdmin || now.IsInstructor != p.IsInstructor || now.IsAuthor != p.IsAuthor {
+		if now, err := s.session(r); err != nil || now.IsAdmin != p.IsAdmin || now.IsInstructor != p.IsInstructor || now.IsAuthor != p.IsAuthor || now.Owner != asked.Owner || now.Trainer != asked.Trainer {
 			return
 		}
 		msg := &bytes.Buffer{}

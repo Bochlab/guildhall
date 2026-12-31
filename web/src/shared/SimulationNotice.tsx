@@ -46,7 +46,7 @@ export function SimulationNotice({ directory = false }: { directory?: boolean })
       return <article tabIndex={-1} key={s.id} id={`simulation-${s.id}`} className="panel flex scroll-mt-20 flex-wrap items-center gap-3 border-accent!">
         <div className="min-w-0 flex-1 basis-52 [overflow-wrap:anywhere]">
           <p className="text-small font-semibold text-accent">{live ? "Your Simulation has begun" : "Scheduled Simulation"} · {until(s.startsAt)} · Run {s.id}</p>
-          <h2 className="mt-1 text-lead">{s.name}</h2>
+          <h2 className="name mt-1">{s.name}</h2>
           {!live && s.previousStart && <p className="text-small">Rescheduled from {until(s.previousStart)} to {until(s.startsAt)}.</p>}
           {directory && <p className="my-2 whitespace-pre-wrap">{s.description}</p>}
           {!live ? <p className="text-small text-muted">Your instructor will open access here. This Simulation is untimed.</p> : !canJoin &&

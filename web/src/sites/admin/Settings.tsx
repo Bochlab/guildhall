@@ -3,7 +3,7 @@ import { Save } from "lucide-react"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { api } from "@/api/client"
 import type { OutsideRange, RangesPage, Settings as Limits, Status } from "@/api/types"
-import { Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
+import { Bar, Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { useLive } from "@/shared/live"
 
@@ -122,7 +122,7 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
         : "Ranges made outside Guildhall are not counted: keep their RAM free below the Server Budget."}</Note>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || locked || !dirty}><Save aria-hidden /> {busy ? "Saving..." : "Save"}</Button>
-        {dirty && <Button type="button" variant="plain" onClick={() => setV(saved)}>Discard changes</Button>}
+        {dirty && <Button type="button" variant="danger" onClick={() => setV(saved)}>Discard changes</Button>}
         {!dirty && <span className="text-small text-muted">No unsaved changes.</span>}
         {children}
       </div>
@@ -139,7 +139,6 @@ function RightNow({ limits }: { limits: Limits }) {
   const outside = useLive<OutsideRange[]>(["outside-ranges"], "/api/outside-ranges", { enabled: tracked })
   const count = (state: string) => list.data?.ranges.counts[state] ?? 0
   const ends = list.data?.nextEnd
-  const pct = usage?.serverBudgetGB ? Math.min(100, (100 * usage.ramUsedGB) / usage.serverBudgetGB) : 0
   return (
     <section className="panel" aria-labelledby="now-title">
       <h2 id="now-title" className="section-title mb-3">Right now</h2>
@@ -153,10 +152,7 @@ function RightNow({ limits }: { limits: Limits }) {
             <b>{usage.serverBudgetGB ? `${usage.ramUsedGB} / ${usage.serverBudgetGB} GB` : `${usage.ramUsedGB} GB, no cap`}</b>
           </div>
           {usage.serverBudgetGB > 0 && (
-            <div className={`prog my-2 ${pct >= 85 ? "hot" : ""}`} role="progressbar" aria-label="Server RAM in use"
-              aria-valuenow={usage.ramUsedGB} aria-valuemin={0} aria-valuemax={usage.serverBudgetGB}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
+            <Bar className="my-2" kind="load" label="Server RAM in use" value={usage.ramUsedGB} max={usage.serverBudgetGB} />
           )}
         </>
       )}

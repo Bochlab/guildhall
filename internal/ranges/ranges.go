@@ -1240,22 +1240,16 @@ func (t target) placed(vm api.VM) api.VM {
 	return vm
 }
 
-// owned returns the Range when Guildhall's records say p owns it or p is an Admin.
+// owned returns the Range when Guildhall's records say p owns it, and no Simulation keeps p out of it, or p is an Admin.
 func (r *Ranges) owned(ctx context.Context, p db.Person, id int64) (db.Range, error) {
-	row, err := db.Or(ctx, r.pool).GetRange(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.PersonID != p.ID && !p.IsAdmin) {
+	x, err := db.Or(ctx, r.pool).RangeAndLock(ctx, id)
+	if err != nil {
+		return db.Range{}, db.NoRow(err, ErrNotFound)
+	}
+	if !p.IsAdmin && (x.Range.PersonID != p.ID || x.Locked) {
 		return db.Range{}, ErrNotFound
 	}
-	if err == nil && !p.IsAdmin {
-		locked, e := db.Or(ctx, r.pool).LockedSeat(ctx, sql.NullInt64{Int64: id, Valid: true})
-		if e != nil {
-			return row, e
-		}
-		if locked {
-			return db.Range{}, ErrNotFound
-		}
-	}
-	return row, err
+	return x.Range, nil
 }
 
 // lookedAfter returns the Range when p owns it, is an Admin, or is an Instructor who looks after it: enough to see it,

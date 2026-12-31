@@ -173,7 +173,7 @@ function Questions({ y, at, quiz, within }: { y: Yaml; at: Path; quiz: boolean; 
         ))}
         <Undo y={y} list={at} i={all.length} as="li" />
       </ol>
-      {!w.linked && all.length < 100 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, question(all.length + 1, takenIn(w, within, keysOf(all)))), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a question</Button>}
+      {!w.linked && all.length < 100 && <Button variant="add" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, question(all.length + 1, takenIn(w, within, keysOf(all)))), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a question</Button>}
     </Panel>
   )
 }
@@ -203,7 +203,7 @@ function Cards({ y, at }: { y: Yaml; at: Path }) {
         ))}
         <Undo y={y} list={at} i={all.length} as="li" />
       </ol>
-      {!w.linked && all.length < 200 && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("c", all.length + 1, keysOf(all)), front: "", back: "" }), at)) focus([...at, all.length, "front"].join("/")) }}><Plus aria-hidden /> Add a card</Button>}
+      {!w.linked && all.length < 200 && <Button variant="add" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("c", all.length + 1, keysOf(all)), front: "", back: "" }), at)) focus([...at, all.length, "front"].join("/")) }}><Plus aria-hidden /> Add a card</Button>}
     </Panel>
   )
 }
@@ -259,7 +259,7 @@ function Steps({ y, at, name, within }: { y: Yaml; at: Path; name: string; withi
           {!w.linked && <>
             <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} up`} disabled={k === 0} onClick={() => y.run((s) => moveItem(s, inner, k, k - 1), inner)}><ArrowUp aria-hidden /></Button>
             <Button type="button" variant="plain" size="icon" aria-label={`Move step ${k + 1} of ${name} down`} disabled={k === steps.length - 1} onClick={() => y.run((s) => moveItem(s, inner, k, k + 1), inner)}><ArrowDown aria-hidden /></Button>
-            <Button type="button" variant="plain" size="icon" aria-label={`Remove step ${k + 1} of ${name}`} disabled={steps.length <= 2} onClick={() => remove(inner, k, `step ${k + 1} of ${name}`, orders.length ? { edit: without(str(c, "key")), and: "its place in the other orders" } : {})}><Trash2 aria-hidden /></Button>
+            <Button type="button" variant="danger" size="icon" aria-label={`Remove step ${k + 1} of ${name}`} disabled={steps.length <= 2} onClick={() => remove(inner, k, `step ${k + 1} of ${name}`, orders.length ? { edit: without(str(c, "key")), and: "its place in the other orders" } : {})}><Trash2 aria-hidden /></Button>
           </>}
         </div></Fragment>
       ))}
@@ -267,11 +267,11 @@ function Steps({ y, at, name, within }: { y: Yaml; at: Path; name: string; withi
       {orders.map((o, k) => <OtherOrder key={k} y={y} at={[...at, "orders", k]} order={keysIn(o)} steps={keysOf(steps)} n={k + 1} onRemove={() => remove([...at, "orders"], k, `order ${k + 1} of ${name}`)} />)}
       <Undo y={y} list={[...at, "orders"]} />
       {!w.linked && <div className="mt-2 flex flex-wrap gap-2">
-        {steps.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+        {steps.length < 12 && <Button type="button" variant="add" size="sm" onClick={() => {
           const taken = takenIn(w, within, keysOf(steps)), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("s", 2, taken)
           if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, steps.length].join("/"))
         }}><Plus aria-hidden /> Add a step</Button>}
-        {orders.length < 20 && steps.length > 1 && <Button type="button" variant="normal" size="sm" onClick={() => { if (y.run((s) => addItem(s, [...at, "orders"], keysOf(steps).toReversed().join(", ")), [...at, "orders"])) focus([...at, "orders", orders.length].join("/")) }}><Plus aria-hidden /> Add another right order</Button>}
+        {orders.length < 20 && steps.length > 1 && <Button type="button" variant="add" size="sm" onClick={() => { if (y.run((s) => addItem(s, [...at, "orders"], keysOf(steps).toReversed().join(", ")), [...at, "orders"])) focus([...at, "orders", orders.length].join("/")) }}><Plus aria-hidden /> Add another right order</Button>}
       </div>}
     </fieldset>
   )
@@ -292,7 +292,7 @@ function OtherOrder({ y, at, order, steps, n, onRemove }: { y: Yaml; at: Path; o
       <div className="flex items-center gap-1.5">
         <Input id={id} className="flex-1 font-mono" value={typed ?? now} readOnly={w.linked} autoComplete="off" inputMode="numeric" aria-invalid={bad || undefined} aria-describedby={id + "-hint"}
           onChange={(e) => { setTyped(e.target.value); const p = read(e.target.value); if (p) y.set(at, p.join(", ")) }} onBlur={() => { if (!bad) setTyped(undefined) }} />
-        {!w.linked && <Button type="button" variant="plain" size="icon" aria-label={`Remove order ${n}`} onClick={onRemove}><Trash2 aria-hidden /></Button>}
+        {!w.linked && <Button type="button" variant="danger" size="icon" aria-label={`Remove order ${n}`} onClick={onRemove}><Trash2 aria-hidden /></Button>}
       </div>
       <p id={id + "-hint"} className={"mt-1 text-small " + (bad ? "text-gold" : "text-muted")}>{bad ? "Name each step above once, by its number." : "The numbers of the steps above, in this other order."}</p>
     </div>
@@ -335,7 +335,7 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Question {i + 1}</legend>
-      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
+      <div className="flex items-center gap-2"><h3 className="name min-w-0 flex-1">Question {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={name} /></div>
       <TextField y={y} at={[...at, "prompt"]} label="Question" rows={2} max={2000} className="mt-2!" />
       <QuestionKind y={y} at={at} kind={kind} />
       {kind === "" ? <><div role="radiogroup" id={[...at, "answer"].join("/")} tabIndex={-1} aria-label={"Right answer to " + name} className="mt-3 grid gap-3">
@@ -344,7 +344,7 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
           <div data-item id={[...inner, k].join("/")} tabIndex={-1} className="min-w-0 border-t border-line pt-2">
             <div className="flex items-center gap-2">
               <label className="flex min-w-0 flex-1 items-center gap-2 text-small"><input type="radio" name={at.join("/")} className="size-4" checked={!!answer && str(c, "key") === answer} onChange={() => y.set([...at, "answer"], str(c, "key"))} /> Answer {k + 1} is right</label>
-              <Button type="button" variant="plain" size="icon-sm" aria-label={"Remove answer " + (k + 1) + " of " + name} disabled={choices.length <= 2} onClick={() => remove(inner, k, "answer " + (k + 1) + " of " + name, answer && str(c, "key") === answer ? { edit: (s) => setAt(s, [...at, "answer"], undefined), and: "its mark as the right one" } : {})}><Trash2 aria-hidden /></Button>
+              <Button type="button" variant="danger" size="icon-sm" aria-label={"Remove answer " + (k + 1) + " of " + name} disabled={choices.length <= 2} onClick={() => remove(inner, k, "answer " + (k + 1) + " of " + name, answer && str(c, "key") === answer ? { edit: (s) => setAt(s, [...at, "answer"], undefined), and: "its mark as the right one" } : {})}><Trash2 aria-hidden /></Button>
             </div>
             <div className="grid min-w-0 gap-x-3 gap-y-2 sm:grid-cols-2">
               <TextField y={y} at={[...inner, k, "text"]} label={"Answer " + (k + 1)} max={200} className="mt-1!" />
@@ -360,7 +360,7 @@ function OneQuestion({ y, at, i, n, list, quiz, within }: { y: Yaml; at: Path; i
       ) : <Steps y={y} at={at} name={name} within={within} />}
       {kind !== "" && <TextField y={y} at={[...at, "feedback"]} label={"Feedback" + (quiz ? " (optional)" : "")} rows={2} max={2000} optional hint={quiz ? "A quiz never shows it: it is there for when you make this practice." : "Shown after each answer, right or wrong."} />}
       <div className="mt-2.5 flex flex-wrap items-end gap-3">
-        {kind === "" && !w.linked && choices.length < 12 && <Button type="button" variant="normal" size="sm" onClick={() => {
+        {kind === "" && !w.linked && choices.length < 12 && <Button type="button" variant="add" size="sm" onClick={() => {
           const taken = takenIn(w, within, [...keysOf(choices), answer]), key = [..."abcdefghijklmnopqrstuvwxyz"].find((k) => !taken.includes(k)) ?? nextKey("a", 2, taken)
           if (y.run((s) => addItem(s, inner, { key, text: "" }), inner)) focus([...inner, choices.length].join("/"))
         }}><Plus aria-hidden /> Add an answer</Button>}
@@ -459,7 +459,7 @@ function Checks({ y, at: unit }: { y: Yaml; at: Path }) {
         {all.map((c, i) => <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" /><li id={[...at, i].join("/")} tabIndex={-1} className={BOX}>{c === BY_HAND ? <p className="text-small">Check {i + 1} is written by hand: change it in the file.</p> : <OneCheck y={y} at={[...at, i]} i={i} n={all.length} list={at} vms={vms} within={key + "/"} />}</li></Fragment>)}
         <Undo y={y} list={at} i={all.length} as="li" />
       </ol>
-      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("check-", all.length + 1, takenIn(w, key + "/", keysOf(all))), kind: "flag", description: "", points: 10, answer: "" }), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a Check</Button>}
+      {!w.linked && <Button variant="add" size="sm" className="mt-3" onClick={() => { if (y.run((s) => addItem(s, at, { key: nextKey("check-", all.length + 1, takenIn(w, key + "/", keysOf(all))), kind: "flag", description: "", points: 10, answer: "" }), at)) focus([...at, all.length].join("/")) }}><Plus aria-hidden /> Add a Check</Button>}
     </Panel>
   )
 }
@@ -478,7 +478,7 @@ function OneCheck({ y, at, i, n, list, vms, within }: { y: Yaml; at: Path; i: nu
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Check {i + 1}</legend>
-      <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-body font-bold">Check {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={"Check " + (i + 1)} /></div>
+      <div className="flex items-center gap-2"><h3 className="name min-w-0 flex-1">Check {i + 1}</h3><Small y={y} list={list} i={i} n={n} name={"Check " + (i + 1)} /></div>
         <div className="mt-2">
           <Label htmlFor={id} className="mb-1.5 text-small font-semibold">How it is graded</Label>
           <select id={id} className="input" value={kind} aria-describedby={id + "-hint"} onChange={(e) => change(e.target.value)}>

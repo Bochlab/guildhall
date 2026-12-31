@@ -22,6 +22,23 @@ Inside `internal/`: `api` (the JSON types, from which the page's are made), `db`
 
 Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; launches and the console need HTTPS.
 
+## Programs come first
+
+**What people would build on or automate has an API and MCP from its first pull request.** Not every route: most only draw one page or press one button, and stay private. Ask what somebody would do with it outside Guildhall, and offer it in this order:
+
+| | What | Today |
+| --- | --- | --- |
+| 1 | **Results to read**: where people stand, for a dashboard, a report or another system | what people did in Courses, as [xAPI statements](../api.md#learning-records), and an Organization's people, teams and Work Roles. Next: standing in a Course and a Class, and readiness |
+| 2 | **Work that repeats or comes in bulk** | content in the Forge; people, teams and Work Roles of an Organization |
+| 3 | **Things done now and then** | only when somebody has a use for it |
+| never | signing in, naming who holds power, letting people in, approving, signing, publishing, erasing, and a learner's own work | a person does these |
+
+What is offered has, together:
+
+1. an operation in the [API reference](../api.md), with an example that `site/reference.mjs` checks against the types and handlers. Offer the answer somebody needs in one read, not the pieces a page is drawn from;
+2. a kind of API key that opens it: `keyRoutes`, `orgKeyRoutes` or `orgEditRoutes` in `internal/server/forge.go`. A key opens one area, acts as its person with fewer rights, and reading and changing are separate where somebody would want to only read;
+3. an MCP tool where an agent would use it (`internal/mcp`). A tool sends the same requests with the same key, so it can do nothing the API cannot. One that changes several things shows what it would do first.
+
 ## Decisions
 
 Each has its reason. When a better way exists, change the code and its page together. Do not drop a security safeguard or a grading rule by accident.
@@ -34,10 +51,10 @@ Each has its reason. When a better way exists, change the code and its page toge
 | [Grading](grading.md) | Checks, Submits, Exams, CTFs, Campaigns |
 | [Courses and records](cmi5.md) | the cmi5 LMS, xAPI statements, record readers, other LMSs |
 | [The publisher site](publisher-site.md) | packages of other publishers, on an origin of their own |
-| [The web app](web.md) | the five sites, live pages, what the browser loads |
+| [The web app](web.md) | the six sites, live pages, what the browser loads |
 | [Running it](operations.md) | the audit, connections, backups, the database, packaging |
 
-What comes next is planned in [Organizations, Work Roles and Skillbooks](organizations.md).
+[Organizations, Work Roles and Skillbooks](organizations.md) says what is built of them and what comes next.
 
 For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](testing.md).
 
@@ -45,7 +62,7 @@ For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](te
 
 - Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. Each one that ends up in the binary has its reason [below](#dependencies); a new one needs one there.
 - **The site** (`site/`) is plain files made by one Node script, with the Markdown and highlighting packages the web app already has, and the app's own fonts, tokens and art. Every link in it is relative, so it works at any address and below any path, and it loads nothing from elsewhere. The search reads one file of the site, `search.json`, when a visitor first opens it. `site/check.mjs` holds the links, anchors and pictures of the README, the docs and the site, the version they name, the search, and axe at 390, 1024 and 1440 px. A push of text to `main` publishes it until there is a release, and then each release does (`.github/workflows/pages.yml`).
-- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go`. Update field meanings, limits and examples with their handlers.
+- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, `orgKeyRoutes` and `orgEditRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go` and `internal/mcp/org.go`. Update field meanings, limits and examples with their handlers.
 
 ## Dependencies
 

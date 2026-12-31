@@ -9,7 +9,7 @@
 | [install/guildhall-install.sh](install/guildhall-install.sh) | Downloads the release, compares its checksum and runs its `install.sh` |
 | [json/guildhall.json](json/guildhall.json) | What a catalog would show |
 
-They follow the Community Scripts templates, whose [licence](LICENSE) holds for them. `../proxmox.sh` is the other way: it installs files that you bring, needs no network in the container, and stands on its own.
+They follow the Community Scripts templates, whose [license](LICENSE) holds for them. `../proxmox.sh` is the other way: it installs files that you bring, needs no network in the container, and stands on its own.
 
 ## After a change
 

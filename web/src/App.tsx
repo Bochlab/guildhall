@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { type ComponentType, lazy, Suspense, useEffect, useRef } from "react"
 import { Link, Navigate, Route, Routes, useLocation } from "react-router"
 import { api } from "@/api/client"
-import type { Me, SetupStatus } from "@/api/types"
+import type { Me, Named, SetupStatus } from "@/api/types"
 import { Button, Note, PlainHTTPBanner } from "@/components/ui"
+import { setNames } from "@/lib/names"
 import { loginPath, returnTo, wasLaunched } from "@/lib/signin"
 import { mayEnter, ROLE, type Site, siteOf, SITES } from "@/lib/sites"
 import { dropUnsaved } from "@/lib/unsaved"
@@ -15,6 +16,7 @@ const SITE: Record<Site, ComponentType<{ me: Me }>> = {
   learn: lazy(() => import("@/sites/learn")),
   arena: lazy(() => import("@/sites/arena")),
   teach: lazy(() => import("@/sites/teach")),
+  org: lazy(() => import("@/sites/org")),
   forge: lazy(() => import("@/sites/forge")),
   admin: lazy(() => import("@/sites/admin")),
 }
@@ -54,6 +56,10 @@ export function App() {
     last.current = who
   }, [email, who])
 
+  // What people are called, before a page names one. Without it they go by their emails.
+  const names = useQuery({ queryKey: ["names"], queryFn: async () => { const list = await api<Named[]>("/api/names"); setNames(list); return list }, enabled: !!me.data && !me.data.launched,
+    notifyOnChangeProps: ["data", "isFetched"] }) // a new name is drawn when it comes, on every page
+
   // Only until the first answer: signed out, a later read has no data again, and a page taken away for it would lose what
   // was typed and what a refusal said.
   if (setup.isPending || (setup.data?.needed === false && !me.isFetched)) return null
@@ -67,7 +73,7 @@ export function App() {
       </div>
       {/* Signed in, the frame and the console show it themselves. */}
       {!me.data && <PlainHTTPBanner />}
-      <Suspense>{setup.data.needed ? <SetupRoutes /> : me.data ? <SignedIn me={me.data} /> : <LoginRoutes />}</Suspense>
+      <Suspense>{setup.data.needed ? <SetupRoutes /> : me.data ? (me.data.launched || names.isFetched) && <SignedIn me={me.data} /> : <LoginRoutes />}</Suspense>
     </>
   )
 }
@@ -101,11 +107,12 @@ function SignedIn({ me }: { me: Me }) {
 /** A site the person may not enter: nothing of it is loaded, and the server refuses what is behind it. Whoever has the role
  * and works in another may switch to it. */
 function NoAccess({ me, site }: { me: Me; site: Site }) {
-  const { name, role } = SITES[site]
+  const { name } = SITES[site]
+  const role = site === "org" && !me.roles.includes("owner") && me.roles.includes("trainer") ? "trainer" : SITES[site].role // both work there
   return (
     <SystemPage title={`You cannot open ${name}`}>
       <p className="text-small text-muted">
-        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : `An Admin can give you the ${ROLE[role]} role.`}
+        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : site === "org" ? "It opens for the Owners of an Organization and the trainers of a Work Role." : `An Admin can give you the ${ROLE[role]} role.`}
       </p>
       <SwitchTo me={me} role={role} className="mt-5 [&>.btn]:h-11 [&>.btn]:w-full" />
       <Button asChild variant={me.roles.includes(role) ? "plain" : "primary"} className="mt-5 h-11 w-full"><Link to="/">Go to Learn</Link></Button>

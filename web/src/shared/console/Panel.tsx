@@ -43,7 +43,7 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
         <div className="flex items-start gap-2.5">
           {u?.blueprint && <RankGem rank={u.blueprint.rank} small />}
           <div className="min-w-0 flex-1">
-            <h2 className="text-lead leading-snug font-bold">{u?.title ?? r?.blueprint ?? "Workstation"}</h2>
+            <h2 className="name">{u?.title ?? r?.blueprint ?? "Workstation"}</h2>
             <p className="text-small text-muted">{r && <>{!u && rankOf(r) && `Rank ${rankOf(r)} · `}Range {r.number}{theirs && ` of ${r.owner}`} · </>}<span className="inline-flex items-center gap-1.5" role="status"><span className={`dot ${state === "open" ? "" : state === "over" ? "bad" : "warn"}`} aria-hidden />{state === "open" ? "Connected" : state === "over" ? "Not connected" : "Connecting"}</span></p>
           </div>
           {/* A page of its own: this one alone may run what the remote desktop is made of. */}
@@ -120,7 +120,7 @@ function Machine({ id, r, screen, copied, basic, on }: { id: number; r?: Range; 
       <Clipboard {...{ screen, copied, basic, on }} />
       {r?.login && (
         <section className="mt-6" aria-labelledby="login-title">
-          <h3 id="login-title" className="section-title mb-2">Login</h3>
+          <h3 id="login-title" className="part mb-2">Login</h3>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 text-small">
             <dt className="text-muted">Username</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.username}</dd><dd><CopyButton text={r.login.username} label="Copy" /></dd>
             <dt className="text-muted">Password</dt><dd className="font-mono [overflow-wrap:anywhere]">{r.login.password}</dd><dd><CopyButton text={r.login.password} label="Copy" /></dd>
@@ -128,7 +128,7 @@ function Machine({ id, r, screen, copied, basic, on }: { id: number; r?: Range; 
         </section>
       )}
       <section className="mt-6" aria-labelledby="keys-title">
-        <h3 id="keys-title" className="section-title mb-2">Keys</h3>
+        <h3 id="keys-title" className="part mb-2">Keys</h3>
         <p className="text-small text-muted">Keys go to the machine while its screen has the focus: click it. <kbd>Ctrl+Alt+Shift</kbd> goes from the machine to this panel and back.</p>
       </section>
       {topology && <NetworkMap vms={topology.vms} network={topology.network} live />}
@@ -149,7 +149,7 @@ function Clipboard({ screen, copied, basic, on }: { screen: RefObject<Screen | n
   }
   return (
     <section aria-labelledby={id + "-title"}>
-      <h3 id={id + "-title"} className="section-title mb-2">{basic ? "Type for me" : "Clipboard"}</h3>
+      <h3 id={id + "-title"} className="part mb-2">{basic ? "Type for me" : "Clipboard"}</h3>
       <label htmlFor={id} className="mb-2 block text-small text-muted">
         {basic ? "This screen has no clipboard. Write or paste text here, and Guildhall types it where the cursor is." : "Copy and paste works as usual once the browser allows it. If it does not, send text through here."}
       </label>

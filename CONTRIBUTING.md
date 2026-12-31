@@ -31,7 +31,7 @@ Pick the checks that cover your change. Follow the [browser test scope](docs/dev
 | Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
 | README, guides, API reference or public site | `scripts/test.sh site`, `scripts/test.sh web` and `scripts/test.sh guides` |
 | Container and Compose setup | `scripts/test.sh stack` |
-| Installer, updater, release files or their licences | `scripts/test.sh package` |
+| Installer, updater, release files or their licenses | `scripts/test.sh package` |
 
 Replace the example filters with a test that exercises your change. Check the test name and count in the output. `scripts/test.sh go` fails when a filter matches no test at all.
 
@@ -56,8 +56,9 @@ You are welcome to do the same. It needs the tools of all the suites: Docker wit
 | Area | Files and guides |
 | --- | --- |
 | Server and API | `cmd/guildhall/`, `internal/`, [architecture](docs/dev/architecture.md) |
-| React UI | `web/`, [design](docs/dev/design/README.md), [glossary](docs/dev/glossary.md) |
+| React UI | `web/`, [design](docs/dev/design/README.md), every part on one page with `npm --prefix web run gallery`, [glossary](docs/dev/glossary.md) |
 | Starter content | [Authoring instructions](starter/AGENTS.md) and skills in `starter/.agents/`. `starter.go` embeds the Courses, blueprints and roles. |
+| Optional Active Directory library | `courses/`, `blueprints/`, `ansible/` and `source.yml`. The repository is a [Ludus Source](courses/README.md#prepare-the-designs), which needs these at the root. |
 | Test runner and packaging | `scripts/` and [CI workflows](.github/workflows) |
 | Installation | `charts/`, `deploy/`, `compose.yaml`, `Dockerfile` |
 | Conformance suites and sample packages | `test/` |
@@ -69,11 +70,12 @@ Run `go generate ./...` after changing `internal/api`, the database schema or `i
 
 Compose mounts `certs/` read-only. Its only tracked file is an empty placeholder so Docker can mount the directory on a fresh checkout. Keep certificates, private keys and `.env` local. If you set `GUILDHALL_DATA_DIR`, choose a directory outside the checkout. The Go code for loading certificates lives in `internal/certs/`.
 
-The public site's search index is generated at `dist/site/search.json`. Edit the guides or `site/build.mjs` to change it. Keep build output and personal agent settings out of commits.
+The public site's search index is generated at `dist/site/search.json`. Edit the guides or `site/build.mjs` to change it. Keep build output and personal agent settings out of commits. Of `.agents/` and `.claude/` only the skills named `guildhall-` are tracked.
 
 ## Project constraints
 
 - Keep Guildhall in one container. Explain any new dependency in the [architecture guide](docs/dev/architecture.md). Each release reports its memory at rest and the size of its image.
+- When somebody would read it elsewhere or automate it, add it to the API and MCP too. Most routes only serve a page and stay private. See [Programs come first](docs/dev/architecture.md#programs-come-first).
 - Load heavy browser features only where needed. Paginate long lists. Avoid a database query per row or holding a transaction across a network call.
 - Preserve permissions, grading rules and the tests that prove them. Test changes through the public interface, including the case where someone lacks access.
 - Use the shared UI components and meet WCAG AA. Check changed pages at 390 and 1440 pixels wide, and at 2560 when the layout is new.

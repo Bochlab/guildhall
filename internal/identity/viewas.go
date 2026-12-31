@@ -15,6 +15,8 @@ const (
 	Learner    = "learner"
 	Instructor = "instructor"
 	Author     = "author"
+	Trainer    = "trainer"
+	Owner      = "owner"
 	Admin      = "admin"
 )
 
@@ -26,15 +28,21 @@ type Login struct {
 	Person          // with the rights of ViewAs only
 	Roles  []string // what they hold, whatever ViewAs is
 	ViewAs string   // the role they work in now; empty for all their rights together
+
+	// Owner and Trainer say whether they work in an Organization or a Work Role now. Which ones, package org asks.
+	Owner, Trainer bool
+	// Everywhere is an Admin, who works as Owner in every Organization and as Trainer in every Work Role.
+	Everywhere bool
 }
 
-// RolesOf is what p holds, everyone being a learner. An Admin may do what each of the others may, so holds them all.
-func RolesOf(p Person) []string {
+// RolesOf is what p holds, everyone being a learner. An Admin may do what each of the others may, so holds them all: owns
+// and trains say whether there is an Organization or Work Role for them.
+func RolesOf(p Person, owns, trains bool) []string {
 	out := []string{Learner}
 	for _, x := range []struct {
 		role string
 		has  bool
-	}{{Instructor, p.IsInstructor || p.IsAdmin}, {Author, p.IsAuthor || p.IsAdmin}, {Admin, p.IsAdmin}} {
+	}{{Instructor, p.IsInstructor || p.IsAdmin}, {Author, p.IsAuthor || p.IsAdmin}, {Trainer, trains}, {Owner, owns}, {Admin, p.IsAdmin}} {
 		if x.has {
 			out = append(out, x.role)
 		}
@@ -55,7 +63,7 @@ func (id *Identity) login(ctx context.Context, key []byte) (Login, error) {
 	if err != nil {
 		return Login{}, db.NoRow(err, ErrNoSession)
 	}
-	l := Login{Person: row.Person, Roles: RolesOf(row.Person), ViewAs: row.ViewAs}
+	l := Login{Person: row.Person, Roles: RolesOf(row.Person, row.Owns, row.Trains), ViewAs: row.ViewAs, Owner: row.Owns, Trainer: row.Trains, Everywhere: row.Person.IsAdmin}
 	if l.ViewAs == "" {
 		return l, nil
 	}
@@ -64,6 +72,7 @@ func (id *Identity) login(ctx context.Context, key []byte) (Login, error) {
 	}
 	if l.ViewAs != Admin { // an Admin may do all, so works with all
 		l.IsAdmin, l.IsInstructor, l.IsAuthor = false, l.ViewAs == Instructor, l.ViewAs == Author
+		l.Owner, l.Trainer = l.ViewAs == Owner, l.ViewAs == Trainer
 	}
 	return l, nil
 }

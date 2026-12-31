@@ -49,11 +49,11 @@ export function LaunchPreview({ b, usage, blocked: held, stale, launch, busy, er
     <>
       <p className="mb-2.5 text-small text-muted">{b.description}</p>
       <Resources b={b} />
-      <h3 className="mt-4 mb-1 text-small font-semibold">How you get in</h3>
+      <h3 className="part mt-4 mb-1">How you get in</h3>
       <p className="text-small text-muted">
         {b.workstation ? "In your browser, or over WireGuard with your own remote desktop client." : "Over WireGuard, with your own tools."}
       </p>
-      {allowed.length > 1 && <h3 className="mt-4 mb-1.5 text-small font-semibold">Workstation</h3>}
+      {allowed.length > 1 && <h3 className="part mt-4 mb-1.5">Workstation</h3>}
       {allowed.length === 1 ? (
         <p className="mt-1 text-small">{allowed[0]}</p>
       ) : allowed.length > 0 && (allowed.length <= 3 ? (

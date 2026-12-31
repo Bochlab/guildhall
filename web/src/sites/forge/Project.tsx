@@ -193,7 +193,7 @@ function Revisions({ d, at, linked, dirty }: { d: ProjectDetail; at: string; lin
       {compare && (
         <section aria-labelledby="compare-title" className="mt-4 border-t border-line pt-3">
           <div className="mb-3 flex flex-wrap items-end gap-3">
-            <h3 id="compare-title" className="section-title self-center">Compare</h3>
+            <h3 id="compare-title" className="part self-center">Compare</h3>
             {pick("from", "From")}
             {pick("to", "To")}
             <Button variant="plain" size="sm" onClick={() => setCompare(null)}>Close</Button>
@@ -325,7 +325,7 @@ function UnitTest({ r, unit, runs, me, canTest, lead }: { r: Release; unit: stri
       {!!range && t?.rangeEnds && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-small text-muted">
           <span>Its Range goes by itself at {minute(t.rangeEnds)}.</span>
-          <Button variant="plain" size="sm" disabled={end.isPending} onClick={() => end.mutate(undefined)}><Trash2 aria-hidden /> {end.isPending ? "Destroying..." : "Destroy it now"}<span className="sr-only">{!design && ` (${unit})`}</span></Button>
+          <Button variant="danger" size="sm" disabled={end.isPending} onClick={() => end.mutate(undefined)}><Trash2 aria-hidden /> {end.isPending ? "Destroying..." : "Destroy it now"}<span className="sr-only">{!design && ` (${unit})`}</span></Button>
         </p>
       )}
       {end.isError && <Note tone="bad" role="alert" className="mt-2">{end.error.message}</Note>}

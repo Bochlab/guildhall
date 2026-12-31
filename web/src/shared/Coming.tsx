@@ -1,4 +1,5 @@
 import type { Range } from "@/api/types"
+import { Bar } from "@/components/ui"
 import { duration } from "@/lib/course"
 import { busy } from "./RangeState"
 import { useNow } from "./now"
@@ -14,9 +15,7 @@ export function Coming({ r }: { r: Range }) {
   return (
     <div className="text-small">
       <p role="status">{p.says}, step {p.step} of {p.steps}</p>
-      <div className="prog my-1.5" role="progressbar" aria-label="Steps of the launch" aria-valuenow={p.step} aria-valuemin={0} aria-valuemax={p.steps}>
-        <i style={{ width: `${(100 * p.step) / p.steps}%` }} />
-      </div>
+      <Bar className="my-1.5" kind="steps" label="Steps of the launch" value={p.step} max={p.steps} />
       <p className="text-muted">
         {usual > 0 && `${usually(usual)} `}{Math.floor(secs / 60)} min {secs % 60} s so far{usual > 0 && secs > usual * 1.25 + 60 ? ", so this one is slower" : ""}.
       </p>

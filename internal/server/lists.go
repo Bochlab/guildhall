@@ -60,7 +60,7 @@ func (s *Server) peoplePage(r *http.Request, viewer identity.Person) (any, error
 		return nil, err
 	}
 	return pageOf(r, list, func(p api.Person) []string {
-		texts := []string{p.Email, p.Actor, roleOf(p)}
+		texts := []string{p.Email, p.Name, p.Actor, roleOf(p)}
 		for _, id := range p.ClassIDs {
 			texts = append(texts, class[id])
 		}

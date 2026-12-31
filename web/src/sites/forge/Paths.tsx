@@ -66,7 +66,7 @@ export function Paths() {
       <p>Stay here to save this draft, or discard your changes to open another Path.</p>
     </ConfirmWindow>}
     <PageHeader title="Paths" line="Arrange public Courses in the order learners should take them. A Campaign keeps its own copy.">
-      <Button variant={edit ? "normal" : "primary"} disabled={save.isPending} onClick={() => open(make())}><Plus aria-hidden />New Path</Button>
+      <Button variant={edit ? "add" : "primary"} disabled={save.isPending} onClick={() => open(make())}><Plus aria-hidden />New Path</Button>
     </PageHeader>
     {[paths, catalog].map((q, n) => q.isError && <ReadError key={n} what={n ? "Courses" : "Paths"} error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} />)}
     {(paths.isPending || catalog.isPending) && <Loading what="Paths and Courses" />}
@@ -80,11 +80,11 @@ export function Paths() {
       </section>
       {!draft || !edit ? <EmptyState title={all.length ? "Choose a Path to review" : "Start with a learning goal"}>Select Courses, arrange them, then preview the sequence before publishing.</EmptyState> :
         <section className="panel grid min-w-0 gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2>{preview ? "Learner preview" : "Course order"}</h2>
-            <Button variant="normal" onClick={() => setPreview(!preview)}>{preview ? "Edit Path" : "Preview"}</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="section-title">{preview ? "Learner preview" : "Course order"}</h2>
+            <Button variant={preview ? "edit" : "normal"} onClick={() => setPreview(!preview)}>{preview ? "Edit Path" : "Preview"}</Button>
           </div>
           <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
-            {preview ? <h3>{draft.title || "Untitled Path"}</h3> : <label>Path name<Input value={draft.title} maxLength={160} onChange={e => update({ title: e.target.value })} /></label>}
+            {preview ? <h3 className="name">{draft.title || "Untitled Path"}</h3> : <label>Path name<Input value={draft.title} maxLength={160} onChange={e => update({ title: e.target.value })} /></label>}
             {unavailable && <Note tone="warn">Every Course must be public and published before this Path can appear in Learn.</Note>}
             {!slugs.length && <p className="text-muted">Add a first Course below.</p>}
             <ol className="divide-y divide-border">{slugs.map((slug, i) => {
@@ -103,7 +103,7 @@ export function Paths() {
               <SearchBox label="Find published Courses" value={search} onChange={setSearch} />
               <div className="grid max-h-64 gap-1 overflow-auto">
                 {catalog.data.filter(c => !slugs.includes(c.slug) && c.title.toLowerCase().includes(search.trim().toLowerCase())).map(c =>
-                  <Button key={c.id} className="h-auto justify-start whitespace-normal text-left" variant="plain" onClick={() => update({ courses: [...slugs, c.slug] })}><Plus aria-hidden />Add {c.title}{c.status === "private" && " · Private"}</Button>)}
+                  <Button key={c.id} className="h-auto justify-start whitespace-normal text-left" variant="add" onClick={() => update({ courses: [...slugs, c.slug] })}><Plus aria-hidden />Add {c.title}{c.status === "private" && " · Private"}</Button>)}
                 {!catalog.data.length && <Link to="/forge/projects" className="underline">Publish a Course first</Link>}
               </div>
             </>}

@@ -349,13 +349,13 @@ function Roles({ x, at }: { x: Design; at: Path }) {
           <Fragment key={i}><Undo y={x.config} list={at} i={i} as="li" />
           <li id={[...at, i].join("/")} tabIndex={-1} className="flex items-center gap-2 text-small">
             <span className="min-w-0 flex-1 font-mono text-small [overflow-wrap:anywhere]">{r || "Written by hand"}{r && live.data && isNew(r) && <span className="block font-sans text-gold">New: an Admin has to approve it.</span>}</span>
-            {!w.linked && <Button type="button" variant="plain" size="icon-sm" aria-label={"Remove the role " + r} onClick={() => remove(i)}><Trash2 aria-hidden /></Button>}
+            {!w.linked && <Button type="button" variant="danger" size="icon-sm" aria-label={"Remove the role " + r} onClick={() => remove(i)}><Trash2 aria-hidden /></Button>}
           </li></Fragment>
         ))}
         <Undo y={x.config} list={at} i={used.length} as="li" />
       </ul>
       {!w.linked && <>
-        <h3 className="mt-3 text-small font-semibold">Add configuration</h3>
+        <h3 className="part mt-3">Add configuration</h3>
         <ReadState query={live} what="published roles" />
         {!ready && <ReadState query={x.needs.q} what="design requirements" />}
         {me?.isAdmin && <ReadState query={pins} what="Range Library versions" />}
@@ -411,7 +411,7 @@ export function NetworkView({ x }: { x: Design }) {
     <Panel id="item-title" title="Network">
       <Label htmlFor="network/inter_vlan_default" className="mb-1.5 text-small font-semibold">Between VLANs, unless a rule says otherwise</Label>
       <select id="network/inter_vlan_default" className="input" value={text(y.get(["network", "inter_vlan_default"])) || "ACCEPT"} onChange={(e) => base(e.target.value)}>{ACTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      <h3 className="mt-4 mb-2 text-small font-semibold">Rules</h3>
+      <h3 className="part mt-4 mb-2">Rules</h3>
       <ol aria-label="Rules" className="grid gap-3">
         {rules.map((r, i) => (
           <Fragment key={ids[i]}><Undo y={y} list={at} i={i} as="li" />
@@ -430,7 +430,7 @@ export function NetworkView({ x }: { x: Design }) {
         ))}
         <Undo y={y} list={at} i={rules.length} as="li" />
       </ol>
-      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
+      {!w.linked && <Button variant="add" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
       {!w.linked && <NetworkRound y={y} />}
     </Panel>
   )

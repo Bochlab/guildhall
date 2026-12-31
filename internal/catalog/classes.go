@@ -15,12 +15,13 @@ import (
 )
 
 var (
-	ErrNoClass     = errors.New("no such Class")
-	ErrClassTaken  = errors.New("another Class has that name")
-	ErrNoMember    = errors.New("no such person, or they are being deleted")
-	ErrNotYours    = errors.New("only an Admin, or an Instructor of a Class, chooses who is in it")
-	ErrNotStaff    = errors.New("only an Instructor or an Admin can teach a Class")
-	ErrLastTeaches = errors.New("nobody else teaches this Class: add another Instructor first")
+	ErrNoClass        = errors.New("no such Class")
+	ErrClassTaken     = errors.New("another Class has that name")
+	ErrNoMember       = errors.New("no such person, or they are being deleted")
+	ErrNotYours       = errors.New("only an Admin, or an Instructor of a Class, chooses who is in it")
+	ErrNotStaff       = errors.New("only an Instructor or an Admin can teach a Class")
+	ErrNoOrganization = errors.New("no such Organization, or it is retired")
+	ErrLastTeaches    = errors.New("nobody else teaches this Class: add another Instructor first")
 )
 
 const maxClassName = 80
@@ -57,7 +58,7 @@ func readTeachers(ctx context.Context, q *db.Queries) (teachers, error) {
 	rows, err := q.ListClassInstructors(ctx)
 	t := teachers{}
 	for _, r := range rows {
-		t[r.ClassID] = append(t[r.ClassID], api.ClassMember{ID: r.ID, Email: r.Email, Avatar: r.Avatar})
+		t[r.ClassID] = append(t[r.ClassID], api.ClassMember{ID: r.ID, Email: r.Email, Name: r.Name, Avatar: r.Avatar})
 	}
 	return t, err
 }
@@ -91,12 +92,21 @@ func (c *Catalog) Classes(ctx context.Context, p db.Person) ([]api.Class, error)
 	if err != nil {
 		return nil, err
 	}
+	orgs, err := q.ListOrganizations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	org := map[int64]string{}
+	for _, o := range orgs {
+		org[o.ID] = o.Name
+	}
 	out := make([]api.Class, 0, len(rows))
 	for _, r := range rows {
-		co := api.Class{ID: r.ID, Name: r.Name, Yours: t.choose(p, r.ID), Instructors: t.of(r.ID), Members: []api.ClassMember{}, Assigned: []api.ClassAssignment{}}
+		co := api.Class{ID: r.ID, Name: r.Name, Yours: t.choose(p, r.ID), Instructors: t.of(r.ID), Members: []api.ClassMember{}, Assigned: []api.ClassAssignment{},
+			OrganizationID: r.OrganizationID.Int64, Organization: org[r.OrganizationID.Int64]}
 		for _, m := range ms {
 			if m.ClassID == r.ID {
-				co.Members = append(co.Members, api.ClassMember{ID: m.ID, Email: m.Email, Avatar: m.Avatar})
+				co.Members = append(co.Members, api.ClassMember{ID: m.ID, Email: m.Email, Name: m.Name, Avatar: m.Avatar})
 			}
 		}
 		for _, a := range heads {
@@ -114,15 +124,19 @@ func (c *Catalog) ClassNames(ctx context.Context) (map[int64]string, error) {
 	return classNames(ctx, db.Or(ctx, c.pool))
 }
 
-// CreateClass makes a Class that actor teaches, and returns its ID and the name it was given, trimmed.
-func (c *Catalog) CreateClass(ctx context.Context, actor db.Person, name string) (int64, string, error) {
+// CreateClass makes a Class that actor teaches, and returns its ID and the name it was given, trimmed. It may belong to an
+// Organization that actor runs.
+func (c *Catalog) CreateClass(ctx context.Context, actor Actor, name string, organization int64) (int64, string, error) {
 	name, err := className(name)
 	if err != nil {
 		return 0, "", err
 	}
+	if organization != 0 && !actor.runs(organization) {
+		return 0, "", ErrNotYourOrganization
+	}
 	var id int64
 	err = c.pool.Write(ctx, func(q *db.Queries) (err error) {
-		if id, err = q.CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name)}); err != nil {
+		if id, err = q.CreateClass(ctx, db.CreateClassParams{Name: name, Key: strings.ToLower(name), OrganizationID: sql.NullInt64{Int64: organization, Valid: organization != 0}}); err != nil {
 			return err
 		}
 		_, err = q.AddClassInstructor(ctx, db.AddClassInstructorParams{ClassID: id, PersonID: actor.ID})
@@ -131,22 +145,28 @@ func (c *Catalog) CreateClass(ctx context.Context, actor db.Person, name string)
 	return id, name, nameTaken(err)
 }
 
-// RenameClass renames the Class id, and returns its new name and the name it had.
-func (c *Catalog) RenameClass(ctx context.Context, id int64, name string) (string, string, error) {
-	name, err := className(name)
-	if err != nil {
-		return "", "", err
+// RenameClass renames the Class id and gives it to an Organization, 0 for none and nil for the one it has. It returns the
+// Class as it is and as it was.
+func (c *Catalog) RenameClass(ctx context.Context, id int64, name string, organization *int64) (is, was db.Class, err error) {
+	if name, err = className(name); err != nil {
+		return is, was, err
 	}
-	q := db.Or(ctx, c.pool)
-	cur, err := getClass(ctx, q, id)
-	if err != nil {
-		return "", "", err
-	}
-	n, err := q.RenameClass(ctx, db.RenameClassParams{ID: id, Name: name, Key: strings.ToLower(name)})
-	if err == nil && n == 0 {
-		err = ErrNoClass
-	}
-	return name, cur.Name, nameTaken(err)
+	err = c.pool.Write(ctx, func(q *db.Queries) error {
+		if was, err = getClass(ctx, q, id); err != nil {
+			return err
+		}
+		is = was
+		is.Name, is.Key = name, strings.ToLower(name)
+		if organization != nil {
+			is.OrganizationID = sql.NullInt64{Int64: *organization, Valid: *organization != 0}
+			if o, err := q.GetOrganization(ctx, *organization); *organization != 0 && (err != nil || o.RetiredAt.Valid) {
+				return db.NoRow(cmp.Or(err, sql.ErrNoRows), ErrNoOrganization)
+			}
+		}
+		_, err = q.RenameClass(ctx, db.RenameClassParams{ID: id, Name: is.Name, Key: is.Key, OrganizationID: is.OrganizationID})
+		return err
+	})
+	return is, was, nameTaken(err)
 }
 
 // DeleteClass deletes the Class id and returns its name. Its Assignments no longer reach its members

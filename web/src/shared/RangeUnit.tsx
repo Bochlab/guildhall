@@ -201,7 +201,7 @@ export function UnitLaunch({ slug, version, u, usage, stale = false, gone = fals
       {b && withArt && <BlueprintArt b={b} className="-mx-4.5 -mt-4.5 mb-3.5 rounded-t-[5px]" />}
       <h2 id="launch-title" className={withArt ? "section-title mb-3" : "sr-only"}>Your Range</h2>
       {!b ? <Note tone="warn">{u.blocked || "This Range Unit cannot be launched."}</Note> : <>
-        <h3 className="mb-1 flex items-center gap-2 text-lead font-bold"><RankGem rank={b.rank} decorative />{b.name}</h3>
+        <h3 className="name mb-1 flex items-center gap-2"><RankGem rank={b.rank} decorative />{b.name}</h3>
         {/* A Course read that failed again launches nothing from what was last read, until a read succeeds. */}
         <LaunchPreview compact={!withArt} key={version} b={b} usage={usage} stale={stale} busy={launch.isPending || launch.isSuccess /* until the refetch brings the Range */} error={launch.error}
           blocked={gone ? "This Course is no longer open to you." : stale ? "This Range Unit is as it was last read: Launch waits until the Course is read again (Retry above)." : locked ? "Launch waits until the current action is finished." : u.blocked}
@@ -387,12 +387,12 @@ export function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, nex
       </form>
       {u.debrief ? (
         <>
-          <h3 className="section-title mt-4 mb-1.5">Debrief</h3>
+          <h3 className="part mt-4 mb-1.5">Debrief</h3>
           <CourseMarkdown courseId={version} path="course.yml" text={u.debrief} />
         </>
       ) : debrief && (
         <>
-          <h3 className="section-title mt-4 mb-1.5">Debrief</h3>
+          <h3 className="part mt-4 mb-1.5">Debrief</h3>
           <ol className="list-decimal space-y-1 pl-5 marker:text-accent">
             <li>What did you expect?</li>
             <li>Which evidence confirmed or changed your view?</li>
@@ -402,7 +402,7 @@ export function Checks({ slug, course, u, lead, gone, onAnswer, onSubmitted, nex
       )}
       {attempts.length > 0 && (
         <>
-          <h3 className="section-title mt-4 mb-1.5">Attempts</h3>
+          <h3 className="part mt-4 mb-1.5">Attempts</h3>
           <Attempts label="Attempts" list={attempts} exam={exam} />
         </>
       )}

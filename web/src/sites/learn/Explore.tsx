@@ -59,7 +59,7 @@ function PathDetail({ path }: { path: StudyPath }) {
       <CampaignProgress label="Path progress" done={done} total={steps.length} position={here?.position} progress={c?.progress} />
     </section>
     <div className="campaign-overview">
-      <div><h2 className="text-lead">Learning goal</h2>
+      <div><h2 className="section-title">Learning goal</h2>
         <p className="mt-1 text-ui text-muted">{steps.at(-1)?.goal || path.title}</p>
         <p className="mt-1 text-small">Every Course is open. {here ? `Next suggested · ${here.title}` : "All Courses passed."}</p>
       </div>

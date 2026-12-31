@@ -2,7 +2,7 @@ import { ArrowRight, Check, ChevronRight, ClipboardList, Lock, Tag } from "lucid
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import type { CampaignStep, Home, LearnCourse, MyAssignment } from "@/api/types"
-import { Badge, Button, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { Badge, Bar, Button, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
 import { courseHref, STANDING, unitHref } from "@/lib/course"
 import { windowText } from "@/lib/format"
 import { campaignAt, completedText, unlocks } from "@/lib/home"
@@ -97,13 +97,13 @@ function Steps({ a, stale }: { a: MyAssignment; stale: boolean }) {
       <div className="campaign-overview">
         <div>
           {a.goal && <>
-            <h2 className="text-lead">Learning goal</h2>
+            <h2 className="section-title">Learning goal</h2>
             <p className="mt-1 whitespace-pre-line text-ui text-muted">{a.goal}</p>
           </>}
           <p className="mt-1 text-small text-muted">From {nameOf(a.createdBy)}{when && <> · {when}</>}</p>
         </div>
         {topics.length > 0 && <section aria-labelledby="campaign-topics">
-          <h2 id="campaign-topics" className="text-lead">Topics in Course {current?.position}</h2>
+          <h2 id="campaign-topics" className="section-title">Topics in Course {current?.position}</h2>
           <ul role="list" className="campaign-topics text-small">
             {topics.map((topic, i) => <li key={i}>{tags.length > 0 && <Tag aria-hidden />}{topic}</li>)}
           </ul>
@@ -141,12 +141,10 @@ export function CampaignProgress({ done, total, position, progress, label = "Cam
   const percent = total ? 100 * done / total : 0
   return <section className="campaign-progress" aria-labelledby="campaign-progress">
     <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-      <h2 id="campaign-progress" className="text-lead">{label}</h2>
+      <h2 id="campaign-progress" className="section-title">{label}</h2>
       <b className="font-display text-lead leading-none text-accent" aria-hidden="true">{Math.round(percent)}%</b>
     </div>
-    {total > 0 && <div className="prog" role="progressbar" aria-label="Courses done" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
-      <i style={{ width: `${percent}%` }} />
-    </div>}
+    {total > 0 && <Bar label="Courses done" value={done} max={total} />}
     <div className="campaign-progress-counts text-small">
       <span><b className="font-display text-lead leading-tight">{done} of {total}</b> <span>Courses done</span></span>
       {!!progress?.units && <span><b className="font-display text-lead leading-tight">{progress.unitsPassed} of {progress.units}</b> <span>Course {position} · Required Units</span></span>}

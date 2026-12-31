@@ -34,7 +34,7 @@ export function NetworkRound({ y }: { y: Yaml }) {
   }
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <h3 className="text-small font-semibold">Arena rounds</h3>
+      <h3 className="part">Arena rounds</h3>
       <p className="mt-1 text-small text-muted">Vary the addresses of an isolated, single-VLAN design. Start each round from the same saved copy.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="normal" size="sm" onClick={() => preview("1")}>Preview a variant</Button>

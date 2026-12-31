@@ -80,7 +80,7 @@ function Readers({ records, onChange }: { records: RecordStore; onChange: () => 
             {[...titles].map(([slug, title]) => <option key={slug} value={slug}>{title}</option>)}
           </select>
         </div>
-        <Button type="submit" variant="normal" disabled={add.isPending}><Plus aria-hidden /> Add reader</Button>
+        <Button type="submit" variant="add" disabled={add.isPending}><Plus aria-hidden /> Add reader</Button>
       </form>
       {courses.isError && <ReadError what="The Courses to choose from" error={courses.error} retrying={courses.isFetching} onRetry={() => courses.refetch()} className="mt-3" />}
       {add.isError && <Note tone="bad" role="alert" className="mt-3">{add.error.message}</Note>}

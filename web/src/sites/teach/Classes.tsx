@@ -1,14 +1,17 @@
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
+import { useQuery, useQueryClient, useMutation, type UseQueryResult } from "@tanstack/react-query"
 import { ApiError, api } from "@/api/client"
-import type { Class, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
+import type { Class, Organization, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
 import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams, Link } from "react-router"
-import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { Check, ChevronDown, Pencil, Plus, UserPlus } from "lucide-react"
 import { InviteForm } from "@/shared/InviteForm"
 import { plural } from "@/lib/course"
 import { levelOf } from "@/lib/level"
-import { ConfirmWindow } from "@/components/Window"
+import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
+import type { Pickable } from "@/lib/pick"
+import { PeoplePicker, PersonFinder, usePickable, useSelection } from "@/shared/Picker"
+import { Review } from "@/shared/Review"
 import { Cell, FilterLine, found, Listing, NoCell, paged, ShowMore, Table } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
 import { useLive } from "@/shared/live"
@@ -38,7 +41,7 @@ export function Classes() {
   return (
     <>
       <PageHeader title="Classes">
-        {!form && <Button variant="normal" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
+        {!form && <Button variant="add" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
         {!form && all.length > 0 && <Button onClick={() => setForm("make")}><Plus aria-hidden /> New Class</Button>}
       </PageHeader>
       {form === "invite" && <InviteForm onClose={() => setForm(undefined)} />}
@@ -151,20 +154,29 @@ function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean
 
 const AVATARS_SHOWN = 6
 
-/** A new name for a Class. */
-function RenameForm({ id, name, onClose }: { id: number; name: string; onClose: () => void }) {
+/** What an Admin changes of a Class: its name, and the Organization whose Owners choose who learns in it too. */
+function ChangeForm({ c, onClose }: { c: Pick<Class, "id" | "name" | "organizationId" | "organization">; onClose: () => void }) {
   const qc = useQueryClient()
-  const rename = useMutation({
-    mutationFn: (req: ClassRequest) => api(`/api/classes/${id}`, req),
-    onSuccess: () => { ["classes", "class-progress", "assignments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); onClose() },
+  const orgs = useQuery({ queryKey: ["organizations"], queryFn: () => api<Organization[]>("/api/organizations") })
+  const change = useMutation({
+    mutationFn: (req: ClassRequest) => api(`/api/classes/${c.id}`, req),
+    onSuccess: () => { ["classes", "class-progress", "assignments", "org-page", "org-people"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); onClose() },
   })
   return (
-    <form className="mb-4.5 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); rename.mutate({ name: String(new FormData(e.currentTarget).get("name")) }) }}>
-      <Input name="name" required maxLength={80} autoFocus defaultValue={name} aria-label={`New name for ${name}`} className="w-64 max-w-full" />
-      <Button type="submit" variant="normal" disabled={rename.isPending}>Save</Button>
-      <Button type="button" variant="plain" onClick={onClose}>Cancel</Button>
-      {rename.isError && <Note tone="bad" role="alert" className="basis-full">{rename.error.message}</Note>}
-    </form>
+    <FormWindow title={`Change ${c.name}`} line="Who is in it, and what is assigned to it, stays." action="Save" busy={change.isPending} error={change.error} onCancel={onClose}
+      onSubmit={(v) => change.mutate({ name: v.name, ...(orgs.data && { organizationId: Number(v.organization) }) })}>
+      <Label htmlFor="class-name" className="mt-3 mb-1.5 text-small font-semibold">Name</Label>
+      <Input id="class-name" name="name" required maxLength={80} autoComplete="off" defaultValue={c.name} />
+      {(orgs.data?.some((o) => !o.retired) || c.organizationId > 0) && <>
+        <Label htmlFor="class-org" className="mt-3 mb-1.5 text-small font-semibold">Organization</Label>
+        <select id="class-org" name="organization" key={orgs.data?.length} className="input" defaultValue={c.organizationId} aria-describedby="class-org-help">
+          <option value={0}>None</option>
+          {(orgs.data ?? []).filter((o) => !o.retired || o.id === c.organizationId).map((o) => <option key={o.id} value={o.id}>{"\u2003".repeat(o.within.length)}{o.name}</option>)}
+        </select>
+        <p id="class-org-help" className="mt-1 text-small text-muted">Its Owners can then choose who learns in this Class, besides its Instructors.</p>
+      </>}
+      <ReadState query={orgs} what="Organizations" />
+    </FormWindow>
   )
 }
 
@@ -207,26 +219,27 @@ function ClassWorkspace({ id }: { id: number }) {
   const g = q.isError && q.error instanceof ApiError && [401, 403, 404].includes(q.error.status ?? 0) ? undefined : q.data
   useTrail(g?.name)
   const n = g?.members.length ?? 0
+  const mine = classes.data?.find((c) => c.id === id)
   const me = useMe()
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
     <>
-      <PageHeader title={g?.name ?? "Class"} line={g ? `${g.instructors.length ? `Taught by ${taughtBy(g.instructors)}. ` : ""}${n} ${n === 1 ? "member" : "members"}.` : undefined}>
+      <PageHeader title={g?.name ?? "Class"} line={g ? `${g.instructors.length ? `Taught by ${taughtBy(g.instructors)}. ` : ""}${n} ${n === 1 ? "member" : "members"}.${mine?.organization ? ` Of ${mine.organization}.` : ""}` : undefined}>
         {classes.isSuccess && classes.data.some((c) => c.id !== id) && <ClassSwitch id={id} classes={classes.data} />}
         {g && n > 0 && <ClassAssign id={id} />}
         {g?.yours && !inviting && (
-          <Button variant={n > 0 ? "normal" : "primary"} onClick={() => {
+          <Button variant={n > 0 ? "add" : "primary"} onClick={() => {
             if (!showPeople) setParams({ tab: "people" })
             setInviting(true)
           }}><UserPlus aria-hidden /> Invite people</Button>
         )}
-        {g && me?.isAdmin && !renaming && <Button variant="normal" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Rename</Button>}
+        {g && me?.isAdmin && classes.data && <Button variant="edit" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Change</Button>}
       </PageHeader>
       {classes.isError && <ReadError what="The Class selector" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} className="mb-4" />}
       {g?.instructors.length === 0 && <Note tone="warn" className="mb-4">Nobody teaches this Class now. {me?.isAdmin ? "Add an Instructor under People." : "Ask an Admin to add an Instructor."}</Note>}
-      {g && renaming && <RenameForm id={id} name={g.name} onClose={() => setRenaming(false)} />}
+      {g && renaming && mine && <ChangeForm c={mine} onClose={() => setRenaming(false)} />}
       {g?.yours && inviting && <InviteForm classId={id} onClose={() => setInviting(false)} />}
       {q.isError && <ReadError what="This Class's progress" error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} stale={!!g} className="mb-4" />}
       {q.isPending && <Loading what="the Class's progress" />}
@@ -241,8 +254,8 @@ function ClassWorkspace({ id }: { id: number }) {
             {g.yours ? "Invite people or add someone under People, and their progress shows here." : "An Admin, or an Instructor of the Class, puts people in it."}
           </EmptyState>
         )}
-        {showPeople && (g.yours ? <People id={id} name={g.name} instructors={g.instructors} /> : <ReadOnlyPeople g={g} />)}
-        {me?.isAdmin && <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" onClick={() => setDeleting(true)}>Delete Class</Button>}
+        {showPeople && (g.yours ? <People id={id} name={g.name} instructors={g.instructors} gives={(classes.data?.find((c) => c.id === id)?.assigned ?? []).map((a) => a.kind === "campaign" ? `${a.title}, a Campaign` : a.title)} /> : <ReadOnlyPeople g={g} />)}
+        {me?.isAdmin && <Button variant="danger" className="mt-4.5" onClick={() => setDeleting(true)}>Delete Class</Button>}
         {deleting && me?.isAdmin && <DeleteClass id={id} name={g.name} n={n} onCancel={() => setDeleting(false)} />}
       </>}
     </>
@@ -281,7 +294,7 @@ function ClassAssign({ id }: { id: number }) {
     {open && <div id={menu} className="absolute z-20 mt-1 w-60 rounded-lg border border-border bg-panel p-1 shadow-lg sm:right-0">
       <Link className={item} to={target}>Course or Range design</Link>
       <Link className={item} to={`${target}&kind=campaign`}>Campaign
-        <span className="block text-small font-normal text-muted">A sequence for this Class</span>
+        <span className="block text-small font-normal text-muted">A Path, or a sequence of your own</span>
       </Link>
     </div>}
   </div>
@@ -479,7 +492,7 @@ function CompareRoster({ g, shown }: { g: ClassProgress; shown: ClassMemberProgr
 }
 
 function ReadOnlyPeople({ g }: { g: ClassProgress }) {
-  const people: { p: ClassMember; xp?: number; role: Role }[] = [
+  const people: { p: Pick<ClassMember, "id" | "email" | "avatar">; xp?: number; role: Role }[] = [
     ...g.instructors.map((p) => ({ p, role: "instructor" as const })),
     ...g.members.map((p) => ({ p, xp: p.xp, role: "learner" as const })),
   ]
@@ -499,68 +512,84 @@ function ReadOnlyPeople({ g }: { g: ClassProgress }) {
 
 /** The people of the Class, for whoever chooses them: each learns in it or teaches it, whatever other Classes
  * they are in. */
-function People({ id, name, instructors }: { id: number; name: string; instructors: ClassMember[] }) {
+function People({ id, name, instructors, gives }: { id: number; name: string; instructors: ClassMember[]; gives: string[] }) {
   const people = useQuery({ queryKey: ["people"], queryFn: () => api<Person[]>("/api/people") })
-  const [adding, setAdding] = useState("")
-  const [as, setAs] = useState<Role>("learner")
+  const [adding, setAdding] = useState<"learners" | "instructor">()
   const learn = useLearn()
   const teach = useTeach(id)
   const all = (people.data ?? []).filter((p) => !p.deleting && !p.lms)
   const teaches = (p: Person) => instructors.some((x) => x.id === p.id)
   const list = [...all.filter(teaches), ...all.filter((p) => p.classIds.includes(id) && !teaches(p))]
-  const others = all.filter((p) => !p.classIds.includes(id) && !teaches(p))
-  const chosen = others.find((p) => p.id === Number(adding))
   const put = (p: number, role: Role | "out", done?: () => void) => {
     learn.reset(); teach.reset()
     if (role === "instructor") teach.mutate({ personId: p, teaches: true }, { onSuccess: done })
-    else if (role === "learner") learn.mutate({ classId: id, personId: p, learns: true }, { onSuccess: done })
+    else if (role === "learner") learn.mutate({ classId: id, personId: p, learns: true })
     else if (instructors.some((x) => x.id === p)) teach.mutate({ personId: p, teaches: false })
     else learn.mutate({ classId: id, personId: p, learns: false })
   }
   const busy = learn.isPending || teach.isPending
   const error = learn.error ?? teach.error
+  const staff = { ...people, data: all.filter((p) => mayTeach(p) && !teaches(p)).map((p) => ({ id: p.id, email: p.email, name: p.name, avatar: p.avatar })) } as unknown as UseQueryResult<Pickable[]>
   return (
     <section className="panel mt-4.5 max-w-3xl" aria-labelledby="members-title">
-      <h2 id="members-title" className="section-title mb-1.5">People</h2>
-      <p className="mb-3 text-small text-muted">Whoever you add stays in their other Classes too.</p>
+      <h2 id="members-title" className="section-title">People</h2>
       {people.isError && <ReadError what="The people" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} className="mb-3" />}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <p className="min-w-[min(100%,16rem)] flex-1 text-small text-muted">Whoever you add stays in their other Classes too.</p>
+        <Button type="button" variant="add" size="sm" onClick={() => setAdding("learners")}><UserPlus aria-hidden /> Add learners</Button>
+        <Button type="button" variant="add" size="sm" aria-expanded={adding === "instructor"} onClick={() => setAdding(adding === "instructor" ? undefined : "instructor")}>Add an Instructor</Button>
+      </div>
+      {adding === "instructor" && <div className="mb-4 border-b border-line pb-4"><PersonFinder query={staff} label="Find an Instructor" action="Have them teach it" busy={busy} onPick={(p) => put(p.id, "instructor", () => setAdding(undefined))} /></div>}
+      {error && <Note tone="bad" role="alert" className="mb-3">{error.message}</Note>}
       <ul className="grid gap-1.5" aria-label={`People in ${name}`}>
         {list.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-2.5 border-b border-line pb-1.5 text-small">
-            <span className="min-w-[min(100%,12rem)] flex-1"><b className="block">{nameOf(p.email)}</b><span className="text-small [overflow-wrap:anywhere] text-muted">{p.email}</span></span>
+            <span className="min-w-[min(100%,12rem)] flex-1"><Who email={p.email} avatar={p.avatar} /></span>
             {mayTeach(p) || teaches(p) ? (
               <select aria-label={`Role of ${p.email}`} value={teaches(p) ? "instructor" : "learner"} disabled={busy} onChange={(e) => put(p.id, e.target.value as Role)} className="input w-36">
                 <option value="learner">Learner</option>
                 <option value="instructor">Instructor</option>
               </select>
             ) : <span className="w-36 px-3 text-muted">Learner</span>}
-            <Button type="button" variant="plain" size="sm" disabled={busy} onClick={() => put(p.id, "out")}>Remove<span className="sr-only"> {p.email}</span></Button>
+            <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => put(p.id, "out")}>Remove<span className="sr-only"> {p.email}</span></Button>
           </li>
         ))}
       </ul>
-      <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (chosen) put(chosen.id, mayTeach(chosen) ? as : "learner", () => setAdding("")) }}>
-        <div className="min-w-[min(100%,14rem)] flex-1">
-          <Label htmlFor="add-member" className="mb-1.5 text-small font-semibold">Add someone</Label>
-          <select id="add-member" value={adding} onChange={(e) => setAdding(e.target.value)} className="input">
-            <option value="">Choose a person</option>
-            {others.map((p) => <option key={p.id} value={p.id}>{p.email}</option>)}
-          </select>
-        </div>
-        {chosen && mayTeach(chosen) && (
-          <div className="w-36">
-            <Label htmlFor="add-as" className="mb-1.5 text-small font-semibold">Role</Label>
-            <select id="add-as" value={as} onChange={(e) => setAs(e.target.value as Role)} className="input">
-              <option value="learner">Learner</option>
-              <option value="instructor">Instructor</option>
-            </select>
-          </div>
-        )}
-        <Button type="submit" variant="normal" disabled={!chosen || busy}><UserPlus aria-hidden /> Add</Button>
-      </form>
-      {error && <Note tone="bad" role="alert" className="mt-2">{error.message}</Note>}
+      {adding === "learners" && <AddLearners id={id} name={name} gives={gives} onClose={() => setAdding(undefined)} />}
     </section>
   )
 }
+
+const CLASS_KEYS = ["people", "classes", "class-progress", "assignments", "pickable", "org-people", "org-page"]
+
+/** Chooses several people for the Class, looks at what that changes, and adds them. */
+function AddLearners({ id, name, gives, onClose }: { id: number; name: string; gives: string[]; onClose: () => void }) {
+  const people = usePickable()
+  const of = useSelection("learners")
+  const [looking, setLooking] = useState(false)
+  // Whoever learns in it already is shown and says so.
+  const query = { ...people, data: people.data?.map((p) => ({ ...p, why: (p.invited ? "" : p.why) || (p.classes.includes(name) ? "Learns in it already" : undefined) })) } as typeof people
+  const what = <GivesClass gives={gives} />
+  if (looking) return <Review title={`Add to ${name}`} line="Nobody leaves a Class they are in." action="Add" url={`/api/classes/${id}/people`} req={{ do: "learn" }} chosen={of.ids} refresh={CLASS_KEYS} onDone={of.drop} onClose={() => { setLooking(false); onClose() }}>{what}</Review>
+  return (
+    <Window big title={`Add learners to ${name}`} onClose={onClose}>
+      <div className="mt-2">
+        <PeoplePicker query={query} selection={of}>
+          <div className="mt-4 border-t border-line pt-4">{what}<Button type="button" className="mt-3 w-full" disabled={!of.list.length} onClick={() => setLooking(true)}>See what changes</Button></div>
+        </PeoplePicker>
+      </div>
+    </Window>
+  )
+}
+
+/** What belonging to the Class gives, and what it does not. */
+const GivesClass = ({ gives }: { gives: string[] }) => (
+  <div className="text-small">
+    <h3 className="part mb-1.5">What joining gives them</h3>
+    {gives.length ? <ul className="list-disc pl-5">{gives.map((t) => <li key={t} className="[overflow-wrap:anywhere]">{t}</li>)}</ul> : <p className="text-muted">Nothing is assigned to this Class yet.</p>}
+    <p className="mt-2 text-muted">And whatever is assigned to the Class later, for as long as they are in it. A Simulation is different: it keeps the people chosen when it was scheduled, whoever joins or leaves the Class.</p>
+  </div>
+)
 
 type Role = "learner" | "instructor"
 

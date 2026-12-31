@@ -74,7 +74,7 @@ function PathCard({ title, href, kind, detail, done, total, action, cover, info,
     <div className="relative hidden sm:block"><img alt="" className="pixelated absolute size-full object-cover" loading="lazy" src={cover?.banner ? `/api/courses/${cover.id}/files/banner.png` : "/art/banner-network.png"} /></div>
     <div className="min-w-0 p-4 [overflow-wrap:anywhere] sm:p-5">
       <span className="slot-label text-accent">{kind}</span>
-      <h3 className="mt-1 font-display text-lead font-bold">{title}</h3>
+      <h3 className="name mt-1">{title}</h3>
       {detail && <p className="mt-1 text-ui text-muted">{detail}</p>}
       <div className="mt-2 grid gap-2">
         <PathFacts info={info} />

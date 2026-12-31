@@ -25,7 +25,7 @@ export function BringBack({ v, versions, kind, name }: { v: Version; versions: V
   const code = back.error instanceof ApiError && back.error.code === "host_code" ? back.error.body as HostCode : null
   return (
     <>
-      <Button variant="normal" onClick={() => { back.reset(); setAsking(true) }}><ArchiveRestore aria-hidden /> Bring back</Button>
+      <Button variant="add" onClick={() => { back.reset(); setAsking(true) }}><ArchiveRestore aria-hidden /> Bring back</Button>
       {asking && (
         <ConfirmWindow title={`Bring back ${name}?`} action={back.isPending ? "Bringing it back..." : code ? "Install and bring back" : "Bring back"} busy={back.isPending} onConfirm={() => back.mutate(code?.digest ?? "")} onCancel={() => setAsking(false)}>
           People can {kind === "courses" ? "start" : "launch"} it again. It is the release that was approved, so nobody reviews it anew.

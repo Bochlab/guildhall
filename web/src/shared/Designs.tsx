@@ -162,7 +162,7 @@ export function DesignPage({ base }: { base: string }) {
             <div className="mb-3 flex flex-wrap gap-2 empty:hidden">
               <ForgeLink project={b.projectId} base={base} />
               {staff && <BringBack v={b} versions={versions} kind="blueprints" name={`${b.name} v${b.version}`} />}
-              {staff && b.status === "approved" && <Button variant="normal" onClick={() => setConfirmRetire(true)}><Archive aria-hidden /> Retire</Button>}
+              {staff && b.status === "approved" && <Button variant="danger" onClick={() => setConfirmRetire(true)}><Archive aria-hidden /> Retire</Button>}
             </div>
             {me && !staff && (b.status === "approved" || b.status === "retired") && <p className="mb-3 text-small text-muted">Only an Instructor or an Admin can {b.status === "approved" ? "retire a Range design" : "bring a Range design back"}.</p>}
             {/* A version kept as history changes nothing live: its settings hold for every version, so they change on the current one. */}

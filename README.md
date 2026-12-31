@@ -14,7 +14,13 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Guildhall is a training platform you host yourself. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
+<p align="center">
+  <a href="https://github.com/Bochlab/guildhall/releases/latest"><img src="https://img.shields.io/github/v/release/Bochlab/guildhall?label=release&color=2563eb" alt="The newest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Bochlab/guildhall?color=2563eb" alt="License: Apache-2.0"></a>
+  <a href="docs/ludus.md"><img src="https://img.shields.io/badge/Ludus-2.3.11%20or%20later-2563eb" alt="Works with Ludus 2.3.11 or later"></a>
+</p>
+
+Guildhall is a training platform for a homelab, a team or a whole organization. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
 
 It is one Go program in one container, without special privileges. It manages your Ludus server from any machine, with a URL and an admin key.
 
@@ -24,9 +30,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
 
-Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
-
-**Optional GOAD library.** The image includes the starter library. To add [20 GOAD Courses](courses/README.md) and seven Range designs, open **Forge → Courses → Bring in files → Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
+[Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
 
 **Follow a Path.** Continue the next lesson from Home or switch to the [Course map](docs/tour.md#follow-a-path) to see what opens next. Keep a private notebook and share a report when you’re ready.
 
@@ -34,11 +38,15 @@ Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual t
 
 **Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
 
-![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of four people](docs/assets/scoreboard.webp)
+![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of eight people](docs/assets/scoreboard.webp)
 
 **Teach.** See where each learner is in a Class, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 
-![Six learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
+![Eight learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
+
+**Run your organization.** Draw your teams as deep as they go and see who is where. Make a Work Role for each job people train for, with proficiency levels in your own words. Learners ask for a role, and its trainers or an Owner answer. [See how it works](docs/tour.md#run-an-organization). This is new since v0.3.0 and comes with the next release.
+
+![The teams of an Organization as a drawing: an arrow leads to each team, and each box names the people right there](docs/assets/teams.webp)
 
 **Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
 
@@ -46,18 +54,18 @@ Start with Linux, Windows, networks, SSH or Active Directory. [Take the visual t
 
 ![A page of a Course in the Forge's editor: a console block, and a diagram that is being drawn, with one box chosen and its name to fill in below](docs/assets/editor.webp)
 
-**Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish.
+**Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish. A second kind of key opens your Organizations, for an agent or for [your own programs](docs/api.md).
 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
 <details>
-<summary>More pictures of a Range Unit, the Course catalog and the Forge Library</summary>
+<summary>More pictures of a Range Unit, the Course catalog and the Forge</summary>
 
 ![MINILAB instructions with a network map control and Launch Range button](docs/assets/range-unit.webp)
 
 ![Course cards for GOAD, DRACARYS and other directory labs with Range labels](docs/assets/courses.webp)
 
-![The Forge Library with 20 published GOAD Courses and their Range Unit counts](docs/assets/ready.webp)
+![The Courses of the Forge as cards, each with its picture and its live version](docs/assets/ready.webp)
 
 </details>
 
@@ -89,6 +97,12 @@ Run `docker compose down` to stop the trial and keep its data. To start again, c
 
 For access from other machines, [configure an address and a certificate](docs/install-docker.md#install).
 
+## Courses to start with
+
+The image includes a starter library: Linux, Windows, networks, SSH and Active Directory, with a first CTF.
+
+To add [20 Courses on Active Directory](courses/README.md) and seven Range designs based on GOAD, open **Forge > Courses > Bring in files > Link a Git repository** and enter `https://github.com/Bochlab/guildhall`. Choose a reviewed revision containing [source.yml](source.yml). For the Range designs alone, [add the same repository in Ludus](docs/ludus.md#browse-sources).
+
 ## Install
 
 | Where | What you get |
@@ -102,7 +116,7 @@ For access from other machines, [configure an address and a certificate](docs/in
 
 | Guide | What it covers |
 | --- | --- |
-| [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios and Ludus Sources |
+| [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios, Organizations and Ludus Sources |
 | [Connect Ludus](docs/ludus.md) | the admin user, certificate, tunnel and optional [GOAD Source](docs/ludus.md#browse-sources) |
 | [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
@@ -128,6 +142,6 @@ Known limits: one Guildhall runs at a time for one Ludus server, and grading nee
 
 [Report a bug or suggest a feature](https://github.com/Bochlab/guildhall/issues/new/choose), [make a change](CONTRIBUTING.md) or read the [code of conduct](.github/CODE_OF_CONDUCT.md). Please [report security problems privately](SECURITY.md).
 
-## Licence
+## License
 
-[Apache-2.0](LICENSE), copyright 2026 Bochlab. Guildhall includes [work of others](NOTICE) under their own licences.
+[Apache-2.0](LICENSE), copyright 2026 Bochlab. Guildhall includes [work of others](NOTICE) under their own licenses.

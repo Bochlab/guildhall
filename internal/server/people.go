@@ -13,12 +13,29 @@ import (
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
 	"github.com/Bochlab/guildhall/internal/identity"
+	"github.com/Bochlab/guildhall/internal/org"
 	"github.com/Bochlab/guildhall/internal/ranges"
 )
 
 // invite makes invite links for a list of people, who start as Trainees, or only says what that would do. Guildhall sends
 // no email.
 func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.Person, req api.InviteRequest) {
+	s.inviteTo(w, r, actor, req, s.staffActing(r), 0)
+}
+
+// staffActing reads the login of r as staff, each time it is called: a right that is gone invites and moves nobody more.
+func (s *Server) staffActing(r *http.Request) catalog.Acting {
+	return func(ctx context.Context) (catalog.Actor, error) {
+		p, err := s.id.Person(ctx, loginToken(r))
+		if err == nil && !staff(p) {
+			err = catalog.ErrNotYours
+		}
+		return catalog.Actor{Person: p}, err
+	}
+}
+
+// inviteTo invites the people of a list as who, into a Class and the Organization, 0 for none.
+func (s *Server) inviteTo(w http.ResponseWriter, r *http.Request, actor identity.Person, req api.InviteRequest, who catalog.Acting, organization int64) {
 	emails, wrong := identity.Emails(req.List)
 	if len(emails) > maxInvites {
 		fail(w, http.StatusBadRequest, fmt.Sprintf("a list has at most %d people: this one has %d", maxInvites, len(emails)))
@@ -34,19 +51,25 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 	}
 	link := func(ctx context.Context, email string) (string, identity.Person, error) {
 		token, p, err := s.id.Invite(ctx, actor, email, req.Days)
-		out.ExpiresAt = &p.InviteExpiresAt.Time
+		if err == nil {
+			out.ExpiresAt = &p.InviteExpiresAt.Time
+		}
 		// The token rides in the fragment, so it never reaches a proxy's access log.
 		return strings.TrimSuffix(s.url, "/") + "/invite#" + token, p, err
 	}
 	if req.Check {
 		link = nil
 	}
-	people, err := s.cat.Invite(r.Context(), actor, emails, req.ClassID, req.Renew, link)
-	if errors.Is(err, catalog.ErrNotYours) {
+	people, err := s.cat.Invite(r.Context(), who, emails, catalog.Invitation{ClassID: req.ClassID, OrganizationID: organization, Renew: req.Renew, Seen: req.Seen}, link)
+	if err != nil && len(people) > 0 && !req.Check { // some are done, and their links show only now
+		s.log.Error("invite stopped", "request", requestID(r), "err", diagnosticKind(err))
+	} else if errors.Is(err, catalog.ErrNotYours) {
 		s.forbid(w, r, actor, err.Error())
 		return
-	}
-	if !s.classErr(w, err) {
+	} else if errors.Is(err, catalog.ErrNotYourOrganization) {
+		fail(w, http.StatusNotFound, org.ErrNotFound.Error())
+		return
+	} else if !s.classErr(w, err) {
 		return
 	}
 	out.People = append(out.People, people...)
@@ -55,8 +78,14 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, actor identity.P
 		return
 	}
 	for _, p := range people {
+		if p.Failed {
+			continue
+		}
 		if p.Link {
 			s.audit(r, "person.invite", actor.Email, "person", p.Email)
+		}
+		if p.Enters {
+			s.audit(r, "organization.add_person", actor.Email, "person", p.Email, "reason", fmt.Sprintf("organization:%d", organization))
 		}
 		if p.Joins {
 			s.audit(r, "class.add_learner", actor.Email, "person", p.Email, "reason", fmt.Sprintf("class:%d", req.ClassID))
@@ -335,6 +364,40 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, p identi
 	}
 }
 
+// setOwnName records how the person asks to be shown, and setName how an Admin has them shown.
+func (s *Server) setOwnName(w http.ResponseWriter, r *http.Request, p identity.Person, req api.NameRequest) {
+	s.rename(w, r, p, p.ID, req)
+}
+
+func (s *Server) setName(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	var req api.NameRequest
+	if decode(w, r, &req) {
+		s.rename(w, r, p, id, req)
+	}
+}
+
+func (s *Server) rename(w http.ResponseWriter, r *http.Request, by identity.Person, id int64, req api.NameRequest) {
+	switch p, err := s.id.SetName(r.Context(), id, req.Name); {
+	case errors.Is(err, identity.ErrBadName):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, identity.ErrNoPerson):
+		fail(w, http.StatusNotFound, err.Error())
+	case err != nil:
+		s.internal(w, err)
+	default:
+		s.audit(r, "person.name", by.Email, "person", p.Email)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// names are the names of the people whose emails whoever asks meets on their pages.
+func (s *Server) names(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	list, err := s.id.Names(r.Context(), p)
+	if s.readErr(w, err) {
+		reply(w, http.StatusOK, list)
+	}
+}
+
 // setAvatar records the avatar the person picked for themself.
 func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, p identity.Person, req api.AvatarRequest) {
 	switch err := s.id.SetAvatar(r.Context(), p, req.Avatar); {
@@ -374,7 +437,7 @@ func (s *Server) replyPerson(w http.ResponseWriter, r *http.Request, p identity.
 
 // personOf is the person, who learns in classes, as staff see them.
 func (s *Server) personOf(p identity.Person, classes []int64) api.Person {
-	return api.Person{ID: p.ID, Email: p.Email, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Disabled: p.Disabled, Avatar: p.Avatar,
+	return api.Person{ID: p.ID, Email: p.Email, Name: p.Name, IsAdmin: p.IsAdmin, IsInstructor: p.IsInstructor, IsAuthor: p.IsAuthor, Disabled: p.Disabled, Avatar: p.Avatar,
 		Invited: p.InviteHash != nil, SSOLinked: s.id.SSOLinked(p), SSOLinkOpen: s.id.SSOLinkOpen(p), LudusUserID: p.LudusUserID.String, LudusUserLinked: p.LudusUserLinked,
 		LudusUserUnsure: !p.LudusUserID.Valid && p.LudusUserMarker != "", Deleting: p.Deleting, Erasing: p.Erasing, ClassIDs: append([]int64{}, classes...),
 		LMS: p.LmsID.Int64, Actor: p.LmsName.String}

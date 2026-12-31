@@ -5,10 +5,9 @@ import { useEffect, useId, useRef, useState } from "react"
 import { api } from "@/api/client"
 import { CopyButton } from "@/components/more"
 import { Button, Input, Label, Note } from "@/components/ui"
+import { people } from "@/lib/course"
 import { until } from "@/lib/format"
 import { Cell, Table } from "./Listing"
-
-const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`
 
 const linksOf = (done: InviteList) => {
   const n = done.people.filter((p) => p.url).length
@@ -16,10 +15,11 @@ const linksOf = (done: InviteList) => {
 }
 
 /** Invites one person or a whole class: the list, then what it would do, then the links, which are shown this once.
- * classId: the Class picked at first. */
-export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; classId?: number }) {
+ * classId: the Class picked at first. org: the Organization or team they are added to, with its Classes. */
+export function InviteForm({ onClose, classId = 0, org }: { onClose: () => void; classId?: number; org?: { id: number; name: string; classes: { id: number; name: string }[] } }) {
   const qc = useQueryClient()
-  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes") })
+  const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes"), enabled: !org })
+  const url = org ? `/api/org/${org.id}/invites` : "/api/invites"
   const [list, setList] = useState("")
   const [into, setInto] = useState(classId)
   const [days, setDays] = useState(14)
@@ -27,30 +27,32 @@ export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; clas
   const [unread, setUnread] = useState("")
   const file = useRef<HTMLInputElement>(null)
   const check = useMutation({
-    mutationFn: () => api<InviteList>("/api/invites", { list, classId: into, renew: false, check: true, days } satisfies InviteRequest),
+    mutationFn: (emails: string) => api<InviteList>(url, { list: emails, classId: into, renew: false, check: true, days } satisfies InviteRequest),
     onSuccess: setPlan,
   })
   const invite = useMutation({
-    mutationFn: (renew: boolean) => api<InviteList>("/api/invites", { list, classId: into, renew, check: false, days } satisfies InviteRequest),
-    onSuccess: () => ["people", "classes", "class-progress", "assignments"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+    // Each person is read again: whoever changed since the list was checked is left alone and shown.
+    mutationFn: (renew: boolean) => api<InviteList>(url, { list: plan!.people.map((p) => p.email).join("\n"), classId: into, renew, check: false, days, seen: Object.fromEntries(plan!.people.map((p) => [p.email, p.seen])) } satisfies InviteRequest),
+    onSettled: () => ["people", "classes", "class-progress", "assignments", "org", "org-page", "org-people", "names", "pickable"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
-  const mine = (classes.data ?? []).filter((c) => c.yours)
-  const name = classes.data?.find((c) => c.id === into)?.name ?? "the Class"
+  const mine = org?.classes ?? (classes.data ?? []).filter((c) => c.yours)
+  const name = [org?.name, into > 0 && (mine.find((c) => c.id === into)?.name ?? "the Class")].filter(Boolean).join(" and ") || "the Class"
+  const again = (emails: string[]) => { invite.reset(); setPlan(undefined); setList(emails.join("\n")); check.mutate(emails.join("\n")) }
   const step = invite.data ? "links" : plan ? "plan" : "list"
   // Each step takes the place of the one before, and the focus goes with it.
   const top = useRef<HTMLHeadingElement>(null)
   const was = useRef(step)
   useEffect(() => { if (was.current !== step) top.current?.focus(); was.current = step }, [step])
-  const title = step === "links" ? linksOf(invite.data!) : step === "plan" ? "Before anyone is invited" : "Invite people"
+  const title = step === "links" ? linksOf(invite.data!) : step === "plan" ? "Before anyone is invited" : org ? `Invite people to ${org.name}` : "Invite people"
   return (
     <section className={`panel mb-4.5 ${step === "list" ? "max-w-xl" : "max-w-4xl"}`} aria-labelledby="invite-title">
       <h2 id="invite-title" ref={top} tabIndex={-1} className="section-title mb-1">{title}</h2>
-      {invite.data ? <Links done={invite.data} name={name} onClose={onClose} />
-        : plan ? <Plan plan={plan} name={name} busy={invite.isPending} error={invite.error?.message}
+      {invite.data ? <Links done={invite.data} name={name} onClose={onClose} onAgain={again} />
+        : plan ? <Plan plan={plan} name={name} group={mine.find((c) => c.id === into)?.name} org={org?.name} busy={invite.isPending} error={invite.error?.message}
           onGo={(renew) => invite.mutate(renew)} onBack={() => { invite.reset(); setPlan(undefined) }} />
         : (
-          <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); check.mutate() }}>
-            <p className="text-small text-muted">Guildhall sends no email: you get a link for each person to hand over yourself.</p>
+          <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); check.mutate(list) }}>
+            <p className="text-small text-muted">Guildhall sends no email: you get a link for each person to hand over yourself. {org && "Whoever has an account already is added without one. An invite gives no other right."}</p>
             <div>
               <Label htmlFor="invite-list" className="mb-1.5 text-small font-semibold">Emails</Label>
               <textarea id="invite-list" rows={5} required autoFocus value={list} onChange={(e) => setList(e.target.value)} className="input font-mono" spellCheck={false}
@@ -95,30 +97,36 @@ export function InviteForm({ onClose, classId = 0 }: { onClose: () => void; clas
 }
 
 /** What happens to one person of the list, in words. */
-function fate(p: Invited, renew: boolean, name: string) {
+function fate(p: Invited, renew: boolean) {
   const link = p.state === "new" ? "New" : p.state === "account" ? "Has an account"
     : p.state === "expired" ? p.link ? "Their invite ran out: gets a new link" : "Their invite ran out. Whoever invited them, or an Admin, makes a new link"
     : p.state === "disabled" ? "Is disabled, so no link would work"
     : p.state === "deleting" ? "No link"
     : renew && p.renews ? "Gets a new link, and the one before stops working" : "Invited already, and their link still works"
-  const others = p.in.filter((c) => c !== name)
-  const move = p.why ?? (p.joins ? `Joins ${name}${others.length ? `, and stays in ${others.join(", ")}` : ""}.` : p.in.includes(name) ? `Is in ${name}.` : "")
-  return `${link}. ${move}`.trim()
+  return `${link}.`
 }
 
+/** What they belong to now, and what they would. */
+const nowOf = (p: Invited, org?: string) => [org && p.member && org, ...p.in].filter(Boolean).join(", ")
+const thenOf = (p: Invited, name?: string, org?: string) => [org && (p.member || p.enters) && org, ...p.in, name && p.joins && !p.in.includes(name) && name].filter(Boolean).join(", ")
+
+/** Someone in the list, by name where they have one that whoever asks may know. */
+const Listed = ({ p }: { p: Invited }) => <span className="[overflow-wrap:anywhere]">{p.name && <b className="block">{p.name}</b>}<span className={p.name ? "text-small text-muted" : ""}>{p.email}</span></span>
+
 /** What the list would do, before anything is made. */
-function Plan({ plan, name, busy, error, onGo, onBack }: {
-  plan: InviteList; name: string; busy: boolean; error?: string; onGo: (renew: boolean) => void; onBack: () => void
+function Plan({ plan, name, group, org, busy, error, onGo, onBack }: {
+  plan: InviteList; name: string; group?: string; org?: string; busy: boolean; error?: string; onGo: (renew: boolean) => void; onBack: () => void
 }) {
   const [renew, setRenew] = useState(false)
   const gets = (p: Invited) => p.link || renew && p.renews
   const links = plan.people.filter(gets).length
-  const joins = plan.people.filter((p) => p.joins).length
+  const joins = plan.people.filter((p) => p.joins || p.enters).length
+  const others = plan.people.filter((p) => !gets(p) && (p.joins || p.enters)).length
   const open = plan.people.filter((p) => p.renews && !p.link).length
   return (
     <div className="grid gap-3">
       <p role="status" className="text-small text-muted">
-        {links ? `${people(links)} will get an invite link` : "Nobody gets a link"}{joins > 0 && `, and ${joins} will join ${name}`}. Nothing is made yet.
+        {links ? `${people(links)} will get an invite link` : "Nobody gets a link"}{joins > 0 && `, and ${joins} will join ${name}`}{plan.people.some((p) => p.why) && `. ${plan.people.filter((p) => p.why).length} cannot`}. Nothing is made yet.
       </p>
       {plan.wrong.length > 0 && (
         <Note tone="warn">
@@ -136,15 +144,17 @@ function Plan({ plan, name, busy, error, onGo, onBack }: {
       )}
       {error && <Note tone="bad" role="alert">{error}</Note>}
       <div className="flex flex-wrap gap-2">
-        {links + joins > 0 && <Button disabled={busy} onClick={() => onGo(renew)}>{links ? `Invite ${people(links)}` : `Put ${people(joins)} in ${name}`}</Button>}
-        <Button variant={links + joins > 0 ? "plain" : "normal"} disabled={busy} onClick={onBack}>Change the list</Button>
+        {links + joins > 0 && <Button disabled={busy} onClick={() => onGo(renew)}>{links ? `Invite ${people(links)}${others ? ` and add ${others}` : ""}` : `Put ${people(joins)} in ${name}`}</Button>}
+        <Button variant="edit" disabled={busy} onClick={onBack}>Change the list</Button>
       </div>
       {plan.people.length > 0 && (
-        <Table label="People on the list" head={["Person", "What happens"]}>
+        <Table label="People on the list" head={["Person", "Now", "Then", "What happens"]}>
           {plan.people.map((p) => (
             <tr key={p.email}>
-              <td className="[overflow-wrap:anywhere]">{p.email}</td>
-              <Cell label="What happens"><span className={gets(p) || p.joins ? "" : "text-muted"}>{fate(p, renew, name)}</span></Cell>
+              <td><Listed p={p} /></td>
+              <Cell label="Now"><span className="text-muted">{nowOf(p, org) || "-"}</span></Cell>
+              <Cell label="Then">{p.joins || p.enters ? <b>{thenOf(p, group, org)}</b> : <span className="text-muted">{nowOf(p, org) || "-"}</span>}</Cell>
+              <Cell label="What happens"><span className={gets(p) || p.joins || p.enters ? "" : "text-muted"}>{fate(p, renew)} {p.why && <span className="block text-gold">{p.why}</span>}</span></Cell>
             </tr>
           ))}
         </Table>
@@ -157,9 +167,10 @@ function Plan({ plan, name, busy, error, onGo, onBack }: {
 const field = (s: string) => `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replaceAll('"', '""')}"`
 
 /** The links made, to copy or download while they show. */
-function Links({ done, name, onClose }: { done: InviteList; name: string; onClose: () => void }) {
+function Links({ done, name, onClose, onAgain }: { done: InviteList; name: string; onClose: () => void; onAgain: (emails: string[]) => void }) {
   const made = done.people.filter((p) => p.url)
-  const joined = done.people.filter((p) => p.joins).length
+  const joined = done.people.filter((p) => (p.joins || p.enters) && !p.failed).length
+  const failed = done.people.filter((p) => p.failed)
   const save = () => {
     const csv = "email,link\r\n" + made.map((p) => `${field(p.email)},${field(p.url!)}\r\n`).join("")
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "guildhall-invites.csv" })
@@ -172,6 +183,13 @@ function Links({ done, name, onClose }: { done: InviteList; name: string; onClos
         {joined > 0 && `${people(joined)} joined ${name}. `}
         {made.length > 0 ? <>Each link works once, until {until(done.expiresAt!)}. <b className="text-ink">The links show only now</b>: copy or download them before you close this.</> : "No link was made."}
       </p>
+      {failed.length > 0 && (
+        <Note tone="warn" role="alert">
+          <b>{people(failed.length)} {failed.length === 1 ? "was" : "were"} left alone</b>
+          <ul className="mt-1">{failed.map((p) => <li key={p.email} className="[overflow-wrap:anywhere]">{p.email}: {p.why}</li>)}</ul>
+          <Button type="button" variant="normal" size="sm" className="mt-2" onClick={() => onAgain(failed.map((p) => p.email))}>Look at {failed.length === 1 ? "them" : `the ${failed.length}`} again</Button>
+        </Note>
+      )}
       <div className="flex flex-wrap gap-2">
         {made.length > 1 && <CopyButton label="Copy all" text={made.map((p) => `${p.email}\t${p.url}`).join("\n")} />}
         {made.length > 1 && <Button variant="normal" size="sm" onClick={save}><Download aria-hidden /> Download as CSV</Button>}

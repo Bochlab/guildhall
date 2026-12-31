@@ -124,7 +124,7 @@ export default function DiagramEdit({ source, set }: { source: string; set: (sou
         ) : <p className="text-small text-muted">Press a box or a line to change it. To draw a line, pull the arrow beside a box to another box.</p>}
         <Row>
           <Field wide label="What the diagram shows, for whoever cannot see it" value={d.alt} max={300} set={(v) => change({ ...d, alt: v.replace(/\n/g, " ") })} bad={!d.alt.trim() ? "Say what it shows." : d.alt.trim() === SAMPLE ? "This is still the sample's text. Say what yours shows." : undefined} />
-          <Button type="button" variant="normal" size="sm" disabled={d.boxes.length >= MOST.boxes} onClick={add}><Plus aria-hidden /> {b ? "Add a box after it" : "Add a box"}</Button>
+          <Button type="button" variant="add" size="sm" disabled={d.boxes.length >= MOST.boxes} onClick={add}><Plus aria-hidden /> {b ? "Add a box after it" : "Add a box"}</Button>
           {b && !full && d.boxes.length > 1 && <select className="input w-auto" aria-label="Line to" value="" onChange={(e) => { const to = Number(e.target.value); change({ ...d, links: [...d.links, { from: at, to, arrow: true, label: "" }] }, { link: d.links.length }) }}><option value="" disabled>Line to...</option>{d.boxes.map((x, i) => i !== at && <option key={i} value={i}>{x.name}</option>)}</select>}
         </Row>
       </div>

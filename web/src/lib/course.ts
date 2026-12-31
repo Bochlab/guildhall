@@ -107,6 +107,7 @@ export function duration(m: number) {
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+export const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`
 
 type Tone = "ok" | "warn" | "bad" | "dim" | "info"
 

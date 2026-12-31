@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { checkAll } from "./check"
 import { approvedCourse, approvedExam, approvedSeed, failDeploy, page, person, post } from "./staff"
 
-// Every page of the five sites, on an install in use, as each role that may open it: it passes the accessibility checks
+// Every page of the six sites, on an install in use, as each role that may open it: it passes the accessibility checks
 // at phone and desktop widths, and reads nothing twice. A role is a file of its own,
 // pages-<role>.e2e.ts, so that they run side by side.
 
@@ -53,6 +53,22 @@ const CAME = {
     id.design = forge.projects.find((x) => x.slug === "kali-desktop")!.id
     const r = await p.request.post(`/api/forge/projects/${id.project}/preview`, { data: {} })
     id.preview = ((await r.json()) as { id: string }).id
+    return p
+  },
+  // An Owner of an Organization in use: teams in teams, a Work Role with levels, its trainer and somebody who asks.
+  owner: async () => {
+    const p = await person("owner@example.com", {})
+    const people = (await (await page.request.get("/api/people")).json()) as { id: number; email: string }[]
+    const owner = people.find((x) => x.email === "owner@example.com")!.id
+    const made = async (path: string, data: object) => ((await (await post(path, data)).json()) as { id: number }).id
+    id.org = await made("/api/organizations", { name: "Harbor Security Operations", description: "Watches the harbor's networks", retired: false })
+    await post(`/api/organizations/${id.org}/owners`, { personId: owner, owner: true })
+    const cyber = await made(`/api/org/${id.org}/teams`, { name: "Cybersecurity", description: "", retired: false })
+    const night = await made(`/api/org/${cyber}/teams`, { name: "Night Watch", description: "", retired: false })
+    await made(`/api/org/${id.org}/teams`, { name: "Finance", description: "", retired: false })
+    await post(`/api/org/${night}/invites`, { list: "learner@example.com" })
+    const site = (await (await page.request.get("/api/org")).json()) as { organizations: { id: number; levels: { id: number }[] }[] }
+    id.role = await made(`/api/org/${id.org}/roles`, { name: "Host Analyst", description: "Reads what happens on a computer.", levelIds: site.organizations.find((o) => o.id === id.org)!.levels.map((l) => l.id) })
     return p
   },
   admin: async () => page,

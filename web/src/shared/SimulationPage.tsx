@@ -116,7 +116,7 @@ function Briefing({ run, arena }: { run: Simulation; arena: boolean }) {
         {enter && (
           <section className="panel grid gap-3">
             <h2 className="section-title">Your challenge</h2>
-            <h3 className="font-display text-lead font-bold">{run.task?.title}</h3>
+            <h3 className="name">{run.task?.title}</h3>
             <p>
               {run.task?.checks?.length} Checks · {run.task?.checks?.reduce((n, k) => n + k.points, 0)} points
             </p>

@@ -232,7 +232,7 @@ export function SaveBar({ w, always }: { w: Work; always: boolean }) {
         </p>
         {w.dirty && <>
           <Input aria-label="What changed (optional)" placeholder="What changed (optional)" autoComplete="off" maxLength={200} className="w-full sm:w-56" value={note} onChange={(e) => setNote(e.target.value)} />
-          <Button type="button" variant="plain" disabled={w.save.isPending} onClick={() => setAsking(true)}><Undo2 aria-hidden /> Discard</Button>
+          <Button type="button" variant="danger" disabled={w.save.isPending} onClick={() => setAsking(true)}><Undo2 aria-hidden /> Discard</Button>
           <Button type="submit" variant={always && !w.save.isError ? "primary" : "normal"} disabled={w.save.isPending}><Save aria-hidden /> {w.save.isPending ? "Saving..." : "Save"}</Button>
         </>}
       </form>

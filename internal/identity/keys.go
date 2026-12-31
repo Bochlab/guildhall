@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,8 +13,8 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
-// An API key lets a program, such as an AI agent, work in the Forge as the person who made it, with fewer rights than
-// they have (server.keyRoutes). Guildhall keeps only its hash, and it stops working when it ends or its person may not
+// An API key lets a program, such as an AI agent, work as the person who made it, in the Forge or in their Organizations,
+// with fewer rights than they have (server.keyRoutes). Guildhall keeps only its hash, and it stops working when it ends or its person may not
 // sign in any more.
 
 // KeyPrefix starts every API key, so one is told from other bearer tokens, and found by secret scanners.
@@ -22,8 +23,15 @@ const KeyPrefix = "guildhall_key_"
 // MaxKeyDays is the longest an API key works.
 const MaxKeyDays = 365
 
+// What a key opens: one thing, so that one that leaks does not open the rest.
+const (
+	OpensForge   = "forge"
+	OpensOrg     = "org"      // reads the Organizations its person runs
+	OpensOrgEdit = "org-edit" // and changes them
+)
+
 var (
-	ErrBadKey = errors.New("a key needs a name of at most 60 characters, and 1 to 365 days to work")
+	ErrBadKey = errors.New("a key needs a name of at most 60 characters, 1 to 365 days to work, and one thing it opens: forge, org or org-edit")
 	ErrNoKey  = errors.New("this API key is unknown, has ended, or its person may not sign in or has not for 30 days")
 )
 
@@ -36,30 +44,33 @@ func keyHash(key string) []byte {
 	return s[:]
 }
 
-// NewKey makes an API key for person that works for days, and returns it: it is never shown again.
-func (id *Identity) NewKey(ctx context.Context, person int64, name string, days int) (string, db.ApiKey, error) {
+// NewKey makes an API key for person that opens one thing for days, and returns it: it is never shown again.
+func (id *Identity) NewKey(ctx context.Context, person int64, name, opens string, days int) (string, db.ApiKey, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\x00\r\n") || days < 1 || days > MaxKeyDays {
+	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\x00\r\n") || days < 1 || days > MaxKeyDays || !slices.Contains([]string{OpensForge, OpensOrg, OpensOrgEdit}, opens) {
 		return "", db.ApiKey{}, ErrBadKey
 	}
 	key := KeyPrefix + rand.Text() + rand.Text()
-	row, err := id.q.AddKey(ctx, db.AddKeyParams{PersonID: person, Name: name, Hash: keyHash(key), ExpiresAt: db.At(id.now().Add(time.Duration(days) * 24 * time.Hour))})
+	row, err := id.q.AddKey(ctx, db.AddKeyParams{PersonID: person, Name: name, Opens: opens, Hash: keyHash(key), ExpiresAt: db.At(id.now().Add(time.Duration(days) * 24 * time.Hour))})
 	return key, row, err
 }
 
-// KeyPerson is who holds key now.
-func (id *Identity) KeyPerson(ctx context.Context, key string) (Person, error) {
-	now := id.now()
-	r, err := id.q.PersonOfKey(ctx, db.PersonOfKeyParams{Hash: keyHash(key), Now: db.At(now), SsoSince: db.At(now.Add(-ssoWithin))})
+// ByKey is who holds key now and what it opens. It is their login with fewer rights: they are an Owner only with a key for
+// their Organizations, and never a trainer, who decides about people.
+func (id *Identity) ByKey(ctx context.Context, key string) (Login, string, error) {
+	now, q := id.now(), db.Or(ctx, id.pool)
+	r, err := q.PersonOfKey(ctx, db.PersonOfKeyParams{Hash: keyHash(key), Now: db.At(now), SsoSince: db.At(now.Add(-ssoWithin))})
 	if err != nil {
-		return Person{}, db.NoRow(err, ErrNoKey)
+		return Login{}, "", db.NoRow(err, ErrNoKey)
 	}
 	if !r.UsedAt.Valid || now.Sub(r.UsedAt.Time) > time.Minute { // not a write for each request
-		if err := id.q.KeyUsed(ctx, db.KeyUsedParams{ID: r.KeyID, UsedAt: db.At(now)}); err != nil {
-			return Person{}, err
+		if err := q.KeyUsed(ctx, db.KeyUsedParams{ID: r.KeyID, UsedAt: db.At(now)}); err != nil {
+			return Login{}, "", err
 		}
 	}
-	return id.q.GetPerson(ctx, r.ID)
+	p, err := q.GetPerson(ctx, r.ID)
+	owner := r.Opens != OpensForge && r.Owns
+	return Login{Person: p, Roles: RolesOf(p, owner, false), Owner: owner, Everywhere: owner && p.IsAdmin}, r.Opens, err
 }
 
 // Keys lists person's API keys.

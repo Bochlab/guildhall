@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react"
 import { Link, useLocation } from "react-router"
 import { ApiError } from "@/api/client"
 import type { Continue, Home as HomeData, HomeCourse, LearningHistory, Me, MyAssignment, Range, Simulation } from "@/api/types"
-import { Avatar, Badge, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
+import { Avatar, Badge, Bar, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
@@ -78,8 +78,7 @@ export function LevelMeter({ xp }: { xp: number }) {
     <div className="home-level">
       <b>Level {lp.level}</b>
       <span className="home-xp font-mono text-small font-semibold text-gold">{xp} XP</span>
-      <div className="prog hot" role="progressbar" aria-label="XP to the next Level" aria-valuenow={Math.round(lp.pct)} aria-valuemin={0} aria-valuemax={100}
-        aria-valuetext={`${xp} of ${lp.next} XP`}><i style={{ width: `${lp.pct}%` }} /></div>
+      <Bar kind="xp" label="XP to the next Level" value={Math.round(lp.pct)} max={100} text={`${xp} of ${lp.next} XP`} />
       <span className="home-level-next text-small text-muted">{lp.next - xp} XP to Level {lp.level + 1}</span>
     </div>
   )
@@ -232,7 +231,7 @@ function NextStep({ lead, today, next, assigned, current, running }: { lead?: Wo
     <section id={run && `simulation-${run.id}`} style={current?.banner ? { backgroundImage: `linear-gradient(90deg, var(--panel) 0 48%, transparent 100%), url(/api/courses/${current.id}/files/banner.png)` } : undefined} className="home-box home-next home-next-art" aria-label="Your progress and what to do next">
       {next ? (
         <>
-          <p className="home-next-copy text-ui font-semibold text-accent">{active ? reason : resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block text-title font-bold text-ink" : "home-agenda-link"} aria-label={grant?.kind === "course" ? `Open ${next.courseTitle}` : undefined} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
+          <p className="home-next-copy text-ui font-semibold text-accent">{active ? reason : resume ? "Continue learning" : "Up next ·"} <Link className={resume ? "home-agenda-link mt-1 block font-display text-title font-semibold text-ink! no-underline! hover:underline!" : "home-agenda-link"} aria-label={grant?.kind === "course" ? `Open ${next.courseTitle}` : undefined} to={courseHref(next.course, current?.style ?? lead?.grants[0]?.style)}>{next.courseTitle}</Link></p>
           <h2 className="home-next-copy" data-resume={resume}>{next.title}</h2>
           {of && <p className="home-next-copy text-small text-muted"><Link className="home-agenda-link" aria-label={`Open ${of.title}`} to={`/campaigns/${of.id}`}>{of.title}</Link>, {of.place}</p>}
           {campaign && at && <div className="home-next-copy text-small text-muted"><p>{campaign.stepsDone ?? 0}/{campaign.steps?.length} done · Course {at.position} of {campaign.steps?.length}: {at.title}</p><p className="line-clamp-2">{campaign.goal}</p></div>}
@@ -255,7 +254,7 @@ function NextStep({ lead, today, next, assigned, current, running }: { lead?: Wo
             {asOne(lead.grants, today).map(a => <span key={a.id}>{windowState(a, today)?.text}</span>)}
           </div>}
           {bookmarks.error && <StorageError />}
-          {progress && <div className="home-next-progress" aria-hidden><span style={{ width: `${Math.min(100, 100 * progress.done / progress.total)}%` }} /></div>}
+          {progress && <Bar className="home-next-progress" label="Required work done" value={progress.done} max={progress.total} />}
         </>
       ) : (
         <>

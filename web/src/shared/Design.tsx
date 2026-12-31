@@ -19,7 +19,7 @@ export function BlueprintCard({ b, open, onOpen, to, children }: { b: Blueprint;
       <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5">
         <div className="flex items-center gap-2">
           <RankGem rank={b.rank} decorative />
-          <h2 className="text-lead">{b.name}</h2>
+          <h2 className="name">{b.name}</h2>
         </div>
         <p className="line-clamp-2 text-small text-muted" title={b.description}>{b.description}</p>
         <Resources b={b} />

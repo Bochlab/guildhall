@@ -218,7 +218,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
         </section>
       ) : u.kind === "flashcards" ? (
         <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Flashcards: ${u.title}`}>
-          <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold"><span className="bdg info">Flashcards</span>{u.title}</h3>
+          <h3 className="name mb-1 flex flex-wrap items-center gap-2"><span className="bdg info">Flashcards</span>{u.title}</h3>
           <p className="mb-3 text-small text-muted">{u.key} · {rule(u.key, u.move_on)}</p>
           <ul className="grid gap-2">{u.cards!.map((k) => (
             <li key={k.key} className="rounded-md border border-line bg-control p-2.5 text-small whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="font-semibold">{k.front}</span><br /><span className="text-muted">{k.back}</span></li>
@@ -226,7 +226,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
         </section>
       ) : u.kind === "knowledge_check" || u.kind === "quiz" ? (
         <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`${u.kind === "quiz" ? "Quiz" : "Knowledge check"}: ${u.title}`}>
-          <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
+          <h3 className="name mb-1 flex flex-wrap items-center gap-2">
             <span className="bdg info">{u.kind === "quiz" ? "Quiz" : "Knowledge check"}</span>
             {u.title}
           </h3>
@@ -255,7 +255,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
         </section>
       ) : (
         <section key={u.key} id={"unit-" + u.key} tabIndex={-1} className="panel mb-5 p-3.5" aria-label={`Range Unit: ${u.title}`}>
-          <h3 className="mb-1 flex flex-wrap items-center gap-2 text-body font-bold">
+          <h3 className="name mb-1 flex flex-wrap items-center gap-2">
             <span className="text-small text-muted">{++unitNo}</span>
             {rank(u.blueprint!) ? <RankGem rank={rank(u.blueprint!)!} small /> : <span className="bdg warn">Range design not approved</span>}
             {u.title}
@@ -263,13 +263,13 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           <p className="mb-3 text-small text-muted">
             {u.key} · Range design {u.blueprint} · passes at {Math.round((u.pass_mark ?? 1) * 100)}% of points{!!u.submits && ` · ${u.submits} ${u.submits === 1 ? "Submit" : "Submits"}`}
           </p>
-          <h4 className="mb-1 text-small font-semibold text-muted">Instructions</h4>
+          <h4 className="part mb-1">Instructions</h4>
           <div className="mb-3 rounded-md border bg-control p-2.5">{md(u.instructions!)}</div>
-          <h4 className="mb-1.5 text-small font-semibold text-muted">Checks</h4>
+          <h4 className="part mb-1.5">Checks</h4>
           <p className="mb-1.5 text-small text-muted">What is found must match, unless a Check says it must not.</p>
           <ul className="grid gap-2">{u.checks!.map((k) => <CheckItem key={k.key} k={k} />)}</ul>
           {u.debrief && <>
-            <h4 className="mt-3 mb-1 text-small font-semibold text-muted">Debrief, once the unit is passed</h4>
+            <h4 className="part mt-3 mb-1">Debrief, once the unit is passed</h4>
             <div className="rounded-md border bg-control p-2.5"><CourseMarkdown courseId={c.id} path="course.yml" text={u.debrief} /></div>
           </>}
         </section>
@@ -283,7 +283,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           <ForgeLink project={c.projectId} base={k.base} />
           {c.status === "approved" && teaches && versions.some((v) => v.wasLive && v.id !== c.id) && <Button variant="normal" onClick={() => setMoving(true)}><Users aria-hidden /> Give people this release</Button>}
           {c.status === "approved" && admin && (
-            <Button variant="normal" disabled={!ready} onClick={() => { retire.reset(); setConfirmRetire(true); reads.forEach(([, q]) => q.refetch()) }}><Archive aria-hidden /> Retire</Button>
+            <Button variant="danger" disabled={!ready} onClick={() => { retire.reset(); setConfirmRetire(true); reads.forEach(([, q]) => q.refetch()) }}><Archive aria-hidden /> Retire</Button>
           )}
           {admin && <BringBack v={c} versions={versions} kind="courses" name={`${c.title} v${c.version}`} />}
         </div>
