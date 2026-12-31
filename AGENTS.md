@@ -54,8 +54,7 @@ See a new test fail before you trust it: run it without the change it is for, or
 - Develop against the fake Ludus in the test suite.
 - Keep machine-specific instructions outside the repository. Check `git status --short` before and after your change and leave unrelated work alone.
 - Keep one service. Document why any new dependency is needed.
-- Polish is part of the work. Build pages for the desktop first, by the [rules for polish](docs/dev/design/README.md#polish): colored progress, headings that read as levels, clear fields.
-- Look at every page you change at 390 and 1440 pixels wide, and at 2560 when its layout is new.
+- Polish is part of the work. For anything a person sees, use the `guildhall-ui` skill, and look at every page you change at 390 and 1440 pixels wide, and at 2560 when its layout is new.
 
 ## Read only what your change touches
 
@@ -67,7 +66,7 @@ See a new test fail before you trust it: run it without the change it is for, or
 | How the parts fit, and which decisions hold | `docs/dev/architecture.md`, which links one page per area |
 | Calls to Ludus, the tunnel, the grader | `docs/dev/ludus.md` |
 | A test that fails for no clear reason | `docs/dev/testing.md` |
-| A React page | The skill `.agents/skills/guildhall-ui`, then `docs/dev/design/README.md`, the contract for the look. `npm --prefix web run gallery` shows every part |
+| A React page | The skill `.agents/skills/guildhall-ui`, which leads to the contract for the look and the gallery of parts |
 | Organizations, Work Roles, trainers, Skillbooks | `docs/dev/organizations.md`, the plan and its order |
 | A drawing or map, or the page editor | `docs/dev/rich-ui.md` |
 | A route, an API key or an MCP tool | `docs/dev/architecture.md#programs-come-first` and `docs/api.md` |

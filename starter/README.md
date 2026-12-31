@@ -1,6 +1,6 @@
 # Guildhall starter content
 
-Guildhall brings these with it. An Admin publishes them, unchanged, with one button: at the end of the setup, or later under **Forge > Library > Ready-made**. This also works offline.
+Guildhall brings these with it. An Admin publishes them, unchanged, with one button: at the end of the setup, or later under **Forge > Courses > Ready-made**. This also works offline.
 
 To change them first, link your Git repository in the Forge or upload this folder as an archive. What you change goes its own way to being published:
 

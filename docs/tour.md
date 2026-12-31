@@ -58,7 +58,7 @@ The Range Unit holds the practical instructions and Checks. An optional exercise
 
 Open **Teach > Classes**. Use **Assign** to give work to the selected Class. On **Progress**, choose a Course or Campaign to see each learner’s next step. Open **People** for membership changes.
 
-![Six learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
+![Eight learners at different stages of a Campaign, with a portfolio ready for review](assets/class.webp)
 
 Use **Compare all** to see progress across assignments, then **Return to focus** to work through one at a time.
 
@@ -88,7 +88,7 @@ In **Teach > Active**, find a learner by name, Course or Class. Open their progr
 
 In **Forge > Courses**, select a card to open **Overview**. Check the saved card and preview. Use **Try Course** for a separate practice run.
 
-![The saved Course card beside Open Course preview and Try Course](assets/learner-view.webp)
+![The saved Course card beside what learners see: the objectives and the outline](assets/learner-view.webp)
 
 ## Edit a Range beside its YAML
 
@@ -102,6 +102,6 @@ For an eligible Range design, **Network > Preview a variant** shows how a round 
 
 ## Check Ludus requirements
 
-An Admin can open **Admin > Ludus > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
+An Admin can open **Admin > Range Library > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
 
 ![A registered training Source showing a blueprint, template and collection with installation states](assets/sources.webp)

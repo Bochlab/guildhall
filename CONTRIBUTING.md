@@ -31,7 +31,7 @@ Pick the checks that cover your change. Follow the [browser test scope](docs/dev
 | Browser behavior | `scripts/test.sh e2e recovery.e2e.ts -g "Mark as read"` |
 | README, guides, API reference or public site | `scripts/test.sh site`, `scripts/test.sh web` and `scripts/test.sh guides` |
 | Container and Compose setup | `scripts/test.sh stack` |
-| Installer, updater, release files or their licences | `scripts/test.sh package` |
+| Installer, updater, release files or their licenses | `scripts/test.sh package` |
 
 Replace the example filters with a test that exercises your change. Check the test name and count in the output. `scripts/test.sh go` fails when a filter matches no test at all.
 
@@ -58,6 +58,7 @@ You are welcome to do the same. It needs the tools of all the suites: Docker wit
 | Server and API | `cmd/guildhall/`, `internal/`, [architecture](docs/dev/architecture.md) |
 | React UI | `web/`, [design](docs/dev/design/README.md), every part on one page with `npm --prefix web run gallery`, [glossary](docs/dev/glossary.md) |
 | Starter content | [Authoring instructions](starter/AGENTS.md) and skills in `starter/.agents/`. `starter.go` embeds the Courses, blueprints and roles. |
+| Optional Active Directory library | `courses/`, `blueprints/`, `ansible/` and `source.yml`. The repository is a [Ludus Source](courses/README.md#prepare-the-designs), which needs these at the root. |
 | Test runner and packaging | `scripts/` and [CI workflows](.github/workflows) |
 | Installation | `charts/`, `deploy/`, `compose.yaml`, `Dockerfile` |
 | Conformance suites and sample packages | `test/` |

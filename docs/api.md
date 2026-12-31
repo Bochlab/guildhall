@@ -712,7 +712,7 @@ Replaces the list of an Organization, the lowest first; its teams use the same. 
 | `levels` | list of objects, required | each level's `id` and `name` |
 
 ```bash
-hall /api/org/3/levels -d '{"levels": [{"id": 1, "name": "Apprentice"}, {"id": 2, "name": "Journeyman"}, {"id": 3, "name": "Master"}]}'
+hall /api/org/3/levels -d '{"levels": [{"id": 1, "name": "Basic"}, {"id": 2, "name": "Senior"}, {"id": 3, "name": "Master"}]}'
 ```
 
 ### Make a Work Role
