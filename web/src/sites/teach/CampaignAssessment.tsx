@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router"
 import { assessmentEdits } from "@/lib/unsaved"
 import { api, ApiError } from "@/api/client"
 import type { Assignment, CampaignPortfolio, CampaignRubric, MarkingRequest } from "@/api/types"
-import { Badge, Button, Input, Label, Loading, Note, ReadError } from "@/components/ui"
+import { Badge, Button, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
 import { assessmentAccessLost, AssessmentText, SubmittedReport, CampaignGrade, CampaignRubricView, useAssessmentDraft, useCampaignPortfolio } from "@/shared/CampaignAssessment"
 
@@ -230,7 +230,7 @@ function LearnerMark({ path, email, rubric, locked, onGuard, opened }: {
 
   return <section ref={opened} className="grid min-w-0 gap-3 [overflow-wrap:anywhere]" aria-labelledby={id}>
     <div className="flex flex-wrap items-center gap-2">
-      <h3 id={id} className="part">Assessment for {email}</h3>
+      <h3 id={id} className="part">Assessment for {nameOf(email)}</h3>
       <Badge tone={released ? "ok" : "dim"}>{released ? "Released" : hasText ? "Submitted" : "Awaiting submission"}</Badge>
     </div>
     {failure}
