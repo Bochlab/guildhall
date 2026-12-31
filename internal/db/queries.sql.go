@@ -11787,17 +11787,6 @@ func (q *Queries) LiveUnits(ctx context.Context, slug string) ([]JSON, error) {
 	return items, nil
 }
 
-const lockedSeat = `-- name: LockedSeat :one
-SELECT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = $1 AND s.state <> 'live')
-`
-
-func (q *Queries) LockedSeat(ctx context.Context, rangeID sql.NullInt64) (bool, error) {
-	row := q.db.QueryRowContext(ctx, lockedSeat, rangeID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const ludusRangeIDs = `-- name: LudusRangeIDs :many
 SELECT ludus_range_id FROM ranges
 `
@@ -13580,6 +13569,61 @@ INSERT INTO lrs_copy_queue (statement_id) SELECT CAST($1 AS text) FROM lrs_copy 
 func (q *Queries) QueueCopy(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, queueCopy, id)
 	return err
+}
+
+const rangeAndLock = `-- name: RangeAndLock :one
+SELECT ranges.id, ranges.ludus_range_id, ranges.person_id, ranges.blueprint_id, ranges.number, ranges.created, ranges.state, ranges.state_since, ranges.error, ranges.destroy_sent_at, ranges.created_at, ranges.workstation, ranges.ends_at, ranges.extended, ranges.course, ranges.unit, ranges.grader, ranges.logs_since, ranges.log_marks, ranges.ludus_marker, ranges.exam, ranges.course_id, ranges.sitting, ranges.destroy_reason, ranges.destroy_correlation, ranges.destroy_attempted_at, ranges.create_attempted_at, ranges.deploy_attempted_at, ranges.test_of, ranges.test_run, ranges.look_until, ranges.steps, ranges.step, ranges.why, CAST(EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = ranges.id AND s.state <> 'live') AS boolean) AS locked
+FROM ranges WHERE ranges.id = $1
+`
+
+type RangeAndLockRow struct {
+	Range  Range
+	Locked bool
+}
+
+// A Range, and whether its Simulation keeps its participant out. One statement: between two, the Range can go, and its
+// seat then no longer says that it was closed.
+func (q *Queries) RangeAndLock(ctx context.Context, id int64) (RangeAndLockRow, error) {
+	row := q.db.QueryRowContext(ctx, rangeAndLock, id)
+	var i RangeAndLockRow
+	err := row.Scan(
+		&i.Range.ID,
+		&i.Range.LudusRangeID,
+		&i.Range.PersonID,
+		&i.Range.BlueprintID,
+		&i.Range.Number,
+		&i.Range.Created,
+		&i.Range.State,
+		&i.Range.StateSince,
+		&i.Range.Error,
+		&i.Range.DestroySentAt,
+		&i.Range.CreatedAt,
+		&i.Range.Workstation,
+		&i.Range.EndsAt,
+		&i.Range.Extended,
+		&i.Range.Course,
+		&i.Range.Unit,
+		&i.Range.Grader,
+		&i.Range.LogsSince,
+		&i.Range.LogMarks,
+		&i.Range.LudusMarker,
+		&i.Range.Exam,
+		&i.Range.CourseID,
+		&i.Range.Sitting,
+		&i.Range.DestroyReason,
+		&i.Range.DestroyCorrelation,
+		&i.Range.DestroyAttemptedAt,
+		&i.Range.CreateAttemptedAt,
+		&i.Range.DeployAttemptedAt,
+		&i.Range.TestOf,
+		&i.Range.TestRun,
+		&i.Range.LookUntil,
+		&i.Range.Steps,
+		&i.Range.Step,
+		&i.Range.Why,
+		&i.Locked,
+	)
+	return i, err
 }
 
 const reachedRanges = `-- name: ReachedRanges :many

@@ -2601,8 +2601,11 @@ UPDATE simulation_seats SET range_id = CAST(@new_range AS bigint), last_range = 
 WHERE simulation_id = @simulation_id AND person_id = @person_id AND range_id IS NULL
 AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state IN ('preparing','live'));
 
--- name: LockedSeat :one
-SELECT EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = $1 AND s.state <> 'live');
+-- name: RangeAndLock :one
+-- A Range, and whether its Simulation keeps its participant out. One statement: between two, the Range can go, and its
+-- seat then no longer says that it was closed.
+SELECT sqlc.embed(ranges), CAST(EXISTS (SELECT 1 FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id WHERE z.range_id = ranges.id AND s.state <> 'live') AS boolean) AS locked
+FROM ranges WHERE ranges.id = $1;
 
 -- name: SimulationSteps :many
 SELECT r.id,r.state,r.steps,r.step,r.create_attempted_at FROM ranges r
