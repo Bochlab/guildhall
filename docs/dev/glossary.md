@@ -323,19 +323,35 @@ A part of an Organization or of another team, to any depth. Whoever is in a team
 _Avoid_: Group, unit, department (for the thing)
 
 **Owner**:
-Runs an Organization or a team, and every team in it: its people, Work Roles, trainers and Classes. It is no server role.
+Runs an Organization or a team, and every team in it: its people, qualifications, trainers and Classes. It is no server role.
 _Avoid_: Manager, organization admin
 
+**Qualification**:
+What somebody can have in an Organization: a Work Role or a certification. It opens no site and no Course by itself. The API says work role for both.
+_Avoid_: Credential, badge
+
 **Work Role**:
-A job somebody trains for in an Organization, such as Host Analyst. It opens no site and no Course by itself.
+A job somebody trains for in an Organization, such as Host Analyst. It can have proficiency levels.
 _Avoid_: Position, billet, job role
+
+**Certification**:
+A qualification on top of a job, such as Team Lead. Somebody has it or not: it has no levels.
+_Avoid_: Role (it is no job), certificate
+
+**Category**:
+What an Organization lists qualifications under, in its own words, such as Red Team.
+_Avoid_: Group, department
+
+**Watch, take control, connect**:
+What whoever runs a Simulation does at a participant's Workstation: see its screen, use its keyboard and pointer beside the participant, or open it themself while the participant has not.
+_Avoid_: Proctor, spy, shadow, hijack
 
 **Proficiency level**:
 How far somebody is in a Work Role, such as Basic, Senior and Master. Each Organization names its own.
 _Avoid_: Level (alone: that is of XP), grade, rank
 
 **Trainer**:
-A checkbox on a person for one Work Role, at one level: they answer who asks for it. They need not be an Instructor.
+A checkbox on a person for one qualification, at one level: they answer who asks for it. They need not be an Instructor.
 _Avoid_: Mentor, evaluator
 
 **Class**:

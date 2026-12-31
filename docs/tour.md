@@ -74,13 +74,17 @@ In **Teach > Assignments**, open the Campaign and change **Closes** to end its l
 
 ## Run an Organization
 
-This is new since v0.3.0 and comes with the next release. An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Teams** nest to any depth and show who is where, from the whole Organization down to a team of two. Name the **proficiency levels** in your own words.
+This is new since v0.3.0 and comes with the next release. An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Home** shows everybody in the Organization who is where, in which job and how far, from the whole of it down to a team of two. What changes it is under **Management**, for its Owners: people, teams, Owners and the **proficiency levels** in your own words.
 
-![The teams of Harbor Security Operations as a drawing: an arrow leads to each team, and each box names the people right there](assets/teams.webp)
+![Home of Harbor Security Operations: an arrow leads to each team, and each box names the people right there with their job, their level and their certifications](assets/teams.webp)
 
-In **Work Roles**, make one for each job people train for and choose its levels. Tick a trainer, who then answers requests for that role and sees nothing else of the Organization. Learners ask in **Learn > Work Roles** and read the answer there. In **People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
+In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
 
 Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
+
+## Help during a Simulation
+
+This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They always read that you are there, and no picture is kept.
 
 ## Check what learners will see
 
