@@ -13,6 +13,7 @@ import PathMap from "@/shared/PathMap"
 import { FaceOf } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
 import OrgChart from "@/sites/org/OrgChart"
+import { Level } from "@/sites/org/parts"
 
 /** A family of parts: what it is, where it comes from and the rule in one line. The whole contract is docs/dev/design/README.md. */
 function Family({ id, title, from, rule, children }: { id: string; title: string; from: string; rule: ReactNode; children: ReactNode }) {
@@ -39,12 +40,13 @@ const SIZES = [["text-title font-display", "A page's title"], ["text-lead", "A l
 const BANNERS = ["ad", "blue", "generic", "kali", "linux", "network", "red", "web", "windows"]
 const EMPTY = ["blueprints", "deps", "people", "ranges", "search"]
 
+const LEVELS = ["Basic", "Senior", "Master"].map((name, i) => ({ id: i + 1, name }))
 const people = ["Amara Osei", "Chen Li", "Dana Reyes", "Elif Kaya", "Farid Nasser", "Grace Kim"].map((name, i): OrgPerson => ({
-  id: i + 1, name, email: `${name.split(" ")[0].toLowerCase()}@example.com`, avatar: AVATARS[i * 2], member: true, owner: i === 0, invited: i === 5, disabled: false, deleting: false, teams: [], roles: [], trains: [], classes: [],
+  id: i + 1, name, email: `${name.split(" ")[0].toLowerCase()}@example.com`, avatar: AVATARS[i * 2], member: true, owner: i === 0, invited: i === 5, disabled: false, deleting: false, teams: [], roles: i % 5 ? [{ id: 9, name: `Host Analyst, ${LEVELS[i % 3].name}`, level: LEVELS[i % 3].name, state: "active", from: "" }] : [], trains: [], classes: [],
 }))
 const team = (id: number, parentId: number, name: string, count: number, owner?: OrgPerson): Organization => ({
-  id, parentId, name, within: parentId ? ["Harbor Security"] : [], description: "", owner: true, edits: true, retired: false, people: count, here: 1, levels: [], owners: owner ? [owner] : [],
-  roles: [{ id, name: "Host Analyst", level: "Basic", description: "", archived: false, people: count, asking: parentId ? 0 : 1, trainers: 1 }],
+  id, parentId, name, within: parentId ? ["Harbor Security"] : [], description: "", owner: true, edits: true, retired: false, people: count, here: 1, levels: LEVELS, owners: owner ? [owner] : [],
+  roles: [{ id, name: "Host Analyst", level: "Basic", description: "", category: "", archived: false, people: count, asking: parentId ? 0 : 1, trainers: 1 }],
 })
 const teams = [team(1, 0, "Harbor Security", 6, people[0]), team(2, 1, "Day Watch", 2), team(3, 1, "Night Watch", 2), team(4, 1, "Red Team", 1)]
 const where = new Map([[1, people.slice(0, 1)], [2, people.slice(1, 3)], [3, people.slice(3, 5)], [4, people.slice(5)]])
@@ -152,6 +154,7 @@ export function Gallery() {
             <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-small"><span>{label}</span><span>{value} of {max}</span><Bar label={String(label)} value={Number(value)} max={Number(max)} kind={kind as "done" | "load" | "xp"} className="col-span-2" /></div>
           ))}
         </div>
+        <Row>{LEVELS.map((l, i) => <One key={l.id} name={i ? "" : "Level, how far somebody is in a Work Role"}><Level name={l.name} rank={i + 1} of={LEVELS.length} /></One>)}</Row>
         <div className="max-w-md"><One name="Stats, a few numbers side by side"><div className="w-full"><Stats of={[[4, "VMs"], ["18 GB", "RAM"], [3, "Courses"]]} /></div></One></div>
       </Family>
 

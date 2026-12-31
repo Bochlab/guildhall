@@ -7,17 +7,19 @@ import type { Organization, OrgPerson } from "@/api/types"
 import { Avatar, Badge, Button, nameOf } from "@/components/ui"
 import { people, plural } from "@/lib/course"
 import { End } from "@/shared/MapHandles"
-import { rolesIn } from "./parts"
+import { Level, rolesIn, standing } from "./parts"
 
 // In rem, as the letters in the boxes: on a very wide window both are larger.
-const W = 16, GAP = 1.5, DROP = 3.75, ROOM = 1.75
+const W = 18, GAP = 1.5, DROP = 3.75, ROOM = 1.75
 const LEAST = 0.6 // a wider drawing than this can show starts at its left, to be dragged
 const SHOWN = 5 // how many people a box names; the rest are a number, and one press away
-const HEAD = 3.875, ROW = 1.875, FOOT = 2.375
+const HEAD = 3.875, ROW = 1.875, UNDER = 1.125, FOOT = 2.375
 
 type Team = { o: Organization; who: OrgPerson[]; on: boolean; pick: (id: number) => void }
-const rows = (n: number) => Math.max(1, Math.min(n, SHOWN) + (n > SHOWN ? 1 : 0))
-const tall = (n: number) => HEAD + rows(n) * ROW + 0.875 + FOOT
+const active = (p: OrgPerson) => p.roles.some((r) => r.state === "active")
+/** Somebody in a Work Role has a second line, which says it with their level. */
+const rowOf = (p: OrgPerson) => ROW + (active(p) ? UNDER : 0)
+const tall = (who: OrgPerson[]) => HEAD + (who.slice(0, SHOWN).reduce((n, p) => n + rowOf(p), 0) + (who.length > SHOWN || !who.length ? ROW : 0)) + 0.875 + FOOT
 
 /** A team with who is right there. Its name chooses it, and its foot opens its people. */
 function TeamNode({ data: { o, who, on, pick } }: NodeProps<Node<Team>>) {
@@ -31,9 +33,9 @@ function TeamNode({ data: { o, who, on, pick } }: NodeProps<Node<Team>>) {
         </button>
         <ul className="min-h-0 flex-1 px-3 py-[0.4375rem]" aria-label={`Right in ${o.name}`}>
           {who.slice(0, SHOWN).map((p) => (
-            <li key={p.id} className="flex items-center gap-2" style={{ height: `${ROW}rem` }}>
-              <Avatar email={p.email} avatar={p.avatar} size={24} />
-              <span className="min-w-0 flex-1 truncate text-small">{nameOf(p.email, p.name)}</span>
+            <li key={p.id} className="flex items-center gap-2" style={{ height: `${rowOf(p)}rem` }}>
+              <Avatar email={p.email} avatar={p.avatar} size={26} />
+              <span className="min-w-0 flex-1 text-small leading-5"><span className="block truncate">{nameOf(p.email, p.name)}</span><Best list={standing(p, o.levels)} of={o.levels.length} /></span>
               {owners.has(p.id) ? <span className="flex flex-none items-center gap-1 text-count text-gold"><Crown className="size-3.5" aria-hidden />Owner</span> : p.invited && <span className="flex-none text-count text-muted">Invited</span>}
             </li>
           ))}
@@ -41,13 +43,22 @@ function TeamNode({ data: { o, who, on, pick } }: NodeProps<Node<Team>>) {
           {!who.length && <li className="flex items-center text-small text-muted" style={{ height: `${ROW}rem` }}>{o.people ? "Everybody is in a team below" : "Nobody yet"}</li>}
         </ul>
         <div className="flex flex-none items-center gap-2 border-t border-line px-3 text-small text-muted" style={{ height: `${FOOT}rem` }}>
-          <IdCard className="size-4 flex-none" aria-hidden /><span className="whitespace-nowrap">{plural(roles, "Work Role")}</span>
+          {roles > 0 && <><IdCard className="size-4 flex-none" aria-hidden /><span className="whitespace-nowrap">{plural(roles, "Work Role")}</span></>}
           {asking > 0 && <Badge tone="warn">{asking} asking</Badge>}
           <Link to={`/org/people?org=${o.id}`} className="nopan ml-auto text-accent hover:underline">People<span className="sr-only"> of {o.name}</span></Link>
         </div>
       </div>
       <End id="top" position={Position.Top} /><End id="bottom" position={Position.Bottom} />
     </>
+  )
+}
+/** The Work Role somebody is furthest in, with their level there, and how many more they have. */
+function Best({ list: [first, ...more], of }: { list: ReturnType<typeof standing>; of: number }) {
+  if (!first) return null
+  return (
+    <span className="flex items-center gap-2 text-count text-muted" title={[first, ...more].map((r) => (r.level ? `${r.name}, ${r.level}` : r.name)).join("\n")}>
+      <span className="min-w-0 truncate">{first.name}</span>{first.level && <Level name={first.level} rank={first.rank} of={of} />}{more.length > 0 && <span className="flex-none">+{more.length}</span>}
+    </span>
   )
 }
 const nodeTypes = { team: TeamNode }
@@ -93,11 +104,11 @@ export default function OrgChart({ all, root, on, pick, who }: { all: Organizati
     const at = placed(all, root.id), list = all.filter((o) => at.has(o.id)), here = (o: Organization) => who.get(o.id) ?? []
     // A row is as tall as its tallest box, so that the arrows to a row all end at one height.
     const row: number[] = []
-    for (const o of list) row[at.get(o.id)!.y] = Math.max(row[at.get(o.id)!.y] ?? 0, tall(here(o).length))
+    for (const o of list) row[at.get(o.id)!.y] = Math.max(row[at.get(o.id)!.y] ?? 0, tall(here(o)))
     const top = row.map((_, i) => row.slice(0, i).reduce((n, h) => n + h + DROP, 0))
     const lit = new Set<number>()
     for (let o = list.find((x) => x.id === on); o; o = list.find((x) => x.id === o!.parentId)) lit.add(o.id)
-    const nodes = list.map((o): Node => ({ id: String(o.id), type: "team", position: { x: at.get(o.id)!.x * (W + GAP) * rem, y: top[at.get(o.id)!.y] * rem }, width: W * rem, height: tall(here(o).length) * rem, data: { o, who: here(o), on: o.id === on, pick }, focusable: false }))
+    const nodes = list.map((o): Node => ({ id: String(o.id), type: "team", position: { x: at.get(o.id)!.x * (W + GAP) * rem, y: top[at.get(o.id)!.y] * rem }, width: W * rem, height: tall(here(o)) * rem, data: { o, who: here(o), on: o.id === on, pick }, focusable: false }))
     const edges = list.filter((o) => at.has(o.parentId)).map((o): Edge => {
       const color = lit.has(o.id) ? "var(--accent)" : "var(--border)"
       return { id: `e${o.id}`, source: String(o.parentId), target: String(o.id), sourceHandle: "bottom", targetHandle: "top", type: "smoothstep", pathOptions: { borderRadius: 12 }, focusable: false, zIndex: lit.has(o.id) ? 1 : 0, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 } } as Edge

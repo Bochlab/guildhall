@@ -16,7 +16,8 @@ const button = (p: Page, name: string | RegExp) => main(p).getByRole("button", {
 /** Goes to a page of a site, and waits until it is the one on the screen. */
 async function to(p: Page, site: "Learn" | "Org", name: string) {
   await nav(p, site, new RegExp(`^${name}`))
-  if (name !== "Home") await expect(p.getByRole("heading", { level: 1, name, exact: true })).toBeVisible()
+  if (name === "Home") await expect(p.getByRole("heading", { level: 1, name: "Harbor Security Operations" })).toBeVisible()
+  else await expect(p.getByRole("heading", { level: 1, name, exact: true })).toBeVisible()
 }
 const box = (p: Page) => p.getByRole("dialog").last()
 
@@ -84,7 +85,7 @@ test("an Admin makes an Organization and names its first Owner", async () => {
 
 test("an Owner makes teams, levels and a Work Role", async () => {
   await olive.goto("/")
-  await to(olive, "Org", "Teams")
+  await to(olive, "Org", "Home")
   await button(olive, "New team").click()
   await box(olive).getByLabel("Name").fill("Cybersecurity")
   await box(olive).getByRole("button", { name: "Make team" }).click()
@@ -95,7 +96,7 @@ test("an Owner makes teams, levels and a Work Role", async () => {
   for (const [name, up] of [["Finance", id.org], ["Information Technology", id.org], ["Day Watch", id.cyber], ["Night Watch", id.cyber]] as const) id[name] = await made(`/api/org/${up}/teams`, { name, description: "", retired: false })
   id["Red Team"] = await made(`/api/org/${id["Night Watch"]}/teams`, { name: "Red Team", description: "", retired: false })
   await change(id.org, "join", id.Finance, [id.amara]).catch(() => {}) // nobody belongs yet: refused, as the next step invites them
-  await olive.reload()
+  await to(olive, "Org", "Management")
   await main(olive).getByRole("button", { name: "Change the levels" }).click()
   await expect(box(olive).getByLabel("Level 1")).toHaveValue("Basic")
   await box(olive).getByLabel("Level 2").fill("Journeyman")
@@ -112,11 +113,22 @@ test("an Owner makes teams, levels and a Work Role", async () => {
   await box(olive).getByLabel("Name").fill("Host Analyst")
   await box(olive).getByLabel("What somebody in it does").fill("Reads what happens on a computer, and finds an intruder there.")
   for (const l of ["Basic", "Senior", "Master"]) await box(olive).getByLabel(l).check()
+  await box(olive).getByLabel("Category", { exact: true }).selectOption({ label: "New category..." })
+  await box(olive).getByLabel("Name of the new category").fill("Threat Detection")
   await checkAll(olive, "a new Work Role")
   await shots(olive, "org-new-role")
   await box(olive).getByRole("button", { name: "Make Work Role" }).click()
   await expect(olive.getByRole("heading", { level: 1, name: "Host Analyst" })).toBeVisible()
   id.host = Number(new URL(olive.url()).pathname.split("/").at(-1))
+  // The next one can go under it, or under another new one, and changes later.
+  await main(olive).getByRole("button", { name: "Edit" }).click()
+  await expect(box(olive).getByLabel("Category", { exact: true })).toHaveValue("Threat Detection")
+  await box(olive).getByLabel("Category", { exact: true }).selectOption({ label: "New category..." })
+  await box(olive).getByLabel("Name of the new category").fill("Cybersecurity Blue Team")
+  await box(olive).getByRole("button", { name: "Save" }).click()
+  await expect(main(olive).getByText("Cybersecurity Blue Team. Of Harbor Security Operations")).toBeVisible()
+  await to(olive, "Org", "Work Roles")
+  await expect(main(olive).getByRole("region", { name: "Cybersecurity Blue Team" })).toContainText("Host Analyst")
   id.network = await made(`/api/org/${id.cyber}/roles`, { name: "Network Analyst", description: "Reads traffic, and says what is normal.", levelIds: [] })
 })
 
@@ -215,17 +227,21 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
 })
 
 test("an Owner sees everybody's place, and nothing of another Organization", async () => {
-  await to(olive, "Org", "Teams")
+  await to(olive, "Org", "Home")
   await olive.getByLabel("Organization or team").selectOption({ label: "Harbor Security Operations" })
   await expect(main(olive).getByRole("row", { name: /Night Watch/ })).toContainText("5")
   await expect(main(olive).getByRole("group", { name: /^Teams of/ }).locator(".react-flow__edge-path")).toHaveCount(6) // an arrow leads to each team
   expect(await main(olive).getByRole("group", { name: /^Teams of/ }).locator(".react-flow__edge-path").evaluateAll((all) => all.every((e) => /^url\(/.test(e.getAttribute("marker-end") ?? "")))).toBe(true)
-  await checkAll(olive, "the teams")
-  await shots(olive, "org-teams")
+  // Who is where, and how far: in the drawing and in the table.
+  await expect(main(olive).getByRole("list", { name: "Right in Day Watch" }).getByRole("listitem").filter({ hasText: "Amara Diallo" })).toContainText("Host AnalystBasic")
+  await expect(main(olive).getByRole("row", { name: /Red Team/ })).toContainText("Host AnalystBasic")
+  await expect(main(olive).getByRole("region", { name: /Work Roles|Waiting/ })).toHaveCount(0)
+  await checkAll(olive, "an Owner's Home")
+  await shots(olive, "org-home")
   await main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("button", { name: /Red Team/ }).click()
   await expect(olive.getByLabel("Organization or team")).toHaveValue(String(id["Red Team"]))
   await expect(main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("list", { name: "Right in Red Team" })).toContainText("Elif Aydin")
-  await shots(olive, "org-teams-chosen")
+  await shots(olive, "org-home-chosen")
   // It can be dragged and zoomed, and put back.
   const view = main(olive).locator(".react-flow__viewport")
   await expect(view).not.toHaveAttribute("style", /translate\(0px, 0px\)/) // it stands where it starts, after the pictures' sizes
@@ -241,9 +257,12 @@ test("an Owner sees everybody's place, and nothing of another Organization", asy
   await olive.mouse.up()
   await expect(view).not.toHaveAttribute("style", start!)
   await olive.getByLabel("Organization or team").selectOption({ label: "Harbor Security Operations" })
-  await to(olive, "Org", "Home")
+  await expect(olive.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Management/ })).toContainText("1 waiting")
+  await main(olive).getByRole("link", { name: "Open Management" }).click()
   await expect(main(olive).getByRole("region", { name: /Waiting for you/ })).toContainText("Hugo Laurent")
-  await shots(olive, "org-home")
+  await expect(main(olive).getByRole("region", { name: "Owners" })).toContainText("Olive Hart")
+  await checkAll(olive, "Management")
+  await shots(olive, "org-management")
   await to(olive, "Org", "Work Roles")
   await shots(olive, "org-roles")
   await to(olive, "Org", "People")
@@ -261,9 +280,9 @@ test("View as Owner and Trainer takes rights away only", async () => {
   await page.goto("/org")
   await page.getByLabel("View as").selectOption({ label: "Trainer" })
   await page.getByRole("button", { name: "Switch" }).click()
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Teams/ })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Management/ })).toHaveCount(0)
   await expect(page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: /^Admin/ })).toHaveCount(0)
   await page.getByLabel("View as").selectOption({ label: "All my roles" })
   await page.getByRole("button", { name: "Switch" }).click()
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Teams/ })).toBeVisible()
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Management/ })).toBeVisible()
 })

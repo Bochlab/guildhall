@@ -3,8 +3,8 @@ import { Check, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Organization, OrgFace, OrgPerson, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import type { Organization, OrgFace, OrgPerson, RoleName, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
+import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { FormWindow } from "@/components/Window"
 import { people } from "@/lib/course"
 import { day } from "@/lib/format"
@@ -46,6 +46,61 @@ export function whoIsWhere(all: Organization[], root: number, list: OrgPerson[])
   }
   return out
 }
+/** The Work Roles somebody is in, each with its proficiency level and how far up that is, the highest first. */
+export const standing = (p: OrgPerson, levels: RoleName[]) => p.roles.filter((r) => r.state === "active")
+  .map((r) => ({ id: r.id, name: r.level ? r.name.slice(0, -r.level.length - 2) : r.name, level: r.level, rank: levels.findIndex((l) => l.name === r.level) + 1 }))
+  .sort((a, b) => b.rank - a.rank)
+
+/** A proficiency level: its name, and how far up it is as steps. */
+export function Level({ name, rank, of }: { name: string; rank: number; of: number }) {
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 text-count font-semibold text-violet">
+      {of > 1 && of <= 6 && <span aria-hidden className="flex items-end gap-0.5">{Array.from({ length: of }, (_, i) => <span key={i} style={{ height: `${0.25 + (0.5 * (i + 1)) / of}rem` }} className={`w-1 rounded-[1px] ${i < rank ? "bg-violet" : "bg-line"}`} />)}</span>}
+      {name}
+    </span>
+  )
+}
+
+/** Work Roles under their category, which without one of its own is the Organization or team that has them. */
+export function byCategory(all: Organization[], old: boolean) {
+  const by = new Map<string, { title: string; roles: { o: Organization; levels: RoleBrief[] }[] }>()
+  for (const o of all) for (const levels of together(o.roles.filter((r) => old || !r.archived))) {
+    const title = levels[0].category || o.name, key = title.toLowerCase()
+    const part = by.get(key) ?? { title, roles: [] }
+    part.roles.push({ o, levels })
+    by.set(key, part)
+  }
+  return [...by.values()].sort((a, b) => a.title.localeCompare(b.title))
+}
+/** The categories in use, each once. */
+export const categoriesOf = (all: Organization[]) => {
+  const by = new Map<string, string>()
+  for (const r of all.flatMap((o) => o.roles)) if (r.category && !by.has(r.category.toLowerCase())) by.set(r.category.toLowerCase(), r.category)
+  return [...by.values()].sort((a, b) => a.localeCompare(b))
+}
+
+const NEW = "\n" // no category can have this name
+
+/** What a Work Role is listed under: one of the categories in use, a new one, or none. */
+export function CategoryField({ all, none, value, onChange }: { all: Organization[]; none: string; value: string; onChange: (v: string) => void }) {
+  const list = categoriesOf(all), [fresh, setFresh] = useState(false)
+  return (
+    <>
+      <Label htmlFor="role-category" className="mt-3 mb-1.5 text-small font-semibold">Category</Label>
+      <select id="role-category" className="input" value={fresh ? NEW : value} onChange={(e) => { const own = e.target.value === NEW; setFresh(own); onChange(own ? "" : e.target.value) }}>
+        <option value="">None: under {none}</option>
+        {list.map((c) => <option key={c}>{c}</option>)}
+        <option value={NEW}>New category...</option>
+      </select>
+      {fresh && <>
+        <Label htmlFor="role-new-category" className="mt-3 mb-1.5 text-small font-semibold">Name of the new category</Label>
+        <Input id="role-new-category" required autoFocus maxLength={80} autoComplete="off" placeholder="Red Team" value={value} onChange={(e) => onChange(e.target.value)} />
+      </>}
+      <p className="mt-1 text-small text-muted">Work Roles are listed under it.</p>
+    </>
+  )
+}
+
 /** How many Work Roles are in use there, whatever levels each has. */
 export const rolesIn = (o: Organization) => new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size
 /** The names of all a team is in, and its own. */
@@ -72,10 +127,10 @@ export function Switch({ all, one, go }: { all: Organization[]; one: Organizatio
   )
 }
 
-/** The page of one Organization, once it is read: that it is on its way, or that there is none. */
-export function WithOrg({ children }: { children: (one: Organization, site: OrgSite, go: (id: number) => void) => ReactNode }) {
+/** The page of one Organization, once it is read: that it is on its way, or that there is none. owned: only those they run. */
+export function WithOrg({ owned, children }: { owned?: boolean; children: (one: Organization, site: OrgSite, go: (id: number) => void) => ReactNode }) {
   const site = useOrg()
-  const [one, go] = useChosen(site.data?.organizations)
+  const [one, go] = useChosen(site.data?.organizations.filter((o) => o.owner || !owned))
   return (
     <>
       {site.isError && <ReadError what="The Organizations" error={site.error} onRetry={() => site.refetch()} retrying={site.isFetching} stale={!!site.data} className="mb-4" />}
@@ -104,11 +159,12 @@ export function LevelLink({ r }: { r: RoleBrief }) {
 }
 
 /** A Work Role as a card: what it is, and who is in it at each level. */
-export function RoleCard({ levels }: { levels: RoleBrief[] }) {
+export function RoleCard({ levels, of }: { levels: RoleBrief[]; of?: string }) {
   const [first] = levels, untrained = levels.filter((r) => !r.trainers && !r.archived)
   return (
     <article className="panel flex flex-col gap-3">
       <h3 className="part">{first.name}{levels.every((r) => r.archived) && <span className="ml-2"><Badge tone="dim">Archived</Badge></span>}</h3>
+      {of && <p className="-mt-2 text-small text-muted">Of {of}</p>}
       {first.description && <p className="flex-1 text-small text-muted">{first.description}</p>}
       <div className="grid gap-1.5">{levels.map((r) => <LevelLink key={r.id} r={r} />)}</div>
       {untrained.length > 0 && <p className="text-small text-gold">No trainer{levels.length > 1 && `: ${untrained.map((r) => r.level).join(", ")}`}</p>}

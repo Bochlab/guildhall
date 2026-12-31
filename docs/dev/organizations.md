@@ -23,6 +23,7 @@ flowchart TD
 - **Qualified** is recorded once the pipeline is done. An Owner or a trainer can also record it with a reason, for somebody who learned the job elsewhere.
 - **Certified is for good.** No new version, changed Path or changed Course reopens it or takes it away.
 - **A person can hold any number of roles**, in one Organization or several.
+- **A role is listed under a category**, in the Organization's own words, such as Red Team. Without one it is under what has it. A category is a word on the role: it gives no right, and it is gone when no role has it. All levels of a role share it.
 - **A role can have proficiency levels.** Each level is a role of its own, with its own people, trainers and way through it. An Organization starts with Basic, Senior and Master, and names its own. A role can also have none.
 
 ## Words
@@ -85,7 +86,7 @@ A trainer opens Org with the Work Roles they train, and Teach with Simulations a
 
 | Site | What is new |
 | --- | --- |
-| **Org**, the sixth site | *Home*: the requests that wait for this person, the Work Roles and what was decided lately. *Teams*: the Organization as a drawing and a table, with how many people are in each team and below it, and its levels. *Work Roles*: who asks, who is in it, its trainers and its Simulations with who runs each, at each level. A Simulation that nobody is left to run waits on *Home*. *People*: everybody, with one thing done for several at once, and invites. One switch at the top goes to another Organization or team. A trainer has Home and Work Roles alone. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*. |
+| **Org**, the sixth site | *Home*: the Organization with its teams as a drawing and a table: who is where, in which Work Role and at which proficiency level. *Work Roles*: all of them under their categories; one opens on who asks, who is in it, its trainers and its Simulations with who runs each, at each level. *People*: everybody, with one thing done for several at once, and invites. *Management*: what waits for this person, such as requests and a Simulation that nobody is left to run, the Owners, the proficiency levels, the retired teams and what was decided lately. One switch at the top goes to another Organization or team. A trainer has Work Roles and a Home with what waits for them. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*. |
 | **Learn** | *Work Roles* in the menu: the roles a person has, those they asked for and those they can ask for. *Planned:* a role opens on its way, its Skillbook and its history, and **Submit for certification** appears there and as the next action on Home. |
 | **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. A Simulation says who can run it. |
 | **Forge** | Nothing new. Paths and Scenarios are made there as today, and a Work Role points at them. |

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { Organization, OrgPerson } from "@/api/types"
-import { below, topOf, whoIsWhere } from "./parts"
+import { below, byCategory, categoriesOf, standing, topOf, whoIsWhere } from "./parts"
 import { placed } from "./OrgChart"
 
 const at = (id: number, parentId: number) => ({ id, parentId, name: `T${id}` }) as Organization
@@ -30,4 +30,18 @@ test("a person stands in the lowest team they are in, and in each where they are
   const p = (id: number, ...teams: number[]) => ({ id, teams: teams.map((t) => ({ id: t, name: "" })) }) as OrgPerson
   const got = whoIsWhere(below(all, all[0]), 1, [p(1), p(2, 2, 3, 6), p(3, 2), p(4, 2, 4, 5)])
   expect(Object.fromEntries([...got].map(([id, l]) => [id, l.map((x) => x.id)]))).toEqual({ 1: [1], 2: [3], 3: [], 6: [2], 4: [4], 5: [4] })
+})
+
+test("a Work Role is under its category, or under what has it, and a category is one whatever its capitals", () => {
+  const role = (id: number, name: string, category = "", level = "", archived = false) => ({ id, name, category, level, archived })
+  const list = [{ ...all[0], roles: [role(1, "Hunter", "Red Team", "Basic"), role(2, "Hunter", "Red Team", "Senior"), role(3, "Clerk"), role(6, "Old", "Gone", "", true)] }, { ...all[1], roles: [role(4, "Breaker", "red team"), role(5, "Hunter")] }] as Organization[]
+  const got = (old: boolean) => Object.fromEntries(byCategory(list, old).map((c) => [c.title, c.roles.map((r) => r.levels.map((l) => l.id))]))
+  expect(got(false)).toEqual({ "Red Team": [[1, 2], [4]], T1: [[3]], T2: [[5]] })
+  expect(Object.keys(got(true))).toEqual(["Gone", "Red Team", "T1", "T2"])
+  expect(categoriesOf(list)).toEqual(["Gone", "Red Team"])
+})
+
+test("somebody shows with the Work Roles they are in, the highest level first", () => {
+  const p = { roles: [{ id: 1, name: "Clerk", level: "", state: "active" }, { id: 2, name: "Hunter, Basic", level: "Basic", state: "active" }, { id: 3, name: "Breaker, Master", level: "Master", state: "active" }, { id: 4, name: "Asked, Master", level: "Master", state: "requested" }] } as OrgPerson
+  expect(standing(p, ["Basic", "Senior", "Master"].map((name, id) => ({ id, name })))).toEqual([{ id: 3, name: "Breaker", level: "Master", rank: 3 }, { id: 2, name: "Hunter", level: "Basic", rank: 1 }, { id: 1, name: "Clerk", level: "", rank: 0 }])
 })

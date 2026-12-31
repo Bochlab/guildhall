@@ -3679,6 +3679,7 @@ type RoleName struct {
 // PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
 type PersonRole struct {
 	RoleName `tstype:",extends"`
+	Level    string `json:"level"` // its proficiency level, with which the name ends, empty for a role without
 	State    string `json:"state"`
 	// From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
 	From string `json:"from"`

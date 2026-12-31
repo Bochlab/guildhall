@@ -3,7 +3,7 @@ import { Archive, ChevronDown, Pencil, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { OrgFace, OrgSite, RoleBrief, RoleEvent, RolePerson, TrainerRequest, WorkRole, WorkRoleRequest } from "@/api/types"
+import type { Organization, OrgFace, OrgSite, RoleBrief, RoleEvent, RolePerson, TrainerRequest, WorkRole, WorkRoleRequest } from "@/api/types"
 import { ShowToo } from "@/components/more"
 import { Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
@@ -15,7 +15,7 @@ import { useKept } from "@/shared/place"
 import { PersonFinder } from "@/shared/Picker"
 import { useTrail } from "@/shared/trail"
 import { useAgain } from "@/shared/again"
-import { Asking, Person, ReasonWindow, useDecide, useOrg, useRoleChoices } from "./parts"
+import { Asking, CategoryField, Person, ReasonWindow, useDecide, useOrg, useRoleChoices } from "./parts"
 import { Event } from "@/shared/RoleEvent"
 import { RoleRuns } from "./RoleRuns"
 
@@ -44,7 +44,7 @@ function One({ w, site }: { w: WorkRole; site?: OrgSite }) {
   const asking = w.people.filter((p) => p.state === "requested"), active = w.people.filter((p) => p.state === "active"), left = w.people.filter((p) => p.state !== "requested" && p.state !== "active")
   return (
     <>
-      <PageHeader title={w.name} line={<>{w.description && <span className="block">{w.description}</span>}<span className="block text-small">{w.organization}{w.level && `, level ${w.level}`}</span></>}>
+      <PageHeader title={w.name} line={<>{w.description && <span className="block">{w.description}</span>}<span className="block text-small">{w.category && `${w.category}. Of `}{w.organization}{w.level && `, level ${w.level}`}</span></>}>
         {w.archived && <Badge tone="dim">Archived</Badge>}
         {w.owner && !w.archived && <Button asChild><Link to={`/org/people?org=${w.organizationId}&for=${w.id}`}><UserPlus aria-hidden /> Put people in it</Link></Button>}
         {w.owner && <Button type="button" variant="edit" onClick={() => setDoing("edit")}><Pencil aria-hidden /> Edit</Button>}
@@ -77,7 +77,7 @@ function One({ w, site }: { w: WorkRole; site?: OrgSite }) {
         </div>
         <Trainers w={w} />
       </div>
-      {doing === "edit" && <Edit w={w} onClose={() => setDoing(undefined)} />}
+      {doing === "edit" && <Edit w={w} all={site?.organizations ?? []} onClose={() => setDoing(undefined)} />}
       {(doing === "archive" || doing === "back") && <ArchiveRole w={w} onClose={() => setDoing(undefined)} />}
     </>
   )
@@ -164,14 +164,15 @@ function useChange(w: WorkRole, onClose: () => void) {
   return useMutation({ mutationFn: (v: Partial<WorkRoleRequest>) => api(`/api/work-roles/${w.id}`, { name: w.name, description: w.description, archived: w.archived, revision: w.revision, levelIds: [], ...v } satisfies WorkRoleRequest), onSuccess: onClose, onSettled: again })
 }
 
-function Edit({ w, onClose }: { w: WorkRole; onClose: () => void }) {
-  const m = useChange(w, onClose)
+function Edit({ w, all, onClose }: { w: WorkRole; all: Organization[]; onClose: () => void }) {
+  const m = useChange(w, onClose), [category, setCategory] = useState(w.category)
   return (
-    <FormWindow title={`Edit ${w.name}`} line={w.levels.length > 1 ? "It changes at every level." : "People and records stay as they are."} action="Save" busy={m.isPending} error={m.error} onSubmit={(v) => m.mutate({ name: v.name, description: v.description })} onCancel={onClose}>
+    <FormWindow title={`Edit ${w.name}`} line={w.levels.length > 1 ? "It changes at every level." : "People and records stay as they are."} action="Save" busy={m.isPending} error={m.error} onSubmit={(v) => m.mutate({ name: v.name, description: v.description, category })} onCancel={onClose}>
       <Label htmlFor="role-name" className="mt-3 mb-1.5 text-small font-semibold">Name</Label>
       <Input id="role-name" name="name" required maxLength={80} autoComplete="off" defaultValue={w.name} />
       <Label htmlFor="role-about" className="mt-3 mb-1.5 text-small font-semibold">What somebody in it does</Label>
       <textarea id="role-about" name="description" rows={4} maxLength={2000} className="input" defaultValue={w.description} />
+      <CategoryField all={all} none={w.organization} value={category} onChange={setCategory} />
     </FormWindow>
   )
 }

@@ -20,7 +20,7 @@ const titled = (r: Pick<RoleBrief, "name" | "level">) => (r.level ? `${r.name}, 
 
 /** The people of an Organization or team, and one thing done for several of them at once. */
 export function People() {
-  return <WithOrg>{(one, site, go) => <Inside key={one.id} one={one} site={site} go={go} />}</WithOrg>
+  return <WithOrg owned>{(one, site, go) => <Inside key={one.id} one={one} site={site} go={go} />}</WithOrg>
 }
 
 function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: number) => void }) {

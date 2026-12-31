@@ -6,7 +6,7 @@ onAdminPage(published)
 
 test("an Owner's pages", () => everyPage("owner", [
   "/org",
-  "/org/teams",
+  "/org/manage",
   "/org/roles",
   "/org/roles/:role",
   "/org/people",

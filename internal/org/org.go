@@ -651,9 +651,9 @@ func (o *Orgs) People(ctx context.Context, r Reach, organization int64) ([]api.O
 	if err != nil {
 		return nil, err
 	}
-	name := map[int64]string{}
+	name, level := map[int64]string{}, map[int64]string{}
 	for _, w := range roles {
-		name[w.ID] = levels.title(w)
+		name[w.ID], level[w.ID] = levels.title(w), levels.of(w)
 	}
 	out, where := make([]api.OrgPerson, 0, len(members)), map[int64]int{}
 	add := func(p api.OrgPerson) int {
@@ -689,7 +689,7 @@ func (o *Orgs) People(ctx context.Context, r Reach, organization int64) ([]api.O
 	}
 	for _, h := range held {
 		if i, ok := where[h.ID]; ok && (h.State == "active" || h.State == "requested") {
-			out[i].Roles = append(out[i].Roles, api.PersonRole{RoleName: api.RoleName{ID: h.WorkRoleID, Name: name[h.WorkRoleID]}, State: h.State, From: above[h.OrganizationID]})
+			out[i].Roles = append(out[i].Roles, api.PersonRole{RoleName: api.RoleName{ID: h.WorkRoleID, Name: name[h.WorkRoleID]}, Level: level[h.WorkRoleID], State: h.State, From: above[h.OrganizationID]})
 		}
 	}
 	trainers, err := q.ListTrainers(ctx, 0)

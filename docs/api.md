@@ -697,7 +697,7 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
       "member": true,
       "owner": false,
       "teams": [{"id": 5, "name": "Night Shift"}],
-      "roles": [{"id": 9, "name": "Host Analyst, Senior", "state": "active"}],
+      "roles": [{"id": 9, "name": "Host Analyst, Senior", "level": "Senior", "state": "active"}],
       "trains": [],
       "classes": []
     }

@@ -4867,6 +4867,7 @@ export interface RoleName {
  * PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
  */
 export interface PersonRole extends RoleName {
+  level: string; // its proficiency level, with which the name ends, empty for a role without
   state: string;
   /**
    * From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.

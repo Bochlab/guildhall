@@ -1,26 +1,26 @@
 import { useMutation } from "@tanstack/react-query"
-import { Archive, ArrowDown, ArrowUp, Crown, Pencil, Plus, Trash2 } from "lucide-react"
+import { Archive, Crown, Pencil, Plus, UserPlus } from "lucide-react"
 import { lazy, Suspense, useCallback, useMemo, useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { LevelsRequest, Organization, OrganizationRequest, OrgPage, OrgPerson, Page, RetiredTeam } from "@/api/types"
-import { Avatar, Badge, Button, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
-import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
+import type { Organization, OrganizationRequest, OrgPerson, Page, RoleName, Waiting } from "@/api/types"
+import { Avatar, Button, Input, Label, Loading, nameOf, Note, PageHeader, ReadError } from "@/components/ui"
+import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { people, plural } from "@/lib/course"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { useAgain } from "@/shared/again"
-import { below, OrgSelect, rolesIn, Switch, topOf, whoIsWhere, WithOrg } from "./parts"
+import { below, Level, OrgSelect, rolesIn, standing, Switch, topOf, whoIsWhere, WithOrg } from "./parts"
 
 const OrgChart = lazy(() => import("./OrgChart"))
 
-type Doing = { make: Organization } | { change: Organization } | { retire: Organization } | { levels: Organization }
+type Doing = { make: Organization } | { change: Organization } | { retire: Organization }
 
 const MANY = 2000 // more people than a drawing can say anything about; the numbers stay right beyond it
 
-/** The Organization with its teams, to any depth: who runs each, who is right there, and how many people it has. */
+/** Home of an Owner: the Organization with its teams, to any depth, who runs each, and who is right there at which level. */
 export function Teams() {
-  return <WithOrg>{(one, site, go) => <Hierarchy key={topOf(site.organizations.filter((o) => o.owner), one).id} one={one} all={site.organizations} go={go} />}</WithOrg>
+  return <WithOrg owned>{(one, site, go) => <Hierarchy key={topOf(site.organizations.filter((o) => o.owner), one).id} one={one} all={site.organizations} go={go} />}</WithOrg>
 }
 
 function Hierarchy({ one, all: every, go }: { one: Organization; all: Organization[]; go: (id: number) => void }) {
@@ -29,13 +29,16 @@ function Hierarchy({ one, all: every, go }: { one: Organization; all: Organizati
   const all = useMemo(() => every.filter((o) => o.owner), [every]), top = topOf(all, one)
   const tree = useMemo(() => below(all, top), [all, top])
   const list = useLive<Page<OrgPerson>>(["org-people", top.id, "where"], `/api/org/${top.id}/people/page?limit=${MANY}`)
+  const waits = useLive<Waiting>(["waiting"], "/api/waiting").data?.org ?? 0
   const who = useMemo(() => whoIsWhere(tree, top.id, list.data?.items ?? []), [tree, top.id, list.data])
   return (
     <>
-      <PageHeader title="Teams" line="Teams nest as deep as you need. Whoever is in a team also belongs to everything it is in, and people can be at any level.">
+      <PageHeader title={top.name} line={`${top.within.length ? `In ${top.within.join(" / ")}. ` : ""}${people(top.people)}, ${plural(tree.length - 1, "team")}, ${plural(tree.reduce((n, o) => n + rolesIn(o), 0), "Work Role")}.`}>
         <Switch all={all} one={one} go={go} />
+        <Button asChild variant="add"><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button>
         <Button type="button" onClick={() => setDoing({ make: one })}><Plus aria-hidden /> New team</Button>
       </PageHeader>
+      {waits > 0 && <Note tone="warn" className="mb-4"><b>{waits} {waits === 1 ? "thing waits" : "things wait"} for your answer.</b> <Link to="/org/manage" className="font-semibold underline">Open Management</Link></Note>}
       <div className="grid gap-5">
         {tree.length > 1 && <section aria-labelledby="chart" className="max-lg:hidden"><h2 id="chart" className="section-title mb-3">At a glance</h2>{list.isError ? <ReadError what="The people" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} /> : list.isPending ? <Loading what="the drawing" /> : <Chart all={tree} root={top} on={one.id} go={go} who={who} />}</section>}
         <section aria-labelledby="teams">
@@ -56,7 +59,7 @@ function Hierarchy({ one, all: every, go }: { one: Organization; all: Organizati
                 <Cell label="People here" num><Num n={o.here} tone="text-green" /></Cell>
                 <Cell label="With teams below" num><Num n={o.people} tone="text-blue" /></Cell>
                 <Cell label="Work Roles" num><Num n={rolesIn(o)} tone="text-violet" /></Cell>
-                {who.get(o.id)?.length ? <Cell label="Right there"><Faces list={who.get(o.id)} /></Cell> : <NoCell />}
+                {who.get(o.id)?.length ? <Cell label="Right there"><Faces list={who.get(o.id)} levels={top.levels} /></Cell> : <NoCell />}
                 <td>
                   <span className="flex justify-end gap-1.5 whitespace-nowrap max-sm:justify-start">
                     <Button type="button" variant="add" size="sm" onClick={() => setDoing({ make: o })}><Plus aria-hidden /> Team<span className="sr-only"> in {o.name}</span></Button>
@@ -68,20 +71,10 @@ function Hierarchy({ one, all: every, go }: { one: Organization; all: Organizati
             ))}
           </Table>
         </section>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <section className="panel" aria-labelledby="levels">
-            <h2 id="levels" className="section-title">Proficiency levels</h2>
-            <p className="mb-3 text-small text-muted">A Work Role can have several of them, or none. Every team uses those of {top.name}.</p>
-            <ol className="flex flex-wrap items-center gap-2" aria-label="Levels, the lowest first">{top.levels.map((l, i) => <li key={l.id} className="flex items-center gap-2">{i > 0 && <span aria-hidden className="text-muted">→</span>}<Badge tone="info">{l.name}</Badge></li>)}</ol>
-            {top.owner && !top.parentId && <Button type="button" variant="edit" size="sm" className="mt-3.5" onClick={() => setDoing({ levels: top })}><Pencil aria-hidden /> Change the levels</Button>}
-          </section>
-          <Retired top={top} />
-        </div>
       </div>
       {doing && "make" in doing && <TeamForm all={all} parent={doing.make} onClose={close} onMade={go} />}
       {doing && "change" in doing && <TeamForm all={all} team={doing.change} onClose={close} />}
       {doing && "retire" in doing && <Retire team={doing.retire} inside={below(all, doing.retire).length - 1} onClose={close} onDone={() => go(doing.retire.parentId)} />}
-      {doing && "levels" in doing && <Levels top={doing.levels} onClose={close} />}
     </>
   )
 }
@@ -89,11 +82,18 @@ function Hierarchy({ one, all: every, go }: { one: Organization; all: Organizati
 /** A number of its column's color. None is gray. */
 const Num = ({ n, tone }: { n: number; tone: string }) => <b className={`font-display text-lead leading-6.5 ${n ? tone : "font-normal text-muted"}`}>{n}</b>
 
-/** Who that is: a few faces with their names, and how many more. */
-function Faces({ list = [] }: { list?: OrgPerson[] }) {
+/** Who that is: a few faces with their names and Work Roles, and how many more. */
+function Faces({ list = [], levels }: { list?: OrgPerson[]; levels: RoleName[] }) {
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1.5 text-small">
-      {list.slice(0, 6).map((p) => <span key={p.id} className="flex items-center gap-1.5"><Avatar email={p.email} avatar={p.avatar} size={26} />{nameOf(p.email, p.name)}</span>)}
+    <span className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2 text-small">
+      {list.slice(0, 6).map((p) => (
+        <span key={p.id} className="flex items-start gap-2">
+          <Avatar email={p.email} avatar={p.avatar} size={26} />
+          <span className="min-w-0"><span className="block">{nameOf(p.email, p.name)}</span>
+            {standing(p, levels).map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2 text-count text-muted">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={levels.length} />}</span>)}
+          </span>
+        </span>
+      ))}
       {list.length > 6 && <span className="text-muted">and {list.length - 6} more</span>}
     </span>
   )
@@ -104,7 +104,7 @@ function Chart({ all, root, on, go, who }: { all: Organization[]; root: Organiza
   return <Suspense fallback={<Loading what="the drawing" />}><OrgChart all={all} root={root} on={on} pick={pick} who={who} /></Suspense>
 }
 
-function useChange(id: number, done: () => void) {
+export function useChange(id: number, done: () => void) {
   const again = useAgain()
   return useMutation({ mutationFn: (req: OrganizationRequest) => api(`/api/org/${id}`, req), onSuccess: () => { again(); done() } })
 }
@@ -137,55 +137,5 @@ function Retire({ team, inside, onClose, onDone }: { team: Organization; inside:
       {inside > 0 && `${plural(inside, "team")} in it ${inside === 1 ? "is" : "are"} retired too. `}Its Owners and trainers stop working in it, and its Work Roles cannot be asked for. {people(team.people)} stay in everything it is in, every record is kept, and you can bring it back.
       {m.isError && <p role="alert" className="mt-2 text-danger">{m.error.message}</p>}
     </ConfirmWindow>
-  )
-}
-
-/** The teams that were retired, to bring back. */
-function Retired({ top }: { top: Organization }) {
-  const page = useLive<OrgPage>(["org-page", top.id], `/api/org/${top.id}`)
-  if (!page.data?.retired.length) return null
-  return (
-    <section className="panel" aria-labelledby="retired">
-      <h2 id="retired" className="section-title">Retired teams</h2>
-      <ul className="chk">{page.data.retired.map((t) => <BringBack key={t.id} t={t} />)}</ul>
-    </section>
-  )
-}
-function BringBack({ t }: { t: RetiredTeam }) {
-  const m = useChange(t.id, () => {})
-  return (
-    <li className="flex-wrap">
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{t.name}</b><span className="block text-small text-muted">In {t.in}</span></span>
-      <Button type="button" variant="add" size="sm" disabled={m.isPending} onClick={() => m.mutate({ name: t.name, description: t.description, retired: false })}>Bring back<span className="sr-only"> {t.name}</span></Button>
-      {m.isError && <Note tone="bad" role="alert" className="w-full">{m.error.message}</Note>}
-    </li>
-  )
-}
-
-/** The proficiency levels of an Organization, in their order, with names of its own. */
-function Levels({ top, onClose }: { top: Organization; onClose: () => void }) {
-  const again = useAgain()
-  const [list, setList] = useState(() => top.levels.map((l) => ({ ...l, key: `l${l.id}` })))
-  const save = useMutation({ mutationFn: () => api(`/api/org/${top.id}/levels`, { levels: list.map(({ id, name }) => ({ id, name })) } satisfies LevelsRequest), onSuccess: () => { again(); onClose() } })
-  const move = (i: number, by: number) => setList((l) => { const x = [...l]; [x[i], x[i + by]] = [x[i + by], x[i]]; return x })
-  return (
-    <Window title="Proficiency levels" line="The lowest first. A new name shows in every Work Role that has the level. A level that a Work Role has cannot be taken out." busy={save.isPending} onClose={onClose}>
-      <form className="mt-3 grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
-        <ol className="grid gap-2">
-          {list.map((l, i) => (
-            <li key={l.key} className="flex items-center gap-1.5">
-              <span className="w-5 text-right text-small text-muted" aria-hidden>{i + 1}</span>
-              <Input required maxLength={40} autoComplete="off" aria-label={`Level ${i + 1}`} value={l.name} onChange={(e) => setList(list.map((x) => (x.key === l.key ? { ...x, name: e.target.value } : x)))} />
-              <Button type="button" variant="plain" size="icon-sm" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp aria-hidden /><span className="sr-only">Move {l.name || "it"} up</span></Button>
-              <Button type="button" variant="plain" size="icon-sm" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown aria-hidden /><span className="sr-only">Move {l.name || "it"} down</span></Button>
-              <Button type="button" variant="danger" size="icon-sm" onClick={() => setList(list.filter((x) => x.key !== l.key))}><Trash2 aria-hidden /><span className="sr-only">Take out {l.name || "it"}</span></Button>
-            </li>
-          ))}
-        </ol>
-        {list.length < 12 && <Button type="button" variant="add" size="sm" className="w-fit" onClick={() => setList([...list, { id: 0, name: "", key: `n${Date.now()}` }])}><Plus aria-hidden /> Add a level</Button>}
-        {save.isError && <Note tone="bad" role="alert">{save.error.message}</Note>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="plain" disabled={save.isPending} onClick={onClose}>Cancel</Button><Button type="submit" disabled={save.isPending}>Save</Button></div>
-      </form>
-    </Window>
   )
 }
