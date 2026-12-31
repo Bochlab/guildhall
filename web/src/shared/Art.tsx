@@ -1,9 +1,17 @@
 import { type ReactNode, useState } from "react"
-import type { Blueprint, LearnCourse, Simulation } from "@/api/types"
-import { themeForTags, themeOf } from "@/lib/theme"
+import type { Blueprint, LearnCourse, RoleBrief, Simulation } from "@/api/types"
+import { themeForTags, themeOf, themeOfQualification } from "@/lib/theme"
 
 /** The grid that cards stand in. */
 export const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-4"
+/** The same for cards that say little, so that more of them stand in a row. */
+export const SMALL_CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-3.5"
+
+/** The picture over a qualification, with what it is listed under. */
+export function QualificationArt({ q, under }: { q: Pick<RoleBrief, "name" | "category" | "kind">; under: string }) {
+  const theme = themeOfQualification(q)
+  return <div className={`art small flex-none hue-${theme.hue}`}><img src={theme.banner} alt="" /><span className="cat max-w-full truncate" title={under}>{under}</span></div>
+}
 
 /** A Blueprint's banner over its hue: pixel art for its kind of lab, with the category; src is other art in its place, such as a Course's own banner. */
 export function BlueprintArt({ b, src, className = "", category }: { b: Pick<Blueprint, "id" | "banner" | "tags"> & { vms: { template: string }[] }; src?: string; className?: string; category?: string }) {

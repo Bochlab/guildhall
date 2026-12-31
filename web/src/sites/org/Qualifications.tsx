@@ -7,6 +7,8 @@ import type { ChartTeam, Organization, OrgSite, WorkRoleRequest } from "@/api/ty
 import { Choice, ShowToo } from "@/components/more"
 import { Button, EmptyState, Input, Label, PageHeader } from "@/components/ui"
 import { FormWindow } from "@/components/Window"
+import { SMALL_CARDS } from "@/shared/Art"
+import { FilterLine, found } from "@/shared/Listing"
 import { useKept } from "@/shared/place"
 import { useAgain } from "@/shared/again"
 import { useMe } from "@/shared/me"
@@ -22,7 +24,7 @@ export function Qualifications() {
 
 function List({ one, all, go, site }: { one: ChartTeam; all: ChartTeam[]; go: (id: number) => void; site?: OrgSite }) {
   const [params, setParams] = useSearchParams()
-  const [old, setOld] = useKept("archived", false), [kind, setKind] = useKept("kind", "")
+  const [old, setOld] = useKept("archived", false), [kind, setKind] = useKept("kind", ""), [under, setUnder] = useKept("category", ""), [search, setSearch] = useState("")
   const making = params.get("new") === "1"
   const make = (on: boolean) => setParams((p) => { if (on) p.set("new", "1"); else p.delete("new"); return p }, { replace: true })
   // Whoever answers for one also reads who asks for it, whether it has a trainer, and the archived ones.
@@ -30,26 +32,29 @@ function List({ one, all, go, site }: { one: ChartTeam; all: ChartTeam[]; go: (i
   const tree = below(all, one).map((o) => ({ ...o, roles: [...o.roles.map((r) => mine.get(r.id) ?? r), ...(own.find((x) => x.id === o.id)?.roles.filter((r) => r.archived) ?? [])] }))
   const roles = tree.flatMap((o) => o.roles), archived = roles.some((r) => r.archived)
   const count = (k: string) => new Set(tree.flatMap((o) => o.roles.filter((r) => !r.archived && (!k || r.kind === k)).map((r) => `${o.id} ${r.name}`))).size
-  const parts = byCategory(tree.map((o) => ({ ...o, roles: o.roles.filter((r) => !kind || r.kind === kind) })), old)
+  const parts = byCategory(tree, old), every = parts.flatMap(({ title, roles }) => roles.map((r) => ({ ...r, title })))
+  const at = parts.some((c) => c.title === under) ? under : "" // the last page's category, where this Organization has it
+  const cards = every.filter(({ title, levels: [r] }) => (!kind || r.kind === kind) && (!at || title === at) && found(search, [r.name, title, r.description]))
   return (
     <>
       <PageHeader title="Qualifications" line="A Work Role is a job somebody trains for, such as Host Analyst. A certification comes on top of one, such as Team Lead.">
         <Switch all={all} one={one} go={go} />
         {one.owner ? <Button type="button" onClick={() => make(true)}><Plus aria-hidden /> New qualification</Button> : <Button asChild variant="normal"><Link to="/qualifications">Ask for one in Learn</Link></Button>}
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <FilterLine what="the qualifications" total={every.length} shown={cards.length} value={search} onChange={setSearch}>
         {count("certification") > 0 && [["", "All"], ["role", "Work Roles"], ["certification", "Certifications"]].map(([k, name]) => <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{name}<span className="n">{count(k)}</span></button>)}
+        {parts.length > 1 && (
+          <select aria-label="Category" className="input w-auto max-w-full" value={at} onChange={(e) => setUnder(e.target.value)}>
+            <option value="">Every category</option>
+            {parts.map(({ title }) => <option key={title}>{title}</option>)}
+          </select>
+        )}
         {archived && <ShowToo on={old} set={setOld}>Show archived ones</ShowToo>}
-      </div>
-      {parts.length === 0 && <EmptyState title={kind === "certification" ? "No certification yet" : "No qualification yet"}>{one.owner ? "Make one for each job people train for, and for what stands beside a job. People can ask for it, and its trainers answer." : "An Owner makes them."}</EmptyState>}
-      <div className="grid gap-6">
-        {parts.map(({ title, roles }, i) => (
-          <section key={title} aria-labelledby={`category-${i}`}>
-            <h2 id={`category-${i}`} className="section-title mb-3">{title}</h2>
-            <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{roles.map(({ o, levels }) => <RoleCard key={levels[0].id} levels={levels} of={o.name === title ? undefined : o.name} opens={mine.has(levels[0].id)} />)}</div>
-          </section>
-        ))}
-      </div>
+      </FilterLine>
+      {cards.length === 0 && (every.length
+        ? <EmptyState title="No qualification fits">Choose another category, or clear the search.</EmptyState>
+        : <EmptyState title="No qualification yet">{one.owner ? "Make one for each job people train for, and for what stands beside a job. People can ask for it, and its trainers answer." : "An Owner makes them."}</EmptyState>)}
+      <ul className={SMALL_CARDS} aria-label="Qualifications">{cards.map(({ o, levels, title }) => <RoleCard key={levels[0].id} levels={levels} under={title} of={o.name === title ? undefined : o.name} opens={mine.has(levels[0].id)} />)}</ul>
       {making && one.owner && <New all={all.filter((o) => o.owner)} one={one} onClose={() => make(false)} />}
     </>
   )

@@ -5,9 +5,11 @@ import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { ChartPerson, ChartRole, ChartTeam, Organization, OrgChart, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import { Stats } from "@/components/more"
 import { FormWindow } from "@/components/Window"
 import { people } from "@/lib/course"
 import { day } from "@/lib/format"
+import { QualificationArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
 import { useAgain } from "@/shared/again"
 import { useMe } from "@/shared/me"
@@ -169,29 +171,31 @@ export function together(roles: RoleBrief[]) {
   return [...by.values()]
 }
 
-/** One level of a qualification, and who is in it. It opens for whoever answers for it. */
-function LevelRow({ r, opens }: { r: RoleBrief; opens: boolean }) {
-  const inside = <>
-    <b className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.level || (r.kind === "certification" ? "Everybody who has it" : "Everybody in it")}<span className="sr-only">, {r.name}</span></b>
-    {r.asking > 0 && <Badge tone="warn">{r.asking} asking</Badge>}
-    <Badge tone={r.people ? "info" : "dim"}>{people(r.people)}</Badge>
-  </>
-  return opens ? <Link to={`/org/qualifications/${r.id}`} className="way flex-nowrap gap-2 px-3 py-2 hover:border-accent hover:bg-hover">{inside}</Link> : <div className="way flex-nowrap gap-2 px-3 py-2">{inside}</div>
-}
-
-/** A qualification as a card: what it is, and how many are in it at each level. opens: whoever looks answers for it. */
-export function RoleCard({ levels, of, opens = true }: { levels: RoleBrief[]; of?: string; opens?: boolean }) {
-  const [first] = levels, untrained = opens ? levels.filter((r) => !r.trainers && !r.archived) : [], cert = first.kind === "certification"
+/** A qualification as a card: what it is, and how many are in it at each level. under: its category. opens: whoever looks
+ * answers for it, so each level opens. */
+export function RoleCard({ levels, under, of, opens = true }: { levels: RoleBrief[]; under: string; of?: string; opens?: boolean }) {
+  const [first] = levels, cert = first.kind === "certification", Icon = cert ? Award : IdCard
+  const untrained = opens ? levels.filter((r) => !r.trainers && !r.archived) : [], asking = levels.reduce((n, r) => n + r.asking, 0)
+  const word = (r: RoleBrief) => r.level || (cert ? "certified" : r.people === 1 ? "person" : "people")
   return (
-    <article className="panel flex flex-col gap-3">
-      <h3 className="part">{first.name}</h3>
-      <div className="-mt-1.5 flex flex-wrap items-center gap-2 text-small text-muted">
-        <span className={`inline-flex items-center gap-1.5 ${cert ? "text-gold" : ""}`}>{cert ? <Award aria-hidden className="size-4" /> : <IdCard aria-hidden className="size-4" />}{KIND[first.kind]}</span>{of && <span>of {of}</span>}{levels.every((r) => r.archived) && <Badge tone="dim">Archived</Badge>}
-      </div>
-      {first.description && <p className="flex-1 text-small text-muted">{first.description}</p>}
-      <div className="grid gap-1.5">{levels.map((r) => <LevelRow key={r.id} r={r} opens={opens} />)}</div>
-      {untrained.length > 0 && <p className="text-small text-gold">No trainer{levels.length > 1 && `: ${untrained.map((r) => r.level).join(", ")}`}</p>}
-    </article>
+    <li className="flex">
+      <article className="bp">
+        <QualificationArt q={first} under={under} />
+        <div className="flex flex-1 flex-col gap-2 p-3 [overflow-wrap:anywhere]">
+          <h2 className="name" title={first.name}>{first.name}</h2>
+          <p className="-mt-1.5 flex items-center gap-1.5 text-count text-muted"><Icon aria-hidden className={`size-3.5 flex-none ${cert ? "text-gold" : ""}`} /><span className="min-w-0 truncate" title={of}>{KIND[first.kind]}{of && ` of ${of}`}</span></p>
+          {first.description && <p className="line-clamp-2 text-small text-muted" title={first.description}>{first.description}</p>}
+          {(asking > 0 || untrained.length > 0 || levels.every((r) => r.archived)) && (
+            <p className="flex flex-wrap gap-1.5">
+              {asking > 0 && <Badge tone="warn">{asking} asking</Badge>}
+              {untrained.length > 0 && <Badge tone="dim">No trainer{untrained.length < levels.length && `: ${untrained.map((r) => r.level).join(", ")}`}</Badge>}
+              {levels.every((r) => r.archived) && <Badge tone="dim">Archived</Badge>}
+            </p>
+          )}
+          <div className="mt-auto"><Stats of={levels.map((r) => [r.people, word(r), opens ? { to: `/org/qualifications/${r.id}`, says: `${r.level ? `${first.name}, ${r.level}` : first.name}: ${people(r.people)}${r.asking ? `, ${r.asking} asking` : ""}` } : undefined])} /></div>
+        </div>
+      </article>
+    </li>
   )
 }
 

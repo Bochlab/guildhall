@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Blueprint, Usage } from "@/api/types"
-import { launchBlock, launchWait, shortHost, themeOf } from "./theme"
+import { launchBlock, launchWait, shortHost, themeOf, themeOfQualification } from "./theme"
 
 const bp = (tags: string[], templates: string[] = [], ramGB = 8) =>
   ({ tags, ramGB, vms: templates.map((template) => ({ template })) }) as unknown as Blueprint
@@ -62,5 +62,22 @@ describe("launchBlock", () => {
   })
   it("knows nothing while usage is loading", () => {
     expect(launchBlock(bp([]), undefined)).toBe("")
+  })
+})
+
+describe("themeOfQualification", () => {
+  const art = (name: string, category = "", kind = "role") => themeOfQualification({ name, category, kind }).banner
+  it("goes by the name before the category", () => {
+    expect(art("Host Analyst", "Red Team")).toBe("/art/banner-host.png")
+    expect(art("Reporter", "Red Team")).toBe("/art/banner-red.png")
+  })
+  it("has a picture for what it does not know", () => {
+    expect([art("Clerk"), art("Safety Officer", "", "certification")]).toEqual(["/art/banner-role.png", "/art/banner-certified.png"])
+  })
+  it("shows a certification as one, whatever job it stands beside", () => {
+    expect(art("Team Lead", "Red Team", "certification")).toBe("/art/banner-lead.png")
+  })
+  it("does not see red in a word such as shared", () => {
+    expect(art("Shared Services Clerk")).toBe("/art/banner-role.png")
   })
 })

@@ -33,6 +33,26 @@ export function themeOf(b: Pick<Blueprint, "tags"> & { vms: { template: string }
   )
 }
 
+// What a qualification is about, by the words of its name and then of its category. The first match wins.
+const JOBS: [RegExp, string, Hue][] = [
+  [/forensic|malware|reverse/i, "forensics", "vio"],
+  [/pentest|penetration|\bred\b|exploit|offens|operator/i, "red", "hot"],
+  [/intel|hunt|threat/i, "intel", "teal"],
+  [/web|application/i, "web", "vio"],
+  [/network|traffic|packet/i, "network", "teal"],
+  [/host|endpoint/i, "host", "blue"],
+  [/engineer|admin|infrastructure|system|support/i, "engineer", "gold"],
+  [/\bblue\b|\bsoc\b|defen|detect|incident|response/i, "blue", "teal"],
+]
+
+/** The look of a qualification's card. A certification has a picture of its own kind, as it is no job. */
+export function themeOfQualification(q: { name: string; category: string; kind: string }): Omit<Theme, "label"> {
+  const of = (banner: string, hue: Hue) => ({ banner: `/art/banner-${banner}.png`, hue })
+  if (q.kind === "certification") return of(/lead|command|chief|manage/i.test(q.name) ? "lead" : "certified", "gold")
+  const job = [q.name, q.category].map((words) => JOBS.find(([re]) => re.test(words))).find(Boolean)
+  return job ? of(job[1], job[2]) : of("role", "gray")
+}
+
 /** shortHost drops the Range ID that comes before every hostname: the {{ range_id }} of a config, and in a Range (live) what
  * Guildhall put there, r and five characters. */
 export const shortHost = (hostname: string, live = false) => hostname.replace(live ? /^r[a-z0-9]{5}-/ : /^\{\{\s*range_id\s*\}\}-/, "")

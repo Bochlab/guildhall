@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui"
-import { below, RoleCard, Switch, together, WithOrg } from "./parts"
+import { SMALL_CARDS } from "@/shared/Art"
+import { below, byCategory, RoleCard, Switch, WithOrg } from "./parts"
 import { Waits } from "./Waits"
 
 /** What a trainer answers: who asks for a qualification of theirs, and those qualifications. An Owner has Management. */
@@ -12,7 +13,7 @@ export function Requests() {
           <Waits one={one} site={site} />
           <section aria-labelledby="roles">
             <h2 id="roles" className="section-title mb-3">What you train</h2>
-            <div className="grid gap-3.5 md:grid-cols-2 2xl:grid-cols-3">{below(site.organizations, one).flatMap((o) => together(o.roles.filter((r) => !r.archived))).map((r) => <RoleCard key={r[0].id} levels={r} />)}</div>
+            <ul className={SMALL_CARDS} aria-labelledby="roles">{byCategory(below(site.organizations, one), false).flatMap(({ title, roles }) => roles.map(({ levels }) => <RoleCard key={levels[0].id} levels={levels} under={title} />))}</ul>
           </section>
         </div>
       </>

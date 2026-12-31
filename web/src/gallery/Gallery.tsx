@@ -5,7 +5,7 @@ import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge } fr
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { RANKS } from "@/lib/course"
-import { Hero } from "@/shared/Art"
+import { Hero, SMALL_CARDS } from "@/shared/Art"
 import Changes from "@/shared/Changes"
 import Highlight from "@/shared/Highlight"
 import { Cell, NoCell, Table } from "@/shared/Listing"
@@ -13,7 +13,7 @@ import PathMap from "@/shared/PathMap"
 import { FaceOf } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
 import OrgChart from "@/sites/org/OrgChart"
-import { Certified, Level } from "@/sites/org/parts"
+import { Certified, Level, RoleCard } from "@/sites/org/parts"
 
 /** A family of parts: what it is, where it comes from and the rule in one line. The whole contract is docs/dev/design/README.md. */
 function Family({ id, title, from, rule, children }: { id: string; title: string; from: string; rule: ReactNode; children: ReactNode }) {
@@ -37,7 +37,7 @@ const SURFACES = ["bg", "panel", "control", "hover", "active", "window", "bar", 
 const INKS = ["ink", "muted", "accent", "primary", "green", "gold", "danger", "blue", "violet", "pink", "orange"]
 const SITES = [["learn", "Learn"], ["arena", "Arena"], ["teach", "Teach"], ["org", "Org"], ["forge", "Forge"], ["admin", "Admin"]]
 const SIZES = [["text-title font-display", "A page's title"], ["text-lead", "A line that leads"], ["text-read", "A lesson to read"], ["text-body", "What most pages say"], ["text-ui", "A button or a label"], ["text-small", "A hint or a detail"], ["text-count", "A count or a tag"]]
-const BANNERS = ["ad", "blue", "generic", "kali", "linux", "network", "red", "web", "windows"]
+const BANNERS = ["ad", "blue", "certified", "engineer", "forensics", "generic", "host", "intel", "kali", "lead", "linux", "network", "red", "role", "web", "windows"]
 const EMPTY = ["blueprints", "deps", "people", "ranges", "search"]
 
 const LEVELS = ["Basic", "Senior", "Master"].map((name, i) => ({ id: i + 1, name }))
@@ -182,9 +182,10 @@ export function Gallery() {
         <div className="flex flex-wrap gap-2.5">{AVATARS.map((a) => <span key={a} title={a}><Avatar email="" avatar={a} size={44} /></span>)}</div>
       </Family>
 
-      <Family id="art" title="Banners and art" from="web/public/art; BlueprintArt, CourseArt and Hero in web/src/shared/Art.tsx" rule={<>16-bit pixel art on its own night. Hero heads a page or a list with one thing that comes first. Make more with the <code>guildhall-art</code> skill, so that it matches.</>}>
+      <Family id="art" title="Banners and art" from="web/public/art; BlueprintArt, CourseArt, QualificationArt, SMALL_CARDS and Hero in web/src/shared/Art.tsx" rule={<>16-bit pixel art on its own night. Hero heads a page or a list with one thing that comes first. Make more with the <code>guildhall-art</code> skill, so that it matches.</>}>
         <Hero src="/art/banner-blue.png"><div className="flex gap-2"><Badge tone="ok">Live</Badge></div><h3 className="name">Night Watch</h3><p>Find out what the visitor did before they return.</p><div><Button type="button" variant="normal">Open</Button></div></Hero>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4">{BANNERS.map((b) => <figure key={b}><img src={`/art/banner-${b}.png`} alt="" className="pixelated w-full rounded-lg border border-line" /><figcaption className="mt-1 font-mono text-count text-muted">banner-{b}.png</figcaption></figure>)}</div>
+        <ul className={SMALL_CARDS} aria-label="Qualifications">{[["Host Analyst", "Blue Team", "role"], ["Penetration Tester", "Red Team", "role"], ["Team Lead", "Red Team", "certification"]].map(([name, category, kind], i) => <RoleCard key={name} under={category} opens={i < 2} levels={(i < 2 ? LEVELS : [{ id: 9, name: "" }]).map((l, n) => ({ ...teams[0].roles[0], id: i * 10 + l.id, name, category, kind, level: l.name, people: 4 - n, asking: i + n ? 0 : 1, description: "What somebody with it does, in a sentence or two." }))} />)}</ul>
         <Row>{EMPTY.map((e) => <One key={e} name={`empty-${e}.png`}><img src={`/art/empty-${e}.png`} alt="" className="pixelated size-24" /></One>)}</Row>
       </Family>
 
