@@ -972,6 +972,8 @@ type WorkRole struct {
 	PathID         sql.NullInt64
 	Revision       int64
 	ArchivedAt     Time
+	Category       string
+	Kind           string
 }
 
 type WorkRoleEvent struct {

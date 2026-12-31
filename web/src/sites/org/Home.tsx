@@ -1,61 +1,75 @@
-import { UserPlus } from "lucide-react"
+import { Crown } from "lucide-react"
+import { lazy, Suspense, useCallback, useMemo } from "react"
 import { Link } from "react-router"
-import type { OrgPage } from "@/api/types"
-import { Button, PageHeader, ReadState } from "@/components/ui"
+import type { ChartPerson, ChartTeam, Waiting } from "@/api/types"
+import { Avatar, Loading, nameOf, Note, PageHeader } from "@/components/ui"
 import { people, plural } from "@/lib/course"
+import { Cell, NoCell, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
-import { Event } from "@/shared/RoleEvent"
-import { orphan, RoleRunRow, useRoleRuns } from "./RoleRuns"
-import { Asking, below, pathOf, Person, RoleCard, Switch, together, WithOrg } from "./parts"
+import { useMe } from "@/shared/me"
+import { below, Certified, Level, Num, rolesIn, standing, Switch, TeamCell, topOf, WithChart } from "./parts"
 
-/** What waits for an Owner or a trainer, and the Organization or team at a glance. */
+const OrgChart = lazy(() => import("./OrgChart"))
+
+/** Home of Org, for everybody in it: the whole Organization as a chart and a table, who is where, in which Work Role, how
+ * far, and with which certifications. Nothing is changed here: that is Management. */
 export function Home() {
-  const runs = useRoleRuns()
+  return <WithChart>{(one, all, go) => <Whole one={one} all={all} go={go} />}</WithChart>
+}
+
+function Whole({ one, all, go }: { one: ChartTeam; all: ChartTeam[]; go: (id: number) => void }) {
+  const top = topOf(all, one) as ChartTeam, tops = all.filter((o) => !o.parentId)
+  const tree = useMemo(() => below(all, top) as ChartTeam[], [all, top])
+  const works = useMe()?.roles.some((r) => r === "owner" || r === "trainer")
+  const waits = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: !!works }).data?.org ?? 0
+  const pick = useCallback((id: number) => go(id), []) // go only sets the address
   return (
-    <WithOrg>{(one, site, go) => {
-      const all = site.organizations, tree = below(all, one)
-      const roles = together(tree.flatMap((o) => o.roles).filter((r) => !r.archived))
-      const mine = new Set(all.filter((o) => o.owner).flatMap((o) => o.roles.map((r) => r.id)))
-      const lost = (runs.data ?? []).filter((r) => orphan(r) && mine.has(r.roleId)), waits = site.waiting.length + lost.length
-      const tops = new Set(site.waiting.map((w) => w.organizationId)).size
-      return (
-        <>
-          <PageHeader title={one.name} line={one.owner ? `${one.within.length ? `In ${one.within.join(" / ")}. ` : ""}${people(one.people)}, ${plural(tree.length - 1, "team")}, ${plural(roles.length, "Work Role")}.` : "The Work Roles you train people for."}>
-            <Switch all={all} one={one} go={go} />
-            {one.owner && <Button asChild><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button>}
-          </PageHeader>
-          <div className={one.owner ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]" : "grid gap-5"}>
-            <div className="grid min-w-0 gap-6">
-              <section aria-labelledby="waiting">
-                <h2 id="waiting" className="section-title mb-3">Waiting for you{waits > 0 && <span className="count">{waits}</span>}</h2>
-                {runs.isError && <ReadState query={runs} what="Simulations of your Work Roles" />}
-                {waits ? <ul className="rows">{lost.map((r) => <RoleRunRow key={`run ${r.id}`} r={r} role />)}{site.waiting.map((a) => <Asking key={`${a.roleId} ${a.person.id}`} a={a} role more={tops > 1 || a.organizationId !== one.id} />)}</ul>
-                  : <p className="panel none">Nothing waits. Requests for a Work Role show here, and Simulations that nobody is left to run.</p>}
-              </section>
-              <section aria-labelledby="roles">
-                <h2 id="roles" className="section-title mb-3">Work Roles</h2>
-                {roles.length ? <div className="grid gap-3.5 md:grid-cols-2 2xl:grid-cols-3">{roles.map((r) => <RoleCard key={r[0].id} levels={r} />)}</div>
-                  : <div className="panel none"><p>A Work Role is a job somebody trains for, such as Host Analyst.</p>{one.owner && <Button asChild variant="normal" size="sm"><Link to="/org/roles?new=1">Make the first one</Link></Button>}</div>}
-              </section>
-            </div>
-            {one.owner && <Beside id={one.id} owners={<>{one.owners.length ? <ul className="grid gap-2.5">{one.owners.map((p) => <li key={p.id}><Person p={p} /></li>)}</ul> : <p className="text-small text-muted">Nobody but the Owners of {one.within.at(-1) ?? "nothing yet"}.</p>}</>} path={pathOf(one)} />}
-          </div>
-        </>
-      )
-    }}</WithOrg>
+    <>
+      <PageHeader title={top.name} line={<>{top.description && <span className="block">{top.description}</span>}<span className="block">{people(top.people)}, {plural(tree.length - 1, "team")}, {plural(tree.reduce((n, o) => n + rolesIn(o), 0), "qualification")}.</span></>}>
+        <Switch all={tops} one={top} go={go} />
+      </PageHeader>
+      {works && waits > 0 && <Note tone="warn" className="mb-4"><b>{waits} {waits === 1 ? "thing waits" : "things wait"} for your answer.</b> <Link to="/org/manage" className="font-semibold underline">Answer</Link></Note>}
+      <div className="grid gap-5">
+        <section aria-labelledby="chart" className="max-lg:hidden">
+          <h2 id="chart" className="section-title mb-3">At a glance</h2>
+          <Suspense fallback={<Loading what="the drawing" />}><OrgChart all={tree} root={top} on={one.id} pick={pick} /></Suspense>
+        </section>
+        <section aria-labelledby="teams">
+          <h2 id="teams" className="section-title mb-3">Who is where</h2>
+          <Table label="Teams" head={["Team", "People here", "With teams below", "Qualifications", "Who is right there"]} nums={["People here", "With teams below", "Qualifications"]}>
+            {tree.map((o) => (
+              <tr key={o.id}>
+                <td><TeamCell t={o} top={top}>{o.owners.length > 0 && <span className="mt-0.5 flex items-start gap-1.5 text-small"><Crown className="mt-0.5 size-3.5 flex-none text-gold" aria-hidden /><span><span className="text-gold">{o.owners.length === 1 ? "Owner" : "Owners"}</span> {o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</span></span>}</TeamCell></td>
+                <Cell label="People here" num><Num n={o.here} tone="text-green" /></Cell>
+                <Cell label="With teams below" num><Num n={o.people} tone="text-blue" /></Cell>
+                <Cell label="Qualifications" num><Num n={rolesIn(o)} tone="text-violet" /></Cell>
+                {o.right.length ? <Cell label="Right there"><Faces list={o.right} levels={o.levels.length} /></Cell> : <NoCell />}
+              </tr>
+            ))}
+          </Table>
+        </section>
+      </div>
+    </>
   )
 }
 
-function Beside({ id, owners, path }: { id: number; owners: React.ReactNode; path: string }) {
-  const page = useLive<OrgPage>(["org-page", id], `/api/org/${id}`)
+/** Who that is: a few faces with their names and qualifications, and how many more. */
+function Faces({ list, levels }: { list: ChartPerson[]; levels: number }) {
   return (
-    <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
-      <section className="panel" aria-labelledby="owners"><h2 id="owners" className="section-title">Owners</h2>{owners}</section>
-      <section className="panel" aria-labelledby="lately">
-        <h2 id="lately" className="section-title">Lately</h2>
-        <ReadState query={page} what={`history of ${path}`} />
-        {page.data && (page.data.lately.length ? <ul className="chk">{page.data.lately.map((e, i) => <li key={i}><Event e={e} /></li>)}</ul> : <p className="text-small text-muted">Nothing was decided yet.</p>)}
-      </section>
-    </div>
+    <span className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2 text-small">
+      {list.slice(0, 8).map((p) => {
+        const { roles, certifications } = standing(p)
+        return (
+          <span key={p.id} className="flex min-w-0 items-start gap-2">
+            <Avatar email={p.email} avatar={p.avatar} size={26} />
+            <span className="min-w-0"><span className="block" title={p.email}>{nameOf(p.email, p.name)}</span>
+              {roles.map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2 text-count text-muted">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={levels} />}</span>)}
+              {certifications.length > 0 && <Certified list={certifications} />}
+            </span>
+          </span>
+        )
+      })}
+      {list.length > 8 && <span className="text-muted">and {list.length - 8} more</span>}
+    </span>
   )
 }

@@ -1,18 +1,20 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Check, X } from "lucide-react"
+import { Award, Check, IdCard, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Organization, OrgFace, OrgPerson, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
-import { Avatar, Badge, Button, EmptyState, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import type { ChartPerson, ChartRole, ChartTeam, Organization, OrgChart, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
+import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
+import { Stats } from "@/components/more"
 import { FormWindow } from "@/components/Window"
 import { people } from "@/lib/course"
 import { day } from "@/lib/format"
+import { QualificationArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
 import { useAgain } from "@/shared/again"
 import { useMe } from "@/shared/me"
 
-export const useOrg = () => useLive<OrgSite>(["org"], "/api/org")
+export const useOrg = (enabled = true) => useLive<OrgSite>(["org"], "/api/org", { enabled })
 
 /** The Organization or team last looked at, for the next page of the menu. */
 let chosen = 0
@@ -33,20 +35,68 @@ export function below(all: Organization[], o: Organization): Organization[] {
   const ids = new Set([o.id])
   return all.filter((x) => { if (x.id !== o.id && !ids.has(x.parentId)) return false; ids.add(x.id); return true })
 }
-/** Who is right in each Organization and team, its Owners first: in it, and in no team of it. */
-export function whoIsWhere(all: Organization[], root: number, list: OrgPerson[]) {
-  const out = new Map(all.map((o) => [o.id, [] as OrgPerson[]]))
-  for (const p of list) {
-    const ids = new Set([root, ...p.teams.map((t) => t.id)])
-    for (const o of all) if (ids.has(o.id) && !all.some((x) => x.parentId === o.id && ids.has(x.id))) out.get(o.id)!.push(p)
-  }
-  for (const o of all) {
-    const owns = new Set(o.owners?.map((p) => p.id))
-    out.get(o.id)!.sort((a, b) => Number(owns.has(b.id)) - Number(owns.has(a.id)))
-  }
-  return out
+/** What the kinds of a qualification are called. */
+export const KIND: Record<string, string> = { role: "Work Role", certification: "Certification" }
+
+/** The qualifications of somebody in the chart: the Work Role they are furthest in first, and their certifications. */
+export const standing = (p: ChartPerson) => ({ roles: p.roles.filter((r) => r.kind === "role"), certifications: p.roles.filter((r) => r.kind === "certification") })
+
+/** The certifications somebody has, by name. */
+export const Certified = ({ list, className = "" }: { list: ChartRole[]; className?: string }) => (
+  <span className={`flex min-w-0 items-center gap-1 text-count text-gold ${className}`}><Award aria-hidden className="size-3.5 flex-none" /><span className="sr-only">Certified: </span><span className="min-w-0 truncate" title={list.map((r) => r.name).join("\n")}>{list.map((r) => r.name).join(", ")}</span></span>
+)
+
+/** A proficiency level: its name, and how far up it is as steps. */
+export function Level({ name, rank, of }: { name: string; rank: number; of: number }) {
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 text-count font-semibold text-violet">
+      {of > 1 && of <= 6 && <span aria-hidden className="flex items-end gap-0.5">{Array.from({ length: of }, (_, i) => <span key={i} style={{ height: `${0.25 + (0.5 * (i + 1)) / of}rem` }} className={`w-1 rounded-[1px] ${i < rank ? "bg-violet" : "bg-line"}`} />)}</span>}
+      {name}
+    </span>
+  )
 }
-/** How many Work Roles are in use there, whatever levels each has. */
+
+/** Qualifications under their category. One without is under the Organization or team that has it, a certification under its kind. */
+export function byCategory<O extends Organization>(all: O[], old: boolean) {
+  const by = new Map<string, { title: string; roles: { o: O; levels: RoleBrief[] }[] }>()
+  for (const o of all) for (const levels of together(o.roles.filter((r) => old || !r.archived))) {
+    const [r] = levels, title = r.category || (r.kind === "certification" ? "Certifications" : o.name), key = title.toLowerCase()
+    const part = by.get(key) ?? { title, roles: [] }
+    part.roles.push({ o, levels })
+    by.set(key, part)
+  }
+  return [...by.values()].sort((a, b) => a.title.localeCompare(b.title))
+}
+/** The categories in use, each once. */
+export const categoriesOf = (all: Organization[]) => {
+  const by = new Map<string, string>()
+  for (const r of all.flatMap((o) => o.roles)) if (r.category && !by.has(r.category.toLowerCase())) by.set(r.category.toLowerCase(), r.category)
+  return [...by.values()].sort((a, b) => a.localeCompare(b))
+}
+
+const NEW = "\n" // no category can have this name
+
+/** What a qualification is listed under: one of the categories in use, a new one, or none. */
+export function CategoryField({ all, none, value, onChange }: { all: Organization[]; none: string; value: string; onChange: (v: string) => void }) {
+  const list = categoriesOf(all), [fresh, setFresh] = useState(false)
+  return (
+    <>
+      <Label htmlFor="role-category" className="mt-3 mb-1.5 text-small font-semibold">Category</Label>
+      <select id="role-category" className="input" value={fresh ? NEW : value} onChange={(e) => { const own = e.target.value === NEW; setFresh(own); onChange(own ? "" : e.target.value) }}>
+        <option value="">None: under {none}</option>
+        {list.map((c) => <option key={c}>{c}</option>)}
+        <option value={NEW}>New category...</option>
+      </select>
+      {fresh && <>
+        <Label htmlFor="role-new-category" className="mt-3 mb-1.5 text-small font-semibold">Name of the new category</Label>
+        <Input id="role-new-category" required autoFocus maxLength={80} autoComplete="off" placeholder="Red Team" value={value} onChange={(e) => onChange(e.target.value)} />
+      </>}
+      <p className="mt-1 text-small text-muted">Qualifications are listed under it.</p>
+    </>
+  )
+}
+
+/** How many qualifications are in use there, whatever levels each has. */
 export const rolesIn = (o: Organization) => new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size
 /** The names of all a team is in, and its own. */
 export const pathOf = (o: Organization) => [...o.within, o.name].join(" / ")
@@ -72,18 +122,47 @@ export function Switch({ all, one, go }: { all: Organization[]; one: Organizatio
   )
 }
 
-/** The page of one Organization, once it is read: that it is on its way, or that there is none. */
-export function WithOrg({ children }: { children: (one: Organization, site: OrgSite, go: (id: number) => void) => ReactNode }) {
+/** The page of one Organization, once it is read: that it is on its way, or that there is none. owned: only those they run. */
+export function WithOrg({ owned, children }: { owned?: boolean; children: (one: Organization, site: OrgSite, go: (id: number) => void) => ReactNode }) {
   const site = useOrg()
-  const [one, go] = useChosen(site.data?.organizations)
+  const [one, go] = useChosen(site.data?.organizations.filter((o) => o.owner || !owned))
   return (
     <>
       {site.isError && <ReadError what="The Organizations" error={site.error} onRetry={() => site.refetch()} retrying={site.isFetching} stale={!!site.data} className="mb-4" />}
       {site.isPending && <Loading what="the Organizations" />}
-      {site.data && (one ? children(one, site.data, go) : <><h1 className="mb-4.5">Org</h1><EmptyState title="Nothing here for you now">An Admin makes an Organization and names its first Owner. An Owner marks trainers of a Work Role.</EmptyState></>)}
+      {site.data && (one ? children(one, site.data, go) : <><h1 className="mb-4.5">Org</h1><EmptyState title="Nothing here for you now">An Admin makes an Organization and names its first Owner. An Owner marks trainers of a qualification.</EmptyState></>)}
     </>
   )
 }
+
+/** The Organizations whoever looks belongs to, or works in, with who is where. */
+export function WithChart({ children }: { children: (one: ChartTeam, all: ChartTeam[], go: (id: number) => void) => ReactNode }) {
+  const chart = useLive<OrgChart>(["org-chart"], "/api/org/chart")
+  const [one, go] = useChosen(chart.data?.teams)
+  return (
+    <>
+      {chart.isError && <ReadError what="The Organization" error={chart.error} onRetry={() => chart.refetch()} retrying={chart.isFetching} stale={!!chart.data} className="mb-4" />}
+      {chart.isPending && <Loading what="the Organization" />}
+      {chart.data && (one ? children(one as ChartTeam, chart.data.teams, go) : <><h1 className="mb-4.5">Org</h1><EmptyState title="You are in no Organization">An Admin makes one and names its first Owner. An Owner invites its people.</EmptyState></>)}
+    </>
+  )
+}
+
+/** A team in a table, under what it is in: a green corner leads to it. */
+export function TeamCell({ t, top, children }: { t: Organization; top: Organization; children?: ReactNode }) {
+  return (
+    <span className="flex min-w-52 gap-2.5 [overflow-wrap:anywhere]" style={{ paddingLeft: `${Math.max(0, t.within.length - top.within.length - 1) * 1.75}rem` }}>
+      {t.within.length > top.within.length && <span aria-hidden className="mb-2 h-4 w-4 flex-none rounded-bl-md border-b-2 border-l-2 border-green" />}
+      <span className="min-w-0">
+        {t.owner ? <Link to={`/org/people?org=${t.id}`} className="name hover:text-accent">{t.name}</Link> : <b className="name">{t.name}</b>}
+        {t.description && <span className="block text-small text-muted">{t.description}</span>}
+        {children}
+      </span>
+    </span>
+  )
+}
+/** A number of its column's color. None is gray. */
+export const Num = ({ n, tone }: { n: number; tone: string }) => <b className={`font-display text-lead leading-6.5 ${n ? tone : "font-normal text-muted"}`}>{n}</b>
 
 /** The levels of one Work Role, which are its rows with the same name, together. */
 export function together(roles: RoleBrief[]) {
@@ -92,27 +171,31 @@ export function together(roles: RoleBrief[]) {
   return [...by.values()]
 }
 
-/** Where to open a Work Role, and its level where it has some. */
-export function LevelLink({ r }: { r: RoleBrief }) {
+/** A qualification as a card: what it is, and how many are in it at each level. under: its category. opens: whoever looks
+ * answers for it, so each level opens. */
+export function RoleCard({ levels, under, of, opens = true }: { levels: RoleBrief[]; under: string; of?: string; opens?: boolean }) {
+  const [first] = levels, cert = first.kind === "certification", Icon = cert ? Award : IdCard
+  const untrained = opens ? levels.filter((r) => !r.trainers && !r.archived) : [], asking = levels.reduce((n, r) => n + r.asking, 0)
+  const word = (r: RoleBrief) => r.level || (cert ? "certified" : r.people === 1 ? "person" : "people")
   return (
-    <Link to={`/org/roles/${r.id}`} className="way flex-nowrap gap-2 px-3 py-2 hover:border-accent hover:bg-hover">
-      <b className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.level || "Everybody in it"}<span className="sr-only">, {r.name}</span></b>
-      {r.asking > 0 && <Badge tone="warn">{r.asking} asking</Badge>}
-      <Badge tone={r.people ? "info" : "dim"}>{people(r.people)}</Badge>
-    </Link>
-  )
-}
-
-/** A Work Role as a card: what it is, and who is in it at each level. */
-export function RoleCard({ levels }: { levels: RoleBrief[] }) {
-  const [first] = levels, untrained = levels.filter((r) => !r.trainers && !r.archived)
-  return (
-    <article className="panel flex flex-col gap-3">
-      <h3 className="part">{first.name}{levels.every((r) => r.archived) && <span className="ml-2"><Badge tone="dim">Archived</Badge></span>}</h3>
-      {first.description && <p className="flex-1 text-small text-muted">{first.description}</p>}
-      <div className="grid gap-1.5">{levels.map((r) => <LevelLink key={r.id} r={r} />)}</div>
-      {untrained.length > 0 && <p className="text-small text-gold">No trainer{levels.length > 1 && `: ${untrained.map((r) => r.level).join(", ")}`}</p>}
-    </article>
+    <li className="flex">
+      <article className="bp">
+        <QualificationArt q={first} under={under} />
+        <div className="flex flex-1 flex-col gap-2 p-3 [overflow-wrap:anywhere]">
+          <h2 className="name" title={first.name}>{first.name}</h2>
+          <p className="-mt-1.5 flex items-center gap-1.5 text-count text-muted"><Icon aria-hidden className={`size-3.5 flex-none ${cert ? "text-gold" : ""}`} /><span className="min-w-0 truncate" title={of}>{KIND[first.kind]}{of && ` of ${of}`}</span></p>
+          {first.description && <p className="line-clamp-2 text-small text-muted" title={first.description}>{first.description}</p>}
+          {(asking > 0 || untrained.length > 0 || levels.every((r) => r.archived)) && (
+            <p className="flex flex-wrap gap-1.5">
+              {asking > 0 && <Badge tone="warn">{asking} asking</Badge>}
+              {untrained.length > 0 && <Badge tone="dim">No trainer{untrained.length < levels.length && `: ${untrained.map((r) => r.level).join(", ")}`}</Badge>}
+              {levels.every((r) => r.archived) && <Badge tone="dim">Archived</Badge>}
+            </p>
+          )}
+          <div className="mt-auto"><Stats of={levels.map((r) => [r.people, word(r), opens ? { to: `/org/qualifications/${r.id}`, says: `${r.level ? `${first.name}, ${r.level}` : first.name}: ${people(r.people)}${r.asking ? `, ${r.asking} asking` : ""}` } : undefined])} /></div>
+        </div>
+      </article>
+    </li>
   )
 }
 
@@ -132,7 +215,7 @@ export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more
   const name = nameOf(a.person.email, a.person.name)
   return (
     <li className="way">
-      <Person p={a.person} line={<>{role && <>asks for <Link to={`/org/roles/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>{more && ` in ${a.organization}`}, </>}{day(a.at)}</>} />
+      <Person p={a.person} line={<>{role && <>asks for <Link to={`/org/qualifications/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>{more && ` in ${a.organization}`}, </>}{day(a.at)}</>} />
       {a.reason && <q className="min-w-0 flex-[1_1_16rem] border-l-2 border-border pl-3 text-muted [overflow-wrap:anywhere] [quotes:none]">{a.reason}</q>}
       {own ? <span className="text-small text-muted">Yours: somebody else answers it.</span> : <span className="acts">
         <Button type="button" variant="add" size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ role: a.roleId, person: a.person.id, decision: "approve", reason: "", revision: a.revision })}><Check aria-hidden /> Approve<span className="sr-only"> {name} for {a.role}</span></Button>

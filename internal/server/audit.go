@@ -72,6 +72,13 @@ var allowlist = map[string]rule{
 	"simulation.remove":  {key: "person", kind: "person", why: true},
 	"simulation.readmit": {key: "person", kind: "person", why: true},
 
+	// Who was at the Workstation of a participant, and which Simulation they run.
+	"simulation.watch":       {key: "range", kind: "range", why: true},
+	"simulation.control":     {key: "range", kind: "range", why: true},
+	"simulation.control_end": {key: "range", kind: "range", why: true},
+	"simulation.remote":      {key: "range", kind: "range", why: true},
+	"simulation.remote_end":  {key: "range", kind: "range", why: true},
+
 	"path.save":    {key: "path", kind: "path"},
 	"path.publish": {key: "path", kind: "path"},
 	"path.hide":    {key: "path", kind: "path"},

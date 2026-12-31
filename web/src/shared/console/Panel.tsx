@@ -14,7 +14,7 @@ import { readingLinks, Units } from "@/shared/ToUnit"
 import { Checks, nextStep, type OpenCourse, type useLearnCourse } from "@/shared/RangeUnit"
 import { Countdown, useRankOf } from "@/shared/RangeState"
 import { ConsoleWork } from "../SimulationWork"
-import type { State } from "./Console"
+import type { State } from "./useScreen"
 import type { Screen } from "./screen"
 
 type Tab = "lesson" | "checks" | "machine"
@@ -76,7 +76,7 @@ export function Panel({ id, r, theirs, lesson, unread, launched, back, screen, s
 
 const whole = () => !!document.fullscreenElement
 
-function Tools({ screen, on, onAgain }: { screen: RefObject<Screen | null>; on: boolean; onAgain: () => void }) {
+export function Tools({ screen, on, onAgain }: { screen: RefObject<Screen | null>; on: boolean; onAgain: () => void }) {
   const [full, setFull] = useState(whole)
   useEffect(() => { const f = () => setFull(whole()); document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f) }, [])
   const act = (f: (s: Screen) => void) => () => { const s = screen.current; if (s) { f(s); s.focus() } }
@@ -96,7 +96,7 @@ function Tools({ screen, on, onAgain }: { screen: RefObject<Screen | null>; on: 
     </div>
   )
 }
-const Tool = ({ icon, children, ...p }: { icon: ReactNode; children: ReactNode; disabled?: boolean; onClick: () => void }) => <button type="button" {...p}>{icon}<span>{children}</span></button>
+export const Tool = ({ icon, children, ...p }: { icon: ReactNode; children: ReactNode; disabled?: boolean; onClick: () => void }) => <button type="button" {...p}>{icon}<span>{children}</span></button>
 
 /** How long the Range is still there, and Extend. */
 function Time({ id, r, launched }: { id: number; r: Range; launched: boolean }) {

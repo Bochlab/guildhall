@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Crosshair, GraduationCap, IdCard, Network, Route, UserRound } from "lucide-react"
+import { BriefcaseBusiness, Crosshair, GraduationCap, BadgeCheck, Network, Route, UserRound } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
@@ -13,7 +13,7 @@ const Activity = onOpen(() => import("@/shared/LearnActivity"), "Activity")
 const Explore = onOpen(() => import("./Explore"), "Explore")
 const Paths = onOpen(() => import("./Paths"), "Paths")
 const Campaign = onOpen(() => import("./Campaign"), "Campaign")
-const Roles = onOpen(() => import("./Roles"), "Roles")
+const Qualifications = onOpen(() => import("./Qualifications"), "Qualifications")
 const Ranges = onOpen(() => import("./Ranges"), "Ranges")
 const Profile = onOpen(() => import("./Profile"), "Profile")
 
@@ -22,7 +22,7 @@ const MENU: MenuEntry[] = [
   { path: "/courses", label: "Courses", icon: GraduationCap },
   { path: "/campaigns", label: "Paths", icon: Route },
   { path: "/simulations", label: "Simulations", icon: Crosshair },
-  { path: "/roles", label: "Work Roles", icon: IdCard },
+  { path: "/qualifications", label: "Qualifications", icon: BadgeCheck },
   { path: "/ranges", label: "Ranges", icon: Network },
   { path: "/profile", label: "Profile", icon: UserRound },
 ]
@@ -38,7 +38,7 @@ const PAGES: SitePage[] = [
   { path: "/courses", title: "Courses", Page: LearnCourses, wide: true },
   { path: "/courses/:slug", title: "Course", Page: LearnCoursePage },
   { path: "/courses/:slug/:unit", title: "Activity", Page: Activity },
-  { path: "/roles", title: "Work Roles", Page: Roles },
+  { path: "/qualifications", title: "Qualifications", Page: Qualifications },
   { path: "/ranges", title: "Ranges", Page: Ranges, wide: true },
   { path: "/profile", title: "Profile", Page: Profile },
 ]

@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, ChevronDown, Copy, Eye, XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
+import { Link } from "react-router"
 import { minute } from "@/lib/format"
 import { Badge, Button, RankGem, type Tone } from "./ui"
 
@@ -71,9 +72,10 @@ export function More({ label = "More", small, children }: { label?: ReactNode; s
   )
 }
 
-/** A few numbers side by side, each with its word: how much something has, takes or costs. */
-export const Stats = ({ of, live }: { of: [value: ReactNode, word: string][]; live?: boolean }) => (
-  <dl className="stats" aria-live={live ? "polite" : undefined}>{of.map(([value, word]) => <div key={word}><dt>{word}</dt><dd>{value}</dd></div>)}</dl>
+/** A few numbers side by side, each with its word: how much something has, takes or costs. A number with a page of its own
+ * opens it: to is where, and says the link's name in full. */
+export const Stats = ({ of, live }: { of: [value: ReactNode, word: string, open?: { to: string; says: string }][]; live?: boolean }) => (
+  <dl className="stats" aria-live={live ? "polite" : undefined}>{of.map(([value, word, open]) => <div key={word}><dt>{word}</dt><dd>{open ? <Link to={open.to} aria-label={open.says}>{value}</Link> : value}</dd></div>)}</dl>
 )
 
 /** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset. */

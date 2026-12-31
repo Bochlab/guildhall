@@ -9,5 +9,8 @@ declare module "@novnc/novnc" {
     /** down: only pressed (true) or only let go (false); without it both. */
     sendKey(keysym: number, code: string | null, down?: boolean): void
     focus(): void
+    /** Its own way to tell the machine where the pointer is, in the canvas, and which buttons are down. It has no public one:
+     * input.test.ts says when a new version drops it. */
+    _sendMouse(x: number, y: number, mask: number): void
   }
 }

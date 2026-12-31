@@ -32,6 +32,7 @@ const Reset = lazy(() => import("@/start/Invite").then((m) => ({ default: m.Rese
 const LaunchPage = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchPage })))
 const LaunchOver = lazy(() => import("@/start/Launch").then((m) => ({ default: m.LaunchOver })))
 // Only a console tab loads what draws a machine's screen.
+const WatchSeat = lazy(() => import("@/sites/teach/WatchSeat").then((m) => ({ default: m.WatchSeat })))
 const Console = lazy(() => import("@/shared/console/Console").then((m) => ({ default: m.Console })))
 
 export function App() {
@@ -97,7 +98,7 @@ function SignedIn({ me }: { me: Me }) {
   // Just signed in: back to the page asked for while signed out, else Learn's home. Marked restored: a page that would
   // start something on its own (an activity's launch) waits for a click.
   if (pathname === "/login") return <Navigate to={returnTo(new URLSearchParams(search).get("next")) ?? "/"} replace state={{ restored: true }} />
-  if (pathname.startsWith("/console/")) return <Routes><Route path="/console/:id" element={<Console />} /></Routes>
+  if (pathname.startsWith("/console/")) return <Routes><Route path="/console/:id" element={<Console />} /><Route path="/console/simulations/:sim/ranges/:range" element={<WatchSeat />} /></Routes>
   const site = siteOf(pathname)
   if (!mayEnter(me, site)) return <NoAccess me={me} site={site} />
   const Pages = SITE[site]
@@ -112,7 +113,7 @@ function NoAccess({ me, site }: { me: Me; site: Site }) {
   return (
     <SystemPage title={`You cannot open ${name}`}>
       <p className="text-small text-muted">
-        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : site === "org" ? "It opens for the Owners of an Organization and the trainers of a Work Role." : `An Admin can give you the ${ROLE[role]} role.`}
+        {me.roles.includes(role) ? `The ${ROLE[role]} role opens it, and you work as ${ROLE[me.viewAs]} now.` : site === "org" ? "It opens for whoever belongs to an Organization." : `An Admin can give you the ${ROLE[role]} role.`}
       </p>
       <SwitchTo me={me} role={role} className="mt-5 [&>.btn]:h-11 [&>.btn]:w-full" />
       <Button asChild variant={me.roles.includes(role) ? "plain" : "primary"} className="mt-5 h-11 w-full"><Link to="/">Go to Learn</Link></Button>

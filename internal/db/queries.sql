@@ -22,12 +22,14 @@ DELETE FROM sessions WHERE sessions.person_id = @person_id AND sessions.token_ha
 
 -- name: GetSessionPerson :one
 -- owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
+-- belongs says whether they are in one.
 SELECT sqlc.embed(people), sessions.view_as,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
         OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
         OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
-            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = @token_hash AND sessions.expires_at > @now AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
@@ -2690,6 +2692,10 @@ SELECT r.* FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simul
 WHERE s.id = @simulation AND r.id = @range_id AND r.person_id = z.person_id
 AND s.state IN ('preparing','live') AND r.state = 'deployed';
 
+-- name: SharesSeat :one
+SELECT CAST(EXISTS (SELECT 1 FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE r.id = @range_id AND r.person_id = @person_id AND r.person_id = z.person_id AND s.state = 'live' AND z.access = 'open' AND r.state = 'deployed') AS boolean);
+
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email, p.name AS person_name, p.avatar AS person_avatar, r.state_since,
  z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
@@ -2998,11 +3004,11 @@ ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = wo
 SELECT * FROM work_roles WHERE id = $1;
 
 -- name: CreateWorkRole :one
-INSERT INTO work_roles (organization_id, level_id, name, key, description) VALUES ($1, $2, $3, $4, $5) RETURNING id;
+INSERT INTO work_roles (organization_id, level_id, name, key, description, category, kind) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id;
 
 -- name: RenameWorkRoles :exec
--- The other levels of a Work Role keep its name.
-UPDATE work_roles SET name = @name, key = @key, revision = revision + 1 WHERE organization_id = @organization_id AND key = @was AND id <> @id;
+-- The other levels of a Work Role keep its name, description and category.
+UPDATE work_roles SET name = @name, key = @key, description = @description, category = @category, revision = revision + 1 WHERE organization_id = @organization_id AND key = @was AND id <> @id;
 
 -- name: ListLevels :many
 -- The proficiency levels of each Organization, the lowest first.
@@ -3018,7 +3024,7 @@ UPDATE proficiency_levels SET name = @name, key = @key, place = @place WHERE id 
 DELETE FROM proficiency_levels WHERE id = $1;
 
 -- name: ChangeWorkRole :execrows
-UPDATE work_roles SET name = @name, key = @key, description = @description, archived_at = sqlc.narg(archived_at), revision = revision + 1
+UPDATE work_roles SET name = @name, key = @key, description = @description, category = @category, archived_at = sqlc.narg(archived_at), revision = revision + 1
 WHERE id = @id AND revision = @base;
 
 -- name: ListTrainers :many

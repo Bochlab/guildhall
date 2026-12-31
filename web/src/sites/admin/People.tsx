@@ -285,7 +285,7 @@ function EraseWindow({ p, impact, locked, onCancel, onDone }: { p: Person; impac
             <ul className="grid list-disc gap-0.5 pl-4.5">
               <li>Their account{goes!.length > 0 && `, with ${goes!.join(", ")}`} and every statement</li>
               {(p.ludusUserID || p.ludusUserUnsure) && <li>{p.ludusUserLinked && p.ludusUserID ? "The link to their Ludus user, which stays in Ludus" : "The Ludus user Guildhall made for them"}</li>}
-              <li>Their places in Classes, Organizations, Work Roles, Assignments and Scoreboards</li>
+              <li>Their places in Classes, Organizations, qualifications, Assignments and Scoreboards</li>
               <li>Every export kept here, as any may hold them</li>
             </ul></section>
           <section aria-labelledby="stays"><h3 id="stays" className="part">Stays</h3>

@@ -1,26 +1,35 @@
-import { IdCard, Network, Users } from "lucide-react"
+import { BadgeCheck, ClipboardList } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
 
+const Management = onOpen(() => import("./Management"), "Management")
+const Requests = onOpen(() => import("./Requests"), "Requests")
 const Teams = onOpen(() => import("./Teams"), "Teams")
-const Roles = onOpen(() => import("./Roles"), "Roles")
-const Role = onOpen(() => import("./Role"), "Role")
+const Qualifications = onOpen(() => import("./Qualifications"), "Qualifications")
+const Qualification = onOpen(() => import("./Qualification"), "Qualification")
 const People = onOpen(() => import("./People"), "People")
 
-const ROLES: MenuEntry = { path: "/org/roles", label: "Work Roles", icon: IdCard }
-// A trainer decides in their Work Roles, and reads nothing of the teams and people.
-const MENU: MenuEntry[] = [{ path: "/org/teams", label: "Teams", icon: Network }, ROLES, { path: "/org/people", label: "People", icon: Users }]
+// Everybody in an Organization looks at it. Who trains answers requests, and all that changes it is under Management.
+const LOOK: MenuEntry[] = [{ path: "/org/qualifications", label: "Qualifications", icon: BadgeCheck }]
+const TRAINER: MenuEntry[] = [...LOOK, { path: "/org/manage", label: "Requests", icon: ClipboardList, count: "org" }]
+const OWNER: MenuEntry[] = [...LOOK, { path: "/org/manage", label: "Management", icon: ClipboardList, count: "org", tabs: [{ path: "/org/manage", label: "Overview" }, { path: "/org/people", label: "People" }, { path: "/org/teams", label: "Teams" }] }]
 
 const PAGES: SitePage[] = [
   { path: "/org", title: "Org", Page: Home, wide: true },
-  { path: "/org/teams", title: "Teams", Page: Teams, wide: true },
-  { path: "/org/roles", title: "Work Roles", Page: Roles, wide: true },
-  { path: "/org/roles/:id", title: "Work Role", Page: Role, wide: true },
-  { path: "/org/people", title: "People", Page: People, wide: true },
+  { path: "/org/qualifications", title: "Qualifications", Page: Qualifications, wide: true },
 ]
+const ONE: SitePage = { path: "/org/qualifications/:id", title: "Qualification", Page: Qualification, wide: true }
+const MANAGE: SitePage[] = [
+  ONE,
+  { path: "/org/manage", title: "Management", Page: Management, wide: true },
+  { path: "/org/people", title: "People", Page: People, wide: true },
+  { path: "/org/teams", title: "Teams", Page: Teams, wide: true },
+]
+const ANSWER: SitePage[] = [ONE, { path: "/org/manage", title: "Requests", Page: Requests, wide: true }]
 
 export default function Org({ me }: { me: Me }) {
-  const owner = me.viewAs ? me.viewAs === "owner" || me.viewAs === "admin" : me.roles.includes("owner")
-  return <SiteRoutes me={me} site="org" menu={owner ? MENU : [ROLES]} pages={owner ? PAGES : PAGES.filter((p) => !/teams|people/.test(p.path))} />
+  const works = (role: string) => (me.viewAs ? me.viewAs === role || me.viewAs === "admin" : me.roles.includes(role))
+  const [menu, more] = works("owner") ? [OWNER, MANAGE] : works("trainer") ? [TRAINER, ANSWER] : [LOOK, []]
+  return <SiteRoutes me={me} site="org" menu={menu} pages={[...PAGES, ...more]} />
 }

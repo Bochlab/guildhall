@@ -20,7 +20,7 @@ const titled = (r: Pick<RoleBrief, "name" | "level">) => (r.level ? `${r.name}, 
 
 /** The people of an Organization or team, and one thing done for several of them at once. */
 export function People() {
-  return <WithOrg>{(one, site, go) => <Inside key={one.id} one={one} site={site} go={go} />}</WithOrg>
+  return <WithOrg owned>{(one, site, go) => <Inside key={one.id} one={one} site={site} go={go} />}</WithOrg>
 }
 
 function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: number) => void }) {
@@ -55,9 +55,9 @@ function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
                   <option value="">Everybody ({l.data?.total ?? 0})</option>
                   <option value="owners">Owners ({counts.owners ?? 0})</option>
                   <option value="trainers">Trainers ({counts.trainers ?? 0})</option>
-                  <option value="asking">Asking for a Work Role ({counts.asking ?? 0})</option>
+                  <option value="asking">Asking for a qualification ({counts.asking ?? 0})</option>
                   {one.here !== one.people && <option value="here">In no team below ({counts.here ?? 0})</option>}
-                  {roles.length > 0 && <optgroup label="In a Work Role">{roles.map((r) => <option key={r.id} value={`role:${r.id}`}>{titled(r)}</option>)}</optgroup>}
+                  {roles.length > 0 && <optgroup label="With a qualification">{roles.map((r) => <option key={r.id} value={`role:${r.id}`}>{titled(r)}</option>)}</optgroup>}
                   {!!page.data?.classes.length && <optgroup label="Learners of a Class">{page.data.classes.map((c) => <option key={c.id} value={`class:${c.id}`}>{c.name}</option>)}</optgroup>}
                 </select>
               </span>
@@ -68,7 +68,7 @@ function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
               {free.length > 0 && <span className="text-small text-muted">Tick Owners one by one.</span>}
               {every.isError && <Note tone="bad" role="alert">{every.error.message}</Note>}
             </div>
-            <Table label="People" head={[<span key="s" className="sr-only">Selected</span>, "Person", "Teams", "Work Roles", "Classes"]}>
+            <Table label="People" head={[<span key="s" className="sr-only">Selected</span>, "Person", "Teams", "Qualifications", "Classes"]}>
               {items.map((p) => <Row key={p.id} p={p} you={p.email === me?.email} of={of} />)}
             </Table>
           </Listing>
@@ -95,7 +95,7 @@ function Row({ p, you, of }: { p: OrgPerson; you: boolean; of: Selection }) {
       <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{you && " (you)"}</>} />{(p.owner || state) && <span className="mt-1.5 flex flex-wrap gap-1.5">{p.owner && <Badge tone="info">Owner</Badge>}{state && <Badge tone={p.disabled ? "bad" : "dim"}>{state}</Badge>}</span>}</td>
       {p.teams.length ? <Cell label="Teams">{p.teams.map((t) => t.name).join(", ")}</Cell> : <NoCell />}
       {p.roles.length + p.trains.length ? (
-        <Cell label="Work Roles">
+        <Cell label="Qualifications">
           {active.map((r) => <span key={r.id} className="block">{r.name}{r.from && <span className="text-small text-muted"> of {r.from}</span>}</span>)}
           {asking.map((r) => <span key={r.id} className="block text-gold">Asks for {r.name}</span>)}
           {p.trains.map((r) => <span key={r.id} className="block text-small text-muted">Trains {r.name}</span>)}
@@ -107,7 +107,7 @@ function Row({ p, you, of }: { p: OrgPerson; you: boolean; of: Selection }) {
 }
 
 const WORDS: Record<string, { pick: string; target?: "role" | "team" | "below" | "class" }> = {
-  assign: { pick: "Put in a Work Role", target: "role" },
+  assign: { pick: "Give a qualification", target: "role" },
   join: { pick: "Add to a team", target: "below" },
   move: { pick: "Move to another team", target: "team" },
   learn: { pick: "Add to a Class", target: "class" },
@@ -140,7 +140,7 @@ function Do({ one, all, roles, classes, of, role }: { one: Organization; all: Or
       </div>
       {w.target && (
         <div>
-          <Label htmlFor="target" className="mb-1.5 text-small font-semibold">{w.target === "role" ? "Work Role" : w.target === "class" ? "Class" : "Team"}</Label>
+          <Label htmlFor="target" className="mb-1.5 text-small font-semibold">{w.target === "role" ? "Qualification" : w.target === "class" ? "Class" : "Team"}</Label>
           {w.target === "role" || w.target === "class" ? (
             <select id="target" className="input" value={target} onChange={(e) => setTarget(Number(e.target.value))}>
               <option value={0}>Choose one</option>
@@ -152,7 +152,7 @@ function Do({ one, all, roles, classes, of, role }: { one: Organization; all: Or
       <Button type="button" variant={what === "remove" || what === "disown" ? "danger" : "primary"} disabled={!!w.target && !target} onClick={() => setLooking(true)}>See what changes</Button>
       {looking && (
         <Review title={does} action={`${({ assign: "Put in the role:", join: "Add", move: "Move", learn: "Add", unlearn: "Take out", own: "Make Owner:", disown: "Take it from", remove: "Remove" } as Record<string, string>)[what]}`}
-          line={what === "remove" ? "Their Classes, seats, grades and what they have in other Organizations stay. Their Work Roles here end, and the record stays." : what === "own" ? "An Owner runs it and every team in it: people, Work Roles and Classes." : what === "learn" ? "Joining a Class gives them what is assigned to it. A Simulation already scheduled keeps the people it was scheduled for." : undefined}
+          line={what === "remove" ? "Their Classes, seats, grades and what they have in other Organizations stay. Their qualifications here end, and the record stays." : what === "own" ? "An Owner runs it and every team in it: people, Work Roles and Classes." : what === "learn" ? "Joining a Class gives them what is assigned to it. A Simulation already scheduled keeps the people it was scheduled for." : undefined}
           url={`/api/org/${one.id}/people`} req={{ do: what, targetId: target }} chosen={of.ids} reason={what === "assign" ? "Why, if it should stay in the record" : undefined} refresh={ORG}
           onDone={(ids) => setDone([...done, ...ids])} onClose={() => { setLooking(false); if (done.length) of.drop(done); setDone([]) }} />
       )}

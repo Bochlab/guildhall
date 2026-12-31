@@ -8,6 +8,7 @@ import { paused, ready, runState } from "@/lib/learning"
 import { Detail } from "./Range"
 import { Evidence, Help, useRun, Work } from "./SimulationWork"
 import { Hero, runArt } from "./Art"
+import { whoIsThere } from "./console/share"
 import { useLive } from "./live"
 import { FaceOf } from "./Picker"
 
@@ -140,6 +141,7 @@ function Briefing({ run, arena }: { run: Simulation; arena: boolean }) {
         )}
         {live && !enter && (
           <section className="grid min-w-0 gap-3">
+            {!!run.watchers?.length && <Note tone="warn" role="status">{whoIsThere(run.watchers)}</Note>}
             {ready(run) ? (
               range.isError ? (
                 <ReadError what="Your Range" error={range.error} onRetry={() => range.refetch()} retrying={range.isFetching} />
@@ -174,7 +176,9 @@ function Briefing({ run, arena }: { run: Simulation; arena: boolean }) {
             <b>Resources</b> · {run.resources || "Use the supplied workstation and instructions."}
           </p>
           <p className="text-ui text-muted">
-            Your instructor manages the Range and can see readiness, machines, help requests and results. Access ends with the session.
+            Your instructor manages the Range and can see readiness, machines, help requests and results. While you have the
+            Workstation open in the browser, they can watch its screen and help on it: you are told who does, and no picture is
+            kept. Access ends with the session.
           </p>
         </section>
       </div>

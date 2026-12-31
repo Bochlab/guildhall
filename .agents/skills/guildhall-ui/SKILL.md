@@ -24,7 +24,7 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | A page's title | `PageHeader` | `components/ui.tsx` |
 | A heading below it | `.section-title`, `.part`, `.name` | `index.css` |
 | How far something is | `Bar`, with its `kind` | `components/ui.tsx`, `lib/bar.ts` |
-| A few numbers side by side | `Stats` | `components/more.tsx` |
+| A few numbers side by side | `Stats`; a number may lead to its list | `components/more.tsx` |
 | One of a few ways to go on, each with what it means | `Choice` in a fieldset | `components/more.tsx` |
 | What few need of a page or a card | `More`; the one main button stays beside it | `components/more.tsx` |
 | The top of a page about one thing, with its picture | `Hero` | `shared/Art.tsx` |
@@ -38,6 +38,8 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | People | `Avatar`, `FaceOf`, `PeoplePicker`, `PersonFinder` | `components/ui.tsx`, `shared/Picker.tsx` |
 | A read that waits, failed or is empty | `ReadState`, `ReadError`, `Loading`, `EmptyState` | `components/ui.tsx` |
 | A drawing | `OrgChart`, `PathMap`, `NetworkMap` as examples, on React Flow | [docs/dev/rich-ui.md](../../../docs/dev/rich-ui.md) |
+| Cards that people look through, with art | the grid `SMALL_CARDS` and `QualificationArt`; one grid, with filters in place of a heading per group | `shared/Art.tsx` |
+| Somebody else's screen, live | `SeatScreen` | `sites/teach/SeatScreen.tsx` |
 | A banner, an avatar, other art | `BlueprintArt`, `CourseArt` | `shared/Art.tsx`; the files are in `web/public/art` |
 | New art | the skill `guildhall-art` | `starter/.agents/skills/guildhall-art` |
 

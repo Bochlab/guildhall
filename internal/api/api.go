@@ -3378,7 +3378,56 @@ type Simulation struct {
 	Slug          string             `json:"slug,omitempty"`
 	Unit          string             `json:"unit,omitempty"`
 	Seats         []SimulationSeat   `json:"seats"`
+	// Watchers is who is at the Workstation of whoever takes part and asks.
+	Watchers []Watcher `json:"watchers,omitempty"`
 }
+
+// Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
+// the Workstation open themselves.
+type Watcher struct {
+	Name string `json:"name"`
+	Does string `json:"does"`
+}
+
+// ShareMessage is what a participant's console page is told over GET /api/ranges/{id}/share. It answers next with the
+// picture it shows as a binary message, once that changed or at once for whole.
+type ShareMessage struct {
+	Who   []Watcher    `json:"who,omitzero"`
+	Next  bool         `json:"next,omitempty"`
+	Whole bool         `json:"whole,omitempty"`
+	Input *ScreenInput `json:"input,omitempty"`
+	// Release lets go of every key and button: whoever helped is done.
+	Release bool `json:"release,omitempty"`
+}
+
+// WatchRequest is what whoever watches says over GET /api/teach/simulations/{id}/ranges/{range}/watch: that they take the
+// next picture, that they begin or end helping, and while they help a key or the pointer.
+type WatchRequest struct {
+	Next    bool         `json:"next,omitempty"`
+	Control *bool        `json:"control,omitempty"`
+	Input   *ScreenInput `json:"input,omitempty"`
+}
+
+// WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
+// messages. mine: whoever is told this is the one who helps.
+type WatchMessage struct {
+	On     bool      `json:"on"`
+	Mine   bool      `json:"mine,omitempty"`
+	Helper string    `json:"helper,omitempty"`
+	Others []Watcher `json:"others,omitempty"`
+}
+
+// ScreenInput is one thing done with a keyboard or a pointer. X and Y go from 0 to 1 over the screen.
+type ScreenInput struct {
+	Do     string  `json:"do" tstype:"'move' | 'down' | 'up' | 'wheel' | 'key' | 'keyup'"`
+	X      float64 `json:"x,omitempty"`
+	Y      float64 `json:"y,omitempty"`
+	Button int     `json:"button,omitempty"`
+	By     float64 `json:"by,omitempty"`
+	Code   string  `json:"code,omitempty"`
+	Key    string  `json:"key,omitempty"`
+}
+
 type SimulationHelp struct {
 	Requested    time.Time  `json:"requested,omitempty"`
 	Acknowledged *time.Time `json:"acknowledged,omitempty"`
@@ -3570,6 +3619,35 @@ type OrgSite struct {
 	Waiting []RoleRequest `json:"waiting"`
 }
 
+// OrgChart is what everybody in an Organization sees of it, and an Admin of all (GET /api/org/chart): each team before those
+// in it, with who is right there. Requests, trainers, Classes and who is suspended are for those who run it alone.
+type OrgChart struct {
+	Teams []ChartTeam `json:"teams"`
+}
+
+// ChartTeam is an Organization or a team of one, in the chart. Its Owner says whether whoever asks runs it.
+type ChartTeam struct {
+	Organization `tstype:",extends"`
+	// Right are those in it and in no team of it, its Owners first.
+	Right []ChartPerson `json:"right"`
+}
+
+// ChartPerson is somebody where they are, with the Work Roles they are in, the highest proficiency level first.
+type ChartPerson struct {
+	OrgFace `tstype:",extends"`
+	Owner   bool        `json:"owner"`
+	Invited bool        `json:"invited"` // has not used their invite yet, for whoever runs the team
+	Roles   []ChartRole `json:"roles"`
+}
+
+// ChartRole is a Work Role somebody is in. Rank is how far up its proficiency level is, from 1, and 0 without one.
+type ChartRole struct {
+	RoleName `tstype:",extends"`
+	Kind     string `json:"kind"` // role or certification
+	Level    string `json:"level"`
+	Rank     int    `json:"rank"`
+}
+
 // Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
 // teams in it.
 type Organization struct {
@@ -3609,6 +3687,8 @@ type RoleBrief struct {
 	Name        string `json:"name"`
 	Level       string `json:"level"` // its proficiency level, empty for a role without
 	Description string `json:"description"`
+	Category    string `json:"category"` // what it is listed under, empty for what has it
+	Kind        string `json:"kind"`     // role, or certification for a qualification beside a Work Role, which has no levels
 	Archived    bool   `json:"archived"`
 	People      int    `json:"people"` // who has it
 	Asking      int    `json:"asking"`
@@ -3678,6 +3758,7 @@ type RoleName struct {
 // PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
 type PersonRole struct {
 	RoleName `tstype:",extends"`
+	Level    string `json:"level"` // its proficiency level, with which the name ends, empty for a role without
 	State    string `json:"state"`
 	// From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
 	From string `json:"from"`
@@ -3690,6 +3771,8 @@ type WorkRole struct {
 	Organization   string `json:"organization"`
 	Name           string `json:"name"`
 	Description    string `json:"description"`
+	Category       string `json:"category"` // what it is listed under, empty for what has it
+	Kind           string `json:"kind"`     // role or certification
 	// Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
 	Level    string     `json:"level"`
 	Levels   []RoleName `json:"levels"`
@@ -3735,8 +3818,13 @@ type WorkRoleRequest struct {
 	LevelIDs    []int64 `json:"levelIds"`
 	Name        string  `json:"name"`
 	Description string  `json:"description"`
-	Archived    bool    `json:"archived"`
-	Revision    int64   `json:"revision"`
+	// Category is what it is listed under, any words; empty for the name of the Organization or team that has it. Without it
+	// a change keeps the category.
+	Category *string `json:"category,omitempty"`
+	// Kind is role, which it is when left out, or certification. It is chosen when the qualification is made, and stays.
+	Kind     string `json:"kind,omitempty"`
+	Archived bool   `json:"archived"`
+	Revision int64  `json:"revision"`
 }
 
 // TrainerRequest ticks or unticks a person as a trainer of a Work Role.
@@ -3763,6 +3851,7 @@ type LearnRole struct {
 	ID           int64      `json:"id"`
 	Name         string     `json:"name"`
 	Level        string     `json:"level"`
+	Kind         string     `json:"kind"` // role or certification
 	Description  string     `json:"description"`
 	Organization string     `json:"organization"`
 	Archived     bool       `json:"archived"`

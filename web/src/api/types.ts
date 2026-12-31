@@ -4514,6 +4514,63 @@ export interface Simulation {
   slug?: string;
   unit?: string;
   seats: SimulationSeat[];
+  /**
+   * Watchers is who is at the Workstation of whoever takes part and asks.
+   */
+  watchers?: Watcher[];
+}
+/**
+ * Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
+ * the Workstation open themselves.
+ */
+export interface Watcher {
+  name: string;
+  does: string;
+}
+/**
+ * ShareMessage is what a participant's console page is told over GET /api/ranges/{id}/share. It answers next with the
+ * picture it shows as a binary message, once that changed or at once for whole.
+ */
+export interface ShareMessage {
+  who?: Watcher[];
+  next?: boolean;
+  whole?: boolean;
+  input?: ScreenInput;
+  /**
+   * Release lets go of every key and button: whoever helped is done.
+   */
+  release?: boolean;
+}
+/**
+ * WatchRequest is what whoever watches says over GET /api/teach/simulations/{id}/ranges/{range}/watch: that they take the
+ * next picture, that they begin or end helping, and while they help a key or the pointer.
+ */
+export interface WatchRequest {
+  next?: boolean;
+  control?: boolean;
+  input?: ScreenInput;
+}
+/**
+ * WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
+ * messages. mine: whoever is told this is the one who helps.
+ */
+export interface WatchMessage {
+  on: boolean;
+  mine?: boolean;
+  helper?: string;
+  others?: Watcher[];
+}
+/**
+ * ScreenInput is one thing done with a keyboard or a pointer. X and Y go from 0 to 1 over the screen.
+ */
+export interface ScreenInput {
+  do: 'move' | 'down' | 'up' | 'wheel' | 'key' | 'keyup';
+  x?: number /* float64 */;
+  y?: number /* float64 */;
+  button?: number /* int */;
+  by?: number /* float64 */;
+  code?: string;
+  key?: string;
 }
 export interface SimulationHelp {
   requested?: string /* RFC 3339 */;
@@ -4728,6 +4785,38 @@ export interface OrgSite {
   waiting: RoleRequest[];
 }
 /**
+ * OrgChart is what everybody in an Organization sees of it, and an Admin of all (GET /api/org/chart): each team before those
+ * in it, with who is right there. Requests, trainers, Classes and who is suspended are for those who run it alone.
+ */
+export interface OrgChart {
+  teams: ChartTeam[];
+}
+/**
+ * ChartTeam is an Organization or a team of one, in the chart. Its Owner says whether whoever asks runs it.
+ */
+export interface ChartTeam extends Organization {
+  /**
+   * Right are those in it and in no team of it, its Owners first.
+   */
+  right: ChartPerson[];
+}
+/**
+ * ChartPerson is somebody where they are, with the Work Roles they are in, the highest proficiency level first.
+ */
+export interface ChartPerson extends OrgFace {
+  owner: boolean;
+  invited: boolean; // has not used their invite yet, for whoever runs the team
+  roles: ChartRole[];
+}
+/**
+ * ChartRole is a Work Role somebody is in. Rank is how far up its proficiency level is, from 1, and 0 without one.
+ */
+export interface ChartRole extends RoleName {
+  kind: string; // role or certification
+  level: string;
+  rank: number /* int */;
+}
+/**
  * Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
  * teams in it.
  */
@@ -4782,6 +4871,8 @@ export interface RoleBrief {
   name: string;
   level: string; // its proficiency level, empty for a role without
   description: string;
+  category: string; // what it is listed under, empty for what has it
+  kind: string; // role, or certification for a qualification beside a Work Role, which has no levels
   archived: boolean;
   people: number /* int */; // who has it
   asking: number /* int */;
@@ -4866,6 +4957,7 @@ export interface RoleName {
  * PersonRole is a person's place in a Work Role. State is requested, active, declined, withdrawn or ended.
  */
 export interface PersonRole extends RoleName {
+  level: string; // its proficiency level, with which the name ends, empty for a role without
   state: string;
   /**
    * From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
@@ -4881,6 +4973,8 @@ export interface WorkRole {
   organization: string;
   name: string;
   description: string;
+  category: string; // what it is listed under, empty for what has it
+  kind: string; // role or certification
   /**
    * Level is its proficiency level, empty for a role without, and Levels each level of this role that whoever asks may open.
    */
@@ -4935,6 +5029,15 @@ export interface WorkRoleRequest {
   levelIds: number /* int64 */[];
   name: string;
   description: string;
+  /**
+   * Category is what it is listed under, any words; empty for the name of the Organization or team that has it. Without it
+   * a change keeps the category.
+   */
+  category?: string;
+  /**
+   * Kind is role, which it is when left out, or certification. It is chosen when the qualification is made, and stays.
+   */
+  kind?: string;
   archived: boolean;
   revision: number /* int64 */;
 }
@@ -4969,6 +5072,7 @@ export interface LearnRole {
   id: number /* int64 */;
   name: string;
   level: string;
+  kind: string; // role or certification
   description: string;
   organization: string;
   archived: boolean;

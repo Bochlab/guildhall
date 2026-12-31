@@ -58,6 +58,8 @@ var (
 	// owner runs an Organization, and trainer decides in a Work Role. Which one it is, the handler asks (package org).
 	owner   = &guard{works: func(l identity.Login) bool { return l.Owner }, refusal: "only Owners of an Organization and Admins can do this"}
 	trainer = &guard{works: func(l identity.Login) bool { return l.Owner || l.Trainer }, refusal: "only Owners, trainers and Admins work in Org"}
+	// member looks at an Organization: whoever belongs to one, and those who work in it.
+	member = &guard{works: func(l identity.Login) bool { return l.Member || trainer.lets(l) }, refusal: "only people of an Organization and Admins open Org"}
 	// runner runs Simulations: staff, and the trainers of a Work Role, who have nothing else in Teach. Which ones, package
 	// catalog says (RunsOf). chooser says who runs one: whoever may run it, and the Owners of its Work Role.
 	runner  = &guard{works: func(l identity.Login) bool { return staff(l.Person) || l.Trainer }, refusal: "only Instructors, trainers and Admins run Simulations"}
@@ -83,7 +85,7 @@ func isAdmin(p identity.Person) bool { return p.IsAdmin }
 var sites = []struct {
 	name string
 	who  *guard
-}{{"learn", everyone}, {"arena", everyone}, {"teach", runner}, {"org", trainer}, {"forge", author}, {"admin", admin}}
+}{{"learn", everyone}, {"arena", everyone}, {"teach", runner}, {"org", member}, {"forge", author}, {"admin", admin}}
 
 // sitesOf is where l may go. A login another LMS opened has its one Range Unit and no site.
 func sitesOf(l identity.Login) []string {
@@ -132,6 +134,11 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/who", chooser, sent(s.setRunners)},
 		{"GET /api/teach/runners", chooser, s.onReach(s.runnerChoices)},
 		{"GET /api/teach/simulations/{id}/ranges/{range}", runner, s.inspectSeat},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/watch", runner, s.watchSeat},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/desktop", runner, s.remoteSeat("desktop")},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/desktop/view", runner, s.remoteView("desktop")},
+		{"POST /api/teach/simulations/{id}/ranges/{range}/console", runner, s.remoteSeat("console")},
+		{"GET /api/teach/simulations/{id}/ranges/{range}/console/view", runner, s.remoteView("console")},
 		{"GET /api/teach/choices", instructor, shows(s.catalogErr, s.choices)},
 		{"GET /api/teach/simulations/page", runner, shows(s.catalogErr, s.simulationsPage)},
 		{"GET /api/teach/simulations/{id}", runner, s.simulationList(false)},
@@ -149,6 +156,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/teach/simulations/{id}/reschedule", runner, s.simulationAction("reschedule")},
 		{"POST /api/teach/simulations/{id}/cancel", runner, s.simulationAction("cancel")},
 		{"GET /api/org", trainer, s.onReach(s.orgSite)},
+		{"GET /api/org/chart", member, s.onReach(s.orgChart)},
 		{"GET /api/org/simulations", trainer, s.onReach(s.roleRuns)},
 		{"GET /api/org/{id}", owner, s.onReach(s.orgPage)},
 		{"GET /api/org/{id}/people/page", owner, s.onReach(s.orgPeople)},
@@ -369,6 +377,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/ranges/{id}/console/view", everyone, onRange(s.consoleView)},
 		{"POST /api/ranges/{id}/desktop", everyone, onRange(s.desktop)},
 		{"GET /api/ranges/{id}/desktop/view", everyone, onRange(s.desktopView)},
+		{"GET /api/ranges/{id}/share", everyone, onRange(s.shareScreen)},
 		{"GET /api/outside-ranges", everyone, shows(s.rangeErr, s.listOutside)},
 		{"/api/", open, func(w http.ResponseWriter, r *http.Request, _ identity.Person) {
 			fail(w, http.StatusNotFound, "not found")

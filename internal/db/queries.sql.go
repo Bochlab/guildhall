@@ -2217,14 +2217,15 @@ func (q *Queries) ChangeSimulation(ctx context.Context, arg ChangeSimulationPara
 }
 
 const changeWorkRole = `-- name: ChangeWorkRole :execrows
-UPDATE work_roles SET name = $1, key = $2, description = $3, archived_at = $4, revision = revision + 1
-WHERE id = $5 AND revision = $6
+UPDATE work_roles SET name = $1, key = $2, description = $3, category = $4, archived_at = $5, revision = revision + 1
+WHERE id = $6 AND revision = $7
 `
 
 type ChangeWorkRoleParams struct {
 	Name        string
 	Key         string
 	Description string
+	Category    string
 	ArchivedAt  Time
 	ID          int64
 	Base        int64
@@ -2235,6 +2236,7 @@ func (q *Queries) ChangeWorkRole(ctx context.Context, arg ChangeWorkRoleParams) 
 		arg.Name,
 		arg.Key,
 		arg.Description,
+		arg.Category,
 		arg.ArchivedAt,
 		arg.ID,
 		arg.Base,
@@ -3430,7 +3432,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (i
 }
 
 const createWorkRole = `-- name: CreateWorkRole :one
-INSERT INTO work_roles (organization_id, level_id, name, key, description) VALUES ($1, $2, $3, $4, $5) RETURNING id
+INSERT INTO work_roles (organization_id, level_id, name, key, description, category, kind) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id
 `
 
 type CreateWorkRoleParams struct {
@@ -3439,6 +3441,8 @@ type CreateWorkRoleParams struct {
 	Name           string
 	Key            string
 	Description    string
+	Category       string
+	Kind           string
 }
 
 func (q *Queries) CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) (int64, error) {
@@ -3448,6 +3452,8 @@ func (q *Queries) CreateWorkRole(ctx context.Context, arg CreateWorkRoleParams) 
 		arg.Name,
 		arg.Key,
 		arg.Description,
+		arg.Category,
+		arg.Kind,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -6176,7 +6182,8 @@ SELECT people.id, people.email, people.password_hash, people.keeps_password, peo
         OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
     CAST((people.is_admin AND EXISTS (SELECT 1 FROM work_roles w JOIN organizations o ON o.id = w.organization_id WHERE o.retired_at IS NULL AND w.archived_at IS NULL))
         OR EXISTS (SELECT 1 FROM work_role_trainers t JOIN work_roles w ON w.id = t.work_role_id JOIN organizations o ON o.id = w.organization_id
-            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains
+            WHERE t.person_id = people.id AND o.retired_at IS NULL AND w.archived_at IS NULL) AS boolean) AS trains,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = people.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM sessions JOIN people ON people.id = sessions.person_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2 AND NOT people.disabled
     -- An account of another LMS is signed in only by a launch from there.
@@ -6189,13 +6196,15 @@ type GetSessionPersonParams struct {
 }
 
 type GetSessionPersonRow struct {
-	Person Person
-	ViewAs string
-	Owns   bool
-	Trains bool
+	Person  Person
+	ViewAs  string
+	Owns    bool
+	Trains  bool
+	Belongs bool
 }
 
 // owns and trains say whether any Organization or Work Role is theirs to work in now: for an Admin, whether there is one.
+// belongs says whether they are in one.
 func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonParams) (GetSessionPersonRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionPerson, arg.TokenHash, arg.Now)
 	var i GetSessionPersonRow
@@ -6233,6 +6242,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 		&i.ViewAs,
 		&i.Owns,
 		&i.Trains,
+		&i.Belongs,
 	)
 	return i, err
 }
@@ -6353,7 +6363,7 @@ func (q *Queries) GetTestRun(ctx context.Context, id int64) (TestRun, error) {
 }
 
 const getWorkRole = `-- name: GetWorkRole :one
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at FROM work_roles WHERE id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE id = $1
 `
 
 func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
@@ -6369,6 +6379,8 @@ func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
 		&i.PathID,
 		&i.Revision,
 		&i.ArchivedAt,
+		&i.Category,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -11581,7 +11593,7 @@ func (q *Queries) ListVersionScores(ctx context.Context, courseID int64) ([]List
 }
 
 const listWorkRoles = `-- name: ListWorkRoles :many
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
 ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = work_roles.level_id), -1), id
 `
 
@@ -11605,6 +11617,8 @@ func (q *Queries) ListWorkRoles(ctx context.Context, organizationID int64) ([]Wo
 			&i.PathID,
 			&i.Revision,
 			&i.ArchivedAt,
+			&i.Category,
+			&i.Kind,
 		); err != nil {
 			return nil, err
 		}
@@ -14483,22 +14497,26 @@ func (q *Queries) RenameClass(ctx context.Context, arg RenameClassParams) (int64
 }
 
 const renameWorkRoles = `-- name: RenameWorkRoles :exec
-UPDATE work_roles SET name = $1, key = $2, revision = revision + 1 WHERE organization_id = $3 AND key = $4 AND id <> $5
+UPDATE work_roles SET name = $1, key = $2, description = $3, category = $4, revision = revision + 1 WHERE organization_id = $5 AND key = $6 AND id <> $7
 `
 
 type RenameWorkRolesParams struct {
 	Name           string
 	Key            string
+	Description    string
+	Category       string
 	OrganizationID int64
 	Was            string
 	ID             int64
 }
 
-// The other levels of a Work Role keep its name.
+// The other levels of a Work Role keep its name, description and category.
 func (q *Queries) RenameWorkRoles(ctx context.Context, arg RenameWorkRolesParams) error {
 	_, err := q.db.ExecContext(ctx, renameWorkRoles,
 		arg.Name,
 		arg.Key,
+		arg.Description,
+		arg.Category,
 		arg.OrganizationID,
 		arg.Was,
 		arg.ID,
@@ -16136,6 +16154,23 @@ type SetViewAsParams struct {
 func (q *Queries) SetViewAs(ctx context.Context, arg SetViewAsParams) error {
 	_, err := q.db.ExecContext(ctx, setViewAs, arg.ViewAs, arg.TokenHash)
 	return err
+}
+
+const sharesSeat = `-- name: SharesSeat :one
+SELECT CAST(EXISTS (SELECT 1 FROM ranges r JOIN simulation_seats z ON z.range_id = r.id JOIN simulations s ON s.id = z.simulation_id
+WHERE r.id = $1 AND r.person_id = $2 AND r.person_id = z.person_id AND s.state = 'live' AND z.access = 'open' AND r.state = 'deployed') AS boolean)
+`
+
+type SharesSeatParams struct {
+	RangeID  int64
+	PersonID int64
+}
+
+func (q *Queries) SharesSeat(ctx context.Context, arg SharesSeatParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, sharesSeat, arg.RangeID, arg.PersonID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const signOffExam = `-- name: SignOffExam :execrows

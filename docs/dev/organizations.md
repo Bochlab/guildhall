@@ -23,6 +23,8 @@ flowchart TD
 - **Qualified** is recorded once the pipeline is done. An Owner or a trainer can also record it with a reason, for somebody who learned the job elsewhere.
 - **Certified is for good.** No new version, changed Path or changed Course reopens it or takes it away.
 - **A person can hold any number of roles**, in one Organization or several.
+- **A certification stands on top of a role**, such as Team Lead for a senior penetration tester who leads the engagements and agrees them with the client. It is no job of its own and has no levels: somebody has it or not. Otherwise it is what a role is, with requests, trainers and later a Skillbook, so it is the same row with another `kind`, which is fixed when it is made. The pages call both **qualifications**. The code, the tables and the API say work role. That a certification asks for a role and a level first is planned with Skillbooks: until then whoever approves decides.
+- **A qualification has a category**, in the Organization's own words, such as Red Team, made on the spot. Without one it is under what has it, a certification under Certifications. A category is a word: it gives no right, and it is gone when nothing has it. All levels of a role share it.
 - **A role can have proficiency levels.** Each level is a role of its own, with its own people, trainers and way through it. An Organization starts with Basic, Senior and Master, and names its own. A role can also have none.
 
 ## Words
@@ -34,7 +36,9 @@ flowchart TD
 | Proficiency level | How far somebody is in a Work Role, in the Organization's own words. |
 | Readiness target | *Planned.* How many people a team needs in a Work Role at a level. |
 | Owner | Runs one Organization or more, or a team, with every team in it. It is not a server role: an Owner reads no server settings. |
+| Qualification | What somebody can have in an Organization: a Work Role or a certification. |
 | Work Role | A job somebody is trained for, in one Organization. It gives no access to a site or a private Course. |
+| Certification | Something on top of a job, such as Team Lead. It is not the state *Certified* at the end of a Work Role, which says that somebody may do that job alone. |
 | Trainer | A checkbox on a person, for one Work Role. They sign its line items and run its Simulations. They need not be an Instructor. |
 | Runs a Simulation | Whoever sees one in Teach and acts on it: Admins, the people named for it, and the Instructors of its Class, the trainers of its Work Role or every Instructor, as it was chosen. One of them **leads** it. |
 | Pipeline | What a Work Role asks before Qualified: a Path and any Simulations. It gives no access: private Courses are assigned through a Class or Campaign, as today. |
@@ -79,14 +83,16 @@ flowchart LR
 
 **Nobody approves, signs, marks or certifies themself**, whatever else they are. An Admin who must certify is first named an Owner, which the audit keeps. A Skillbook change is the one exception: a sole Owner can approve their own, as otherwise it could never be published.
 
-A trainer opens Org with the Work Roles they train, and Teach with Simulations alone: no Classes, no grades and no Simulation but those of their roles. An Owner opens Org with their Organizations and manages the learners of the Classes these own. Neither gains grades, other Classes or people's records elsewhere.
+**Everybody in an Organization looks at it**: its teams, who is right where, and their qualifications with the level, as in the chart of a company. `GET /api/org/chart` is the one read they have. It gives no request, no trainer, no Class and nobody of another Organization, and says who has not come yet only to whoever runs that team. Whoever is disabled or being deleted is not in it. Everything else in Org asks `internal/org` for an Owner or a trainer, so nobody changes anything by looking.
+
+A trainer opens Org with *Requests* for the Work Roles they train, and Teach with Simulations alone: no Classes, no grades and no Simulation but those of their roles. An Owner opens Org with their Organizations and manages the learners of the Classes these own. Neither gains grades, other Classes or people's records elsewhere.
 
 ## Where it shows
 
 | Site | What is new |
 | --- | --- |
-| **Org**, the sixth site | *Home*: the requests that wait for this person, the Work Roles and what was decided lately. *Teams*: the Organization as a drawing and a table, with how many people are in each team and below it, and its levels. *Work Roles*: who asks, who is in it, its trainers and its Simulations with who runs each, at each level. A Simulation that nobody is left to run waits on *Home*. *People*: everybody, with one thing done for several at once, and invites. One switch at the top goes to another Organization or team. A trainer has Home and Work Roles alone. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*. |
-| **Learn** | *Work Roles* in the menu: the roles a person has, those they asked for and those they can ask for. *Planned:* a role opens on its way, its Skillbook and its history, and **Submit for certification** appears there and as the next action on Home. |
+| **Org**, the sixth site | For everybody in an Organization, *Home*: its teams as a drawing and a table with who is where, in which Work Role, how far and with which certifications; and *Qualifications*: a card for each with its art, its category and how many are at each level. Nothing there changes anything. A trainer also has *Requests*. An Owner has *Management* instead, and all that changes something is in it: what waits, invites, Owners, proficiency levels and what was decided lately on its first page, then *People* and *Teams*. A qualification opens for whoever answers for it: who asks, who is in it, its trainers and its Simulations. One switch at the top goes to another Organization or team. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*, which everybody in the Organization may view. |
+| **Learn** | *Qualifications* in the menu: those a person has, those they asked for and those they can ask for. *Planned:* a role opens on its way, its Skillbook and its history, and **Submit for certification** appears there and as the next action on Home. |
 | **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. A Simulation says who can run it. |
 | **Forge** | Nothing new. Paths and Scenarios are made there as today, and a Work Role points at them. |
 | **Admin** | People > Organizations: make or retire one and name its first Owner. Accounts, their names and server rights stay here. |
@@ -164,7 +170,11 @@ Whoever schedules one says who can run it, and can change it later. A trainer wh
 - **A Range is replaced in two steps**: destroy it, then deploy another once Ludus says that the first is gone. In one step, two of them could take the memory of one.
 - **An API key** makes Scenarios. It never schedules, runs or ends a Simulation.
 
-### `0017`: Skillbooks
+### `0017`: categories and certifications
+
+`work_roles.category` and `work_roles.kind` (`role` or `certification`). What is there becomes a `role` without a category.
+
+### Skillbooks, in a file of their own
 
 ```mermaid
 erDiagram

@@ -202,20 +202,89 @@ func (s *Server) power(w http.ResponseWriter, r *http.Request, p identity.Person
 	}
 }
 
+// wayIn is a way to a Workstation's screen in the browser: whose Range, how it is reached, and what holds it open.
+type wayIn struct {
+	way     string // "console", the VM's own screen over Ludus, or "desktop", its remote desktop; "seat-" before it for a runner's
+	id      int64
+	view    string                                                               // the address that redeems a handle
+	console func(context.Context) (ticket, password string, vmid int, err error) // a new ticket of Ludus's
+	vm      func(context.Context) (int, error)                                   // the VM the console opens, as Ludus lists it now
+	desktop func(context.Context) (ranges.Desktop, error)                        // where the remote desktop is now
+	may     func(context.Context) error                                          // nil while the right to it stands
+	opened  func() (closed func())                                               // told while it is open, if anybody is
+}
+
+// ownWay is the way of a Range's owner or an Admin.
+func (s *Server) ownWay(r *http.Request, way string, p identity.Person, id int64) wayIn {
+	return wayIn{way: way, id: id, view: fmt.Sprintf("/api/ranges/%d/%s/view", id, way),
+		console: func(ctx context.Context) (string, string, int, error) { return s.ranges.Console(ctx, p, id) },
+		vm:      func(ctx context.Context) (int, error) { return s.ranges.ConsoleVM(ctx, p, id) },
+		desktop: func(ctx context.Context) (ranges.Desktop, error) { return s.ranges.Desktop(ctx, p, id) },
+		may: func(ctx context.Context) error {
+			now, err := s.sessionPerson(r)
+			if err == nil {
+				err = s.ranges.MayUse(ctx, now, id)
+			}
+			return err
+		}}
+}
+
+// seatWay is the way of whoever runs the Simulation that the Range is a seat of.
+func (s *Server) seatWay(r *http.Request, way string, sim, id int64) wayIn {
+	seat := func(ctx context.Context) (ranges.Seat, error) {
+		l, err := s.session(r)
+		if err != nil {
+			return ranges.Seat{}, ranges.ErrNotFound
+		}
+		return s.ranges.Seat(ctx, l, sim, id)
+	}
+	return wayIn{way: "seat-" + way, id: id, view: fmt.Sprintf("/api/teach/simulations/%d/ranges/%d/%s/view", sim, id, way),
+		console: func(ctx context.Context) (string, string, int, error) {
+			at, err := seat(ctx)
+			if err != nil {
+				return "", "", 0, err
+			}
+			return at.Console(ctx)
+		},
+		vm: func(ctx context.Context) (int, error) {
+			at, err := seat(ctx)
+			if err != nil {
+				return 0, err
+			}
+			return at.ConsoleVM(ctx)
+		},
+		desktop: func(ctx context.Context) (ranges.Desktop, error) {
+			at, err := seat(ctx)
+			if err != nil {
+				return ranges.Desktop{}, err
+			}
+			return at.Desktop(ctx)
+		},
+		may: func(ctx context.Context) error { return s.maySeat(ctx, r, sim, id) }}
+}
+
 // console returns where the browser opens a VNC console of the Range's Workstation, and its password. The path holds
 // an unguessable handle of Guildhall's, never the Ludus ticket, which stays here until the handle is redeemed.
 func (s *Server) console(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
-	ticket, password, vmid, err := s.ranges.Console(r.Context(), p, id)
-	if s.rangeErr(w, err) {
-		path := s.issue(w, "console", issued{rangeID: id, personID: p.ID, vmID: vmid, ticket: ticket})
-		reply(w, http.StatusOK, api.Console{Path: path, Password: password})
-	}
+	s.handOut(w, r, p, s.ownWay(r, "console", p, id))
 }
 
 // desktop returns where the browser opens the remote desktop of the Range's Workstation, and the login it ships with,
 // which the Range shows its people anyway. It is refused while the tunnel does not work: the console needs none.
 func (s *Server) desktop(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
-	d, err := s.ranges.Desktop(r.Context(), p, id)
+	s.handOut(w, r, p, s.ownWay(r, "desktop", p, id))
+}
+
+// handOut answers with the address that opens in, once.
+func (s *Server) handOut(w http.ResponseWriter, r *http.Request, p identity.Person, in wayIn) {
+	if strings.HasSuffix(in.way, "console") {
+		ticket, password, vmid, err := in.console(r.Context())
+		if s.rangeErr(w, err) {
+			reply(w, http.StatusOK, api.Console{Path: s.issue(w, in, issued{personID: p.ID, vmID: vmid, ticket: ticket}), Password: password})
+		}
+		return
+	}
+	d, err := in.desktop(r.Context())
 	if !s.rangeErr(w, err) {
 		return
 	}
@@ -223,8 +292,7 @@ func (s *Server) desktop(w http.ResponseWriter, r *http.Request, p identity.Pers
 		fail(w, http.StatusServiceUnavailable, "Guildhall has no tunnel into the Ranges now")
 		return
 	}
-	path := s.issue(w, "desktop", issued{rangeID: id, personID: p.ID, vmID: d.VM})
-	reply(w, http.StatusOK, api.Desktop{Path: path, Username: d.Username, Password: d.Password, Windows: d.Windows})
+	reply(w, http.StatusOK, api.Desktop{Path: s.issue(w, in, issued{personID: p.ID, vmID: d.VM}), Username: d.Username, Password: d.Password, Windows: d.Windows})
 }
 
 // consoleTTL is how long a console handle Guildhall handed out may be redeemed. The browser redeems it at once.
@@ -233,7 +301,7 @@ const consoleTTL = time.Minute
 // issued is a console handle handed out: the way in, the Range and VM it opens, the person it was handed to, the Ludus
 // ticket it stands for when the way is the VNC console, and when.
 type issued struct {
-	way               string // "console" or "desktop"
+	way               string // of its wayIn
 	rangeID, personID int64
 	vmID              int
 	ticket            string
@@ -244,8 +312,8 @@ type issued struct {
 var errConsoleVM = errors.New("the Workstation VM changed since this console was opened; open it again from the Range page")
 
 // issue keeps t under a new handle, and returns the path that redeems it.
-func (s *Server) issue(w http.ResponseWriter, way string, t issued) string {
-	t.way, t.at = way, s.ranges.Now()
+func (s *Server) issue(w http.ResponseWriter, in wayIn, t issued) string {
+	t.way, t.rangeID, t.at = in.way, in.id, s.ranges.Now()
 	s.consoles.Range(func(k, v any) bool { // unused handles age out
 		if t.at.Sub(v.(issued).at) > consoleTTL {
 			s.consoles.CompareAndDelete(k, v)
@@ -255,13 +323,13 @@ func (s *Server) issue(w http.ResponseWriter, way string, t issued) string {
 	handle := rand.Text()
 	s.consoles.Store(handle, t)
 	w.Header().Set("Cache-Control", "no-store")
-	return fmt.Sprintf("/api/ranges/%d/%s/view?", t.rangeID, way) + url.Values{"ticket": {handle}}.Encode()
+	return in.view + "?" + url.Values{"ticket": {handle}}.Encode()
 }
 
 // redeem uses up the handle r carries, or writes why it opens nothing. A handle opens only the Range and VM it was issued
 // for, the way it was issued for, once, for the person it was issued to, within consoleTTL. A refused request for another
 // person's handle leaves it to them. The caller still asks Ludus whether the VM is the same.
-func (s *Server) redeem(w http.ResponseWriter, r *http.Request, way string, p identity.Person, id int64) (issued, bool) {
+func (s *Server) redeem(w http.ResponseWriter, r *http.Request, p identity.Person, in wayIn, hidden func() error) (issued, bool) {
 	handle := r.URL.Query().Get("ticket")
 	v, ok := s.consoles.Load(handle)
 	t, _ := v.(issued)
@@ -269,8 +337,8 @@ func (s *Server) redeem(w http.ResponseWriter, r *http.Request, way string, p id
 		s.consoles.CompareAndDelete(handle, v)
 		ok = false
 	}
-	if !ok || t.way != way || t.rangeID != id || t.personID != p.ID {
-		if _, err := s.ranges.Get(r.Context(), p, id); !s.rangeErr(w, err) {
+	if !ok || t.way != in.way || t.rangeID != in.id || t.personID != p.ID {
+		if !s.rangeErr(w, hidden()) {
 			return issued{}, false // another's Range stays unknown
 		}
 		fail(w, http.StatusNotFound, "no such console; open it again from the Range page")
@@ -291,16 +359,40 @@ func (s *Server) watchScreen(r *http.Request, id int64) (*http.Request, func()) 
 	return r.WithContext(ctx), func() { s.screens.Delete(&cancel); cancel() }
 }
 
-// consoleView proxies the console's WebSocket to Ludus, checking the login and the Range on every request, and only while
-// Ludus confirms again that the owner reaches the Range and lists that same VM.
+// consoleView and desktopView redeem what console and desktop handed out.
 func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
-	r, stop := s.watchScreen(r, id)
+	s.carry(w, r, p, s.ownWay(r, "console", p, id))
+}
+
+func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
+	s.carry(w, r, p, s.ownWay(r, "desktop", p, id))
+}
+
+// carry redeems the handle r has for in and carries the screen, checking the login and the Range again: only while Ludus
+// confirms that the owner reaches the Range and lists that same VM.
+func (s *Server) carry(w http.ResponseWriter, r *http.Request, p identity.Person, in wayIn) {
+	r, stop := s.watchScreen(r, in.id)
 	defer stop()
-	t, ok := s.redeem(w, r, "console", p, id)
+	t, ok := s.redeem(w, r, p, in, func() error {
+		if in.opened != nil {
+			return in.may(r.Context())
+		}
+		_, err := s.ranges.Get(r.Context(), p, in.id)
+		return err
+	})
 	if !ok {
 		return
 	}
-	vmid, err := s.ranges.ConsoleVM(r.Context(), p, id)
+	if strings.HasSuffix(in.way, "console") {
+		s.carryConsole(w, r, in, t)
+	} else {
+		s.carryDesktop(w, r, p, in, t)
+	}
+}
+
+// carryConsole proxies the console's WebSocket to Ludus.
+func (s *Server) carryConsole(w http.ResponseWriter, r *http.Request, in wayIn, t issued) {
+	vmid, err := in.vm(r.Context())
 	if !s.rangeErr(w, err) {
 		return
 	}
@@ -308,26 +400,48 @@ func (s *Server) consoleView(w http.ResponseWriter, r *http.Request, p identity.
 		fail(w, http.StatusConflict, errConsoleVM.Error())
 		return
 	}
-	out := r.Clone(r.Context())
+	ctx := r.Context()
+	if in.opened != nil {
+		defer in.opened()()
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			defer cancel()
+			s.whileMay(ctx, in.may, nil)
+		}()
+	}
+	out := r.Clone(ctx)
 	out.URL.RawQuery = url.Values{"ticket": {t.ticket}}.Encode()
 	s.ludus.ConsoleView(w, out)
 }
 
-// desktopView carries the remote desktop over the tunnel, with the checks of consoleView. Which VM it reaches is worked
-// out here: nothing the browser says names one.
-func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {
-	r, stop := s.watchScreen(r, id)
-	defer stop()
-	t, ok := s.redeem(w, r, "desktop", p, id)
-	if !ok {
-		return
+// whileMay returns once the right to a screen is gone: the login, the Range and who may use it are looked at every
+// desktopCheck. alive, if any, is asked then too.
+func (s *Server) whileMay(ctx context.Context, may func(context.Context) error, alive func() error) {
+	for every := time.NewTicker(s.desktopCheck); ; {
+		select {
+		case <-ctx.Done():
+			every.Stop()
+			return
+		case <-every.C:
+		}
+		if may(ctx) != nil || alive != nil && alive() != nil {
+			every.Stop()
+			return
+		}
 	}
+}
+
+// carryDesktop carries the remote desktop over the tunnel. Which VM it reaches is worked out here: nothing the browser
+// says names one.
+func (s *Server) carryDesktop(w http.ResponseWriter, r *http.Request, p identity.Person, in wayIn, t issued) {
 	if !s.desktops.count(p.ID, 1, maxDesktops) {
 		fail(w, http.StatusTooManyRequests, "too many desktops of yours are open: close some")
 		return
 	}
 	defer s.desktops.count(p.ID, -1, maxDesktops)
-	d, err := s.ranges.Desktop(r.Context(), p, id)
+	d, err := in.desktop(r.Context())
 	if !s.rangeErr(w, err) {
 		return
 	}
@@ -341,29 +455,20 @@ func (s *Server) desktopView(w http.ResponseWriter, r *http.Request, p identity.
 		return // Accept answered
 	}
 	defer c.CloseNow()
+	if in.opened != nil {
+		defer in.opened()()
+	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	// It ends with the right to it: the login, the Range and who may use it are looked at again. The ping is for a proxy in
-	// front, which ends a quiet socket, and for a browser that is gone, which answers none.
+	// It ends with the right to it. The ping is for a proxy in front, which ends a quiet socket, and for a browser that is
+	// gone, which answers none.
 	go func() {
 		defer cancel()
-		for every := time.NewTicker(s.desktopCheck); ; {
-			select {
-			case <-ctx.Done():
-				every.Stop()
-				return
-			case <-every.C:
-			}
-			if now, err := s.sessionPerson(r); err != nil || s.ranges.MayUse(ctx, now, id) != nil {
-				return
-			}
+		s.whileMay(ctx, in.may, func() error {
 			alive, done := context.WithTimeout(ctx, desktopAnswer)
-			err := c.Ping(alive)
-			done()
-			if err != nil {
-				return
-			}
-		}
+			defer done()
+			return c.Ping(alive)
+		})
 	}()
 	err = rdp.Serve(ctx, websocket.NetConn(ctx, c, websocket.MessageBinary), d.Address, func(ctx context.Context) (net.Conn, error) {
 		return s.ranges.Tunnel().Dial(ctx, "tcp", d.Address)

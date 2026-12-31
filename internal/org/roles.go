@@ -15,6 +15,12 @@ import (
 	"github.com/Bochlab/guildhall/internal/db"
 )
 
+// The kinds of a qualification, which is a row of work_roles either way.
+const (
+	workRole      = "role"
+	certification = "certification"
+)
+
 // The places a person can have in a Work Role.
 const (
 	requested = "requested"
@@ -35,7 +41,7 @@ func (o *Orgs) Role(ctx context.Context, r Reach, id int64) (api.WorkRole, error
 	if err != nil {
 		return api.WorkRole{}, err
 	}
-	out := api.WorkRole{ID: w.ID, OrganizationID: og.ID, Organization: og.Name, Name: w.Name, Level: levels.of(w), Levels: []api.RoleName{}, Description: w.Description, Archived: w.ArchivedAt.Valid, Revision: w.Revision,
+	out := api.WorkRole{ID: w.ID, OrganizationID: og.ID, Organization: og.Name, Name: w.Name, Level: levels.of(w), Levels: []api.RoleName{}, Description: w.Description, Category: w.Category, Kind: w.Kind, Archived: w.ArchivedAt.Valid, Revision: w.Revision,
 		Owner: r.Runs(og.ID), People: []api.RolePerson{}, Trainers: []api.OrgFace{}}
 	roles, err := q.ListWorkRoles(ctx, og.ID)
 	if err != nil {
@@ -133,6 +139,17 @@ func (o *Orgs) CreateRole(ctx context.Context, who Asker, organization int64, re
 	if err != nil {
 		return 0, err
 	}
+	category, err := categoryOf(req.Category, "")
+	if err != nil {
+		return 0, err
+	}
+	kind := cmp.Or(req.Kind, workRole)
+	switch {
+	case kind != workRole && kind != certification:
+		return 0, &TextError{"the kind is role or certification"}
+	case kind == certification && len(req.LevelIDs) > 0:
+		return 0, &TextError{"a certification has no proficiency levels: whoever has it, has it"}
+	}
 	err = o.act(ctx, who, func(ctx context.Context, q *db.Queries, r Reach) error {
 		if !r.Runs(organization) {
 			return ErrNotFound
@@ -157,7 +174,7 @@ func (o *Orgs) CreateRole(ctx context.Context, who Asker, organization int64, re
 			at = append(at, sql.NullInt64{Int64: l, Valid: true})
 		}
 		for _, l := range at {
-			made, err := q.CreateWorkRole(ctx, db.CreateWorkRoleParams{OrganizationID: organization, LevelID: l, Name: name, Key: strings.ToLower(name), Description: description})
+			made, err := q.CreateWorkRole(ctx, db.CreateWorkRoleParams{OrganizationID: organization, LevelID: l, Name: name, Key: strings.ToLower(name), Description: description, Category: category, Kind: kind})
 			if err != nil {
 				return taken(err)
 			}
@@ -168,9 +185,16 @@ func (o *Orgs) CreateRole(ctx context.Context, who Asker, organization int64, re
 	return id, err
 }
 
-// ChangeRole edits a Work Role, archives it or brings it back, and says whether that changed. A new name is that of its other
-// levels too. Everybody's place in it and its
-// history stay.
+// categoryOf is the category a request names, or was when it names none.
+func categoryOf(asked *string, was string) (string, error) {
+	if asked == nil {
+		return was, nil
+	}
+	return text("A category", strings.Join(strings.Fields(*asked), " "), maxName, false)
+}
+
+// ChangeRole edits a Work Role, archives it or brings it back, and says whether that changed. A new name, description or
+// category is that of its other levels too. Everybody's place in it and its history stay.
 func (o *Orgs) ChangeRole(ctx context.Context, who Asker, id int64, req api.WorkRoleRequest) (turned bool, err error) {
 	name, description, err := named(req.Name, req.Description)
 	if err != nil {
@@ -184,16 +208,20 @@ func (o *Orgs) ChangeRole(ctx context.Context, who Asker, id int64, req api.Work
 		if !r.Runs(w.OrganizationID) {
 			return ErrOwnersOnly
 		}
+		category, err := categoryOf(req.Category, w.Category)
+		if err != nil {
+			return err
+		}
 		since := w.ArchivedAt
 		if turned = since.Valid != req.Archived; turned {
 			since = db.Time{Time: clock.Now(), Valid: req.Archived}
 		}
-		n, err := q.ChangeWorkRole(ctx, db.ChangeWorkRoleParams{ID: id, Base: req.Revision, Name: name, Key: strings.ToLower(name), Description: description, ArchivedAt: since})
+		n, err := q.ChangeWorkRole(ctx, db.ChangeWorkRoleParams{ID: id, Base: req.Revision, Name: name, Key: strings.ToLower(name), Description: description, Category: category, ArchivedAt: since})
 		if err == nil && n == 0 {
 			err = ErrChanged
 		}
-		if err == nil && name != w.Name {
-			err = q.RenameWorkRoles(ctx, db.RenameWorkRolesParams{ID: id, OrganizationID: w.OrganizationID, Was: w.Key, Name: name, Key: strings.ToLower(name)})
+		if err == nil && (name != w.Name || description != w.Description || category != w.Category) {
+			err = q.RenameWorkRoles(ctx, db.RenameWorkRolesParams{ID: id, OrganizationID: w.OrganizationID, Was: w.Key, Name: name, Key: strings.ToLower(name), Description: description, Category: category})
 		}
 		return taken(err)
 	})
@@ -353,7 +381,7 @@ func (o *Orgs) Learn(ctx context.Context, person int64) (api.LearnRoles, error) 
 			if w.OrganizationID != og.ID {
 				continue
 			}
-			x := api.LearnRole{ID: w.ID, Name: w.Name, Level: levels.of(w), Description: w.Description, Organization: strings.Join(append(names[og.ID], og.Name), ", "), Archived: w.ArchivedAt.Valid || og.RetiredAt.Valid}
+			x := api.LearnRole{ID: w.ID, Name: w.Name, Level: levels.of(w), Kind: w.Kind, Description: w.Description, Organization: strings.Join(append(names[og.ID], og.Name), ", "), Archived: w.ArchivedAt.Valid || og.RetiredAt.Valid}
 			if i := slices.IndexFunc(held, func(h db.RolesOfRow) bool { return h.WorkRoleID == w.ID }); i >= 0 {
 				x.State, x.Revision = held[i].State, held[i].Revision
 				if e, ok := last[at{w.ID, person}]; ok {

@@ -32,25 +32,45 @@ func (r *Ranges) SimulationProgress(ctx context.Context, list []api.Simulation) 
 	return nil
 }
 
-// SimulationVMs permits whoever may run the Simulation to inspect its deployed seats.
-// Normal access to consoles, credentials, logs and power controls is unchanged.
-func (r *Ranges) SimulationVMs(ctx context.Context, l people.Login, sim, id int64) ([]api.VM, error) {
+// seat is the deployed Range of one participant, for whoever may run the Simulation now.
+func (r *Ranges) seat(ctx context.Context, l people.Login, sim, id int64) (db.Range, error) {
 	q := db.Or(ctx, r.pool)
 	runs, err := catalog.RunsOf(ctx, q, l, sim)
 	if err != nil {
-		return nil, err
+		return db.Range{}, err
 	}
 	if !runs.Has(sim) {
-		return nil, ErrNotFound
+		return db.Range{}, ErrNotFound
 	}
 	row, err := q.InspectSeat(ctx, db.InspectSeatParams{Simulation: sim, RangeID: id})
+	return row, db.NoRow(err, ErrNotFound)
+}
+
+// MayInspect is nil while l may run the Simulation and the Range is the deployed one of a seat of it. It asks the database
+// alone, so it may be asked often.
+func (r *Ranges) MayInspect(ctx context.Context, l people.Login, sim, id int64) error {
+	_, err := r.seat(ctx, l, sim, id)
+	return err
+}
+
+// Seat returns the ways to the Workstation of one participant, for whoever may run the Simulation. Their logs and power
+// controls stay with normal access.
+func (r *Ranges) Seat(ctx context.Context, l people.Login, sim, id int64) (Seat, error) {
+	row, err := r.seat(ctx, l, sim, id)
 	if err != nil {
-		return nil, db.NoRow(err, ErrNotFound)
+		return Seat{}, err
 	}
 	t, err := r.targetOf(ctx, row)
+	return Seat{r, t}, err
+}
+
+// SimulationVMs is what the machines of one participant are and do, for whoever may run the Simulation.
+func (r *Ranges) SimulationVMs(ctx context.Context, l people.Login, sim, id int64) ([]api.VM, error) {
+	at, err := r.Seat(ctx, l, sim, id)
 	if err != nil {
 		return nil, err
 	}
+	t := at.t
 	lr, err := r.reach(ctx, t)
 	if err != nil {
 		return nil, err

@@ -65,7 +65,7 @@ test("empty pages say what a Simulation is and where one comes from", async () =
   await expect(main(page).getByRole("button", { name: "New Range design" }).first()).toBeVisible()
   await look(page, "forge-ranges-empty")
   await page.unroute("**/api/forge")
-  await p.olive.goto(`/org/roles/${id.role}`)
+  await p.olive.goto(`/org/qualifications/${id.role}`)
   await expect(main(p.olive).getByText(/None is planned for this role/)).toBeVisible()
   await p.theo.goto("/teach")
   await expect(p.theo).toHaveURL(/\/teach\/simulations$/)
@@ -121,6 +121,65 @@ test("somebody comes late: added alone, then with a Range of their own", async (
   await expect(main(p.omar).getByRole("link", { name: "Join Simulation" })).toBeVisible({ timeout: 15_000 })
   await look(p.omar, "learn-runs-live")
   await look(p.ines, "run-live")
+})
+
+test("whoever runs it watches a participant's screen, helps on it, and the participant reads who does", async () => {
+  // The test server's machines draw no desktop, so the participant's page stands in for its console: it sends a drawn one when
+  // it is asked, and keeps what is done on it. What a real console does with that is in web/src/shared/console.
+  const range = (await ranges()).lena!
+  await p.lena.goto(`/simulations/${id.sim}`)
+  await seat(p.ines, "lena").getByRole("button", { name: /View Range/ }).click()
+  const beside = p.ines.getByRole("region", { name: "Machines for lena@example.com" })
+  await expect(beside.getByText(/Lena Fischer does not have the Workstation open/)).toBeVisible()
+  await expect(main(p.lena).getByText("Ines Moreau watches your screen.")).toBeVisible({ timeout: 15_000 })
+  await look(p.ines, "watch-nobody")
+  await p.lena.evaluate((range) => {
+    const w = window as unknown as { did: string[]; ws: WebSocket }
+    const c = document.createElement("canvas"), g = c.getContext("2d")!
+    c.width = 1280; c.height = 720
+    g.fillStyle = "#1d2556"; g.fillRect(0, 0, 1280, 720)
+    g.fillStyle = "#0d1128"; g.fillRect(120, 90, 760, 460)
+    g.fillStyle = "#5ee7ff"; g.font = "26px monospace"
+    for (const [i, line] of ["$ ss -tlnp", "LISTEN 0.0.0.0:22    sshd", "LISTEN 0.0.0.0:4444  nc", "$ _"].entries()) g.fillText(line, 150, 150 + i * 44)
+    w.did = []
+    w.ws = new WebSocket(`ws://${location.host}/api/ranges/${range}/share`)
+    w.ws.onmessage = (e: MessageEvent<string>) => {
+      const m = JSON.parse(e.data) as { next?: boolean; whole?: boolean; release?: boolean; input?: { do: string; code?: string; x?: number; y?: number } }
+      if (m.next && m.whole) c.toBlob((b) => w.ws.send(b!), "image/webp")
+      if (m.release) w.did.push("release")
+      if (m.input && m.input.do !== "move") w.did.push([m.input.do, m.input.code, m.input.x?.toFixed(1), m.input.y?.toFixed(1)].filter(Boolean).join(" "))
+    }
+  }, range)
+  const did = () => p.lena.evaluate(() => (window as unknown as { did: string[] }).did)
+  await expect(beside.getByRole("img", { name: "Screen of Lena Fischer" })).toBeVisible()
+  await look(p.ines, "watch-beside")
+  const [all] = await Promise.all([p.ines.waitForEvent("popup"), beside.getByRole("link", { name: "Open in console" }).click()])
+  await expect(all.getByRole("img", { name: "Screen of Lena Fischer" })).toBeVisible()
+  await expect(all.getByRole("button", { name: "Connect to it" })).toHaveCount(0) // it would take the screen from them
+  await look(all, "watch")
+  await all.getByRole("button", { name: "Take control" }).click()
+  await expect(all.getByRole("application", { name: "Screen of Lena Fischer" })).toBeFocused()
+  const box_ = (await all.getByRole("application").boundingBox())!
+  await all.mouse.click(box_.x + box_.width / 2, box_.y + box_.height / 2)
+  await all.keyboard.press("Shift+A")
+  await all.getByRole("button", { name: "Ctrl+Alt+Del" }).click()
+  await expect.poll(did).toEqual(["down 0.5 0.5", "up 0.5 0.5", "key ShiftLeft", "key KeyA", "keyup KeyA", "keyup ShiftLeft",
+    "key ControlLeft", "key AltLeft", "key Delete", "keyup Delete", "keyup AltLeft", "keyup ControlLeft"])
+  await look(all, "watch-control")
+  await expect(main(p.lena).getByText(/Ines Moreau helps on your screen/)).toBeVisible({ timeout: 15_000 })
+  await look(p.lena, "learner-watched")
+  await all.getByRole("button", { name: "Stop helping" }).click()
+  await expect.poll(async () => (await did()).at(-1)).toBe("release")
+  // Lena leaves, and Ines may connect: said first, as it signs in on their machine.
+  await p.lena.evaluate(() => (window as unknown as { ws: WebSocket }).ws.close())
+  await all.getByRole("button", { name: "Connect to it" }).click()
+  await expect(box(all)).toContainText("They read that you are connected")
+  await look(all, "watch-connect")
+  await box(all).getByRole("button", { name: "Cancel" }).click()
+  await all.close()
+  await beside.getByRole("button", { name: "Close Range" }).click()
+  await p.lena.reload()
+  await expect(main(p.lena).getByText(/your screen\.$/)).toHaveCount(0)
 })
 
 test("a pause closes what is open and keeps the Range, a removal keeps the results", async () => {
@@ -243,7 +302,7 @@ test("a trainer runs one for their Work Role, and the Owner says who does", asyn
   await look(p.lena, "learn-runs-coming")
 
   const role = p.olive.getByRole("region", { name: /^Simulations/ })
-  await p.olive.goto(`/org/roles/${id.role}`)
+  await p.olive.goto(`/org/qualifications/${id.role}`)
   await expect(role).toContainText("Host Analyst practice")
   await expect(role.getByRole("link", { name: /Open in Teach/ })).toHaveCount(0) // an Owner does not run it by being Owner
   await expect(role).not.toContainText("Lena")
@@ -255,8 +314,9 @@ test("a trainer runs one for their Work Role, and the Owner says who does", asyn
   await expect(p.theo.getByRole("button", { name: "Prepare Ranges" })).toHaveCount(0, { timeout: 15_000 })
   await p.olive.goto("/org")
   await expect(p.olive.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: /^Org/ })).toContainText("1 waiting")
+  await main(p.olive).getByRole("link", { name: "Answer" }).click()
   await expect(main(p.olive).getByRole("region", { name: /Waiting for you/ })).toContainText("Host Analyst practice")
-  await look(p.olive, "org-home-nobody")
+  await look(p.olive, "org-management-nobody")
   await main(p.olive).getByRole("button", { name: /Name somebody/ }).click()
   await expect(box(p.olive).getByText(/No Instructor is in your Organization yet/)).toBeVisible()
   await shots(p.olive, "org-name-none")

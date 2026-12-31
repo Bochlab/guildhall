@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -274,7 +275,7 @@ func TestATrainerGetsOneWorkRoleAndNothingElse(t *testing.T) {
 	if r := a.do("GET", fmt.Sprintf("/api/work-roles/%v", analyst), nil, "Cookie", soc.owner); r.status != 200 || r.body["archived"] != true || len(sliceOf(r.body["trainers"])) != 1 {
 		t.Errorf("an archived role as its Owner: %d %v", r.status, r.body)
 	}
-	if got := a.whoami("Cookie", trainer); got != `[learner] as "": [learn arena]` {
+	if got := a.whoami("Cookie", trainer); got != `[learner] as "": [learn arena org]` { // which they still look at, as they belong to it
 		t.Errorf("the trainer of an archived role is %s", got)
 	}
 	// An old page changes nothing.
@@ -675,6 +676,167 @@ func TestAWorkRoleHasTheLevelsOfItsOrganization(t *testing.T) {
 }
 
 // Owner and Trainer are roles to work in like the others: they take rights away and give none.
+// A Work Role is listed under a category of the Organization's own words, which all its levels share. A change that names none
+// keeps it, and only whoever runs the Organization sets it.
+func TestAWorkRoleHasACategory(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	soc := a.organization(a.adminCookie(), "SOC", "olive@example.com")
+	site := func() map[string]any {
+		return sliceOf(a.must(200, a.do("GET", "/api/org", nil, "Cookie", soc.owner))["organizations"])[0].(map[string]any)
+	}
+	var levels []any
+	for _, l := range sliceOf(site()["levels"])[:2] {
+		levels = append(levels, l.(map[string]any)["id"])
+	}
+	categories := func() string {
+		var out []string
+		for _, r := range sliceOf(site()["roles"]) {
+			out = append(out, r.(map[string]any)["category"].(string))
+		}
+		return strings.Join(out, "|")
+	}
+	id := a.must(201, a.do("POST", soc.at("/roles"), map[string]any{"name": "Hunter", "category": "  Red   Team ", "levelIds": levels}, "Cookie", soc.owner))["id"]
+	path := fmt.Sprintf("/api/work-roles/%v", id)
+	if got := categories(); got != "Red Team|Red Team" {
+		t.Fatalf("made under %q", got)
+	}
+	change := func(cookie string, more map[string]any) resp {
+		body := map[string]any{"name": "Hunter", "description": "Finds them.", "archived": false, "revision": a.must(200, a.do("GET", path, nil, "Cookie", soc.owner))["revision"]}
+		maps.Copy(body, more)
+		return a.do("POST", path, body, "Cookie", cookie)
+	}
+	a.must(204, change(soc.owner, nil))
+	if got := categories(); got != "Red Team|Red Team" {
+		t.Errorf("a change that names no category made it %q", got)
+	}
+	for _, r := range sliceOf(site()["roles"]) {
+		if d := r.(map[string]any)["description"]; d != "Finds them." {
+			t.Errorf("a level still says %q", d)
+		}
+	}
+	a.must(204, change(soc.owner, map[string]any{"category": "Offense"}))
+	if got := categories(); got != "Offense|Offense" {
+		t.Errorf("changed to %q", got)
+	}
+	_, trainer := soc.trainer("theo@example.com", id)
+	if r := change(trainer, map[string]any{"category": "Mine"}); r.status != 403 {
+		t.Errorf("a trainer changes it: %d", r.status)
+	}
+	if r := change(soc.owner, map[string]any{"category": strings.Repeat("x", 81)}); r.status != 400 {
+		t.Errorf("too long: %d", r.status)
+	}
+	a.must(204, change(soc.owner, map[string]any{"category": ""}))
+	if got := categories(); got != "|" {
+		t.Errorf("taken away: %q", got)
+	}
+}
+
+// Everybody in an Organization looks at all of it, and changes nothing. What only those who run it read is not in it, and
+// nobody else learns that it is there.
+func TestEverybodyInAnOrganizationSeesWhoIsWhere(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	harbor := a.organization(admin, "Harbor", "ann@example.com")
+	other := a.organization(admin, "Other", "olga@example.com")
+	team := func(in *team, name string) *team {
+		id := a.must(201, a.do("POST", in.at("/teams"), map[string]any{"name": name}, "Cookie", harbor.owner))["id"]
+		x := *in
+		x.id = id
+		return &x
+	}
+	night, day := team(harbor, "Night"), team(harbor, "Day")
+	nora, noras := night.member("nora@example.com")
+	dan, dans := day.member("dan@example.com")
+	harbor.member("amy@example.com")
+	day.invites(harbor.owner, map[string]any{"list": "ivy@example.com"})
+	var levels []any
+	for _, l := range sliceOf(sliceOf(a.must(200, a.do("GET", "/api/org", nil, "Cookie", harbor.owner))["organizations"])[0].(map[string]any)["levels"]) {
+		levels = append(levels, l.(map[string]any)["id"])
+	}
+	host := a.must(201, a.do("POST", harbor.at("/roles"), map[string]any{"name": "Host Analyst", "levelIds": levels}, "Cookie", harbor.owner))["id"].(float64)
+	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": host + 1, "people": chosen(nora)})
+	// A certification stands beside the Work Role, and has no levels.
+	lead := map[string]any{"name": "Team Lead", "kind": "certification", "levelIds": levels}
+	if r := a.do("POST", harbor.at("/roles"), lead, "Cookie", harbor.owner); r.status != 400 {
+		t.Errorf("a certification with levels: %d %v", r.status, r.body)
+	}
+	delete(lead, "levelIds")
+	cert := a.must(201, a.do("POST", harbor.at("/roles"), lead, "Cookie", harbor.owner))["id"]
+	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": cert, "people": chosen(nora)})
+	if r := a.do("POST", harbor.at("/roles"), map[string]any{"name": "Odd", "kind": "badge"}, "Cookie", harbor.owner); r.status != 400 {
+		t.Errorf("a kind there is not: %d", r.status)
+	}
+	a.must(204, a.do("POST", fmt.Sprintf("/api/learn/roles/%v/ask", host), map[string]any{"reason": "secret wish", "revision": 0}, "Cookie", dans))
+
+	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "join", "targetId": night.id, "people": chosen(dan)})
+	see := func(cookie string) string {
+		r := a.do("GET", "/api/org/chart", nil, "Cookie", cookie)
+		out := []string{fmt.Sprint(r.status)}
+		for _, x := range sliceOf(r.body["teams"]) {
+			x := x.(map[string]any)
+			var who []string
+			for _, p := range sliceOf(x["right"]) {
+				p := p.(map[string]any)
+				s := strings.TrimSuffix(p["email"].(string), "@example.com")
+				if p["owner"] == true {
+					s += "*"
+				}
+				if p["invited"] == true {
+					s += "?"
+				}
+				for _, w := range sliceOf(p["roles"]) {
+					w := w.(map[string]any)
+					s += fmt.Sprintf(" %v/%v/%v/%v", w["kind"], w["name"], w["level"], w["rank"])
+				}
+				who = append(who, s)
+			}
+			for _, w := range sliceOf(x["roles"]) {
+				if w := w.(map[string]any); w["asking"] != 0.0 || w["trainers"] != 0.0 {
+					t.Errorf("the chart says who asks or trains: %v", w)
+				}
+			}
+			out = append(out, fmt.Sprintf("%v%v", x["name"], who))
+		}
+		if strings.Contains(fmt.Sprint(r.body), "secret wish") {
+			t.Error("the chart holds a request")
+		}
+		return strings.Join(out, " ")
+	}
+	if got, want := see(noras), "200 Harbor[ann* amy] Day[dan ivy] Night[dan nora role/Host Analyst/Senior/2 certification/Team Lead//0]"; got != want {
+		t.Errorf("somebody in it sees %q, want %q", got, want)
+	}
+	if got, want := see(harbor.owner), "200 Harbor[ann* amy] Day[dan ivy?] Night[dan nora role/Host Analyst/Senior/2 certification/Team Lead//0]"; got != want {
+		t.Errorf("its Owner sees %q, want %q", got, want)
+	}
+	if got := see(other.owner); got != "200 Other[olga*]" {
+		t.Errorf("an Owner of another sees %q", got)
+	}
+	if got := see(admin); !strings.Contains(got, "Harbor[ann* amy]") || !strings.Contains(got, "Other[olga*]") {
+		t.Errorf("an Admin sees %q", got)
+	}
+	if m := a.do("GET", "/api/me", nil, "Cookie", noras); fmt.Sprint(m.body["sites"]) != "[learn arena org]" {
+		t.Errorf("their sites: %v", m.body["sites"])
+	}
+	// To look is all: every other route of Org is as shut as before.
+	for _, x := range []struct {
+		method, path string
+		body         any
+	}{{"GET", "/api/org", nil}, {"GET", harbor.at(""), nil}, {"GET", night.at("/people/page"), nil}, {"GET", fmt.Sprintf("/api/work-roles/%v", host), nil},
+		{"POST", night.at("/teams"), map[string]any{"name": "Mine"}}, {"POST", harbor.at("/invites"), map[string]any{"list": "x@example.com"}},
+		{"POST", harbor.at("/people"), map[string]any{"do": "remove", "people": chosen(dan)}}, {"POST", harbor.at("/roles"), map[string]any{"name": "Mine"}}} {
+		if r := a.do(x.method, x.path, x.body, "Cookie", noras); r.status != 403 {
+			t.Errorf("%s %s by somebody who only belongs: %d", x.method, x.path, r.status)
+		}
+	}
+	// Out of it, they see it no more, also where the page is open.
+	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "remove", "people": chosen(nora)})
+	if got := see(noras); got != "403" {
+		t.Errorf("taken out, they see %q", got)
+	}
+}
+
 func TestViewAsOwnerAndTrainerOnlyTakesRightsAway(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
@@ -699,8 +861,8 @@ func TestViewAsOwnerAndTrainerOnlyTakesRightsAway(t *testing.T) {
 		{soc.owner, "", "[learn arena teach org]", "200 [Analyst/true Operator/false]"},
 		{soc.owner, "owner", "[learn arena org]", "200 [Analyst/true]"},
 		{soc.owner, "trainer", "[learn arena teach org]", "200 [Operator/false]"},
-		{soc.owner, "instructor", "[learn arena teach]", "403 []"},
-		{soc.owner, "learner", "[learn arena]", "403 []"},
+		{soc.owner, "instructor", "[learn arena teach org]", "403 []"},
+		{soc.owner, "learner", "[learn arena org]", "403 []"},
 		{admin, "", "[learn arena teach org forge admin]", "200 [Analyst/true Operator/true]"},
 		{admin, "owner", "[learn arena org]", "200 [Analyst/true Operator/true]"},
 		{admin, "trainer", "[learn arena teach org]", "200 [Analyst/false Operator/false]"},
@@ -1060,7 +1222,7 @@ func TestAnOwnersInviteGivesNoServerRole(t *testing.T) {
 	if s := a.accept(ps["fresh@example.com"]["url"]); s != 200 {
 		t.Fatalf("an Owner's link: %d", s)
 	}
-	if got := a.whoami("Cookie", a.signIn("fresh@example.com")); got != `[learner] as "": [learn arena]` {
+	if got := a.whoami("Cookie", a.signIn("fresh@example.com")); got != `[learner] as "": [learn arena org]` {
 		t.Errorf("whom an Owner invites is %s", got)
 	}
 	for _, e := range a.auditEvents(admin, nil) {

@@ -31,6 +31,8 @@ type Login struct {
 
 	// Owner and Trainer say whether they work in an Organization or a Work Role now. Which ones, package org asks.
 	Owner, Trainer bool
+	// Member is whoever belongs to an Organization, and so may look at its people and teams, in whatever role they work.
+	Member bool
 	// Everywhere is an Admin, who works as Owner in every Organization and as Trainer in every Work Role.
 	Everywhere bool
 }
@@ -63,7 +65,7 @@ func (id *Identity) login(ctx context.Context, key []byte) (Login, error) {
 	if err != nil {
 		return Login{}, db.NoRow(err, ErrNoSession)
 	}
-	l := Login{Person: row.Person, Roles: RolesOf(row.Person, row.Owns, row.Trains), ViewAs: row.ViewAs, Owner: row.Owns, Trainer: row.Trains, Everywhere: row.Person.IsAdmin}
+	l := Login{Person: row.Person, Roles: RolesOf(row.Person, row.Owns, row.Trains), ViewAs: row.ViewAs, Owner: row.Owns, Trainer: row.Trains, Member: row.Belongs, Everywhere: row.Person.IsAdmin}
 	if l.ViewAs == "" {
 		return l, nil
 	}

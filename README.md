@@ -46,7 +46,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 **Run your organization.** Draw your teams as deep as they go and see who is where. Make a Work Role for each job people train for, with proficiency levels in your own words. Learners ask for a role, and its trainers or an Owner answer. [See how it works](docs/tour.md#run-an-organization). This is new since v0.3.0 and comes with the next release.
 
-![The teams of an Organization as a drawing: an arrow leads to each team, and each box names the people right there](docs/assets/teams.webp)
+![The home of an Organization: an arrow leads to each team, and each box names the people right there with their job and level](docs/assets/teams.webp)
 
 **Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
 
