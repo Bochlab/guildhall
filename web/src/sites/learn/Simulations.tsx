@@ -35,7 +35,7 @@ export function Simulations() {
       {list.isError && <ReadError what="Simulations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {list.isSuccess && all.length === 0 && (
-          <EmptyState art="/art/empty-ranges.png" title="No invitations now" action={<Button asChild variant="normal"><Link to="/courses">Open Courses</Link></Button>}>
+          <EmptyState art="/art/empty-ranges.png" title="No invitations yet" action={<Button asChild variant="normal"><Link to="/courses">Open Courses</Link></Button>}>
             <p>In a Simulation your instructor gives you a task and machines of your own, at a set time, and helps while you work.</p>
             <p className="mt-2">They choose who takes part. An invitation shows here and in your calendar.</p>
           </EmptyState>

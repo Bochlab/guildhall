@@ -24,7 +24,11 @@ A reusable exercise in Forge. It links to a published Range design for practice 
 
 **Simulation**
 
-One scheduled run of a Scenario. The instructor chooses participants, prepares a separate Range for each person, opens access and ends the run in Teach. Each participant sees their own invitation, workspace and results in Learn. Graded runs keep separate scores from the Course.
+One scheduled run of a Scenario. Whoever runs it chooses participants, prepares a separate Range for each person, opens access and ends the run in Teach. One of those who run it leads it, which participants see. Each participant sees their own invitation, workspace and results in Learn. Graded runs keep separate scores from the Course.
+
+**Suspend, remove, destroy**
+
+Three things that happen to one participant of a Simulation. Suspended, they cannot work in it for now. Removed, they are taken out and keep their results. Destroy deletes a Range, and is the only one of the three that touches machines.
 
 **Portfolio**
 

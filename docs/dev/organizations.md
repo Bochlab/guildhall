@@ -1,6 +1,6 @@
 # Organizations, Work Roles and Skillbooks
 
-**Batch 1 is built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker. Skillbooks, readiness and who runs a Simulation are still a plan. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
+**Batches 1 and 2 are built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker; then who runs a Simulation, and people who come late, pause, leave or need another Range. Skillbooks and readiness are still a plan. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
 
 An organization uses Guildhall to bring people into a work role: first training, then supervised work signed off by somebody who knows the job, then a certification that says they can work alone. The organization decides what a role asks for. Guildhall sets no deadlines, no minimum numbers and no requirements for trainers.
 
@@ -36,6 +36,7 @@ flowchart TD
 | Owner | Runs one Organization or more, or a team, with every team in it. It is not a server role: an Owner reads no server settings. |
 | Work Role | A job somebody is trained for, in one Organization. It gives no access to a site or a private Course. |
 | Trainer | A checkbox on a person, for one Work Role. They sign its line items and run its Simulations. They need not be an Instructor. |
+| Runs a Simulation | Whoever sees one in Teach and acts on it: Admins, the people named for it, and the Instructors of its Class, the trainers of its Work Role or every Instructor, as it was chosen. One of them **leads** it. |
 | Pipeline | What a Work Role asks before Qualified: a Path and any Simulations. It gives no access: private Courses are assigned through a Class or Campaign, as today. |
 | Skillbook | The list of what somebody must show on the job in a Work Role. |
 | Line item | One thing in a Skillbook to show and have signed. A required Simulation is a line item too. |
@@ -78,15 +79,15 @@ flowchart LR
 
 **Nobody approves, signs, marks or certifies themself**, whatever else they are. An Admin who must certify is first named an Owner, which the audit keeps. A Skillbook change is the one exception: a sole Owner can approve their own, as otherwise it could never be published.
 
-A trainer opens Org with the Work Roles they train, and Teach with Simulations alone. An Owner opens Org with their Organizations and manages the learners of the Classes these own. Neither gains grades, other Classes or people's records elsewhere.
+A trainer opens Org with the Work Roles they train, and Teach with Simulations alone: no Classes, no grades and no Simulation but those of their roles. An Owner opens Org with their Organizations and manages the learners of the Classes these own. Neither gains grades, other Classes or people's records elsewhere.
 
 ## Where it shows
 
 | Site | What is new |
 | --- | --- |
-| **Org**, the sixth site | *Home*: the requests that wait for this person, the Work Roles and what was decided lately. *Teams*: the Organization as a drawing and a table, with how many people are in each team and below it, and its levels. *Work Roles*: who asks, who is in it and its trainers, at each level. *People*: everybody, with one thing done for several at once, and invites. One switch at the top goes to another Organization or team. A trainer has Home and Work Roles alone. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*. |
+| **Org**, the sixth site | *Home*: the requests that wait for this person, the Work Roles and what was decided lately. *Teams*: the Organization as a drawing and a table, with how many people are in each team and below it, and its levels. *Work Roles*: who asks, who is in it, its trainers and its Simulations with who runs each, at each level. A Simulation that nobody is left to run waits on *Home*. *People*: everybody, with one thing done for several at once, and invites. One switch at the top goes to another Organization or team. A trainer has Home and Work Roles alone. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*. |
 | **Learn** | *Work Roles* in the menu: the roles a person has, those they asked for and those they can ask for. *Planned:* a role opens on its way, its Skillbook and its history, and **Submit for certification** appears there and as the next action on Home. |
-| **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. *Planned:* a Simulation says who can run it. |
+| **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. A Simulation says who can run it. |
 | **Forge** | Nothing new. Paths and Scenarios are made there as today, and a Work Role points at them. |
 | **Admin** | People > Organizations: make or retire one and name its first Owner. Accounts, their names and server rights stay here. |
 
@@ -98,7 +99,7 @@ A line item's text and a Skillbook's introduction are written with the Tiptap ed
 
 ## The tables
 
-Every change is an addition. No released table is rebuilt, and an installation without Organizations works as before. A draft of these tables was run on SQLite and Postgres, over a database with a live run, with a Skillbook of 100 items changed partway. Files 0001 to 0014 stay as they are.
+Every change is an addition. No released table is rebuilt, and an installation without Organizations works as before. A draft of these tables was run on SQLite and Postgres, over a database with a live run, with a Skillbook of 100 items changed partway. Files 0001 to 0016 stay as they are.
 
 `people`, `classes`, `study_paths`, `scenarios`, `simulations` and `simulation_seats` exist today. The other tables are new.
 
@@ -149,7 +150,19 @@ erDiagram
 | `simulation_staff` | further people named for this one run |
 | `simulation_seats.access` | `open`, `suspended` or `removed`. A removed seat keeps its results. |
 
-`simulations.instructor_id` stays and means who leads the run. Today it also decides who may touch it. That question moves to one query that every read, action and live stream asks.
+`simulations.instructor_id` stays and means who leads the run, and no more. Who may touch it is one question with one answer, `RunsOf` in `internal/catalog/simulation_access.go`. Every read, action and live update asks it when it happens, so a right that is taken away ends what was open.
+
+## Who runs a Simulation
+
+Whoever schedules one says who can run it, and can change it later. A trainer who is no Instructor schedules for a Work Role they train, with the people in that role, and sees nothing else of Teach.
+
+- **Nobody gives themself a right.** An Owner says who runs a Simulation of their Work Role, among the Instructors of their Organization. They do not run it by being its Owner, and never read who takes part. Whoever chooses others and leaves themself out says so on purpose, and loses it at once.
+- **When nobody is left**, it goes on as it is. Every Admin is told under Teach, and the Owners of its Work Role under Org. Whoever is named next finds the open requests for help and the cleanup there. Grades and results stay.
+- **Three different things**: *suspend* closes the seat of one participant for now, *remove* takes them out and keeps their results, *destroy* deletes one Range. Only the last touches machines. Removing asks beside it whether the Range goes too, and does not tick that by itself.
+- **People can come late** while it is scheduled, being prepared or live. *Add only* starts nothing. *Add and deploy* starts their Ranges, and shows first what these take and what the whole run takes then.
+- **Every change names the roster it was made on**, and one to a Range names that exact Range. Of two people at once, the second reads that it changed. An End wins over an addition.
+- **A Range is replaced in two steps**: destroy it, then deploy another once Ludus says that the first is gone. In one step, two of them could take the memory of one.
+- **An API key** makes Scenarios. It never schedules, runs or ends a Simulation.
 
 ### `0017`: Skillbooks
 
@@ -202,7 +215,7 @@ A signature given by mistake can be withdrawn with a reason until the person is 
 ## Rules the server holds
 
 - One place answers what a person may do in an Organization, a role and a run. `routes.go` gets two guards, one for Owners and one for Owners and trainers. The handler then checks which Organization or role it is, as it does for Ranges today. `rights_test.go` gets a column for each.
-- A right is read when it is used. Unticking a trainer or removing an Owner ends what they had open. Each request and each live answer asks again (`Orgs.act` in `internal/org`), so nothing has to be closed for it. When a Work Role comes to open a Simulation or a Course, `accessEnds` in `internal/db/grants.go` has to match the statements that take it away.
+- A right is read when it is used. Unticking a trainer or removing an Owner ends what they had open. Each request and each live answer asks again (`Orgs.act` in `internal/org`), so nothing has to be closed for it. `accessEnds` in `internal/db/grants.go` matches the statements that take a Simulation away, so that open pages and screens are asked again at once.
 - **View as** offers Owner and Trainer beside the other roles, and still only takes rights away.
 - Every decision names the revision it was made on. An old page cannot certify, sign or publish what has changed since.
 - An Owner sees names, emails, stages, signatures and dates for their own Organization. They see no answers, private notes or unreleased feedback, and nothing of a person's roles elsewhere.
@@ -247,13 +260,13 @@ flowchart LR
 | Batch | Issues | Works when |
 | --- | --- | --- |
 | 1. Org, built | [#247](https://github.com/Bochlab/guildhall/issues/247), [#207](https://github.com/Bochlab/guildhall/issues/207), [#208](https://github.com/Bochlab/guildhall/issues/208), [#209](https://github.com/Bochlab/guildhall/issues/209), [#210](https://github.com/Bochlab/guildhall/issues/210), [#248](https://github.com/Bochlab/guildhall/issues/248), [#229](https://github.com/Bochlab/guildhall/issues/229), [#249](https://github.com/Bochlab/guildhall/issues/249) | an Owner builds teams and roles, marks a trainer, and a learner asks for a role and gets it |
-| 2. Simulations | [#176](https://github.com/Bochlab/guildhall/issues/176), [#250](https://github.com/Bochlab/guildhall/issues/250), [#211](https://github.com/Bochlab/guildhall/issues/211), [#212](https://github.com/Bochlab/guildhall/issues/212), [#213](https://github.com/Bochlab/guildhall/issues/213), [#214](https://github.com/Bochlab/guildhall/issues/214) | a trainer who is no Instructor runs a Simulation, adds somebody late and hands it over |
+| 2. Simulations, built | [#176](https://github.com/Bochlab/guildhall/issues/176), [#250](https://github.com/Bochlab/guildhall/issues/250), [#211](https://github.com/Bochlab/guildhall/issues/211), [#212](https://github.com/Bochlab/guildhall/issues/212), [#213](https://github.com/Bochlab/guildhall/issues/213), [#214](https://github.com/Bochlab/guildhall/issues/214), [#257](https://github.com/Bochlab/guildhall/issues/257), [#258](https://github.com/Bochlab/guildhall/issues/258) | a trainer who is no Instructor runs a Simulation, adds somebody late and hands it over |
 | 3. Skillbooks | [#227](https://github.com/Bochlab/guildhall/issues/227), [#230](https://github.com/Bochlab/guildhall/issues/230), [#226](https://github.com/Bochlab/guildhall/issues/226), [#231](https://github.com/Bochlab/guildhall/issues/231), [#232](https://github.com/Bochlab/guildhall/issues/232), [#234](https://github.com/Bochlab/guildhall/issues/234), [#251](https://github.com/Bochlab/guildhall/issues/251), [#233](https://github.com/Bochlab/guildhall/issues/233) | one person goes from asking for a role to Certified, with the Skillbook changed on the way, and a leader reads how ready the teams are |
 | 4. Explain it | [#252](https://github.com/Bochlab/guildhall/issues/252), [#253](https://github.com/Bochlab/guildhall/issues/253) | somebody new adds the examples and understands them from the public page |
 | 5. Forge | #215 to #225, #235 to #239 | as those issues say. Questions are no longer matched to requirements. |
 | 6. Final pass | #240 to #243, then #244 and #245 if wanted | the whole way works across all six sites |
 
-An upgrade test with an active Simulation seat, on both databases ([#176](https://github.com/Bochlab/guildhall/issues/176)), comes in batch 2 before `simulation_seats` changes.
+`TestAnActiveSimulationSurvivesUpgradeAndRecovery` upgrades a database with an active Simulation seat, and restores it beside a new one, on SQLite and Postgres. Every later file that touches `simulation_seats` has to pass it.
 
 ## The public page
 

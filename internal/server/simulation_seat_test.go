@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"fmt"
+	"github.com/Bochlab/guildhall/internal/jobs"
 	"io"
 	"net"
 	"slices"
@@ -390,5 +391,47 @@ func TestOneSeatsRangeIsReplaced(t *testing.T) {
 	}
 	if s := d.seat(path, beaID); s["rangeId"] != other || s["state"] != "deployed" {
 		t.Errorf("the other seat: %v", s)
+	}
+}
+
+// A Range that Ludus does not remove while the Simulation goes on is said to be stuck, also of somebody who was taken out,
+// and only an Admin starts its removal again.
+func TestAStuckRemovalShowsWhileItGoesOn(t *testing.T) {
+	t.Parallel()
+	d := newDrill(t)
+	_, coach := d.person("coach", true)
+	alexID, _ := d.person("alex", false)
+	beaID, _ := d.person("bea", false)
+	path := d.run(coach, "Pair", nil, alexID, beaID)
+	d.up(coach, path)
+	x := d.seat(path, alexID)["rangeId"].(float64)
+	issues := func() any {
+		return sliceOf(d.must(200, d.do("GET", "/api/teach/simulations/page", nil, "Cookie", coach))["items"])[0].(map[string]any)["issues"]
+	}
+	if issues() != 0.0 {
+		t.Fatal("something waits before anything went wrong")
+	}
+	d.rg.Stop(t.Context())
+	d.ludus.FailDeleteOnce(rangeOf(t, d.ludus, fmt.Sprintf("guildhallp%v", alexID)).RangeID)
+	d.must(200, d.act(coach, path, "seat", map[string]any{"personId": alexID, "access": "removed", "destroy": true}))
+	if s := d.seat(path, alexID); s["cleanup"] != "removing" {
+		t.Errorf("on its way: %v", s)
+	}
+	d.sql("UPDATE jobs SET attempts=$1 WHERE kind='destroy' AND target=$2", jobs.Tries-1, int64(x))
+	d.start()
+	d.waitTrail(d.admin, x, "range.destroy_gave_up")
+	eventually(t, "a stuck removal", func() bool { return d.seat(path, alexID)["cleanup"] == "stalled" })
+	if d.seat(path, alexID)["cleanupId"] != x || d.see(coach, path)["seats"].([]any)[0].(map[string]any)["cleanupId"] != nil {
+		t.Error("an Admin alone reads which job it is")
+	}
+	if issues() != 1.0 {
+		t.Errorf("the list says that %v wait", issues())
+	}
+	retry := fmt.Sprintf("%s/ranges/%v/retry", path, x)
+	d.must(403, d.do("POST", retry, nil, "Cookie", coach))
+	d.must(200, d.do("POST", retry, nil, "Cookie", d.admin))
+	eventually(t, "the Range gone", func() bool { return d.seat(path, alexID)["rangeId"] == nil })
+	if s := d.seat(path, beaID); s["state"] != "deployed" || d.see(d.admin, path)["state"] != "live" || issues() != 0.0 {
+		t.Errorf("afterwards: %v, %v wait", s, issues())
 	}
 }

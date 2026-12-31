@@ -120,6 +120,7 @@ test("upload a Range design, test it, and publish it", async () => {
   // One Check refuses is kept as a draft, which says what is wrong and where, and cannot be released.
   const upload = async (project: string, over = false) => {
     const chosen = page.waitForEvent("filechooser")
+    await page.locator("summary").filter({ hasText: "More" }).click()
     await page.getByRole("button", { name: "Bring in files" }).click()
     await page.getByRole("button", { name: /^Upload an archive/ }).click()
     await (await chosen).setFiles({ name: "content.tar.gz", mimeType: "application/gzip", buffer: archiveOf(project) })

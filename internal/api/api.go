@@ -3282,7 +3282,7 @@ type TemplateReview struct {
 // ActiveCourse is one learner on their retained Course release.
 type ActiveCourse struct {
 	// Tries is how often they pressed Submit in NextUnit, on any version, without passing it.
-	Tries int `json:"tries,omitempty"`
+	Tries         int    `json:"tries,omitempty"`
 	NextUnit      string `json:"nextUnit,omitempty"`
 	RangeState    string `json:"rangeState,omitempty"`
 	CourseTrainee `tstype:",extends"`

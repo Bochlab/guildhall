@@ -55,7 +55,7 @@ test.use({ actionTimeout: 10_000 })
 
 test("empty pages say what a Simulation is and where one comes from", async () => {
   await p.lena.goto("/simulations")
-  await expect(main(p.lena).getByText("No invitations now")).toBeVisible()
+  await expect(main(p.lena).getByText("No invitations yet")).toBeVisible()
   await look(p.lena, "learn-runs-empty")
   await p.ines.goto("/teach/active")
   await expect(main(p.ines).getByText("No Courses in progress")).toBeVisible()

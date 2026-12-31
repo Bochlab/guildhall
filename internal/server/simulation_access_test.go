@@ -266,6 +266,9 @@ func TestOnlyThoseChosenRunASimulation(t *testing.T) {
 			t.Errorf("chosen: %s: %d %v", what, r.status, r.body)
 		}
 	}
+	if r := d.who(one, byName, map[string]any{"by": "named", "people": []any{threeID}}); r.status != 400 || r.body["code"] != "leave" {
+		t.Errorf("gave it away without saying so: %d %v", r.status, r.body)
+	}
 	d.must(200, d.who(one, byName, map[string]any{"by": "named", "people": []any{threeID}, "leave": true}))
 	sees("who was chosen instead", three, "By name,Everybody")
 	sees("who left it", one, "By Class,Everybody")

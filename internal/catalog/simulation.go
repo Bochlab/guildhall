@@ -903,7 +903,10 @@ func (c *Catalog) SimulationDirectory(ctx context.Context, by identity.Login) ([
 			}
 			continue
 		}
-		if r.Access != SeatOpen { // nothing waits for them
+		if r.Access != SeatOpen { // nobody waits there, but a Range that cannot be removed still takes its memory
+			if cleanup(seat) == "stalled" {
+				run.Issues++
+			}
 			continue
 		}
 		if r.NeedsHelp {
