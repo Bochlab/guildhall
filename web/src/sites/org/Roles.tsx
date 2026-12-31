@@ -33,7 +33,7 @@ export function Roles() {
             {parts.map(({ o, roles }) => (
               <section key={o.id} aria-labelledby={`roles-${o.id}`}>
                 <h2 id={`roles-${o.id}`} className="section-title mb-3">{o.name}</h2>
-                <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">{roles.map((r) => <RoleCard key={r[0].id} levels={r} />)}</div>
+                <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{roles.map((r) => <RoleCard key={r[0].id} levels={r} />)}</div>
               </section>
             ))}
           </div>

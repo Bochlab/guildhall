@@ -24,15 +24,20 @@ Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; 
 
 ## Programs come first
 
-**What a person can do in a page, a program can do through the API, and an agent through MCP.** People build on Guildhall: a dashboard of an Organization's readiness, a report in another system, a command line, their own agent. So a new feature is finished when it has, in the same pull request:
+**What people would build on or automate has an API and MCP from its first pull request.** Not every route: most only draw one page or press one button, and stay private. Ask what somebody would do with it outside Guildhall, and offer it in this order:
 
-1. an operation in the [API reference](../api.md), with an example that `site/reference.mjs` checks against the types and handlers;
+| | What | Today |
+| --- | --- | --- |
+| 1 | **Results to read**: where people stand, for a dashboard, a report or another system | what people did in Courses, as [xAPI statements](../api.md#learning-records), and an Organization's people, teams and Work Roles. Next: standing in a Course and a Class, and readiness |
+| 2 | **Work that repeats or comes in bulk** | content in the Forge; people, teams and Work Roles of an Organization |
+| 3 | **Things done now and then** | only when somebody has a use for it |
+| never | signing in, naming who holds power, letting people in, approving, signing, publishing, erasing, and a learner's own work | a person does these |
+
+What is offered has, together:
+
+1. an operation in the [API reference](../api.md), with an example that `site/reference.mjs` checks against the types and handlers. Offer the answer somebody needs in one read, not the pieces a page is drawn from;
 2. a kind of API key that opens it: `keyRoutes`, `orgKeyRoutes` or `orgEditRoutes` in `internal/server/forge.go`. A key opens one area, acts as its person with fewer rights, and reading and changing are separate where somebody would want to only read;
 3. an MCP tool where an agent would use it (`internal/mcp`). A tool sends the same requests with the same key, so it can do nothing the API cannot. One that changes several things shows what it would do first.
-
-Some things stay with a signed-in person: signing in, naming who holds power, letting people in, approving, signing and publishing, erasing, and a learner's own work.
-
-`internal/server/programs_test.go` lists each route that no program uses, with the reason, and fails for a new route with neither. Routes from before this rule are in its part "not offered yet", which only gets shorter.
 
 ## Decisions
 
