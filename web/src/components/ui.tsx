@@ -8,9 +8,11 @@ import { dropUnsaved, unsavedTitles } from "@/lib/unsaved"
 
 const SignOut = lazy(() => import("@/shared/SignOut"))
 
-/** A button, or with asChild the link inside it drawn as one. The primary one is the page's next step: there is one. */
+/** A button, or with asChild the link inside it drawn as one. The primary one is the page's next step: there is one. What
+ * adds something is green (add), what changes it is gold (edit), and what ends it or takes it away is red (danger), each with
+ * its word. look.test.ts holds the buttons to that. */
 export function Button({ variant = "primary", size, asChild, className = "", children, ...props }: ComponentProps<"button"> & {
-  variant?: "primary" | "normal" | "plain" | "danger"; size?: "sm" | "icon" | "icon-sm"; asChild?: boolean
+  variant?: "primary" | "normal" | "plain" | "add" | "edit" | "danger"; size?: "sm" | "icon" | "icon-sm"; asChild?: boolean
 }) {
   const look = `btn ${variant} ${size?.replace("-", " ") ?? ""} ${className}`
   if (asChild) return cloneElement(children as ReactElement<{ className?: string }>, { ...props, className: look })

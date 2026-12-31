@@ -41,7 +41,7 @@ export function Classes() {
   return (
     <>
       <PageHeader title="Classes">
-        {!form && <Button variant="normal" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
+        {!form && <Button variant="add" onClick={() => setForm("invite")}><UserPlus aria-hidden /> Invite people</Button>}
         {!form && all.length > 0 && <Button onClick={() => setForm("make")}><Plus aria-hidden /> New Class</Button>}
       </PageHeader>
       {form === "invite" && <InviteForm onClose={() => setForm(undefined)} />}
@@ -230,12 +230,12 @@ function ClassWorkspace({ id }: { id: number }) {
         {classes.isSuccess && classes.data.some((c) => c.id !== id) && <ClassSwitch id={id} classes={classes.data} />}
         {g && n > 0 && <ClassAssign id={id} />}
         {g?.yours && !inviting && (
-          <Button variant={n > 0 ? "normal" : "primary"} onClick={() => {
+          <Button variant={n > 0 ? "add" : "primary"} onClick={() => {
             if (!showPeople) setParams({ tab: "people" })
             setInviting(true)
           }}><UserPlus aria-hidden /> Invite people</Button>
         )}
-        {g && me?.isAdmin && classes.data && <Button variant="normal" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Change</Button>}
+        {g && me?.isAdmin && classes.data && <Button variant="edit" onClick={() => setRenaming(true)}><Pencil aria-hidden /> Change</Button>}
       </PageHeader>
       {classes.isError && <ReadError what="The Class selector" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} className="mb-4" />}
       {g?.instructors.length === 0 && <Note tone="warn" className="mb-4">Nobody teaches this Class now. {me?.isAdmin ? "Add an Instructor under People." : "Ask an Admin to add an Instructor."}</Note>}
@@ -255,7 +255,7 @@ function ClassWorkspace({ id }: { id: number }) {
           </EmptyState>
         )}
         {showPeople && (g.yours ? <People id={id} name={g.name} instructors={g.instructors} gives={(classes.data?.find((c) => c.id === id)?.assigned ?? []).map((a) => a.kind === "campaign" ? `${a.title}, a Campaign` : a.title)} /> : <ReadOnlyPeople g={g} />)}
-        {me?.isAdmin && <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" onClick={() => setDeleting(true)}>Delete Class</Button>}
+        {me?.isAdmin && <Button variant="danger" className="mt-4.5" onClick={() => setDeleting(true)}>Delete Class</Button>}
         {deleting && me?.isAdmin && <DeleteClass id={id} name={g.name} n={n} onCancel={() => setDeleting(false)} />}
       </>}
     </>
@@ -536,8 +536,8 @@ function People({ id, name, instructors, gives }: { id: number; name: string; in
       {people.isError && <ReadError what="The people" error={people.error} onRetry={() => people.refetch()} retrying={people.isFetching} className="mb-3" />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <p className="min-w-[min(100%,16rem)] flex-1 text-small text-muted">Whoever you add stays in their other Classes too.</p>
-        <Button type="button" variant="normal" size="sm" onClick={() => setAdding("learners")}><UserPlus aria-hidden /> Add learners</Button>
-        <Button type="button" variant="plain" size="sm" aria-expanded={adding === "instructor"} onClick={() => setAdding(adding === "instructor" ? undefined : "instructor")}>Add an Instructor</Button>
+        <Button type="button" variant="add" size="sm" onClick={() => setAdding("learners")}><UserPlus aria-hidden /> Add learners</Button>
+        <Button type="button" variant="add" size="sm" aria-expanded={adding === "instructor"} onClick={() => setAdding(adding === "instructor" ? undefined : "instructor")}>Add an Instructor</Button>
       </div>
       {adding === "instructor" && <div className="mb-4 border-b border-line pb-4"><PersonFinder query={staff} label="Find an Instructor" action="Have them teach it" busy={busy} onPick={(p) => put(p.id, "instructor", () => setAdding(undefined))} /></div>}
       {error && <Note tone="bad" role="alert" className="mb-3">{error.message}</Note>}
@@ -551,7 +551,7 @@ function People({ id, name, instructors, gives }: { id: number; name: string; in
                 <option value="instructor">Instructor</option>
               </select>
             ) : <span className="w-36 px-3 text-muted">Learner</span>}
-            <Button type="button" variant="plain" size="sm" disabled={busy} onClick={() => put(p.id, "out")}>Remove<span className="sr-only"> {p.email}</span></Button>
+            <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => put(p.id, "out")}>Remove<span className="sr-only"> {p.email}</span></Button>
           </li>
         ))}
       </ul>

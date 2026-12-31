@@ -73,7 +73,7 @@ const asText = (name: string, label: string, markdown: (source: string) => strin
     return (
       <NodeViewWrapper className={picked(selected)}>
         <div contentEditable={false} onPointerDownCapture={press}>
-          <div className="mb-1 flex items-center justify-between gap-2 text-small text-muted">{label}<span className="flex-1" />{drawn && open && <Button type="button" variant="plain" size="sm" onClick={() => setByHand(!byHand)}>{byHand ? "As text" : "Draw it"}</Button>}<Button type="button" variant="normal" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}<span className="sr-only"> {label.toLowerCase()}</span></Button></div>
+          <div className="mb-1 flex items-center justify-between gap-2 text-small text-muted">{label}<span className="flex-1" />{drawn && open && <Button type="button" variant="plain" size="sm" onClick={() => setByHand(!byHand)}>{byHand ? "As text" : "Draw it"}</Button>}<Button type="button" variant={open ? "normal" : "edit"} size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}<span className="sr-only"> {label.toLowerCase()}</span></Button></div>
           {open && byHand && <Suspense fallback={<p className="p-3">Loading...</p>}><DiagramEdit source={source} set={(source) => updateAttributes({ source })} /></Suspense>}
           {open && !byHand && <textarea ref={field} aria-label={label + " as text"} rows={Math.min(14, source.split("\n").length + 1)} className="input mb-2 h-auto font-mono text-small" value={source} onChange={(e) => updateAttributes({ source: e.target.value })} />}
           {!(open && byHand) && <CourseMarkdown courseId={0} {...from} text={markdown(source)} />}

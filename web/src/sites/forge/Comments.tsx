@@ -103,8 +103,8 @@ export function PendingRemarks({ remarks, d, r }: { remarks: Remarks; d: Project
                   <p className="[overflow-wrap:anywhere] text-muted">{spotOf(x)}{x.revision !== r.revision && `, written on revision ${x.revision}`}</p>
                   <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{x.body}</p>
                   <span className="mt-1 flex gap-1.5">
-                    <Button type="button" variant="plain" size="sm" onClick={() => setOpen(x)}><Pencil aria-hidden /> Change<span className="sr-only"> the comment on {spotOf(x)}</span></Button>
-                    <Button type="button" variant="plain" size="sm" onClick={() => remarks.set({ ...x, body: "" })}><Trash2 aria-hidden /> Remove<span className="sr-only"> the comment on {spotOf(x)}</span></Button>
+                    <Button type="button" variant="edit" size="sm" onClick={() => setOpen(x)}><Pencil aria-hidden /> Change<span className="sr-only"> the comment on {spotOf(x)}</span></Button>
+                    <Button type="button" variant="danger" size="sm" onClick={() => remarks.set({ ...x, body: "" })}><Trash2 aria-hidden /> Remove<span className="sr-only"> the comment on {spotOf(x)}</span></Button>
                   </span>
                 </li>
               ))}
@@ -153,7 +153,7 @@ export function Comment({ c, w, go, here }: { c: ReviewComment; w: Work; /** wit
       {act.isError && <Note tone="bad" role="alert" className="mt-2">{act.error.message}</Note>}
       {writing === null ? (
         <span className="mt-2 flex flex-wrap gap-2">
-          <Button type="button" variant="normal" size="sm" onClick={() => { act.reset(); setWriting(c.changes) }}>{c.answer ? "Change the answer" : "Answer"}<span className="sr-only"> to the comment on {name}</span></Button>
+          <Button type="button" variant={c.answer ? "edit" : "normal"} size="sm" onClick={() => { act.reset(); setWriting(c.changes) }}>{c.answer ? "Change the answer" : "Answer"}<span className="sr-only"> to the comment on {name}</span></Button>
           <Button type="button" variant="normal" size="sm" disabled={act.isPending} onClick={() => send(c.answer, !c.doneBy)}>{c.doneBy ? <><RotateCcw aria-hidden /> Open again</> : <><Check aria-hidden /> Mark as done</>}<span className="sr-only">: the comment on {name}</span></Button>
         </span>
       ) : (

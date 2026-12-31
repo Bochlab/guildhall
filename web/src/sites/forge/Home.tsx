@@ -28,7 +28,7 @@ export function Home() {
       <PageHeader title="The Forge" line="Create Courses and the Ranges they use. Test and publish here, then assign in Teach.">
         <Button asChild variant="normal"><Link to="/forge/library/ready">Ready-made</Link></Button>
         <Button asChild variant="normal"><Link to="/forge/ranges">Range designs</Link></Button>
-        <Button asChild variant="normal"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New Course</Link></Button>
+        <Button asChild variant="add"><Link to="/forge/projects?new=1"><Plus aria-hidden /> New Course</Link></Button>
       </PageHeader>
       {forge.isError && <ReadError what="The Forge" error={forge.error} onRetry={() => forge.refetch()} retrying={forge.isFetching} stale={!!forge.data} className="mb-4" />}
       {forge.isPending && <Loading what="the projects" />}

@@ -92,8 +92,8 @@ test("an Owner makes teams, levels and a Work Role", async () => {
   const site = (await (await olive.request.get("/api/org")).json()) as { organizations: { id: number; name: string }[] }
   id.org = site.organizations.find((o) => o.name.startsWith("Harbor"))!.id
   id.cyber = site.organizations.find((o) => o.name === "Cybersecurity")!.id
-  for (const [name, up] of [["Finance", id.org], ["Information Technology", id.org], ["Day watch", id.cyber], ["Night watch", id.cyber]] as const) id[name] = await made(`/api/org/${up}/teams`, { name, description: "", retired: false })
-  id["Red team"] = await made(`/api/org/${id["Night watch"]}/teams`, { name: "Red team", description: "", retired: false })
+  for (const [name, up] of [["Finance", id.org], ["Information Technology", id.org], ["Day Watch", id.cyber], ["Night Watch", id.cyber]] as const) id[name] = await made(`/api/org/${up}/teams`, { name, description: "", retired: false })
+  id["Red Team"] = await made(`/api/org/${id["Night Watch"]}/teams`, { name: "Red Team", description: "", retired: false })
   await change(id.org, "join", id.Finance, [id.amara]).catch(() => {}) // nobody belongs yet: refused, as the next step invites them
   await olive.reload()
   await main(olive).getByRole("button", { name: "Change the levels" }).click()
@@ -132,22 +132,22 @@ test("an Owner invites new and known people, and retries who changed meanwhile",
   // Several people into a team, of whom one is moved in another tab before the confirmation.
   for (const name of ["Amara Diallo", "Bruno Keller"]) await main(olive).getByRole("checkbox", { name: new RegExp(`^Select ${name}`) }).check()
   await olive.getByLabel("What to do").selectOption({ label: "Add to a team" })
-  await olive.getByLabel("Team", { exact: true }).selectOption(String(id["Day watch"]))
+  await olive.getByLabel("Team", { exact: true }).selectOption(String(id["Day Watch"]))
   await button(olive, "See what changes").click()
   await expect(box(olive).getByText("2 people will change. Nothing is changed yet.")).toBeVisible()
-  await change(id.org, "join", id["Day watch"], [id.bruno])
+  await change(id.org, "join", id["Day Watch"], [id.bruno])
   await box(olive).getByRole("button", { name: /^Add 2 people/ }).click()
   await expect(box(olive).getByText("1 person changed, 1 not.")).toBeVisible()
   await checkAll(olive, "a change with one failure")
   await shots(olive, "org-change-failed")
-  await change(id["Day watch"], "remove", 0, [id.bruno]) // and out again, so that there is something to do
+  await change(id["Day Watch"], "remove", 0, [id.bruno]) // and out again, so that there is something to do
   await box(olive).getByRole("button", { name: "Look at them again" }).click()
   await box(olive).getByRole("button", { name: /^Add 1 person/ }).click()
   await expect(box(olive).getByText("1 person changed.")).toBeVisible()
   await box(olive).getByRole("button", { name: "Close" }).last().click()
 
-  await change(id.org, "join", id["Night watch"], [id.chen, id.dana, id.lena])
-  await change(id.org, "join", id["Red team"], [id.elif, id.farid])
+  await change(id.org, "join", id["Night Watch"], [id.chen, id.dana, id.lena])
+  await change(id.org, "join", id["Red Team"], [id.elif, id.farid])
   await change(id.org, "join", id["Information Technology"], [id.grace])
   await change(id.org, "assign", id.host, [id.amara, id.chen, id.elif, id.theo])
   await change(id.cyber, "assign", id.network, [id.dana, id.farid])
@@ -156,8 +156,12 @@ test("an Owner invites new and known people, and retries who changed meanwhile",
 test("a learner asks for a Work Role, and a trainer of it answers", async () => {
   await lena.goto("/profile")
   await lena.getByLabel(/What people see/).fill("Lena Fischer")
+  // What everybody is called comes last here, and the menu, which only knows that list, shows the new name too.
+  await lena.route("**/api/names", async (r) => { await new Promise((go) => setTimeout(go, 500)); await r.continue() })
   await lena.getByRole("button", { name: "Save name" }).click()
   await expect(lena.getByRole("heading", { level: 1, name: "Lena Fischer" })).toBeVisible()
+  await expect(lena.getByRole("link", { name: /^Lena Fischer/ })).toBeVisible()
+  await lena.unroute("**/api/names")
   await shots(lena, "learn-profile")
   await to(lena, "Learn", "Work Roles")
   await expect(main(lena).getByText("You have no Work Role yet.")).toBeVisible()
@@ -209,17 +213,19 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
 test("an Owner sees everybody's place, and nothing of another Organization", async () => {
   await to(olive, "Org", "Teams")
   await olive.getByLabel("Organization or team").selectOption({ label: "Harbor Security Operations" })
-  await expect(main(olive).getByRole("row", { name: /Night watch/ })).toContainText("5")
+  await expect(main(olive).getByRole("row", { name: /Night Watch/ })).toContainText("5")
   await expect(main(olive).getByRole("group", { name: /^Teams of/ }).locator(".react-flow__edge-path")).toHaveCount(6) // an arrow leads to each team
   expect(await main(olive).getByRole("group", { name: /^Teams of/ }).locator(".react-flow__edge-path").evaluateAll((all) => all.every((e) => /^url\(/.test(e.getAttribute("marker-end") ?? "")))).toBe(true)
   await checkAll(olive, "the teams")
   await shots(olive, "org-teams")
-  await main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("button", { name: /Red team/ }).click()
-  await expect(olive.getByLabel("Organization or team")).toHaveValue(String(id["Red team"]))
-  await expect(main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("list", { name: "Right in Red team" })).toContainText("Elif Aydin")
+  await main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("button", { name: /Red Team/ }).click()
+  await expect(olive.getByLabel("Organization or team")).toHaveValue(String(id["Red Team"]))
+  await expect(main(olive).getByRole("group", { name: /^Teams of/ }).getByRole("list", { name: "Right in Red Team" })).toContainText("Elif Aydin")
   await shots(olive, "org-teams-chosen")
   // It can be dragged and zoomed, and put back.
-  const view = main(olive).locator(".react-flow__viewport"), start = await view.getAttribute("style")
+  const view = main(olive).locator(".react-flow__viewport")
+  await expect(view).not.toHaveAttribute("style", /translate\(0px, 0px\)/) // it stands where it starts, after the pictures' sizes
+  const start = await view.getAttribute("style")
   await button(olive, "Zoom out").click()
   await expect(view).not.toHaveAttribute("style", start!)
   await button(olive, "Show it as it was").click()

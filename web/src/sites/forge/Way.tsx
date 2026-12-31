@@ -172,7 +172,7 @@ export function Way({ d, me, at, w, remarks, view, show, fix }: { d: ProjectDeta
     others: [`Next: ${by} approves it. ${open?.makers.includes(me.email) ? "You made it, so you cannot." : `You cannot: ${open?.whyNot}.`}`, undefined, takeBack],
     nobody: [me.isAdmin ? "Someone else has to approve it, and nobody else here can." : "Someone else has to approve it, and nobody here can. Ask an Admin to invite someone, or to let people publish on their own.",
       me.isAdmin && <Button asChild><Link to="/admin/settings/forge"><Settings aria-hidden /> Let me publish on my own</Link></Button>,
-      <>{me.isAdmin && <Button asChild variant="normal"><Link to="/admin/people"><UserPlus aria-hidden /> Invite someone</Link></Button>}{takeBack}</>],
+      <>{me.isAdmin && <Button asChild variant="add"><Link to="/admin/people"><UserPlus aria-hidden /> Invite someone</Link></Button>}{takeBack}</>],
     approved: [open?.problem ? <>It could not go live: {open.problem}{open.triesAt && <> Guildhall tries again at {minute(open.triesAt)}.</>}</> : "It goes live once Ludus holds what it needs.",
       <Button disabled={live.isPending} onClick={() => live.mutate(open!)}><RotateCcw aria-hidden /> {live.isPending ? "Trying..." : "Try again now"}</Button>, takeBack],
     done: ["", p.kind === "course" && mayEnter(me, "teach") && <Button asChild variant="normal"><Link to={`/teach/assignments/new?course=${encodeURIComponent(p.slug)}`}>Assign it</Link></Button>, <InLibrary p={p}>View published release</InLibrary>],

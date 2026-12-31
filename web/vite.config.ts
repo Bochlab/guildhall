@@ -38,7 +38,7 @@ const wasm = (): Plugin => ({
   },
 })
 
-const SITES = ["learn", "arena", "teach", "forge", "admin"]
+const SITES = ["learn", "arena", "teach", "org", "forge", "admin"]
 /** To notice when a site grows by accident. It may be raised for a good reason: say it in the pull request. */
 const START_KB = 150
 /** The packages only the Forge's editor loads. */

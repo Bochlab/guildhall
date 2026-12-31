@@ -122,7 +122,7 @@ function LimitsForm({ saved, onSave, busy, locked, children }: { locked: boolean
         : "Ranges made outside Guildhall are not counted: keep their RAM free below the Server Budget."}</Note>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || locked || !dirty}><Save aria-hidden /> {busy ? "Saving..." : "Save"}</Button>
-        {dirty && <Button type="button" variant="plain" onClick={() => setV(saved)}>Discard changes</Button>}
+        {dirty && <Button type="button" variant="danger" onClick={() => setV(saved)}>Discard changes</Button>}
         {!dirty && <span className="text-small text-muted">No unsaved changes.</span>}
         {children}
       </div>

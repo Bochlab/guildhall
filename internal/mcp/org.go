@@ -46,7 +46,7 @@ type (
 	}
 	newTeam struct {
 		In          int64  `json:"in" about:"the id of the Organization or team it goes in"`
-		Name        string `json:"name" about:"such as Night shift; one name once in what it is in"`
+		Name        string `json:"name" about:"such as Night Shift; one name once in what it is in"`
 		Description string `json:"description,omitempty" about:"what the team is for"`
 	}
 	newRole struct {

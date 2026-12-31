@@ -145,7 +145,7 @@ function Plan({ plan, name, group, org, busy, error, onGo, onBack }: {
       {error && <Note tone="bad" role="alert">{error}</Note>}
       <div className="flex flex-wrap gap-2">
         {links + joins > 0 && <Button disabled={busy} onClick={() => onGo(renew)}>{links ? `Invite ${people(links)}${others ? ` and add ${others}` : ""}` : `Put ${people(joins)} in ${name}`}</Button>}
-        <Button variant={links + joins > 0 ? "plain" : "normal"} disabled={busy} onClick={onBack}>Change the list</Button>
+        <Button variant="edit" disabled={busy} onClick={onBack}>Change the list</Button>
       </div>
       {plan.people.length > 0 && (
         <Table label="People on the list" head={["Person", "Now", "Then", "What happens"]}>

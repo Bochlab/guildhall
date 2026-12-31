@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Plus } from "lucide-react"
+import { Archive, Pencil, Plus } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
@@ -30,7 +30,7 @@ export function Organizations() {
       {list.isError && <ReadError what="The Organizations" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} className="mb-4" />}
       {list.isPending && <Loading what="the Organizations" />}
       {list.data && (tops.length ? (
-        <Table label="Organizations" head={["Organization", "Owners", "People", "Teams", "Work Roles", null]}>
+        <Table label="Organizations" head={["Organization", "Owners", "People", "Teams", "Work Roles", null]} nums={["People", "Teams", "Work Roles"]}>
           {tops.map((o) => (
             <tr key={o.id}>
               <td>
@@ -38,15 +38,15 @@ export function Organizations() {
                   {o.description && <span className="block text-small text-muted">{o.description}</span>}</span>
               </td>
               {o.owners.length ? <Cell label="Owners">{o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</Cell> : o.retired ? <NoCell /> : <Cell label="Owners"><Badge tone="warn">No Owner</Badge></Cell>}
-              <Cell label="People">{o.people}</Cell>
-              <Cell label="Teams">{teams(o)}</Cell>
-              <Cell label="Work Roles">{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size}</Cell>
+              <Cell label="People" num>{o.people}</Cell>
+              <Cell label="Teams" num>{teams(o)}</Cell>
+              <Cell label="Work Roles" num>{new Set(o.roles.filter((r) => !r.archived).map((r) => r.name)).size}</Cell>
               <td>
                 <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
                   {o.retired ? <Back o={o} /> : <>
                     <Button type="button" variant="normal" size="sm" onClick={() => setDoing({ owners: o.id })}>Owners<span className="sr-only"> of {o.name}</span></Button>
-                    <Button type="button" variant="plain" size="sm" onClick={() => setDoing({ change: o })}>Edit<span className="sr-only"> {o.name}</span></Button>
-                    <Button type="button" variant="plain" size="sm" onClick={() => setDoing({ retire: o })}>Retire<span className="sr-only"> {o.name}</span></Button>
+                    <Button type="button" variant="edit" size="sm" onClick={() => setDoing({ change: o })}><Pencil aria-hidden /> Edit<span className="sr-only"> {o.name}</span></Button>
+                    <Button type="button" variant="danger" size="sm" onClick={() => setDoing({ retire: o })}><Archive aria-hidden /> Retire<span className="sr-only"> {o.name}</span></Button>
                   </>}
                 </span>
               </td>
@@ -97,7 +97,7 @@ function Retire({ o, teams, onClose }: { o: Organization; teams: number; onClose
 function Back({ o }: { o: Organization }) {
   const m = useChange(o)
   return <>
-    <Button type="button" variant="normal" size="sm" disabled={m.isPending} onClick={() => m.mutate({ name: o.name, description: o.description, retired: false })}>Bring back<span className="sr-only"> {o.name}</span></Button>
+    <Button type="button" variant="add" size="sm" disabled={m.isPending} onClick={() => m.mutate({ name: o.name, description: o.description, retired: false })}>Bring back<span className="sr-only"> {o.name}</span></Button>
     {m.isError && <Note tone="bad" role="alert" className="w-full">{m.error.message}</Note>}
   </>
 }
@@ -117,7 +117,7 @@ function Owners({ o, onClose }: { o?: Organization; onClose: () => void }) {
               <li key={p.id} className="flex items-center gap-2.5 px-3 py-2">
                 <Avatar email={p.email} avatar={p.avatar} size={30} />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b className="block">{nameOf(p.email, p.name)}</b><span className="block text-small text-muted">{p.email}</span></span>
-                <Button type="button" variant="plain" size="sm" onClick={() => { set.reset(); setEnding(p) }}>Remove<span className="sr-only"> {p.email} as Owner</span></Button>
+                <Button type="button" variant="danger" size="sm" onClick={() => { set.reset(); setEnding(p) }}>Remove<span className="sr-only"> {p.email} as Owner</span></Button>
               </li>
             ))}
           </ul>

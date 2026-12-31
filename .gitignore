@@ -17,9 +17,15 @@ guildhall.lock
 
 # Agent local state
 /AGENTS.override.md
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/guildhall-*
 /.codex/
-/.claude/
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/guildhall-*
 /.claude-plugin/
 /.mcp.json
 /opencode.json

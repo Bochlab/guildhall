@@ -119,7 +119,7 @@ export function RefusedNote() {
   return r && (
     <Note tone="warn" role="alert" className="mb-3">
       <p>This cannot be changed here: {r.why}. Nothing was changed.</p>
-      <Button variant="normal" size="sm" className="mt-1.5" onClick={() => go({ file: r.file, line: r.line })}>Change it in the file, line {r.line}</Button>
+      <Button variant="edit" size="sm" className="mt-1.5" onClick={() => go({ file: r.file, line: r.line })}>Change it in the file, line {r.line}</Button>
     </Note>
   )
 }
@@ -232,12 +232,12 @@ export function Lines({ y, at, label, add, hint, max, chars = 200, options }: { 
           <Fragment key={i}><Undo y={y} list={at} i={i} />
           <div className="flex items-end gap-1.5">
             {options ? <SelectField {...p} options={options} /> : <TextField {...p} max={chars} rows={chars > 200 ? 2 : undefined} />}
-            {!w.linked && <Button type="button" variant="plain" size="icon" aria-label={"Remove " + label.toLowerCase() + " " + (i + 1)} onClick={() => remove(at, i, label.toLowerCase() + " " + (i + 1))}><Trash2 aria-hidden /></Button>}
+            {!w.linked && <Button type="button" variant="danger" size="icon" aria-label={"Remove " + label.toLowerCase() + " " + (i + 1)} onClick={() => remove(at, i, label.toLowerCase() + " " + (i + 1))}><Trash2 aria-hidden /></Button>}
           </div></Fragment>
         )
       })}
       <Undo y={y} list={at} i={all.length} />
-      {!w.linked && all.length < max && <Button type="button" variant="normal" size="sm" className="mt-2" onClick={() => { if (y.run((s) => addItem(s, at, ""), at)) focus(id([...at, all.length])) }}><Plus aria-hidden /> {add}</Button>}
+      {!w.linked && all.length < max && <Button type="button" variant="add" size="sm" className="mt-2" onClick={() => { if (y.run((s) => addItem(s, at, ""), at)) focus(id([...at, all.length])) }}><Plus aria-hidden /> {add}</Button>}
     </fieldset>
   )
 }
@@ -265,7 +265,7 @@ export function Small({ y, list, i, n, name }: { y: Yaml; list: Path; i: number;
     <span className="flex gap-0.5">
       <Button type="button" variant="plain" size="icon-sm" aria-label={"Move " + name + " up"} disabled={i === 0} onClick={() => y.run((s) => moveItem(s, list, i, i - 1), list)}><ArrowUp aria-hidden /></Button>
       <Button type="button" variant="plain" size="icon-sm" aria-label={"Move " + name + " down"} disabled={i >= n - 1} onClick={() => y.run((s) => moveItem(s, list, i, i + 1), list)}><ArrowDown aria-hidden /></Button>
-      <Button type="button" variant="plain" size="icon-sm" aria-label={"Remove " + name} onClick={() => remove(list, i, name)}><Trash2 aria-hidden /></Button>
+      <Button type="button" variant="danger" size="icon-sm" aria-label={"Remove " + name} onClick={() => remove(list, i, name)}><Trash2 aria-hidden /></Button>
     </span>
   )
 }

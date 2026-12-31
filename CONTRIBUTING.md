@@ -56,7 +56,7 @@ You are welcome to do the same. It needs the tools of all the suites: Docker wit
 | Area | Files and guides |
 | --- | --- |
 | Server and API | `cmd/guildhall/`, `internal/`, [architecture](docs/dev/architecture.md) |
-| React UI | `web/`, [design](docs/dev/design/README.md), [glossary](docs/dev/glossary.md) |
+| React UI | `web/`, [design](docs/dev/design/README.md), every part on one page with `npm --prefix web run gallery`, [glossary](docs/dev/glossary.md) |
 | Starter content | [Authoring instructions](starter/AGENTS.md) and skills in `starter/.agents/`. `starter.go` embeds the Courses, blueprints and roles. |
 | Test runner and packaging | `scripts/` and [CI workflows](.github/workflows) |
 | Installation | `charts/`, `deploy/`, `compose.yaml`, `Dockerfile` |
@@ -69,7 +69,7 @@ Run `go generate ./...` after changing `internal/api`, the database schema or `i
 
 Compose mounts `certs/` read-only. Its only tracked file is an empty placeholder so Docker can mount the directory on a fresh checkout. Keep certificates, private keys and `.env` local. If you set `GUILDHALL_DATA_DIR`, choose a directory outside the checkout. The Go code for loading certificates lives in `internal/certs/`.
 
-The public site's search index is generated at `dist/site/search.json`. Edit the guides or `site/build.mjs` to change it. Keep build output and personal agent settings out of commits.
+The public site's search index is generated at `dist/site/search.json`. Edit the guides or `site/build.mjs` to change it. Keep build output and personal agent settings out of commits. Of `.agents/` and `.claude/` only the skills named `guildhall-` are tracked.
 
 ## Project constraints
 

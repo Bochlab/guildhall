@@ -57,7 +57,7 @@ function Pages({ initial, email, slug, reload, sheet }: { sheet?: string; initia
     </div>
     <p id={help} className="text-small text-muted">Autosaved to your account for this Course version. Leave out credentials and personal data.</p>
     {notes && sheet && !conflict && !book.notes.includes(sheet) && [...withSheet].length <= limit &&
-      <Button className="w-fit" type="button" variant="normal" size="sm" onClick={() => update(withSheet)}>
+      <Button className="w-fit" type="button" variant="add" size="sm" onClick={() => update(withSheet)}>
         <FileText aria-hidden /> Add this Sheet to notes
       </Button>}
     {!text.trim() && !conflict && (!notes || !sheet) && <Button className="w-fit" type="button" variant="normal" size="sm" onClick={() => update(templates[page])}>
@@ -66,7 +66,7 @@ function Pages({ initial, email, slug, reload, sheet }: { sheet?: string; initia
     <ReportEditor key={page} value={text} onChange={update} label={notes ? "Course notes" : "Course report"} describedBy={help} readOnly={conflict} invalid={[...text].length > limit} />
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-small text-muted">{[...text].length.toLocaleString()} / 32,000</span>
-      {notes && !conflict && <Button type="button" variant="normal" size="sm" disabled={!text.trim() || over} onClick={() => {
+      {notes && !conflict && <Button type="button" variant="add" size="sm" disabled={!text.trim() || over} onClick={() => {
         draft.edit({ ...book, report: combined })
         setPage("report")
       }}>Add to report <ArrowRight aria-hidden /></Button>}

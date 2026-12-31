@@ -77,7 +77,7 @@ function GuideBody({ id }: { id: number }) {
         <div className="flex gap-2"><Button disabled={save.isPending} onClick={() => save.mutate()}>Save notes</Button><Button variant="plain" disabled={save.isPending} onClick={() => setDraft(undefined)}>Cancel</Button></div>
       </> : <>
         {notes && <p className="whitespace-pre-wrap">{notes}</p>}
-        <Button className="w-fit" variant="normal" onClick={() => { save.reset(); setDraft({ revision, notes }) }}>{notes ? "Edit notes" : "Add coaching notes"}</Button>
+        <Button className="w-fit" variant={notes ? "edit" : "add"} onClick={() => { save.reset(); setDraft({ revision, notes }) }}>{notes ? "Edit notes" : "Add coaching notes"}</Button>
       </>}
     </div>
     {!units.size && <EmptyState small title="No built-in answers for this release">Add a walkthrough in Instructor notes.</EmptyState>}

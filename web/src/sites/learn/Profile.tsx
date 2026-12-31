@@ -35,7 +35,7 @@ export function Profile() {
       <div className="mb-4.5 flex flex-wrap items-center gap-4">
         <Avatar email={me.email} avatar={me.avatar} size={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="[overflow-wrap:anywhere]">{nameOf(me.email)}</h1>
+          <h1 className="[overflow-wrap:anywhere]">{nameOf(me.email, me.name)}</h1>
           <p className="text-muted"><span className="[overflow-wrap:anywhere]">{me.email}</span> · {roleOfMe(me)}</p>
         </div>
       </div>
@@ -63,7 +63,7 @@ export function Profile() {
                 <b id="password-title">Password</b>
                 <p className="text-small text-muted">Changing it signs you out everywhere else.</p>
               </div>
-              {!changing && <Button type="button" variant="normal" onClick={() => { change.reset(); setChanging(true) }}>Change password</Button>}
+              {!changing && <Button type="button" variant="edit" onClick={() => { change.reset(); setChanging(true) }}>Change password</Button>}
               {change.isSuccess && !changing && <p role="status" className="w-full text-small text-green">Password changed.</p>}
               {changing && (
                 <form onSubmit={submit} className="grid w-full gap-1.5 pt-1 sm:grid-cols-2" aria-labelledby="password-title">
@@ -171,7 +171,7 @@ function KeysCard({ kinds }: { kinds: string[] }) {
                   <b className="[overflow-wrap:anywhere]">{k.name}</b> {Date.parse(k.expiresAt) < Date.now() && <Badge tone="bad">Expired</Badge>}
                   <p className="text-small text-muted">{OPENS[k.opens]?.name ?? k.opens} · until {day(k.expiresAt)} · {k.usedAt ? <>last used {minute(k.usedAt)}</> : "never used"}</p>
                 </div>
-                <Button type="button" size="sm" variant="plain" onClick={() => { revoke.reset(); setEnding(k) }}>Revoke<span className="sr-only"> {k.name}</span></Button>
+                <Button type="button" size="sm" variant="danger" onClick={() => { revoke.reset(); setEnding(k) }}>Revoke<span className="sr-only"> {k.name}</span></Button>
               </li>
             ))}
           </ul>
@@ -179,7 +179,7 @@ function KeysCard({ kinds }: { kinds: string[] }) {
         <form key={made?.id} className="flex flex-wrap items-end gap-2.5 border-t border-line pt-2.5" aria-labelledby="keys-title" onSubmit={(e) => { e.preventDefault(); make.mutate(Object.fromEntries(new FormData(e.currentTarget))) }}>
           <KeyFor kinds={kinds} />
           <KeyFields />
-          <Button type="submit" variant="normal" disabled={make.isPending}><Plus aria-hidden /> Make a key</Button>
+          <Button type="submit" variant="add" disabled={make.isPending}><Plus aria-hidden /> Make a key</Button>
         </form>
         {make.isError && <Note tone="bad" role="alert" className="mt-2">{make.error.message}</Note>}
       </div>

@@ -349,7 +349,7 @@ function Roles({ x, at }: { x: Design; at: Path }) {
           <Fragment key={i}><Undo y={x.config} list={at} i={i} as="li" />
           <li id={[...at, i].join("/")} tabIndex={-1} className="flex items-center gap-2 text-small">
             <span className="min-w-0 flex-1 font-mono text-small [overflow-wrap:anywhere]">{r || "Written by hand"}{r && live.data && isNew(r) && <span className="block font-sans text-gold">New: an Admin has to approve it.</span>}</span>
-            {!w.linked && <Button type="button" variant="plain" size="icon-sm" aria-label={"Remove the role " + r} onClick={() => remove(i)}><Trash2 aria-hidden /></Button>}
+            {!w.linked && <Button type="button" variant="danger" size="icon-sm" aria-label={"Remove the role " + r} onClick={() => remove(i)}><Trash2 aria-hidden /></Button>}
           </li></Fragment>
         ))}
         <Undo y={x.config} list={at} i={used.length} as="li" />
@@ -430,7 +430,7 @@ export function NetworkView({ x }: { x: Design }) {
         ))}
         <Undo y={y} list={at} i={rules.length} as="li" />
       </ol>
-      {!w.linked && <Button variant="normal" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
+      {!w.linked && <Button variant="add" size="sm" className="mt-3" onClick={() => { if (addRule(y, fresh)) focus([...at, rules.length].join("/")) }}>Add a rule</Button>}
       {!w.linked && <NetworkRound y={y} />}
     </Panel>
   )

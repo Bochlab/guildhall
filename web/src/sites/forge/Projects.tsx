@@ -208,7 +208,7 @@ function SourceRow({ s, projects, onPulled }: { s: Source; projects: number; onP
         )}
       </div>
       <Button variant="normal" size="sm" disabled={pull.isPending} onClick={() => pull.mutate(undefined)}><Download aria-hidden /> {pull.isPending ? "Pulling..." : "Pull"}<span className="sr-only"> {s.url}</span></Button>
-      <Button variant="plain" size="sm" onClick={() => { unlink.reset(); setAsking(true) }}><Unlink aria-hidden /> Unlink<span className="sr-only"> {s.url}</span></Button>
+      <Button variant="danger" size="sm" onClick={() => { unlink.reset(); setAsking(true) }}><Unlink aria-hidden /> Unlink<span className="sr-only"> {s.url}</span></Button>
       {(pull.error ?? s.problem) && <Note tone="bad" role={pull.isError ? "alert" : undefined} className="w-full">{pull.isError ? pull.error.message : `The last pull failed: ${s.problem}`}</Note>}
       {asking && (
         <ConfirmWindow title="Unlink this repository?" action="Unlink" tone="primary" busy={unlink.isPending} onConfirm={() => unlink.mutate(undefined)} onCancel={() => setAsking(false)}>

@@ -84,12 +84,13 @@ export function Listing({ what, list, total, shown, found, search, onSearch, onM
 
 /** A table in its panel, which on a phone shows a card for each row: every cell but the first is a Cell, with its own
  * label. head: a column's name, or none to show. */
-export function Table({ label, head, className = "", children }: { label: string; head: (ReactNode | null)[]; className?: string; children: ReactNode }) {
+/** nums: the names of the columns that hold a number, which stands in their middle (Cell num). */
+export function Table({ label, head, nums = [], className = "", children }: { label: string; head: (ReactNode | null)[]; nums?: string[]; className?: string; children: ReactNode }) {
   return (
     <div className="panel min-w-0 p-0">
       <div className="relative overflow-x-auto px-2 py-1.5" tabIndex={0} role="region" aria-label={label}>
         <table className={`cards ${className}`}>
-          <thead><tr>{head.map((h, i) => <th key={i}>{h ?? <span className="sr-only">Actions</span>}</th>)}</tr></thead>
+          <thead><tr>{head.map((h, i) => <th key={i} className={nums.includes(String(h)) ? "num" : undefined}>{h ?? <span className="sr-only">Actions</span>}</th>)}</tr></thead>
           <tbody>{children}</tbody>
         </table>
       </div>
@@ -101,6 +102,6 @@ export function Table({ label, head, className = "", children }: { label: string
 export const NoCell = ({ children }: { children?: ReactNode }) => <td className="text-muted max-sm:hidden">-{children}</td>
 
 /** A cell under its column's name, which it says itself on a phone. */
-export const Cell = ({ label, className, children }: { label: string; className?: string; children: ReactNode }) => (
-  <td className={className}><span className="lbl">{label}</span><div className="min-w-0">{children}</div></td>
+export const Cell = ({ label, num, className = "", children }: { label: string; num?: boolean; className?: string; children: ReactNode }) => (
+  <td className={`${num ? "num " : ""}${className}` || undefined}><span className="lbl">{label}</span><div className="min-w-0">{children}</div></td>
 )

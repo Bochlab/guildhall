@@ -561,7 +561,7 @@ hall /api/org
       "levels": [{"id": 1, "name": "Basic"}, {"id": 2, "name": "Senior"}, {"id": 3, "name": "Master"}],
       "roles": [{"id": 9, "name": "Host Analyst", "level": "Senior", "people": 4, "asking": 1, "trainers": 2}]
     },
-    {"id": 5, "parentId": 3, "within": ["Harbor Security Operations"], "name": "Night shift", "people": 8, "here": 8}
+    {"id": 5, "parentId": 3, "within": ["Harbor Security Operations"], "name": "Night Shift", "people": 8, "here": 8}
   ],
   "waiting": []
 }
@@ -580,7 +580,7 @@ hall /api/org/3
 ```json
 {
   "id": 3,
-  "classes": [{"id": 4, "name": "Autumn intake", "learners": 12}],
+  "classes": [{"id": 4, "name": "Autumn Intake", "learners": 12}],
   "lately": [],
   "retired": []
 }
@@ -611,7 +611,7 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
       "name": "Sam Reyes",
       "member": true,
       "owner": false,
-      "teams": [{"id": 5, "name": "Night shift"}],
+      "teams": [{"id": 5, "name": "Night Shift"}],
       "roles": [{"id": 9, "name": "Host Analyst, Senior", "state": "active"}],
       "trains": [],
       "classes": []
@@ -678,7 +678,7 @@ Makes a team in this Organization or team.
 | `description` | string | what it is for |
 
 ```bash
-hall /api/org/3/teams -d '{"name": "Night shift", "description": "Watches from 22 to 6."}'
+hall /api/org/3/teams -d '{"name": "Night Shift", "description": "Watches from 22 to 6."}'
 ```
 
 ```json
@@ -698,7 +698,7 @@ The key's person runs what the team is in. An Organization itself is an Admin's 
 | `retired` | boolean, required | whether it is retired |
 
 ```bash
-hall /api/org/5 -d '{"name": "Night watch", "description": "", "retired": false}'
+hall /api/org/5 -d '{"name": "Night Watch", "description": "", "retired": false}'
 ```
 
 ### Set the proficiency levels

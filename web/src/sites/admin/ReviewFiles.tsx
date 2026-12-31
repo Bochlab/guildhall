@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from "react"
 import type { ContentFile } from "@/api/types"
 import { CopyButton } from "@/components/more"
+import { languageOf } from "@/lib/language"
 
 const Highlight = lazy(() => import("@/shared/Highlight"))
-const languages: Record<string, string> = { hcl: "hcl", yml: "yaml", yaml: "yaml", json: "json", sh: "bash", bash: "bash", ps1: "powershell", py: "python" }
 const sections: Record<string, string> = {
   tasks: "Steps to run", defaults: "Default settings", vars: "Variables", handlers: "Triggered steps",
   meta: "Role information and dependencies", templates: "File templates",
@@ -18,7 +18,7 @@ export function ReviewFiles({ files }: { files: ContentFile[] }) {
 function File({ file: f }: { file: ContentFile }) {
   const [open, setOpen] = useState(false)
   const ext = f.path.split(".").pop()?.toLowerCase() ?? ""
-  const language = Object.hasOwn(languages, ext) ? languages[ext] : undefined
+  const language = languageOf(f.path)
   const folder = f.path.split("/")[0]
   const hint = ext === "hcl" ? "Image build instructions" : Object.hasOwn(sections, folder) ? sections[folder] : undefined
   return <li className="min-w-0">
@@ -31,7 +31,7 @@ function File({ file: f }: { file: ContentFile }) {
         ? <p className="px-3 pb-2 text-small text-muted">Binary file, {f.size} bytes.</p>
         : <>
           <div className="flex items-center justify-between border-t px-3 py-1.5 text-small text-muted">
-            <span>{ext === "hcl" ? "Packer HCL" : language?.toUpperCase() ?? "Text"} · {f.size.toLocaleString()} bytes</span>
+            <span>{ext === "hcl" ? "Packer HCL" : (language.toUpperCase() || "Text")} · {f.size.toLocaleString()} bytes</span>
             <CopyButton text={f.text} label="Copy file" />
           </div>
           <pre role="region" aria-label={f.path} tabIndex={0} className="source-code max-h-96 overflow-auto border-t p-3 font-mono text-small leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">

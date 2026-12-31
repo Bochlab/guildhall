@@ -54,7 +54,7 @@ export function Selected({ of, shown, empty, children }: { of: Selection; shown:
           {of.list.map((p) => (
             <li key={p.id} className="flex items-center gap-2 border-b border-line pb-1 last:border-0">
               <FaceOf p={p} />
-              <Button type="button" variant="plain" size="icon-sm" onClick={() => of.toggle(p)}><X aria-hidden /><span className="sr-only">Take out {p.email}</span></Button>
+              <Button type="button" variant="danger" size="icon-sm" onClick={() => of.toggle(p)}><X aria-hidden /><span className="sr-only">Take out {p.email}</span></Button>
             </li>
           ))}
         </ul>

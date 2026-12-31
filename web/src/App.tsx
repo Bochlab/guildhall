@@ -57,7 +57,8 @@ export function App() {
   }, [email, who])
 
   // What people are called, before a page names one. Without it they go by their emails.
-  const names = useQuery({ queryKey: ["names"], queryFn: async () => { const list = await api<Named[]>("/api/names"); setNames(list); return list }, enabled: !!me.data && !me.data.launched })
+  const names = useQuery({ queryKey: ["names"], queryFn: async () => { const list = await api<Named[]>("/api/names"); setNames(list); return list }, enabled: !!me.data && !me.data.launched,
+    notifyOnChangeProps: ["data", "isFetched"] }) // a new name is drawn when it comes, on every page
 
   // Only until the first answer: signed out, a later read has no data again, and a page taken away for it would lose what
   // was typed and what a refusal said.

@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react"
+import { lazy, Suspense, useState, type ReactNode } from "react"
 import { CopyButton } from "@/components/more"
 import { Button } from "@/components/ui"
 import { FormWindow, Window } from "@/components/Window"
 import { KeyFields, MadeKey, useMakeKey } from "@/shared/MakeKey"
 
+const Highlight = lazy(() => import("@/shared/Highlight"))
 const address = () => `${location.origin}/mcp`
 
 // The key is typed at a prompt, so it is in no command and no shell history, and lies in the person's home, not in a
@@ -82,7 +83,7 @@ function Lines({ title, text, label, children }: { title: string; text: string; 
     <li>
       <h3 className="part">{title}</h3>
       <p className="mt-0.5 mb-1.5 text-small text-muted">{children}</p>
-      <pre tabIndex={0} aria-label={title} role="group" className="input h-auto max-h-60 overflow-auto font-mono text-small leading-[1.6] whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+      <pre tabIndex={0} aria-label={title} role="group" className="source-code input h-auto max-h-60 overflow-auto font-mono text-small leading-[1.6] whitespace-pre-wrap [overflow-wrap:anywhere]"><Suspense fallback={text}><Highlight source={text} language="bash" /></Suspense></pre>
       <CopyButton key={text} text={text} label={label} className="mt-2" />
     </li>
   )

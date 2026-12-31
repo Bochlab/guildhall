@@ -118,7 +118,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
           {r.why && <span className="my-1 block font-mono [overflow-wrap:anywhere]">{r.why}</span>}
           {failed && <>
             {reads && r.error && (compact ? " The deploy log under Ranges says more." : " The deploy log below says more.")} Destroy this Range and launch it again. {me?.isAdmin || me?.isInstructor ? "If it fails again, its Range design needs a look." : "If it fails again, tell your Instructor."}
-            <Button variant="normal" size="sm" className="mt-2 flex w-fit enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
+            <Button variant="danger" size="sm" className="mt-2 flex w-fit" disabled={locked} onClick={() => setAsking(true)}><Trash2 aria-hidden /> Destroy</Button>
           </>}
         </Note>
       )}
@@ -166,7 +166,7 @@ export function Detail({ r, showOwner, canExtend, compact, art, lead = true, onO
             <RotateCcw aria-hidden /> Reset
           </Button>
         )}
-        <Button variant="plain" size="sm" className="ml-auto enabled:text-danger" disabled={locked} onClick={() => setAsking(true)}>
+        <Button variant="danger" size="sm" className="ml-auto" disabled={locked} onClick={() => setAsking(true)}>
           <Trash2 aria-hidden /> {queued ? (showOwner ? "Take out of the Launch Queue" : "Leave the Launch Queue") : "Destroy"}
         </Button>
       </div>}

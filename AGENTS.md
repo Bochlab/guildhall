@@ -67,7 +67,7 @@ See a new test fail before you trust it: run it without the change it is for, or
 | How the parts fit, and which decisions hold | `docs/dev/architecture.md`, which links one page per area |
 | Calls to Ludus, the tunnel, the grader | `docs/dev/ludus.md` |
 | A test that fails for no clear reason | `docs/dev/testing.md` |
-| A React page | `docs/dev/design/README.md` |
+| A React page | The skill `.agents/skills/guildhall-ui`, then `docs/dev/design/README.md`, the contract for the look. `npm --prefix web run gallery` shows every part |
 | Organizations, Work Roles, trainers, Skillbooks | `docs/dev/organizations.md`, the plan and its order |
 | A drawing or map, or the page editor | `docs/dev/rich-ui.md` |
 | A route, an API key or an MCP tool | `docs/dev/architecture.md#programs-come-first` and `docs/api.md` |

@@ -94,7 +94,7 @@ export function LudusLink() {
                   </Item>
                 )}
               </dl>
-              {!(l.urlFromEnv && l.keyFromEnv) && <Button variant="normal" className="mt-4" onClick={() => setChanging(true)}><KeyRound aria-hidden /> {l.urlFromEnv ? "Replace the key" : l.keyFromEnv ? "Change the server" : "Replace the key or server"}</Button>}
+              {!(l.urlFromEnv && l.keyFromEnv) && <Button variant="edit" className="mt-4" onClick={() => setChanging(true)}><KeyRound aria-hidden /> {l.urlFromEnv ? "Replace the key" : l.keyFromEnv ? "Change the server" : "Replace the key or server"}</Button>}
               <div className="mt-4 border-t pt-1"><WireGuardAddress link={l} /></div>
               </>}
             </section>

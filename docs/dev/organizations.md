@@ -227,7 +227,7 @@ The statements of what people did in Courses can be read today, by a [record rea
 
 ## Examples that ship with it
 
-An empty Org offers **Add examples**: Help desk, Networking team, Red team, Blue team and SOC. Each has one to three Work Roles with a short Skillbook, a pipeline of the Courses that come with Guildhall and a Simulation where one fits. They show how the parts connect, and an Owner edits them like their own.
+An empty Org offers **Add examples**: Help Desk, Networking Team, Red Team, Blue Team and SOC. Each has one to three Work Roles with a short Skillbook, a pipeline of the Courses that come with Guildhall and a Simulation where one fits. They show how the parts connect, and an Owner edits them like their own.
 
 They are files under `starter/`, not rows added by an upgrade, so nobody finds them uninvited. **Remove examples** deletes each one that nobody has joined and lists those it kept.
 

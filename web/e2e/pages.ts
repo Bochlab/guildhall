@@ -64,7 +64,7 @@ const CAME = {
     id.org = await made("/api/organizations", { name: "Harbor Security Operations", description: "Watches the harbor's networks", retired: false })
     await post(`/api/organizations/${id.org}/owners`, { personId: owner, owner: true })
     const cyber = await made(`/api/org/${id.org}/teams`, { name: "Cybersecurity", description: "", retired: false })
-    const night = await made(`/api/org/${cyber}/teams`, { name: "Night watch", description: "", retired: false })
+    const night = await made(`/api/org/${cyber}/teams`, { name: "Night Watch", description: "", retired: false })
     await made(`/api/org/${id.org}/teams`, { name: "Finance", description: "", retired: false })
     await post(`/api/org/${night}/invites`, { list: "learner@example.com" })
     const site = (await (await page.request.get("/api/org")).json()) as { organizations: { id: number; levels: { id: number }[] }[] }

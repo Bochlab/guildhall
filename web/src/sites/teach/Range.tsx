@@ -51,7 +51,7 @@ function HeldRange({ above }: { above: Step }) {
   const failed = r.state === "failed"
   const leaving = r.state === "destroying"
   const destroy = (
-    <Button variant="normal" className="enabled:text-danger" disabled={one.isError} onClick={() => setAsking(true)}>
+    <Button variant="danger" disabled={one.isError} onClick={() => setAsking(true)}>
       <Trash2 aria-hidden /> {r.state === "queued" ? "Take out of the Launch Queue" : "Destroy"}
     </Button>
   )

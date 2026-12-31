@@ -25,6 +25,56 @@ test("bars, headings and fields come from the shared parts", () => {
   expect(own).toEqual([])
 })
 
+/** What a button does to a thing, by its first word, and the look that says so. */
+const DOES = {
+  add: /^(?:Add|New|Invite|Bring back|Enable|Approve)\b/, edit: /^(?:Edit|Change|Rename|Replace)\b/,
+  danger: /^(?:Remove|Retire|Delete|Destroy|Unlink|Revoke|Erase|Disable|End|Archive|Discard|Take out|Sign everyone out|Decline|Reject)\b/,
+}
+/** The same by its icon, where the words come from elsewhere. */
+const DRAWS = { add: /<(?:Plus|UserPlus)\b/, edit: /<Pencil\b/, danger: /<(?:Trash2|Archive)\b/ }
+const INNER = String.raw`(?:[^>{]|=>|\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\})*`
+
+test("a button that adds is green, one that changes is gold and one that takes away is red", () => {
+  let seen = 0
+  const off = Object.entries(sources).flatMap(([f, s]) => [...s.matchAll(new RegExp(`<Button\\b(${INNER})>(.*?)</Button>`, "gs"))].flatMap(([, props, inside]) => {
+    const says = inside.replace(new RegExp(`<${INNER}>`, "g"), "").trim().replace(/^\{[^}]*\? "/, "") // the first of two words, too
+    const look = (Object.keys(DOES) as (keyof typeof DOES)[]).find((k) => DOES[k].test(says)) ?? (Object.keys(DRAWS) as (keyof typeof DOES)[]).find((k) => DRAWS[k].test(inside))
+    if (!look) return []
+    seen++
+    // The page's one next step keeps its own look.
+    const variant = /variant=(?:"\w+"|\{[^}]*\})/.exec(props)?.[0] ?? "primary"
+    return /primary/.test(variant) || variant.includes(`"${look}"`) ? [] : [`${f}: ${says.slice(0, 40) || inside.slice(0, 40)} is ${variant}, not ${look}`]
+  }))
+  expect(seen).toBeGreaterThan(60)
+  expect(off).toEqual([])
+  // Its color comes with the look, never by hand.
+  expect(Object.entries(sources).filter(([, s]) => /<Button\b[^>]*text-(?:danger|gold|green)\b/.test(s)).map(([f]) => f)).toEqual([])
+})
+
+/** The highlighter itself, and what is no code: a log, what somebody copied, what a Check found, and a diagram that cannot be read. */
+const PLAIN = ["shared/Highlight.tsx", "shared/Range.tsx", "shared/console/Panel.tsx", "shared/RangeUnit.tsx", "shared/Diagram.tsx", "edit/page/blocks.tsx"]
+
+test("code is shown in the colors of its language", () => {
+  expect(Object.entries(sources).filter(([f, s]) => /<pre\b/.test(s) && !/import\(?.*Highlight"|from ".*Highlight"/.test(s) && !PLAIN.some((p) => f.endsWith(p))).map(([f]) => f)).toEqual([])
+})
+
+/** The words of a state that every page shows, and their color: green is done, gold needs a look or is under way, red went
+ * wrong, gray is over or not begun, blue only tells. */
+const STATES: Record<string, string[]> = {
+  ok: ["Passed", "Published", "Completed", "Built", "Submitted", "Approved", "Released", "Verified"], warn: ["In progress", "Waiting for review", "Building", "Required", "Unsaved changes", "Draft changes"],
+  bad: ["Failed", "Past due", "Not passed", "Problem", "Disabled"], dim: ["Not started", "Retired", "Archived", "Ended", "Cancelled", "Closed", "Optional", "Practice"], info: ["You", "Staff", "Linked"],
+}
+
+test("a state has the same color on every page", () => {
+  const badges = Object.entries(sources).flatMap(([f, s]) => [...s.matchAll(/<Badge tone="(\w+)">(?:<\w+[^>]*\/>)?\s*([A-Z][^<{]*)<\/Badge>/g)].map((m) => ({ f, tone: m[1], word: m[2].trim() })))
+  expect(badges.length).toBeGreaterThan(40)
+  const off = badges.filter((b) => Object.entries(STATES).some(([tone, words]) => tone !== b.tone && words.includes(b.word)))
+  // Any other word, too, has one color wherever it stands.
+  const seen = new Map<string, string>()
+  for (const b of badges) if ((seen.get(b.word) ?? b.tone) !== b.tone) off.push(b); else seen.set(b.word, b.tone)
+  expect(off).toEqual([])
+})
+
 type Color = [number, number, number, number]
 const hex = (h: string): Color => {
   const v = h.slice(1).replace(/^(.)(.)(.)$/, "$1$1$2$2$3$3")

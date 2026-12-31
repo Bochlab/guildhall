@@ -41,13 +41,13 @@ function Inside({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
     <>
       <PageHeader title="People" line="Belonging to an Organization changes no Class, grade or right. Tick people to do one thing for all of them.">
         <Switch all={all} one={one} go={go} />
-        {!inviting && <Button type="button" variant={of.list.length ? "normal" : "primary"} onClick={() => invite(true)}><UserPlus aria-hidden /> Invite people</Button>}
+        {!inviting && <Button type="button" variant={of.list.length ? "add" : "primary"} onClick={() => invite(true)}><UserPlus aria-hidden /> Invite people</Button>}
       </PageHeader>
       {inviting && <InviteForm org={{ id: one.id, name: one.name, classes: page.data?.classes ?? [] }} onClose={() => invite(false)} />}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
         <div className="min-w-0">
           <Listing what="people" {...paged(l)} onClear={() => setOnly("")}
-            empty={<EmptyState title={`Nobody is in ${one.name} yet`} action={<Button type="button" variant="normal" onClick={() => invite(true)}>Invite people</Button>}>Invite people, or add somebody from the Organization to this team.</EmptyState>}
+            empty={<EmptyState title={`Nobody is in ${one.name} yet`} action={<Button type="button" variant="add" onClick={() => invite(true)}>Invite people</Button>}>Invite people, or add somebody from the Organization to this team.</EmptyState>}
             filters={
               <span className="flex items-center gap-2">
                 <Label htmlFor="only" className="text-small font-semibold">Show</Label>

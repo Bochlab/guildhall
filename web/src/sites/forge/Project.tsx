@@ -325,7 +325,7 @@ function UnitTest({ r, unit, runs, me, canTest, lead }: { r: Release; unit: stri
       {!!range && t?.rangeEnds && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-small text-muted">
           <span>Its Range goes by itself at {minute(t.rangeEnds)}.</span>
-          <Button variant="plain" size="sm" disabled={end.isPending} onClick={() => end.mutate(undefined)}><Trash2 aria-hidden /> {end.isPending ? "Destroying..." : "Destroy it now"}<span className="sr-only">{!design && ` (${unit})`}</span></Button>
+          <Button variant="danger" size="sm" disabled={end.isPending} onClick={() => end.mutate(undefined)}><Trash2 aria-hidden /> {end.isPending ? "Destroying..." : "Destroy it now"}<span className="sr-only">{!design && ` (${unit})`}</span></Button>
         </p>
       )}
       {end.isError && <Note tone="bad" role="alert" className="mt-2">{end.error.message}</Note>}

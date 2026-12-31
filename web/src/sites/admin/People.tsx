@@ -167,7 +167,7 @@ function OnePerson({ p, me, classes, reads, locked, classLocked, onClose }: {
             {!self && !p.disabled && !p.invited && !p.lms && (
               <Button size="sm" variant="normal" disabled={reset.isPending} onClick={() => reset.mutate()}>Make reset link<span className="sr-only"> for {p.email}</span></Button>
             )}
-            {!self && !p.deleting && <Button size="sm" variant={p.disabled ? "normal" : "danger"} disabled={update.isPending} onClick={() => update.mutate({ ...roles, disabled: !p.disabled })}
+            {!self && !p.deleting && <Button size="sm" variant={p.disabled ? "add" : "danger"} disabled={update.isPending} onClick={() => update.mutate({ ...roles, disabled: !p.disabled })}
               aria-label={`${p.disabled ? "Enable" : "Disable"} ${p.email}`}>{p.disabled ? "Enable" : "Disable"}</Button>}
           </span>
           {reset.data && !p.disabled && (

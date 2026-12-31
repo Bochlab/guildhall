@@ -135,8 +135,8 @@ export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more
       <Person p={a.person} line={<>{role && <>asks for <Link to={`/org/roles/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>{more && ` in ${a.organization}`}, </>}{day(a.at)}</>} />
       {a.reason && <q className="min-w-0 flex-[1_1_16rem] border-l-2 border-border pl-3 text-muted [overflow-wrap:anywhere] [quotes:none]">{a.reason}</q>}
       {own ? <span className="text-small text-muted">Yours: somebody else answers it.</span> : <span className="acts">
-        <Button type="button" variant="normal" size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ role: a.roleId, person: a.person.id, decision: "approve", reason: "", revision: a.revision })}><Check aria-hidden /> Approve<span className="sr-only"> {name} for {a.role}</span></Button>
-        <Button type="button" variant="plain" size="sm" disabled={decide.isPending} onClick={() => { decide.reset(); setDeclining(true) }}><X aria-hidden /> Decline<span className="sr-only"> {name} for {a.role}</span></Button>
+        <Button type="button" variant="add" size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ role: a.roleId, person: a.person.id, decision: "approve", reason: "", revision: a.revision })}><Check aria-hidden /> Approve<span className="sr-only"> {name} for {a.role}</span></Button>
+        <Button type="button" variant="danger" size="sm" disabled={decide.isPending} onClick={() => { decide.reset(); setDeclining(true) }}><X aria-hidden /> Decline<span className="sr-only"> {name} for {a.role}</span></Button>
       </span>}
       {decide.isError && !declining && <Note tone="bad" role="alert" className="w-full">{decide.error.message}</Note>}
       {declining && (

@@ -3,9 +3,11 @@ import bash from "highlight.js/lib/languages/bash"
 import python from "highlight.js/lib/languages/python"
 import json from "highlight.js/lib/languages/json"
 import yaml from "highlight.js/lib/languages/yaml"
+import ini from "highlight.js/lib/languages/ini"
+import markdown from "highlight.js/lib/languages/markdown"
 import powershell from "highlight.js/lib/languages/powershell"
 
-for (const [name, grammar] of Object.entries({ bash, python, json, yaml, powershell })) {
+for (const [name, grammar] of Object.entries({ bash, python, json, yaml, powershell, ini, markdown })) {
   hljs.registerLanguage(name, grammar)
 }
 

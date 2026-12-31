@@ -458,7 +458,7 @@ function Questions({ v, picked, busy, locked, dirty, restored, practice, drill, 
         {quiz && v.mode === "Normal" && v.open && (
           <div className="flex flex-wrap items-center gap-2">
             {result?.thisSession && !result.passed ? (
-              <Button variant={retryPri ? "primary" : "normal"} disabled={locked} onClick={onAgain}><RotateCcw aria-hidden /> Edit and submit again</Button>
+              <Button variant={retryPri ? "primary" : "edit"} disabled={locked} onClick={onAgain}><RotateCcw aria-hidden /> Edit and submit again</Button>
             ) : !v.saved.passed && !result?.thisSession && (
               <>
                 <Button disabled={locked || !all} onClick={onSubmit}><Send aria-hidden /> Submit answers</Button>

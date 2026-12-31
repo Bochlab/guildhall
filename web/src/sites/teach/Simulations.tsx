@@ -132,9 +132,9 @@ function Run({ sim, scenario }: { sim: Simulation; scenario?: Scenario }) {
         {release && <Button disabled={!available || action.isPending} onClick={() => prompt("release")}>{actions.release}</Button>}
         {!ended && !live && <>
           <Button variant="normal" disabled={action.isPending} onClick={() => setChange({ op: "reschedule", review: sim.review })}>Reschedule</Button>
-          <Button variant="plain" className="text-danger" disabled={action.isPending} onClick={() => setChange({ op: "cancel", review: sim.review })}>Cancel Simulation</Button>
+          <Button variant="danger" disabled={action.isPending} onClick={() => setChange({ op: "cancel", review: sim.review })}>Cancel Simulation</Button>
         </>}
-        {live && <Button disabled={action.isPending} variant="plain" className="text-danger" onClick={() => prompt("end")}>{actions.end}</Button>}
+        {live && <Button disabled={action.isPending} variant="danger" onClick={() => prompt("end")}>{actions.end}</Button>}
       </div>
       {action.isPending && <p role="status">{action.variables.op === "end" ? "Closing access…" : action.variables.op === "release" ? "Opening access…" : "Preparing seats. Watch each participant below."}</p>}
       {action.isError && <Note tone="bad" role="alert">{action.error.message} Check the roster before retrying.</Note>}

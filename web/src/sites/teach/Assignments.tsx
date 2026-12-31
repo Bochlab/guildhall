@@ -48,7 +48,7 @@ export function Assignments() {
   return (
     <>
           <PageHeader title="Assignments">
-            <Button asChild variant="normal"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
+            <Button asChild variant="add"><Link id="new-campaign" to="/teach/assignments/new?kind=campaign"><Plus aria-hidden /> New Campaign</Link></Button>
             <Button asChild><Link to="/teach/assignments/new"><Plus aria-hidden /> New Assignment</Link></Button>
           </PageHeader>
       <Listing what="Assignments" {...paged(l)} onClear={() => pick("")}
@@ -186,7 +186,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="plain"><Link to={course ? courseHref(a.slug, a.style) : `/teach/designs/${encodeURIComponent(a.slug)}`}>{!course ? "Open Range design" : a.style === "ctf" ? "Open in Arena" : "Open in Learn"}</Link></Button>
           {course && <Button asChild variant="normal"><Link to={evidenceOf(a.slug)}>People and evidence</Link></Button>}
-          <Button variant="normal" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
+          <Button variant="edit" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
         </div>
       </PageHeader>
       {stale}
@@ -244,7 +244,7 @@ function AssignmentDetail({ a, locked, stale, onEdit, onRemove }: { a: Assignmen
                     {p.doneAt && <span className="text-muted">{day(p.doneAt)}</span>}
                     {p.examState && <Badge tone={examState(p.examState)[1]}>{examState(p.examState)[0]}</Badge>}
                     {p.examState === "open" && (
-                      <Button size="sm" variant="normal" disabled={locked} onClick={() => setEnding(p)}>End Exam<span className="sr-only"> for {nameOf(p.email)}</span></Button>
+                      <Button size="sm" variant="danger" disabled={locked} onClick={() => setEnding(p)}>End Exam<span className="sr-only"> for {nameOf(p.email)}</span></Button>
                     )}
                   </span>
                 </Cell>
@@ -435,7 +435,7 @@ function RemoveWindow({ a, locked, onDone, onCancel, onEdit }: { onEdit: () => v
         Someone has started this Exam through it, and it holds their sitting and its sign-off, so it cannot be removed. Change its people or days instead.
       </ConfirmWindow>
     ) : <ConfirmWindow safeFirst title={`Remove the Assignment of ${a.title}?`} action="Remove"
-      extra={campaign && <Button variant="plain" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
+      extra={campaign && <Button variant="edit" disabled={locked || remove.isPending} onClick={onEdit}>Change Closes instead</Button>}
       disabled={locked || (campaign && (!result || impact.isError || remove.isError))} busy={remove.isPending} onConfirm={() => remove.mutate()} onCancel={onCancel}>
       <p>This one is for {peopleWord(a.people.length)} now, {windowText(a) || "always open"}:</p>
       <ul className="my-1.5 list-disc pl-5 font-semibold text-ink [overflow-wrap:anywhere]">
@@ -475,7 +475,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
       <PageHeader title={<span className="[overflow-wrap:anywhere]">{a.title}</span>} line={`Campaign for ${a.to}, ${locked ? "" : `${peopleWord(a.people.length)} now, `}by ${a.createdBy} on ${day(a.createdAt)}.${windowText(a) ? ` Window: ${windowText(a)}.` : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="plain" onClick={onAgain}><Copy aria-hidden /> Use again</Button>
-          <Button variant="normal" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
+          <Button variant="edit" disabled={locked} onClick={onEdit}><Pencil aria-hidden /> Change</Button>
         </div>
       </PageHeader>
       {stale}
@@ -561,7 +561,7 @@ function CampaignDetail({ a, locked, stale, onEdit, onAgain, onRemove }: { a: As
 
 /** The way out, away from the page's work. */
 const Remove = ({ what, locked, onRemove }: { what: string; locked: boolean; onRemove: () => void }) => (
-  <Button variant="plain" className="mt-4.5 text-danger hover:text-danger" disabled={locked} onClick={onRemove}>Remove {what}</Button>
+  <Button variant="danger" className="mt-4.5" disabled={locked} onClick={onRemove}>Remove {what}</Button>
 )
 
 /** New Campaign: a title, a goal, at least two live Courses or CTFs in order, one Class, and its days. With from, one
@@ -657,7 +657,7 @@ function CampaignWindow({ a, from, initialClass = "", onClose }: { initialClass?
                     <option value="">{courses.isPending ? "Loading Courses..." : "Choose a Course to add"}</option>
                     {[...fits.values()].filter((c) => !chosen.includes(c.slug)).map((c) => <option key={c.slug} value={c.slug}>{c.title} ({c.slug}{c.style === "ctf" ? ", CTF" : ""}){c.public ? "" : " (Private)"}</option>)}
                   </select>
-                  <Button type="button" variant="normal" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
+                  <Button type="button" variant="add" disabled={!adding} onClick={() => { setChosen([...chosen, adding]); setAdding(""); document.getElementById("cmp-add")?.focus() }}><Plus aria-hidden /> Add</Button>
                 </div>
               )}
               {courses.isError && <ReadError what="The Courses to choose from" error={courses.error} stale={!!courses.data} retrying={courses.isFetching} onRetry={() => courses.refetch()} className="mt-1.5" />}

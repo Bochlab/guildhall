@@ -36,7 +36,7 @@ export default function LearnerView({ d, dirty, busy, start, edit }: {
         </section>
         <section aria-label="What learners see" className="panel grid min-w-0 justify-items-start gap-3">
           <div className="flex flex-wrap gap-2">
-            <Button variant="normal" onClick={edit}>Edit Course</Button>
+            <Button variant="edit" onClick={edit}>Edit Course</Button>
             {!!p.live && <Button asChild variant="normal"><Link to={`/forge/library/courses/${p.slug}?v=${p.live}`}>Published v{p.live}</Link></Button>}
             {!!p.live && mayEnter(me, "teach") && c.style !== "exam" && <Button asChild variant="plain"><Link to={`/teach/courses/${p.slug}/guide?v=${p.live}`}>Instructor guide</Link></Button>}
           </div>

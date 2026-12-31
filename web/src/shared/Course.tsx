@@ -283,7 +283,7 @@ export function CourseContent({ k, c }: { k: OpenCourse; c: Course }) {
           <ForgeLink project={c.projectId} base={k.base} />
           {c.status === "approved" && teaches && versions.some((v) => v.wasLive && v.id !== c.id) && <Button variant="normal" onClick={() => setMoving(true)}><Users aria-hidden /> Give people this release</Button>}
           {c.status === "approved" && admin && (
-            <Button variant="normal" disabled={!ready} onClick={() => { retire.reset(); setConfirmRetire(true); reads.forEach(([, q]) => q.refetch()) }}><Archive aria-hidden /> Retire</Button>
+            <Button variant="danger" disabled={!ready} onClick={() => { retire.reset(); setConfirmRetire(true); reads.forEach(([, q]) => q.refetch()) }}><Archive aria-hidden /> Retire</Button>
           )}
           {admin && <BringBack v={c} versions={versions} kind="courses" name={`${c.title} v${c.version}`} />}
         </div>

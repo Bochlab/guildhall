@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronDown, Pencil, UserPlus } from "lucide-react"
+import { Archive, ChevronDown, Pencil, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { api, ApiError } from "@/api/client"
@@ -46,8 +46,8 @@ function One({ w, site }: { w: WorkRole; site?: OrgSite }) {
       <PageHeader title={w.name} line={<>{w.description && <span className="block">{w.description}</span>}<span className="block text-small">{w.organization}{w.level && `, level ${w.level}`}</span></>}>
         {w.archived && <Badge tone="dim">Archived</Badge>}
         {w.owner && !w.archived && <Button asChild><Link to={`/org/people?org=${w.organizationId}&for=${w.id}`}><UserPlus aria-hidden /> Put people in it</Link></Button>}
-        {w.owner && <Button type="button" variant="normal" onClick={() => setDoing("edit")}><Pencil aria-hidden /> Edit</Button>}
-        {w.owner && <Button type="button" variant="plain" onClick={() => setDoing(w.archived ? "back" : "archive")}>{w.archived ? "Bring back" : "Archive"}</Button>}
+        {w.owner && <Button type="button" variant="edit" onClick={() => setDoing("edit")}><Pencil aria-hidden /> Edit</Button>}
+        {w.owner && <Button type="button" variant={w.archived ? "add" : "danger"} onClick={() => setDoing(w.archived ? "back" : "archive")}>{w.archived ? "Bring back" : <><Archive aria-hidden /> Archive</>}</Button>}
       </PageHeader>
       {w.levels.length > 1 && (
         <nav aria-label="Proficiency levels" className="mb-5 flex flex-wrap gap-1.5">
@@ -76,7 +76,7 @@ function One({ w, site }: { w: WorkRole; site?: OrgSite }) {
         <Trainers w={w} />
       </div>
       {doing === "edit" && <Edit w={w} onClose={() => setDoing(undefined)} />}
-      {(doing === "archive" || doing === "back") && <Archive w={w} onClose={() => setDoing(undefined)} />}
+      {(doing === "archive" || doing === "back") && <ArchiveRole w={w} onClose={() => setDoing(undefined)} />}
     </>
   )
 }
@@ -98,7 +98,7 @@ function PersonRow({ w, p }: { w: WorkRole; p: RolePerson }) {
         <td>
           <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
             <Button type="button" variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>History<ChevronDown aria-hidden className={open ? "rotate-180" : ""} /><span className="sr-only"> of {nameOf(p.email, p.name)}</span></Button>
-            {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="plain" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
+            {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="danger" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
           </span>
           {ending && (
             <ReasonWindow title={`End ${w.name} for ${nameOf(p.email, p.name)}?`} line="They are no longer in this Work Role. The record of it stays, and they can ask again." action="End" busy={decide.isPending} error={decide.error}
@@ -145,7 +145,7 @@ function Trainers({ w }: { w: WorkRole }) {
           <PersonFinder query={{ ...choices, data: others } as typeof choices} label="Find somebody in the Organization" action="Make trainer" busy={set.isPending} onPick={(p) => set.mutate({ personId: p.id, trains: true })} />
           <Button type="button" variant="plain" size="sm" className="mt-2" onClick={() => setAdding(false)}>Close</Button>
         </div>
-      ) : <Button type="button" variant="normal" size="sm" className="mt-3.5" onClick={() => setAdding(true)}><UserPlus aria-hidden /> Somebody else</Button>)}
+      ) : <Button type="button" variant="add" size="sm" className="mt-3.5" onClick={() => setAdding(true)}><UserPlus aria-hidden /> Somebody else</Button>)}
       {set.isError && !off && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
       {off && (
         <ConfirmWindow title={`${nameOf(off.email, off.name)} is no trainer any more?`} action="Untick" busy={set.isPending} onConfirm={() => set.mutate({ personId: off.id, trains: false })} onCancel={() => setOff(undefined)}>
@@ -174,7 +174,7 @@ function Edit({ w, onClose }: { w: WorkRole; onClose: () => void }) {
   )
 }
 
-function Archive({ w, onClose }: { w: WorkRole; onClose: () => void }) {
+function ArchiveRole({ w, onClose }: { w: WorkRole; onClose: () => void }) {
   const navigate = useNavigate()
   const m = useChange(w, () => { onClose(); if (!w.archived) void navigate("/org/roles") })
   const what = w.level ? `${w.name}, ${w.level}` : w.name
