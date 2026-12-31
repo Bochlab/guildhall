@@ -168,7 +168,10 @@ export const menu = (page: Page, name: RegExp) => page.getByRole("navigation", {
 
 /** Goes to a site by the switcher, then to an entry of its menu, and to one of that entry's tabs when named. */
 export async function nav(page: Page, site: "Learn" | "Arena" | "Teach" | "Forge" | "Admin", name: RegExp, tab?: RegExp) {
-  await page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: new RegExp(`^${site}`) }).click()
+  const to = page.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: new RegExp(`^${site}`) })
+  await to.click()
+  // Learn, Teach and the Forge each have Courses in their menu: wait until the menu is this site's.
+  await expect(to).toHaveAttribute("aria-current", "true")
   await menu(page, name).click()
   if (tab) await page.getByRole("main").getByRole("navigation").getByRole("link", { name: tab }).click()
 }
