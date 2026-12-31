@@ -32,7 +32,7 @@ You make a key on your Profile. It works for 1 to 365 days, is shown once, and s
 | reading your Organizations | an Owner, an Admin | what is read in [the Organizations API](#organizations-api) |
 | reading and changing your Organizations | an Owner, an Admin | all of it |
 
-When you lose the role a key stands for, it reads who you are and nothing else. If they sign in only through your identity provider, it works for 30 days after their last sign-in. No key can send a release to review, approve or publish it, or read anyone's results. None names an Owner or a trainer, answers a request for a Work Role, or invites.
+When you lose the role a key stands for, it reads who you are and nothing else. If you sign in only through your identity provider, it works for 30 days after your last sign-in. No key can send a release to review, approve or publish it, or read anyone's results. None names an Owner or a trainer, answers a request for a Work Role, or invites.
 
 [Keep it in a file](ai-agents.md#connect-an-agent). This function sends it without showing it in the list of processes, and the examples below use it:
 

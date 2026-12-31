@@ -62,7 +62,7 @@ Any other agent that speaks MCP over HTTP needs the address and the header `Auth
 
 ## An agent for your Organization
 
-On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night shift has no Work Role yet?" or "Make a table of everybody who is a Host Analyst, by team".
+On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night Shift has no Work Role yet?" or "Make a table of everybody who is a Host Analyst, by team".
 
 - It sees the Organizations you are an Owner of, and nothing of others.
 - With a key that may change them, it shows you what a change would do to each person before it does it. Ask your client to wait for your confirmation before `change_people`.
