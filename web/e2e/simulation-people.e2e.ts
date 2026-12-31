@@ -274,8 +274,17 @@ test("a colleague takes over, and whoever left sees it no more", async () => {
   await box(page).getByRole("button", { name: "Save" }).click()
   await p.ines.goto(`/teach/simulations?id=${id.sim}`)
   await expect(p.ines.getByText("3 of 3 ready")).toBeVisible()
+  // Whoever still watches a screen is told that it is over, and reads no machine as running.
+  const watching = await p.ines.context().newPage()
+  await watching.goto(`/console/simulations/${id.sim}/ranges/${(await ranges()).lena}`)
+  await expect(watching.getByRole("heading", { name: "Machines" })).toBeVisible()
   await p.ines.getByRole("button", { name: "End Simulation" }).click()
   await box(p.ines).getByRole("button", { name: "End Simulation" }).click()
+  await expect(watching.getByRole("heading", { name: "This Simulation has ended" })).toBeVisible({ timeout: 15_000 })
+  await expect(watching.getByText("Running")).toHaveCount(0)
+  await look(watching, "watch-ended")
+  await expect(watching.getByRole("link", { name: "Open its results" })).toHaveAttribute("href", `/teach/simulations?id=${id.sim}`)
+  await watching.close()
   await expect(p.ines.getByText("4 of 4 Ranges removed").or(p.ines.getByText("3 of 3 Ranges removed"))).toBeVisible({ timeout: 30_000 })
 })
 
