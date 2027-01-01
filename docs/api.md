@@ -624,7 +624,7 @@ hall /api/forge/scenarios -d '{
 
 What a dashboard, a report or your own tool needs of the Organizations you run. Give it a key that only reads, unless it also makes changes. A key sees what its Owner sees: another Organization answers 404. An Admin's key sees all of them.
 
-Somebody who is in an Organization and runs none makes a key that looks at it. It opens the first five reads here, down to an older Skillbook, and answers 403 to the rest.
+Somebody who is in an Organization and runs none makes a key that looks at it. It opens the first six reads here, down to an older Skillbook, and answers 403 to the rest.
 
 Teams nest to any depth, and `{id}` is an Organization or a team in it. Whoever is in a team also belongs to everything it is in.
 
@@ -657,6 +657,39 @@ hall /api/org/chart
           "roles": [{"id": 9, "name": "Host Analyst", "kind": "role", "level": "Senior", "rank": 2}]
         }
       ]
+    }
+  ]
+}
+```
+
+### Read somebody's profile
+
+`GET /api/org/people/{id}/profile`
+
+One person as the chart has them, in one place: the teams they are right in and the qualifications they have. Everybody in an Organization with them may read it, and anybody else gets 404. `standing` says how far they are. It is there only for the person and for who decides in that qualification, and `opens` is true for those who may open [their way through it](#read-a-work-role). `steps` is how many proficiency levels the Organization has.
+
+```bash
+hall /api/org/people/17/profile
+```
+
+```json
+{
+  "id": 17,
+  "email": "sam@example.com",
+  "name": "Sam Reyes",
+  "disabled": false,
+  "places": [{"id": 5, "name": "Night Shift", "within": ["Harbor Security Operations"], "owner": false}],
+  "roles": [
+    {
+      "id": 9,
+      "name": "Host Analyst",
+      "kind": "role",
+      "level": "Senior",
+      "rank": 2,
+      "category": "Security",
+      "organization": "Harbor Security Operations",
+      "steps": 3,
+      "opens": false
     }
   ]
 }

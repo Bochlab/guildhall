@@ -44,11 +44,11 @@ You may skip this step. Guildhall then runs without Ludus, says what is missing,
 
 ## Find templates, roles and collections
 
-Open **Admin > Range Library**. Search **Images and templates** by name or filter for **Built**. Choose **Use in a Range** to start a draft with that template on its first VM. Check the guest settings in the Forge and run a Test run before publishing. Creating the draft starts no machines. **Jobs** shows active builds and recorded installations.
+Open **Admin > Range Library**. Search **Images and templates** by name or filter by state, such as **Built** or **Not built**. Choose a row to read its details beside the list. Choose **Use in a Range** to start a draft with that template on its first VM. Check the guest settings in the Forge and run a Test run before publishing. Creating the draft starts no machines. **Jobs** shows what runs now, then what needs a look, then what is done, by day.
 
 For **commando-vm-template**, check that the VM's **System** is **Windows**. An older draft may have Linux selected. That makes Ludus wait for SSH even after Windows starts. Change the selection, save the draft and start a new Test run.
 
-In **Ansible**, check the global version and the designs that use it. A personal copy takes precedence for its owner. **External** means Guildhall has no installation record for the item. A matching name in a Source does not identify the installed files. **All dependency versions** opens the original review and recovery list.
+In **Ansible**, check the global version and the designs that use it. A personal copy takes precedence for its owner. **Made outside Guildhall** in its details means Guildhall has no installation record for the item. A matching name in a Source does not identify the installed files. **All dependency versions** opens the original review and recovery list.
 
 If a refresh fails, check the time of the last successful read. Open **Check Ludus**, verify access and retry before making changes.
 
