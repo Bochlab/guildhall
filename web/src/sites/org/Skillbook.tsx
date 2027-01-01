@@ -50,9 +50,9 @@ function One({ b, asked }: { b: Book; asked: number }) {
   const v = live ?? old.data, preparing = v && v === b.preparing
   const edits = b.answers && !b.archived && (preparing || !b.preparing && (v === b.published || !v))
   const [doing, setDoing] = useState<Doing>()
-  const sections = [...new Set(v?.lines.map((l) => l.section))]
+  const sections = [...new Set(v?.lines.map((l) => l.section))], beside = preparing || b.answers && !live && !!v
   return (
-    <>
+    <div className={beside ? undefined : "max-w-5xl"}>
       <PageHeader title={<>Skillbook of {b.name}</>} line={<>{b.level && `${b.level}. `}{b.organization}. What somebody shows on the job before they work alone.</>}>
         {edits && v && <Button type="button" variant="add" onClick={() => setDoing({ section: sections.at(-1) ?? "" })}><Plus aria-hidden /> Add a line item</Button>}
       </PageHeader>
@@ -66,7 +66,7 @@ function One({ b, asked }: { b: Book; asked: number }) {
         : <EmptyState title="No Skillbook yet">Its trainers write one.</EmptyState>)}
       {!live && number > 0 && <ReadState query={old} what={`version ${number}`} />}
       {v && (
-        <div className={preparing || b.answers && !live ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]" : "max-w-5xl"}>
+        <div className={beside ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]" : undefined}>
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
             {preparing && <p className="text-small text-muted xl:hidden"><a href="#approve" className="underline">What it changes, and who approves it</a></p>}
             {!live && v.changes ? <Note tone="info">This is version {v.number} as it was published{v.publishedAt && `, ${day(v.publishedAt)}`}{b.versions.some((x) => x.number < v.number) && ", with what it changed in the one before"}.</Note> : null}
@@ -86,7 +86,7 @@ function One({ b, asked }: { b: Book; asked: number }) {
       )}
       {doing === "intro" && v && <IntroWindow b={b} v={v} onClose={() => setDoing(undefined)} />}
       {doing && doing !== "intro" && <LineWindow b={b} v={v} {...doing} onClose={() => setDoing(undefined)} />}
-    </>
+    </div>
   )
 }
 
