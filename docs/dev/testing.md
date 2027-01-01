@@ -208,4 +208,10 @@ Then run the check again. The live tests use the same fingerprint or CA, includi
 
 ## Rehearse an assessment rollback
 
-For a release rehearsal, supply the absolute path of a trusted, verified previous Guildhall executable in `GUILDHALL_TEST_PREVIOUS`. Run `scripts/test.sh go ./internal/server -run '^TestAssessmentRestore$' -v` and repeat with `go-postgres`. Use a previous release that supports the assessment schema. The test runs its backup and restore commands against disposable data, keeps a pre-upgrade backup, writes to the upgraded copy and recovers into another empty installation with the previous program. Check the reported previous version. Ordinary CI runs the fixture without an external executable. Its packaging test uses two version labels to exercise interruption, retry and recovery in guests.
+For a release rehearsal, prove that what the previous release recorded survives the upgrade, and that going back works. An older program refuses a newer database, so each release writes its own records:
+
+1. In a worktree of the previous tag, run `GUILDHALL_TEST_KEEP=/path/records.json scripts/test.sh go ./internal/server -run '^TestAssessmentRestore$' -v`. Tags before v0.4.0 do not know this setting.
+2. Here, run the same test with `GUILDHALL_TEST_PREVIOUS` as the absolute path of the verified program of that release, and `GUILDHALL_TEST_PREVIOUS_RECORDS` as the path of the file.
+3. Repeat both with `go-postgres` and a file of its own.
+
+The previous program restores its records and makes the backup before the upgrade. This one restores that, compares every value the previous one answered with, and writes to the upgraded copy. Then the backup goes into another empty installation with the previous program. An answer may have gained fields, and may have lost or changed none. Check the version it reports. Ordinary CI runs the fixture without an external executable. Its packaging test uses two version labels to exercise interruption, retry and recovery in guests.
