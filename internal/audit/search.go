@@ -14,7 +14,7 @@ import (
 )
 
 // A search reads the events and matches them here, not in SQL: then it finds the same on SQLite and Postgres, which differ in
-// what they have for it, and needs no index, which every event would pay for. A million events take under a second to
+// what they have for it, and needs no index, which every event would pay for. A million events take about a second to
 // read on either.
 
 const (
