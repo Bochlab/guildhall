@@ -559,6 +559,7 @@ units:
   await on.click()
   await expect(machine).toHaveURL(/\/courses\/there-and-back\/start/)
   await machine.getByRole("button", { name: "Mark as read and go on" }).click()
+  await expect(machine).not.toHaveURL(/\/start$/) // it goes on once the read is saved
   await machine.close()
   await page.goto("/courses/there-and-back/lab")
   await expect(page.getByRole("link", { name: "Next: The end" })).toBeVisible()
