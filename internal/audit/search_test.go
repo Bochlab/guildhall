@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Bochlab/guildhall/internal/db"
 )
 
 func TestWhatHappenedInWords(t *testing.T) {
@@ -88,6 +91,55 @@ func TestAMisspelledWordIsTakenForTheClosest(t *testing.T) {
 	} {
 		if got := closest(known, word); mayMiss(word) > 0 && !slices.Equal(got, want) || mayMiss(word) == 0 && want != nil {
 			t.Errorf("%s: %v, not %v", word, got, want)
+		}
+	}
+}
+
+// A search reads spans of ids, several at once. Wherever one of them ends, no event is missed, none comes twice, and the
+// newest stays first.
+func TestASearchReadsEveryEventOnce(t *testing.T) {
+	old := batch
+	batch = 3
+	defer func() { batch = old }()
+	d, err := db.Open(t.Context(), "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := d.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	l := New(d, 0)
+	for i := range 40 {
+		action := "person.name"
+		if i%3 == 0 {
+			action = "course.retire"
+		}
+		if err := l.Record(t.Context(), Event{Action: action, Principal: "kim@example.com", Outcome: OK}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := func(f Filter) (out []int64) {
+		for f.Limit = 4; ; f.Before = out[len(out)-1] {
+			page, _, err := l.List(t.Context(), f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range page {
+				out = append(out, e.ID)
+			}
+			if len(page) < f.Limit {
+				return out
+			}
+		}
+	}
+	for text, same := range map[string]Filter{"kim": {}, "kim retire": {Action: "course.retire"}} {
+		want := ids(same)
+		if got := ids(Filter{Text: text}); len(got) == 0 || !slices.Equal(got, want) {
+			t.Errorf("%q finds %v, not %v", text, got, want)
+		}
+		if o, err := l.Overview(t.Context(), Filter{Text: text}, time.Duration(0)); err != nil || o.Total != len(want) {
+			t.Errorf("%q counts %d, not %d: %v", text, o.Total, len(want), err)
 		}
 	}
 }

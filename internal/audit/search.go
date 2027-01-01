@@ -18,13 +18,15 @@ import (
 // read on either.
 
 const (
-	maxWords = 8      // of one search, and parts of one of them: the bits of a uint hold them all
-	batch    = 20_000 // events one reader reads at a time
-	readers  = 3      // at once, of the four connections that read
+	maxWords = 8 // of one search, and parts of one of them: the bits of a uint hold them all
+	readers  = 3 // at once, of the four connections that read
 	maxBars  = 90
 	maxFaces = 8 // people counted by name
 	maxMeant = 5 // names one misspelled word may stand for
 )
+
+// batch is how many events one reader reads at a time. A test makes it small.
+var batch int64 = 20_000
 
 // Meant is what a word that is nowhere in the audit was taken for.
 type Meant struct {
