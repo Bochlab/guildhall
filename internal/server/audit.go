@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -333,31 +334,46 @@ func bounded(s string) string {
 	return s
 }
 
-// auditEvents is the local audit for Admins, filtered. The read is itself recorded.
-func (s *Server) auditEvents(w http.ResponseWriter, r *http.Request, p identity.Person) {
+// auditFilter reads what both reads of the audit filter by, and answers what is wrong with it.
+func (s *Server) auditFilter(w http.ResponseWriter, r *http.Request) (audit.Filter, bool) {
 	q := r.URL.Query()
 	f := audit.Filter{Action: q.Get("action"), Principal: strings.ToLower(q.Get("principal")), Target: q.Get("target"),
-		Outcome: q.Get("outcome"), Correlation: q.Get("correlation"), Limit: 100}
-	for _, v := range []string{f.Action, f.Principal, f.Target, f.Outcome, f.Correlation} {
+		Outcome: q.Get("outcome"), Correlation: q.Get("correlation"), Text: q.Get("q")}
+	bad := func(msg string) (audit.Filter, bool) { fail(w, http.StatusBadRequest, msg); return f, false }
+	for _, v := range []string{f.Action, f.Principal, f.Target, f.Outcome, f.Correlation, f.Text} {
 		if len(v) > maxFilter {
-			fail(w, http.StatusBadRequest, fmt.Sprintf("a filter is at most %d bytes", maxFilter))
-			return
+			return bad(fmt.Sprintf("a filter is at most %d bytes", maxFilter))
 		}
 	}
 	if f.Outcome != "" && f.Outcome != audit.OK && f.Outcome != audit.Denied && f.Outcome != audit.Failed {
-		fail(w, http.StatusBadRequest, "outcome is ok, denied or failed")
-		return
+		return bad("outcome is ok, denied or failed")
 	}
 	for name, t := range map[string]*time.Time{"since": &f.Since, "until": &f.Until} {
 		if v := q.Get(name); v != "" {
 			at, err := time.Parse(time.RFC3339, v)
 			if err != nil {
-				fail(w, http.StatusBadRequest, name+" is a time such as 2026-12-18T09:00:00Z")
-				return
+				return bad(name + " is a time such as 2026-12-18T09:00:00Z")
 			}
 			*t = at
 		}
 	}
+	names, err := s.audits.Names(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return f, false
+	}
+	f.Names = names
+	return f, true
+}
+
+// auditEvents is the local audit for Admins, filtered. The read is itself recorded.
+func (s *Server) auditEvents(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	q := r.URL.Query()
+	f, ok := s.auditFilter(w, r)
+	if !ok {
+		return
+	}
+	f.Limit = 100
 	if v := q.Get("before"); v != "" {
 		x, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || x < 1 {
@@ -386,7 +402,8 @@ func (s *Server) auditEvents(w http.ResponseWriter, r *http.Request, p identity.
 	page := api.AuditPage{Events: make([]api.AuditEvent, 0, len(events))}
 	for _, e := range events {
 		x := api.AuditEvent{ID: e.ID, At: e.At, Action: e.Action, Principal: e.Principal,
-			Target: e.Target, Outcome: e.Outcome, Correlation: e.Correlation, OwnerID: e.OwnerID, LudusRangeID: e.LudusRangeID, Reason: e.Reason}
+			Target: e.Target, Outcome: e.Outcome, Correlation: e.Correlation, OwnerID: e.OwnerID, LudusRangeID: e.LudusRangeID, Reason: e.Reason,
+			Who: f.Names["person:"+audit.Person(e.Principal)], What: audit.What(e.Action), To: f.Names.To(e.Target), Why: f.Names.Why(e.Reason)}
 		if e.Times > 1 {
 			x.Times, x.Last = e.Times, &e.Last
 		}
@@ -402,3 +419,48 @@ func (s *Server) auditEvents(w http.ResponseWriter, r *http.Request, p identity.
 	w.Header().Set("Cache-Control", "no-store")
 	reply(w, http.StatusOK, page)
 }
+
+// auditOverview counts what the same filter finds: over time, and by who, what and how it ended.
+func (s *Server) auditOverview(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	f, ok := s.auditFilter(w, r)
+	if !ok {
+		return
+	}
+	zone := 0
+	if v := r.URL.Query().Get("zone"); v != "" {
+		x, err := strconv.Atoi(v)
+		if err != nil || x < -14*60 || x > 14*60 {
+			fail(w, http.StatusBadRequest, "zone is how many minutes your clock is ahead of UTC, from -840 to 840")
+			return
+		}
+		zone = x
+	}
+	o, err := s.audits.Overview(r.Context(), f, time.Duration(zone)*time.Minute)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	out := api.AuditOverview{Total: o.Total, Since: o.Since.UTC(), Until: o.Until.UTC(), Step: int(o.Step.Seconds()), Bars: make([]api.AuditBar, 0, len(o.Bars)),
+		OtherPeople: o.OtherPeople, Meant: []api.AuditMeant{}}
+	for _, b := range o.Bars {
+		out.Bars = append(out.Bars, api.AuditBar{At: b.At, OK: b.OK, Denied: b.Denied, Failed: b.Failed})
+	}
+	named := func(of []audit.Count, name func(string) string) []api.AuditCount {
+		all := make([]api.AuditCount, 0, len(of))
+		for _, c := range of {
+			all = append(all, api.AuditCount{Key: c.Key, Name: name(c.Key), Events: c.Events})
+		}
+		return all
+	}
+	out.Outcomes = named(o.Outcomes, func(k string) string { return outcomeNames[k] })
+	out.Kinds = named(o.Kinds, func(k string) string { name, _ := audit.KindName(audit.Kind(k)); return name })
+	out.People = named(o.People, func(k string) string { return cmp.Or(f.Names["person:"+k], k, "Nobody signed in") })
+	for _, m := range o.Meant {
+		out.Meant = append(out.Meant, api.AuditMeant(m))
+	}
+	s.audit(r, "audit.read", p.Email)
+	w.Header().Set("Cache-Control", "no-store")
+	reply(w, http.StatusOK, out)
+}
+
+var outcomeNames = map[string]string{audit.OK: "Done", audit.Denied: "Refused", audit.Failed: "Failed"}

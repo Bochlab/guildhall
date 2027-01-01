@@ -105,9 +105,10 @@ func sitesOf(l identity.Login) []string {
 // have an address of their own, know no login, and check a launch's one-use link and session.
 func (s *Server) routes(ui fs.FS) []endpoint {
 	all := []endpoint{
-		{"GET /api/audit", admin, s.auditEvents},  // reference
-		{"GET /api/live", open, public(s.live)},   // reference
-		{"GET /api/ready", open, public(s.ready)}, // reference
+		{"GET /api/audit", admin, s.auditEvents},            // reference
+		{"GET /api/audit/overview", admin, s.auditOverview}, // reference
+		{"GET /api/live", open, public(s.live)},             // reference
+		{"GET /api/ready", open, public(s.ready)},           // reference
 		{"GET /api/health", adminInTime, s.health},
 		{"POST /api/health/{action}", admin, s.healthAction},
 		{"GET /api/setup", open, public(s.setupStatus)},

@@ -131,6 +131,7 @@ function checkHandler(op, bad) {
     if (source.includes("s.newOrganization(")) source += handlers.get("newOrganization")
     if (source.includes("s.changed(")) source += handlers.get("changed")
     if (source.includes("standingsPage(")) source += handlers.get("standingsPage")
+    if (source.includes("s.auditFilter(")) source += handlers.get("auditFilter")
     if (source.includes("pageOf(")) source += read("internal/server/lists.go")
     const status = source.match(/http\.Status(Created|Accepted|NoContent|OK)\b/)?.[1]
     if ((statusNames[status] ?? 200) !== op.status) bad("handler status")

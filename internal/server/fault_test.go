@@ -20,7 +20,7 @@ func TestAFaultAnswersWithTheCodeOfItsLogLine(t *testing.T) {
 	if r.status != 500 || m == nil {
 		t.Fatalf("%d %s", r.status, said)
 	}
-	if regexp.MustCompile(`(?i)internal error|class_people|sql|table`).MatchString(said) {
+	if regexp.MustCompile(`(?i)internal error|class_people|sql|table`).MatchString(strings.Replace(said, m[1], "", 1)) { // the code is random, and one was JT2JSQL7
 		t.Fatalf("it says what only the log should: %s", said)
 	}
 	for _, l := range a.logLines("request failed") {

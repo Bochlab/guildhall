@@ -13,6 +13,7 @@ import PathMap from "@/shared/PathMap"
 import { FaceOf } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
 import { HowFar, Steps, stepsOf, Training } from "@/shared/Standing"
+import { TimeChart, TimeLegend } from "@/shared/TimeChart"
 import OrgChart from "@/sites/org/OrgChart"
 import { Certified, Level, RoleCard } from "@/sites/org/parts"
 import { Legend, Stack } from "@/sites/org/Readiness"
@@ -25,6 +26,7 @@ const STANDINGS: [string, Standing][] = [
   ["Omar Haddad", standing("training", { done: 1 })], ["Maya Lindholm", standing("signing", { skillbook: "open", signed: 7, qualifiedAt: "2026-12-10T10:00:00Z" })],
   ["Theo Marsh", standing("submitted", { skillbook: "submitted", signed: 12 })], ["Olive Grant", standing("certified", { skillbook: "certified", signed: 12, certifiedAt: "2026-12-20T10:00:00Z" })],
 ]
+const DAYS = [4, 9, 7, 2, 0, 0, 11, 8, 26, 12, 9, 3, 1, 14].map((ok, i) => ({ at: `2026-12-${String(i + 8).padStart(2, "0")}T00:00:00Z`, ok, denied: i === 8 ? 31 : i % 3, failed: i === 9 ? 2 : 0 }))
 const READY: ReadyLine = { roleId: 1, role: 0, training: 1, qualified: 0, signing: 1, submitted: 0, certified: 3, ready: 3, own: 6, needs: 6, missing: 3 }
 
 /** A family of parts: what it is, where it comes from and the rule in one line. The whole contract is docs/dev/design/README.md. */
@@ -160,7 +162,7 @@ export function Gallery() {
         <ul className="chk panel text-small"><CheckRow state="ok" name="Database" value="Current" /><CheckRow state="warn" name="Storage" value="82% used" /><CheckRow state="fail" name="Ludus" value="No answer" /></ul>
       </Family>
 
-      <Family id="bars" title="Bars and numbers" from="Bar in ui.tsx; its colors in web/src/lib/bar.ts; Stats in more.tsx" rule="A bar that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse it turns round. The number stands beside it.">
+      <Family id="bars" title="Bars and numbers" from="Bar in ui.tsx; its colors in web/src/lib/bar.ts; Stats in more.tsx; TimeChart in web/src/shared/TimeChart.tsx" rule="A bar that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse it turns round. The number stands beside it.">
         <div className="panel grid gap-3.5">
           {[["Host Analyst, Basic", 2, 10, "done"], ["Network Analyst, Basic", 6, 10, "done"], ["Linux Triage", 10, 10, "done"], ["Server RAM", 58, 64, "load"], ["XP to the next Level", 260, 400, "xp"]].map(([label, value, max, kind]) => (
             <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-small"><span>{label}</span><span>{value} of {max}</span><Bar label={String(label)} value={Number(value)} max={Number(max)} kind={kind as "done" | "load" | "xp"} className="col-span-2" /></div>
@@ -168,6 +170,7 @@ export function Gallery() {
         </div>
         <Row>{LEVELS.map((l, i) => <One key={l.id} name={i ? "" : "Level, how far somebody is in a Work Role"}><Level name={l.name} rank={i + 1} of={LEVELS.length} /></One>)}<One name="Certified, what comes on top of it"><Certified list={people[2].roles.slice(1)} /></One></Row>
         <div className="max-w-md"><One name="Stats, a few numbers side by side"><div className="w-full"><Stats of={[[4, "VMs"], ["18 GB", "RAM"], [3, "Courses"]]} /></div></One></div>
+        <One name="TimeChart, what happened when"><div className="grid w-full gap-2"><TimeLegend /><TimeChart label="Events over time" bars={DAYS} step={86400} onPick={() => {}} /></div></One>
       </Family>
 
       <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter and Choice in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>

@@ -24,6 +24,7 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | A page's title | `PageHeader` | `components/ui.tsx` |
 | A heading below it | `.section-title`, `.part`, `.name` | `index.css` |
 | How far something is | `Bar`, with its `kind` | `components/ui.tsx`, `lib/bar.ts` |
+| What happened when, to choose a time from | `TimeChart`, `TimeLegend` | `shared/TimeChart.tsx` |
 | Parts of what is needed, such as ready, on the way and missing | `Stack` | `sites/org/Readiness.tsx` |
 | The way through a Work Role, and how far somebody is | `Steps`, `Training`, `HowFar`, `StageBadge`; `Sections`, `Asks`, `SignedBy` for line items | `shared/Standing.tsx` |
 | A few numbers side by side | `Stats`; a number may lead to its list | `components/more.tsx` |

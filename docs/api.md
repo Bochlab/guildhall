@@ -1874,6 +1874,7 @@ Use `action=campaign.` to find rubric attachments, draft saves, feedback sharing
 
 | Query | Type | What it is |
 |---|---|---|
+| `q` | string | words in who, what, to what and why, each of them, also with a letter or two wrong |
 | `action` | string | whole, or with a dot at the end for all that begin with it: `catalog.` |
 | `principal` | string | who did it |
 | `target` | string | what it was done to: `range:40` |
@@ -1897,11 +1898,54 @@ https://guildhall.example.com/api/audit?action=forge.&limit=1
       "principal": "sam@example.com (API key)",
       "target": "project:12",
       "outcome": "ok",
-      "correlation": "YXD35NLYR4ZOHYKI2KCGFTXFQF"
+      "correlation": "YXD35NLYR4ZOHYKI2KCGFTXFQF",
+      "who": "Sam Reyes",
+      "what": "Forge: save",
+      "to": "project first-steps"
     }
   ],
   "next": 1841,
   "oldest": "2026-12-01T08:00:11Z"
+}
+```
+
+`who`, `what`, `to` and `why` say the same in words, with the names of today. Build on the other fields.
+
+### Count what the audit holds
+
+`GET /api/audit/overview`
+
+How many events a search finds, when they were, and how many each filter would leave while the others stay as they are. It filters as [Read the audit](#read-the-audit) does.
+
+| Query | Type | What it is |
+|---|---|---|
+| `q` | string | words in who, what, to what and why, as there |
+| `action` | string | whole, or with a dot at the end for all that begin with it |
+| `principal` | string | who did it |
+| `target` | string | what it was done to |
+| `outcome` | string | `ok`, `denied` or `failed` |
+| `correlation` | string | the `X-Request-Id` of an answer |
+| `since`, `until` | time | when |
+| `zone` | number | how many minutes your clock is ahead of UTC, so that days begin at your midnight |
+
+`bars` has one for each step of time, `step` seconds long. `people` names the eight who did the most. `meant` lists each word that is nowhere in the audit, and what was looked for in its place.
+
+```text
+https://guildhall.example.com/api/audit/overview?q=reyse&zone=60
+```
+
+```json
+{
+  "total": 42,
+  "since": "2026-12-01T08:00:11Z",
+  "until": "2026-12-20T09:20:00Z",
+  "step": 86400,
+  "bars": [{"at": "2026-11-30T23:00:00Z", "ok": 11, "denied": 1, "failed": 0}],
+  "outcomes": [{"key": "ok", "name": "Done", "events": 39}],
+  "kinds": [{"key": "forge.", "name": "The Forge", "events": 30}],
+  "people": [{"key": "sam@example.com", "name": "Sam Reyes", "events": 42}],
+  "otherPeople": 0,
+  "meant": [{"word": "reyse", "as": ["reyes"]}]
 }
 ```
 

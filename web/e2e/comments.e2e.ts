@@ -158,6 +158,6 @@ test("the next review, on a phone, shows what is open and answered, and approves
   await expect(open.locator("> li")).toHaveCount(1)
   await page.getByRole("button", { name: "Approve and publish" }).click()
   await expect(stands().getByText("Published", { exact: true })).toBeVisible()
-  await expect(page.getByRole("button", { name: "1 open comment" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "1 open comment", exact: true })).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
 })

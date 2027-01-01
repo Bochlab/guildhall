@@ -63,6 +63,9 @@ type Filter struct {
 	Since, Until                                    time.Time
 	Before                                          int64 // only events older than this ID: the next page's cursor
 	Limit                                           int   // 1 to MaxPage+1 (one more tells whether a page follows)
+	// Text finds events by words in who, what, to what, why and the request, each of which may have a letter or two wrong.
+	Text  string
+	Names Names
 }
 
 type Log struct {
@@ -118,11 +121,25 @@ func (l *Log) RecordIn(ctx context.Context, q *db.Queries, e Event) error {
 // List returns the events f selects, newest first, and the time of the oldest event still kept (zero when none):
 // anything older is gone.
 func (l *Log) List(ctx context.Context, f Filter) ([]Event, time.Time, error) {
-	text := func(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
-	at := func(t time.Time) db.Time { return db.Time{Time: t, Valid: !t.IsZero()} }
-	rows, err := l.q.AuditEvents(ctx, db.AuditEventsParams{Before: sql.NullInt64{Int64: f.Before, Valid: f.Before > 0},
-		Action: text(f.Action), Principal: text(f.Principal), Target: text(f.Target), Outcome: text(f.Outcome),
-		Correlation: text(f.Correlation), Since: at(f.Since), Until: at(f.Until), Lim: int32(min(max(f.Limit, 1), MaxPage+1))})
+	limit := min(max(f.Limit, 1), MaxPage+1)
+	var rows []db.AuditEvent
+	var err error
+	if f.Text == "" {
+		text := func(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+		at := func(t time.Time) db.Time { return db.Time{Time: t, Valid: !t.IsZero()} }
+		rows, err = l.q.AuditEvents(ctx, db.AuditEventsParams{Before: sql.NullInt64{Int64: f.Before, Valid: f.Before > 0},
+			Action: text(f.Action), Principal: text(f.Principal), Target: text(f.Target), Outcome: text(f.Outcome),
+			Correlation: text(f.Correlation), Since: at(f.Since), Until: at(f.Until), Lim: int32(limit)})
+	} else if s, e := l.search(ctx, f.Text, f.Names); e != nil {
+		err = e
+	} else {
+		err = l.each(ctx, f, s, func(r db.AuditEvent) bool {
+			if what, who, how := f.takes(r); what && who && how {
+				rows = append(rows, r)
+			}
+			return len(rows) < limit
+		})
+	}
 	if err != nil {
 		return nil, time.Time{}, err
 	}

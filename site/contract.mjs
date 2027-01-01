@@ -85,7 +85,10 @@ export const contract = {
   "GET /api/learn/campaigns/{id}/portfolio": operation("CampaignPortfolio", { errors: [404], sample: { revision: 0, text: "" } }),
   "POST /api/learn/campaigns/{id}/portfolio": write("PortfolioRequest", { revision: 0, text: "Checksums match." }),
   "GET /api/audit": operation("AuditPage", { errors: [400], query: {
-    action: "string", principal: "string", target: "string", outcome: "string", correlation: "string", ...times, limit: "number", before: "number",
+    q: "string", action: "string", principal: "string", target: "string", outcome: "string", correlation: "string", ...times, limit: "number", before: "number",
+  } }),
+  "GET /api/audit/overview": operation("AuditOverview", { errors: [400], query: {
+    q: "string", action: "string", principal: "string", target: "string", outcome: "string", correlation: "string", ...times, zone: "number",
   } }),
   "POST /api/records/exports": operation("RecordExport", { input: "RecordExportRequest", optional: ["filters"], status: 201, errors: [400, 404] }),
   "GET /api/records/exports/{id}": operation("RecordExportPage", { errors: [400, 404], query: { after: "number", limit: "number" } }),

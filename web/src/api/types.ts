@@ -3318,6 +3318,13 @@ export interface AuditEvent {
   ludusRangeId?: string;
   reason?: string;
   /**
+   * Who, What, To and Why say the same in words, with the names of today. Each is empty when it adds nothing.
+   */
+  who?: string;
+  what: string;
+  to?: string;
+  why?: string;
+  /**
    * Times is how often the same refusal came within the hour, and Last when it last did; only when more than once.
    */
   times?: number /* int32 */;
@@ -3337,6 +3344,52 @@ export interface AuditPage {
    * the audit is full, whoever has the most events has lost some that are newer. Null when none is.
    */
   oldest?: string /* RFC 3339 */;
+}
+/**
+ * AuditOverview is the shape of what a search of the audit finds (GET /api/audit/overview): how many events, when, and how
+ * many each filter would leave while the others stay as they are.
+ */
+export interface AuditOverview {
+  total: number /* int */;
+  since: string /* RFC 3339 */;
+  until: string /* RFC 3339 */;
+  /**
+   * Step is how many seconds a bar is long. Bars has each of them, also those without an event.
+   */
+  step: number /* int */;
+  bars: AuditBar[];
+  outcomes: AuditCount[];
+  kinds: AuditCount[]; // key and a dot are the action= of its events
+  people: AuditCount[]; // who did the most; key is their principal=
+  /**
+   * OtherPeople is how many more did some of it.
+   */
+  otherPeople: number /* int */;
+  meant: AuditMeant[];
+}
+/**
+ * AuditBar is the events that began in one step of time, by their outcome.
+ */
+export interface AuditBar {
+  at: string /* RFC 3339 */;
+  ok: number /* int */;
+  denied: number /* int */;
+  failed: number /* int */;
+}
+/**
+ * AuditCount is how many events a filter would leave.
+ */
+export interface AuditCount {
+  key: string;
+  name: string;
+  events: number /* int */;
+}
+/**
+ * AuditMeant is a word that stands nowhere in the audit, and what was looked for in its place.
+ */
+export interface AuditMeant {
+  word: string;
+  as: string[];
 }
 /**
  * CourseReport is the evidence behind one Course version's standing, for staff. People is the explicit
