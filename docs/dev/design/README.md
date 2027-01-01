@@ -10,10 +10,11 @@ One guild hall with six doors, always on top: Learn, Arena, Teach, Org, Forge an
 
 | | |
 |---|---|
-| ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](learn.webp) Learn's home |
-| ![A Course](course.webp) A Course | ![A Range Unit](range-unit.webp) A Range Unit |
-| ![A CTF in the Arena](arena.webp) A CTF in the Arena | ![A Class in Teach](class.webp) A Class in Teach |
-| ![The Forge's editor](editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
+| ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](../../assets/home.webp) Learn's home |
+| ![The preview of a Course](../../assets/preview.webp) The preview of a Course | ![A Range Unit](../../assets/range-start.webp) A Range Unit |
+| ![A CTF in the Arena](../../assets/scoreboard.webp) A CTF in the Arena | ![A Class in Teach](../../assets/class.webp) A Class in Teach |
+| ![Home of an Organization](../../assets/org-home.webp) Home of an Organization | ![Readiness in Org](../../assets/readiness.webp) Readiness in Org |
+| ![The Forge's editor](../../assets/editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
 
 ## One look
 
@@ -90,4 +91,4 @@ WCAG AA. A color always comes with a word or an icon. A short button carries the
 2. Add it to `web/e2e/pages-<role>.e2e.ts`. It may read at most 12 answers when it opens, and none twice. Call `checkAll` for a window it opens.
 3. If it is part of one of the usual tasks (join and start a Course, launch and finish a Range Unit, assign, see who is stuck, change and publish), `web/e2e/presses.e2e.ts` prints the presses it takes, to see what a change does to them.
 4. Look at it at 390 and 1440 px, and at 2560 px when its layout is new. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
-5. When one of the eight pictures above is no longer true, take it again.
+5. When one of the pictures above is no longer true, take it again. Most of them are those of the README and the tour, so that there is one set to keep true.

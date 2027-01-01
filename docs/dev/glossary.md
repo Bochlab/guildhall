@@ -322,6 +322,10 @@ _Avoid_: Tenant, company, workspace
 A part of an Organization or of another team, to any depth. Whoever is in a team belongs to everything it is in.
 _Avoid_: Group, unit, department (for the thing)
 
+**Example team**:
+A team that comes with Guildhall, with its qualifications, Skillbooks, training and readiness targets. An Owner adds it to an empty Organization, and it is an ordinary team from then on.
+_Avoid_: Template, which is a VM image, sample, demo
+
 **Owner**:
 Runs an Organization or a team, and every team in it: its people, qualifications, trainers and Classes. It is no server role.
 _Avoid_: Manager, organization admin

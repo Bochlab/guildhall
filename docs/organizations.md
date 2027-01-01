@@ -21,8 +21,8 @@ They are yours to change. To take them out again, choose **Management > Remove e
 ## Draw the teams
 
 1. In **Management > Teams**, choose **New team**. A team can have teams in it, as deep as you need. Whoever is in a team also belongs to everything it is in.
-2. In **Management**, choose **Invite people** and paste their email addresses. Guildhall sends no email: you get a link for each person to hand over yourself. Whoever has an account already is added without one.
-3. In **Management > People**, tick people and choose **What to do**: add them to a team, move them, give them a qualification, name an Owner. You see what changes for each of them before it happens.
+2. Choose the Organization or the team at the top, then **Invite people**, and paste their email addresses. **Check the list** says what happens to each. Whoever has an account already is added at once. Everybody else gets a link that you hand over yourself, as Guildhall sends no email. The links show only once, so copy them before you close the window.
+3. In **Management > People**, tick people and choose **What to do**: add them to a team, move them, give them a qualification, name an Owner. **See what changes** lists each of them before anything happens.
 
 An Owner of a team runs that team and every team in it, and nothing beside or above it.
 
@@ -36,7 +36,7 @@ A **Work Role** is a job somebody trains for. A **certification** comes on top o
 
 1. In **Qualifications**, choose **New qualification**. Say what somebody with it does, and which Organization or team uses it.
 2. Tick its proficiency levels, or none if the job is the same for everybody. They are called Basic, Senior and Master until you change that in **Management > Proficiency levels**. Each level has people, trainers and a way of its own.
-3. Open the qualification and tick its **Trainers**. They answer requests for it and sign its Skillbook. They need not be Instructors.
+3. Open the qualification. Under **Trainers**, tick who trains it, or find them with **Somebody else**. They answer requests for it and sign its Skillbook. They need not be Instructors.
 4. Choose **Add training**: a Path, Simulations or both. Whoever finishes all of it is **Qualified** from that day, and works with supervision. Training opens no Course by itself, so give the Courses through a Class or Campaign.
 5. Choose **New Skillbook**: what somebody shows a trainer before they work alone. You can leave this to the trainers, and [approve what they write](#approve-a-skillbook).
 

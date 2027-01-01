@@ -12,7 +12,7 @@ Every suite runs there, with Go, Node, and Docker through Colima (`brew install 
 
 ## The site
 
-`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `scripts/test.sh site` builds it and checks it. Give each public method and path its own level-three heading in `docs/api.md`. Keep the heading stable for old links. The checks mutate the Markdown in memory, check the generated pages against the contract and exercise navigation, copy and search under a subpath. The server test `TestDocumentedMCPRequests` replays the read-only HTTP examples with a disposable key. It also runs in `scripts/test.sh guides` for changes to text alone.
+`node site/build.mjs` makes the site from the README, `docs/` and `site/`, into `dist/site`. `scripts/test.sh site` builds it and checks it. Give each public method and path its own level-three heading in `docs/api.md`. Keep the heading stable for old links. The checks mutate the Markdown in memory, check the generated pages against the contract and exercise navigation, copy, search and the drawing of `organizations/` under a subpath. They read three pages without JavaScript too. The server test `TestDocumentedMCPRequests` replays the read-only HTTP examples with a disposable key. It also runs in `scripts/test.sh guides` for changes to text alone.
 
 ## What runs where
 

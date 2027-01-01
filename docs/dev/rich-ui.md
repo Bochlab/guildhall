@@ -34,6 +34,7 @@ An author edits one order. Use Move up and Move down with focus following the mo
 | The map of a Range | `web/src/shared/RangeMap.tsx`, places in `layout.ts` | own nodes and edges, labels on edges, VMs inside a VLAN (`parentId`), dragging a VM to a VLAN (`getIntersectingNodes`), drawing a rule |
 | The way through a Course, a Campaign or the training of a Work Role | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
 | The teams of an Organization | `web/src/sites/org/OrgChart.tsx` | own nodes with the people right there, an arrow from what a team is in, the way to the chosen team lit |
+| The way through a role, on the public site | `site/drawing.jsx`, steps in `site/organizations.mjs` | own nodes that are buttons, places for one row or two. It shares `End` with the app, and its look is in `site/drawing.css`, as the site has no Tailwind |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 
 A learner gets a plain SVG (`Diagram.tsx`). Keep its width in rem so a narrow screen preserves the label size. Shrinking the drawing to 80% made 12 px labels less than 10 px. A wide drawing scrolls inside its own keyboard-focusable region. The Sheet fits it to the paper. In forced colors, use the system canvas for boxes and the system text color for lettering, lines and arrowheads.

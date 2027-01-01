@@ -1,6 +1,6 @@
 # Organizations, Work Roles and Skillbooks
 
-**Batches 1 to 3 are built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker; then who runs a Simulation, and people who come late, pause, leave or need another Range; then the way through a Work Role, with its training, Skillbook, signatures and certification, and how ready the teams are. Examples and the public page are still a plan. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
+**Batches 1 to 4 are built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker; then who runs a Simulation, and people who come late, pause, leave or need another Range; then the way through a Work Role, with its training, Skillbook, signatures and certification, and how ready the teams are; then example teams, the guides and the public page. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
 
 An organization uses Guildhall to bring people into a work role: first training, then supervised work signed off by somebody who knows the job, then a certification that says they can work alone. The organization decides what a role asks for. Guildhall sets no deadlines, no minimum numbers and no requirements for trainers.
 
@@ -296,7 +296,7 @@ flowchart LR
 | 1. Org, built | [#247](https://github.com/Bochlab/guildhall/issues/247), [#207](https://github.com/Bochlab/guildhall/issues/207), [#208](https://github.com/Bochlab/guildhall/issues/208), [#209](https://github.com/Bochlab/guildhall/issues/209), [#210](https://github.com/Bochlab/guildhall/issues/210), [#248](https://github.com/Bochlab/guildhall/issues/248), [#229](https://github.com/Bochlab/guildhall/issues/229), [#249](https://github.com/Bochlab/guildhall/issues/249) | an Owner builds teams and roles, marks a trainer, and a learner asks for a role and gets it |
 | 2. Simulations, built | [#176](https://github.com/Bochlab/guildhall/issues/176), [#250](https://github.com/Bochlab/guildhall/issues/250), [#211](https://github.com/Bochlab/guildhall/issues/211), [#212](https://github.com/Bochlab/guildhall/issues/212), [#213](https://github.com/Bochlab/guildhall/issues/213), [#214](https://github.com/Bochlab/guildhall/issues/214), [#257](https://github.com/Bochlab/guildhall/issues/257), [#258](https://github.com/Bochlab/guildhall/issues/258) | a trainer who is no Instructor runs a Simulation, adds somebody late and hands it over |
 | 3. Skillbooks, built | [#263](https://github.com/Bochlab/guildhall/issues/263), [#265](https://github.com/Bochlab/guildhall/issues/265) and [#266](https://github.com/Bochlab/guildhall/issues/266); then [#227](https://github.com/Bochlab/guildhall/issues/227), [#230](https://github.com/Bochlab/guildhall/issues/230), [#226](https://github.com/Bochlab/guildhall/issues/226), [#231](https://github.com/Bochlab/guildhall/issues/231), [#232](https://github.com/Bochlab/guildhall/issues/232), [#234](https://github.com/Bochlab/guildhall/issues/234), [#251](https://github.com/Bochlab/guildhall/issues/251), [#233](https://github.com/Bochlab/guildhall/issues/233) | one person goes from asking for a role to Certified, with the Skillbook changed on the way, and a leader reads how ready the teams are |
-| 4. Explain it | [#252](https://github.com/Bochlab/guildhall/issues/252), [#253](https://github.com/Bochlab/guildhall/issues/253) | somebody new adds the examples and understands them from the public page |
+| 4. Explain it, built | [#252](https://github.com/Bochlab/guildhall/issues/252), [#253](https://github.com/Bochlab/guildhall/issues/253), [#274](https://github.com/Bochlab/guildhall/issues/274), [#275](https://github.com/Bochlab/guildhall/issues/275) | somebody new adds the examples and understands them from the public page |
 | 5. Forge | #215 to #225, #235 to #239 | as those issues say. Questions are no longer matched to requirements. |
 | 6. Final pass | #240 to #243, then #244 and #245 if wanted | the whole way works across all six sites |
 
@@ -304,17 +304,15 @@ flowchart LR
 
 ## The public page
 
-A page of its own on the public site, `organizations/`, beside the home page and linked from its menu as **Organizations**. It explains the whole idea to somebody who never saw Guildhall:
+`organizations/` on the public site explains the whole idea to somebody who never saw Guildhall. It is in the menu as **Organizations**.
 
-1. One interactive React Flow drawing: the way through a role in the middle, who acts at each step above it, and the site where it happens below. Pressing a step shows a short text and a real picture of that page.
-2. The same steps as a list, which is what a phone, a screen reader and a browser without JavaScript get.
-3. The five examples, then links to the guides.
+1. **One React Flow drawing**: nine steps in the middle, who acts above them and the site below. Pressing a step shows its text and a real picture of that page. One button goes on to the next step, and the address names the step, so a link can lead to one.
+2. **The same steps as a list**, one press away. A phone and a browser without JavaScript get the list alone. It is in the HTML, so the page is complete before any script arrives.
+3. **The five examples**, read from `starter/organizations/`, then links to the guides.
 
-The site is plain files made by `site/build.mjs`, and it stays that way. The drawing is one script that only this page loads, bundled from the React Flow already in `web/`. The list is in the HTML, so the page is complete before the script arrives. Its text and steps come from one file, so the drawing and the list cannot differ.
+The steps are in `site/organizations.mjs`, and both the list and the drawing are made from it, so they cannot differ. The drawing is `site/drawing.jsx`, which `site/build.mjs` bundles with Vite from the packages in `web/`. It weighs about 155 kB packed. Only this page loads it, and only where the window is wide enough to draw in.
 
-The page is published with the release that has Skillbooks. Before that it would promise what nobody can install.
-
-The same batch brings two guides, *Run an Organization* for Owners and *Train and sign off* for trainers, the new pictures in the [tour](../tour.md), and the changed parts of [Architecture](architecture.md), [People and rights](people.md) and the [glossary](glossary.md).
+Two guides go with it: [Run an Organization](../organizations.md) for Owners, and [Train and sign off](../sign-off.md) for trainers. They belong to the release that has Skillbooks, as the site describes the newest release.
 
 ## Kept simple on purpose
 
