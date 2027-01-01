@@ -111,7 +111,7 @@ export function Audit() {
   )
 }
 
-/** One filter: what it can be, with how many events each would leave. A phone folds the long ones. */
+/** One filter: what it can be, with how many events each would leave. A phone shows three of them at first. */
 function Facet({ title, all, picked, onPick, children }: { title: string; all: AuditCount[]; picked: string; onPick: (key: string) => void; children?: ReactNode }) {
   const [whole, setWhole] = useState(false)
   if (!all.length) return null
@@ -119,12 +119,12 @@ function Facet({ title, all, picked, onPick, children }: { title: string; all: A
   return (
     <section aria-label={title}>
       <h2 className="part mb-1.5">{title}</h2>
-      <ul>{short.map((x) => (
-        <li key={x.key}><button type="button" aria-pressed={x.key === picked} disabled={!x.key} className={`flex min-h-9 w-full items-center justify-between gap-3 rounded px-2 text-left text-small ${x.key === picked ? "bg-active text-ink" : "text-ink hover:bg-control"}`} onClick={() => onPick(x.key === picked ? "" : x.key)}>
+      <ul>{short.map((x, i) => (
+        <li key={x.key} className={whole || i < 3 || x.key === picked ? undefined : "max-sm:hidden"}><button type="button" aria-pressed={x.key === picked} disabled={!x.key} className={`flex min-h-9 w-full items-center justify-between gap-3 rounded px-2 text-left text-small ${x.key === picked ? "bg-active text-ink" : "text-ink hover:bg-control"}`} onClick={() => onPick(x.key === picked ? "" : x.key)}>
           <span className="min-w-0 [overflow-wrap:anywhere]">{x.name}</span><span className="text-muted tabular-nums">{x.events.toLocaleString("en")}</span>
         </button></li>
       ))}</ul>
-      {all.length > short.length && <Button variant="plain" size="sm" onClick={() => setWhole(true)}>Show {all.length - short.length} more</Button>}
+      {!whole && all.length > 3 && <Button variant="plain" size="sm" className={all.length > short.length ? "" : "sm:hidden"} onClick={() => setWhole(true)}>Show all {all.length}</Button>}
       {children}
     </section>
   )
