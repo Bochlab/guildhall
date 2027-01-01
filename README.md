@@ -42,11 +42,15 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note](docs/assets/skillbook.webp)
 
-**See who is ready.** Draw your teams as deep as they go, and say how many people each one needs. Readiness shows who is ready, who is on the way and how many are missing. [The way through a role](https://guildhall.bochlab.dev/organizations/) shows all of it in nine steps, and [Run an Organization](docs/organizations.md) how to begin.
+**See who is ready.** Draw your teams as deep as they go, and say how many people each one needs. Readiness shows each place as ready, on the way or open: as cards, as a board of every team beside every qualification, or as a map of your teams. [The way through a role](https://guildhall.bochlab.dev/organizations/) shows all of it in nine steps, and [Run an Organization](docs/organizations.md) how to begin.
 
 ![Home of an Organization: an arrow leads to each team, and below the chart a table names the people of each team with their role and level](docs/assets/org-home.webp)
 
-![Readiness: each Work Role with the people who are ready, on the way and missing, the same for each team, and below it how far each person is](docs/assets/readiness.webp)
+![Readiness as cards: a ring says that 48 percent of 31 places are ready, and each qualification has a card with a block for each place, those that nobody fills yet first](docs/assets/readiness.webp)
+
+| Board | Team map |
+| --- | --- |
+| ![Readiness as a board: a row for each qualification and a column for each team, and below it who fills the places of the Red Team, with two that nobody fills yet](docs/assets/readiness-board.webp) | ![Readiness as a map: each team with a ring and its places, and a dashed red arrow to the two teams where nobody fills a place yet](docs/assets/readiness-map.webp) |
 
 **Teach a Class.** See where each learner is, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
 

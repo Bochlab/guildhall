@@ -4,6 +4,13 @@
 /** Who acts, with the icon the app has for them (lucide). */
 export const people = { Owner: "Crown", Author: "PenLine", Learner: "User", Trainer: "UserCheck" }
 
+/** The views of Readiness, in the order of the app. */
+export const readiness = [
+  { name: "Cards", line: "What is missing comes first", picture: "readiness", alt: "Readiness as cards: a ring says that 48 percent of 31 places are ready, and each qualification has a card with a block for each place, those that nobody fills yet first" },
+  { name: "Board", line: "Each team beside each qualification", picture: "readiness-board", alt: "Readiness as a board: a row for each qualification and a column for each team, and below it who fills the places of the Red Team, with two that nobody fills yet" },
+  { name: "Team map", line: "Where in the Organization it is", picture: "readiness-map", alt: "Readiness as a map: each team with a ring and its places, and a dashed red arrow to the two teams where nobody fills a place yet" },
+]
+
 export const steps = [
   {
     id: "teams", title: "Draw the teams", who: "Owner", site: "org", picture: "org-home",
@@ -46,8 +53,8 @@ export const steps = [
     text: "When everything is signed, the learner submits it. An Owner reads the signatures and certifies them, or sends it back with a reason. Whoever is Certified works alone, for good.",
   },
   {
-    id: "ready", title: "See who is ready", who: "Owner", site: "org", picture: "readiness",
-    alt: "Readiness: each Work Role with the people who are ready, on the way and missing, the same for each team, and below it how far each person is",
-    text: "Say how many people a team needs. Readiness counts who is ready, who is on the way and how many are missing, for each team and for the whole Organization.",
+    id: "ready", title: "See who is ready", who: "Owner", site: "org", picture: "readiness-map",
+    alt: readiness[2].alt,
+    text: "Say how many people a team needs. Readiness shows each place as ready, on the way or open, for each team and for the whole Organization: as cards, as a board or as a map.",
   },
 ]

@@ -26,7 +26,24 @@ export async function interactions(context, base, width) {
     assert.ok(copy.y + copy.height < shot.y || !phone && (copy.x + copy.width <= shot.x || shot.x + shot.width <= copy.x),
       "Home screenshot " + index + " at " + width)
   }
+  await looks()
   await drawing()
+
+  // Readiness is shown in one picture at a time, chosen above it, on both pages and without a script.
+  async function looks() {
+    for (const path of ["", "organizations/"]) {
+      await visit(path)
+      const choice = page.getByRole("group", { name: "Show as" }), shots = choice.locator("xpath=..").locator("img:visible")
+      for (const [name, file] of [["Cards", "readiness.webp"], ["Board", "readiness-board.webp"], ["Team map", "readiness-map.webp"]]) {
+        if (name !== "Cards") await key("ArrowRight")
+        else await choice.getByRole("radio").first().focus()
+        assert.ok(await choice.getByRole("radio", { name }).isChecked(), name)
+        assert.deepEqual(await shots.evaluateAll(all => all.map(x => x.getAttribute("src").split("/").at(-1))), [file])
+        const above = await choice.boundingBox(), shot = await shots.boundingBox()
+        assert.ok(above.y + above.height <= shot.y, "The choice stands over its picture: " + path + " at " + width)
+      }
+    }
+  }
 
   async function drawing() {
     const asked = []

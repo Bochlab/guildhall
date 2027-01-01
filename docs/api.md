@@ -750,7 +750,7 @@ hall '/api/work-roles/9/holders/page?only=level:9,team:5&limit=200'
 
 How many people an Organization or team has and needs in each Work Role and certification, in sums and without a name. Everybody in the Organization may read it. `teams` begins with the one you asked for, and each counts the teams in it. Its `counts` are in the order of `roles`.
 
-Every person in a role is at one stage: `role` when it asks nothing of them, `training`, `qualified`, `signing` with the Skillbook open, `submitted` or `certified`. `ready` are those who fill a place: the certified and, while the role has no Skillbook, those with nothing more to do. `own` is what the team needs itself, `needs` adds the teams in it, and `missing` is what is still open. Somebody in two teams fills one place in what both are in.
+Every person in a role is at one stage: `role` when it asks nothing of them, `training`, `qualified`, `signing` with the Skillbook open, `submitted` or `certified`. `ready` are those who fill a place: the certified and, while the role has no Skillbook, those with nothing more to do. `own` is what the team needs itself, `needs` adds the teams in it, and `missing` is what is still open. `coming` is how many of those have somebody of that team on the way, so for `missing` less `coming` there is nobody yet. Somebody in two teams fills one place in what both are in.
 
 ```bash
 hall /api/org/3/readiness
@@ -781,7 +781,8 @@ hall /api/org/3/readiness
           "ready": 2,
           "own": 3,
           "needs": 3,
-          "missing": 1
+          "missing": 1,
+          "coming": 1
         }
       ]
     }

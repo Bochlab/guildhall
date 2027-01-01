@@ -1,129 +1,74 @@
-import { useMutation } from "@tanstack/react-query"
-import { Award, Download, IdCard, Pencil } from "lucide-react"
-import { useState } from "react"
+import { Download } from "lucide-react"
+import { lazy, Suspense, useState, useSyncExternalStore } from "react"
 import { Link } from "react-router"
-import { api } from "@/api/client"
-import type { PersonStanding, Readiness as Ready, ReadyLine, ReadyRole, ReadyTeam, TargetRequest } from "@/api/types"
-import { Badge, Button, EmptyState, Input, Label, PageHeader, ReadState } from "@/components/ui"
-import { FormWindow } from "@/components/Window"
+import type { PersonStanding, Readiness as Ready, ReadyRole, ReadyTeam } from "@/api/types"
+import { Choice } from "@/components/more"
+import { Button, EmptyState, Loading, PageHeader, ReadState } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { day } from "@/lib/format"
+import { keep, kept } from "@/lib/kept"
 import { titleOf } from "@/lib/roles"
-import { useAgain } from "@/shared/again"
 import { Cell, Listing, paged, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { usePage } from "@/shared/page"
 import { useKept } from "@/shared/place"
 import { HowFar, STAGE } from "@/shared/Standing"
-import { Level, Num, Person, qualificationPath, Switch, wayPath, WithChart } from "./parts"
+import { Level, Person, Switch, wayPath, WithChart } from "./parts"
+import { ReadyBoard } from "./ReadyBoard"
+import { ReadyCards } from "./ReadyCards"
+import type { View } from "./ready"
+
+const ReadyMap = lazy(() => import("./ReadyMap"))
 
 /** Whether each team has the people it needs: how many are ready in each qualification, on the way and missing. Everybody in
  * the Organization reads the sums. Its Owners also set what each team needs, and see who is how far. */
 export function Readiness() {
   return <WithChart>{(one, all, go) => (
     <>
-      <PageHeader title="Readiness" line={`Does ${one.name} have the people it needs? What a team needs blocks nothing: it is there to look at.`}><Switch all={all} one={one} go={go} /></PageHeader>
+      <PageHeader title="Readiness" line={`Does ${one.name} have the people it needs?`}><Switch all={all} one={one} go={go} /></PageHeader>
       <Of key={one.id} id={one.id} owner={one.owner} levels={one.levels.length} />
     </>
   )}</WithChart>
 }
 
-/** Who fills a place, and who is on the way to one. */
-const onTheWay = (l: ReadyLine) => l.role + l.training + l.qualified + l.signing + l.submitted + l.certified - l.ready
+const VIEWS = { cards: ["Cards", "What is missing comes first"], board: ["Board", "Each team beside each qualification"], map: ["Team map", "Where in the Organization it is"] } as const
+type Name = keyof typeof VIEWS
+const isView = (s?: string): s is Name => !!s && s in VIEWS
+const WIDE = "(min-width: 64rem)"
+const onWide = (change: () => void) => { const m = matchMedia(WIDE); m.addEventListener("change", change); return () => m.removeEventListener("change", change) }
 
 function Of({ id, owner, levels }: { id: number; owner: boolean; levels: number }) {
   const r = useLive<Ready>(["readiness", id], `/api/org/${id}/readiness`)
-  const [picked, pick] = useKept("role", 0)
-  const roles = r.data?.roles ?? [], role = roles.find((x) => x.id === picked) ?? roles[0], top = r.data?.teams[0]
+  const [view, setView] = useState<Name>(() => { const was = kept("readiness"); return isView(was) ? was : "cards" })
+  const wide = useSyncExternalStore(onWide, () => matchMedia(WIDE).matches, () => true)
+  const v: View | undefined = r.data && { data: r.data, owner, levels }
   return (
     <>
       <ReadState query={r} what="readiness" />
-      {r.data && (!role || !top ? <EmptyState title="Nothing to count yet">{owner ? "Put people in a qualification, and it shows here who is ready. Then say how many each team needs." : "Once people have a qualification, it shows here how many are ready."}</EmptyState> : (
-        <div className="grid gap-7">
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(17rem,2fr)_minmax(0,5fr)]">
-            <section aria-labelledby="whole">
-              <h2 id="whole" className="section-title mb-3">At a glance</h2>
-              <ul className="rows">{roles.map((x, i) => <li key={x.id}><button type="button" className="way" aria-pressed={x.id === role.id} onClick={() => pick(x.id)}><Glance x={x} l={top.counts[i]} levels={levels} /></button></li>)}</ul>
-              <Legend />
-            </section>
-            <Teams teams={r.data.teams} role={role} at={roles.indexOf(role)} />
-          </div>
-          {owner && <Who id={id} roles={roles} teams={r.data.teams.slice(1)} levels={levels} />}
-        </div>
+      {v && (!v.data.roles.length || !v.data.teams.length ? <EmptyState title="Nothing to count yet">{owner ? "Put people in a qualification, and it shows here who is ready. Then say how many each team needs." : "Once people have a qualification, it shows here how many are ready."}</EmptyState> : (
+        <>
+          <fieldset className="mb-5 grid grid-cols-3 gap-2 sm:gap-3.5"><legend className="sr-only">Show as</legend>
+            {(Object.keys(VIEWS) as Name[]).map((k) => <Choice key={k} name="view" title={VIEWS[k][0]} picture={<Small view={k} />} checked={view === k} onPick={() => { setView(k); keep("readiness", k) }}>{VIEWS[k][1]}</Choice>)}
+          </fieldset>
+          {view === "cards" ? <ReadyCards v={v} /> : view === "board" ? <ReadyBoard v={v} wide={wide} /> : <Suspense fallback={<Loading what="the drawing" />}><ReadyMap v={v} wide={wide} /></Suspense>}
+          <p className="mt-3.5 text-small text-muted">Ready means certified, or for a qualification without a Skillbook, done with its training. A level counts for itself. What a team needs blocks nothing.</p>
+          {owner && <div className="mt-7"><Who id={id} roles={v.data.roles} teams={v.data.teams.slice(1)} levels={levels} /></div>}
+        </>
       ))}
     </>
   )
 }
 
-/** Ready, on the way and missing beside each other, as parts of what is needed or there, whichever is more. */
-export function Stack({ l, label }: { l: ReadyLine; label: string }) {
-  const way = onTheWay(l), all = Math.max(1, l.needs, l.ready + way), missing = Math.max(0, l.needs - l.ready - way)
+/** Each view, drawn small. */
+function Small({ view }: { view: Name }) {
+  const box = (x: number, y: number, w: number, h: number) => <rect key={`${x} ${y}`} x={x} y={y} width={w} height={h} rx="2" fill="var(--panel)" stroke="var(--border)" />
+  const bit = (x: number, y: number, w: number, tone: "green" | "gold" | "danger") => <rect key={`${x} ${y} b`} x={x} y={y} width={w} height="3" rx="1" fill={tone === "danger" ? "none" : `var(--${tone})`} stroke={tone === "danger" ? "var(--danger)" : undefined} strokeWidth="0.75" strokeDasharray={tone === "danger" ? "1.5 1" : undefined} />
   return (
-    <span role="img" aria-label={`${label}: ${l.ready} ready, ${way} on the way${l.needs ? `, ${l.needs} needed` : ""}`} className="flex h-3 w-full gap-px overflow-hidden rounded-sm bg-control">
-      {[[l.ready, "bg-green"], [way, "bg-gold"], [missing, "border border-dashed border-danger"]].map(([n, look]) => Number(n) > 0 && <i key={String(look)} className={`h-full ${look}`} style={{ width: `${(100 * Number(n)) / all}%` }} />)}
-    </span>
-  )
-}
-export const Legend = () => (
-  <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-small text-muted">
-    {[["Ready", "bg-green"], ["On the way", "bg-gold"], ["Nobody yet", "border border-dashed border-danger"]].map(([word, look]) => <span key={word} className="inline-flex items-center gap-1.5"><i aria-hidden className={`size-3 rounded-sm ${look}`} />{word}</span>)}
-  </p>
-)
-
-/** What is missing, in a word. */
-function Missing({ l }: { l: ReadyLine }) {
-  if (!l.needs) return <span className="text-small text-muted">No number set</span>
-  if (!l.missing) return <Badge tone="ok">Enough</Badge>
-  return onTheWay(l) >= l.missing ? <Badge tone="warn">{l.missing} missing, enough on the way</Badge> : <Badge tone="bad">{l.missing} missing</Badge>
-}
-
-function Glance({ x, l, levels }: { x: ReadyRole; l: ReadyLine; levels: number }) {
-  const Icon = x.kind === "certification" ? Award : IdCard
-  return (
-    <span className="grid w-full min-w-0 gap-1.5">
-      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><Icon aria-hidden className={`size-4 flex-none ${x.kind === "certification" ? "text-gold" : "text-accent"}`} /><b className="min-w-0 [overflow-wrap:anywhere]">{x.name}</b>{x.level && <Level name={x.level} rank={x.rank} of={levels} />}<span className="ml-auto"><Missing l={l} /></span></span>
-      <Stack l={l} label={titleOf(x)} />
-      <span className="text-small text-muted">{l.ready} ready, {onTheWay(l)} on the way{l.needs > 0 && `, ${l.needs} needed`}</span>
-    </span>
-  )
-}
-
-/** One qualification in each team: a team counts everybody in it, and needs what it and the teams in it need. */
-function Teams({ teams, role, at }: { teams: ReadyTeam[]; role: ReadyRole; at: number }) {
-  const [setting, setSetting] = useState<ReadyTeam>(), base = teams[0].within.length, owner = teams.some((t) => t.owner), name = titleOf(role)
-  return (
-    <section aria-labelledby="teams" className="min-w-0">
-      <h2 id="teams" className="section-title mb-3"><Link to={qualificationPath(role.id)} className="hover:text-accent">{name}</Link></h2>
-      <Table label={`${name} in each team`} head={["Team", "Ready", "On the way", "Needed", "How it stands", ...(owner ? [null] : [])]} nums={["Ready", "On the way", "Needed"]}>
-        {teams.map((t) => {
-          const l = t.counts[at], deep = t.within.length - base
-          return (
-            <tr key={t.id}>
-              <td><span className="flex min-w-40 gap-2.5 [overflow-wrap:anywhere]" style={{ paddingLeft: `${Math.max(0, deep - 1) * 1.5}rem` }}>{deep > 0 && <span aria-hidden className="mb-1.5 h-4 w-4 flex-none rounded-bl-md border-b-2 border-l-2 border-green" />}<b className="name">{t.name}</b></span></td>
-              <Cell label="Ready" num><Num n={l.ready} tone="text-green" /></Cell>
-              <Cell label="On the way" num><Num n={onTheWay(l)} tone="text-gold" /></Cell>
-              <Cell label="Needed" num><Num n={l.needs} tone="text-blue" />{l.own !== l.needs && l.own > 0 && <span className="block text-small text-muted">{l.own} of them here</span>}</Cell>
-              <Cell label="How it stands"><span className="grid min-w-40 gap-1.5"><Stack l={l} label={t.name} /><span><Missing l={l} /></span></span></Cell>
-              {owner && <td>{t.owner && <span className="flex justify-end max-sm:justify-start"><Button type="button" variant="edit" size="sm" onClick={() => setSetting(t)}><Pencil aria-hidden /> Change<span className="sr-only"> how many {t.name} needs</span></Button></span>}</td>}
-            </tr>
-          )
-        })}
-      </Table>
-      <p className="mt-2.5 text-small text-muted">Ready means certified, or for a qualification without a Skillbook, done with its training. A level counts for itself.</p>
-      {setting && <Target key={setting.id} t={setting} role={role} l={setting.counts[at]} inside={teams.some((t) => t.parentId === setting.id)} onClose={() => setSetting(undefined)} />}
-    </section>
-  )
-}
-
-function Target({ t, role, l, inside, onClose }: { t: ReadyTeam; role: ReadyRole; l: ReadyLine; inside: boolean; onClose: () => void }) {
-  const again = useAgain()
-  const m = useMutation({ mutationFn: (needs: number) => api(`/api/org/${t.id}/targets`, { roleId: role.id, needs, was: l.own } satisfies TargetRequest), onSuccess: onClose, onSettled: again })
-  return (
-    <FormWindow title={`How many does ${t.name} need?`} line={<>In {titleOf(role)}.{inside && " Count only whom it needs beside its teams: what those need is added by itself."}</>} action="Save" busy={m.isPending} error={m.error} onSubmit={(v) => m.mutate(Number(v.needs))} onCancel={onClose}>
-      <Label htmlFor="needs" className="mt-3 mb-1.5 text-small font-semibold">People</Label>
-      <Input id="needs" name="needs" type="number" min={0} max={10000} step={1} required defaultValue={l.own} className="max-w-32" />
-      <p className="mt-1 text-small text-muted">0 takes the number away.</p>
-    </FormWindow>
+    <svg viewBox="0 0 56 40" aria-hidden>
+      {view === "cards" ? [0, 1].flatMap((y) => [0, 1].map((x) => [box(1 + x * 28, 1 + y * 20, 26, 18), bit(5 + x * 28, 11 + y * 20, 5, "green"), bit(11.5 + x * 28, 11 + y * 20, 5, x && y ? "green" : "gold"), bit(18 + x * 28, 11 + y * 20, 5, x || y ? "green" : "danger")]))
+        : view === "board" ? [box(1, 1, 54, 38), <path key="lines" d="M1 11H55M1 20.5H55M1 30H55M17 1V39M30 1V39M43 1V39" stroke="var(--line)" />, bit(19.5, 14.5, 8, "green"), bit(32.5, 24, 8, "gold"), bit(45.5, 33, 7, "danger"), bit(4, 14.5, 9, "green"), bit(4, 24, 9, "gold"), bit(4, 33, 9, "danger")]
+          : [<path key="lines" d="M28 12V19M9 26V19H47V26M28 19V26" fill="none" stroke="var(--border)" />, box(17, 1, 22, 12), box(1, 26, 16, 13), box(20, 26, 16, 13), box(39, 26, 16, 13), bit(21, 6, 14, "green"), bit(4, 31, 10, "green"), bit(23, 31, 10, "gold"), bit(42, 31, 10, "danger")]}
+    </svg>
   )
 }
 

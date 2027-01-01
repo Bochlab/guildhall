@@ -78,12 +78,14 @@ export const Stats = ({ of, live }: { of: [value: ReactNode, word: string, open?
   <dl className="stats" aria-live={live ? "polite" : undefined}>{of.map(([value, word, open]) => <div key={word}><dt>{word}</dt><dd>{open ? <Link to={open.to} aria-label={open.says}>{value}</Link> : value}</dd></div>)}</dl>
 )
 
-/** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset. */
-export function Choice({ name, title, checked, disabled, onPick, children }: { name: string; title: string; checked: boolean; disabled?: boolean; onPick: () => void; children?: ReactNode }) {
+/** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset.
+ * picture: a small drawing of it, which stands over its name on a phone. */
+export function Choice({ name, title, checked, disabled, picture, onPick, children }: { name: string; title: string; checked: boolean; disabled?: boolean; picture?: ReactNode; onPick: () => void; children?: ReactNode }) {
   return (
-    <label className="choice">
+    <label className={`choice ${picture ? "drawn" : ""}`}>
+      {picture}
       <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onPick} />
-      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className="block text-small text-muted">{children}</span>}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className={`text-small text-muted ${picture ? "hidden sm:block" : "block"}`}>{children}</span>}</span>
     </label>
   )
 }

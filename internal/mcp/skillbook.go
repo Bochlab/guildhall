@@ -67,7 +67,7 @@ type (
 )
 
 var (
-	readinessTool = newTool("read_readiness", "Read what teams have and need", reads, "How many people each team has in each Work Role and certification, ready and on the way, how many it needs and how many are missing. Sums only, no names. A team counts the teams in it.", readReadiness)
+	readinessTool = newTool("read_readiness", "Read what teams have and need", reads, "How many people each team has in each Work Role and certification, ready and on the way, how many it needs, how many are missing and for how many of those there is nobody yet. Sums only, no names. A team counts the teams in it.", readReadiness)
 	skillbookTool = newTool("read_skillbook", "Read a Skillbook", reads, "The line items somebody shows a trainer before they are certified in a Work Role or certification, by section, with the ids and revisions suggest_line_items needs.", readSkillbook)
 	wayTool       = newTool("read_way", "Read how far somebody is", reads, "One person's way through a Work Role: the training they did, who signed which line item and when, what is open, and every decision.", readWay)
 	standingsTool = newTool("list_standings", "List who is how far", reads, "Everybody with a Work Role or certification in an Organization or team, with the stage they are at, how much is done or signed, and since when nothing happened. Whoever waits longest comes first.", listStandings)
@@ -106,7 +106,7 @@ func readReadiness(ask Ask, in readySums) (string, error) {
 			}
 			fmt.Fprintf(&s, "  %s %d: ready %d, on the way %d", strings.Join(append(t.Within, t.Name), " / "), t.ID, l.Ready, onTheWay(l))
 			if l.Needs > 0 {
-				fmt.Fprintf(&s, ", needs %d (of its own %d), missing %d", l.Needs, l.Own, l.Missing)
+				fmt.Fprintf(&s, ", needs %d (of its own %d), missing %d, for %d of them nobody yet", l.Needs, l.Own, l.Missing, l.Missing-l.Coming)
 			}
 			s.WriteByte('\n')
 		}

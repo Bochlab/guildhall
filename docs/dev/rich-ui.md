@@ -34,6 +34,7 @@ An author edits one order. Use Move up and Move down with focus following the mo
 | The map of a Range | `web/src/shared/RangeMap.tsx`, places in `layout.ts` | own nodes and edges, labels on edges, VMs inside a VLAN (`parentId`), dragging a VM to a VLAN (`getIntersectingNodes`), drawing a rule |
 | The way through a Course, a Campaign or the training of a Work Role | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
 | The teams of an Organization | `web/src/sites/org/OrgChart.tsx` | own nodes with the people right there, an arrow from what a team is in, the way to the chosen team lit |
+| Who is ready, team by team | `web/src/sites/org/ReadyMap.tsx` | a column for each team as wide as the page allows, the teams in it below, lines in the color of the state |
 | The way through a role, on the public site | `site/drawing.jsx`, steps in `site/organizations.mjs` | own nodes that are buttons, places for one row or two. It shares `End` with the app, and its look is in `site/drawing.css`, as the site has no Tailwind |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 
@@ -42,6 +43,7 @@ A learner gets a plain SVG (`Diagram.tsx`). Keep its width in rem so a narrow sc
 What to know before you change one:
 
 - **Line ends** are `End` and `Draw` in `web/src/shared/MapHandles.tsx`. An `End` cannot be seen, so the line touches the box. `Draw` is the one grip, and the whole box takes the line.
+- **Zoom buttons** are `Zoom` in `web/src/shared/MapZoom.tsx`, apart from the ends as the public site has no buttons of the app.
 - All of them are handles of the type `source`, so the canvas needs `connectionMode={ConnectionMode.Loose}`. Without it, lines are missing and nothing says why.
 - React Flow lets no press through to a node that cannot be dragged or chosen. `.map .react-flow__node :is(a, button)` in `index.css` gives it back to links and buttons.
 - Its own styles stand outside of any CSS layer and win over ours. What `index.css` must override has `!important`, or uses one of its `--xy-` variables.

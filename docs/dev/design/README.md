@@ -13,7 +13,7 @@ One guild hall with six doors, always on top: Learn, Arena, Teach, Org, Forge an
 | ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](../../assets/home.webp) Learn's home |
 | ![The preview of a Course](../../assets/preview.webp) The preview of a Course | ![A Range Unit](../../assets/range-start.webp) A Range Unit |
 | ![A CTF in the Arena](../../assets/scoreboard.webp) A CTF in the Arena | ![A Class in Teach](../../assets/class.webp) A Class in Teach |
-| ![Home of an Organization](../../assets/org-home.webp) Home of an Organization | ![Readiness in Org](../../assets/readiness.webp) Readiness in Org |
+| ![Home of an Organization](../../assets/org-home.webp) Home of an Organization | ![Readiness in Org](../../assets/readiness-map.webp) Readiness in Org |
 | ![The Forge's editor](../../assets/editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
 
 ## One look
@@ -33,7 +33,8 @@ Polish is part of a change, not a later step. A page that works but is hard to r
 - **Desktop first.** A page is laid out for 1440 px and uses the room at 2560. The phone gets its own arrangement of what people do there, not a shrunken desktop.
 - **A bar shows how far something is.** One that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse, such as server RAM, it is the other way round. The number stands beside it in words. XP and the steps of a launch say that something moves, and keep their gradient.
 - **What happened when is a `TimeChart`**: a bar for each step of time, done green, refused gold, failed red, with its legend and the total over it. Dragging narrows the time, and so do the arrow keys with Shift and Enter. Beside it stand fields for the same two times.
-- **Parts of a whole are one stacked bar** (`Stack`): ready green, on the way gold, and what nobody fills yet a dashed red edge, with a legend once and the numbers beside it.
+- **Places to fill are blocks** (`Places`), one for each: ready green, on the way gold, and a dashed red edge where there is nobody yet, with a legend once and the numbers beside it. Who is there beyond them is a dot, so that a full team never looks short. Above 24 places they become one bar in the same parts. `Ring` is the same as a sum, `State` the same in a word.
+- **Several views of one thing** are a fieldset of `Choice` cards with a small drawing of each (`picture`). The browser remembers the last one (`keep`).
 - **The way through a Work Role is the same everywhere**: `Steps` for its stages side by side, `Training` for what it asks, `HowFar` for one person in a list. Learn and Org take them from `web/src/shared/Standing.tsx`, so a stage has one word and one color.
 - **Headings read as levels.** A page title has the bright bar at its left (`PageHeader`), a section the diamond and the line that runs out (`.section-title`), a part the thin bar at its left (`.part`), and the name of a thing in a list none (`.name`). Never a bare heading, and never two levels that look the same.
 - **A field looks like a field.** It has a border, a label and an accented focus. Long writing gets Tiptap, not a bare box.

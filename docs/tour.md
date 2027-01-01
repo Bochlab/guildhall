@@ -117,9 +117,21 @@ For an assessment, where that line distracts, an Admin turns off **Participants 
 
 ![A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note](assets/skillbook.webp)
 
-**Readiness** then shows who is ready in each Work Role, who is on the way and how many are missing, for every team.
+### See who is ready
 
-![Readiness: each Work Role with the people who are ready, on the way and missing, the same for each team, and below it how far each person is](assets/readiness.webp)
+**Readiness** answers whether each team has the people it needs. Each place is a block: green is ready, gold is on the way, and a dashed red one has nobody yet. Choose at the top how to look at it.
+
+**Cards** put what is missing first. A card opens who fills its places, team by team.
+
+![Readiness as cards: a ring says that 48 percent of 31 places are ready, and each qualification has a card with a block for each place, those that nobody fills yet first](assets/readiness.webp)
+
+**Board** has every team beside every qualification. A cell opens below it.
+
+![Readiness as a board: a row for each qualification and a column for each team, and below it who fills the places of the Red Team, with two that nobody fills yet](assets/readiness-board.webp)
+
+**Team map** shows where in the Organization somebody is missing. A dashed red arrow leads there.
+
+![Readiness as a map: each team with a ring and its places, and a dashed red arrow to the two teams where nobody fills a place yet](assets/readiness-map.webp)
 
 Belonging to an Organization changes no Class, grade or right. Next: [Run an Organization](organizations.md) for Owners, [Train and sign off](sign-off.md) for trainers.
 

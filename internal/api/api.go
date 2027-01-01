@@ -4370,7 +4370,8 @@ type ReadyTeam struct {
 
 // ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
 // what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
-// with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+// with nothing more to do in it: they fill the places needed, and Missing is how many stay open. Coming is how many of those
+// have somebody of the same team on the way, so that for the rest there is nobody yet.
 type ReadyLine struct {
 	RoleID    int64 `json:"roleId"`
 	Role      int   `json:"role"`
@@ -4383,6 +4384,7 @@ type ReadyLine struct {
 	Own       int   `json:"own"`
 	Needs     int   `json:"needs"`
 	Missing   int   `json:"missing"`
+	Coming    int   `json:"coming"`
 }
 
 // TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the

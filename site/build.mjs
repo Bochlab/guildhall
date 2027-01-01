@@ -6,7 +6,7 @@ import { createRequire } from "node:module"
 import { basename, dirname, join, relative } from "node:path"
 import { sections, commands, fields, label as typeLabel, reference } from "./reference.mjs"
 import { operationExamples, toolExamples, formats } from "./examples.mjs"
-import { people, steps } from "./organizations.mjs"
+import { people, readiness, steps } from "./organizations.mjs"
 import { picture, sites } from "./pictures.mjs"
 import { slug } from "./slug.mjs"
 
@@ -71,6 +71,11 @@ function Shot({ name, alt, root }) {
   return h("a", { className: "shot " + site, href: root + file }, h("img", { src: root + file, width, height, alt, loading: "lazy" }), h("span", null, "Enlarge"))
 }
 const shot = (name, alt, root) => renderToStaticMarkup(h(Shot, { name, alt, root }))
+/** The views of Readiness, one picture at a time, chosen as in the app. style.css shows the chosen one, without a script. */
+const views = (root) => renderToStaticMarkup(h("div", { className: "looks org" },
+  h("fieldset", { "aria-label": "Show as" }, readiness.map(({ name, line }, i) =>
+    h("label", { key: name }, h("input", { type: "radio", name: "view", defaultChecked: i === 0 }), h("span", null, h("b", null, name), h("span", null, line))))),
+  readiness.map(({ name, picture, alt }) => h(Shot, { key: name, name: picture, alt, root }))))
 
 /** What the search finds, one entry for each heading: the page, the address from the top of the site, the heading, the text. */
 const index = []
@@ -145,6 +150,7 @@ const quick = part("Try it")
 const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
 const home = fill(read("site/home.html").replace(/<img src="([\w-]+)\.webp" alt="([^"]+)">/g, (_, name, alt) => shot(name, alt, "")), {
   quick: shell(quick),
+  views: views(""),
   proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
 for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?(banner[\w-]*\.(?:webp|png))"/g)) {
@@ -163,6 +169,7 @@ page("organizations", {
   description: "How a person goes from a first Course to working alone: teams, Work Roles, Skillbooks and readiness in Guildhall.",
   head: '<link rel="stylesheet" href="../drawing.css">\n  <script type="module" src="../drawing-start.js"></script>',
   body: fill(read("site/organizations.html"), {
+    views: views("../"),
     steps: steps.map(({ id, title, who, site, picture, alt, text, gets }) => {
       index.push(["Organizations", "organizations/#" + id, title, text])
       return '<li id="' + id + '" class="' + site + '"><div><h3>' + escape(title) + '</h3><p class="who"><span>' + icon(people[who]) + who + '</span><span class="area">' + sites[site] + "</span></p><p>" +

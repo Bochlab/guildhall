@@ -169,3 +169,37 @@ func TestReadinessAddsUpAndNamesPeopleToOwnersOnly(t *testing.T) {
 		t.Errorf("what he keeps himself: %s", got)
 	}
 }
+
+// Who is on the way covers a place of their own team, and never one of another: for that there is nobody yet.
+func TestSomebodyTooManyInOneTeamCoversNoPlaceOfAnother(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.start()
+	o := a.organization(a.adminCookie(), "SOC", "ann@example.com")
+	under := func(name string) any {
+		return a.must(201, a.do("POST", o.at("/teams"), map[string]any{"name": name}, "Cookie", o.owner))["id"]
+	}
+	night, day := under("Night shift"), under("Day shift")
+	role := o.role("Analyst")
+	_, tom := o.trainer("tom@example.com", role)
+	for _, team := range []any{night, day} {
+		a.must(204, a.do("POST", fmt.Sprintf("/api/org/%v/targets", team), map[string]any{"roleId": role, "needs": 1, "was": 0}, "Cookie", o.owner))
+	}
+	a.publish(tom, o.owner, role, items(1, "Basics")...)
+	for _, email := range []string{"sam@example.com", "sue@example.com", "kim@example.com"} {
+		person, _ := o.into(role, email)
+		if _, got := a.several(o.owner, o.at("/people"), map[string]any{"do": "join", "targetId": night, "people": chosen(person)}); got[0]["done"] != true {
+			t.Fatal(got)
+		}
+	}
+	all := a.must(200, a.do("GET", o.at("/readiness"), nil, "Cookie", o.owner))
+	for _, x := range []struct {
+		team any
+		want string
+	}{{night, "needs 1, missing 1, coming 1"}, {day, "needs 1, missing 1, coming 0"}, {o.id, "needs 2, missing 2, coming 1"}} {
+		l := readyLine(all, x.team, role)
+		if got := fmt.Sprintf("needs %v, missing %v, coming %v", l["needs"], l["missing"], l["coming"]); got != x.want {
+			t.Errorf("team %v: %s, want %s", x.team, got, x.want)
+		}
+	}
+}

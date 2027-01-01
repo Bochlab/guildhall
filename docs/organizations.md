@@ -95,15 +95,28 @@ Each change says whether only its words change or whether it asks for something 
 
 ## See who is ready
 
-**Readiness** counts, for each qualification, who is ready, who is on the way and how many are missing. Somebody is ready once they are certified or, without a Skillbook, once their training is done.
+**Readiness** shows whether each team has the people it needs. Each place is a block: green is ready, gold is on the way, and a dashed red one has nobody yet. A dot after them is somebody more than needed. Somebody is ready once they are certified or, without a Skillbook, once their training is done.
 
-1. Choose a qualification under **At a glance**.
-2. Press **Change** beside a team and say how many people it needs. The numbers add up over the teams above it. They block nothing.
-3. Under **Who is how far**, whoever waits longest comes first. Filter by stage, qualification, team or how long nothing happened. **Export** saves the list as a file for a spreadsheet.
+Choose at the top how to look at it. Guildhall remembers it in this browser.
 
-![Readiness: each Work Role with the people who are ready, on the way and missing, the same for each team, and below it how far each person is](assets/readiness.webp)
+| View | Shows |
+| --- | --- |
+| **Cards** | a card for each qualification, what is missing first. It opens its teams |
+| **Board** | every team beside every qualification. A cell opens below the board |
+| **Team map** | the teams as a drawing, with a dashed red arrow where nobody fills a place yet. A team opens below it |
 
-Everybody in the Organization reads the sums. Only Owners read who is how far.
+![Readiness as cards: a ring says that 48 percent of 31 places are ready, and each qualification has a card with a block for each place, those that nobody fills yet first](assets/readiness.webp)
+
+1. Open a card, a cell or a team. As an Owner you read who is in each place and how far they are.
+2. Press **Change** and say how many people the team needs. The numbers add up over the teams above it. They block nothing.
+3. Where nobody is on the way, press **Give it to people** to put somebody in training.
+4. Under **Who is how far**, whoever waits longest comes first. Filter by stage, qualification, team or how long nothing happened. **Export** saves the list as a file for a spreadsheet.
+
+![Readiness as a board: a row for each qualification and a column for each team, and below it who fills the places of the Red Team, with two that nobody fills yet](assets/readiness-board.webp)
+
+![Readiness as a map: each team with a ring and its places, and a dashed red arrow to the two teams where nobody fills a place yet](assets/readiness-map.webp)
+
+Everybody in the Organization reads the blocks and numbers. Only Owners read who it is and how far they are.
 
 Somebody in two teams counts once in each, and once in what both teams are in. A level counts for itself: a Senior fills no place for a Basic.
 
