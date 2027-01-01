@@ -2,12 +2,12 @@ import { CalendarClock, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
 import type { RoleRun } from "@/api/types"
-import { Avatar, Badge, Button, nameOf, ReadState } from "@/components/ui"
+import { Badge, Button, nameOf, ReadState } from "@/components/ui"
 import { minute } from "@/lib/format"
 import { isStaff } from "@/lib/sites"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
-import { FaceOf } from "@/shared/Picker"
+import { FaceOf, Stacked } from "@/shared/Picker"
 import { WhoWindow } from "@/shared/WhoRuns"
 
 const STATE: Record<string, ["ok" | "warn" | "dim", string]> = { live: ["ok", "Live"], preparing: ["warn", "Preparing"], scheduled: ["dim", "Scheduled"], ended: ["dim", "Ended"] }
@@ -31,7 +31,7 @@ export function RoleRunRow({ r, role }: { r: RoleRun; role?: boolean }) {
       </span>
       <span className="flex min-w-0 flex-[1_1_14rem] items-center gap-2">
         {lost ? <Badge tone="warn">Nobody to run it</Badge> : w?.lead ? <FaceOf p={w.lead} line="Leads it" /> : <Badge tone="warn">Nobody leads it</Badge>}
-        {others.length > 0 && <span className="flex -space-x-1.5" title={others.map((p) => nameOf(p.email, p.name)).join(", ")}>{others.slice(0, 4).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={24} />)}<span className="sr-only">and {others.map((p) => nameOf(p.email, p.name)).join(", ")}</span></span>}
+        {others.length > 0 && <span title={others.map((p) => nameOf(p.email, p.name)).join(", ")}><Stacked who={others} max={4} size={24} /><span className="sr-only">and {others.map((p) => nameOf(p.email, p.name)).join(", ")}</span></span>}
       </span>
       <span className="acts">
         {r.runs && <Button asChild variant="normal" size="sm"><Link to={"/teach/simulations?id=" + r.id}>Open in Teach<span className="sr-only">: {r.name}</span></Link></Button>}

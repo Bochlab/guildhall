@@ -268,7 +268,7 @@ func (o *Orgs) Site(ctx context.Context, r Reach) (api.OrgSite, error) {
 }
 
 // waiting is what r may answer now, the longest wait first: who asks for a Work Role or for its Skillbook, who is to be
-// certified, and each version of a Skillbook to approve. Nothing of their own.
+// certified, and each version of a Skillbook to approve. Of their own only what they may answer, as Decide says.
 func (o *Orgs) waiting(ctx context.Context, r Reach, orgs []api.Organization) ([]api.RoleRequest, error) {
 	out := []api.RoleRequest{}
 	if len(orgs) == 0 {
@@ -281,7 +281,7 @@ func (o *Orgs) waiting(ctx context.Context, r Reach, orgs []api.Organization) ([
 	}
 	kind := func(x db.ListRolePeopleRow) string {
 		switch {
-		case x.Deleting || x.ID == r.ID:
+		case x.Deleting || x.ID == r.ID && (x.Skillbook == submitted || !r.Runs(x.OrganizationID)):
 		case x.State == requested:
 			return "role"
 		case x.State == active && x.Skillbook == requested:
@@ -737,7 +737,7 @@ func (o *Orgs) People(ctx context.Context, r Reach, organization int64) ([]api.O
 	}
 	for _, h := range held {
 		if i, ok := where[h.ID]; ok && (h.State == "active" || h.State == "requested") {
-			out[i].Roles = append(out[i].Roles, api.PersonRole{RoleName: api.RoleName{ID: h.WorkRoleID, Name: name[h.WorkRoleID]}, Level: level[h.WorkRoleID], State: h.State, From: above[h.OrganizationID]})
+			out[i].Roles = append(out[i].Roles, api.PersonRole{RoleName: api.RoleName{ID: h.WorkRoleID, Name: name[h.WorkRoleID]}, Level: level[h.WorkRoleID], State: h.State, From: above[h.OrganizationID], Revision: h.Revision})
 		}
 	}
 	trainers, err := q.ListTrainers(ctx, 0)

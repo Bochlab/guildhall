@@ -1,13 +1,14 @@
-import { Background, ConnectionMode, type Edge, MarkerType, type Node, type NodeProps, Panel, Position, ReactFlow, useReactFlow, type Viewport } from "@xyflow/react"
+import { Background, ConnectionMode, type Edge, MarkerType, type Node, type NodeProps, Position, ReactFlow } from "@xyflow/react"
 import "@xyflow/react/dist/base.css"
-import { BadgeCheck, Crown, Maximize, ZoomIn, ZoomOut } from "lucide-react"
+import { BadgeCheck, Crown } from "lucide-react"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
 import type { ChartPerson, ChartTeam, Organization } from "@/api/types"
-import { Avatar, Badge, Button, nameOf } from "@/components/ui"
+import { Avatar, Badge, nameOf } from "@/components/ui"
 import { people, plural } from "@/lib/course"
 import { End } from "@/shared/MapHandles"
-import { Certified, Level, rolesIn, standing } from "./parts"
+import { Zoom } from "@/shared/MapZoom"
+import { Certified, Level, rolesIn, standing, teamPath } from "./parts"
 
 // In rem, as the letters in the boxes: on a very wide window both are larger.
 const W = 18, GAP = 1.5, DROP = 3.75, ROOM = 1.75
@@ -43,7 +44,7 @@ function TeamNode({ data: { o, on, pick } }: NodeProps<Node<Team>>) {
         </ul>
         <div className="flex flex-none items-center gap-2 border-t border-line px-3 text-small text-muted" style={{ height: `${FOOT}rem` }}>
           {roles > 0 && <><BadgeCheck className="size-4 flex-none" aria-hidden /><span className="whitespace-nowrap">{plural(roles, "qualification")}</span></>}
-          {o.owner && <Link to={`/org/people?org=${o.id}`} className="nopan ml-auto text-accent hover:underline">People<span className="sr-only"> of {o.name}</span></Link>}
+          {o.owner && <Link to={teamPath(o.id)} className="nopan ml-auto text-accent hover:underline">People<span className="sr-only"> of {o.name}</span></Link>}
         </div>
       </div>
       <End id="top" position={Position.Top} /><End id="bottom" position={Position.Bottom} />
@@ -74,18 +75,6 @@ export function placed(all: Organization[], root: number) {
   }
   go(root, 0)
   return at
-}
-
-/** Nearer, farther, and all of it again. With a wheel it takes Ctrl, so that the page still scrolls past the drawing. */
-function Zoom({ start }: { start: Viewport }) {
-  const flow = useReactFlow(), quick = { duration: 200 }
-  return (
-    <Panel position="top-right" className="flex gap-1.5">
-      <Button type="button" variant="normal" size="icon-sm" title="Zoom in" onClick={() => void flow.zoomIn(quick)}><ZoomIn aria-hidden /><span className="sr-only">Zoom in</span></Button>
-      <Button type="button" variant="normal" size="icon-sm" title="Zoom out" onClick={() => void flow.zoomOut(quick)}><ZoomOut aria-hidden /><span className="sr-only">Zoom out</span></Button>
-      <Button type="button" variant="normal" size="icon-sm" title="Show it as it was" onClick={() => void flow.setViewport(start, quick)}><Maximize aria-hidden /><span className="sr-only">Show it as it was</span></Button>
-    </Panel>
-  )
 }
 
 /** The Organization as a drawing: an arrow leads from what a team is in to the team, and those down to the chosen one light

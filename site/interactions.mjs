@@ -16,14 +16,76 @@ export async function interactions(context, base, width) {
   const first = page.locator("#search li a").first()
 
   await visit("")
-  const tour = page.locator("#features .door")
-  assert.deepEqual(await tour.locator("img").evaluateAll(images => images.slice(0, 2).map(img => img.getAttribute("src"))),
-    ["path.webp", "goad-design.webp"])
-  for (const [index, row] of (await tour.all()).entries()) {
+  // The whole way, in its order. The text comes first on a phone, and beside or above its picture where there is room.
+  const doors = page.locator("#features .door")
+  assert.deepEqual(await doors.evaluateAll(all => all.map(x => x.querySelector("img").getAttribute("src"))),
+    ["goad-design.webp", "console.webp", "help.webp", "skillbook.webp", "readiness.webp", "org-home.webp", "scoreboard.webp", "editor.webp"])
+  for (const [index, row] of (await doors.all()).slice(0, 6).entries()) {
     const copy = await row.locator("h3").boundingBox()
-    const shot = await row.locator("img").boundingBox()
-    assert.ok(phone ? copy.y + copy.height < shot.y : (index % 2 ? copy.x + copy.width <= shot.x : shot.x + shot.width <= copy.x),
+    const shot = await row.locator("img").first().boundingBox()
+    assert.ok(copy.y + copy.height < shot.y || !phone && (copy.x + copy.width <= shot.x || shot.x + shot.width <= copy.x),
       "Home screenshot " + index + " at " + width)
+  }
+  // The whole way in one row, where there is room. A step leads to the same one of how-it-works/.
+  await visit("")
+  assert.equal(await page.locator(".route").isVisible(), !phone)
+  assert.equal(await page.locator(".strip").isVisible(), phone)
+  if (!phone) {
+    assert.equal(await page.locator(".route li").count(), 9)
+    await page.getByRole("link", { name: /Certify.*, Owner, in Org$/ }).press("Enter")
+    await page.waitForURL(base + "how-it-works/#certify")
+    await page.getByRole("button", { name: /^Step 8 of 9/, pressed: true }).waitFor()
+  }
+  await looks()
+  await drawing()
+
+  // Readiness is shown in one picture at a time, chosen above it, on both pages and without a script.
+  async function looks() {
+    for (const path of ["", "how-it-works/"]) {
+      await visit(path)
+      const choice = page.getByRole("group", { name: "Show as" }), shots = choice.locator("xpath=..").locator("img:visible")
+      for (const [name, file] of [["Cards", "readiness.webp"], ["Board", "readiness-board.webp"], ["Team map", "readiness-map.webp"]]) {
+        if (name !== "Cards") await key("ArrowRight")
+        else await choice.getByRole("radio").first().focus()
+        assert.ok(await choice.getByRole("radio", { name }).isChecked(), name)
+        assert.deepEqual(await shots.evaluateAll(all => all.map(x => x.getAttribute("src").split("/").at(-1))), [file])
+        const above = await choice.boundingBox(), shot = await shots.boundingBox()
+        assert.ok(above.y + above.height <= shot.y, "The choice stands over its picture: " + path + " at " + width)
+      }
+    }
+  }
+
+  async function drawing() {
+    const asked = []
+    const note = request => asked.push(new URL(request.url()).pathname.split("/").at(-1))
+    page.on("request", note)
+    await visit("how-it-works/")
+    const shown = () => page.locator("#steps > li:visible h3").allInnerTexts()
+    const all = await page.locator("#steps > li h3").allTextContents()
+    assert.equal(all.length, 9)
+    if (phone) { // the list alone, and nothing of the drawing
+      assert.deepEqual(await shown(), all)
+      assert.ok(!asked.includes("drawing.js"))
+    } else {
+      const step = name => page.getByRole("button", { name })
+      await step(/^Step 1 of 9/).waitFor()
+      assert.deepEqual(await shown(), all.slice(0, 1))
+      await step(/^Step 1 of 9/).focus()
+      for (let i = 0; i < 6; i++) await key("Tab")
+      await key("Enter")
+      assert.deepEqual(await shown(), ["Sign what they show"])
+      assert.equal(await step(/^Step 7 of 9.*Trainer, in Org$/).getAttribute("aria-pressed"), "true")
+      await step("Next: Certify").press("Enter")
+      assert.deepEqual(await shown(), ["Certify"])
+      assert.ok(page.url().endsWith("#certify"))
+      await step("List").press("Enter")
+      assert.deepEqual(await shown(), all)
+      await visit("")
+      await visit("how-it-works/#ready") // a link to one step
+      await step(/^Step 9 of 9/).waitFor()
+      assert.deepEqual(await shown(), ["See who is ready"])
+    }
+    page.off("request", note)
   }
 
   for (const path of ["", "docs/tour/"]) {

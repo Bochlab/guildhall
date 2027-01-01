@@ -22,6 +22,11 @@ export function FaceOf({ p, line = p.email, size = 30, children }: { p: Face; li
   )
 }
 
+/** A few pictures, each over the edge of the one before. Whose they are stands beside it in words. */
+export const Stacked = ({ who, max = 3, size = 28 }: { who: Omit<Face, "name">[]; max?: number; size?: number }) => (
+  <span className="flex flex-none -space-x-2" aria-hidden>{who.slice(0, max).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={size} />)}</span>
+)
+
 /** Who is chosen, by account: the same person is there once, and stays through a search, a filter, another page of the list
  * and Back. name: which selection of the page it is. */
 export function useSelection(name = "selected") {
@@ -114,9 +119,10 @@ export function PeoplePicker({ query, selection: of, line, children }: { query: 
                   <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-hover has-checked:bg-active has-disabled:cursor-not-allowed">
                     <input type="checkbox" className="size-4.5 flex-none" checked={of.has(p.id)} disabled={!!p.why && !of.has(p.id)} onChange={() => of.toggle(p)} />
                     <FaceOf p={p}>
-                      {(p.why || !!p.classes?.length || !!p.organizations?.length) && <span className="block text-small text-muted">{[p.why, p.organizations?.join(", "), p.classes?.join(", ")].filter(Boolean).join(" · ")}</span>}
+                      {p.why && <span className="block text-small text-muted sm:sr-only">{p.why}</span>}
+                      {(!!p.classes?.length || !!p.organizations?.length) && <span className="block text-small text-muted">{[p.organizations?.join(", "), p.classes?.join(", ")].filter(Boolean).join(" · ")}</span>}
                     </FaceOf>
-                    {p.why ? <span className="max-sm:hidden"><Badge tone="dim">Not possible</Badge></span> : p.staff && <Badge tone="info">Staff</Badge>}
+                    {p.why ? <span className="max-sm:hidden" aria-hidden><Badge tone="dim">{p.why}</Badge></span> : p.staff && <Badge tone="info">Staff</Badge>}
                   </label>
                 </li>
               ))}

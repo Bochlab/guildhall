@@ -33,6 +33,10 @@ type (
 		Search       string `json:"search,omitempty" about:"only people with this in their name, email, teams, Work Roles or Classes"`
 		Role         int64  `json:"work_role,omitempty" about:"only people who have this Work Role, by its id"`
 	}
+	accounts struct {
+		Organization int64  `json:"organization" about:"the Organization or team somebody is to be added to"`
+		Search       string `json:"search,omitempty" about:"only people with this in their name or email"`
+	}
 	workRole struct {
 		Role int64 `json:"work_role" about:"the Work Role's id, from list_organizations"`
 	}
@@ -43,13 +47,13 @@ type (
 		Search string `json:"search,omitempty" about:"only people with this in their name, email, teams, level or other qualifications"`
 	}
 	chosen struct {
-		ID   int64  `json:"id" about:"the person's id, from list_people"`
+		ID   int64  `json:"id" about:"the person's id, from list_people, or list_accounts to add them"`
 		Seen string `json:"seen,omitempty" about:"only with confirm: what the preview gave for them"`
 	}
 	changePeople struct {
 		Organization int64    `json:"organization" about:"the Organization or team it is done in"`
-		Do           string   `json:"do" enum:"assign,join,move,remove,learn,unlearn" about:"assign a Work Role, join a team besides those they are in, move to a team from where they are, remove from this Organization or team, or add to (learn) or take out of (unlearn) a Class"`
-		Target       int64    `json:"target,omitempty" about:"the id of the Work Role to assign, the team to join or move to, or the Class; left out for remove"`
+		Do           string   `json:"do" enum:"add,assign,join,move,remove,learn,unlearn" about:"add somebody from list_accounts to this Organization or team, assign a Work Role, join a team besides those they are in, move to a team from where they are, remove from this Organization or team, or add to (learn) or take out of (unlearn) a Class"`
+		Target       int64    `json:"target,omitempty" about:"the id of the Work Role to assign, the team to join or move to, or the Class; left out for add and remove"`
 		People       []chosen `json:"people" about:"at most 200"`
 		Confirm      string   `json:"confirm,omitempty" enum:"yes" about:"left out, nothing changes and you get a preview; yes does it"`
 		Reason       string   `json:"reason,omitempty" about:"why, which stays in the record of the Work Role"`
@@ -134,7 +138,8 @@ var orgTools = []tool{
 }
 
 var orgEditTools = []tool{
-	newTool("change_people", "Change several people", adds, "Give people a Work Role, or change their team or Class. Without confirm it changes nothing and says what would happen to each. Then ask your person, and call it again with confirm and each person's seen.", changeSeveral),
+	newTool("list_accounts", "List who can be added", reads, "Who has an account and can be added to an Organization or team, with their ids, and who is in it already. Whoever belongs only to another Organization is not listed: a person invites them by email.", listAccounts),
+	newTool("change_people", "Change several people", adds, "Add people to an Organization or team, give them a Work Role, or change their team or Class. Without confirm it changes nothing and says what would happen to each. Then ask your person, and call it again with confirm and each person's seen.", changeSeveral),
 	newTool("make_team", "Make a team", adds, "Make a team in an Organization or in another team.",
 		func(ask Ask, in newTeam) (string, error) {
 			var out api.Created
@@ -346,6 +351,32 @@ func listPeople(ask Ask, in somePeople) (string, error) {
 	return cmp.Or(s.String(), "Nobody."), nil
 }
 
+func listAccounts(ask Ask, in accounts) (string, error) {
+	var out []api.PickPerson
+	if err := read(ask, id("/api/org/%d/accounts", in.Organization), &out); err != nil {
+		return "", err
+	}
+	var s strings.Builder
+	found := 0
+	for _, p := range out {
+		if !strings.Contains(strings.ToLower(p.Name+" "+p.Email), strings.ToLower(strings.TrimSpace(in.Search))) {
+			continue
+		}
+		if found++; found > maxPeople {
+			continue
+		}
+		s.WriteString(face(api.OrgFace{ID: p.ID, Email: p.Email, Name: p.Name}))
+		if p.Why != "" {
+			s.WriteString(". " + p.Why)
+		}
+		s.WriteByte('\n')
+	}
+	if found > maxPeople {
+		fmt.Fprintf(&s, "%d more: use search.\n", found-maxPeople)
+	}
+	return cmp.Or(s.String(), "Nobody."), nil
+}
+
 func changeSeveral(ask Ask, in changePeople) (string, error) {
 	req := api.ChangeRequest{Check: in.Confirm != "yes", Do: in.Do, TargetID: in.Target, Reason: in.Reason}
 	for _, p := range in.People {
@@ -363,9 +394,9 @@ func changeSeveral(ask Ask, in changePeople) (string, error) {
 		s.WriteString("Nothing is changed yet. Show your person this, then call again with confirm and each seen.\n")
 	}
 	for _, c := range out {
-		fmt.Fprintf(&s, "Person %d, %s: ", c.ID, c.Email)
+		fmt.Fprintf(&s, "Person %d%s: ", c.ID, map[bool]string{true: ", " + c.Email}[c.Email != ""])
 		switch {
-		case c.Failed && req.Check:
+		case c.Refused && req.Check:
 			s.WriteString("cannot")
 		case c.Failed:
 			s.WriteString("not changed")
@@ -377,7 +408,7 @@ func changeSeveral(ask Ask, in changePeople) (string, error) {
 		if c.Why != "" {
 			s.WriteString(". " + c.Why)
 		}
-		if req.Check && c.Changes && !c.Failed {
+		if req.Check && c.Changes && !c.Refused {
 			fmt.Fprintf(&s, " (seen %q)", c.Seen)
 		}
 		s.WriteByte('\n')

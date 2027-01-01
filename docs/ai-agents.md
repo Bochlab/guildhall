@@ -70,7 +70,8 @@ On your Profile, make a key for **Reading my Organizations** or **Reading and ch
 - If you run none, your key is for **Looking at my Organization**: who is where, who has which qualification, its Skillbook, and how ready the teams are.
 - With a key that may change them, it shows you what a change would do to each person before it does it. Ask your client to wait for your confirmation before `change_people`.
 - It can draft a Skillbook: give it your list of what a Host Analyst has to show, and ask for line items a trainer can judge by. What it suggests waits in **Org** as the next version. You read it there and send it to be approved.
-- You name Owners and trainers, answer requests, invite people, sign, approve a Skillbook and certify yourself. No key does.
+- It can add somebody who has an account, if you ask it to.
+- You name Owners and trainers, answer requests, invite people by link, sign, approve a Skillbook and certify yourself. No key does.
 
 A dashboard or a script uses the same key with the [Organizations API](api.md#organizations-api).
 

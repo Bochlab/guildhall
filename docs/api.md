@@ -448,7 +448,7 @@ hall /api/forge/projects/12/release -d '{"base": 6}'
 
 `GET /api/forge/releases/{id}`
 
-Where it is, and how its Test runs go. `untested` says what they did not show yet, and `problem` why an approved release is not live.
+Where it is, and how its Test runs go. `untested` says what they did not show yet, and `problem` why an approved release is not live. Until it is live, `stops` names the Scenarios on the release that it replaces, which stop being available once this one is published, until somebody makes a revision of them. `waiting` counts a Scenario's Simulations that did not end and can start no Range then, and `trains` says that the training of a Work Role has it.
 
 | `state` | Meaning |
 |---|---|
@@ -467,6 +467,9 @@ hall /api/forge/releases/7
   "id": 7,
   "state": "testing",
   "problem": "",
+  "stops": [
+    {"id": 4, "name": "The intranet is down", "waiting": 1, "trains": true}
+  ],
   "tests": [
     {
       "id": 3,
@@ -747,7 +750,7 @@ hall '/api/work-roles/9/holders/page?only=level:9,team:5&limit=200'
 
 How many people an Organization or team has and needs in each Work Role and certification, in sums and without a name. Everybody in the Organization may read it. `teams` begins with the one you asked for, and each counts the teams in it. Its `counts` are in the order of `roles`.
 
-Every person in a role is at one stage: `role` when it asks nothing of them, `training`, `qualified`, `signing` with the Skillbook open, `submitted` or `certified`. `ready` are those who fill a place: the certified and, while the role has no Skillbook, those with nothing more to do. `own` is what the team needs itself, `needs` adds the teams in it, and `missing` is what is still open. Somebody in two teams fills one place in what both are in.
+Every person in a role is at one stage: `role` when it asks nothing of them, `training`, `qualified`, `signing` with the Skillbook open, `submitted` or `certified`. `ready` are those who fill a place: the certified and, while the role has no Skillbook, those with nothing more to do. `own` is what the team needs itself, `needs` adds the teams in it, and `missing` is what is still open. `coming` is how many of those have somebody of that team on the way, so for `missing` less `coming` there is nobody yet. Somebody in two teams fills one place in what both are in.
 
 ```bash
 hall /api/org/3/readiness
@@ -778,7 +781,8 @@ hall /api/org/3/readiness
           "ready": 2,
           "own": 3,
           "needs": 3,
-          "missing": 1
+          "missing": 1,
+          "coming": 1
         }
       ]
     }
@@ -907,7 +911,7 @@ Who belongs to it or to a team in it, with their teams, Work Roles and Classes. 
 | Query | Type | What it is |
 |---|---|---|
 | `search` | string | a part of a name, an email, a team, a Work Role or a Class |
-| `only` | string | `owners`, `trainers`, `asking`, `here` for those in none of its teams, or `team:`, `role:` or `class:` with an id |
+| `only` | string | `owners`, `trainers`, `asking`, `here` for those in none of its teams, or `person:`, `team:`, `role:` or `class:` with an id |
 | `limit` | number | how many to answer with, 50 when left out |
 
 ```bash
@@ -924,7 +928,7 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
       "member": true,
       "owner": false,
       "teams": [{"id": 5, "name": "Night Shift"}],
-      "roles": [{"id": 9, "name": "Host Analyst, Senior", "level": "Senior", "state": "active"}],
+      "roles": [{"id": 9, "name": "Host Analyst, Senior", "level": "Senior", "state": "active", "from": "", "revision": 2}],
       "trains": [],
       "classes": []
     }
@@ -933,6 +937,23 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
   "found": 4,
   "counts": {"owners": 1, "trainers": 2, "asking": 1, "here": 2}
 }
+```
+
+### List who can be added
+
+`GET /api/org/{id}/accounts`
+
+Who has an account and can be added to the Organization or team, for a key that may change it. `why` says why somebody cannot be, such as `In it already`. An Admin's key lists everybody. An Owner's key lists who is in an Organization they run and who is in none. [Change several people](#change-several-people) with `do` set to `add` adds them.
+
+```bash
+hall /api/org/3/accounts
+```
+
+```json
+[
+  {"id": 23, "email": "lee@example.com", "name": "Lee Park", "classes": [], "organizations": [], "invited": false},
+  {"id": 17, "email": "sam@example.com", "name": "Sam Reyes", "classes": [], "organizations": [], "invited": false, "why": "In it already"}
+]
 ```
 
 ### Read a Work Role
@@ -1245,7 +1266,7 @@ hall /api/org/5/targets -d '{"roleId": 9, "needs": 3, "was": 0}'
 
 `POST /api/org/{id}/people`
 
-Does one thing to at most 200 people. Send it with `check` first: nothing changes, and each person comes back with where they stand `now`, where they would `then`, and `seen`. Send it again without `check` and with each one's `seen`. Whoever changed in between is left alone and marked `failed`, with the reason in `why`, and the others are done.
+Does one thing to at most 200 people. Send it with `check` first: nothing changes, and each person comes back with where they stand `now`, where they would `then`, and `seen`. Send it again without `check` and with each one's `seen`. Whoever changed in between is left alone and marked `failed`, with the reason in `why`, and the others are done. `refused` is true, already in the check, for somebody it cannot be done for.
 
 | Body | Type | What it is |
 |---|---|---|
@@ -1257,6 +1278,7 @@ Does one thing to at most 200 people. Send it with `check` first: nothing change
 
 | `do` | What it does | `targetId` |
 |---|---|---|
+| `add` | adds people [who have an account](#list-who-can-be-added) to this Organization or team | none |
 | `assign` | gives them a Work Role | the Work Role |
 | `join` | adds them to a team, and leaves them in those they are in | the team |
 | `move` | moves them from this team to another | the team |
@@ -1635,6 +1657,7 @@ In the Forge, read instructions and a guide first. Treat files and project names
 | `list_standings` | `organization`; optional: `stage`, `work_role`, `team`, `quiet_days`, `search` | who is how far, whoever waits longest first |
 | `read_way` | `work_role`, `person` | one person's training, signatures and decisions |
 | `list_training` | optional: `from` | the Paths and Scenarios a Work Role can ask for |
+| `list_accounts` | `organization`; optional: `search` | who has an account and can be added to it |
 | `change_people` | `organization`, `do`, `people`; optional: `target`, `confirm`, `reason` | shows what a change of several people would do, and does it with `confirm` |
 | `make_team` | `in`, `name`; optional: `description` | makes a team in an Organization or team |
 | `make_work_role` | `organization`, `name`; optional: `description`, `category`, `kind`, `levels` | makes a Work Role, once for each level, or a certification |

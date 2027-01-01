@@ -103,6 +103,30 @@ await context.route("**/*", (route) => {
   return route.abort()
 })
 for (const width of [390, 1440]) await interactions(context, base, width)
+{ // Without JavaScript: every step is there to read, and every picture has a whole frame in the color of its site.
+  const plain = await browser.newContext({ javaScriptEnabled: false })
+  await plain.route(base + "**", (route) => route.fulfill({ path: site + route.request().url().split("#")[0].slice(base.length).replace(/(^|\/)$/, "$1index.html") }))
+  const page = await plain.newPage()
+  await page.goto(base + "how-it-works/")
+  const steps = await page.locator("#steps > li:visible").count()
+  if (steps !== 9) wrong("how-it-works/ without JavaScript", "shows " + steps + " of 9 steps")
+  for (const path of ["", "how-it-works/", "docs/tour/"]) {
+    await page.goto(base + path)
+    for (const shot of await page.locator(".shot").all()) {
+      const { lines, color } = await shot.evaluate((a) => {
+        const s = getComputedStyle(a)
+        const probe = document.createElement("i")
+        probe.style.color = s.getPropertyValue("--site")
+        a.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return { color, lines: ["Top", "Right", "Bottom", "Left"].map((x) => s["border" + x + "Style"] + " " + s["border" + x + "Color"]) }
+      })
+      if (lines.some((line) => line !== "solid " + color)) wrong(path || "the front page", "a picture has no whole frame: " + await shot.getAttribute("href"))
+    }
+  }
+  await plain.close()
+}
 await Promise.all([390, 1024, 1440].map(async (width) => {
   const page = await context.newPage()
   page.on("console", (m) => m.type() === "error" && wrong(page.url(), m.text()))

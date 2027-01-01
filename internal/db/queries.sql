@@ -2126,6 +2126,19 @@ LEFT JOIN releases l ON l.project_id = p.id AND l.id = (SELECT max(x.id) FROM re
 WHERE CAST(@project_id AS bigint) = 0 OR p.id = @project_id
 ORDER BY p.kind, p.slug;
 
+-- name: ScenariosOn :many
+-- The Scenarios that stop being available once another release of a project takes the place of the one that is live. One
+-- that was revised since is named only while something still rests on it.
+SELECT s.id, s.name, CAST(w.n AS integer) AS waiting, CAST(w.trains AS boolean) AS trains
+FROM (SELECT x.*,
+    (SELECT count(*) FROM simulations m WHERE m.scenario_id = x.id AND m.state <> 'ended') AS n,
+    EXISTS (SELECT 1 FROM work_role_scenarios p JOIN work_roles r ON r.id = p.work_role_id WHERE p.scenario_id = x.id AND r.archived_at IS NULL) AS trains
+    FROM scenarios x) w JOIN scenarios s ON s.id = w.id
+WHERE (EXISTS (SELECT 1 FROM blueprints b WHERE CAST(@kind AS text) = 'design' AND b.slug = @slug AND b.status = 'approved' AND b.id = s.blueprint_id AND s.course_id = 0)
+    OR EXISTS (SELECT 1 FROM courses c WHERE CAST(@kind AS text) = 'course' AND c.slug = @slug AND c.status = 'approved' AND c.id = s.course_id))
+    AND (w.n > 0 OR w.trains OR NOT EXISTS (SELECT 1 FROM scenarios y WHERE y.previous = s.id))
+ORDER BY s.name, s.id;
+
 -- name: DesignCards :many
 -- What the list of Range designs says of each: the release people get, else its newest, and what uses the design.
 SELECT l.project_id, b.id, b.tags, CAST(b.banner IS NOT NULL AS boolean) AS banner, b.range_config,
@@ -3288,3 +3301,41 @@ INSERT INTO readiness_targets (organization_id, work_role_id, needs) VALUES ($1,
 
 -- name: ClearTarget :exec
 DELETE FROM readiness_targets WHERE organization_id = $1 AND work_role_id = $2;
+
+-- The example teams that come with Guildhall.
+
+-- name: MarkExample :exec
+UPDATE organizations SET example = $2 WHERE id = $1;
+
+-- name: AddExamplePart :exec
+INSERT INTO organization_example_parts (organization_id, path_id, scenario_id) VALUES ($1, $2, $3);
+
+-- name: ListExampleParts :many
+SELECT * FROM organization_example_parts ORDER BY id;
+
+-- name: TeamsInUse :many
+-- What else keeps a team or one of its Work Roles: its Classes, and the Simulations its trainers run.
+SELECT CAST(c.organization_id AS bigint) AS organization_id, 'class' AS kind FROM classes c WHERE c.organization_id IS NOT NULL
+UNION ALL SELECT w.organization_id, 'simulation' AS kind FROM simulations s JOIN work_roles w ON w.id = s.work_role_id;
+
+-- name: DropSkillbooks :exec
+-- Only of an example that nobody joined: a signature or a place in the Work Role holds what it is of.
+DELETE FROM skillbook_versions WHERE work_role_id = $1;
+
+-- name: DropWorkRole :execrows
+DELETE FROM work_roles WHERE id = $1;
+
+-- name: DropExample :execrows
+DELETE FROM organizations WHERE organizations.id = $1 AND example <> '' AND NOT EXISTS (SELECT 1 FROM organization_people m WHERE m.organization_id = organizations.id);
+
+-- name: DropUnusedPath :exec
+-- Only one as the example published it.
+DELETE FROM study_paths WHERE study_paths.id = $1 AND revision = 2 AND NOT EXISTS (SELECT 1 FROM work_roles w WHERE w.path_id = study_paths.id)
+    AND NOT EXISTS (SELECT 1 FROM organization_example_parts x WHERE x.path_id = study_paths.id);
+
+-- name: DropUnusedScenario :exec
+DELETE FROM scenarios WHERE scenarios.id = $1 AND NOT EXISTS (SELECT 1 FROM simulations s WHERE s.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM work_role_scenarios w WHERE w.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM skillbook_lines l WHERE l.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM scenarios n WHERE n.previous = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM organization_example_parts x WHERE x.scenario_id = scenarios.id);

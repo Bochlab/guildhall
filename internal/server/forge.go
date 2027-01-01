@@ -80,6 +80,7 @@ var (
 		"GET /api/org/{id}/standings/file",
 	}
 	orgEditRoutes = []string{
+		"GET /api/org/{id}/accounts",
 		"POST /api/org/{id}",
 		"POST /api/org/{id}/teams",
 		"POST /api/org/{id}/levels",

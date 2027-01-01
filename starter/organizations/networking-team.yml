@@ -1,0 +1,48 @@
+name: Networking Team
+description: Keeps offices, servers and people connected, and knows why a connection fails before anybody changes a cable.
+category: Infrastructure
+qualifications:
+  - name: Network Technician
+    level: 1
+    needs: 2
+    description: Finds out why one machine cannot reach another, and repairs it step by step.
+    path:
+      title: Network Technician
+      courses: [network-basics, linux-basics]
+    simulation:
+      course: network-basics
+      unit: three-faults
+      name: Two sites are down
+      minutes: 45
+      description: Two internal sites do not open, and one machine goes to a wrong address. Find each fault with the five questions from the Course, repair it, and prove that it is repaired.
+    skillbook:
+      intro: "Each item is done on a network that people use. Say what you will change before you change it."
+      sections:
+        - title: Looking
+          items:
+            - "Draw the way from a desk to a server, with each switch, router and firewall on it."
+            - "Tell a fault of the name from a fault of the network, and show what told you."
+            - "Show which program listens on a port, and who may reach it."
+        - title: Changing
+          items:
+            - "Put a new machine into the right network, with its address, name and port."
+            - "Open a firewall for one service and nothing else, and write down why."
+            - "Take a change back within five minutes when it does not do what you expected."
+        - title: Keeping it known
+          items:
+            - "Bring the network plan up to date after a change, on the same day."
+  - name: Network Engineer
+    level: 2
+    needs: 1
+    description: Plans changes to the network, and answers for what they do to everybody on it.
+    skillbook:
+      intro: "For whoever plans the work that the technicians do."
+      sections:
+        - title: Planning
+          items:
+            - "Plan a change with its risk, its time and its way back, and have it approved."
+            - "Split a flat network into parts, and say what may cross between them."
+        - title: Answering for it
+          items:
+            - "Lead a change at night, from the first message to the last check."
+            - "Explain an outage to people who do not work with networks, in one page."

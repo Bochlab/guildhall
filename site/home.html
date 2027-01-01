@@ -4,100 +4,111 @@
     <img class="hall" src="banner.webp" width="1728" height="664" alt="Guildhall, powered by Ludus and Proxmox. People approach a lantern-lit guild hall beneath four flags.">
   </picture>
   <h1>Hands-on security training you host yourself</h1>
-  <p class="lead">Practice in your homelab or train a team. Open a lesson beside a real virtual machine, try the task and get feedback on what changed. <a href="https://docs.ludus.cloud">Ludus</a> builds a separate lab for each person.</p>
-  <p class="actions"><a class="btn primary" href="#install">Get started</a> <a class="btn" href="#features">See Guildhall in action</a></p>
-  <ul class="facts">
-    <li><b>One program</b> in one container</li>
-    <li><b>Under 64 MB</b> of memory at rest</li>
-    <li><b>No special privileges</b></li>
-    <li><b>Open source</b>, Apache-2.0</li>
-  </ul>
+  <p class="lead">Draw a lab, and let people learn on real machines in it. Help them while they work, sign what they can do, and see who is ready. For a homelab, a class or a whole organization, on the <a href="https://docs.ludus.cloud">Ludus</a> server you have.</p>
+  <p class="actions"><a class="btn primary" href="#install">Get started</a> <a class="btn" href="how-it-works/">See how it works</a></p>
+  {{route}}
+  <ol class="strip">
+    <li class="forge"><a href="#draw">{{icon Hammer}}<b>Draw the lab</b></a></li>
+    <li class="learn"><a href="#learn">{{icon GraduationCap}}<b>Learn in it</b></a></li>
+    <li class="teach"><a href="#help">{{icon School}}<b>Get live help</b></a></li>
+    <li class="org"><a href="#sign">{{icon BadgeCheck}}<b>Get signed off</b></a></li>
+    <li class="org"><a href="#ready">{{icon Gauge}}<b>See who is ready</b></a></li>
+  </ol>
 </section>
 
 <section id="features" class="doors">
-  <h2>Inside Guildhall</h2>
-  <div class="door learn">
-    <div>
-      <span class="area">Learn</span>
-      <h3>Follow a Path</h3>
-      <p>See which Courses you’ve passed, what’s open and what comes next. Expand a Course to find your next lesson, or switch to the map to see the whole Path.</p>
-      <a href="docs/tour/#follow-a-path">See the timeline</a>
-    </div>
-    <a href="path.webp"><img loading="lazy" src="path.webp" width="2160" height="1350" alt="Two GOAD Courses marked complete and Course 3 expanded to show the next lesson"><span>Enlarge</span></a>
-  </div>
-  <div class="door forge">
+  <h2>From a first lab to a team that is ready</h2>
+  <div id="draw" class="door forge">
     <div>
       <span class="area">Forge</span>
-      <h3>Draw the network</h3>
-      <p>Move a machine between VLANs or draw a rule for the traffic you want to allow. Select a host on the map to find its settings in the YAML beside it.</p>
+      <h3>Draw the lab from its YAML</h3>
+      <p>Move a machine to another VLAN, or draw a rule for the traffic you want to allow. The map and the YAML beside it always say the same. Ludus builds the machines from it, for each person anew.</p>
       <a href="docs/tour/#edit-a-range-beside-its-yaml">Explore a Range design</a>
     </div>
-    <a href="goad-design.webp"><img loading="lazy" src="goad-design.webp" width="2160" height="1590" alt="A five-machine GOAD network with the selected host highlighted in the YAML editor"><span>Enlarge</span></a>
+    <img src="goad-design.webp" alt="A five-machine GOAD network on the map, with the lines of the chosen host marked in the YAML beside it">
   </div>
-  <div class="door learn">
+  <div id="learn" class="door learn flip">
     <div>
       <span class="area">Learn</span>
-      <h3>Work in a live lab</h3>
-      <p>Launch a Range from the lesson. Use the desktop in your browser, then submit your work. Guildhall checks the machines and shows what passed and what to try again.</p>
+      <h3>Learn beside a live machine</h3>
+      <p>The lesson stands beside a Linux or Windows desktop in the browser. Press Submit, and Guildhall looks at the machines: it says what passed and what to try again.</p>
       <a href="docs/tour/#work-in-a-range">See how a Range starts</a>
     </div>
-    <a href="console.webp"><img loading="lazy" src="console.webp" width="2880" height="1800" alt="A Kali desktop and terminal beside the instructions and checks for a lab"><span>Enlarge</span></a>
+    <img src="console.webp" alt="A Kali desktop with a terminal in the browser, and beside it the instructions and the Checks of the lesson">
   </div>
-  <div class="door learn">
-    <div>
-      <span class="area">Learn</span>
-      <h3>Keep a private notebook</h3>
-      <p>Write down a command or a question without leaving the lesson. Turn your notes into a report and choose what to share in your portfolio.</p>
-      <a href="docs/tour/#keep-a-private-notebook">From notes to a report</a>
-    </div>
-    <a href="notebook.webp"><img loading="lazy" src="notebook.webp" width="2160" height="1350" alt="Private notes open beside a GOAD lesson"><span>Enlarge</span></a>
-  </div>
-  <div class="door arena">
-    <div>
-      <span class="area">Arena</span>
-      <h3>Race for the flag</h3>
-      <p>Play a capture the flag challenge solo or with your team. Watch the scoreboard change as people solve challenges. Each Range can have its own flags.</p>
-      <a href="docs/first-ctf/">Set up your first CTF</a>
-    </div>
-    <a href="scoreboard.webp"><img loading="lazy" src="scoreboard.webp" width="2160" height="1350" alt="Harbor lights challenges and a scoreboard of eight people"><span>Enlarge</span></a>
-  </div>
-  <div class="door teach">
+  <div id="help" class="door teach pair">
     <div>
       <span class="area">Teach</span>
-      <h3>See who needs a hand</h3>
-      <p>Compare progress across Campaigns, open a submitted portfolio and share feedback. Release a grade when the review is complete.</p>
-      <a href="docs/tour/#teach-a-class">See a portfolio review</a>
+      <h3>Help while it happens</h3>
+      <p>Run a Simulation for a team and see each participant’s screen. When somebody is stuck, take control and work on it together. They always read who helps.</p>
+      <a href="docs/tour/#help-during-a-simulation">Help during a Simulation</a>
     </div>
-    <a href="class.webp"><img loading="lazy" src="class.webp" width="2160" height="1395" alt="Eight learners at different stages of a Campaign with a portfolio ready for review"><span>Enlarge</span></a>
+    <figure><img src="help.webp" alt="The trainer’s page: the screen of Priya Nair, the button Stop helping and the machines of the Range"><figcaption>What the trainer sees</figcaption></figure>
+    <figure><img src="helped.webp" alt="The participant’s console with a banner across the top: Amara Diallo helps on your screen, you both have its keyboard and pointer"><figcaption>What the participant sees</figcaption></figure>
   </div>
-  <div class="door org">
+  <div id="sign" class="door org flip">
     <div>
       <span class="area">Org</span>
-      <h3>See who is where</h3>
-      <p>Draw your teams as deep as they go. Give people a Work Role with a proficiency level in your own words, and let each role’s trainers answer who asks for it.</p>
-      <a href="docs/tour/#run-an-organization">Run an Organization</a>
+      <h3>Sign what they can do</h3>
+      <p>A Skillbook lists what somebody shows before they work alone. Their trainer signs each item, at a desk or on a phone beside them. An Owner certifies the whole.</p>
+      <a href="docs/sign-off/">Train and sign off</a>
     </div>
-    <a href="teams.webp"><img loading="lazy" src="teams.webp" width="2160" height="1478" alt="The teams of an Organization as a drawing, with an arrow to each team and the people in it"><span>Enlarge</span></a>
+    <img src="skillbook.webp" alt="A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note">
   </div>
-  <div class="door forge">
+  <div id="ready" class="door org whole">
     <div>
-      <span class="area">Forge</span>
-      <h3>Build your own lessons</h3>
-      <p>Start with a ready-made Course or write your own. Add a terminal example or sketch a diagram, preview the lesson as a learner and test the Checks before publishing.</p>
-      <a href="docs/authoring/">Create a Course</a>
+      <span class="area">Org</span>
+      <h3>See who is ready in each team</h3>
+      <p>Say how many people a team needs. Each place is a block: green is ready, gold is on the way, and a dashed red one has nobody yet. Look at it as cards, as a board or as a map of your teams.</p>
+      <a href="docs/organizations/#see-who-is-ready">Read the readiness of a team</a>
     </div>
-    <a href="editor.webp"><img loading="lazy" src="editor.webp" width="2160" height="1500" alt="A terminal example and a diagram being drawn in the Forge page editor"><span>Enlarge</span></a>
+    {{views}}
+  </div>
+  <div id="where" class="door org whole">
+    <div>
+      <span class="area">Org</span>
+      <h3>Know who is where</h3>
+      <p>Draw your teams as deep as they go. The chart and the table below it name everybody, with their role, their level and their certifications.</p>
+      <a href="how-it-works/">See how it all works together</a>
+    </div>
+    <img src="org-home.webp" alt="Home of Harbor Security Operations: an arrow leads from the Organization to each of its teams, and below the chart a table names the 29 people of the seven teams with their role and level">
+  </div>
+  <div class="two">
+    <div class="door arena">
+      <img src="scoreboard.webp" alt="The CTF Harbor lights with its challenges and a Scoreboard of eight people">
+      <div>
+        <span class="area">Arena</span>
+        <h3>Race for the flag</h3>
+        <p>Play a CTF alone or as a team, with a Scoreboard. Each Range can have flags of its own.</p>
+        <a href="docs/first-ctf/">Set up your first CTF</a>
+      </div>
+    </div>
+    <div class="door forge">
+      <img src="editor.webp" alt="A terminal example and a diagram being drawn in the Forge’s page editor">
+      <div>
+        <span class="area">Forge</span>
+        <h3>Write your own lessons</h3>
+        <p>Start with a ready-made Course or an empty page. Draw diagrams by hand, and test the Checks before you publish.</p>
+        <a href="docs/authoring/">Create a Course</a>
+      </div>
+    </div>
   </div>
   <p class="actions"><a class="btn" href="docs/tour/">Take the full visual tour</a></p>
 </section>
 
 <section class="more">
   <h2>Run Guildhall your way</h2>
-  <ul>
+  <ul class="facts">
+    <li><b>One program</b> in one container</li>
+    <li><b>Under 64 MB</b> of memory at rest</li>
+    <li><b>No special privileges</b></li>
+    <li><b>Open source</b>, Apache-2.0</li>
+  </ul>
+  <ul class="cards">
     <li class="panel"><img loading="lazy" src="art/banner-generic.png" width="384" height="128" alt=""><h3>Bring your own AI agent</h3><p>Claude Code, Codex, opencode and others write content with you over MCP. Their key makes drafts and Test runs, and can never publish. <a href="docs/ai-agents/">Connect an agent</a></p></li>
     <li class="panel"><img loading="lazy" src="art/banner-network.png" width="384" height="128" alt=""><h3>Any Ludus server</h3><p>Guildhall needs its URL and an admin key, runs on another machine, and works with the free Community tier. <a href="docs/ludus/">Connect Ludus</a></p></li>
     <li class="panel"><img loading="lazy" src="art/banner-blue.png" width="384" height="128" alt=""><h3>Limits, health and an audit</h3><p>Cap the Ranges, their memory and how long they live. See what needs attention, and who did what. <a href="docs/records/">Audit and records</a></p></li>
-    <li class="panel"><img loading="lazy" src="art/banner-ad.png" width="384" height="128" alt=""><h3>Sign in your way</h3><p>With a password, or through your own OpenID Connect provider, whose groups can say who gets in and who is an Admin.</p></li>
+    <li class="panel"><img loading="lazy" src="art/banner-domain.png" width="384" height="128" alt=""><h3>Sign in your way</h3><p>With a password, or through your own OpenID Connect provider, whose groups can say who gets in and who is an Admin.</p></li>
     <li class="panel"><img loading="lazy" src="art/banner-web.png" width="384" height="128" alt=""><h3>Open standards</h3><p>A cmi5 LMS with its own xAPI record store. It plays other publishers' packages, and another LMS can launch its Range Units. <a href="docs/packages/">Publisher packages</a>, <a href="api/">API reference</a></p></li>
     <li class="panel"><img loading="lazy" src="art/banner-windows.png" width="384" height="128" alt=""><h3>Small enough for a homelab</h3><p>SQLite in one file, or your own Postgres. A backup is one file too, and moves you from one to the other. <a href="docs/database/">The database</a></p></li>
   </ul>

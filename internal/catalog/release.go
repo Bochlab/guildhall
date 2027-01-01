@@ -1236,7 +1236,7 @@ func testRun(p db.Person, row db.ListTestRunsRow) (api.TestRun, error) {
 func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db.Project, r db.Release) (api.Release, error) {
 	out := api.Release{ID: r.ID, ProjectID: r.ProjectID, Kind: pr.Kind, Slug: pr.Slug, Revision: r.Revision, Number: r.Number, CourseID: r.CourseID.Int64, BlueprintID: r.BlueprintID.Int64,
 		Digest: r.Digest, State: r.State, Note: r.Note, SubmittedBy: r.Email, CreatedAt: r.CreatedAt.Time, CodeBy: r.CodeBy, Rank: r.Rank, ApprovedBy: r.ApproverEmail,
-		Reason: r.Reason, Problem: r.Problem, Code: []string{}, Replaces: []string{}, Warnings: []string{}, Makers: []string{}, Approvers: []string{}, Tests: []api.TestRun{}}
+		Reason: r.Reason, Problem: r.Problem, Code: []string{}, Replaces: []string{}, Warnings: []string{}, Stops: []api.ReleaseStop{}, Makers: []string{}, Approvers: []string{}, Tests: []api.TestRun{}}
 	if r.PublishedAt.Valid {
 		out.PublishedAt = &r.PublishedAt.Time
 	} else if r.State == stateApproved && r.TryAt.Valid {
@@ -1250,6 +1250,13 @@ func (c *Catalog) release(ctx context.Context, q *db.Queries, p db.Person, pr db
 		return out, err
 	}
 	out.Since = live.Revision
+	stops, err := q.ScenariosOn(ctx, db.ScenariosOnParams{Kind: pr.Kind, Slug: pr.Slug})
+	if err != nil {
+		return out, err
+	}
+	for _, s := range stops {
+		out.Stops = append(out.Stops, api.ReleaseStop{ID: s.ID, Name: s.Name, Waiting: s.Waiting, Trains: s.Trains})
+	}
 	if out.Code, err = c.code(ctx, r); err != nil {
 		return out, err
 	}

@@ -109,7 +109,7 @@ func (o *Orgs) Readiness(ctx context.Context, r Reach, organization int64) (api.
 		return cmp.Or(cmp.Compare(b.Kind, a.Kind), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Rank, b.Rank))
 	})
 	// The teams in a team count first: w.list has each after what it is in.
-	lines, filled := map[at]api.ReadyLine{}, map[at]int{}
+	lines, filled, covered := map[at]api.ReadyLine{}, map[at]int{}, map[at]int{}
 	for j := len(w.list) - 1; j >= 0; j-- {
 		x := w.list[j]
 		if !live[x.ID] {
@@ -118,17 +118,19 @@ func (o *Orgs) Readiness(ctx context.Context, r Reach, organization int64) (api.
 		for _, role := range out.Roles {
 			k := at{role.ID, x.ID}
 			l := api.ReadyLine{RoleID: role.ID, Own: own[k], Needs: own[k]}
-			below := 0
+			below, under, all := 0, 0, 0
 			for _, y := range w.list {
 				if y.ParentID == x.ID && live[y.ID] {
 					l.Needs += lines[at{role.ID, y.ID}].Needs
 					below += filled[at{role.ID, y.ID}]
+					under += covered[at{role.ID, y.ID}]
 				}
 			}
 			for _, p := range people {
 				if p.held.WorkRoleID != role.ID || !w.is[in{x.ID, p.held.ID}] {
 					continue
 				}
+				all++
 				if p.ready() {
 					l.Ready++
 				}
@@ -150,6 +152,9 @@ func (o *Orgs) Readiness(ctx context.Context, r Reach, organization int64) (api.
 			// Somebody in two teams fills one place in what both are in.
 			filled[k] = min(below+l.Own, l.Ready)
 			l.Missing = l.Needs - filled[k]
+			// The same with those on the way: who is too many in one team covers no place of another.
+			covered[k] = min(under+l.Own, all)
+			l.Coming = covered[k] - filled[k]
 			lines[k] = l
 		}
 	}

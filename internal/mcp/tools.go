@@ -514,6 +514,16 @@ func releaseText(r api.Release) string {
 	for _, w := range r.Warnings {
 		line("Good to know", w)
 	}
+	for _, x := range r.Stops {
+		says := "it stops being available once this is published, until somebody makes a revision of it"
+		if x.Trains {
+			says += ". The training of a Work Role has it"
+		}
+		if x.Waiting > 0 {
+			says += fmt.Sprintf(". Simulations of it that did not end: %d. They start no Range then", x.Waiting)
+		}
+		line(fmt.Sprintf("Scenario %d, %s", x.ID, x.Name), says)
+	}
 	for _, t := range r.Tests {
 		fmt.Fprintf(&s, "\nTest run %d", t.ID)
 		if t.Unit != "" {

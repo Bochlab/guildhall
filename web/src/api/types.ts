@@ -2169,6 +2169,10 @@ export interface InviteList {
 export interface Invited {
   email: string;
   /**
+   * ID is theirs once they belong to the Organization asked for.
+   */
+  id?: number /* int64 */;
+  /**
    * State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
    * one), disabled (before they used their invite) or deleting.
    */
@@ -2226,8 +2230,8 @@ export interface ChangeRequest {
   people: Chosen[];
   check: boolean;
   /**
-   * Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
-   * unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+   * Do is what happens to each. In an Organization or a team: add (who has an account, from OrgAccounts), assign (TargetID is the Work Role),
+   * learn and unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
    */
   do: string;
   targetId?: number /* int64 */;
@@ -2257,6 +2261,10 @@ export interface Change {
    */
   done: boolean;
   failed: boolean;
+  /**
+   * Refused is true when it cannot be done for them, for the reason in Why, also while it is only looked at.
+   */
+  refused?: boolean;
 }
 /**
  * WrongLine is a line of the list nobody can be invited from.
@@ -4014,6 +4022,10 @@ export interface Release {
    */
   warnings: string[];
   /**
+   * Stops are the Scenarios on the release that is live, which stop being available once this one is published.
+   */
+  stops: ReleaseStop[];
+  /**
    * Untested says what its test runs did not show; empty when they passed.
    */
   untested: string;
@@ -4027,6 +4039,16 @@ export interface Release {
    */
   whyNot: string;
   approvers: string[];
+}
+/**
+ * ReleaseStop is a Scenario that a new release makes unavailable until somebody makes a revision of it. Waiting counts its
+ * Simulations that did not end, which can start no Range then. Trains says that the training of a Work Role has it.
+ */
+export interface ReleaseStop {
+  id: number /* int64 */;
+  name: string;
+  waiting: number /* int32 */;
+  trains: boolean;
 }
 /**
  * ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the
@@ -5124,6 +5146,48 @@ export interface OrgPage {
   retired: RetiredTeam[];
 }
 /**
+ * OrgExamples are the example teams that come with Guildhall, for an Owner of the whole Organization (GET /api/org/{id}/examples).
+ * Offered says that it holds nothing but examples, so that those not there yet can be added.
+ */
+export interface OrgExamples {
+  offered: boolean;
+  items: OrgExample[];
+}
+/**
+ * OrgExample is one of them. TeamID is its team once it was added, and Kept why Remove examples leaves that.
+ */
+export interface OrgExample {
+  key: string;
+  name: string;
+  description: string;
+  qualifications: string[];
+  /**
+   * Courses are those of its training by title, and Missing those of them that are not Public here. With one missing, its
+   * Work Role has no training until an Owner chooses a Path.
+   */
+  courses: string[];
+  missing: string[];
+  /**
+   * Simulation is the Scenario of its training, empty when its Course is missing.
+   */
+  simulation?: string;
+  teamId?: number /* int64 */;
+  kept?: string;
+}
+/**
+ * ExamplesRequest names example teams to add (POST /api/org/{id}/examples) or to remove (POST /api/org/{id}/examples/remove).
+ */
+export interface ExamplesRequest {
+  keys: string[];
+}
+/**
+ * ExamplesRemoved names the teams that are gone, and those that were kept with the reason.
+ */
+export interface ExamplesRemoved {
+  removed: string[];
+  kept: OrgExample[];
+}
+/**
  * RetiredTeam is a team nobody works in any more. In is what it is in.
  */
 export interface RetiredTeam {
@@ -5180,6 +5244,10 @@ export interface PersonRole extends RoleName {
    * From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
    */
   from: string;
+  /**
+   * Revision is what a decision about it names (RoleDecision).
+   */
+  revision: number /* int64 */;
 }
 /**
  * WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
@@ -5608,7 +5676,8 @@ export interface ReadyTeam extends RoleName {
 /**
  * ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
  * what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
- * with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+ * with nothing more to do in it: they fill the places needed, and Missing is how many stay open. Coming is how many of those
+ * have somebody of the same team on the way, so that for the rest there is nobody yet.
  */
 export interface ReadyLine {
   roleId: number /* int64 */;
@@ -5622,6 +5691,7 @@ export interface ReadyLine {
   own: number /* int */;
   needs: number /* int */;
   missing: number /* int */;
+  coming: number /* int */;
 }
 /**
  * TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the
@@ -5705,15 +5775,23 @@ export interface LearnRole {
   level: string;
   kind: string; // role or certification
   description: string;
+  category: string;
   organization: string;
   archived: boolean;
   state: string;
   revision: number /* int64 */;
   last?: RoleEvent;
   /**
-   * Open is true when they can ask for it now.
+   * Team is the team or Organization it is of, and Yours that they are in that team.
+   */
+  team: string;
+  yours: boolean;
+  /**
+   * Open is true when they can ask for it now. Then Steps is how much its training asks, and Book that it has a Skillbook.
    */
   open: boolean;
+  steps?: number /* int */;
+  book?: boolean;
   /**
    * Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
    */

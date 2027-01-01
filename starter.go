@@ -14,3 +14,8 @@ var Starter embed.FS
 //
 //go:embed starter/.agents/skills
 var Skills embed.FS
+
+// Examples are the teams an Owner can add to an empty Organization, a file each. They are no content of the Forge.
+//
+//go:embed starter/organizations/*.yml
+var Examples embed.FS

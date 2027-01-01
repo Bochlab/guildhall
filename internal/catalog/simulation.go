@@ -167,40 +167,44 @@ func (c *Catalog) NewScenario(ctx context.Context, x api.Scenario) (int64, error
 		return 0, ErrScenario
 	}
 	var id int64
-	err := c.pool.Write(ctx, func(q *db.Queries) error {
-		if _, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit}); err != nil {
-			return err
-		}
-		if x.Previous != 0 {
-			if _, err := q.GetScenario(ctx, x.Previous); err != nil {
-				return db.NoRow(err, ErrScenario)
-			}
-		}
-		args := db.CreateScenarioParams{Name: x.Name, Description: x.Description, BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit, Previous: x.Previous, Minutes: x.Minutes, Rules: x.Rules, Resources: x.Resources}
-		if x.CourseID != 0 {
-			co, err := q.GetCourse(ctx, x.CourseID)
-			if err != nil {
-				return err
-			}
-			u, err := FindUnit(co.Units, x.Unit)
-			if err != nil {
-				return err
-			}
-			notes, err := q.GuideNotes(ctx, x.CourseID)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return err
-			}
-			b, err := json.Marshal(api.InstructorGuide{Revision: notes.Revision, Notes: notes.Notes, Items: guideItems(co.Slug, []api.CourseUnit{u})})
-			if err != nil {
-				return err
-			}
-			args.Guide = string(b)
-		}
-		var err error
-		id, err = q.CreateScenario(ctx, args)
+	err := c.pool.Write(ctx, func(q *db.Queries) (err error) {
+		id, err = newScenario(ctx, q, x)
 		return err
 	})
 	return id, err
+}
+
+// newScenario makes one in a Tx.
+func newScenario(ctx context.Context, q *db.Queries, x api.Scenario) (int64, error) {
+	if _, err := scenarioTarget(ctx, q, db.Scenario{BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit}); err != nil {
+		return 0, err
+	}
+	if x.Previous != 0 {
+		if _, err := q.GetScenario(ctx, x.Previous); err != nil {
+			return 0, db.NoRow(err, ErrScenario)
+		}
+	}
+	args := db.CreateScenarioParams{Name: x.Name, Description: x.Description, BlueprintID: x.BlueprintID, CourseID: x.CourseID, Unit: x.Unit, Previous: x.Previous, Minutes: x.Minutes, Rules: x.Rules, Resources: x.Resources}
+	if x.CourseID != 0 {
+		co, err := q.GetCourse(ctx, x.CourseID)
+		if err != nil {
+			return 0, err
+		}
+		u, err := FindUnit(co.Units, x.Unit)
+		if err != nil {
+			return 0, err
+		}
+		notes, err := q.GuideNotes(ctx, x.CourseID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, err
+		}
+		b, err := json.Marshal(api.InstructorGuide{Revision: notes.Revision, Notes: notes.Notes, Items: guideItems(co.Slug, []api.CourseUnit{u})})
+		if err != nil {
+			return 0, err
+		}
+		args.Guide = string(b)
+	}
+	return q.CreateScenario(ctx, args)
 }
 
 func eligible(p db.Person) bool {

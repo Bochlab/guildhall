@@ -1,7 +1,7 @@
-import { Check, Clock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
+import { Check, Clock, List, Network, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { ChartPerson, ChartTeam, Pipeline, ReadyLine, Standing } from "@/api/types"
-import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge } from "@/components/more"
+import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge, Views } from "@/components/more"
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { RANKS } from "@/lib/course"
@@ -10,13 +10,13 @@ import Changes from "@/shared/Changes"
 import Highlight from "@/shared/Highlight"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 import PathMap from "@/shared/PathMap"
-import { FaceOf } from "@/shared/Picker"
+import { FaceOf, Stacked } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
 import { HowFar, Steps, stepsOf, Training } from "@/shared/Standing"
 import { TimeChart, TimeLegend } from "@/shared/TimeChart"
 import OrgChart from "@/sites/org/OrgChart"
 import { Certified, Level, RoleCard } from "@/sites/org/parts"
-import { Legend, Stack } from "@/sites/org/Readiness"
+import { Legend, Places, Ring, State, sumOf } from "@/sites/org/ready"
 
 const TRAINING: Pipeline = { pathId: 1, path: "First weeks", hidden: false, steps: [
   { kind: "course", slug: "linux-basics", title: "Linux basics", status: "passed", at: "2026-12-04T10:00:00Z" }, { kind: "course", title: "Triage a host", status: "in_progress" }, { kind: "simulation", title: "First look around", status: "not_started" },
@@ -27,7 +27,7 @@ const STANDINGS: [string, Standing][] = [
   ["Theo Marsh", standing("submitted", { skillbook: "submitted", signed: 12 })], ["Olive Grant", standing("certified", { skillbook: "certified", signed: 12, certifiedAt: "2026-12-20T10:00:00Z" })],
 ]
 const DAYS = [4, 9, 7, 2, 0, 0, 11, 8, 26, 12, 9, 3, 1, 14].map((ok, i) => ({ at: `2026-12-${String(i + 8).padStart(2, "0")}T00:00:00Z`, ok, denied: i === 8 ? 31 : i % 3, failed: i === 9 ? 2 : 0 }))
-const READY: ReadyLine = { roleId: 1, role: 0, training: 1, qualified: 0, signing: 1, submitted: 0, certified: 3, ready: 3, own: 6, needs: 6, missing: 3 }
+const READY: ReadyLine = { roleId: 1, role: 0, training: 1, qualified: 0, signing: 1, submitted: 0, certified: 3, ready: 3, own: 6, needs: 6, missing: 3, coming: 2 }
 
 /** A family of parts: what it is, where it comes from and the rule in one line. The whole contract is docs/dev/design/README.md. */
 function Family({ id, title, from, rule, children }: { id: string; title: string; from: string; rule: ReactNode; children: ReactNode }) {
@@ -51,7 +51,7 @@ const SURFACES = ["bg", "panel", "control", "hover", "active", "window", "bar", 
 const INKS = ["ink", "muted", "accent", "primary", "green", "gold", "danger", "blue", "violet", "pink", "orange"]
 const SITES = [["learn", "Learn"], ["arena", "Arena"], ["teach", "Teach"], ["org", "Org"], ["forge", "Forge"], ["admin", "Admin"]]
 const SIZES = [["text-title font-display", "A page's title"], ["text-lead", "A line that leads"], ["text-read", "A lesson to read"], ["text-body", "What most pages say"], ["text-ui", "A button or a label"], ["text-small", "A hint or a detail"], ["text-count", "A count or a tag"]]
-const BANNERS = ["ad", "blue", "certified", "engineer", "forensics", "generic", "host", "intel", "kali", "lead", "linux", "network", "red", "role", "web", "windows"]
+const BANNERS = ["blue", "certified", "domain", "engineer", "forensics", "generic", "host", "intel", "kali", "lead", "linux", "network", "red", "role", "web", "windows"]
 const EMPTY = ["blueprints", "deps", "people", "ranges", "search"]
 
 const LEVELS = ["Basic", "Senior", "Master"].map((name, i) => ({ id: i + 1, name }))
@@ -101,8 +101,9 @@ function Buttons() {
   )
 }
 
+const SHOWN_AS = { list: [List, "List"], map: [Network, "Team map"] } as const
 function Fields() {
-  const [search, setSearch] = useState(""), [rank, setRank] = useState(""), [way, setWay] = useState("add")
+  const [search, setSearch] = useState(""), [rank, setRank] = useState(""), [way, setWay] = useState("add"), [view, setView] = useState<keyof typeof SHOWN_AS>("list")
   return (
     <div className="panel grid gap-4 md:grid-cols-2">
       <div><Label htmlFor="g-name" className="mb-1.5">Name</Label><Input id="g-name" placeholder="Day Watch" /></div>
@@ -115,6 +116,7 @@ function Fields() {
         <Choice name="g-way" title="Add only" checked={way === "add"} onPick={() => setWay("add")}>Nothing starts.</Choice>
         <Choice name="g-way" title="Add and deploy" checked={way === "deploy"} onPick={() => setWay("deploy")}>2 more Ranges start now.</Choice>
       </fieldset>
+      <div className="md:col-span-2"><p className="mb-1.5 text-ui font-semibold">Views, the same things shown another way</p><div className="flex"><Views all={SHOWN_AS} on={view} onPick={setView} /></div></div>
     </div>
   )
 }
@@ -173,7 +175,7 @@ export function Gallery() {
         <One name="TimeChart, what happened when"><div className="grid w-full gap-2"><TimeLegend /><TimeChart label="Events over time" bars={DAYS} step={86400} onPick={() => {}} /></div></One>
       </Family>
 
-      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter and Choice in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
+      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter, Choice and Views in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
 
       <Family id="tables" title="Tables" from="Table, Cell and NoCell in web/src/shared/Listing.tsx" rule="A number stands in the middle under its heading (nums, num). A phone shows each row as a card. A name in a list starts with a capital in each word.">
         <Table label="Teams" head={["Team", "People", "Lead", null]} nums={["People"]}>
@@ -192,15 +194,16 @@ export function Gallery() {
         <PathMap label="The way through a Course" stops={[{ key: "a", title: "Read the case", says: "Page", kind: "page", state: "done" }, { key: "b", title: "Check yourself", says: "Quiz", kind: "quiz", state: "done" }, { key: "c", title: "Triage the host", says: "Range Unit", kind: "range", state: "here" }, { key: "d", title: "Write the report", says: "Page", kind: "page", state: "locked" }]} />
       </Family>
 
-      <Family id="way" title="The way through a Work Role" from="Steps, Training and HowFar in web/src/shared/Standing.tsx; Stack in web/src/sites/org/Readiness.tsx" rule="The same words and colors in Learn and in Org. Where somebody is has the accent, what is done the check.">
+      <Family id="way" title="The way through a Work Role" from="Steps, Training and HowFar in web/src/shared/Standing.tsx; Places, Ring and State in web/src/sites/org/ready.tsx" rule="The same words and colors in Learn and in Org. Where somebody is has the accent, what is done the check.">
         <Steps label="The way to Host Analyst" steps={stepsOf(TRAINING, 12, STANDINGS[1][1])} />
         <div className="panel"><Training p={TRAINING} person /></div>
         <div className="grid gap-4 md:grid-cols-4">{STANDINGS.map(([name, s]) => <One key={name} name={name}><HowFar s={s} of={name} /></One>)}</div>
-        <div className="max-w-md"><One name="Stack, parts of what is needed"><div className="w-full"><Stack l={READY} label="Night Watch" /><Legend /></div></One></div>
+        <Row><One name="Places, one block for each that is needed"><div className="grid w-80 max-w-full gap-2.5"><Places s={sumOf([READY])} tall label="Night Watch" /><Legend /></div></One><One name="Ring, the same as a sum"><Ring s={sumOf([READY])} size={4.5}><b className="font-display text-lead">3</b></Ring></One><One name="State, the same in a word"><State s={sumOf([READY])} /></One></Row>
       </Family>
 
-      <Family id="people" title="People" from="Avatar in ui.tsx; FaceOf, PeoplePicker and PersonFinder in web/src/shared/Picker.tsx; web/public/art/avatars" rule="Somebody shows with their picture and name. Whoever chooses people gets the one picker.">
+      <Family id="people" title="People" from="Avatar in ui.tsx; FaceOf, Stacked, PeoplePicker and PersonFinder in web/src/shared/Picker.tsx; web/public/art/avatars" rule="Somebody shows with their picture and name. Whoever chooses people gets the one picker.">
         <div className="grid gap-4 md:grid-cols-3">{people.slice(0, 3).map((p) => <FaceOf key={p.id} p={p} />)}</div>
+        <One name="Stacked, for several in one line with their names"><span className="flex items-center gap-2.5"><Stacked who={people} /><span><b>Amara Osei</b>, <b>Chen Li</b> and 4 more</span></span></One>
         <div className="flex flex-wrap gap-2.5">{AVATARS.map((a) => <span key={a} title={a}><Avatar email="" avatar={a} size={44} /></span>)}</div>
       </Family>
 

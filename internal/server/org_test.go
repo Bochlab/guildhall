@@ -174,7 +174,7 @@ func TestAnOwnerRunsOnlyTheirOrganization(t *testing.T) {
 		}
 	}
 	// Somebody else's person is not told apart from nobody.
-	if code, got := a.several(soc.owner, soc.at("/people"), map[string]any{"do": "assign", "targetId": analyst, "people": chosen(eve)}); code != 200 || got[0]["failed"] != true || got[0]["done"] == true {
+	if code, got := a.several(soc.owner, soc.at("/people"), map[string]any{"do": "assign", "targetId": analyst, "people": chosen(eve)}); code != 200 || got[0]["failed"] != true || got[0]["done"] == true || got[0]["refused"] != true || strings.Contains(fmt.Sprint(got), "eve@") {
 		t.Errorf("assign another's person: %d %v", code, got)
 	}
 	for _, path := range []string{"/api/settings", "/api/people", "/api/organizations", "/api/audit", "/api/classes", "/api/teach"} {
@@ -284,44 +284,33 @@ func TestATrainerGetsOneWorkRoleAndNothingElse(t *testing.T) {
 	}
 }
 
-// Nobody answers for themself, whatever else they are.
-func TestNobodyApprovesOrMarksThemself(t *testing.T) {
+// A trainer neither answers nor marks themself: whoever runs the Organization does, who also begins their own (TestAnOwnerGivesThemselfAQualification).
+func TestATrainerDoesNotAnswerThemself(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
 	soc := a.organization(admin, "SOC", "ann@example.com")
-	analyst := soc.role("Analyst")
+	analyst, hunter := soc.role("Analyst"), soc.role("Hunter")
 	tom, trainer := soc.trainer("tom@example.com", analyst)
-	ann, boss := a.personID(admin, "ann@example.com"), a.personID(admin, adminEmail)
-	a.must(204, a.do("POST", fmt.Sprintf("/api/organizations/%v/owners", soc.id), map[string]any{"personId": boss, "owner": true}, "Cookie", admin))
-	for who, x := range map[string]struct {
-		cookie string
-		id     any
-	}{"an Owner": {soc.owner, ann}, "a trainer": {trainer, tom}, "an Admin": {admin, boss}} {
-		if who != "a trainer" {
-			if r := a.tick(x.cookie, analyst, x.id, true); r.status != 403 || !strings.Contains(fmt.Sprint(r.body), "themself") {
-				t.Errorf("%s marks themself: %d %v", who, r.status, r.body)
-			}
-			if _, got := a.several(x.cookie, soc.at("/people"), map[string]any{"do": "assign", "targetId": analyst, "people": chosen(x.id)}); got[0]["failed"] != true {
-				t.Errorf("%s assigns themself: %v", who, got)
-			}
-		}
-		a.must(204, a.askRole(x.cookie, analyst, 0))
-		if n := sliceOf(a.must(200, a.do("GET", "/api/org", nil, "Cookie", x.cookie))["waiting"]); slices.ContainsFunc(n, func(w any) bool { return w.(map[string]any)["person"].(map[string]any)["id"] == x.id }) {
-			t.Errorf("%s waits for themself", who)
-		}
-		for _, d := range []string{"approve", "decline"} {
-			if r := a.decide(x.cookie, analyst, x.id, d, 1, "Because."); r.status != 403 {
-				t.Errorf("%s: %s of themself: %d %v", who, d, r.status, r.body)
-			}
-		}
-		if s, _ := a.inRole(soc.owner, analyst, x.id); s != "requested" {
-			t.Errorf("%s is %q after their own answer", who, s)
+	if r := a.tick(trainer, analyst, tom, true); r.status != 403 || !strings.Contains(fmt.Sprint(r.body), "themself") {
+		t.Errorf("a trainer marks themself: %d %v", r.status, r.body)
+	}
+	if r := a.tick(trainer, hunter, tom, true); r.status != 404 {
+		t.Errorf("a trainer marks themself for another Work Role: %d %v", r.status, r.body)
+	}
+	a.must(204, a.askRole(trainer, analyst, 0))
+	if n := sliceOf(a.must(200, a.do("GET", "/api/org", nil, "Cookie", trainer))["waiting"]); len(n) > 0 {
+		t.Errorf("a trainer waits for themself: %v", n)
+	}
+	for _, d := range []string{"approve", "decline"} {
+		if r := a.decide(trainer, analyst, tom, d, 1, "Because."); r.status != 403 {
+			t.Errorf("%s of themself: %d %v", d, r.status, r.body)
 		}
 	}
-	// Another answers.
-	a.must(204, a.decide(trainer, analyst, ann, "approve", 1, ""))
-	a.must(204, a.decide(soc.owner, analyst, tom, "approve", 1, ""))
+	if s, _ := a.inRole(soc.owner, analyst, tom); s != "requested" {
+		t.Errorf("a trainer is %q after their own answer", s)
+	}
+	a.must(204, a.decide(soc.owner, analyst, tom, "approve", 1, "")) // another answers
 }
 
 // A right that is taken away ends what it had open: the next action is refused, and the page hears of it.
@@ -464,7 +453,7 @@ func TestTeamsNestInAnOrganization(t *testing.T) {
 		t.Errorf("the only Owner of a team steps down: %v", got)
 	}
 
-	// Roles: the Organization's is open to everybody in it, a team's to who is in that team.
+	// Roles: the Organization's and each team's are open to everybody in the Organization.
 	greeter, watch, books := harbor.role("Greeter"), night.role("Watch"), finance.role("Bookkeeper")
 	asks := func(cookie string) string {
 		var out []string
@@ -473,15 +462,15 @@ func TestTeamsNestInAnOrganization(t *testing.T) {
 		}
 		return strings.Join(out, "; ")
 	}
-	if got := asks(noras); got != "Greeter in Harbor; Watch in Harbor, Cybersecurity, Night watch" {
-		t.Errorf("what Nora can ask for: %s", got)
+	for name, cookie := range map[string]string{"Nora": noras, "Carl": carls} {
+		if got := asks(cookie); got != "Greeter in Harbor; Watch in Harbor, Cybersecurity, Night watch; Bookkeeper in Harbor, Finance" {
+			t.Errorf("what %s can ask for: %s", name, got)
+		}
 	}
-	if got := asks(carls); got != "Greeter in Harbor" {
-		t.Errorf("what Carl can ask for: %s", got)
-	}
-	if _, got := a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": books, "people": chosen(nora)}); got[0]["failed"] != true || !strings.Contains(fmt.Sprint(got[0]["why"]), "Finance") {
+	if _, got := a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": books, "people": chosen(carl)}); got[0]["done"] != true {
 		t.Errorf("a role of a team they are not in: %v", got)
 	}
+	a.must(204, a.decide(harbor.owner, books, carl, "end", 1, "Only tried."))
 	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": watch, "people": chosen(nora)})
 	a.several(harbor.owner, harbor.at("/people"), map[string]any{"do": "assign", "targetId": greeter, "people": chosen(nora)})
 
@@ -511,14 +500,16 @@ func TestTeamsNestInAnOrganization(t *testing.T) {
 	}
 
 	// Out of Cybersecurity is out of the night shift in it, and still in Harbor.
-	if _, got := a.several(harbor.owner, cyber.at("/people"), map[string]any{"do": "remove", "people": chosen(nora)}); got[0]["done"] != true || got[0]["why"] != "Also ends Watch. The record stays." {
+	if _, got := a.several(harbor.owner, cyber.at("/people"), map[string]any{"do": "remove", "people": chosen(nora)}); got[0]["done"] != true || got[0]["why"] != nil {
 		t.Fatalf("leave a team: %v", got)
 	}
 	if got := people(harbor, harbor.owner); got != "ann[] carl[Cybersecurity] nora[]" {
 		t.Errorf("Harbor after: %s", got)
 	}
-	if s, _ := a.inRole(harbor.owner, greeter, nora); s != "active" {
-		t.Errorf("her role in Harbor is %q", s)
+	for name, role := range map[string]any{"Harbor": greeter, "the team they left": watch} {
+		if s, _ := a.inRole(harbor.owner, role, nora); s != "active" {
+			t.Errorf("their role in %s is %q", name, s)
+		}
 	}
 
 	// Moved to another team in one step: out of all they were in below what both teams are in.
@@ -537,7 +528,7 @@ func TestTeamsNestInAnOrganization(t *testing.T) {
 		t.Errorf("moved to Finance: %s %v", got, line)
 	}
 	if s, _ := a.inRole(harbor.owner, greeter, nora); s != "active" {
-		t.Errorf("her role in Harbor after the move is %q", s)
+		t.Errorf("their role in Harbor after the move is %q", s)
 	}
 	a.several(harbor.owner, finance.at("/people"), map[string]any{"do": "own", "people": chosen(nora)})
 	if got, line := move(noras, finance, night); got != "ann[] carl[Cybersecurity] nora[Finance]" || line["done"] == true {

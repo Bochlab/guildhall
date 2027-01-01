@@ -1536,6 +1536,8 @@ type InviteList struct {
 // Invited is one person of the list.
 type Invited struct {
 	Email string `json:"email"`
+	// ID is theirs once they belong to the Organization asked for.
+	ID int64 `json:"id,omitempty"`
 	// State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
 	// one), disabled (before they used their invite) or deleting.
 	State string `json:"state"`
@@ -1571,8 +1573,8 @@ type Chosen struct {
 type ChangeRequest struct {
 	People []Chosen `json:"people"`
 	Check  bool     `json:"check"`
-	// Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
-	// unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+	// Do is what happens to each. In an Organization or a team: add (who has an account, from OrgAccounts), assign (TargetID is the Work Role),
+	// learn and unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
 	Do       string `json:"do"`
 	TargetID int64  `json:"targetId,omitempty"`
 	Reason   string `json:"reason,omitempty"`
@@ -1594,6 +1596,8 @@ type Change struct {
 	// Done is true once it is made, and Failed when it was not, for the reason in Why.
 	Done   bool `json:"done"`
 	Failed bool `json:"failed"`
+	// Refused is true when it cannot be done for them, for the reason in Why, also while it is only looked at.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // WrongLine is a line of the list nobody can be invited from.
@@ -2930,6 +2934,8 @@ type Release struct {
 	Replaces []string `json:"replaces"`
 	// Warnings are what the approver should know of what it does on the Ludus server and what no test run proved.
 	Warnings []string `json:"warnings"`
+	// Stops are the Scenarios on the release that is live, which stop being available once this one is published.
+	Stops []ReleaseStop `json:"stops"`
 	// Untested says what its test runs did not show; empty when they passed.
 	Untested string    `json:"untested"`
 	Tests    []TestRun `json:"tests"`
@@ -2938,6 +2944,15 @@ type Release struct {
 	// WhyNot says why the person asking may not approve it; empty when they may. Approvers are those who may.
 	WhyNot    string   `json:"whyNot"`
 	Approvers []string `json:"approvers"`
+}
+
+// ReleaseStop is a Scenario that a new release makes unavailable until somebody makes a revision of it. Waiting counts its
+// Simulations that did not end, which can start no Range then. Trains says that the training of a Work Role has it.
+type ReleaseStop struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Waiting int32  `json:"waiting"`
+	Trains  bool   `json:"trains"`
 }
 
 // ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the
@@ -3897,6 +3912,40 @@ type OrgPage struct {
 	Retired []RetiredTeam `json:"retired"`
 }
 
+// OrgExamples are the example teams that come with Guildhall, for an Owner of the whole Organization (GET /api/org/{id}/examples).
+// Offered says that it holds nothing but examples, so that those not there yet can be added.
+type OrgExamples struct {
+	Offered bool         `json:"offered"`
+	Items   []OrgExample `json:"items"`
+}
+
+// OrgExample is one of them. TeamID is its team once it was added, and Kept why Remove examples leaves that.
+type OrgExample struct {
+	Key            string   `json:"key"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	Qualifications []string `json:"qualifications"`
+	// Courses are those of its training by title, and Missing those of them that are not Public here. With one missing, its
+	// Work Role has no training until an Owner chooses a Path.
+	Courses []string `json:"courses"`
+	Missing []string `json:"missing"`
+	// Simulation is the Scenario of its training, empty when its Course is missing.
+	Simulation string `json:"simulation,omitempty"`
+	TeamID     int64  `json:"teamId,omitempty"`
+	Kept       string `json:"kept,omitempty"`
+}
+
+// ExamplesRequest names example teams to add (POST /api/org/{id}/examples) or to remove (POST /api/org/{id}/examples/remove).
+type ExamplesRequest struct {
+	Keys []string `json:"keys"`
+}
+
+// ExamplesRemoved names the teams that are gone, and those that were kept with the reason.
+type ExamplesRemoved struct {
+	Removed []string     `json:"removed"`
+	Kept    []OrgExample `json:"kept"`
+}
+
 // RetiredTeam is a team nobody works in any more. In is what it is in.
 type RetiredTeam struct {
 	ID          int64  `json:"id"`
@@ -3942,6 +3991,8 @@ type PersonRole struct {
 	State    string `json:"state"`
 	// From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
 	From string `json:"from"`
+	// Revision is what a decision about it names (RoleDecision).
+	Revision int64 `json:"revision"`
 }
 
 // WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
@@ -4319,7 +4370,8 @@ type ReadyTeam struct {
 
 // ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
 // what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
-// with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+// with nothing more to do in it: they fill the places needed, and Missing is how many stay open. Coming is how many of those
+// have somebody of the same team on the way, so that for the rest there is nobody yet.
 type ReadyLine struct {
 	RoleID    int64 `json:"roleId"`
 	Role      int   `json:"role"`
@@ -4332,6 +4384,7 @@ type ReadyLine struct {
 	Own       int   `json:"own"`
 	Needs     int   `json:"needs"`
 	Missing   int   `json:"missing"`
+	Coming    int   `json:"coming"`
 }
 
 // TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the
@@ -4400,13 +4453,19 @@ type LearnRole struct {
 	Level        string     `json:"level"`
 	Kind         string     `json:"kind"` // role or certification
 	Description  string     `json:"description"`
+	Category     string     `json:"category"`
 	Organization string     `json:"organization"`
 	Archived     bool       `json:"archived"`
 	State        string     `json:"state"`
 	Revision     int64      `json:"revision"`
 	Last         *RoleEvent `json:"last,omitempty"`
-	// Open is true when they can ask for it now.
-	Open bool `json:"open"`
+	// Team is the team or Organization it is of, and Yours that they are in that team.
+	Team  string `json:"team"`
+	Yours bool   `json:"yours"`
+	// Open is true when they can ask for it now. Then Steps is how much its training asks, and Book that it has a Skillbook.
+	Open  bool `json:"open"`
+	Steps int  `json:"steps,omitempty"`
+	Book  bool `json:"book,omitempty"`
 	// Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
 	Standing *Standing `json:"standing,omitempty"`
 	AskBook  bool      `json:"askBook"`

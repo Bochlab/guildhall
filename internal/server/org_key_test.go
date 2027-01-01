@@ -17,7 +17,7 @@ var (
 	orgLookReads = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/org/people/{id}/profile", "GET /api/work-roles/{id}/holders/page", "GET /api/work-roles/{id}/skillbook", "GET /api/work-roles/{id}/skillbook/{number}", "GET /api/org/{id}/readiness"}
 	orgKeyReads  = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/org/people/{id}/profile", "GET /api/work-roles/{id}/holders/page", "GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/people/{person}",
 		"GET /api/work-roles/{id}/skillbook", "GET /api/work-roles/{id}/skillbook/{number}", "GET /api/org/{id}/readiness", "GET /api/work-roles/{id}/people/{person}/way", "GET /api/org/choices", "GET /api/org/{id}/standings/page", "GET /api/org/{id}/standings/file"}
-	orgKeyChanges = []string{"POST /api/org/{id}", "POST /api/org/{id}/teams", "POST /api/org/{id}/levels", "POST /api/org/{id}/roles", "POST /api/org/{id}/people", "POST /api/work-roles/{id}", "POST /api/work-roles/{id}/pipeline", "POST /api/work-roles/{id}/skillbook/changes", "POST /api/org/{id}/targets"}
+	orgKeyChanges = []string{"GET /api/org/{id}/accounts", "POST /api/org/{id}", "POST /api/org/{id}/teams", "POST /api/org/{id}/levels", "POST /api/org/{id}/roles", "POST /api/org/{id}/people", "POST /api/work-roles/{id}", "POST /api/work-roles/{id}/pipeline", "POST /api/work-roles/{id}/skillbook/changes", "POST /api/org/{id}/targets"}
 )
 
 func TestAnOrganizationsKeyOpensItsOwnListAlone(t *testing.T) {
@@ -110,7 +110,7 @@ func TestAnAgentWorksInAnOrganization(t *testing.T) {
 	if got := tools(reader); got != reads {
 		t.Errorf("a reading key has %s", got)
 	}
-	if got := tools(editor); got != reads+" change_people make_team make_work_role set_training suggest_line_items set_target" {
+	if got := tools(editor); got != reads+" list_accounts change_people make_team make_work_role set_training suggest_line_items set_target" {
 		t.Errorf("a changing key has %s", got)
 	}
 	if _, out := reader.send("tools/call", map[string]any{"name": "make_team", "arguments": map[string]any{"in": soc.id, "name": "x"}}); out["error"] == nil {
@@ -135,6 +135,14 @@ func TestAnAgentWorksInAnOrganization(t *testing.T) {
 	}
 	assign["people"] = []any{map[string]any{"id": kim, "seen": seen[1]}}
 	editor.uses("change_people", assign, "kim@example.com", "changed")
+	a.addPerson("lee@example.com", false, false)
+	lee := a.personID(admin, "lee@example.com")
+	editor.uses("list_accounts", map[string]any{"organization": soc.id, "search": "LEE"}, fmt.Sprintf("Person %v, ", lee))
+	if text := editor.uses("list_accounts", map[string]any{"organization": soc.id}, "kim@example.com>. In it already"); strings.Contains(text, "more") {
+		t.Errorf("the accounts: %s", text)
+	}
+	editor.uses("change_people", map[string]any{"organization": soc.id, "do": "add", "people": []any{map[string]any{"id": lee}}}, "would change, from Not in SOC to In SOC")
+	editor.uses("change_people", map[string]any{"organization": soc.id, "do": "add", "people": []any{map[string]any{"id": 999999}}}, "Person 999999: cannot")
 	reader.uses("read_work_role", map[string]any{"work_role": analyst}, "kim@example.com", "active", "owner@example.com")
 	reader.uses("list_people", map[string]any{"organization": soc.id, "work_role": analyst}, "Work Roles: Analyst")
 }

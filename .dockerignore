@@ -8,6 +8,7 @@
 !starter/ansible/
 !starter/blueprints/
 !starter/courses/
+!starter/organizations/
 !starter/.agents/skills/
 !cmd/
 !internal/

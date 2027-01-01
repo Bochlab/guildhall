@@ -245,7 +245,7 @@ func (o *Orgs) reads(ctx context.Context, q *db.Queries, r Reach, id int64) (db.
 			return w, db.Organization{}, err
 		}
 		if at.ID == 0 {
-			if err := o.member(ctx, q, w.OrganizationID, r.ID); errors.Is(err, ErrNoMember) || err == nil && w.ArchivedAt.Valid {
+			if err := o.belongs(ctx, q, w.OrganizationID, r.ID); errors.Is(err, ErrNoMember) || err == nil && w.ArchivedAt.Valid {
 				return w, db.Organization{}, ErrNotFound
 			} else if err != nil {
 				return w, db.Organization{}, err

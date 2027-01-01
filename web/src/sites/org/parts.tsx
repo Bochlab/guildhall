@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Award, Check, IdCard, X } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { ChartPerson, ChartRole, ChartTeam, Organization, OrgChart, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
+import type { ChartPerson, ChartRole, ChartTeam, Me, Organization, OrgChart, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
 import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, ReadError } from "@/components/ui"
 import { Stats } from "@/components/more"
 import { FormWindow } from "@/components/Window"
@@ -13,6 +13,9 @@ import { QualificationArt } from "@/shared/Art"
 import { useLive } from "@/shared/live"
 import { useAgain } from "@/shared/again"
 import { useMe } from "@/shared/me"
+
+/** Whether they work as an Owner now, or as an Admin, who runs every Organization. */
+export const runsOne = (me?: Me) => !!me && (me.viewAs ? me.viewAs === "owner" || me.viewAs === "admin" : me.roles.includes("owner"))
 
 export const useOrg = (enabled = true) => useLive<OrgSite>(["org"], "/api/org", { enabled })
 
@@ -148,13 +151,14 @@ export function WithChart({ children }: { children: (one: ChartTeam, all: ChartT
   )
 }
 
-/** A team in a table, under what it is in: a green corner leads to it. */
-export function TeamCell({ t, top, children }: { t: Organization; top: Organization; children?: ReactNode }) {
+/** A team in a table, under what it is in: a green corner leads to it. Its name opens it for whoever runs it. row:
+ * and so does the whole row. */
+export function TeamCell({ t, top, row, children }: { t: Organization; top: Organization; row?: boolean; children?: ReactNode }) {
   return (
     <span className="flex min-w-52 gap-2.5 [overflow-wrap:anywhere]" style={{ paddingLeft: `${Math.max(0, t.within.length - top.within.length - 1) * 1.75}rem` }}>
       {t.within.length > top.within.length && <span aria-hidden className="mb-2 h-4 w-4 flex-none rounded-bl-md border-b-2 border-l-2 border-green" />}
       <span className="min-w-0">
-        {t.owner ? <Link to={`/org/people?org=${t.id}`} className="name hover:text-accent">{t.name}</Link> : <b className="name">{t.name}</b>}
+        {t.owner ? <Link to={teamPath(t.id)} className={`name hover:text-accent ${row ? "opens" : ""}`}>{t.name}</Link> : <b className="name">{t.name}</b>}
         {t.description && <span className="block text-small text-muted">{t.description}</span>}
         {children}
       </span>
@@ -219,8 +223,9 @@ export const bookPath = (role: number, version?: number) => `/org/qualifications
 /** What somebody waits for: a Work Role, its Skillbook, to be certified, or that a new version of a Skillbook is approved. The
  * first two are answered here, the others after a look at all of it. more: name the Organization too. */
 export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more?: boolean }) {
-  const decide = useDecide(), own = useMe()?.email === a.person.email, book = a.kind === "skillbook"
+  const decide = useDecide(), me = useMe(), own = me?.email === a.person.email, book = a.kind === "skillbook"
   const [declining, setDeclining] = useState(false)
+  const runs = useOrg(own).data?.organizations.some((o) => o.owner && o.id === a.organizationId) // who begins their own
   const name = nameOf(a.person.email, a.person.name)
   const link = <Link to={`/org/qualifications/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>, where = more && ` in ${a.organization}`
   const does = ({ skillbook: "asks for the Skillbook of ", certify: "submitted the Skillbook of ", version: "changed the Skillbook of " } as Record<string, string>)[a.kind] ?? "asks for "
@@ -230,7 +235,7 @@ export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more
     <li className="way">
       <Person p={a.person} line={<>{role || a.kind !== "role" ? <>{does}{link}{where}, </> : null}{day(a.at)}</>} />
       {a.reason && <q className="min-w-0 flex-[1_1_16rem] border-l-2 border-border pl-3 text-muted [overflow-wrap:anywhere] [quotes:none]">{a.reason}</q>}
-      {own && a.kind !== "version" ? <span className="text-small text-muted">Yours: somebody else answers it.</span>
+      {own && a.kind !== "version" && (a.kind === "certify" || !runs) ? <span className="text-small text-muted">Yours: somebody else answers it.</span>
         : look ? <span className="acts"><Button asChild variant="normal" size="sm"><Link to={look[1]}>{look[0]}<span className="sr-only">: {name}, {a.role}</span></Link></Button></span>
         : <span className="acts">
           {book && <Button asChild variant="plain" size="sm"><Link to={wayPath(a.roleId, a.person.id)}>How far they are<span className="sr-only">: {name}</span></Link></Button>}
@@ -256,10 +261,18 @@ export function ReasonWindow({ title, line, action, busy, error, onGo, onCancel 
   )
 }
 
+/** Where a team opens, for whoever runs it. */
+export const teamPath = (id: number) => `/org/teams/${id}`
 /** Where somebody's profile opens, for everybody in the Organization. */
 export const profilePath = (person: number) => `/org/people/${person}`
 /** Somebody's name in a sentence, which opens their profile. */
 export const PersonLink = ({ p }: { p: OrgFace }) => <Link to={profilePath(p.id)} className="font-semibold hover:text-accent" title={p.email}>{nameOf(p.email, p.name)}</Link>
+
+/** Things in a sentence: one, another and a third. */
+export const listed = (parts: ReactNode[]) => parts.map((x, i) => <Fragment key={i}>{i > 0 && (i === parts.length - 1 ? " and " : ", ")}{x}</Fragment>)
+const NAMED = 6 // as many as a sentence still reads well with
+/** People in a sentence, each leading to their profile, and how many more. */
+export const Names = ({ who }: { who: OrgFace[] }) => <>{listed([...who.slice(0, NAMED).map((p) => <PersonLink key={p.id} p={p} />), ...(who.length > NAMED ? [`${who.length - NAMED} more`] : [])])}</>
 
 /** Someone, with one line below their name. opens: the name leads to their profile, and so does their whole row. */
 export function Person({ p, line = p.email, opens }: { p: OrgFace; line?: ReactNode; opens?: boolean }) {

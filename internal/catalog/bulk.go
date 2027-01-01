@@ -106,10 +106,13 @@ func (c *Catalog) Each(ctx context.Context, who Acting, req api.ChangeRequest, o
 			err = c.pool.Tx(ctx, func(tx *db.Tx) error { return do(db.InTx(ctx, tx), db.New(tx)) })
 		}
 		var no Refusal
+		if errors.Is(err, ErrNoMember) { // one answer for whoever is not there and whoever is not theirs to know of
+			line = api.Change{}
+		}
 		switch {
 		case err == nil:
 		case errors.Is(err, ErrNoMember), errors.Is(err, ErrChangedMeanwhile), errors.As(err, &no):
-			line.ID, line.Done, line.Failed, line.Why = x.ID, false, !req.Check, err.Error()
+			line.ID, line.Done, line.Failed, line.Refused, line.Why = x.ID, false, !req.Check, true, err.Error()
 			line.Changes = line.Changes && errors.Is(err, ErrChangedMeanwhile) // that one can be tried again
 		default:
 			if slices.ContainsFunc(out, func(l api.Change) bool { return l.Done }) {

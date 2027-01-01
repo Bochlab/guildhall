@@ -300,6 +300,7 @@
   .pick > button { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.625rem; background: var(--control); color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
   .pick > button[aria-pressed="true"] { background: var(--active); color: var(--accent); }
   .pick svg { width: 1rem; height: 1rem; }
+  .page-views > .pick > button { min-height: 2.25rem; padding-inline: 0.875rem; flex: 1 0 auto; justify-content: center; font-size: 0.875rem; white-space: nowrap; }
 
   .input { width: 100%; min-width: 0; min-height: 2.25rem; padding: 0.3125rem 0.625rem; border-width: 1px; border-radius: 6px; font-size: 0.875rem; }
   .input:is([readonly], :disabled) { border-style: dashed; color: var(--muted); }

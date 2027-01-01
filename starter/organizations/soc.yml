@@ -1,0 +1,41 @@
+name: SOC
+description: Watches around the clock, tells noise from trouble, and calls the right people in time.
+category: Security
+qualifications:
+  - name: SOC Analyst
+    level: 1
+    needs: 4
+    description: Looks at each alert, decides what it is, and writes down why.
+    path:
+      title: SOC Analyst
+      courses: [network-basics, windows-server-basics]
+    skillbook:
+      intro: "You need a shift with real alerts for most of these. Your trainer sits beside you until they sign."
+      sections:
+        - title: On shift
+          items:
+            - "Take over a shift: what is open, what is quiet that should not be, and who is on call."
+            - "Work ten alerts in a row, and give the reason for closing each one."
+            - "Find the machine, the person and the time behind an alert."
+        - title: Trouble
+          items:
+            - "Recognize a real incident, and call the Blue Team within the agreed time."
+            - "Write a handover that answers the first five questions of whoever takes the case."
+        - title: Less noise
+          items:
+            - "Show one rule that alerts for nothing, and suggest how to change it."
+  - name: SOC Analyst
+    level: 2
+    needs: 1
+    description: Looks at each alert, decides what it is, and writes down why.
+    skillbook:
+      intro: "For whoever leads a shift and makes the alerts better."
+      sections:
+        - title: Leading a shift
+          items:
+            - "Lead a shift, and decide what waits when everything comes at once."
+            - "Check a sample of closed alerts, and talk about them with whoever closed them."
+        - title: Better alerts
+          items:
+            - "Write a rule for something that was missed, and test it in a Range."
+            - "Take a rule out of use, and prove that nothing is missed without it."

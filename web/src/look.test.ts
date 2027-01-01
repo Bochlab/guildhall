@@ -25,6 +25,13 @@ test("bars, headings and fields come from the shared parts", () => {
   expect(own).toEqual([])
 })
 
+/** Filter lists hide a picture by its address: "banner-ad.png", for Active Directory, was gone for everybody with an ad blocker. */
+test("no file has a name that an ad blocker takes for an advertisement", () => {
+  const files = Object.keys(import.meta.glob("../public/**/*", { query: "?url" }))
+  expect(files.length).toBeGreaterThan(20)
+  expect(files.filter((f) => /(?<![a-z])(?:ads?|adverts?|advertisements?|sponsors?|promos?|popups?)(?![a-z])/i.test(f))).toEqual([])
+})
+
 /** What a button does to a thing, by its first word, and the look that says so. */
 const DOES = {
   add: /^(?:Add|New|Invite|Bring back|Enable|Approve)\b/, edit: /^(?:Edit|Change|Rename|Replace)\b/,

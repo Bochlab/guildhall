@@ -1,0 +1,50 @@
+name: Help Desk
+description: The first people to call when something does not work. They solve most of it at once and hand over the rest so that nobody has to ask twice.
+category: Service
+qualifications:
+  - name: Support Technician
+    level: 1
+    needs: 3
+    description: Takes calls, signs people back in and solves everyday faults on Windows and in the domain.
+    path:
+      title: Support Technician
+      courses: [windows-server-basics, active-directory-basics]
+    simulation:
+      course: active-directory-basics
+      unit: a-week
+      name: A week at the Help Desk
+      minutes: 90
+      description: A new colleague starts today, somebody cannot sign in, and too many people are administrators. Work through the requests as they come, and tell whoever runs this what you do and why.
+    skillbook:
+      intro: "Show each of these on real calls, or beside your trainer. Ask for a signature as soon as you can do it without help, not when the whole list is done."
+      sections:
+        - title: The call
+          items:
+            - "Find out who calls, what they wanted to do and what they see, before you touch anything."
+            - "Confirm who somebody is before you reset a password or unlock an account."
+            - "Write a ticket that a colleague can go on with without calling the person again."
+        - title: Accounts
+          items:
+            - "Unlock an account, and find out what locked it."
+            - "Make an account for a new colleague with the right groups, and no more than these."
+            - "Take a right away through its group when somebody changes teams."
+        - title: Handing over
+          items:
+            - "Tell a fault of one machine from a fault of the service, and say how you know."
+            - "Hand a case to another team with what you tried and what you saw."
+  - name: Support Technician
+    level: 2
+    needs: 1
+    description: Takes calls, signs people back in and solves everyday faults on Windows and in the domain.
+    skillbook:
+      intro: "For whoever takes the cases that the others hand over, and looks after the desk while they do."
+      sections:
+        - title: Hard cases
+          items:
+            - "Solve a fault that came back twice, and find its cause."
+            - "Write a short guide from a case, and have a colleague follow it without your help."
+        - title: The desk
+          items:
+            - "Run a shift: see what waits, and give each case to somebody who can solve it."
+            - "Lead the calls of a large outage, with one clear message for everybody who asks."
+            - "Sit beside a new technician for a day, and agree with them what to practice next."

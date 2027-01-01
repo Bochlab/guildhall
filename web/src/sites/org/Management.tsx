@@ -3,13 +3,14 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, UserPlus } from "lucide-react
 import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
-import type { LevelsRequest, Organization, OrgPage, OrgSite } from "@/api/types"
-import { Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
+import type { LevelsRequest, Organization, OrgFace, OrgPage, OrgSite } from "@/api/types"
+import { Avatar, Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
+import { Examples } from "./Examples"
 import { Lately } from "./Lately"
-import { pathOf, Person, Switch, topOf, WithOrg } from "./parts"
+import { pathOf, PersonLink, Switch, teamPath, topOf, WithOrg } from "./parts"
 import { Waits } from "./Waits"
 
 /** What an Owner answers and looks after: who waits, who owns it, its proficiency levels and its history. */
@@ -23,7 +24,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
   const [naming, setNaming] = useState(false)
   return (
     <>
-      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button></PageHeader>
+      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&add=1`}><UserPlus aria-hidden /> Add people</Link></Button></PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           <Waits one={one} site={site} />
@@ -36,8 +37,8 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <section className="panel" aria-labelledby="owners">
             <h2 id="owners" className="section-title">Owners</h2>
-            {one.owners.length ? <ul className="grid gap-2.5">{one.owners.map((p) => <li key={p.id}><Person p={p} /></li>)}</ul> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
-            <Button asChild variant="edit" size="sm" className="mt-3.5"><Link to={`/org/people?org=${one.id}`}><Pencil aria-hidden /> Change under People</Link></Button>
+            {one.owners.length ? <Owners list={one.owners} team={one.id} /> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
+            <Button asChild variant="edit" size="sm" className="mt-3.5"><Link to={teamPath(one.id)}><Pencil aria-hidden /> Change who owns it</Link></Button>
           </section>
           <section className="panel" aria-labelledby="levels">
             <h2 id="levels" className="section-title">Proficiency levels</h2>
@@ -45,12 +46,22 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
             <ol className="flex flex-wrap items-center gap-2" aria-label="Levels, the lowest first">{top.levels.map((l, i) => <li key={l.id} className="flex items-center gap-2">{i > 0 && <span aria-hidden className="text-muted">→</span>}<Badge tone="info">{l.name}</Badge></li>)}</ol>
             {top.owner && !top.parentId && <Button type="button" variant="edit" size="sm" className="mt-3.5" onClick={() => setNaming(true)}><Pencil aria-hidden /> Change the levels</Button>}
           </section>
+          {!top.parentId && <Examples top={top} />}
         </div>
       </div>
       {naming && <Levels top={top} onClose={() => setNaming(false)} />}
     </>
   )
 }
+
+const OWNERS = 8 // as many as the card names; its page has all of them
+/** Who owns it, each on a line of their own. */
+const Owners = ({ list, team }: { list: OrgFace[]; team: number }) => (
+  <ul className="grid gap-2">
+    {list.slice(0, OWNERS).map((p) => <li key={p.id} className="flex min-w-0 items-center gap-2.5"><Avatar email={p.email} avatar={p.avatar} size={28} /><span className="min-w-0 [overflow-wrap:anywhere]"><PersonLink p={p} /></span></li>)}
+    {list.length > OWNERS && <li><Link to={teamPath(team)} className="text-small text-accent hover:underline">and {list.length - OWNERS} more</Link></li>}
+  </ul>
+)
 
 /** The proficiency levels of an Organization, in their order, with names of its own. */
 function Levels({ top, onClose }: { top: Organization; onClose: () => void }) {

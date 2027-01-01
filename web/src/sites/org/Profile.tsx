@@ -8,20 +8,23 @@ import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
 import { HowFar } from "@/shared/Standing"
 import { useTrail } from "@/shared/trail"
-import { KIND, Level, qualificationPath, wayPath } from "./parts"
+import { Managed } from "./Managed"
+import { below, KIND, Level, qualificationPath, runsOne, useOrg, wayPath } from "./parts"
 
 /** Somebody in short, for everybody in the Organization: where they are and which qualifications they have. How far they are
- * in one shows to them and to whoever decides in it. */
+ * in one shows to them and to whoever decides in it. Whoever runs an Organization they are in changes all of it here. */
 export function Profile() {
   const { person } = useParams()
   const read = useLive<OrgProfile>(["org-profile", String(person)], `/api/org/people/${person}/profile`), p = read.data
+  const me = useMe(), runs = runsOne(me), site = useOrg(runs)
+  const mine = site.data?.organizations.filter((o) => o.owner) ?? [], tops = mine.filter((o) => !mine.some((x) => x.id === o.parentId) && below(mine, o).some((x) => p?.places.some((t) => t.id === x.id)))
   useTrail(p && nameOf(p.email, p.name))
   if (read.error instanceof ApiError && read.error.status === 404) return <><h1 className="mb-4.5">Profile</h1><EmptyState title="Nobody here has this profile" action={<Button asChild variant="normal"><Link to="/org">Org</Link></Button>}>They are in no Organization of yours, or no longer.</EmptyState></>
   return (
     <>
       {read.isPending && <><h1 className="mb-4.5">Profile</h1><Loading what="the profile" /></>}
       {read.isError && <ReadError what="The profile" error={read.error} onRetry={() => read.refetch()} retrying={read.isFetching} stale={!!p} className="mb-4" />}
-      {p && <One p={p} />}
+      {p && (runs && site.isPending ? <Loading what="the profile" /> : site.data && tops.length ? <Managed key={p.id} p={p} site={site.data} tops={tops} own={me?.email === p.email} head={<Avatar email={p.email} avatar={p.avatar} size={76} />} /> : <One p={p} />)}
     </>
   )
 }

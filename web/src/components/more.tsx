@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, ChevronDown, Copy, Eye, XCircle } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, Copy, Eye, type LucideIcon, XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { minute } from "@/lib/format"
@@ -85,6 +85,16 @@ export function Choice({ name, title, checked, disabled, onPick, children }: { n
       <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onPick} />
       <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className="block text-small text-muted">{children}</span>}</span>
     </label>
+  )
+}
+
+/** How a page shows the same things, such as as a list or as a drawing: a small switch beside what it changes, or in the
+ * header of the page. The browser remembers it (lib/kept.ts). */
+export function Views<T extends string>({ all, on, onPick }: { all: Record<T, readonly [LucideIcon, string]>; on: T; onPick: (view: T) => void }) {
+  return (
+    <div className="pick" role="group" aria-label="Show as">
+      {(Object.keys(all) as T[]).map((k) => { const [Icon, name] = all[k]; return <button key={k} type="button" aria-pressed={on === k} onClick={() => onPick(k)}><Icon aria-hidden /> {name}</button> })}
+    </div>
   )
 }
 

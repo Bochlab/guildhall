@@ -1,6 +1,6 @@
 # A tour of Guildhall
 
-These examples use fictional accounts and simulated Class activity and the [GOAD Course projects](../courses/README.md). Your catalog depends on what your team publishes. Choose a picture to enlarge it.
+The people, teams and results here are made up. Some pictures show the [GOAD Course projects](../courses/README.md). Your catalog depends on what your team publishes. Choose a picture to enlarge it.
 
 ## Learn at your own pace
 
@@ -54,6 +54,14 @@ The Range Unit holds the practical instructions and Checks. An optional exercise
 
 ![MINILAB instructions with a network map control and Launch Range button](assets/range-unit.webp)
 
+After **Launch Range**, the page shows how far Ludus is with your machines.
+
+![A Range Unit while its Range is being built](assets/range-start.webp)
+
+When they run, open the desktop in the browser. The instructions, the Checks and the machine's own keys stay beside it. **Submit** says what passed and what to try again.
+
+![A Kali desktop in the browser, and beside it the instructions and the Checks of the lesson](assets/console.webp)
+
 ## Teach a Class
 
 Open **Teach > Classes**. Use **Assign** to give work to the selected Class. On **Progress**, choose a Course or Campaign to see each learner’s next step. Open **People** for membership changes.
@@ -72,34 +80,60 @@ Use **Compare all** to see progress across assignments, then **Return to focus**
 
 In **Teach > Assignments**, open the Campaign and change **Closes** to end its launch window. This keeps submissions and grading records. **Remove Campaign** permanently deletes the rubric, submitted portfolios, previous reviews, feedback and grades even for people who left the Class. The results export omits these assessment records. Attempts, passes, Ranges and completion receipts remain. If work changes during confirmation, cancel and reopen the review to see the new counts.
 
+## Help during a Simulation
+
+A Simulation gives chosen people a task and machines of their own at a set time. In **Teach > Simulations**, open a live one: each participant has a card with the state of their Range.
+
+![A live Simulation in Teach: its participants as cards, each with the state of their Range](assets/simulation.webp)
+
+Choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you.
+
+![The trainer's page while they help: the participant's screen, the button Stop helping and the machines of the Range](assets/help.webp)
+
+They read who helps, and no picture is kept.
+
+![The participant's screen at the same moment: a banner says that Amara Diallo helps on your screen and that both have its keyboard and pointer](assets/helped.webp)
+
+For an assessment, where that line distracts, an Admin turns off **Participants see who watches their screen** in **Settings > Simulations**. Then they are not told while you only watch, and your page says so. They read before the start that staff may watch, and still see who takes control or connects.
+
 ## Run an Organization
 
-This is new since v0.3.0 and comes with the next release. An Admin makes an Organization in **Admin > People > Organizations** and names its first Owner. The Owner works in **Org**. **Home** shows everybody in the Organization who is where, in which job and how far, from the whole of it down to a team of two. What changes it is under **Management**, for its Owners: people, teams, Owners and the **proficiency levels** in your own words.
+**Org** keeps what comes after the lesson: teams, jobs, signatures and who is ready. [How it works](https://guildhall.bochlab.dev/how-it-works/) shows all of it in nine steps.
 
-![Home of Harbor Security Operations: an arrow leads to each team, and each box names the people right there with their job, their level and their certifications](assets/teams.webp)
+**Home** shows everybody in the Organization who is where, in which job and at which level, from the whole of it down to a team of two.
 
-In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first. Everybody in the Organization can press a card in **Qualifications** to read who has it, at which level and in which team.
+![Home of Harbor Security Operations: an arrow leads to each team, and below the chart a table names the people of each team with their role and level](assets/org-home.webp)
+
+**Qualifications** has a card for each **Work Role**, a job people train for, and for each **certification**, which comes on top of one, such as Team Lead. A card opens everybody who has it, by level and team.
+
+![Qualifications: seven cards with their category, their team and how many people are at each level](assets/qualifications.webp)
 
 ### From asking for a role to Certified
 
-A Work Role can ask for more than a yes. Open it in **Qualifications**:
+1. A learner asks for a role in **Learn > Qualifications**. One of its trainers or an Owner answers.
+2. Whoever finishes its training, a Path, Simulations or both, is **Qualified**, and works with supervision.
+3. The **Skillbook** lists what they show before they work alone. A trainer signs each line item, also on a phone beside them.
+4. An Owner looks at the signatures and **certifies** them. Certified is for good.
 
-1. **Set the training**: a Path, Simulations or both. Whoever finishes all of it is **Qualified** from that day, and works with supervision. It opens no Course, so assign those through a Class as before.
-2. **Write the Skillbook**: what somebody shows a trainer before they work alone, as line items in sections. An Owner approves it, or a trainer who changed none of it.
-3. The learner follows both in **Learn > Qualifications**, and asks for the Skillbook there. A trainer opens it, and signs one item or several at once, also on a phone beside them, or on the Simulation that showed it.
-4. When everything is signed, the learner submits it. An Owner looks at the signatures and **certifies** them, or sends it back with a reason.
+![A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note](assets/skillbook.webp)
 
-Certified is for good. When the work changes, a trainer changes the line item and says whether it still asks for the same. If it does, every signature on it stays. Before you approve the new version, you read how many people are partway and how many signatures it asks of them.
+### See who is ready
 
-**Readiness** shows who is ready in each Work Role, who is on the way and how many are missing. Set how many people a team needs, and the numbers add up over the teams above it. Everybody in the Organization reads the sums. Only its Owners see who is how far, and can take that along as a file.
+**Readiness** answers whether each team has the people it needs. Each place is a block: green is ready, gold is on the way, and a dashed red one has nobody yet. Choose at the top how to look at it.
 
-Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
+**Cards** put what is missing first. A card opens who fills its places, team by team.
 
-## Help during a Simulation
+![Readiness as cards: a ring says that 48 percent of 31 places are ready, and each qualification has a card with a block for each place, those that nobody fills yet first](assets/readiness.webp)
 
-This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They read that you are there, and no picture is kept.
+**Board** has every team beside every qualification. A cell opens below it.
 
-For an assessment, where that line distracts, an Admin turns off **Participants see who watches their screen** in **Settings > Simulations**. Then they are not told while you only watch, and your page says so. They read before the start that staff may watch, and still see who takes control or connects.
+![Readiness as a board: a row for each qualification and a column for each team, and below it who fills the places of the Red Team, with two that nobody fills yet](assets/readiness-board.webp)
+
+**Team map** shows where in the Organization somebody is missing. A dashed red arrow leads there.
+
+![Readiness as a map: each team with a ring and its places, and a dashed red arrow to the two teams where nobody fills a place yet](assets/readiness-map.webp)
+
+Belonging to an Organization changes no Class, grade or right. Next: [Run an Organization](organizations.md) for Owners, [Train and sign off](sign-off.md) for trainers.
 
 ## Check what learners will see
 
@@ -124,3 +158,9 @@ For an eligible Range design, **Network > Preview a variant** shows how a round 
 An Admin can open **Admin > Range Library > Sources** to check what a blueprint needs. The catalog is read-only. [Manage the Source in Ludus](ludus.md) to install its dependencies.
 
 ![A registered training Source showing a blueprint, template and collection with installation states](assets/sources.webp)
+
+## Find what happened
+
+**Admin > Records** keeps who did what, and what was refused. Search by a name, a thing or a word. A typing mistake is fine. See [Audit and records](records.md).
+
+![The audit searched for priya: a chart of the events over time, filters with their counts, and the events](assets/records.webp)

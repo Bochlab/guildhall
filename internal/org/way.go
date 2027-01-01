@@ -138,7 +138,7 @@ func (o *Orgs) LearnWay(ctx context.Context, p db.Person, role int64) (api.RoleW
 	if err != nil {
 		return api.RoleWay{}, err
 	}
-	member := o.member(ctx, q, w.OrganizationID, p.ID)
+	member := o.belongs(ctx, q, w.OrganizationID, p.ID)
 	if member != nil && !errors.Is(member, ErrNoMember) {
 		return api.RoleWay{}, member
 	}
@@ -332,7 +332,7 @@ func (o *Orgs) turn(ctx context.Context, q *db.Queries, at db.WorkRolePerson, wa
 }
 
 // decideBook answers for somebody's Skillbook: opens it or declines, records them as Qualified, certifies or sends it back.
-// Nobody does so for themself, which Decide asked. In a Tx.
+// Decide asked whether they may, for themself. In a Tx.
 func (o *Orgs) decideBook(ctx context.Context, q *db.Queries, r Reach, w db.WorkRole, at db.WorkRolePerson, decision string, req api.RoleDecision, reason string) error {
 	if at.State != active || at.Revision != req.Revision || w.ArchivedAt.Valid {
 		return ErrChanged

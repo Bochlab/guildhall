@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query"
-import { type ReactNode, useEffect, useRef } from "react"
+import { Fragment, type ReactNode, useEffect, useRef } from "react"
 import type { Page } from "@/api/types"
 import { Button, EmptyState, Loading, ReadError } from "@/components/ui"
 import { SearchBox } from "./SearchBox"
@@ -105,3 +105,6 @@ export const NoCell = ({ children }: { children?: ReactNode }) => <td className=
 export const Cell = ({ label, num, className = "", children }: { label: string; num?: boolean; className?: string; children: ReactNode }) => (
   <td className={`${num ? "num " : ""}${className}` || undefined}><span className="lbl">{label}</span><div className="min-w-0">{children}</div></td>
 )
+
+/** Words that may hold an email address, which goes on in the next line after its @ and not in the middle of a name. */
+export const Mailed = ({ children }: { children: string }) => children.split(/(?<=@)/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)

@@ -481,3 +481,24 @@ test("a team can publish now or ask one eligible peer", async () => {
   await expect(reviewer.getByText("peer@example.com", { exact: true }).first()).toBeVisible()
   await reviewer.context().close()
 })
+
+test("a new release of a Range design names the Scenarios that it stops", async () => {
+  await approveAlone(page.request)
+  const starts = (await (await page.request.get("/api/forge/scenarios/choices")).json()) as { blueprintId: number; courseId?: number }[]
+  const start = starts.find((x) => !x.courseId)!
+  editContent("blueprints/kali-desktop/range-config.yml", (s) => `${s}\n# One more line.\n`)
+  const { projectId } = await upload(page.request, "blueprints/kali-desktop")
+  const ask = async () => {
+    await page.goto(`/forge/projects/${projectId}`)
+    await stands().getByRole("button", { name: "Publish without a test run" }).click()
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Publish now" })).toBeVisible()
+  }
+  await ask()
+  await expect(page.getByText(/being available/)).toHaveCount(0) // nothing uses it
+  await post("/api/forge/scenarios", { ...start, name: "First look around the harbor office", description: "Look around." })
+  await ask()
+  await expect(page.getByRole("dialog").getByText("A Scenario stops being available.")).toBeVisible()
+  await expect(page.getByRole("list", { name: "Scenarios that stop" }).getByRole("listitem")).toHaveText(["First look around the harbor office"])
+  await checkAll(page, "a release that stops a Scenario")
+  await shots(page, "release-stops")
+})

@@ -8,6 +8,8 @@ It keeps what people did to the installation: sign-ins and refusals, invites, re
 
 Read it in **Admin > Records > Audit**, newest first.
 
+![The audit searched for priya: a chart of the events over time, filters with their counts, and the events](assets/records.webp)
+
 - **Search** for words in who did it, what happened, what it was done to and why: `sam certified`, `refused settings`. All of them have to be there, in any order. A name counts although the audit keeps only a number, and is the name of today.
 - **A typing mistake is fine.** A word that is nowhere in the audit is taken for the closest names and words, and the page says which. Words under four letters and numbers have to be right.
 - **The chart** counts the events over time. Drag across it to narrow the time. With the keyboard, move with the arrows, choose with Shift and press Enter.

@@ -25,20 +25,22 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | A heading below it | `.section-title`, `.part`, `.name` | `index.css` |
 | How far something is | `Bar`, with its `kind` | `components/ui.tsx`, `lib/bar.ts` |
 | What happened when, to choose a time from | `TimeChart`, `TimeLegend` | `shared/TimeChart.tsx` |
-| Parts of what is needed, such as ready, on the way and missing | `Stack` | `sites/org/Readiness.tsx` |
+| Places to fill: ready, on the way, nobody yet | `Places`, `Ring` for a sum, `State` for a word, `Legend` once | `sites/org/ready.tsx` |
 | The way through a Work Role, and how far somebody is | `Steps`, `Training`, `HowFar`, `StageBadge`; `Sections`, `Asks`, `SignedBy` for line items | `shared/Standing.tsx` |
 | A few numbers side by side | `Stats`; a number may lead to its list | `components/more.tsx` |
 | One of a few ways to go on, each with what it means | `Choice` in a fieldset | `components/more.tsx` |
+| The same things shown in another way, such as a list or a drawing | `Views` | `components/more.tsx` |
 | What few need of a page or a card | `More`; the one main button stays beside it | `components/more.tsx` |
 | The top of a page about one thing, with its picture | `Hero` | `shared/Art.tsx` |
 | A card somebody has to look at, or one that is out | `.panel.waits`, `.panel.off` | `index.css` |
-| A table | `Table`, `Cell`; `nums` and `num` for a number | `shared/Listing.tsx` |
+| A table | `Table`, `Cell`; `nums` and `num` for a number; `Mailed` around words that may hold an email address | `shared/Listing.tsx` |
 | A long list | `Listing`, `FilterLine`, `ShowMore` | `shared/Listing.tsx` |
 | A field, a search | `Label`, `Input`, `.input`, `SearchBox` | `components/ui.tsx`, `shared/SearchBox.tsx` |
 | Long writing | `ReportEditor` | `shared/ReportEditor.tsx` |
 | Code, a review of files | `Highlight` with `languageOf`, `Changes` | `shared/`, `lib/language.ts` |
 | A window | `Window`, `FormWindow`, `ConfirmWindow` | `components/Window.tsx` |
-| People | `Avatar`, `FaceOf`, `PeoplePicker`, `PersonFinder` | `components/ui.tsx`, `shared/Picker.tsx` |
+| One thing done to people of an Organization | `useSeveral` with `Outcome` at one press; `Review` first when it takes something away | `sites/org/change.tsx`, `shared/Review.tsx` |
+| People | `Avatar`, `FaceOf`, `Stacked` for several in one line, `PeoplePicker`, `PersonFinder` | `components/ui.tsx`, `shared/Picker.tsx` |
 | A read that waits, failed or is empty | `ReadState`, `ReadError`, `Loading`, `EmptyState` | `components/ui.tsx` |
 | A drawing | `OrgChart`, `PathMap`, `NetworkMap` as examples, on React Flow | [docs/dev/rich-ui.md](../../../docs/dev/rich-ui.md) |
 | Cards that people look through, with art | the grid `SMALL_CARDS` and `QualificationArt`; one grid, with filters in place of a heading per group | `shared/Art.tsx` |

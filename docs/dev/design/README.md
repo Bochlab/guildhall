@@ -10,10 +10,11 @@ One guild hall with six doors, always on top: Learn, Arena, Teach, Org, Forge an
 
 | | |
 |---|---|
-| ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](learn.webp) Learn's home |
-| ![A Course](course.webp) A Course | ![A Range Unit](range-unit.webp) A Range Unit |
-| ![A CTF in the Arena](arena.webp) A CTF in the Arena | ![A Class in Teach](class.webp) A Class in Teach |
-| ![The Forge's editor](editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
+| ![Sign-in](sign-in.webp) Sign-in | ![Learn's home](../../assets/home.webp) Learn's home |
+| ![The preview of a Course](../../assets/preview.webp) The preview of a Course | ![A Range Unit](../../assets/range-start.webp) A Range Unit |
+| ![A CTF in the Arena](../../assets/scoreboard.webp) A CTF in the Arena | ![A Class in Teach](../../assets/class.webp) A Class in Teach |
+| ![Home of an Organization](../../assets/org-home.webp) Home of an Organization | ![Readiness in Org](../../assets/readiness-map.webp) Readiness in Org |
+| ![The Forge's editor](../../assets/editor.webp) The Forge's editor | ![Learn's home on a phone](phone.webp) On a phone |
 
 ## One look
 
@@ -32,7 +33,8 @@ Polish is part of a change, not a later step. A page that works but is hard to r
 - **Desktop first.** A page is laid out for 1440 px and uses the room at 2560. The phone gets its own arrangement of what people do there, not a shrunken desktop.
 - **A bar shows how far something is.** One that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse, such as server RAM, it is the other way round. The number stands beside it in words. XP and the steps of a launch say that something moves, and keep their gradient.
 - **What happened when is a `TimeChart`**: a bar for each step of time, done green, refused gold, failed red, with its legend and the total over it. Dragging narrows the time, and so do the arrow keys with Shift and Enter. Beside it stand fields for the same two times.
-- **Parts of a whole are one stacked bar** (`Stack`): ready green, on the way gold, and what nobody fills yet a dashed red edge, with a legend once and the numbers beside it.
+- **Places to fill are blocks** (`Places`), one for each: ready green, on the way gold, and a dashed red edge where there is nobody yet, with a legend once and the numbers beside it. Who is there beyond them is a dot, so that a full team never looks short. Above 24 places they become one bar in the same parts. `Ring` is the same as a sum, `State` the same in a word.
+- **Several views of one thing** are a small switch (`Views`) in the header of the page or beside what it changes, so that the page begins with its content. The browser remembers the last one (`keep`).
 - **The way through a Work Role is the same everywhere**: `Steps` for its stages side by side, `Training` for what it asks, `HowFar` for one person in a list. Learn and Org take them from `web/src/shared/Standing.tsx`, so a stage has one word and one color.
 - **Headings read as levels.** A page title has the bright bar at its left (`PageHeader`), a section the diamond and the line that runs out (`.section-title`), a part the thin bar at its left (`.part`), and the name of a thing in a list none (`.name`). Never a bare heading, and never two levels that look the same.
 - **A field looks like a field.** It has a border, a label and an accented focus. Long writing gets Tiptap, not a bare box.
@@ -56,6 +58,7 @@ Polish is part of a change, not a later step. A page that works but is hard to r
 - **Loading, failed and empty** are three states: `Loading`, `ReadError` with its one Retry, `EmptyState`. A failed read never looks empty, and locks what would rest on it. Its message and Retry stay in place while it is read again (`web/src/lib/failures.ts`), so the keyboard keeps its place. An empty part of a page is `small`; art is for a page with nothing at all.
 - **What few need is folded**: hashes (`LongId`), raw records, logs, other ways in, and in a row its units (`details`), which open in place. It is read when it is opened.
 - Text keeps to 75 characters a line; lists and editors use the room (`wide` on a page of a site's `PAGES`).
+- **What gives somebody something** is done at one press and says what came of it (`Outcome` in `web/src/sites/org/change.tsx`). What takes something away from several people, or for good, is looked at first (`Review`). Both name whoever it could not be done for, and why.
 - What costs something says so before it runs: VMs, RAM, the network, how long it lives.
 - Home has one illustrated next action, up to three other obligations and a link to Portfolio. Keep the first blocked invitation and each urgent Range visible. The calendar and latest earned milestone sit alongside the work on desktop. Keep Results, Current, Schedule and Saved together on one scrollable Portfolio. The header links jump to sections without resetting filters. Show the upcoming dates first and offer the month grid on request. A Campaign opens on the current Course in the timeline or the learner’s saved Path view.
 - Course cards distinguish required and optional Range Units. A lesson starts with the outline folded below 1280 px so the reading column has room on a small laptop. An explicit Outline choice takes precedence.
@@ -90,4 +93,4 @@ WCAG AA. A color always comes with a word or an icon. A short button carries the
 2. Add it to `web/e2e/pages-<role>.e2e.ts`. It may read at most 12 answers when it opens, and none twice. Call `checkAll` for a window it opens.
 3. If it is part of one of the usual tasks (join and start a Course, launch and finish a Range Unit, assign, see who is stuck, change and publish), `web/e2e/presses.e2e.ts` prints the presses it takes, to see what a change does to them.
 4. Look at it at 390 and 1440 px, and at 2560 px when its layout is new. `GUILDHALL_SHOTS=<folder> scripts/test.sh e2e <file>` keeps the pictures a flow takes.
-5. When one of the eight pictures above is no longer true, take it again.
+5. When one of the pictures above is no longer true, take it again. Most of them are those of the README and the tour, so that there is one set to keep true.

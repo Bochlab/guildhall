@@ -14,9 +14,13 @@ const linksOf = (done: InviteList) => {
   return n ? `${n} invite ${n === 1 ? "link" : "links"}` : "Done"
 }
 
+/** Whether a checked list needs no look: everybody on it is invited or added, and nobody is left out. */
+const clear = (p: InviteList) => !p.wrong.length && p.people.length > 0 && p.people.every((x) => !x.why && !x.renews && (x.link || x.enters || x.joins))
+
 /** Invites one person or a whole class: the list, then what it would do, then the links, which are shown this once.
- * classId: the Class picked at first. org: the Organization or team they are added to, with its Classes. */
-export function InviteForm({ onClose, classId = 0, org }: { onClose: () => void; classId?: number; org?: { id: number; name: string; classes: { id: number; name: string }[] } }) {
+ * classId: the Class picked at first. org: the Organization or team they are added to, with its Classes; there the links come at
+ * once when nobody on the list needs a look. bare: it stands in a window, which has the title. onInvited: who belongs to org now. */
+export function InviteForm({ onClose, classId = 0, org, bare, onInvited }: { onClose: () => void; classId?: number; org?: { id: number; name: string; classes: { id: number; name: string }[] }; bare?: boolean; onInvited?: (ids: number[]) => void }) {
   const qc = useQueryClient()
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<Class[]>("/api/classes"), enabled: !org })
   const url = org ? `/api/org/${org.id}/invites` : "/api/invites"
@@ -28,31 +32,33 @@ export function InviteForm({ onClose, classId = 0, org }: { onClose: () => void;
   const file = useRef<HTMLInputElement>(null)
   const check = useMutation({
     mutationFn: (emails: string) => api<InviteList>(url, { list: emails, classId: into, renew: false, check: true, days } satisfies InviteRequest),
-    onSuccess: setPlan,
+    onSuccess: (p) => { setPlan(p); if (org && clear(p)) invite.mutate({ plan: p, renew: false }) },
   })
   const invite = useMutation({
     // Each person is read again: whoever changed since the list was checked is left alone and shown.
-    mutationFn: (renew: boolean) => api<InviteList>(url, { list: plan!.people.map((p) => p.email).join("\n"), classId: into, renew, check: false, days, seen: Object.fromEntries(plan!.people.map((p) => [p.email, p.seen])) } satisfies InviteRequest),
-    onSettled: () => ["people", "classes", "class-progress", "assignments", "org", "org-page", "org-people", "names", "pickable"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+    mutationFn: ({ plan, renew }: { plan: InviteList; renew: boolean }) => api<InviteList>(url, { list: plan.people.map((p) => p.email).join("\n"), classId: into, renew, check: false, days, seen: Object.fromEntries(plan.people.map((p) => [p.email, p.seen])) } satisfies InviteRequest),
+    onSuccess: (done) => onInvited?.(done.people.flatMap((p) => (p.id && !p.failed ? [p.id] : []))),
+    onSettled: () => ["people", "classes", "class-progress", "assignments", "org", "org-page", "org-people", "org-chart", "accounts", "names", "pickable"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
   const mine = org?.classes ?? (classes.data ?? []).filter((c) => c.yours)
   const name = [org?.name, into > 0 && (mine.find((c) => c.id === into)?.name ?? "the Class")].filter(Boolean).join(" and ") || "the Class"
   const again = (emails: string[]) => { invite.reset(); setPlan(undefined); setList(emails.join("\n")); check.mutate(emails.join("\n")) }
-  const step = invite.data ? "links" : plan ? "plan" : "list"
+  const asks = !!plan && !(org && invite.isPending && clear(plan))
+  const step = invite.data ? "links" : asks ? "plan" : "list"
   // Each step takes the place of the one before, and the focus goes with it.
   const top = useRef<HTMLHeadingElement>(null)
   const was = useRef(step)
   useEffect(() => { if (was.current !== step) top.current?.focus(); was.current = step }, [step])
   const title = step === "links" ? linksOf(invite.data!) : step === "plan" ? "Before anyone is invited" : org ? `Invite people to ${org.name}` : "Invite people"
   return (
-    <section className={`panel mb-4.5 ${step === "list" ? "max-w-xl" : "max-w-4xl"}`} aria-labelledby="invite-title">
-      <h2 id="invite-title" ref={top} tabIndex={-1} className="section-title mb-1">{title}</h2>
+    <section className={`${bare ? "" : "panel mb-4.5"} ${step === "list" ? "max-w-xl" : "max-w-4xl"}`} aria-labelledby="invite-title">
+      <h2 id="invite-title" ref={top} tabIndex={-1} className={bare && step === "list" ? "sr-only" : "section-title mb-1"}>{title}</h2>
       {invite.data ? <Links done={invite.data} name={name} onClose={onClose} onAgain={again} />
-        : plan ? <Plan plan={plan} name={name} group={mine.find((c) => c.id === into)?.name} org={org?.name} busy={invite.isPending} error={invite.error?.message}
-          onGo={(renew) => invite.mutate(renew)} onBack={() => { invite.reset(); setPlan(undefined) }} />
+        : asks ? <Plan plan={plan} name={name} group={mine.find((c) => c.id === into)?.name} org={org?.name} busy={invite.isPending} error={invite.error?.message}
+          onGo={(renew) => invite.mutate({ plan, renew })} onBack={() => { invite.reset(); setPlan(undefined) }} />
         : (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); check.mutate(list) }}>
-            <p className="text-small text-muted">Guildhall sends no email: you get a link for each person to hand over yourself. {org && "Whoever has an account already is added without one. An invite gives no other right."}</p>
+            <p className="text-small text-muted">{!bare && "Guildhall sends no email: you get a link for each person to hand over yourself. "}{org && "Whoever has an account already is added without one. An invite gives no other right."}</p>
             <div>
               <Label htmlFor="invite-list" className="mb-1.5 text-small font-semibold">Emails</Label>
               <textarea id="invite-list" rows={5} required autoFocus value={list} onChange={(e) => setList(e.target.value)} className="input font-mono" spellCheck={false}
@@ -87,7 +93,7 @@ export function InviteForm({ onClose, classId = 0, org }: { onClose: () => void;
             </div>
             {check.isError && <Note tone="bad" role="alert">{check.error.message}</Note>}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={check.isPending || !list.trim()}>{check.isPending ? "Checking..." : "Check the list"}</Button>
+              <Button type="submit" disabled={check.isPending || invite.isPending || !list.trim()}>{check.isPending || invite.isPending ? "Checking..." : org ? "Make the links" : "Check the list"}</Button>
               <Button type="button" variant="plain" onClick={onClose}>Close</Button>
             </div>
           </form>

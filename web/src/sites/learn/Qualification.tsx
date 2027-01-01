@@ -13,7 +13,7 @@ import { FaceOf } from "@/shared/Picker"
 import { Event } from "@/shared/RoleEvent"
 import { Asks, nextOf, Sections, SignedBy, StageBadge, Steps, stepsOf, Training, Words } from "@/shared/Standing"
 import { useTrail } from "@/shared/trail"
-import { AskWindow, useStep } from "./asking"
+import { AskWindow, useStep } from "@/shared/asking"
 
 /** One Work Role or certification of the person, or one they can ask for: what it asks of them, how far they are, who signed
  * what, and the one thing to do next. */

@@ -6,7 +6,7 @@ import { api } from "@/api/client"
 import type { AuditCount, AuditEvent, AuditOverview, AuditPage } from "@/api/types"
 import { Badge, Button, EmptyState, Input, Loading, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { minute, until } from "@/lib/format"
-import { Cell, NoCell, Table } from "@/shared/Listing"
+import { Cell, Mailed, NoCell, Table } from "@/shared/Listing"
 import { SearchBox } from "@/shared/SearchBox"
 import { TimeChart, TimeLegend } from "@/shared/TimeChart"
 
@@ -121,7 +121,7 @@ function Facet({ title, all, picked, onPick, children }: { title: string; all: A
       <h2 className="part mb-1.5">{title}</h2>
       <ul>{short.map((x, i) => (
         <li key={x.key} className={whole || i < 3 || x.key === picked ? undefined : "max-sm:hidden"}><button type="button" aria-pressed={x.key === picked} disabled={!x.key} className={`flex min-h-9 w-full items-center justify-between gap-3 rounded px-2 text-left text-small ${x.key === picked ? "bg-active text-ink" : "text-ink hover:bg-control"}`} onClick={() => onPick(x.key === picked ? "" : x.key)}>
-          <span className="min-w-0 [overflow-wrap:anywhere]">{x.name}</span><span className="text-muted tabular-nums">{x.events.toLocaleString("en")}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]"><Mailed>{x.name}</Mailed></span><span className="text-muted tabular-nums">{x.events.toLocaleString("en")}</span>
         </button></li>
       ))}</ul>
       {!whole && all.length > 3 && <Button variant="plain" size="sm" className={all.length > short.length ? "" : "sm:hidden"} onClick={() => setWhole(true)}>Show all {all.length}</Button>}
@@ -135,6 +135,9 @@ const when = (t: string) => (new Date(t).getFullYear() === new Date().getFullYea
 
 const Ended = ({ e }: { e: AuditEvent }) => e.outcome !== "ok" && <> <Badge tone={e.outcome === "denied" ? "warn" : "bad"}>{e.outcome === "denied" ? "Refused" : "Failed"}</Badge></>
 
+// A phone breaks a word that does not fit. A table gives its column the room of the longest one instead.
+const WORDS = "[overflow-wrap:anywhere] sm:[overflow-wrap:break-word]"
+
 /** An event, which opens in place. */
 function Row({ e }: { e: AuditEvent }) {
   const [open, setOpen] = useState(false)
@@ -143,13 +146,13 @@ function Row({ e }: { e: AuditEvent }) {
     <Fragment>
       <tr>
         <td className="whitespace-nowrap"><time dateTime={e.at}>{when(e.at)}</time></td>
-        <Cell label="Who"><span className="[overflow-wrap:anywhere]">{e.who || e.principal || "Nobody signed in"}</span></Cell>
+        <Cell label="Who"><span className={WORDS}><Mailed>{e.who || e.principal || "Nobody signed in"}</Mailed></span></Cell>
         <Cell label="What">
           <button type="button" className="inline-flex items-center gap-1 text-left font-semibold hover:text-accent" aria-expanded={open} onClick={() => setOpen(!open)}><Mark aria-hidden className="size-4 flex-none text-muted" /><span>{e.what}</span></button><Ended e={e} />
           {(e.times ?? 0) > 1 && <span className="block text-small text-muted">{e.times} times, last {when(e.last!)}</span>}
         </Cell>
         {e.to || e.why
-          ? <Cell label="To what"><span className="[overflow-wrap:anywhere]">{e.to}</span>{e.why && <span className="block text-small text-muted [overflow-wrap:anywhere]">{e.why}</span>}</Cell>
+          ? <Cell label="To what">{e.to && <span className={WORDS}><Mailed>{e.to}</Mailed></span>}{e.why && <span className={`block text-small text-muted ${WORDS}`}><Mailed>{e.why}</Mailed></span>}</Cell>
           : <NoCell />}
       </tr>
       {open && <tr><td colSpan={4}><Details e={e} /></td></tr>}
