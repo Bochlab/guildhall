@@ -7,9 +7,6 @@ export const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1f
 /** The same for cards that say little, so that more of them stand in a row. */
 export const SMALL_CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-3.5"
 
-/** And for the few that come first, such as what is live now. */
-export const WIDE_CARDS = "grid grid-cols-[repeat(auto-fill,minmax(min(26rem,100%),1fr))] gap-4"
-
 /** The picture over a qualification, with what it is listed under. */
 export function QualificationArt({ q, under }: { q: Pick<RoleBrief, "name" | "category" | "kind">; under: string }) {
   const theme = themeOfQualification(q)

@@ -1,4 +1,5 @@
 import { Award, BadgeCheck, BookOpen, CircleX, Clock, LogOut, type LucideIcon, MessageCircleQuestion, Send, Undo2, UserCheck } from "lucide-react"
+import { Fragment, type ReactNode } from "react"
 import { Link } from "react-router"
 import type { RoleEvent } from "@/api/types"
 import { Avatar, nameOf } from "@/components/ui"
@@ -17,16 +18,25 @@ const SIGN: Record<string, [LucideIcon, string]> = {
   declined: [CircleX, "text-danger"], book_declined: [CircleX, "text-danger"], ended: [LogOut, "text-muted"], withdrawn: [Undo2, "text-muted"], book_withdrawn: [Undo2, "text-muted"],
 }
 
-/** The same decision about several people, one after the other on one day, is one line with all of them. */
+/** Decisions of one day that say the same are one line: about several people in one Work Role, or about one of them in
+ * several. What somebody did themself, such as asking, says the same whoever did it. */
 export function folded(events: RoleEvent[]) {
-  const out: RoleEvent[][] = []
-  for (const e of events) {
-    const last = out.at(-1), one = last?.[0]
-    if (one && one.kind === e.kind && one.role?.id === e.role?.id && one.byEmail === e.byEmail && one.reason === e.reason && isoDay(one.at) === isoDay(e.at) && e.person && last.every((x) => x.person && x.person.id !== e.person!.id)) last.push(e)
-    else out.push([e])
+  const by = (list: RoleEvent[][], key: (e: RoleEvent) => string) => {
+    const out: RoleEvent[][] = [], at = new Map<string, RoleEvent[]>()
+    for (const line of list) {
+      const [e] = line, k = `${isoDay(e.at)} ${e.kind} ${e.byEmail === e.person?.email ? "" : e.byEmail} ${e.reason} ${key(e)}`, had = at.get(k)
+      if (line.length > 1 || !e.person || !e.role) out.push(line)
+      else if (had && !had.some((x) => x.person?.id === e.person?.id && x.role?.id === e.role?.id)) had.push(e)
+      else { out.push(line); at.set(k, line) }
+    }
+    return out
   }
-  return out
+  return by(by(events.map((e) => [e]), (e) => `role ${e.role?.id}`), (e) => `person ${e.person?.id}`)
 }
+
+/** Each thing once, in the order they came. */
+const once = <T extends { id: number }>(list: (T | undefined)[]) => [...new Map(list.flatMap((x) => x ?? []).map((x) => [x.id, x])).values()]
+const listed = (parts: ReactNode[]) => parts.map((x, i) => <Fragment key={i}>{i > 0 && (i === parts.length - 1 ? " and " : ", ")}{x}</Fragment>)
 
 /** What was decided in the Work Roles of an Organization, day by day, the last first. */
 export function Lately({ events }: { events: RoleEvent[] }) {
@@ -49,18 +59,19 @@ export function Lately({ events }: { events: RoleEvent[] }) {
 }
 
 function Line({ line }: { line: RoleEvent[] }) {
-  const [e] = line, who = line.flatMap((x) => x.person ?? []), [does, how] = says(e.kind, who.length > 1)
+  const [e] = line, who = once(line.map((x) => x.person)), roles = once(line.map((x) => x.role)), [does, how] = says(e.kind, who.length > 1)
   const [Icon, color] = SIGN[e.kind] ?? [Clock, "text-muted"], rest = who.length - 6
   return (
     <li className="way flex-nowrap items-start">
       <Icon className={`mt-1 size-5 flex-none ${color}`} aria-hidden />
-      {who.length > 0 && <span className="flex flex-none -space-x-2" aria-hidden>{who.slice(0, 3).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={30} />)}</span>}
+      {who.length > 0 && <span className="flex flex-none -space-x-2" aria-hidden>{who.slice(0, 3).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={28} />)}</span>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {who.length ? who.slice(0, 6).map((p, i) => <span key={p.id}>{i > 0 && (i === who.length - 1 ? " and " : ", ")}<PersonLink p={p} /></span>) : <b>Somebody</b>}{rest > 0 && ` and ${rest} more`} {does}{" "}
-        {e.role && <Link to={qualificationPath(e.role.id)} className="font-semibold hover:text-accent">{e.role.name}</Link>}
-        <span className="block text-small text-muted">{how && e.byEmail && <>{how} {nameOf(e.byEmail, e.byName)}, </>}{minute(e.at).slice(-5)}</span>
+        {who.length ? listed([...who.slice(0, 6).map((p) => <PersonLink key={p.id} p={p} />), ...(rest > 0 ? [`${rest} more`] : [])]) : <b>Somebody</b>} {does}{" "}
+        {listed(roles.map((r) => <Link key={r.id} to={qualificationPath(r.id)} className="font-semibold hover:text-accent">{r.name}</Link>))}
+        {how && e.byEmail && <span className="text-small text-muted">, {how} {nameOf(e.byEmail, e.byName)}</span>}
         {e.reason && <q className="mt-1 block border-l-2 border-border pl-2.5 text-small text-muted [quotes:none]">{e.reason}</q>}
       </span>
+      <time dateTime={e.at} className="mt-0.5 flex-none font-mono text-small text-muted">{minute(e.at).slice(-5)}</time>
     </li>
   )
 }

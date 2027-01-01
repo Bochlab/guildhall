@@ -78,7 +78,8 @@ function Card({ r, to, name }: { r: ProfileRole; to: string; name: string }) {
         <QualificationArt q={r} under={r.category || r.organization} />
         <div className="flex flex-1 flex-col gap-2 p-3 [overflow-wrap:anywhere]">
           <h3 className="name"><Link to={to} className="opens">{r.name}</Link></h3>
-          <p className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-count text-muted"><Icon aria-hidden className={`size-3.5 flex-none ${r.kind === "certification" ? "text-gold" : ""}`} />{KIND[r.kind]} of {r.organization}{r.level && <Level name={r.level} rank={r.rank} of={r.steps} />}</p>
+          <p className="-mt-1.5 flex items-center gap-1.5 text-count text-muted"><Icon aria-hidden className={`size-3.5 flex-none ${r.kind === "certification" ? "text-gold" : ""}`} /><span className="min-w-0 truncate" title={r.organization}>{KIND[r.kind]}{r.category && ` of ${r.organization}`}</span></p>
+          {r.level && <p><Level name={r.level} rank={r.rank} of={r.steps} /></p>}
           {r.standing && <div className="mt-auto pt-1"><HowFar s={r.standing} of={`${name}, ${r.name}`} /></div>}
         </div>
       </article>

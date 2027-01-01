@@ -51,7 +51,7 @@ test("inventory distinguishes a Source from a build and keeps the last successfu
   await expect(page.getByText("Last refreshed", { exact: false })).toBeVisible()
   await shots(page, "templates")
   await search.fill("windows-training")
-  await expect(page.getByText("Available from a Source")).toBeVisible()
+  await expect(page.getByRole("row", { name: /windows-training/ })).toContainText("In a Source")
   await page.getByRole("link", { name: "training-labs" }).click()
   await expect(page.getByText("Directory lab")).toBeVisible()
   await page.goBack()

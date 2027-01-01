@@ -38,7 +38,7 @@ function inventory(data: RangeLibrary, offers: LibraryOffer[], images: boolean) 
 /** What somebody wants to know first of a thing in the library. The order is that of the list: what needs a hand, what is
  * at work, what can be used, and what could be added. */
 const STATES = {
-  look: ["Needs a look", "bad"], missing: ["Not built", "warn"], building: ["Building", "warn"], built: ["Built", "ok"], installed: ["Installed", "ok"], source: ["In a Source", "info"], none: ["Not on Ludus", "dim"],
+  look: ["Needs a look", "bad"], review: ["Waits for review", "warn"], missing: ["Not built", "warn"], building: ["Building", "warn"], built: ["Built", "ok"], installed: ["Installed", "ok"], source: ["In a Source", "info"], none: ["Not on Ludus", "dim"],
 } as const
 type State = keyof typeof STATES
 
@@ -46,6 +46,7 @@ const current = (x: Item) => x.versions.find((d) => d.status === "approved" && !
 function stateOf(x: Item): State {
   const has = (build: string) => x.copies.some((c) => c.build === build)
   if (current(x)?.drift) return "look"
+  if (!x.copies.length && x.versions.some((d) => d.status === "candidate" && !d.historical)) return "review"
   if (x.kind !== "template") return x.copies.length ? "installed" : x.versions.length || !x.sources.length ? "none" : "source"
   return has("building") ? "building" : has("built") ? "built" : x.copies.length ? "missing" : x.versions.length || !x.sources.length ? "none" : "source"
 }
@@ -82,11 +83,10 @@ function Inventory({ images }: { images: boolean }) {
   const version = list.data?.dependencies.find(d => d.id === open)
   const rows = list.data ? inventory(list.data, sources.data?.offers ?? [], images).map(x => ({ ...x, state: stateOf(x) }))
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.name.localeCompare(b.name)) : []
-  const waits = (x: Item) => x.versions.some(v => v.status === "candidate" && !v.historical)
-  const is = (x: (typeof rows)[number], f: string) => !f || (f === "waits" ? waits(x) : f === x.state || f === x.kind)
+  const is = (x: (typeof rows)[number], f: string) => !f || f === x.state || f === x.kind
   const results = rows.filter(x => found(search, [x.name, x.kind, ...x.copies.map(c => c.version), ...x.sources.map(s => s.source), ...x.versions.flatMap(v => [v.version, ...v.usedBy.map(b => b.name)])]) && is(x, filter))
   const what = images ? "templates" : "roles and collections"
-  const chips: [string, string][] = [["", "All"], ...(images ? [] : [["role", "Roles"], ["collection", "Collections"]] as [string, string][]), ...Object.entries(STATES).map(([k, [word]]): [string, string] => [k, word]), ["waits", "Waits for review"]]
+  const chips: [string, string][] = [["", "All"], ...(images ? [] : [["role", "Roles"], ["collection", "Collections"]] as [string, string][]), ...Object.entries(STATES).map(([k, [word]]): [string, string] => [k, word])]
   const item = rows.find(x => key(x) === picked)
   const pick = (x: Item) => { setPicked(key(x)); setOver(!window.matchMedia("(min-width: 80rem)").matches) }
   const details = item && <Details item={item} current={list.isSuccess} onOpen={id => { setOver(false); setOpen(id) }} onAway={() => setOver(false)} />
@@ -133,6 +133,9 @@ function Inventory({ images }: { images: boolean }) {
 }
 
 const KINDS: Record<string, string> = { template: "Template", role: "Role", collection: "Collection" }
+const ofLudus = (x: Item) => x.versions.some(v => v.origin === "ludus")
+/** What it is, and where the copy on Ludus came from when it was not Guildhall. */
+const madeBy = (x: Item) => KINDS[x.kind] + (ofLudus(x) ? " that comes with Ludus" : x.copies.length > 0 && !x.versions.some(v => v.installedAt) ? " made outside Guildhall" : "")
 const useWith = (name: string) => "/forge/ranges?new=1&template=" + encodeURIComponent(name)
 
 /** One thing in a line: what it is, how it stands, who uses it, and the next step where there is one. */
@@ -146,7 +149,7 @@ function ItemRow({ item, state, on, onPick, current: fresh }: { item: Item; stat
         <span className="grid size-9 flex-none place-items-center rounded-md bg-active text-accent"><Icon className="size-4.5" aria-hidden /></span>
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <button type="button" className="opens text-left font-bold hover:text-accent" aria-pressed={on} onClick={onPick}>{name}</button>
-          <span className="block text-small text-muted">{KINDS[kind]}{copies.length > 0 && !versions.some(v => v.installedAt) && ", made outside Guildhall"}{sources.map((s, i) => <span key={i}> · <Link className="hover:text-accent hover:underline" to={"/admin/library/sources?source=" + encodeURIComponent(s.source)}>{s.source}</Link> {s.version}</span>)}</span>
+          <span className="block text-small text-muted">{madeBy(item)}{sources.map((s, i) => <span key={i}> · <Link className="hover:text-accent hover:underline" to={"/admin/library/sources?source=" + encodeURIComponent(s.source)}>{s.source}</Link> {s.version}</span>)}</span>
           {versions.filter(v => v.testOnly).map(v => <span key={v.id} className="block text-small text-gold">{v.testOnly}</span>)}
         </span>
       </span>
@@ -155,11 +158,10 @@ function ItemRow({ item, state, on, onPick, current: fresh }: { item: Item; stat
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Badge tone={tone}>{state === "building" && <Hammer aria-hidden />}{word}</Badge>
         {!image && copies.map((x, i) => <span key={i} className="text-small">{x.version || "Version unknown"}{x.scope === "personal" && <span className="text-muted"> Personal</span>}</span>)}</span>
       {approved?.drift && <span className="block text-small text-danger">{approved.drift === "missing" ? "Global copy missing" : "Version conflict"}</span>}
-      {state === "source" && <span className="block text-small text-muted">Available from a Source</span>}
     </Cell>
     {used.length ? <Cell label="Used by" className="text-small sm:max-w-64">{used.slice(0, 3).join(", ")}{used.length > 3 && <span className="text-muted"> and {used.length - 3} more</span>}</Cell> : <NoCell />}
     <td>
-      <span className="flex flex-wrap items-center justify-end gap-1.5 max-sm:justify-start">
+      <span className="flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap max-sm:justify-start">
         {fresh && state === "built" && <Button asChild variant="normal" size="sm"><Link to={useWith(name)}>Use in a Range<span className="sr-only"> with {name}</span></Link></Button>}
         {state === "building" && <Button asChild variant="normal" size="sm"><Link to="/admin/library/jobs">Follow build<span className="sr-only"> of {name}</span></Link></Button>}
         {starter && (!approved || approved.managed) && <Button asChild variant="normal" size="sm"><Link to="/forge/library/ready">Check starter builds<span className="sr-only"> for {name}</span></Link></Button>}
@@ -176,7 +178,7 @@ function Details({ item, current: fresh, onOpen, onAway }: { item: Item; current
   const image = kind === "template", tracked = versions.some(v => v.installedAt), used = bySlug(versions.flatMap(v => v.usedBy))
   const starter = copies.some(c => c.starter && c.build === "not built"), missing = image && !copies.length
   return <div className="grid gap-4 [overflow-wrap:anywhere]">
-    <p className="flex flex-wrap items-center gap-2"><Badge tone={tone}>{word}</Badge><span className="text-small text-muted">{KINDS[kind]}</span></p>
+    <p className="flex flex-wrap items-center gap-2"><Badge tone={tone}>{word}</Badge><span className="text-small text-muted">{madeBy(item)}</span></p>
     <p className="text-small">{image ? state === "built" ? "Ludus sees a VM template with this name. Create a design and use a Test run to check the VM before publishing."
       : state === "building" ? "Ludus is building the image. Follow progress in Jobs."
       : missing ? "This account cannot see a recipe or built image on Ludus. Add a template using its original Packer files."
@@ -184,7 +186,7 @@ function Details({ item, current: fresh, onOpen, onAway }: { item: Item; current
       : tracked ? "The build has not finished successfully. Check the build on Ludus before trying again."
       : "Ludus lists a recipe without a built VM. Guildhall cannot read that recipe for approval. Have its owner verify the files and build it in Ludus, then refresh here."
       : `${copies.some(c => c.scope === "personal") ? "Personal means the Guildhall service account. Other users can have different versions. " : ""}A shared version applies unless a user has a personal copy. To approve code used by a design, review its release in the Forge.`}</p>
-    {copies.length > 0 && !tracked && <p className="text-small text-muted">Guildhall has no installation record for this {kind}. The name alone cannot verify who supplied its files.</p>}
+    {copies.length > 0 && !tracked && !ofLudus(item) && <p className="text-small text-muted">Guildhall has no installation record for this {kind}. The name alone cannot verify who supplied its files.</p>}
     {!image && copies.length > 0 && <section><h3 className="part mb-1.5">On Ludus</h3><ul className="text-small">{copies.map((c, i) => <li key={i}>{c.version || "Version unknown"} <span className="text-muted">{c.scope === "personal" ? "Personal" : "Global"}</span></li>)}</ul></section>}
     {sources.length > 0 && <section><h3 className="part mb-1.5">From Sources</h3><ul className="text-small">{sources.map((s, i) => <li key={i}><Link className={link} onClick={onAway} to={"/admin/library/sources?source=" + encodeURIComponent(s.source)}>{s.source}</Link> {s.version}</li>)}</ul></section>}
     {versions.length > 0 && <section><h3 className="part mb-1.5">Saved versions</h3>
@@ -197,7 +199,7 @@ function Details({ item, current: fresh, onOpen, onAway }: { item: Item; current
       {starter && <Button asChild variant="normal"><Link to="/forge/library/ready">Check starter builds</Link></Button>}
       {fresh && state === "built" && <Button asChild variant="normal"><Link to={useWith(name)}>Use in a Range</Link></Button>}
       {state === "building" && <Button asChild variant="normal"><Link to="/admin/library/jobs">Follow build</Link></Button>}
-      {missing && <Button asChild variant="normal"><Link onClick={onAway} to="/admin/library?add=template">Add template</Link></Button>}
+      {missing && <Button asChild variant="add"><Link onClick={onAway} to="/admin/library?add=template">Add template</Link></Button>}
       {!image && <Button asChild variant="normal"><Link to="/forge/ranges">Open Range designs</Link></Button>}
     </div>
   </div>

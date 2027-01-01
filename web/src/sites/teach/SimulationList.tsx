@@ -5,7 +5,7 @@ import type { Page, SimulationRow } from "@/api/types"
 import { Avatar, Badge, Bar, EmptyState, Loading, nameOf, ReadError } from "@/components/ui"
 import { plural } from "@/lib/course"
 import { inDays, isoDay, minute } from "@/lib/format"
-import { CARDS, runArt, WIDE_CARDS } from "@/shared/Art"
+import { CARDS, Hero, runArt } from "@/shared/Art"
 import { Listing, paged } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { usePage } from "@/shared/page"
@@ -63,20 +63,38 @@ function Row(x: Shown) {
   </li>
 }
 
-/** One that is on now, or will be: its picture, when, who, and how many machines are ready. big: it is on now. */
-function Card({ big, ...x }: Shown & { big?: boolean }) {
-  const { run } = x, { issues, action } = told(run), day = isoDay(run.startsAt), machines = run.state !== "scheduled"
+const Ready = ({ run }: { run: SimulationRow }) => <span className="grid gap-1.5 text-small">
+  {run.state !== "scheduled" && <Bar label={`Machines ready for ${run.name}`} value={run.ready} max={run.participants} />}
+  <span className="flex items-center gap-1.5 text-muted"><Users size={15} aria-hidden />{run.state === "scheduled" ? plural(run.participants, "participant") : `${run.ready} of ${run.participants} ready`}</span>
+</span>
+
+/** One that is on now: as large as in Learn, since somebody works in it. */
+function Live(x: Shown) {
+  const { run } = x, { issues, action } = told(run)
+  return <li className="flex">
+    <Link className="group w-full rounded-md" {...opens(x)}>
+      <Hero src={runArt(run)} className={`h-full group-hover:border-accent! ${issues || run.nobody ? "border-gold!" : x.selected ? "border-accent!" : ""}`}>
+        <span className="flex flex-wrap items-center gap-2"><State run={run} /><Issues run={run} /><span className="text-small text-muted">{KIND[run.style] ?? "Practice"}, since {minute(run.startsAt)}</span></span>
+        <b className="name text-title!">{run.name}</b>
+        <span className="max-w-sm"><Ready run={run} /></span>
+        <span className="text-small text-muted"><Leads run={run} size={24} /></span>
+        <b className="flex items-center gap-2 text-green">{action}<ArrowRight size={17} aria-hidden /></b>
+      </Hero>
+    </Link>
+  </li>
+}
+
+/** One that is planned or being prepared: its picture, when, who, and how many machines are ready. */
+function Upcoming(x: Shown) {
+  const { run } = x, { issues, action } = told(run)
   return <li className="flex">
     <Link className={`bp ${issues || run.nobody ? "waits" : ""} ${x.selected ? "on" : ""}`} {...opens(x)}>
-      <div className={`art flex-none hue-${run.style === "ctf" ? "hot" : "blue"} ${big ? "h-44" : ""}`}><img src={runArt(run)} alt="" /><span className="cat">{KIND[run.style] ?? "Practice"}</span></div>
+      <div className={`art flex-none hue-${run.style === "ctf" ? "hot" : "blue"}`}><img src={runArt(run)} alt="" /><span className="cat">{KIND[run.style] ?? "Practice"}</span></div>
       <span className="flex flex-1 flex-col gap-2.5 px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
         <span className="flex flex-wrap items-center gap-2"><State run={run} /><Issues run={run} /></span>
-        <b className={big ? "name text-title!" : "name"}>{run.name}</b>
-        <span className="flex flex-wrap items-center gap-2 text-small"><CalendarClock className="size-4 text-accent" aria-hidden /><b>{minute(run.startsAt)}</b>{run.state !== "live" && <span className="text-muted">{Date.parse(run.startsAt) < Date.now() ? "start time is over" : inDays(day, isoDay(new Date()))}</span>}</span>
-        <span className="grid gap-1.5 text-small">
-          {machines && <Bar label={`Machines ready for ${run.name}`} value={run.ready} max={run.participants} />}
-          <span className="flex items-center gap-1.5 text-muted"><Users size={15} aria-hidden />{machines ? `${run.ready} of ${run.participants} ready` : plural(run.participants, "participant")}</span>
-        </span>
+        <b className="name">{run.name}</b>
+        <span className="flex flex-wrap items-center gap-2 text-small"><CalendarClock className="size-4 text-accent" aria-hidden /><b>{minute(run.startsAt)}</b><span className="text-muted">{Date.parse(run.startsAt) < Date.now() ? "start time is over" : inDays(isoDay(run.startsAt), isoDay(new Date()))}</span></span>
+        <Ready run={run} />
         <span className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-small text-muted">
           <span className="min-w-0"><Leads run={run} size={24} /></span>
           <b className="flex items-center gap-2 text-green">{action}<ArrowRight size={17} aria-hidden /></b>
@@ -130,7 +148,8 @@ export function SimulationList() {
       return rows.length > 0 && <section key={group} className="mb-6">
         <h2 className="section-title mb-3">{filters[group]}</h2>
         {group === "history" ? <ul className="rows">{rows.map(run => <Row key={run.id} run={run} only={only} selected={selected === run.id} />)}</ul>
-          : <ul className={group === "live" ? WIDE_CARDS : CARDS}>{rows.map(run => <Card key={run.id} big={group === "live"} run={run} only={only} selected={selected === run.id} />)}</ul>}
+          : group === "live" ? <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] gap-4">{rows.map(run => <Live key={run.id} run={run} only={only} selected={selected === run.id} />)}</ul>
+          : <ul className={CARDS}>{rows.map(run => <Upcoming key={run.id} run={run} only={only} selected={selected === run.id} />)}</ul>}
       </section>
     })}
   </Listing>

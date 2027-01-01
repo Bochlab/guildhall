@@ -137,9 +137,8 @@ function PastRun({ x }: { x: LearningResult }) {
       <article className="bp">
         <div className="art small hue-blue"><img src={runArt(x)} alt="" /><span className="cat">{kind(x)}</span></div>
         <div className="flex flex-1 flex-col gap-2 p-3.5 [overflow-wrap:anywhere]">
-          <span className="flex flex-wrap items-start justify-between gap-2"><h3 className="name"><Link className="opens" to={"/simulations/" + x.activity}>{x.title}</Link></h3>
-            <Badge tone={TONE[x.outcome] ?? "dim"}>{outcomes[x.outcome] ?? x.outcome}</Badge></span>
-          <span className="text-small text-muted">{minute(x.at)}</span>
+          <h3 className="name"><Link className="opens" to={"/simulations/" + x.activity}>{x.title}</Link></h3>
+          <span className="flex flex-wrap items-center gap-2 text-small text-muted"><Badge tone={TONE[x.outcome] ?? "dim"}>{outcomes[x.outcome] ?? x.outcome}</Badge>{minute(x.at)}</span>
           {x.feedback && <span className="line-clamp-2 border-l-2 border-line pl-2.5 text-small text-muted">{x.feedback}</span>}
           {!!x.total && <span className="mt-auto grid gap-1 text-small"><Bar label={`Result of ${x.title}`} value={x.points} max={x.total} /><span className="text-muted">{x.points} of {x.total} points</span></span>}
         </div>

@@ -1,5 +1,5 @@
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
-import { GitBranch, PackageOpen } from "lucide-react"
+import { GitBranch, PackageOpen, RefreshCw } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { LibraryItem, LudusAsset, LudusSources } from "@/api/types"
@@ -36,9 +36,9 @@ export function Sources() {
   return (
     <>
       <PageHeader title="Sources" line="Browse Range designs and the templates, roles and collections they need. Open a requirement to see what you can use or add.">
-        <Button variant="primary" onClick={() => {
+        <Button variant="normal" onClick={() => {
           for (const key of ["ludus-sources", "library-offers", "range-library"]) qc.invalidateQueries({ queryKey: [key] })
-        }} disabled={!!fetching}>Refresh Sources</Button>
+        }} disabled={!!fetching}><RefreshCw aria-hidden />Refresh Sources</Button>
       </PageHeader>
       {list.isPending && <Loading what="Ludus Sources" />}
       {list.isError && <ReadError what="Ludus Sources" error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} stale={!!list.data} />}
@@ -46,7 +46,7 @@ export function Sources() {
         <div className="grid items-start gap-6 [overflow-wrap:anywhere] md:grid-cols-[17rem_minmax(0,1fr)]">
           <section aria-label="Registered Sources" className="min-w-0">
             <SearchBox label="Filter Sources" value={search} onChange={setSearch} className="mb-3" />
-            <ul className="panel rows">
+            <ul className="rows">
               {visible.map((s) => {
                 const Icon = s.type === "git" ? GitBranch : PackageOpen
                 return <li key={s.id}>
