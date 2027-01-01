@@ -148,8 +148,7 @@ func (o *Orgs) Readiness(ctx context.Context, r Reach, organization int64) (api.
 				}
 			}
 			// Somebody in two teams fills one place in what both are in.
-			below = min(below, l.Ready)
-			filled[k] = below + min(l.Own, l.Ready-below)
+			filled[k] = min(below+l.Own, l.Ready)
 			l.Missing = l.Needs - filled[k]
 			lines[k] = l
 		}

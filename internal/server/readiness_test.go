@@ -155,6 +155,9 @@ func TestReadinessAddsUpAndNamesPeopleToOwnersOnly(t *testing.T) {
 	// Sam goes to the other Organization: this one counts him no more, and that one reads nothing of what he had here.
 	a.must(204, a.do("POST", fmt.Sprintf("/api/organizations/%v/owners", o.id), map[string]any{"personId": a.personID(admin, "ann@example.com"), "owner": true}, "Cookie", admin))
 	other.invites(other.owner, map[string]any{"list": "sam@example.com"})
+	if got := fmt.Sprint(a.page(other.owner, other.at("/standings/page"))); strings.Contains(got, "Analyst") {
+		t.Errorf("while he belongs to both, the other reads how far he is here: %s", got)
+	}
 	if _, got := a.several(o.owner, o.at("/people"), map[string]any{"do": "remove", "people": chosen(sam)}); got[0]["done"] != true {
 		t.Fatal(got)
 	}

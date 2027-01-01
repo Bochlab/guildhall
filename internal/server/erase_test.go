@@ -177,6 +177,59 @@ func TestErasingLeavesNoName(t *testing.T) {
 	a.invited(admin, email) // the email is free again
 }
 
+// What a trainer wrote and signed counts on when they are erased, and nothing says any more who it was.
+func TestWhatAnErasedTrainerSignedStays(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	soc := a.organization(admin, "SOC", "ann@example.com")
+	role := soc.role("Analyst")
+	tomID, tom := soc.trainer("tom@example.com", role)
+	_, tia := soc.trainer("tia@example.com", role)
+	sam, samC := soc.into(role, "sam@example.com")
+	a.publish(tom, soc.owner, role, items(2, "Basics")...)
+	a.publish(tia, tom, role, items(1, "More")...)
+	a.openBook(tom, samC, role, sam)
+	way := a.way(tom, role, sam)
+	a.must(200, a.sign(tom, role, sam, way, theirs(way, 1, 2), nil))
+	w := a.way(tom, role, sam)
+	first := sliceOf(w["items"])[0].(map[string]any)["signature"].(map[string]any)["id"]
+	a.must(204, a.do("POST", fmt.Sprintf("/api/work-roles/%v/people/%v/signatures/%v/withdraw", role, sam, first), map[string]any{"reason": "Too early."}, "Cookie", tom))
+	a.must(204, a.suggest(tom, role, showing(a.book(tom, role)), items(1, "Later")...))
+	a.must(204, a.judge(tom, role, "send", showing(a.book(tom, role)), ""))
+
+	a.must(204, a.do("POST", fmt.Sprintf("/api/people/%v/name", tomID), map[string]any{"name": "Thomas Quill"}, "Cookie", admin))
+	a.disable(admin, tomID)
+	if r := a.erase(admin, tomID, "tom@example.com"); r.status != 202 {
+		t.Fatalf("erase: %d %v", r.status, r.body)
+	}
+	eventually(t, "Tom erased", a.gone("tom@example.com"))
+	tables, err := a.pool.Tables(t.Context(), a.pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range tables {
+		for _, row := range a.dbRows("SELECT * FROM " + name) {
+			if l := strings.ToLower(row); strings.Contains(l, "tom@example.com") || strings.Contains(l, "quill") {
+				t.Errorf("%s still holds %s", name, row)
+			}
+		}
+	}
+	for who, w := range map[string]map[string]any{"a trainer": a.way(tia, role, sam), "Sam": a.myWay(samC, role)} {
+		if got := standingOf(w); got != "open 1/3 v2" {
+			t.Errorf("%s reads %s", who, got)
+		}
+		if s := sliceOf(w["items"])[1].(map[string]any)["signature"].(map[string]any); s["byEmail"] != "" || s["at"] == "" {
+			t.Errorf("%s reads a signature by %v", who, s)
+		}
+	}
+	// What Tom sent waits on, and whoever changed none of it approves it. A member reads which version is in use.
+	a.must(204, a.judge(tia, role, "publish", showing(a.book(tia, role)), ""))
+	if got := a.must(200, a.do("GET", fmt.Sprintf("/api/work-roles/%v/holders/page", role), nil, "Cookie", samC))["book"]; got != 3.0 {
+		t.Errorf("the version in use: %v", got)
+	}
+}
+
 // Ludus being away stops no erasure: it waits, says so, and ends once Ludus answers. Meanwhile the account cannot be enabled.
 func TestErasingWaitsForLudus(t *testing.T) {
 	t.Parallel()
