@@ -684,17 +684,18 @@ func TestABlueprintFolderMayBringItsOwnBannerFrozenAtSubmit(t *testing.T) {
 	cookie := a.adminCookie()
 	trainee := a.addPerson("trainee@example.com", false, false)
 	a.writeBlueprint("bannered", "debian-13-x64-server-template")
+	a.writeBlueprint("plain", "debian-13-x64-server-template")
 	banner := filepath.Join(a.content, "blueprints", "bannered", "banner.png")
 	first := pngOf(t, 384, 128, color.RGBA{0x4d, 0xa3, 0xff, 0xff})
 	checkFixture(t, os.WriteFile(banner, first, 0o644))
 	if r := a.submit(cookie, "bannered"); r.status != 200 || r.body["state"] != "review" {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
-	a.submit(cookie, "ad-basic")
+	a.submit(cookie, "plain")
 	_, bs := a.blueprints(cookie)
 	b := bs["bannered"]
-	if b["banner"] != true || bs["ad-basic"]["banner"] != false {
-		t.Fatalf("banner: %v, and with no banner.png: %v", b["banner"], bs["ad-basic"]["banner"])
+	if b["banner"] != true || bs["plain"]["banner"] != false {
+		t.Fatalf("banner: %v, and with no banner.png: %v", b["banner"], bs["plain"]["banner"])
 	}
 	path := fmt.Sprintf("/api/blueprints/%d/banner", int64(b["id"].(float64)))
 	if status, body, h := a.raw("GET", path, cookie); status != 200 || h.Get("Content-Type") != "image/png" || body != string(first) {

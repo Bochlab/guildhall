@@ -357,7 +357,7 @@ func TestANewerSeedMakesANewCandidateAndLeavesTheApprovedVersion(t *testing.T) {
 	if old["id"] != bs["kali-desktop"]["id"] || old["status"] != "approved" || old["rank"] != "D" || old["rangeConfig"] != bs["kali-desktop"]["rangeConfig"] {
 		t.Fatalf("the approved version changed: %v", old)
 	}
-	if next["status"] != "candidate" || next["version"] != "1.0.0" || next["rangeConfig"] == old["rangeConfig"] {
+	if next["status"] != "candidate" || next["version"] != "1.0.1" || next["rangeConfig"] == old["rangeConfig"] {
 		t.Fatalf("new Candidate: %v", next)
 	}
 	warns := strings.Join(toStrings(next["warnings"]), " ")
