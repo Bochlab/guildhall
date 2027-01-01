@@ -24,17 +24,18 @@ test("the audit is read a page at a time, and filtered", async () => {
   await checkAll(page, "the audit")
   await shots(page, "audit")
 
-  await page.getByLabel("What", { exact: true }).selectOption({ label: "People" })
-  await page.getByLabel("Done by").fill("admin@example.com")
-  await page.getByRole("button", { name: "Filter" }).click()
-  await expect(page).toHaveURL(/by=admin%40example\.com&action=person/)
+  const kind = page.getByRole("region", { name: "Kind" }), who = page.getByRole("region", { name: "Who" })
+  await kind.getByRole("button", { name: /^People/ }).click()
+  await who.getByRole("button", { name: /^admin@example\.com/ }).click()
+  await expect(page).toHaveURL(/action=person&by=admin%40example\.com/)
   await expect(events.getByText(/^Person: /).first()).toBeVisible()
   await expect(events.getByText(/^(Forge|Sign-in|Settings)/)).toHaveCount(0)
-  await page.getByLabel("To", { exact: true }).fill("2020-01-01")
-  await page.getByRole("button", { name: "Filter" }).click()
+  await page.getByLabel("To", { exact: true }).fill("2020-01-01T00:00")
+  await page.getByLabel("To", { exact: true }).press("Enter")
   await expect(page.getByText("No event matches this filter")).toBeVisible()
   await checkAll(page, "the audit, nothing found")
-  await page.getByRole("button", { name: "Clear" }).click()
+  await shots(page, "audit-none")
+  await page.getByRole("button", { name: "Clear", exact: true }).click()
   await expect(events.getByRole("row").nth(1)).toBeVisible()
 
   // Older pages, from answers made for it: the server's own are tested in Go.
@@ -51,6 +52,52 @@ test("the audit is read a page at a time, and filtered", async () => {
   await page.getByRole("button", { name: "Newest" }).click()
   await expect(events.getByText("Settings: change").first()).toBeVisible()
   await page.unroute("**/api/audit?*")
+})
+
+test("a misspelled search finds who did it, and the chart narrows the time", async () => {
+  await nav(page, "Admin", /^Records/)
+  const events = page.getByRole("region", { name: "Events" }), chart = page.getByRole("slider", { name: "Events over time" })
+  await page.getByLabel("Search the audit").fill("lerner acepted")
+  await expect(page.getByText("It was taken for learner")).toBeVisible()
+  await expect(page).toHaveURL(/q=lerner\+acepted/)
+  const row = events.getByRole("row").filter({ hasText: LEARNER })
+  await expect(row).toHaveCount(1)
+  await expect(page.getByText("1 event", { exact: true })).toBeVisible()
+
+  // The event opens in place, as it is kept.
+  await row.getByRole("button", { name: "Person: accept invite" }).click()
+  await expect(events.getByText("person.accept_invite")).toBeVisible()
+  await expect(events.getByRole("region", { name: "Of the same request" })).toContainText("Nothing else that the audit keeps.")
+  await checkAll(page, "an event of the audit")
+  await shots(page, "audit-event")
+
+  // The address leads to the same search.
+  await page.reload()
+  await expect(page.getByLabel("Search the audit")).toHaveValue("lerner acepted")
+  await expect(row).toHaveCount(1)
+  await page.getByRole("button", { name: "Clear", exact: true }).click()
+
+  // The keyboard and the mouse both choose a time. The last bars hold what just happened.
+  await expect(page).not.toHaveURL(/q=/)
+  await chart.focus()
+  await chart.press("End")
+  await expect(chart).toHaveAttribute("aria-valuetext", /events?/)
+  await chart.press("Shift+ArrowLeft")
+  await chart.press("Enter")
+  await expect(page).toHaveURL(/from=.*&to=/)
+  await page.getByRole("button", { name: "All of it" }).click()
+  await expect(page).not.toHaveURL(/from=/)
+  const box = (await chart.boundingBox())!
+  await page.mouse.move(box.x + 4, box.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 2, box.y + 40, { steps: 5 })
+  await shots(page, "audit-drag")
+  await page.mouse.up()
+  await expect(page).toHaveURL(/from=.*&to=/)
+  await expect(events.getByRole("row").nth(1)).toBeVisible()
+  await page.getByRole("region", { name: "Result" }).getByRole("button", { name: /^Done/ }).click()
+  await expect(page).toHaveURL(/outcome=ok/)
+  await page.getByRole("button", { name: "Clear", exact: true }).click()
 })
 
 test("an export is made, listed and downloaded", async () => {

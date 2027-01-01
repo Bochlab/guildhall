@@ -6,10 +6,21 @@ Both are kept in Guildhall's database and in its backups, and an Admin reads the
 
 It keeps what people did to the installation: sign-ins and refusals, invites, reset links, roles, approvals, Assignments, settings, the Ludus connection, Range destroys, exports, and reads of the audit itself. It holds no passwords, tokens, answers or launch links.
 
-Read it in **Admin > Records > Audit**, newest first, by person, kind of event and dates. A script or a browser you are signed in with reads the same at `<GUILDHALL_URL>/api/audit`, with more filters:
+Read it in **Admin > Records > Audit**, newest first.
+
+- **Search** for words in who did it, what happened, what it was done to and why: `sam certified`, `refused settings`. All of them have to be there, in any order. A name counts although the audit keeps only a number, and is the name of today.
+- **A typing mistake is fine.** A word that is nowhere in the audit is taken for the closest names and words, and the page says which. Words under four letters and numbers have to be right.
+- **The chart** counts the events over time. Drag across it to narrow the time. With the keyboard, move with the arrows, choose with Shift and press Enter.
+- **Result, Kind and Who** say how many events each would leave, and choose one.
+- **Choose an event** to read it as it is kept, with everything else the same request did.
+
+The address of the page holds the search, so you can keep or share it with another Admin. Searching a full audit takes about a second.
+
+A script or a browser you are signed in with reads the same at `<GUILDHALL_URL>/api/audit`, with these filters:
 
 | Filter | Example |
 |---|---|
+| `q`, the words of a search | `q=sam+certified` |
 | `action`, whole, or with a dot at the end for all that begin with it | `action=catalog.` |
 | `principal`, who did it, also with an API key; `operator` is a command on the host | `principal=sam@example.com` |
 | `target` | `target=range:40` |
@@ -17,6 +28,8 @@ Read it in **Admin > Records > Audit**, newest first, by person, kind of event a
 | `correlation`, the `X-Request-Id` of an answer | `correlation=<id>` |
 | `since`, `until` | `since=2026-12-18T00:00:00Z` |
 | `limit`, up to 500, and `before` for the next page | `before=<next of the last answer>` |
+
+`<GUILDHALL_URL>/api/audit/overview` takes the same filters and [counts what they find](api.md#count-what-the-audit-holds).
 
 ### How long events stay in the audit
 
