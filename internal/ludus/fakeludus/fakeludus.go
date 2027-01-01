@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -43,7 +44,7 @@ import (
 	"github.com/Bochlab/guildhall/internal/ludus"
 )
 
-const Key = "fake-ludus-admin-key"
+const Key = "guildhall.fake-ludus-admin-key"
 
 // RootKey is the Ludus host's ROOT key, which Ludus takes for user actions only.
 const RootKey = "ROOT.fake-ludus-root-key"
@@ -114,6 +115,9 @@ type Server struct {
 	wireGuard    string                // every user's WireGuard config; empty is one with no real keys
 	builtins     []string              // templates the server ships with, which a source may not replace
 
+	slowSave time.Duration       // how long each call takes to save its user, as SlowSaves set it
+	stale    map[string][]string // the Ranges that are gone and that a user's record still names, by userID
+
 	// Range creations in flight, outside mu: Ludus 2.3.11 runs ifup for the new bridge inside the call,
 	// and two at once can leave a bridge down. slowCreate makes each one last long enough to overlap.
 	slowCreate             time.Duration
@@ -147,6 +151,78 @@ func (s *Server) SlowCreates(d time.Duration) { s.mu.Lock(); s.slowCreate = d; s
 
 // MostCreatesAtOnce is the most Range creations that were in flight together.
 func (s *Server) MostCreatesAtOnce() int { return int(s.mostCreating.Load()) }
+
+// SlowSaves makes every call take twice d between reading its user and saving them, so that calls at the same moment
+// overlap. Ludus 2.3.11 saves the whole record with each call (updateLastActiveTimeAndLog in middleware.go): one that
+// overlaps the removal of a Range writes it back, and from then on Ludus answers 500 to all that user asks.
+func (s *Server) SlowSaves(d time.Duration) { s.mu.Lock(); s.slowSave = d; s.mu.Unlock() }
+
+// Stale makes the record of a Ludus user name a Range that is gone, as an overlap outside Guildhall would.
+func (s *Server) Stale(userID string) {
+	s.mu.Lock()
+	s.stale[userID] = append(s.stale[userID], "a Range that is gone")
+	s.mu.Unlock()
+}
+
+// Repair takes what is gone out of every user's record, as an Admin does on the Ludus host.
+func (s *Server) Repair() { s.mu.Lock(); clear(s.stale); s.mu.Unlock() }
+
+// StaleUsers names the users whose record names a Range that is gone, so that Ludus refuses all they ask.
+func (s *Server) StaleUsers() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Sorted(maps.Keys(s.stale))
+}
+
+// heldLocked is the Ranges the record of a user names: those they own and those assigned to them.
+func (s *Server) heldLocked(userID string) map[*Range]bool {
+	held := map[*Range]bool{}
+	for _, x := range s.ranges {
+		if x.Owner == userID || slices.Contains(x.Grants, userID) {
+			held[x] = true
+		}
+	}
+	return held
+}
+
+// saveLocked saves the record of a user as it was read at the start of a call, and reports whether Ludus takes it. Of a
+// Range it names that is gone by the check, nothing is saved. One removed between the check and the save is written back.
+func (s *Server) saveLocked(userID string) bool {
+	if len(s.stale[userID]) > 0 {
+		return false
+	}
+	if s.slowSave == 0 {
+		return true // read and saved at one moment, so nothing changes
+	}
+	there := func(x *Range) bool { return s.ranges[x.RangeID] == x }
+	wait := func() { d := s.slowSave; s.mu.Unlock(); time.Sleep(d); s.mu.Lock() }
+	read := s.heldLocked(userID)
+	wait()
+	for x := range read {
+		if !there(x) {
+			return false
+		}
+	}
+	wait()
+	now := s.heldLocked(userID)
+	for x := range read {
+		switch {
+		case !there(x):
+			s.stale[userID] = append(s.stale[userID], x.RangeID)
+		case !now[x]: // taken away meanwhile
+			x.Grants = append(x.Grants, userID)
+		}
+	}
+	for x := range now {
+		if !read[x] { // given meanwhile
+			if x.Owner == userID {
+				x.Owner = ""
+			}
+			x.Grants = slices.DeleteFunc(x.Grants, func(u string) bool { return u == userID })
+		}
+	}
+	return true
+}
 
 // Install is one global role or collection install, or template install from a source, Guildhall asked for.
 type Install struct {
@@ -193,7 +269,7 @@ type lifeKey struct{}
 func New(t *testing.T) *Server {
 	t.Helper()
 	s := &Server{keys: map[string]string{Key: "guildhall", RootKey: "ROOT"}, version: "2.3.11+0eae8f02", admin: true, entitlements: []string{}, cert: newCert(t), ranges: map[string]*Range{}, emails: map[string]string{},
-		tickets: map[string]string{}, usedTickets: map[string]bool{}, userRoles: map[string][]string{}, userColls: map[string][]string{}, ownVers: map[string]string{}, globalVers: map[string]string{}, making: map[string]string{}, statusHolds: map[string]statusHold{}, requestHolds: map[string]statusHold{}, lost: map[string]statusHold{}, defaults: map[string]string{}, holds: map[string]chan struct{}{}, failOnce: map[string]int{}, failTimes: map[string]int{}, hidden: map[string]bool{}, held: make(chan string, 8), failDelete: map[string]bool{}, stallDelete: map[string]bool{}, noProcess: map[string]int{}, failRollback: map[string]bool{}, sources: map[string][]byte{}, packerDirs: map[string]bool{}, packerFiles: map[string]string{},
+		tickets: map[string]string{}, usedTickets: map[string]bool{}, userRoles: map[string][]string{}, userColls: map[string][]string{}, ownVers: map[string]string{}, globalVers: map[string]string{}, making: map[string]string{}, statusHolds: map[string]statusHold{}, requestHolds: map[string]statusHold{}, lost: map[string]statusHold{}, defaults: map[string]string{}, holds: map[string]chan struct{}{}, failOnce: map[string]int{}, failTimes: map[string]int{}, hidden: map[string]bool{}, held: make(chan string, 8), failDelete: map[string]bool{}, stallDelete: map[string]bool{}, noProcess: map[string]int{}, failRollback: map[string]bool{}, stale: map[string][]string{}, sources: map[string][]byte{}, packerDirs: map[string]bool{}, packerFiles: map[string]string{},
 		builtins: []string{"debian-13-x64-server-template", "kali-x64-desktop-template", "win11-22h2-x64-enterprise-template", "win2022-server-x64-template"},
 		// A fresh Community server lists these, none built.
 		templates: map[string]string{"debian-13-x64-server-template": "", "kali-x64-desktop-template": "", "win11-22h2-x64-enterprise-template": "", "win2022-server-x64-template": ""}}
@@ -419,6 +495,15 @@ func (s *Server) LoseReply(method, path string) (done <-chan struct{}, release f
 // During runs f as each request arrives, before it takes effect, with its "METHOD path". The caller waits for it.
 func (s *Server) During(f func(call string)) { s.mu.Lock(); s.during = f; s.mu.Unlock() }
 
+// Is reports whether call, a "METHOD path", is step: that path, one below it, or one that a * in step stands for. The VMs of
+// a Range are a step of their own, "DELETE /api/v2/range/*/vms", and not its delete.
+func Is(call, step string) bool {
+	if ok, _ := path.Match(step, call); ok {
+		return true
+	}
+	return strings.HasPrefix(call, step+"/") && !strings.HasSuffix(call, "/vms")
+}
+
 func (s *Server) arrive(w http.ResponseWriter, r *http.Request) {
 	k := r.Method + " " + r.URL.Path
 	s.mu.Lock()
@@ -426,7 +511,7 @@ func (s *Server) arrive(w http.ResponseWriter, r *http.Request) {
 	var h statusHold
 	lost := false
 	for p, hold := range s.lost {
-		if k == p || strings.HasPrefix(k, p+"/") {
+		if Is(k, p) {
 			h, lost = hold, true
 			delete(s.lost, p)
 			break
@@ -794,6 +879,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			reply(w, http.StatusForbidden, map[string]string{"error": "User " + uid + " does not have access to range " + id})
 			return
 		}
+	}
+	// Saved with each call that names a key, before the call itself (updateLastActiveTimeAndLog at 2.3.11).
+	if !s.saveLocked(cmp.Or(q.Get("userID"), self)) {
+		reply(w, http.StatusInternalServerError, map[string]string{"error": "Error saving user: ranges: Failed to find all relation records with the provided ids."})
+		return
 	}
 	switch r.Method + " " + r.URL.Path {
 	case "GET /api/v2/range/all":
@@ -1373,6 +1463,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			reply(w, 200, out)
+			return
+		}
+		if rid, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/api/v2/range/"), "/vms"); ok && r.Method == "DELETE" {
+			// DeleteRangeVMs at 2.3.11: the Range stays, without a machine.
+			g := s.ranges[rid]
+			if g == nil {
+				reply(w, http.StatusInternalServerError, map[string]string{"error": "sql: no rows in result set"})
+				return
+			}
+			g.VMs, g.RangeState = nil, "DESTROYED"
+			reply(w, 200, map[string]string{"result": "Range VMs Destroyed"})
 			return
 		}
 		if rest, ok := strings.CutPrefix(r.URL.Path, "/api/v2/ranges/"); ok && (r.Method == "POST" || r.Method == "DELETE") {

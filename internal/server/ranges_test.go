@@ -374,7 +374,7 @@ func TestLaunchDeploysAndDestroyRemovesTheRange(t *testing.T) {
 		t.Fatalf("destroy: %d %v", r.status, r.body)
 	}
 	a.waitGone(cookie, id)
-	if got := changes(a.ludus.Calls()[before:]); !slices.Equal(got, []string{"DELETE /range"}) {
+	if got := changes(a.ludus.Calls()[before:]); !slices.Equal(got, []string{"DELETE /range/" + lr.RangeID + "/vms", "DELETE /ranges/revoke/guildhall/" + lr.RangeID, "DELETE /range"}) {
 		t.Fatalf("destroy calls: %v", got)
 	}
 	left := a.ludus.Ranges()

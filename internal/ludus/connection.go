@@ -125,6 +125,8 @@ type Client struct {
 	link     *link // nil while the URL or the key is missing
 
 	reading sync.Map // Range ID to a chan struct{} that who reads the Range holds (GetRange)
+	records sync.Map // Ludus user ID to the *record of whose turn it is to save the user
+	of      *Client  // whose records a bare client shares
 }
 
 // link is the connection to one URL with one key.
@@ -297,6 +299,14 @@ func public(certs []*x509.Certificate, host string) bool {
 	return err == nil
 }
 
+// user is whose the key is: Ludus puts the user ID and a dot in front of each. "" for a key without one.
+func (l *link) user() string {
+	if u, _, ok := strings.Cut(l.key, "."); ok {
+		return u
+	}
+	return ""
+}
+
 // verify runs on every TLS handshake, before any request (and so the key) is sent.
 func (l *link) verify(cs tls.ConnectionState) error {
 	fp := Fingerprint(cs.PeerCertificates[0])
@@ -410,8 +420,9 @@ type Settings struct {
 	URL, Endpoint               string // Endpoint is "" while the one Ludus names is used
 	TrustMode                   string
 	KeyPresent                  bool
-	URLEnv, KeyEnv, EndpointEnv bool  // set in the environment, which wins
-	Err                         error // why no call is made at all, before asking anyone
+	User                        string // whose the key is, by the part before its dot; "" for a key without one
+	URLEnv, KeyEnv, EndpointEnv bool   // set in the environment, which wins
+	Err                         error  // why no call is made at all, before asking anyone
 }
 
 func (c *Client) Settings() Settings {
@@ -420,6 +431,9 @@ func (c *Client) Settings() Settings {
 		URLEnv: c.cfg.URL != "", KeyEnv: c.cfg.APIKey != "", EndpointEnv: c.cfg.Endpoint != ""}
 	l := c.link
 	c.mu.Unlock()
+	if l != nil {
+		s.User = l.user()
+	}
 	switch {
 	case c.cfg.CAFile != "":
 		s.TrustMode = TrustCAFile
@@ -605,7 +619,7 @@ func (c *Client) Connect(ctx context.Context, raw, key, fingerprint string, leav
 }
 
 // on is a client that asks on l as it is, whichever server that turns out to be.
-func (c *Client) on(l *link) *Client { return &Client{link: l, bare: true, log: c.log} }
+func (c *Client) on(l *link) *Client { return &Client{link: l, bare: true, log: c.log, of: c} }
 
 // check asks the server whether Guildhall can work with it and this key.
 func (c *Client) check(ctx context.Context) (User, string, error) {
@@ -857,7 +871,12 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+	user, leave, err := c.saving(ctx, l, path)
+	if err != nil {
+		return err
+	}
 	res, err := l.http.Do(req)
+	leave(err == nil) // Ludus saves the user before it does what it was asked
 	if err != nil {
 		return err
 	}
@@ -868,9 +887,14 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 			Error string `json:"error"`
 		}
 		answer.Decode(&e)
+		if gone := stale(res.StatusCode, e.Error); gone {
+			user.answered(true)
+			return fmt.Errorf("%w (%w)", ErrRecord, &StatusError{Status: res.StatusCode, Message: strings.ReplaceAll(e.Error, l.key, "(key)")})
+		}
 		// A message is shown and logged, so it never carries the key, whatever the server answers.
 		return &StatusError{Status: res.StatusCode, Message: strings.ReplaceAll(e.Error, l.key, "(key)")}
 	}
+	user.answered(false)
 	if out == nil {
 		return nil
 	}

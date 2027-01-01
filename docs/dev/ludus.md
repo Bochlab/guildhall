@@ -34,6 +34,17 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - A snapshot of a whole Range without RAM takes 4 to 9 seconds and some megabytes. After a rollback and a start, SSH answers in about 30 seconds and WinRM in a minute, on Windows 11 sometimes after 5.
 - Port 8081 serves only users and the creation and deletion of Ranges. Everything else is on 8080.
 
+## Every call saves the whole user
+
+Before it does anything else, each call reads the record of the user it is for (the `userID` in the query, else the key's own), sets when they were last active, and saves the **whole** record, the list of their Ranges included (`updateLastActiveTimeAndLog`, 2.3.11). Two calls at once can undo each other:
+
+- **A Range deleted between the read and the save is written back.** From then on Ludus answers 500 "Error saving user: ranges: Failed to find all relation records" to everything that user asks, and only a repair on the server ends it. An admin whose key all calls use is then locked out as a whole.
+- **Access given between the two is lost**, without an error: the grader does not reach that Range.
+
+`POST /ranges/assign` and `DELETE /ranges/revoke` save the user once more when their playbook fails, as they read them at the start.
+
+So Guildhall lets whatever changes the Ranges of a user run alone, beside no call that saves the same user ([record.go](../../internal/ludus/record.go)): a create, an assign, a revoke and a delete. To keep that to a second or two, a Range ends in three steps: `DELETE /range/{rangeID}/vms` removes the VMs, for minutes and beside everything else, then the grader's access is taken away, which without a router runs no playbook, and then `DELETE /range` has nothing left to do but the record. The owner's own record and the admin key's are both affected. Another program with the same key is outside all this: give Guildhall a Ludus user of its own. The fake Ludus saves users the same way once a test calls `SlowSaves`. How to repair a record is in [Troubleshooting](../troubleshooting.md#ludus-answers-every-call-with-error-saving-user).
+
 ## The WireGuard tunnel
 
 - The server is `198.51.100.1` on UDP 51820, and a user is `198.51.100.<userNumber>`. **The Range router's firewall is the only gate**, and only a grant (`POST /ranges/assign/{userID}/{rangeID}`) opens it, for an admin too. A grant before the first deploy is applied by the deploy, and every later deploy applies it again. A repeated grant or revoke answers 409.
@@ -76,7 +87,7 @@ The repository root provides a native Source for the [directory course drafts](.
 
 ## Revoke and assign leave a root-owned socket
 
-After a revoke, an assign or a group grant can fail with 500 or an `errors` list, and the log ends with "Cannot write to ControlPath". The revoke ran as root and left a socket in `/opt/ludus/users/<admin user>/.ansible/cp` that the next call cannot use. Give the folder back with `chown -R <admin user>:ludus`, power the Range's router off and on, which brings its firewall back, and assign again. A revoke or an assign needs the router on, else it answers 409.
+After a revoke, an assign or a group grant can fail with 500 or an `errors` list, and the log ends with "Cannot write to ControlPath". The revoke ran as root and left a socket in `/opt/ludus/users/<admin user>/.ansible/cp` that the next call cannot use. Give the folder back with `chown -R <admin user>:ludus`, power the Range's router off and on, which brings its firewall back, and assign again. A revoke or an assign needs the router on, else it answers 409. A Range without a router VM needs none.
 
 ## Templates
 

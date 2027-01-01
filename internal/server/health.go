@@ -1,11 +1,13 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -233,9 +235,12 @@ func (s *Server) ludusService(ctx context.Context) api.ServiceCheck {
 	} else if err != nil {
 		return unwell("down", "not connected", sentence(err))
 	}
+	own := cmp.Or(s.ludus.Settings().User, "of the admin key")
 	failed := func(step string, err error) api.ServiceCheck {
 		var se *ludus.StatusError
 		switch {
+		case errors.Is(err, ludus.ErrRecord):
+			return staleRecord("down", "Ludus refuses every call of Guildhall", own)
 		case ludus.Unready(err):
 			return unwell("down", "not called", sentence(err))
 		case errors.As(err, &se) && refusal(se.Status):
@@ -256,7 +261,17 @@ func (s *Server) ludusService(ctx context.Context) api.ServiceCheck {
 	case !user.IsAdmin:
 		return unwell("degraded", "not admin", "The key belongs to "+user.UserID+", which is not a Ludus admin.")
 	}
+	if others := slices.DeleteFunc(s.ludus.Broken(), func(u string) bool { return u == "" }); len(others) > 0 {
+		return staleRecord("degraded", "Ludus refuses every call for "+strings.Join(others, ", "), strings.Join(others, ", "))
+	}
 	return healthy(shortVersion(version), "Ludus "+version+" answers to the admin key.")
+}
+
+// staleRecord is the row for a Ludus user whose record still names a Range that is gone.
+func staleRecord(state, what, user string) api.ServiceCheck {
+	c := unwell(state, "stale record", what+": its record of the user "+user+" still names a Range that is gone.")
+	c.Recovery = "Take the missing Range out of that record on the Ludus server: see \"Ludus answers every call with Error saving user\" in the troubleshooting guide. What waits goes on by itself."
+	return c
 }
 
 // forgeService says how much of its limit the Forge keeps, while there is time to make room.

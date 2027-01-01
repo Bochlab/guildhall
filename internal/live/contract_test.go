@@ -151,6 +151,16 @@ func contract(t *testing.T, lc *ludus.Client) {
 		t.Errorf("a stopped deploy is %s", s)
 	}
 	ask("stopping it twice", "no deploy", lc.AbortDeploy(ctx, ann, one))
+
+	// A Range ends in this order: its VMs, the access others have to it, and then the Range itself.
+	until("removing its VMs", func() bool { return answer(lc.RemoveVMs(ctx, ann, one)) == "ok" })
+	if r, err := lc.GetRange(ctx, ann, one); err != nil || r.RangeState != "DESTROYED" || len(r.VMs) != 0 {
+		t.Errorf("a Range without its VMs: %+v %v", r, err)
+	}
+	ask("access without a router", "ok", lc.Assign(ctx, bob, one))
+	ask("the same access again", "409", lc.Assign(ctx, bob, one))
+	ask("taking it away", "ok", lc.Revoke(ctx, bob, one))
+	ask("taking it away twice", "409", lc.Revoke(ctx, bob, one))
 	until("deleting the Range", func() bool { return answer(lc.DeleteRange(ctx, ann, one)) != "500" })
 	ask("a Range that was deleted", "404", func() error { _, err := lc.GetRange(ctx, ann, one); return err }())
 	ask("deleting it twice", "404", lc.DeleteRange(ctx, ann, one))

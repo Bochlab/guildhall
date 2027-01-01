@@ -16,7 +16,7 @@ func (a *app) refuseKeyAt(call string) <-chan struct{} {
 	refused := make(chan struct{})
 	var once sync.Once
 	a.ludus.During(func(c string) {
-		if c == call || strings.HasPrefix(c, call+"/") {
+		if fakeludus.Is(c, call) {
 			once.Do(func() { a.ludus.DropKey(fakeludus.Key); close(refused) })
 		}
 	})
@@ -39,6 +39,8 @@ func TestARefusedAdminKeyFailsNoRange(t *testing.T) {
 		"POST /api/v2/snapshots/create":   "snapshotting",
 		"POST /api/v2/snapshots/rollback": "resetting",
 		"PUT /api/v2/range/poweron":       "resetting",
+		"DELETE /api/v2/range/*/vms":      "destroying",
+		"DELETE /api/v2/ranges/revoke":    "destroying",
 		"DELETE /api/v2/range":            "destroying",
 	} {
 		t.Run(strings.ReplaceAll(call, "/", " "), func(t *testing.T) {

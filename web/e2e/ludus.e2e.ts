@@ -6,7 +6,7 @@ import { admin, approveAlone, publish, shots as shotsOf } from "./staff"
 
 // The connection to Ludus: entered at setup, changed on the Admin page Ludus.
 
-const KEY = "fake-ludus-admin-key" // fakeludus.Key
+const KEY = "guildhall.fake-ludus-admin-key" // fakeludus.Key
 
 /** shots with nothing focused, scrolled through once so that the whole page is painted. */
 const shots = (p: Page, name: string) => shotsOf(p, name, () => p.evaluate(async () => {
