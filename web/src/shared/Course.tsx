@@ -59,14 +59,19 @@ const NOBODY = { people: 0, passed: 0, underWay: 0 }
 function CourseRowCard({ r, to, count, by }: { r: CourseRow; to: string; count?: Omit<CourseCount, "slug">; by: boolean }) {
   const { shown: c, newer, twin, ranks } = r
   const units = c.units.filter((u) => u.kind === "range"), rank = topRank(units.map((u) => ranks[u.blueprint!]))
-  const has = units.length ? plural(units.length, "Range Unit") : activityCount(c)
+  const has = units.length ? (
+    <details className="relative z-1 min-w-0">
+      <summary className="text-accent">{plural(units.length, "Range Unit")}<span className="sr-only"> in {c.title}</span></summary>
+      <ul className="mt-1 grid gap-1">{units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{ranks[u.blueprint!] && ` · Rank ${ranks[u.blueprint!]}`}</li>)}</ul>
+    </details>
+  ) : activityCount(c)
   return (
     <li data-key={c.slug} className="flex">
       <article className="bp">
         <CourseRowArt r={r} />
         <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
           <div className="flex min-h-9 items-center gap-2"><RankGem rank={rank} /><h2 className="name"><Link to={to} className="opens">{c.title}</Link></h2></div>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span>{has !== "-" && <span>{has}</span>}<span className="ml-auto whitespace-nowrap">{twin && `${c.slug} `}v{c.version}</span></p>
+          <div className="flex flex-wrap items-start gap-x-2 gap-y-1 text-small text-muted"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span>{has !== "-" && has}<span className="ml-auto whitespace-nowrap">{twin && `${c.slug} `}v{c.version}</span></div>
           {(newer || c.status !== "approved" || !c.public || units.some((u) => !ranks[u.blueprint!])) && (
             <p className="flex flex-wrap gap-1.5">
               {c.status !== "approved" && <StatusBadge status={c.status} />}

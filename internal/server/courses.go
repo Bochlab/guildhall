@@ -267,6 +267,12 @@ func (s *Server) learnCourse(w http.ResponseWriter, r *http.Request, p identity.
 	catalog.MarkStarted(&c, worked)
 	if in := launched(r); in != nil { // that Range Unit, and nothing of the rest
 		c.Units = slices.DeleteFunc(c.Units, func(u api.LearnUnit) bool { return u.Kind != catalog.KindRange || u.Key != in.Unit })
+		for i, u := range c.Units {
+			if u.Blueprint != nil { // its picture has a route of its own, which they cannot ask: they get the drawn one
+				b := *u.Blueprint
+				b.Banner, c.Units[i].Blueprint = false, &b
+			}
+		}
 		c.Next = nil
 	}
 	reply(w, http.StatusOK, c)
