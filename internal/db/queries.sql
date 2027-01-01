@@ -1659,6 +1659,39 @@ WHERE (CAST(sqlc.narg(before) AS bigint) IS NULL OR id < sqlc.narg(before))
 ORDER BY id DESC
 LIMIT @lim;
 
+-- name: AuditPrincipals :many
+SELECT DISTINCT principal FROM audit_events;
+
+-- name: AuditActions :many
+SELECT DISTINCT action FROM audit_events;
+
+-- name: FirstAuditEvent :many
+SELECT at FROM audit_events ORDER BY id LIMIT 1;
+
+-- name: AuditHolds :many
+-- An event with a word, in lower case, in what no list of names has: its target, reason, request or Range in Ludus.
+SELECT id FROM audit_events
+WHERE strpos(lower(target), @word) > 0 OR strpos(lower(reason), @word) > 0 OR strpos(lower(correlation), @word) > 0 OR strpos(lower(ludus_range_id), @word) > 0
+LIMIT 1;
+
+-- name: AuditNames :many
+-- What the targets and reasons of the audit are called now: a person by their number and their email, content by its number
+-- and its folder.
+SELECT CAST('person:' || CAST(id AS text) AS text) AS target, CAST(CASE WHEN name <> '' THEN name ELSE email END AS text) AS name FROM people
+UNION ALL SELECT 'person:' || email, name FROM people WHERE name <> ''
+UNION ALL SELECT 'class:' || CAST(id AS text), name FROM classes
+UNION ALL SELECT 'organization:' || CAST(id AS text), name FROM organizations
+UNION ALL SELECT 'role:' || CAST(id AS text), name FROM work_roles
+UNION ALL SELECT 'scenario:' || CAST(id AS text), name FROM scenarios
+UNION ALL SELECT 'simulation:' || CAST(id AS text), name FROM simulations
+UNION ALL SELECT 'lms:' || CAST(id AS text), name FROM lms
+UNION ALL SELECT 'project:' || CAST(id AS text), slug FROM projects
+UNION ALL SELECT 'release:' || CAST(r.id AS text), p.slug || ' ' || CAST(r.number AS text) FROM releases r JOIN projects p ON p.id = r.project_id
+UNION ALL SELECT 'blueprint:' || CAST(id AS text), name || ' ' || version FROM blueprints
+UNION ALL SELECT 'blueprint:' || b.slug, b.name FROM blueprints b WHERE b.id = (SELECT max(x.id) FROM blueprints x WHERE x.slug = b.slug)
+UNION ALL SELECT 'course:' || CAST(id AS text), title || ' ' || CAST(version AS text) FROM courses
+UNION ALL SELECT 'course:' || c.slug, c.title FROM courses c WHERE c.id = (SELECT max(x.id) FROM courses x WHERE x.slug = c.slug);
+
 -- name: LMSRefusals :many
 -- Why launches of each LMS (lms:<id>) were refused, each reason once, the last first.
 SELECT target, reason, CAST(max(last_at) AS timestamptz) AS at FROM audit_events WHERE action = 'lms.launch_refused' GROUP BY target, reason ORDER BY 3 DESC;

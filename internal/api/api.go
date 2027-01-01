@@ -2363,6 +2363,11 @@ type AuditEvent struct {
 	OwnerID      int64  `json:"ownerId,omitempty"`
 	LudusRangeID string `json:"ludusRangeId,omitempty"`
 	Reason       string `json:"reason,omitempty"`
+	// Who, What, To and Why say the same in words, with the names of today. Each is empty when it adds nothing.
+	Who  string `json:"who,omitempty"`
+	What string `json:"what"`
+	To   string `json:"to,omitempty"`
+	Why  string `json:"why,omitempty"`
 	// Times is how often the same refusal came within the hour, and Last when it last did; only when more than once.
 	Times int32      `json:"times,omitempty"`
 	Last  *time.Time `json:"last,omitempty"`
@@ -2376,6 +2381,44 @@ type AuditPage struct {
 	// Oldest is the time of the oldest event of something done that is still kept. Once
 	// the audit is full, whoever has the most events has lost some that are newer. Null when none is.
 	Oldest *time.Time `json:"oldest"`
+}
+
+// AuditOverview is the shape of what a search of the audit finds (GET /api/audit/overview): how many events, when, and how
+// many each filter would leave while the others stay as they are.
+type AuditOverview struct {
+	Total int       `json:"total"`
+	Since time.Time `json:"since"`
+	Until time.Time `json:"until"`
+	// Step is how many seconds a bar is long. Bars has each of them, also those without an event.
+	Step     int          `json:"step"`
+	Bars     []AuditBar   `json:"bars"`
+	Outcomes []AuditCount `json:"outcomes"`
+	Kinds    []AuditCount `json:"kinds"`  // key and a dot are the action= of its events
+	People   []AuditCount `json:"people"` // who did the most; key is their principal=
+	// OtherPeople is how many more did some of it.
+	OtherPeople int          `json:"otherPeople"`
+	Meant       []AuditMeant `json:"meant"`
+}
+
+// AuditBar is the events that began in one step of time, by their outcome.
+type AuditBar struct {
+	At     time.Time `json:"at"`
+	OK     int       `json:"ok"`
+	Denied int       `json:"denied"`
+	Failed int       `json:"failed"`
+}
+
+// AuditCount is how many events a filter would leave.
+type AuditCount struct {
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Events int    `json:"events"`
+}
+
+// AuditMeant is a word that stands nowhere in the audit, and what was looked for in its place.
+type AuditMeant struct {
+	Word string   `json:"word"`
+	As   []string `json:"as"`
 }
 
 // CourseReport is the evidence behind one Course version's standing, for staff. People is the explicit

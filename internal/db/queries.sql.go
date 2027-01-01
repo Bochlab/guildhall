@@ -1637,6 +1637,33 @@ func (q *Queries) AttemptEarned(ctx context.Context, attemptID int64) (bool, err
 	return exists, err
 }
 
+const auditActions = `-- name: AuditActions :many
+SELECT DISTINCT action FROM audit_events
+`
+
+func (q *Queries) AuditActions(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, auditActions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var action string
+		if err := rows.Scan(&action); err != nil {
+			return nil, err
+		}
+		items = append(items, action)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditDone = `-- name: AuditDone :one
 SELECT count(*) FROM audit_events WHERE outcome <> 'denied'
 `
@@ -1713,6 +1740,110 @@ func (q *Queries) AuditEvents(ctx context.Context, arg AuditEventsParams) ([]Aud
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const auditHolds = `-- name: AuditHolds :many
+SELECT id FROM audit_events
+WHERE strpos(lower(target), $1) > 0 OR strpos(lower(reason), $1) > 0 OR strpos(lower(correlation), $1) > 0 OR strpos(lower(ludus_range_id), $1) > 0
+LIMIT 1
+`
+
+// An event with a word, in lower case, in what no list of names has: its target, reason, request or Range in Ludus.
+func (q *Queries) AuditHolds(ctx context.Context, word string) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, auditHolds, word)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const auditNames = `-- name: AuditNames :many
+SELECT CAST('person:' || CAST(id AS text) AS text) AS target, CAST(CASE WHEN name <> '' THEN name ELSE email END AS text) AS name FROM people
+UNION ALL SELECT 'person:' || email, name FROM people WHERE name <> ''
+UNION ALL SELECT 'class:' || CAST(id AS text), name FROM classes
+UNION ALL SELECT 'organization:' || CAST(id AS text), name FROM organizations
+UNION ALL SELECT 'role:' || CAST(id AS text), name FROM work_roles
+UNION ALL SELECT 'scenario:' || CAST(id AS text), name FROM scenarios
+UNION ALL SELECT 'simulation:' || CAST(id AS text), name FROM simulations
+UNION ALL SELECT 'lms:' || CAST(id AS text), name FROM lms
+UNION ALL SELECT 'project:' || CAST(id AS text), slug FROM projects
+UNION ALL SELECT 'release:' || CAST(r.id AS text), p.slug || ' ' || CAST(r.number AS text) FROM releases r JOIN projects p ON p.id = r.project_id
+UNION ALL SELECT 'blueprint:' || CAST(id AS text), name || ' ' || version FROM blueprints
+UNION ALL SELECT 'blueprint:' || b.slug, b.name FROM blueprints b WHERE b.id = (SELECT max(x.id) FROM blueprints x WHERE x.slug = b.slug)
+UNION ALL SELECT 'course:' || CAST(id AS text), title || ' ' || CAST(version AS text) FROM courses
+UNION ALL SELECT 'course:' || c.slug, c.title FROM courses c WHERE c.id = (SELECT max(x.id) FROM courses x WHERE x.slug = c.slug)
+`
+
+type AuditNamesRow struct {
+	Target string
+	Name   string
+}
+
+// What the targets and reasons of the audit are called now: a person by their number and their email, content by its number
+// and its folder.
+func (q *Queries) AuditNames(ctx context.Context) ([]AuditNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, auditNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditNamesRow
+	for rows.Next() {
+		var i AuditNamesRow
+		if err := rows.Scan(&i.Target, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const auditPrincipals = `-- name: AuditPrincipals :many
+SELECT DISTINCT principal FROM audit_events
+`
+
+func (q *Queries) AuditPrincipals(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, auditPrincipals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var principal string
+		if err := rows.Scan(&principal); err != nil {
+			return nil, err
+		}
+		items = append(items, principal)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -5684,6 +5815,33 @@ func (q *Queries) FindStatements(ctx context.Context, arg FindStatementsParams) 
 			return nil, err
 		}
 		items = append(items, body)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const firstAuditEvent = `-- name: FirstAuditEvent :many
+SELECT at FROM audit_events ORDER BY id LIMIT 1
+`
+
+func (q *Queries) FirstAuditEvent(ctx context.Context) ([]Time, error) {
+	rows, err := q.db.QueryContext(ctx, firstAuditEvent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Time
+	for rows.Next() {
+		var at Time
+		if err := rows.Scan(&at); err != nil {
+			return nil, err
+		}
+		items = append(items, at)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

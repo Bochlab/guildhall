@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bochlab/guildhall/internal/db"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/ludus/fakeludus"
 )
@@ -470,5 +471,147 @@ func TestAnAccountPushesOnlyItsOwnEventsOut(t *testing.T) {
 	}
 	if now := a.auditEvents(admin, url.Values{"principal": {adminEmail}}); len(now) < len(before) {
 		t.Fatalf("the Admin's events: %v, before %v", now, before)
+	}
+}
+
+// auditOverview is an Admin's read of what a search finds in sums.
+func (a *app) auditOverview(cookie string, query url.Values) map[string]any {
+	a.t.Helper()
+	return a.must(200, a.do("GET", "/api/audit/overview?"+query.Encode(), nil, "Cookie", cookie))
+}
+
+// counted is a list of counts as "key=events", in its order.
+func counted(list any) []string {
+	var out []string
+	for _, c := range sliceOf(list) {
+		c := c.(map[string]any)
+		out = append(out, fmt.Sprint(c["key"], "=", c["events"]))
+	}
+	return out
+}
+
+// An Admin finds an event by words in who, what, to what and why, by the names of today, and with a typing mistake.
+func TestTheAuditIsSearchedByWords(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	soc := a.organization(admin, "Harbor Security", "olive@example.com")
+	role := soc.role("Host Analyst")
+	sam, samC := soc.into(role, "sam@example.com")
+	a.must(204, a.do("POST", fmt.Sprintf("/api/people/%v/name", sam), map[string]any{"name": "Sam Reyes"}, "Cookie", admin))
+	refused := a.do("GET", "/api/settings", nil, "Cookie", samC)
+
+	for text, want := range map[string]string{
+		"reyes refused": "access.denied",       // the name of who did it, and how it ended
+		"host analyst":  "role.create",         // what it was done to, which the audit keeps as a number
+		"ANALYST  Host": "role.create",         // in any order and case
+		"rename sam":    "",                    // each word has to be there
+		"api/settings":  "access.denied",       // part of what it was done to
+		"harbor create": "organization.create", // what happened
+		"qualification": "role.create",         // the word pages use for it
+	} {
+		got := actions(a.auditEvents(admin, url.Values{"q": {text}}))
+		if want == "" && len(got) != 0 || want != "" && !slices.Contains(got, want) {
+			t.Errorf("%q finds %v, not %s", text, got, want)
+		}
+		if n := a.auditOverview(admin, url.Values{"q": {text}})["total"]; n != float64(len(got)) {
+			t.Errorf("%q: %v events in sums, %d read", text, n, len(got))
+		}
+	}
+	if got := actions(a.auditEvents(admin, url.Values{"q": {refused.header.Get("X-Request-Id")}})); !slices.Equal(got, []string{"access.denied"}) {
+		t.Errorf("its request finds %v", got)
+	}
+
+	right, wrong := a.auditOverview(admin, url.Values{"q": {"reyes"}}), a.auditOverview(admin, url.Values{"q": {"reyse"}})
+	if right["total"] == 0.0 || right["total"] != wrong["total"] {
+		t.Errorf("misspelled: %v events, and %v", wrong["total"], right["total"])
+	}
+	if got := fmt.Sprint(wrong["meant"]); got != "[map[as:[reyes] word:reyse]]" || len(sliceOf(right["meant"])) != 0 {
+		t.Errorf("taken for: %s, and %v", got, right["meant"])
+	}
+	if got := actions(a.auditEvents(admin, url.Values{"q": {"reyse refusd"}})); !slices.Equal(got, []string{"access.denied"}) {
+		t.Errorf("two mistakes find %v", got)
+	}
+	if r := a.auditRead(admin, url.Values{"q": {strings.Repeat("a", 301)}}); r.status != 400 {
+		t.Errorf("a long search: %d", r.status)
+	}
+
+	e := a.auditEvents(admin, url.Values{"q": {"reyes refused"}})[0]
+	if e["who"] != "Sam Reyes" || e["what"] != "Access: denied" || e["to"] != "route GET /api/settings" {
+		t.Errorf("in words: %v", e)
+	}
+
+	// Its pages hold each event once, and say when there is no more.
+	var ids []any
+	for before := ""; ; {
+		r := a.auditRead(admin, url.Values{"q": {"example.com"}, "limit": {"3"}, "before": {before}})
+		for _, e := range sliceOf(r.body["events"]) {
+			ids = append(ids, e.(map[string]any)["id"])
+		}
+		if before = fmt.Sprint(int64(r.body["next"].(float64))); before == "0" {
+			break
+		}
+	}
+	all := a.auditEvents(admin, url.Values{"q": {"example.com"}, "limit": {"500"}})
+	// Reading the audit is counted with the first read.
+	if len(ids) != len(all) || len(ids) < 6 {
+		t.Errorf("%d events in pages, %d at once", len(ids), len(all))
+	}
+}
+
+// Each filter says how many events it would leave while the others stay, and the bars add up to what is found.
+func TestTheAuditIsCountedByTimeAndFilter(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	admin := a.adminCookie()
+	sam, kim := a.addPerson("sam@example.com", false, false), a.addPerson("kim@example.com", false, false)
+	for _, path := range []string{"/api/settings", "/api/people", "/api/audit"} {
+		a.do("GET", path, nil, "Cookie", sam)
+	}
+	a.do("GET", "/api/settings", nil, "Cookie", kim)
+	a.sql("UPDATE audit_events SET at = $1, last_at = $1 WHERE principal = 'kim@example.com' AND outcome = 'denied'", db.At(time.Now().Add(-50*time.Hour)))
+
+	o := a.auditOverview(admin, url.Values{"action": {"access."}})
+	if got := counted(o["people"]); !slices.Equal(got, []string{"sam@example.com=3", "kim@example.com=1"}) {
+		t.Errorf("people: %v", got)
+	}
+	if got := counted(o["outcomes"]); !slices.Equal(got, []string{"denied=4"}) {
+		t.Errorf("outcomes: %v", got)
+	}
+	if kinds := counted(o["kinds"]); len(kinds) < 2 || !slices.Contains(kinds, "access.=4") {
+		t.Errorf("the kinds do not count each other: %v", kinds)
+	}
+	o = a.auditOverview(admin, url.Values{"action": {"access."}, "principal": {"KIM@example.com"}})
+	if got := counted(o["people"]); o["total"] != 1.0 || !slices.Equal(got, []string{"sam@example.com=3", "kim@example.com=1"}) {
+		t.Errorf("one person: %v of %v", o["total"], got)
+	}
+
+	sum := func(o map[string]any) (n float64, first time.Time) {
+		for _, b := range sliceOf(o["bars"]) {
+			b := b.(map[string]any)
+			n += b["ok"].(float64) + b["denied"].(float64) + b["failed"].(float64)
+			if first.IsZero() {
+				first, _ = time.Parse(time.RFC3339, b["at"].(string))
+			}
+		}
+		return n, first
+	}
+	since := time.Now().Add(-60 * time.Hour).UTC()
+	o = a.auditOverview(admin, url.Values{"action": {"access."}, "since": {since.Format(time.RFC3339)}, "zone": {"-300"}})
+	if n, first := sum(o); n != 4 || o["total"] != 4.0 || first.After(since) || o["step"] != 3600.0 || len(sliceOf(o["bars"])) > 90 {
+		t.Errorf("bars: %v events from %v, %v seconds each, %v in all", n, first, o["step"], o["total"])
+	}
+	// A narrower time leaves the older one out.
+	o = a.auditOverview(admin, url.Values{"action": {"access."}, "since": {time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)}})
+	if n, _ := sum(o); n != 3 || o["total"] != 3.0 {
+		t.Errorf("the last hour: %v in bars of %v", n, o["total"])
+	}
+	// Days begin where the reader is.
+	o = a.auditOverview(admin, url.Values{"since": {time.Now().Add(-40 * 24 * time.Hour).UTC().Format(time.RFC3339)}, "zone": {"-300"}})
+	if _, first := sum(o); o["step"] != 86400.0 || first.Hour() != 5 {
+		t.Errorf("a day of %v seconds begins at %v", o["step"], first)
+	}
+	if r := a.do("GET", "/api/audit/overview?zone=900", nil, "Cookie", admin); r.status != 400 {
+		t.Errorf("a zone that is none: %d", r.status)
 	}
 }
