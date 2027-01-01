@@ -4853,6 +4853,10 @@ export interface Holders {
    */
   answers: boolean;
   /**
+   * Book is the number of its Skillbook's version in use, 0 without one.
+   */
+  book: number /* int */;
+  /**
    * Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
    */
   levels: HolderLevel[];

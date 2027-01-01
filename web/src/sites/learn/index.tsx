@@ -14,6 +14,7 @@ const Explore = onOpen(() => import("./Explore"), "Explore")
 const Paths = onOpen(() => import("./Paths"), "Paths")
 const Campaign = onOpen(() => import("./Campaign"), "Campaign")
 const Qualifications = onOpen(() => import("./Qualifications"), "Qualifications")
+const Qualification = onOpen(() => import("./Qualification"), "Qualification")
 const Ranges = onOpen(() => import("./Ranges"), "Ranges")
 const Profile = onOpen(() => import("./Profile"), "Profile")
 
@@ -39,6 +40,7 @@ const PAGES: SitePage[] = [
   { path: "/courses/:slug", title: "Course", Page: LearnCoursePage },
   { path: "/courses/:slug/:unit", title: "Activity", Page: Activity },
   { path: "/qualifications", title: "Qualifications", Page: Qualifications },
+  { path: "/qualifications/:id", title: "Qualification", Page: Qualification },
   { path: "/ranges", title: "Ranges", Page: Ranges, wide: true },
   { path: "/profile", title: "Profile", Page: Profile },
 ]

@@ -3,12 +3,13 @@ import { ArrowRight, Check, ChevronRight, Play } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useLocation } from "react-router"
 import { ApiError } from "@/api/client"
-import type { Continue, Home as HomeData, HomeCourse, LearningHistory, Me, MyAssignment, Range, Simulation } from "@/api/types"
+import type { Continue, Home as HomeData, HomeCourse, LearningHistory, LearnRole, LearnRoles, Me, MyAssignment, Range, Simulation } from "@/api/types"
 import { Avatar, Badge, Bar, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
 import { closing, currentWork, priorities, resultDate, runHref, target, type Work } from "@/lib/learning"
+import { titleOf, todo } from "@/lib/roles"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { rangeName, QueuePlace } from "@/shared/RangeState"
@@ -139,6 +140,7 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
           <section aria-labelledby="assigned-title" className="grid min-w-0 gap-3">
             <h2 id="assigned-title" className="sr-only">{assigned.length ? "Assigned to you" : "Your work"}</h2>
             <ul className="grid min-w-0 gap-3">
+              <RoleNext quiet={!!lead} />
               <li onFocusCapture={() => hold(lead && target(lead))} onBlurCapture={() => hold(undefined)} className="min-w-0">
                 <NextStep key={lead ? target(lead) : preview?.id} lead={lead} today={today} current={current} running={running} next={next} assigned={assigned} />
               </li>
@@ -174,6 +176,24 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
       </div>
     </>
   )
+}
+
+/** What the person can do now for a qualification of theirs: one that came back or can be submitted, and, while nothing else
+ * waits for them, one to go on with. quiet: something else does. */
+function RoleNext({ quiet }: { quiet: boolean }) {
+  const roles = useLive<LearnRoles>(["learn-roles"], "/api/learn/roles").data?.roles ?? []
+  const urgent = (x: LearnRole) => x.returned || x.submit
+  const mine = roles.filter((x) => x.state === "active"), x = mine.find((r) => r.returned) ?? mine.find(urgent) ?? (quiet ? undefined : mine.find((r) => todo(r)) ?? mine.find((r) => r.standing?.stage === "signing" || r.standing?.stage === "training"))
+  if (!x?.standing) return null
+  const s = x.standing
+  return <li className="way main min-w-0">
+    <div className="min-w-[min(100%,14rem)] flex-1 [overflow-wrap:anywhere]">
+      <p className="text-small font-semibold text-accent">{x.kind === "certification" ? "Your certification" : "Your Work Role"}</p>
+      <h2 className="name">{titleOf(x)}</h2>
+      <p className="text-small text-muted">{todo(x) || (s.stage === "signing" ? `${s.signed} of ${s.items} signed. Show the next one to a trainer.` : `${s.done} of ${plural(s.steps, "step")} of the training done.`)}</p>
+    </div>
+    <Button asChild variant="normal"><Link to={`/qualifications/${x.id}`}>{x.submit ? "Submit it" : x.returned ? "See what is missing" : "Go on"}<span className="sr-only">: {titleOf(x)}</span></Link></Button>
+  </li>
 }
 
 function Milestone({ history }: { history?: LearningHistory }) {

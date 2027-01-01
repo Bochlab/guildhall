@@ -1,4 +1,4 @@
-import { BadgeCheck, ClipboardList } from "lucide-react"
+import { BadgeCheck, ClipboardList, Gauge } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
@@ -8,10 +8,13 @@ const Requests = onOpen(() => import("./Requests"), "Requests")
 const Teams = onOpen(() => import("./Teams"), "Teams")
 const Qualifications = onOpen(() => import("./Qualifications"), "Qualifications")
 const Qualification = onOpen(() => import("./Qualification"), "Qualification")
+const Skillbook = onOpen(() => import("./Skillbook"), "Skillbook")
+const OnTheWay = onOpen(() => import("./OnTheWay"), "OnTheWay")
+const Readiness = onOpen(() => import("./Readiness"), "Readiness")
 const People = onOpen(() => import("./People"), "People")
 
 // Everybody in an Organization looks at it. Who trains answers requests, and all that changes it is under Management.
-const LOOK: MenuEntry[] = [{ path: "/org/qualifications", label: "Qualifications", icon: BadgeCheck }]
+const LOOK: MenuEntry[] = [{ path: "/org/qualifications", label: "Qualifications", icon: BadgeCheck }, { path: "/org/readiness", label: "Readiness", icon: Gauge }]
 const TRAINER: MenuEntry[] = [...LOOK, { path: "/org/manage", label: "Requests", icon: ClipboardList, count: "org" }]
 const OWNER: MenuEntry[] = [...LOOK, { path: "/org/manage", label: "Management", icon: ClipboardList, count: "org", tabs: [{ path: "/org/manage", label: "Overview" }, { path: "/org/people", label: "People" }, { path: "/org/teams", label: "Teams" }] }]
 
@@ -19,6 +22,9 @@ const PAGES: SitePage[] = [
   { path: "/org", title: "Org", Page: Home, wide: true },
   { path: "/org/qualifications", title: "Qualifications", Page: Qualifications, wide: true },
   { path: "/org/qualifications/:id", title: "Qualification", Page: Qualification, wide: true },
+  { path: "/org/qualifications/:id/skillbook", title: "Skillbook", Page: Skillbook, wide: true },
+  { path: "/org/qualifications/:id/people/:person", title: "On the way", Page: OnTheWay, wide: true },
+  { path: "/org/readiness", title: "Readiness", Page: Readiness, wide: true },
 ]
 const MANAGE: SitePage[] = [
   { path: "/org/manage", title: "Management", Page: Management, wide: true },

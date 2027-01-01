@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ExternalLink, FileText, Layers, ListChecks, type LucideIcon, Network } from "lucide-react"
+import { ArrowRight, Check, Crosshair, ExternalLink, FileText, GraduationCap, Layers, ListChecks, type LucideIcon, Network } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import { Badge } from "@/components/ui"
@@ -10,6 +10,7 @@ import { day } from "@/lib/format"
 
 const KIND: Record<string, [LucideIcon, string]> = {
   page: [FileText, "text-blue"], knowledge_check: [ListChecks, "text-violet"], quiz: [ListChecks, "text-violet"], flashcards: [Layers, "text-pink"], range: [Network, "text-orange"], publisher: [ExternalLink, "text-green"],
+  course: [GraduationCap, "text-blue"], simulation: [Crosshair, "text-pink"],
 }
 /** The sign of what a unit is, in a color of its own; the words beside it say the same. */
 export function KindSign({ kind }: { kind: string }) {

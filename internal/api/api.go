@@ -3675,6 +3675,8 @@ type Holders struct {
 	Archived       bool   `json:"archived"`
 	// Answers is true when whoever asks decides who gets it, and so may open the rest of it.
 	Answers bool `json:"answers"`
+	// Book is the number of its Skillbook's version in use, 0 without one.
+	Book int `json:"book"`
 	// Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
 	Levels []HolderLevel `json:"levels"`
 	Steps  int           `json:"steps"`

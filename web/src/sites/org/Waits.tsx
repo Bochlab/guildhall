@@ -13,8 +13,8 @@ export function Waits({ one, site }: { one: Organization; site: OrgSite }) {
     <section aria-labelledby="waiting">
       <h2 id="waiting" className="section-title mb-3">Waiting for you{waits > 0 && <span className="count">{waits}</span>}</h2>
       {runs.isError && <ReadState query={runs} what="Simulations of your Work Roles" />}
-      {waits ? <ul className="rows">{lost.map((r) => <RoleRunRow key={`run ${r.id}`} r={r} role />)}{site.waiting.map((a) => <Asking key={`${a.roleId} ${a.person.id}`} a={a} role more={tops > 1 || a.organizationId !== one.id} />)}</ul>
-        : <p className="panel none">Nothing waits. Requests for a qualification show here, and Simulations that nobody is left to run.</p>}
+      {waits ? <ul className="rows">{lost.map((r) => <RoleRunRow key={`run ${r.id}`} r={r} role />)}{site.waiting.map((a) => <Asking key={`${a.kind} ${a.roleId} ${a.person.id}`} a={a} role more={tops > 1 || a.organizationId !== one.id} />)}</ul>
+        : <p className="panel none">Nothing waits. Requests for a qualification or a Skillbook show here, who wants to be certified, and Simulations that nobody is left to run.</p>}
     </section>
   )
 }
