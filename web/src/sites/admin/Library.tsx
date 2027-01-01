@@ -135,7 +135,7 @@ function Inventory({ images }: { images: boolean }) {
 const KINDS: Record<string, string> = { template: "Template", role: "Role", collection: "Collection" }
 const ofLudus = (x: Item) => x.versions.some(v => v.origin === "ludus")
 /** What it is, and where the copy on Ludus came from when it was not Guildhall. */
-const madeBy = (x: Item) => KINDS[x.kind] + (ofLudus(x) ? " that comes with Ludus" : x.copies.length > 0 && !x.versions.some(v => v.installedAt) ? " made outside Guildhall" : "")
+const madeBy = (x: Item) => KINDS[x.kind] + (ofLudus(x) ? " that comes with Ludus" : x.copies.length > 0 && !x.versions.some(v => v.installedAt) ? (x.kind === "template" ? " on Ludus" : " made outside Guildhall") : "")
 const useWith = (name: string) => "/forge/ranges?new=1&template=" + encodeURIComponent(name)
 
 /** One thing in a line: what it is, how it stands, who uses it, and the next step where there is one. */
