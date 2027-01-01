@@ -40,7 +40,7 @@ function Of({ id, owner, levels }: { id: number; owner: boolean; levels: number 
       <ReadState query={r} what="readiness" />
       {r.data && (!role || !top ? <EmptyState title="Nothing to count yet">{owner ? "Put people in a qualification, and it shows here who is ready. Then say how many each team needs." : "Once people have a qualification, it shows here how many are ready."}</EmptyState> : (
         <div className="grid gap-7">
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(20rem,5fr)_minmax(0,8fr)]">
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(17rem,2fr)_minmax(0,5fr)]">
             <section aria-labelledby="whole">
               <h2 id="whole" className="section-title mb-3">At a glance</h2>
               <ul className="rows">{roles.map((x, i) => <li key={x.id}><button type="button" className="way" aria-pressed={x.id === role.id} onClick={() => pick(x.id)}><Glance x={x} l={top.counts[i]} levels={levels} /></button></li>)}</ul>

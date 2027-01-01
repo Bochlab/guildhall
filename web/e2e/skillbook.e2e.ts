@@ -306,7 +306,7 @@ test("Readiness says what each team has and needs, and an Owner reads who is how
     await does(theo.request, `/api/work-roles/${id.host}/people/${id[who]}/signatures`, { versionId: w.versionId, items: texts.slice(0, signed).map(({ id, meaning }) => ({ id, meaning })), note: "", simulationId: 0 })
   }
   await olive.goto("/org/readiness")
-  const teams = main(olive).getByRole("table", { name: /in each team/ })
+  const teams = main(olive).getByRole("region", { name: /in each team/ }).last()
   await teams.getByRole("row", { name: /Night Watch/ }).getByRole("button", { name: /Change/ }).click()
   await box(olive).getByLabel("People").fill("3")
   await checkAll(olive, "setting what a team needs")
@@ -318,7 +318,7 @@ test("Readiness says what each team has and needs, and an Owner reads who is how
   await checkAll(olive, "Readiness")
   await shots(olive, "readiness")
   await main(olive).getByLabel("Stage").selectOption("signing")
-  await expect(main(olive).getByRole("table", { name: "Who is how far" }).getByRole("row").filter({ hasText: "@example.com" })).toHaveCount(3)
+  await expect(main(olive).getByRole("region", { name: "Who is how far" }).last().getByRole("row").filter({ hasText: "@example.com" })).toHaveCount(3)
   const file = olive.waitForEvent("download")
   await main(olive).getByRole("link", { name: "Export" }).click()
   expect((await file).suggestedFilename()).toMatch(/\.csv$/)
@@ -329,7 +329,7 @@ test("Readiness says what each team has and needs, and an Owner reads who is how
   await main(olive).getByRole("region", { name: "Training" }).getByRole("button", { name: /^Path$|Drawing|^Map$/ }).click()
   await shots(olive, "way-filled-path")
   await lena.goto("/org/readiness")
-  await expect(main(lena).getByRole("table", { name: /in each team/ })).toBeVisible()
+  await expect(main(lena).getByRole("region", { name: /in each team/ }).last()).toBeVisible()
   await expect(main(lena).getByText("Who is how far")).toHaveCount(0) // names are the Owners'
   await expect(button(lena, /Change/)).toHaveCount(0)
   await shots(lena, "readiness-member")

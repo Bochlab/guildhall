@@ -11,5 +11,11 @@ export function todo(x: LearnRole) {
   return ""
 }
 
+/** The qualifications of a learner with what needs them most first: one sent back, one to submit, one to ask on for, those on the way. */
+export const byNeed = (list: LearnRole[]) => {
+  const rank = (x: LearnRole) => (x.returned ? 0 : x.submit ? 1 : todo(x) ? 2 : x.standing?.stage === "signing" ? 3 : x.standing?.stage === "training" ? 4 : 5)
+  return [...list].sort((a, b) => rank(a) - rank(b))
+}
+
 /** The first line of a line item without its Markdown, for where there is room for one line only. */
 export const inBrief = (text: string) => (text.trim().split("\n")[0] ?? "").replace(/^(#+|[-*+>]|\d+[.)])\s+/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|~~|`)(.+?)\1/g, "$2").replace(/(^|[^\w*])[*_](\S[^*_]*?)[*_](?!\w)/g, "$1$2")

@@ -20,7 +20,7 @@ export function WayThrough({ w }: { w: WorkRole }) {
   const active = w.people.filter((p) => p.state === "active"), partway = active.filter((p) => p.standing.stage === "signing").length, edits = w.owner && !w.archived
   return (
     <>
-      <section aria-labelledby="way" className="grid gap-4">
+      <section aria-labelledby="way" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         <h2 id="way" className="section-title">The way through it</h2>
         {steps.length > 1 && <Steps steps={steps} label="The way through it" />}
         {w.buildsOn && <p className="text-small text-muted">It usually stands on <b className="text-ink">{w.buildsOn.name}</b>. Whoever certifies is told who has that, and decides.</p>}

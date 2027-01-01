@@ -3,13 +3,13 @@ import { ArrowRight, Check, ChevronRight, Play } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Link, useLocation } from "react-router"
 import { ApiError } from "@/api/client"
-import type { Continue, Home as HomeData, HomeCourse, LearningHistory, LearnRole, LearnRoles, Me, MyAssignment, Range, Simulation } from "@/api/types"
+import type { Continue, Home as HomeData, HomeCourse, LearningHistory, LearnRoles, Me, MyAssignment, Range, Simulation } from "@/api/types"
 import { Avatar, Badge, Bar, Button, Loading, nameOf, Note, RankGem, ReadError, type Tone } from "@/components/ui"
 import { courseHref, examState, KIND_WORD, plural, topRank, unitHref } from "@/lib/course"
 import { day, inDays, kindOf, until } from "@/lib/format"
 import { asOne, assignmentDates, assignmentFinished, byCourse, campaignAt, campaignOf, hrefOf, soonestFirst } from "@/lib/home"
 import { closing, currentWork, priorities, resultDate, runHref, target, type Work } from "@/lib/learning"
-import { titleOf, todo } from "@/lib/roles"
+import { byNeed, titleOf, todo } from "@/lib/roles"
 import { mayEnter } from "@/lib/sites"
 import { levelProgress } from "@/lib/level"
 import { rangeName, QueuePlace } from "@/shared/RangeState"
@@ -182,9 +182,8 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
  * waits for them, one to go on with. quiet: something else does. */
 function RoleNext({ quiet }: { quiet: boolean }) {
   const roles = useLive<LearnRoles>(["learn-roles"], "/api/learn/roles").data?.roles ?? []
-  const urgent = (x: LearnRole) => x.returned || x.submit
-  const mine = roles.filter((x) => x.state === "active"), x = mine.find((r) => r.returned) ?? mine.find(urgent) ?? (quiet ? undefined : mine.find((r) => todo(r)) ?? mine.find((r) => r.standing?.stage === "signing" || r.standing?.stage === "training"))
-  if (!x?.standing) return null
+  const x = byNeed(roles.filter((r) => r.state === "active"))[0]
+  if (!x?.standing || !(x.returned || x.submit) && (quiet || !todo(x) && !["signing", "training"].includes(x.standing.stage))) return null
   const s = x.standing
   return <li className="way main min-w-0">
     <div className="min-w-[min(100%,14rem)] flex-1 [overflow-wrap:anywhere]">
@@ -192,7 +191,7 @@ function RoleNext({ quiet }: { quiet: boolean }) {
       <h2 className="name">{titleOf(x)}</h2>
       <p className="text-small text-muted">{todo(x) || (s.stage === "signing" ? `${s.signed} of ${s.items} signed. Show the next one to a trainer.` : `${s.done} of ${plural(s.steps, "step")} of the training done.`)}</p>
     </div>
-    <Button asChild variant="normal"><Link to={`/qualifications/${x.id}`}>{x.submit ? "Submit it" : x.returned ? "See what is missing" : "Go on"}<span className="sr-only">: {titleOf(x)}</span></Link></Button>
+    <Button asChild variant="normal"><Link to={`/qualifications/${x.id}`}>{x.returned ? "See what is missing" : x.submit ? "Submit it" : "Go on"}<span className="sr-only">: {titleOf(x)}</span></Link></Button>
   </li>
 }
 

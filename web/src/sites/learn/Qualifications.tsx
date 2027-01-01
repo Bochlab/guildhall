@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Link } from "react-router"
 import type { LearnRole, LearnRoles } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, Note, PageHeader, ReadError } from "@/components/ui"
-import { titleOf, todo } from "@/lib/roles"
+import { byNeed, titleOf, todo } from "@/lib/roles"
 import { useLive } from "@/shared/live"
 import { Event } from "@/shared/RoleEvent"
 import { HowFar } from "@/shared/Standing"
@@ -15,7 +15,7 @@ export function Qualifications() {
   const of = (is: (x: LearnRole) => boolean) => list.data?.roles.filter(is) ?? []
   const asked = of((x) => x.state === "requested"), open = of((x) => x.open)
   const parts = [
-    { id: "yours", title: "Yours", none: "You have no qualification yet.", roles: of((x) => x.state === "active").sort((a, b) => Number(!!todo(b)) - Number(!!todo(a))) },
+    { id: "yours", title: "Yours", none: "You have no qualification yet.", roles: byNeed(of((x) => x.state === "active")) },
     { id: "asked", title: "Waiting for an answer", roles: asked },
     { id: "open", title: "You can ask for", none: asked.length ? "There are no others." : "Your Organizations have no other now.", roles: open },
     { id: "before", title: "Before", roles: of((x) => !x.open && x.state !== "active" && x.state !== "requested") },

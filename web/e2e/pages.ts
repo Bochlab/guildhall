@@ -69,6 +69,17 @@ const CAME = {
     await post(`/api/org/${night}/invites`, { list: "learner@example.com" })
     const site = (await (await page.request.get("/api/org")).json()) as { organizations: { id: number; levels: { id: number }[] }[] }
     id.role = await made(`/api/org/${id.org}/roles`, { name: "Host Analyst", description: "Reads what happens on a computer.", levelIds: site.organizations.find((o) => o.id === id.org)!.levels.map((l) => l.id) })
+    // It has a Skillbook in use, a number its team needs, and the learner on the way.
+    const several = async (data: object) => (await (await post(`/api/org/${id.org}/people`, data)).json()) as { id: number; seen: string }[]
+    const [{ seen }] = await several({ do: "assign", targetId: id.role, check: true, people: [{ id: id.person }] })
+    await several({ do: "assign", targetId: id.role, people: [{ id: id.person, seen }] })
+    const book = `/api/work-roles/${id.role}/skillbook`, line = { id: 0, revision: 0, section: "On the job", text: "Read a log.", scenarioId: 0, asks: false, removed: false, undo: false, reason: "" }
+    await post(`${book}/changes`, { versionId: 0, revision: 0, changes: [line, { ...line, text: "Write a report." }] })
+    for (const decision of ["send", "publish"]) {
+      const { preparing: v } = (await (await page.request.get(book)).json()) as { preparing: { id: number; revision: number } }
+      expect((await (decision === "send" ? page : p).request.post(`${book}/${decision}`, { data: { versionId: v.id, revision: v.revision, reason: "" } })).ok()).toBe(true)
+    }
+    await post(`/api/org/${night}/targets`, { roleId: id.role, needs: 2, was: 0 })
     return p
   },
   admin: async () => page,

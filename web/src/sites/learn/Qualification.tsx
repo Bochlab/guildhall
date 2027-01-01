@@ -63,7 +63,7 @@ function One({ w }: { w: RoleWay }) {
             <h2 id="book" className="section-title mb-3">Skillbook{s.version > 0 && <span className="count">Version {s.version}</span>}</h2>
             {!s.version ? <p className="panel none">It has no Skillbook yet. Its trainers write one: what you show on the job before you work alone.</p> : (
               <div className="grid gap-4">
-                {shown ? <div className="grid gap-1.5"><Bar label="Signed" value={s.signed} max={s.items} /><p className="text-small text-muted">{s.signed} of {s.items} signed. Show each to a trainer, who signs it here.</p></div>
+                {shown ? <div className="grid gap-1.5"><Bar label="Signed" value={s.signed} max={s.items} /><p className="text-small text-muted">{s.signed} of {s.items} signed.{s.signed < s.items && " Show each to a trainer, who signs it here."}</p></div>
                   : <div className="panel none"><p>{active ? "This is what you will show. Trainers sign once your Skillbook is open." : "This is what somebody with it can show."}</p>{w.askBook && !first && <Button type="button" variant="normal" size="sm" className="ml-auto" onClick={() => setDoing("ask-skillbook")}>Ask for it early</Button>}</div>}
                 {w.intro && <div className="panel"><Words text={w.intro} /></div>}
                 <Sections items={w.items} row={(x, n) => (
@@ -104,7 +104,7 @@ function One({ w }: { w: RoleWay }) {
 const Train = ({ w, active }: { w: RoleWay; active: boolean }) => (
   <section aria-labelledby="training">
     <h2 id="training" className="section-title mb-3">Training{w.standing.steps > 0 && active && <span className="count">{w.standing.done} of {w.standing.steps}</span>}</h2>
-    <Training p={w.pipeline} person={active} you />
+    <Training p={w.pipeline} person={active} you over={w.standing.stage === "certified"} />
   </section>
 )
 

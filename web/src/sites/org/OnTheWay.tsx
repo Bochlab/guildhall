@@ -53,7 +53,7 @@ function One({ w }: { w: RoleWay }) {
   const train = (w.pipeline.steps.length > 0 || w.pipeline.hidden) && (
     <section aria-labelledby="training">
       <h2 id="training" className="section-title mb-3">Training{s.steps > 0 && <span className="count">{s.done} of {s.steps}</span>}</h2>
-      <Training p={w.pipeline} person />
+      <Training p={w.pipeline} person over={s.stage === "certified"} />
     </section>
   )
   return (
@@ -70,7 +70,7 @@ function One({ w }: { w: RoleWay }) {
             <div className="grid gap-4">
               {shown && <div className="grid gap-1.5"><Bar label="Signed" value={s.signed} max={s.items} /><p className="text-small text-muted">{s.signed} of {s.items} signed.{w.signs && open.length > 0 && " Tick what they showed you, then sign once for all of it."}</p></div>}
               {!shown && <p className="panel none">{s.skillbook === "requested" ? "It is closed until somebody approves." : active ? `It opens once ${own ? "you ask" : "they ask"} and somebody approves.` : "It belongs to those who have the qualification."}</p>}
-              {shown && !w.signs && !own && s.stage !== "certified" && <Note tone="info">Only its trainers sign. An Owner marks who is one, on <Link className="underline" to={qualificationPath(w.id)}>{titleOf(w)}</Link>.</Note>}
+              {s.stage === "signing" && s.signed < s.items && !w.signs && !own && <Note tone="info">Only its trainers sign. An Owner marks who is one, on <Link className="underline" to={qualificationPath(w.id)}>{titleOf(w)}</Link>.</Note>}
               {w.intro && <details className="panel"><summary>About this Skillbook</summary><div className="mt-2"><Words text={w.intro} /></div></details>}
               <Sections items={w.items} row={(x, n) => <ItemRow x={x} n={n} shown={shown} signs={w.signs} ticked={ticked.includes(key(x))} tick={(on) => { sign.reset(); setTicked(on ? [...ticked, key(x)] : ticked.filter((k) => k !== key(x))) }} onRun={() => { sign.reset(); setRun(x) }} onOff={(g) => { withdraw.reset(); setOff(g) }} />} />
             </div>
@@ -173,6 +173,7 @@ function Answer({ w, name, own }: { w: RoleWay; name: string; own: boolean }) {
             {wait === "book" && <p className="text-small text-muted">{left ? `Still to do of the training: ${plural(left, "step")}. You can open it all the same.` : "The training is done."}</p>}
             {wait === "certify" && <p className="text-small text-muted">{w.certifies ? "Certified means that they work alone, and it is for good." : "Only an Owner of the Organization certifies. An Admin who has to is named an Owner first."}</p>}
             {wait === "certify" && unsigned > 0 && <p className="text-small text-gold">{plural(unsigned, "line item")} lost the signature since they submitted. Send it back, or have a trainer sign again.</p>}
+            {wait === "certify" && left > 0 && !s.qualifiedAt && <p className="text-small text-gold">Still to do of the training: {plural(left, "step")}. You decide whether that matters.</p>}
             {wait === "certify" && w.buildsOn && <p className={`mt-1 text-small ${w.buildsOn.has ? "text-muted" : "text-gold"}`}>It usually stands on {w.buildsOn.name}, which they {w.buildsOn.has ? "have" : "do not have. You decide whether that matters"}.</p>}
           </div>
           <span className="acts">

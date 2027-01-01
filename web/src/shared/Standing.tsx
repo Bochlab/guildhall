@@ -81,10 +81,10 @@ const titleOf = (x: PipelineStep) => x.title || "A Course you may not see"
 const passed = (x: PipelineStep) => x.status === "passed"
 
 /** What the training asks, as a list or drawn as a path. person: whose it is, with how far they are. you: it is their own, so
- * each Course opens. total: how many people have the role, beside how many of them did each step. */
-export function Training({ p, person, you, total = 0 }: { p: Pipeline; person?: boolean; you?: boolean; total?: number }) {
+ * each Course opens. over: nothing of it is next, as they are certified. total: how many people have the role, beside how many of them did each step. */
+export function Training({ p, person, you, over, total = 0 }: { p: Pipeline; person?: boolean; you?: boolean; over?: boolean; total?: number }) {
   const [path, choice] = useWay()
-  const here = person ? p.steps.find((x) => !passed(x) && !x.blocked) : undefined
+  const here = person && !over ? p.steps.find((x) => !passed(x) && !x.blocked) : undefined
   const to = (x: PipelineStep) => (you && x.slug && !x.blocked ? courseHref(x.slug) : undefined)
   const says = (x: PipelineStep) => (person ? { passed: x.at ? `Done ${day(x.at)}` : "Done", in_progress: x.kind === "simulation" ? "Took part, waits for approval" : "In progress" }[x.status ?? ""] ?? "Not begun" : KINDS[x.kind])
   return (
