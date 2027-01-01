@@ -445,6 +445,21 @@ func (q *Queries) AddDependency(ctx context.Context, arg AddDependencyParams) (i
 	return id, err
 }
 
+const addExamplePart = `-- name: AddExamplePart :exec
+INSERT INTO organization_example_parts (organization_id, path_id, scenario_id) VALUES ($1, $2, $3)
+`
+
+type AddExamplePartParams struct {
+	OrganizationID int64
+	PathID         sql.NullInt64
+	ScenarioID     sql.NullInt64
+}
+
+func (q *Queries) AddExamplePart(ctx context.Context, arg AddExamplePartParams) error {
+	_, err := q.db.ExecContext(ctx, addExamplePart, arg.OrganizationID, arg.PathID, arg.ScenarioID)
+	return err
+}
+
 const addJob = `-- name: AddJob :exec
 INSERT INTO jobs (kind, target, run_at) VALUES ($1, $2, $3)
 ON CONFLICT (kind, target) DO UPDATE SET asked = jobs.asked + 1, run_at = EXCLUDED.run_at, attempts = 0, error = ''
@@ -4723,6 +4738,18 @@ func (q *Queries) DropCourse(ctx context.Context, id int64) error {
 	return err
 }
 
+const dropExample = `-- name: DropExample :execrows
+DELETE FROM organizations WHERE organizations.id = $1 AND example <> '' AND NOT EXISTS (SELECT 1 FROM organization_people m WHERE m.organization_id = organizations.id)
+`
+
+func (q *Queries) DropExample(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dropExample, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const dropGrants = `-- name: DropGrants :exec
 UPDATE au_sessions SET grants = '[]' WHERE launch_id = $1
 `
@@ -4871,6 +4898,52 @@ type DropRevisionsParams struct {
 func (q *Queries) DropRevisions(ctx context.Context, arg DropRevisionsParams) error {
 	_, err := q.db.ExecContext(ctx, dropRevisions, arg.ProjectID, arg.Numbers)
 	return err
+}
+
+const dropSkillbooks = `-- name: DropSkillbooks :exec
+DELETE FROM skillbook_versions WHERE work_role_id = $1
+`
+
+// Only of an example that nobody joined: a signature or a place in the Work Role holds what it is of.
+func (q *Queries) DropSkillbooks(ctx context.Context, workRoleID int64) error {
+	_, err := q.db.ExecContext(ctx, dropSkillbooks, workRoleID)
+	return err
+}
+
+const dropUnusedPath = `-- name: DropUnusedPath :exec
+DELETE FROM study_paths WHERE study_paths.id = $1 AND revision = 2 AND NOT EXISTS (SELECT 1 FROM work_roles w WHERE w.path_id = study_paths.id)
+    AND NOT EXISTS (SELECT 1 FROM organization_example_parts x WHERE x.path_id = study_paths.id)
+`
+
+// Only one as the example published it.
+func (q *Queries) DropUnusedPath(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, dropUnusedPath, id)
+	return err
+}
+
+const dropUnusedScenario = `-- name: DropUnusedScenario :exec
+DELETE FROM scenarios WHERE scenarios.id = $1 AND NOT EXISTS (SELECT 1 FROM simulations s WHERE s.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM work_role_scenarios w WHERE w.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM skillbook_lines l WHERE l.scenario_id = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM scenarios n WHERE n.previous = scenarios.id)
+    AND NOT EXISTS (SELECT 1 FROM organization_example_parts x WHERE x.scenario_id = scenarios.id)
+`
+
+func (q *Queries) DropUnusedScenario(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, dropUnusedScenario, id)
+	return err
+}
+
+const dropWorkRole = `-- name: DropWorkRole :execrows
+DELETE FROM work_roles WHERE id = $1
+`
+
+func (q *Queries) DropWorkRole(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dropWorkRole, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const dueJobs = `-- name: DueJobs :many
@@ -10251,6 +10324,38 @@ func (q *Queries) ListExamTakes(ctx context.Context, arg ListExamTakesParams) ([
 	return items, nil
 }
 
+const listExampleParts = `-- name: ListExampleParts :many
+SELECT id, organization_id, path_id, scenario_id FROM organization_example_parts ORDER BY id
+`
+
+func (q *Queries) ListExampleParts(ctx context.Context) ([]OrganizationExamplePart, error) {
+	rows, err := q.db.QueryContext(ctx, listExampleParts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OrganizationExamplePart
+	for rows.Next() {
+		var i OrganizationExamplePart
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.PathID,
+			&i.ScenarioID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHeldRanges = `-- name: ListHeldRanges :many
 SELECT r.id, r.person_id, r.course, r.unit, b.slug, b.name, r.state, r.ends_at, r.created_at, r.exam, r.sitting
 FROM ranges r JOIN blueprints b ON b.id = r.blueprint_id WHERE NOT EXISTS (SELECT 1 FROM simulation_seats z WHERE z.range_id=r.id) ORDER BY r.id
@@ -12931,6 +13036,22 @@ func (q *Queries) MarkDestroyAttempt(ctx context.Context, arg MarkDestroyAttempt
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const markExample = `-- name: MarkExample :exec
+
+UPDATE organizations SET example = $2 WHERE id = $1
+`
+
+type MarkExampleParams struct {
+	ID      int64
+	Example string
+}
+
+// The example teams that come with Guildhall.
+func (q *Queries) MarkExample(ctx context.Context, arg MarkExampleParams) error {
+	_, err := q.db.ExecContext(ctx, markExample, arg.ID, arg.Example)
+	return err
 }
 
 const markInvitedDeleting = `-- name: MarkInvitedDeleting :execrows
@@ -18156,6 +18277,40 @@ func (q *Queries) TakeLMSResult(ctx context.Context, arg TakeLMSResultParams) (L
 		&i.Total,
 	)
 	return i, err
+}
+
+const teamsInUse = `-- name: TeamsInUse :many
+SELECT CAST(c.organization_id AS bigint) AS organization_id, 'class' AS kind FROM classes c WHERE c.organization_id IS NOT NULL
+UNION ALL SELECT w.organization_id, 'simulation' AS kind FROM simulations s JOIN work_roles w ON w.id = s.work_role_id
+`
+
+type TeamsInUseRow struct {
+	OrganizationID int64
+	Kind           string
+}
+
+// What else keeps a team or one of its Work Roles: its Classes, and the Simulations its trainers run.
+func (q *Queries) TeamsInUse(ctx context.Context) ([]TeamsInUseRow, error) {
+	rows, err := q.db.QueryContext(ctx, teamsInUse)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TeamsInUseRow
+	for rows.Next() {
+		var i TeamsInUseRow
+		if err := rows.Scan(&i.OrganizationID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const tellLMSSession = `-- name: TellLMSSession :exec

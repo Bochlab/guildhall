@@ -69,7 +69,7 @@ func (s *Server) orgErr(w http.ResponseWriter, r *http.Request, p identity.Perso
 		fail(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself), errors.Is(err, org.ErrTrainersOnly), errors.Is(err, org.ErrCertify), errors.Is(err, org.ErrEditor):
 		s.forbid(w, r, p, err.Error())
-	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen), errors.Is(err, org.ErrNotSigning), errors.Is(err, org.ErrUnsigned), errors.Is(err, org.ErrNoBook):
+	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrNotEmpty), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen), errors.Is(err, org.ErrNotSigning), errors.Is(err, org.ErrUnsigned), errors.Is(err, org.ErrNoBook):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen), errors.Is(err, catalog.ErrPipeline):
 		fail(w, http.StatusBadRequest, err.Error())
@@ -478,6 +478,33 @@ func (s *Server) setLevels(w http.ResponseWriter, r *http.Request, p identity.Pe
 		s.audit(r, "organization.levels", p.Email, "organization", pathID(r))
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// examples are the teams that come with Guildhall, and which of them an Organization has.
+func (s *Server) examples(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Examples(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) addExamples(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ExamplesRequest) {
+	out, err := s.orgs.AddExamples(r.Context(), s.asker(r), pathID(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	for _, x := range out {
+		s.audit(r, "organization.add_example", p.Email, "organization", x.TeamID, "reason", "example:"+x.Key)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) removeExamples(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ExamplesRequest) {
+	out, err := s.orgs.RemoveExamples(r.Context(), s.asker(r), pathID(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	for _, name := range out.Removed {
+		s.audit(r, "organization.remove_example", p.Email, "organization", pathID(r), "reason", "example:"+name)
+	}
+	reply(w, http.StatusOK, out)
 }
 
 // createTeam makes a team in an Organization, or in another team.

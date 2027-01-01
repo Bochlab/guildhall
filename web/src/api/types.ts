@@ -5124,6 +5124,48 @@ export interface OrgPage {
   retired: RetiredTeam[];
 }
 /**
+ * OrgExamples are the example teams that come with Guildhall, for an Owner of the whole Organization (GET /api/org/{id}/examples).
+ * Offered says that it holds nothing but examples, so that those not there yet can be added.
+ */
+export interface OrgExamples {
+  offered: boolean;
+  items: OrgExample[];
+}
+/**
+ * OrgExample is one of them. TeamID is its team once it was added, and Kept why Remove examples leaves that.
+ */
+export interface OrgExample {
+  key: string;
+  name: string;
+  description: string;
+  qualifications: string[];
+  /**
+   * Courses are those of its training by title, and Missing those of them that are not Public here. With one missing, its
+   * Work Role has no training until an Owner chooses a Path.
+   */
+  courses: string[];
+  missing: string[];
+  /**
+   * Simulation is the Scenario of its training, empty when its Course is missing.
+   */
+  simulation?: string;
+  teamId?: number /* int64 */;
+  kept?: string;
+}
+/**
+ * ExamplesRequest names example teams to add (POST /api/org/{id}/examples) or to remove (POST /api/org/{id}/examples/remove).
+ */
+export interface ExamplesRequest {
+  keys: string[];
+}
+/**
+ * ExamplesRemoved names the teams that are gone, and those that were kept with the reason.
+ */
+export interface ExamplesRemoved {
+  removed: string[];
+  kept: OrgExample[];
+}
+/**
  * RetiredTeam is a team nobody works in any more. In is what it is in.
  */
 export interface RetiredTeam {

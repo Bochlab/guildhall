@@ -8,6 +8,7 @@ import { Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/
 import { Window } from "@/components/Window"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
+import { Examples } from "./Examples"
 import { Lately } from "./Lately"
 import { pathOf, Person, Switch, topOf, WithOrg } from "./parts"
 import { Waits } from "./Waits"
@@ -45,6 +46,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
             <ol className="flex flex-wrap items-center gap-2" aria-label="Levels, the lowest first">{top.levels.map((l, i) => <li key={l.id} className="flex items-center gap-2">{i > 0 && <span aria-hidden className="text-muted">→</span>}<Badge tone="info">{l.name}</Badge></li>)}</ol>
             {top.owner && !top.parentId && <Button type="button" variant="edit" size="sm" className="mt-3.5" onClick={() => setNaming(true)}><Pencil aria-hidden /> Change the levels</Button>}
           </section>
+          {!top.parentId && <Examples top={top} />}
         </div>
       </div>
       {naming && <Levels top={top} onClose={() => setNaming(false)} />}

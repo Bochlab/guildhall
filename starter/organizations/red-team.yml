@@ -1,0 +1,63 @@
+name: Red Team
+description: Tests what the Organization relies on, with permission and within an agreed scope, and explains how to close what it finds.
+category: Security
+qualifications:
+  - name: Penetration Tester
+    level: 1
+    needs: 3
+    description: Tests systems within an agreed scope, keeps notes that others can follow, and writes up what it means.
+    path:
+      title: Penetration Tester
+      courses: [linux-first-steps, network-basics, ssh-tunnels]
+    skillbook:
+      intro: "Everything here happens in an engagement with a signed scope, or in a Range. Without a scope there is no test."
+      sections:
+        - title: Before you start
+          items:
+            - "Read the scope aloud to your trainer, and name three things that are outside it."
+            - "Prepare your machine: clean, up to date, and with a place for notes that only the team can read."
+        - title: During the test
+          items:
+            - "Map a network without disturbing it, and explain each of your choices."
+            - "Keep notes with the time of each step, so that somebody else can repeat them."
+            - "Stop and call the Team Lead when something breaks or looks like a real intruder."
+        - title: Afterwards
+          items:
+            - "Write one finding with its proof, its risk in plain words and a way to close it."
+            - "Remove what you left behind, and show the list of it."
+  - name: Penetration Tester
+    level: 2
+    needs: 1
+    description: Tests systems within an agreed scope, keeps notes that others can follow, and writes up what it means.
+    skillbook:
+      intro: "For whoever plans their own part of an engagement and looks over the work of others."
+      sections:
+        - title: The engagement
+          items:
+            - "Plan the tests of a whole engagement from its scope and its time."
+            - "Follow a weakness across more than one system, and show where it could have been stopped."
+            - "Test a fix together with whoever made it."
+        - title: The team
+          items:
+            - "Review the notes and findings of a colleague before they are sent."
+            - "Teach one technique in a Range that you chose for it."
+  - name: Team Lead
+    kind: certification
+    builds_on: {name: Penetration Tester, level: 2}
+    needs: 1
+    description: Runs an engagement from the first talk to the last report, and answers for its agreements and its scope.
+    skillbook:
+      intro: "A Team Lead is a penetration tester who also leads. Nobody starts here: bring the work of a Senior first."
+      sections:
+        - title: Agreements
+          items:
+            - "Agree on the scope, the times and the people to call with the client, and have it signed before any test."
+            - "Say no to a request outside the scope, and have the scope changed in writing when it makes sense."
+        - title: Leading
+          items:
+            - "Lead an engagement with at least two testers, and know each day where they are."
+            - "Decide to pause a test, and tell the client why within the hour."
+        - title: Closing
+          items:
+            - "Present the results to the people who decide, without a technical word that you do not explain."
+            - "Hold a look back with the team, and change one thing for the next engagement."

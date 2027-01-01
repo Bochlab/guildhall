@@ -20,6 +20,7 @@ const seconds: Record<string, number> = {
   "domain-readiness": 20,
   editor: 160,
   events: 20,
+  examples: 20,
   "failed-range": 10,
   forge: 60,
   invites: 10,

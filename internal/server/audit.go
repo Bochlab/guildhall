@@ -152,16 +152,20 @@ var allowlist = map[string]rule{
 	"skillbook.change": {key: "role", kind: "role", why: true}, "skillbook.send": {key: "role", kind: "role", why: true}, "skillbook.return": {key: "role", kind: "role", why: true},
 	"skillbook.publish": {key: "role", kind: "role", why: true}, "skillbook.drop": {key: "role", kind: "role", why: true},
 	"simulation.approve": {key: "person", kind: "person", why: true}, "simulation.take_back_approval": {key: "person", kind: "person", why: true},
-	"organization.target":     {key: "organization", kind: "organization", why: true},
-	"organization.export":     {key: "organization", kind: "organization"},
-	"class.organization":      {key: "class", kind: "class", why: true},
-	"class.create":            {key: "class", kind: "class"},
-	"class.rename":            {key: "class", kind: "class"},
-	"class.delete":            {key: "class", kind: "class"},
-	"class.add_learner":       {key: "person", kind: "person", why: true}, // why is the Class
-	"class.remove_learner":    {key: "person", kind: "person", why: true},
-	"class.add_instructor":    {key: "person", kind: "person", why: true},
-	"class.remove_instructor": {key: "person", kind: "person", why: true},
+	"organization.target": {key: "organization", kind: "organization", why: true},
+	// An example team that came with Guildhall: why is which. One that is gone has no name any more, so the Organization it
+	// was in is named.
+	"organization.add_example":    {key: "organization", kind: "organization", why: true},
+	"organization.remove_example": {key: "organization", kind: "organization", why: true},
+	"organization.export":         {key: "organization", kind: "organization"},
+	"class.organization":          {key: "class", kind: "class", why: true},
+	"class.create":                {key: "class", kind: "class"},
+	"class.rename":                {key: "class", kind: "class"},
+	"class.delete":                {key: "class", kind: "class"},
+	"class.add_learner":           {key: "person", kind: "person", why: true}, // why is the Class
+	"class.remove_learner":        {key: "person", kind: "person", why: true},
+	"class.add_instructor":        {key: "person", kind: "person", why: true},
+	"class.remove_instructor":     {key: "person", kind: "person", why: true},
 	// Shared content, settings and the Ludus link.
 	// The Forge.
 	"forge.save": {key: "project", kind: "project"}, "forge.clear": {key: "project", kind: "project"}, "forge.delete": {key: "project", kind: "project"},

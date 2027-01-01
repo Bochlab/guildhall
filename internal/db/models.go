@@ -570,6 +570,13 @@ type Organization struct {
 	RetiredAt   Time
 }
 
+type OrganizationExamplePart struct {
+	ID             int64
+	OrganizationID int64
+	PathID         sql.NullInt64
+	ScenarioID     sql.NullInt64
+}
+
 type OrganizationPerson struct {
 	OrganizationID int64
 	PersonID       int64

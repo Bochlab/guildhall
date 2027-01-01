@@ -2,7 +2,7 @@ import { Crown } from "lucide-react"
 import { lazy, Suspense, useCallback, useMemo } from "react"
 import { Link } from "react-router"
 import type { ChartPerson, ChartTeam, Waiting } from "@/api/types"
-import { Avatar, Loading, nameOf, Note, PageHeader } from "@/components/ui"
+import { Avatar, Button, EmptyState, Loading, nameOf, Note, PageHeader } from "@/components/ui"
 import { people, plural } from "@/lib/course"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
@@ -29,6 +29,11 @@ function Whole({ one, all, go }: { one: ChartTeam; all: ChartTeam[]; go: (id: nu
         <Switch all={tops} one={top} go={go} />
       </PageHeader>
       {works && waits > 0 && <Note tone="warn" className="mb-4"><b>{waits} {waits === 1 ? "thing waits" : "things wait"} for your answer.</b> <Link to="/org/manage" className="font-semibold underline">Answer</Link></Note>}
+      {top.owner && tree.length === 1 && !rolesIn(top) && (
+        <div className="mb-5"><EmptyState art="/art/empty-people.png" title="Nothing is set up here yet" action={<><Button asChild><Link to={`/org/manage?org=${top.id}&examples=1`}>Add examples</Link></Button><Button asChild variant="normal"><Link to={`/org/teams?org=${top.id}`}>Make your own teams</Link></Button></>}>
+          Start with example teams, to see how Work Roles, training and a Skillbook belong together. You can change them, and remove them again.
+        </EmptyState></div>
+      )}
       <div className="grid gap-5">
         <section aria-labelledby="chart" className="max-lg:hidden">
           <h2 id="chart" className="section-title mb-3">At a glance</h2>

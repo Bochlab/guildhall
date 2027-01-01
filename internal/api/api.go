@@ -3897,6 +3897,40 @@ type OrgPage struct {
 	Retired []RetiredTeam `json:"retired"`
 }
 
+// OrgExamples are the example teams that come with Guildhall, for an Owner of the whole Organization (GET /api/org/{id}/examples).
+// Offered says that it holds nothing but examples, so that those not there yet can be added.
+type OrgExamples struct {
+	Offered bool         `json:"offered"`
+	Items   []OrgExample `json:"items"`
+}
+
+// OrgExample is one of them. TeamID is its team once it was added, and Kept why Remove examples leaves that.
+type OrgExample struct {
+	Key            string   `json:"key"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	Qualifications []string `json:"qualifications"`
+	// Courses are those of its training by title, and Missing those of them that are not Public here. With one missing, its
+	// Work Role has no training until an Owner chooses a Path.
+	Courses []string `json:"courses"`
+	Missing []string `json:"missing"`
+	// Simulation is the Scenario of its training, empty when its Course is missing.
+	Simulation string `json:"simulation,omitempty"`
+	TeamID     int64  `json:"teamId,omitempty"`
+	Kept       string `json:"kept,omitempty"`
+}
+
+// ExamplesRequest names example teams to add (POST /api/org/{id}/examples) or to remove (POST /api/org/{id}/examples/remove).
+type ExamplesRequest struct {
+	Keys []string `json:"keys"`
+}
+
+// ExamplesRemoved names the teams that are gone, and those that were kept with the reason.
+type ExamplesRemoved struct {
+	Removed []string     `json:"removed"`
+	Kept    []OrgExample `json:"kept"`
+}
+
 // RetiredTeam is a team nobody works in any more. In is what it is in.
 type RetiredTeam struct {
 	ID          int64  `json:"id"`

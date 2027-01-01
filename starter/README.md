@@ -14,6 +14,7 @@ tar czf starter.tar.gz -C starter .
 - `courses/linux-first-steps/` launches `kali-desktop`, so that design is published first (`guildhall check` says so with exit code 4).
 - `courses/linux-basics/`, `windows-server-basics/`, `network-basics/`, `ssh-tunnels/` and `active-directory-basics/`: the basics for administrators, to take in this order. Each has lessons, a knowledge check, one Range Unit, flashcards, a sheet and a quiz.
 - `courses/sort-the-inbox/`: a CTF for beginners on `kali-desktop`.
+- `organizations/`: the example teams that an Owner adds to an empty Organization. They use the Courses above for their training.
 - `.agents/skills/`: how an AI agent, or you, makes a good Course, Range design and banner. Guildhall gives the same text over MCP.
 
 Apache-2.0: see [LICENSE](LICENSE). Use it as the start of your own content.

@@ -202,6 +202,14 @@ erDiagram
 | `skillbook_signatures` | person in the role, line item, **meaning number**, trainer, date, note, the Simulation it rests on, and why it was withdrawn if it was. An index lets one count for an item and meaning, so two trainers at once sign it once |
 | `readiness_targets` | how many people a team needs in a Work Role, besides the teams in it |
 
+### `0020`: what an example brought with it
+
+| Table | Holds |
+| --- | --- |
+| `organization_example_parts` | the Paths and Scenarios that came with an example team, so that they can go with the last team that uses them |
+
+`organizations.example` is from `0015`. It holds the key of the example and a digest of what the team was when it was made.
+
 Who signed or decided is a link to `people`, never a copied email. So erasing a person needs no step for these tables: the link empties, the signature counts on, and the page says "somebody who is gone". `people.name` goes with its row. `TestErasingLeavesNoName` and `TestWhatAnErasedTrainerSignedStays` prove both.
 
 ## How a Skillbook changes
@@ -260,9 +268,15 @@ The statements of what people did in Courses can be read today, by a [record rea
 
 ## Examples that ship with it
 
-An empty Org offers **Add examples**: Help Desk, Networking Team, Red Team, Blue Team and SOC. Each has one to three Work Roles with a short Skillbook, a pipeline of the Courses that come with Guildhall and a Simulation where one fits. They show how the parts connect, and an Owner edits them like their own.
+An Owner whose Organization has no teams and no qualifications finds **Add examples** on Org > Home, and under Management. They are teams: Help Desk, Networking Team, Red Team, Blue Team and SOC. Each has one or two Work Roles with a short Skillbook and a readiness target. The first level of each has training: a Path of the Courses that come with Guildhall, and a Simulation where one fits. The Red Team also has a certification, Team Lead, for a senior penetration tester who runs the engagement and answers for its agreements and scope.
 
-They are files under `starter/`, not rows added by an upgrade, so nobody finds them uninvited. **Remove examples** deletes each one that nobody has joined and lists those it kept.
+- **They are files** under `starter/organizations/`, inside the program. An upgrade adds none by itself, so nobody finds them uninvited. They are offered only while the Organization has nothing of its own, so that an example never mixes with real teams.
+- **They are ordinary rows once they are there.** An Owner changes them like their own.
+- **Training needs Courses that are Public.** Without them the team comes without its Path, and the window names the Courses an Admin can publish first. A Path of an example is in Learn for everybody, as every Path is, and two Organizations share one.
+- **Remove examples takes only what nobody used or changed.** An example stays when somebody belongs to it, when anybody has, had or asked for a Work Role in it, when a Class belongs to it or its trainers run a Simulation, when a certification of another team builds on it, and when anything in it differs from what was added. The window says what stays and why before anything goes, and the server asks again when it removes. The Paths and Scenarios go when nothing else uses them.
+- **Programs cannot add or remove them.** An Owner does it once, on a page, so it has private routes and no tool.
+
+`TestExamplesAreAddedAndRemovedWithoutLosingARecord` proves that no record goes, on SQLite and Postgres.
 
 ## Build order
 

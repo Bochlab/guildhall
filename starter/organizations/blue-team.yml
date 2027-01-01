@@ -1,0 +1,42 @@
+name: Blue Team
+description: Keeps systems hard to break into, and brings them back in order when somebody did.
+category: Security
+qualifications:
+  - name: Incident Responder
+    level: 1
+    needs: 2
+    description: Finds out what happened on a system, stops it from spreading and brings it back with the people who own it.
+    path:
+      title: Incident Responder
+      courses: [file-permissions, linux-basics, windows-server-basics]
+    skillbook:
+      intro: "Practice each item in a Range first. In a real incident, work beside somebody who is certified."
+      sections:
+        - title: The first hour
+          items:
+            - "Write down who reported what and when, and keep that list for the whole incident."
+            - "Decide with the owner of a system whether it stays on, and say what is lost either way."
+            - "Copy the logs to a safe place before anybody restarts anything."
+        - title: Finding out
+          items:
+            - "Name the accounts, programs and connections that do not belong on a server."
+            - "Put events from two systems into one timeline."
+        - title: Back to normal
+          items:
+            - "Bring a system back from a backup, and prove that it is clean."
+            - "Write down what would have shown it a day earlier."
+  - name: Incident Responder
+    level: 2
+    needs: 1
+    description: Finds out what happened on a system, stops it from spreading and brings it back with the people who own it.
+    skillbook:
+      intro: "For whoever leads an incident."
+      sections:
+        - title: Leading
+          items:
+            - "Lead an incident with more than one team, and keep one person who speaks for it."
+            - "Hand an incident over at the end of a shift without losing a thread."
+        - title: Learning from it
+          items:
+            - "Hold a review without blame, and follow its tasks until they are done."
+            - "Run an exercise for the team from something that really happened."
