@@ -891,7 +891,7 @@ func (c *Catalog) SimulationDirectory(ctx context.Context, by identity.Login) ([
 	var list []api.SimulationRow
 	for _, r := range rows {
 		if len(list) == 0 || list[len(list)-1].ID != r.ID {
-			list = append(list, api.SimulationRow{Cancelled: r.Cancelled, ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time})
+			list = append(list, api.SimulationRow{Cancelled: r.Cancelled, ID: r.ID, Name: r.Name, State: r.State, StartsAt: r.StartsAt.Time, Style: r.Style, Banner: r.Banner})
 		}
 		run := &list[len(list)-1]
 		if r.Access == SeatOpen {

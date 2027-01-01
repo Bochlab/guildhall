@@ -167,3 +167,50 @@ func TestActiveCountsTries(t *testing.T) {
 		t.Errorf("after the pass: %v tries at %v", r["tries"], r["nextUnit"])
 	}
 }
+
+// The cards of Teach count what the pages behind them name: who takes a Course, and how much of what a Class was given is
+// passed, its Campaigns' Courses among it and each Course once. Nobody takes a Course of a Campaign before they open it.
+func TestTeachingCountsAddUp(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	a.start()
+	admin := a.adminCookie()
+	teacher := a.addPerson("coach@example.com", false, true)
+	sam, kim := a.addPerson("sam@example.com", false, false), a.addPerson("kim@example.com", false, false)
+	a.approvedKali(admin)
+	a.publicCourse(admin, "work", oneFlagCourse())
+	a.publicCourse(admin, "after", oneFlagCourse())
+	day, empty := a.newClass(teacher, "Day shift").body["id"], a.newClass(teacher, "Night shift").body["id"]
+	for _, email := range []string{"sam@example.com", "kim@example.com"} {
+		a.joinClass(teacher, a.personID(admin, email), day)
+	}
+	a.must(201, a.assign(teacher, map[string]any{"kind": "course", "slug": "work", "classIds": []any{day}}))
+	a.must(201, a.assign(teacher, map[string]any{"kind": "campaign", "title": "Both", "goal": "Do it.", "courses": []any{"work", "after"}, "classIds": []any{day}}))
+	a.passOne(sam, "guildhallp3", "work")
+	a.launchUnit(kim, "work", "one")
+	got := a.must(200, a.do("GET", "/api/teaching/counts", nil, "Cookie", teacher))
+	for _, x := range sliceOf(got["courses"]) {
+		x := x.(map[string]any)
+		want := map[string]string{"work": "2 1 1", "after": "0 0 0"}[x["slug"].(string)]
+		if now := fmt.Sprint(x["people"], " ", x["passed"], " ", x["underWay"]); now != want {
+			t.Errorf("%v: %s, not %s", x["slug"], now, want)
+		}
+	}
+	for _, x := range sliceOf(got["classes"]) {
+		x := x.(map[string]any)
+		want := map[any]string{day: "2 1 4", empty: "0 0 0"}[x["id"]]
+		if now := fmt.Sprint(x["courses"], " ", x["passed"], " ", x["all"]); now != want {
+			t.Errorf("Class %v: %s, not %s", x["id"], now, want)
+		}
+	}
+	if len(sliceOf(got["courses"])) != 2 || len(sliceOf(got["classes"])) != 2 {
+		t.Errorf("counted %v", got)
+	}
+	// The list of Courses says by what each picture is chosen.
+	for _, x := range sliceOf(a.page(teacher, "/api/courses/page?published=1")["items"]) {
+		d, _ := x.(map[string]any)["design"].(map[string]any)
+		if d == nil || d["id"] == nil || d["banner"] != true || len(sliceOf(d["vms"])) == 0 {
+			t.Errorf("the picture of a Course: %v", d)
+		}
+	}
+}

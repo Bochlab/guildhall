@@ -2751,12 +2751,13 @@ WHERE range_id = CAST(@equipment AS bigint);
 
 -- name: SimulationDirectory :many
 -- No instructions, identities, attempts or deployment logs on the directory and Home.
-SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,z.access,
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,CAST(coalesce(c.style,'') AS text) AS style,CAST(CASE WHEN bp.banner IS NULL THEN 0 ELSE bp.id END AS bigint) AS banner,z.range_id,z.last_range,z.problem,z.access,
  EXISTS (SELECT 1 FROM simulation_help h WHERE h.simulation_id=s.id AND h.person_id=z.person_id AND h.resolved IS NULL) AS needs_help,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
  CAST(coalesce(r.state,'') AS text) AS range_state
-FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
+FROM simulations s JOIN scenarios sc ON sc.id=s.scenario_id JOIN blueprints bp ON bp.id=sc.blueprint_id LEFT JOIN courses c ON c.id=sc.course_id
+JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
 LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
 ORDER BY s.id DESC;

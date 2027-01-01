@@ -46,7 +46,7 @@ func TestApprovalInstallsOnlyTheReleasesOwnNewCode(t *testing.T) {
 	_, deps := a.dependencies(cookie)
 	xrdp := deps["role guildhall_xrdp"]
 	if xrdp["status"] != "approved" || xrdp["installed"] != true || xrdp["installedAt"] == nil ||
-		!slices.Equal(usedByLabels(xrdp["usedBy"]), []string{"Kali desktop v1.0.0", "Linux server v1.0.0", "SSH gateway v1.0.0", "Small network v1.0.0"}) {
+		!slices.Equal(usedByLabels(xrdp["usedBy"]), []string{"Kali desktop v1.0.1", "Linux server v1.0.0", "SSH gateway v1.0.0", "Small network v1.0.0"}) {
 		t.Fatalf("xrdp row: %v", xrdp)
 	}
 	if tpl := deps["template kali-x64-desktop-template"]; tpl["status"] != "approved" || tpl["build"] != "not built" {
@@ -128,7 +128,7 @@ func TestAnAdminInstallsADependencyOnLudusAndSeesWhatItAffects(t *testing.T) {
 		t.Fatalf("kali template: %q", st)
 	}
 
-	// A new version of the role in a Candidate would replace the copy Kali desktop v1.0.0 runs. An Admin lets it in, for
+	// A new version of the role in a Candidate would replace the copy Kali desktop v1.0.1 runs. An Admin lets it in, for
 	// a test run, and its install fails; installing it from the Admin page Roles and templates says whose copy it replaced.
 	a.editContent(map[string]func(string) string{
 		"ansible/roles/guildhall_xrdp/tasks/main.yml": func(s string) string { return s + "\n- name: One more step\n  ansible.builtin.debug: {}\n" },
@@ -140,7 +140,7 @@ func TestAnAdminInstallsADependencyOnLudusAndSeesWhatItAffects(t *testing.T) {
 			newRole = d
 		}
 	}
-	if newRole["installed"] != false || !slices.Equal(toStrings(newRole["affects"]), []string{"Kali desktop v1.0.0"}) {
+	if newRole["installed"] != false || !slices.Equal(toStrings(newRole["affects"]), []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("the new role version: %v", newRole)
 	}
 	if r := a.approveDependency(admin, newRole["id"]); r.status != 204 {
@@ -152,7 +152,7 @@ func TestAnAdminInstallsADependencyOnLudusAndSeesWhatItAffects(t *testing.T) {
 	if r := a.install(admin, newRole["id"]); r.status != 204 {
 		t.Fatalf("install the new version: %d %v", r.status, r.body)
 	}
-	if l := a.lastAudit(); l["action"] != "catalog.install_dependency" || !slices.Equal(toStrings(l["affects"]), []string{"Kali desktop v1.0.0"}) {
+	if l := a.lastAudit(); l["action"] != "catalog.install_dependency" || !slices.Equal(toStrings(l["affects"]), []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("audit: %v", l)
 	}
 	if got := a.ludus.Installs(); len(got) != 2 || !strings.Contains(got[1].Files["tasks/main.yml"], "One more step") {

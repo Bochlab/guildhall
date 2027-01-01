@@ -94,24 +94,24 @@ func TestInstallNamesEveryApprovedBlueprintThatRunsTheName(t *testing.T) {
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
-	a.approvedKali(admin) // Kali desktop v1.0.0 on role version 1, installed
+	a.approvedKali(admin) // Kali desktop v1.0.1 on role version 1, installed
 	v2 := a.newXrdpVersion(admin, "Two")
 	if r := a.install(admin, v2["id"]); r.status != 204 {
 		t.Fatalf("install v2: %d %v", r.status, r.body)
 	}
 	v3 := a.newXrdpVersion(admin, "Three")
-	if got := toStrings(v3["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.0"}) {
+	if got := toStrings(v3["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("installing v3 affects: %v", got)
 	}
 	// A repair of the installed copy changes what Kali desktop runs too.
 	v2 = a.dependencyRows(admin, "role", "guildhall_xrdp")[1]
-	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.0"}) {
+	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("reinstalling v2 affects: %v", got)
 	}
 	if r := a.install(admin, v2["id"]); r.status != 204 {
 		t.Fatalf("reinstall v2: %d %v", r.status, r.body)
 	}
-	if l := a.lastAudit(); l["action"] != "catalog.install_dependency" || !slices.Equal(toStrings(l["affects"]), []string{"Kali desktop v1.0.0"}) {
+	if l := a.lastAudit(); l["action"] != "catalog.install_dependency" || !slices.Equal(toStrings(l["affects"]), []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("audit of the repair: %v", l)
 	}
 }

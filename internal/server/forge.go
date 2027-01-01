@@ -62,6 +62,7 @@ var (
 		"/mcp",
 		"GET /api/me",
 		"GET /api/org/chart",
+		"GET /api/org/people/{id}/profile",
 		"GET /api/work-roles/{id}/holders/page",
 		"GET /api/work-roles/{id}/skillbook",
 		"GET /api/work-roles/{id}/skillbook/{number}",

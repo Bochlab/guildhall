@@ -2323,6 +2323,51 @@ export interface CourseRow {
    * Ranks are those its Range Units launch at, by Range design: the published version's, and none until there is one.
    */
   ranks: { [key: string]: string};
+  /**
+   * Banner is true when the version shown brought a picture of its own. Tags are its own, and Design is the published
+   * Range design it launches first, whose picture stands for it otherwise.
+   */
+  banner: boolean;
+  tags: string[];
+  design?: CourseDesign;
+}
+/**
+ * CourseDesign is what the picture of a Range design is chosen by.
+ */
+export interface CourseDesign {
+  id: number /* int64 */;
+  banner: boolean;
+  tags: string[];
+  vms: VM[];
+}
+/**
+ * TeachingCounts is how far people are in each Course and each Class, in sums (GET /api/teaching/counts): what the cards of
+ * Teach show besides what their lists hold.
+ */
+export interface TeachingCounts {
+  courses: CourseCount[];
+  classes: ClassCount[];
+}
+/**
+ * CourseCount is how many take a Course, and how many of them passed or are at work in it.
+ */
+export interface CourseCount {
+  slug: string;
+  people: number /* int */;
+  passed: number /* int */;
+  underWay: number /* int */;
+}
+/**
+ * ClassCount is what a Class was assigned, its Campaigns' Courses among it, taken once for each member: Passed of All, and
+ * how many members are past due in one of them. Last is when one of them last worked on it.
+ */
+export interface ClassCount {
+  id: number /* int64 */;
+  courses: number /* int */;
+  passed: number /* int */;
+  all: number /* int */;
+  pastDue: number /* int */;
+  last?: string /* RFC 3339 */;
 }
 /**
  * DesignRow is a Range design in the list of them, as CourseRow is a Course.
@@ -4749,6 +4794,11 @@ export interface SeatChange {
   review: string;
 }
 export interface SimulationRow {
+  /**
+   * Style and Banner choose its picture, as a Simulation's.
+   */
+  style: string;
+  banner?: number /* int64 */;
   lead?: OrgFace;
   /**
    * Nobody is true when only an Admin may run it any more.
@@ -4894,6 +4944,32 @@ export interface Holder extends OrgFace {
   teams: RoleName[];
   others: ChartRole[];
   disabled: boolean; // cannot sign in; only those who answer for it read of them
+}
+/**
+ * OrgProfile is somebody as the others in their Organization see them (GET /api/org/people/{id}/profile): what the chart says of them, in
+ * one place. How far they are is there for the person and for whoever decides in that qualification.
+ */
+export interface OrgProfile extends OrgFace {
+  disabled: boolean; // cannot sign in; only those who run it read of them
+  places: ProfileTeam[];
+  roles: ProfileRole[];
+}
+/**
+ * ProfileTeam is an Organization or team somebody is right in.
+ */
+export interface ProfileTeam extends RoleName {
+  within: string[];
+  owner: boolean;
+}
+/**
+ * ProfileRole is a qualification somebody has. Opens is true when whoever asks may open their way through it.
+ */
+export interface ProfileRole extends ChartRole {
+  category: string;
+  organization: string;
+  steps: number /* int */; // how many proficiency levels the Organization has
+  standing?: Standing;
+  opens: boolean;
 }
 /**
  * Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the

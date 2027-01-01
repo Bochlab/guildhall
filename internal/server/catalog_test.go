@@ -76,7 +76,7 @@ func TestAReleaseMakesACandidateAndTheSameContentAgainMakesNone(t *testing.T) {
 	if kali["projectId"] != float64(a.projectID("blueprints/kali-desktop")) {
 		t.Fatalf("the project of a release: %v", kali["projectId"])
 	}
-	if len(bs) != 1 || kali["id"] != r.body["blueprintId"] || kali["status"] != "candidate" || kali["version"] != "1.0.0" ||
+	if len(bs) != 1 || kali["id"] != r.body["blueprintId"] || kali["status"] != "candidate" || kali["version"] != "1.0.1" ||
 		kali["submittedBy"] != adminEmail || !strings.Contains(kali["rangeConfig"].(string), "guildhall_xrdp") {
 		t.Fatalf("Range designs: %v", bs)
 	}
@@ -185,7 +185,7 @@ func TestOnlyAuthorsWorkInTheForgeAndTraineesSeeNoCandidates(t *testing.T) {
 	if status := forge(author); status != 200 {
 		t.Fatalf("Author Forge: %d", status)
 	}
-	a.editContent(map[string]func(string) string{"blueprints/ad-basic/blueprint.yml": func(s string) string { return strings.Replace(s, "version: 1.0.0", "version: 1.1.0", 1) }})
+	a.editContent(map[string]func(string) string{"blueprints/ad-basic/blueprint.yml": func(s string) string { return strings.Replace(s, "version: 1.0.1", "version: 1.1.0", 1) }})
 	if r := a.submit(author, "ad-basic"); r.status != 200 || r.body["state"] != "review" {
 		t.Fatalf("Author submit: %d %v", r.status, r.body)
 	}

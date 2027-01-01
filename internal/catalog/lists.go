@@ -3,6 +3,8 @@ package catalog
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/db"
@@ -117,19 +119,38 @@ func (c *Catalog) CourseRows(ctx context.Context, published bool) ([]api.CourseR
 	if err != nil {
 		return nil, err
 	}
-	rank := map[string]string{}
+	rank, design := map[string]string{}, map[string]db.Blueprint{}
 	for _, b := range designs {
 		if b.Status == "approved" {
-			rank[b.Slug] = b.Rank.String
+			rank[b.Slug], design[b.Slug] = b.Rank.String, b
 		}
+	}
+	versions, err := db.Or(ctx, c.pool).ListCourses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tags := map[int64][]string{}
+	for _, v := range versions {
+		tags[v.ID] = v.Tags
+	}
+	banners, err := db.Or(ctx, c.pool).ListCourseBanners(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out, titles := []api.CourseRow{}, map[string]int{}
 	for _, e := range oneEach(list, func(x api.Course) (string, int64, string) { return x.Slug, x.ID, x.Status }) {
 		if published && e.shown.Status == "candidate" {
 			continue
 		}
-		row := api.CourseRow{Shown: e.shown, Newer: e.newer, Ranks: map[string]string{}}
+		row := api.CourseRow{Shown: e.shown, Newer: e.newer, Ranks: map[string]string{}, Banner: slices.Contains(banners, e.shown.ID), Tags: append([]string{}, tags[e.shown.ID]...)}
 		for _, u := range e.shown.Units {
+			if b, ok := design[u.Blueprint]; ok && u.Kind == KindRange && row.Design == nil {
+				look := api.Blueprint{Slug: b.Slug, RangeConfig: b.RangeConfig}
+				if err := describe(&look); err != nil {
+					return nil, fmt.Errorf("Range design %s: %w", b.Slug, err)
+				}
+				row.Design = &api.CourseDesign{ID: b.ID, Banner: b.Banner != nil, Tags: append([]string{}, b.Tags...), VMs: look.VMs}
+			}
 			if r := rank[u.Blueprint]; u.Kind == KindRange && r != "" {
 				row.Ranks[u.Blueprint] = r
 			}
