@@ -9,7 +9,7 @@ import { Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHea
 import { ConfirmWindow, Window } from "@/components/Window"
 import { people, plural } from "@/lib/course"
 import { day } from "@/lib/format"
-import { titleOf } from "@/lib/roles"
+import { inBrief, titleOf } from "@/lib/roles"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
@@ -67,9 +67,9 @@ function One({ b, asked }: { b: Book; asked: number }) {
       {!live && number > 0 && <ReadState query={old} what={`version ${number}`} />}
       {v && (
         <div className={preparing || b.answers && !live ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]" : "max-w-5xl"}>
-          <div className="grid min-w-0 gap-5">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
             {preparing && <p className="text-small text-muted xl:hidden"><a href="#approve" className="underline">What it changes, and who approves it</a></p>}
-            {!live && v.changes ? <Note tone="info">This is version {v.number} as it was published{v.publishedAt && `, ${day(v.publishedAt)}`}, with what it changed in the one before.</Note> : null}
+            {!live && v.changes ? <Note tone="info">This is version {v.number} as it was published{v.publishedAt && `, ${day(v.publishedAt)}`}{b.versions.some((x) => x.number < v.number) && ", with what it changed in the one before"}.</Note> : null}
             {(v.intro || edits) && (
               <section aria-labelledby="intro" className="panel">
                 <h2 id="intro" className="section-title">What it is about{v.newIntro && <Badge tone="info">Changed</Badge>}</h2>
@@ -98,7 +98,7 @@ function Line({ l, n, first, onEdit, undo }: { l: BookLine; n: number; first: bo
       <span className="w-5 flex-none text-right text-muted" aria-hidden>{n}</span>
       <div className="grid min-w-[min(100%,14rem)] flex-1 gap-1.5">
         {tone && !first && <span><Badge tone={tone}>{word}</Badge></span>}
-        {l.was && !out && <del className="block text-muted"><span className="sr-only">Before: </span>{l.was}</del>}
+        {l.was && !out && <del className="block text-muted"><span className="sr-only">Before: </span><Words text={l.was} /></del>}
         {out ? <del className="text-muted"><Asks x={l} /></del> : <Asks x={l} />}
         {l.change && !first && (l.byEmail || l.reason) && <p className="text-small text-muted">{l.byEmail && nameOf(l.byEmail, l.byName)}{l.reason && `: “${l.reason}”`}</p>}
       </div>
@@ -123,7 +123,7 @@ function Undo({ b, v, l }: { b: Book; v: BookVersion; l: BookLine }) {
   const m = useChange(b, v), fresh = l.change === "new"
   return (
     <>
-      <Button type="button" variant={fresh ? "danger" : "normal"} size="sm" disabled={m.isPending} onClick={() => m.mutate({ change: { id: l.id, revision: l.revision, undo: true } })}>{fresh ? <><Trash2 aria-hidden /> Take out</> : <><Undo2 aria-hidden /> Undo</>}<span className="sr-only">: {l.text || l.scenario}</span></Button>
+      <Button type="button" variant={fresh ? "danger" : "normal"} size="sm" disabled={m.isPending} onClick={() => m.mutate({ change: { id: l.id, revision: l.revision, undo: true } })}>{fresh ? <><Trash2 aria-hidden /> Take out</> : <><Undo2 aria-hidden /> Undo</>}<span className="sr-only">: {inBrief(l.text) || l.scenario}</span></Button>
       {m.isError && <span role="alert" className="basis-full text-small text-danger">{m.error.message}</span>}
     </>
   )
@@ -160,7 +160,7 @@ function LineWindow({ b, v, line: l, section = "", onClose }: { b: Book; v?: Boo
             {beside.length > 0 && <div><Label htmlFor={ids + "b"} className="mb-1.5 text-small font-semibold">Place</Label>
               <select id={ids + "b"} className="input" value={before ?? ""} onChange={(e) => setBefore(e.target.value === "" ? undefined : Number(e.target.value))}>
                 <option value="">{l && under === l.section ? "Where it is" : "Last in the section"}</option>{l && under === l.section && <option value={0}>Last in the section</option>}
-                {beside.map((x) => <option key={x.id} value={x.id}>Before: {(x.text || x.scenario || "").slice(0, 60)}</option>)}
+                {beside.map((x) => <option key={x.id} value={x.id}>Before: {(inBrief(x.text) || x.scenario || "").slice(0, 60)}</option>)}
               </select></div>}
           </div>
           {mustSay && <fieldset className="grid gap-2"><legend className="mb-1.5 text-small font-semibold">Beside version {b.published!.number}, what is different?</legend>

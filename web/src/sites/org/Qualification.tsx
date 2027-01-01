@@ -71,8 +71,8 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
         </nav>
       )}
       {h.archived && !all && <Note tone="info" className="mb-5">Nobody can ask for it or be put in it. Everybody in it stays, with the whole record.</Note>}
-      <div className={w && !all ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]" : undefined}>
-        <div className="grid min-w-0 gap-6">
+      <div className={w && !all ? "grid items-start gap-5 min-[90rem]:grid-cols-[minmax(0,1fr)_minmax(17rem,26rem)]" : undefined}>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           {w && asking.length > 0 && (
             <section aria-labelledby="asking">
               <h2 id="asking" className="section-title mb-3">Asking for it <span className="count">{asking.length}</span></h2>

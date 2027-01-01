@@ -5,6 +5,7 @@ import { api } from "@/api/client"
 import type { RunItem, SeatApproval, SignReply, SignRequest, Simulation, SimulationSeat } from "@/api/types"
 import { Badge, Button, nameOf, Note } from "@/components/ui"
 import { day } from "@/lib/format"
+import { inBrief } from "@/lib/roles"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
@@ -40,7 +41,7 @@ export function Approval({ sim, seat, items }: { sim: Simulation; seat: Simulati
       </div>
       {items.map((x) => (
         <div key={`${x.roleId} ${x.id}`} className="flex flex-wrap items-center justify-between gap-2">
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><Link className="font-semibold hover:text-accent" to={`/org/qualifications/${x.roleId}/people/${x.person.id}`}>Skillbook of {x.role}</Link><span className="line-clamp-2 text-muted">{x.text}</span></span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><Link className="font-semibold hover:text-accent" to={`/org/qualifications/${x.roleId}/people/${x.person.id}`}>Skillbook of {x.role}</Link><span className="line-clamp-2 text-muted">{inBrief(x.text)}</span></span>
           {x.signed ? <Badge tone="ok"><Check aria-hidden />Signed</Badge> : <Button size="sm" variant="normal" disabled={sign.isPending} onClick={() => sign.mutate(x)}><PenLine aria-hidden /> Sign<span className="sr-only"> it for {name}</span></Button>}
         </div>
       ))}

@@ -30,7 +30,7 @@ export function WayThrough({ w }: { w: WorkRole }) {
             {asks ? <>
               <Training p={w.pipeline} total={active.length} />
               <p className="mt-3 text-small text-muted">It opens no Course to anybody. Give Courses through a Class or Campaign, and plan Simulations in Teach.</p>
-            </> : <p className="text-small text-muted">It asks for none: nobody becomes Qualified by themself. Choose a Path and Simulations, and whoever finishes them is.</p>}
+            </> : <p className="text-small text-muted">It asks for none: nobody becomes Qualified by themself. Choose a Path and Simulations, and whoever finishes them becomes Qualified.</p>}
             {edits && <Button type="button" variant={asks ? "edit" : "add"} size="sm" className="mt-3.5" onClick={() => setSetting(true)}>{asks ? <><Pencil aria-hidden /> Change the training</> : <><Plus aria-hidden /> Add training</>}</Button>}
           </section>
           <section className="panel" aria-labelledby="skillbook">

@@ -10,3 +10,6 @@ export function todo(x: LearnRole) {
   if (x.standing?.stage === "qualified" && x.askBook) return "Ask for the Skillbook to go on."
   return ""
 }
+
+/** The first line of a line item without its Markdown, for where there is room for one line only. */
+export const inBrief = (text: string) => (text.trim().split("\n")[0] ?? "").replace(/^(#+|[-*+>]|\d+[.)])\s+/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|~~|`)(.+?)\1/g, "$2").replace(/(^|[^\w*])[*_](\S[^*_]*?)[*_](?!\w)/g, "$1$2")

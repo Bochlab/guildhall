@@ -57,21 +57,21 @@ function One({ w }: { w: RoleWay }) {
       </div>
       {steps.length > 1 && <section aria-labelledby="way" className="mb-6"><h2 id="way" className="section-title mb-3">{active ? "Your way" : "The way through it"}</h2><Steps steps={steps} label="The way through it" /></section>}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           {(w.pipeline.steps.length > 0 || w.pipeline.hidden) && !shown && <Train w={w} active={active} />}
           <section aria-labelledby="book">
             <h2 id="book" className="section-title mb-3">Skillbook{s.version > 0 && <span className="count">Version {s.version}</span>}</h2>
             {!s.version ? <p className="panel none">It has no Skillbook yet. Its trainers write one: what you show on the job before you work alone.</p> : (
               <div className="grid gap-4">
                 {shown ? <div className="grid gap-1.5"><Bar label="Signed" value={s.signed} max={s.items} /><p className="text-small text-muted">{s.signed} of {s.items} signed. Show each to a trainer, who signs it here.</p></div>
-                  : <div className="panel none"><p>{active ? "This is what you will show. Trainers sign once your Skillbook is open." : "This is what somebody with it can show."}</p>{w.askBook && !first && <Button type="button" variant="normal" size="sm" onClick={() => setDoing("ask-skillbook")}>Ask for it early</Button>}</div>}
+                  : <div className="panel none"><p>{active ? "This is what you will show. Trainers sign once your Skillbook is open." : "This is what somebody with it can show."}</p>{w.askBook && !first && <Button type="button" variant="normal" size="sm" className="ml-auto" onClick={() => setDoing("ask-skillbook")}>Ask for it early</Button>}</div>}
                 {w.intro && <div className="panel"><Words text={w.intro} /></div>}
                 <Sections items={w.items} row={(x, n) => (
                   <>
                     <span className="w-5 flex-none text-right text-muted" aria-hidden>{n}</span>
                     <div className="grid min-w-[min(100%,14rem)] flex-1 gap-1.5"><Asks x={x} />{x.before?.map((b) => <SignedBy key={b.id} s={b} run={(r) => `/simulations/${r}`} />)}</div>
-                    {shown && (x.signature ? <span className="flex flex-[0_1_15rem] items-start gap-2"><Check className="mt-0.5 size-4 flex-none text-green" aria-label="Signed" /><SignedBy s={x.signature} run={(r) => `/simulations/${r}`} /></span>
-                      : <span className="flex flex-[0_1_15rem] items-center gap-2 text-small text-muted"><Circle className="size-4 flex-none" aria-hidden />{x.before?.some((b) => !b.withdrawnAt) ? "It asks for something else now: show it again" : "Not signed"}</span>)}
+                    {shown && (x.signature ? <span className="flex flex-[0_1_17rem] items-start gap-2"><Check className="mt-0.5 size-4 flex-none text-green" aria-label="Signed" /><SignedBy s={x.signature} run={(r) => `/simulations/${r}`} /></span>
+                      : <span className="flex flex-[0_1_17rem] items-center gap-2 text-small text-muted"><Circle className="size-4 flex-none" aria-hidden />{x.before?.some((b) => !b.withdrawnAt) ? "It asks for something else now: show it again" : "Not signed"}</span>)}
                   </>
                 )} />
               </div>

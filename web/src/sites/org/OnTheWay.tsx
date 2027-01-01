@@ -87,7 +87,7 @@ function One({ w }: { w: RoleWay }) {
           {sign.isError && !run && <Note tone="bad" role="alert" className="mt-3">{sign.error.message}</Note>}
           {sign.isSuccess && <p role="status" className="mt-3 text-small text-muted">{sign.data.signed ? `${plural(sign.data.signed, "line item")} signed.` : "Somebody else had signed that already."}</p>}
         </section>
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           {train}
           <section className="panel" aria-labelledby="history">
             <h2 id="history" className="section-title">What was decided</h2>
@@ -183,7 +183,7 @@ function Answer({ w, name, own }: { w: RoleWay; name: string; own: boolean }) {
         </section>
       )}
       {!own && w.answers && w.state === "active" && !s.qualifiedAt && s.stage !== "certified" && !w.archived && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p className="min-w-0 flex-1 text-small text-muted">{nextOf(w) || "Not Qualified yet."}</p><Button type="button" variant="add" size="sm" onClick={() => ask("qualify")}><CircleCheck aria-hidden /> Record as Qualified</Button></div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p className="min-w-0 flex-1 text-small text-muted">{nextOf(w) || "Not Qualified yet."}</p><Button type="button" variant="add" size="sm" className="ml-auto" onClick={() => ask("qualify")}><CircleCheck aria-hidden /> Record as Qualified</Button></div>
       )}
       {decide.isError && !asking && <Note tone="bad" role="alert">{decide.error.message}</Note>}
       {words && <ReasonWindow title={words[0](name)} line={words[1]} action={words[2]} busy={decide.isPending} error={decide.error} onGo={(reason) => go(asking, reason)} onCancel={() => setAsking(undefined)} />}

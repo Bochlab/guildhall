@@ -25,7 +25,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
     <>
       <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button></PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           <Waits one={one} site={site} />
           <section aria-labelledby="lately">
             <h2 id="lately" className="section-title mb-3">Lately</h2>

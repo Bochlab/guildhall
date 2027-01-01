@@ -22,7 +22,7 @@ import { Level, Num, Person, qualificationPath, Switch, wayPath, WithChart } fro
 export function Readiness() {
   return <WithChart>{(one, all, go) => (
     <>
-      <PageHeader title="Readiness" line={`Does ${one.name} have the people it needs? A number somebody needs blocks nothing: it is there to look at.`}><Switch all={all} one={one} go={go} /></PageHeader>
+      <PageHeader title="Readiness" line={`Does ${one.name} have the people it needs? What a team needs blocks nothing: it is there to look at.`}><Switch all={all} one={one} go={go} /></PageHeader>
       <Of key={one.id} id={one.id} owner={one.owner} levels={one.levels.length} />
     </>
   )}</WithChart>

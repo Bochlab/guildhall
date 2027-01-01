@@ -5,6 +5,7 @@ import type { BookItem, Pipeline, PipelineStep, RoleWay, Signature, Standing } f
 import { Avatar, Badge, Bar, nameOf, Note, type Tone } from "@/components/ui"
 import { courseHref, plural } from "@/lib/course"
 import { day } from "@/lib/format"
+import { inBrief } from "@/lib/roles"
 import { KindSign } from "./Outline"
 import type { Stop } from "./PathMap"
 import { useWay, Way } from "./WayView"
@@ -160,6 +161,6 @@ export function SignedBy({ s, run }: { s: Signature; run?: (id: number) => strin
 export function nextOf(w: RoleWay) {
   const s = w.standing, step = w.pipeline.steps.find((x) => !passed(x) && !x.blocked), item = w.items.find((x) => !x.signature)
   if (s.stage === "training") return step ? `Next: ${titleOf(step)}` : "Nothing can be done now"
-  if (s.stage === "signing") return item ? `Next to show: ${item.text.split("\n")[0] || item.scenario}` : "Everything is signed"
+  if (s.stage === "signing") return item ? `Next to show: ${inBrief(item.text) || item.scenario}` : "Everything is signed"
   return ""
 }

@@ -213,7 +213,7 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
   await shots(olive, "org-role")
   await theo.goto("/")
   await theo.getByRole("navigation", { name: "Sites" }).getByRole("link", { name: /^Org/ }).click()
-  await expect(theo.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([/Home/, /Qualifications/, /Requests/])
+  await expect(theo.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([/Home/, /Qualifications/, /Readiness/, /Requests/])
   await to(theo, "Org", "Requests")
   await expect(main(theo).getByText("I finished the Linux Course and want to go on.")).toBeVisible()
   await expect(main(theo).getByText("Network Analyst")).toHaveCount(0)
@@ -222,7 +222,7 @@ test("a learner asks for a Work Role, and a trainer of it answers", async () => 
   await button(theo, "Approve Lena Fischer").or(button(theo, /^Approve/)).first().click()
   await expect(main(theo).getByText("Nothing waits.")).toBeVisible()
   await lena.reload()
-  await expect(main(lena).getByRole("region", { name: /Yours/ })).toContainText("Approved")
+  await expect(main(lena).getByRole("region", { name: /Yours/ })).toContainText("Has it")
 
   // Another asks; the Owner unticks the trainer, whose page is still open. The next press is refused.
   const hugo = await request.newContext({ baseURL: app })
@@ -251,7 +251,7 @@ test("an Owner sees everybody's place, and nothing of another Organization", asy
   expect(await main(olive).getByRole("group", { name: /^Teams of/ }).locator(".react-flow__edge-path").evaluateAll((all) => all.every((e) => /^url\(/.test(e.getAttribute("marker-end") ?? "")))).toBe(true)
   // Who is where, and how far: in the drawing and in the table.
   await expect(main(olive).getByRole("list", { name: "Right in Day Watch" }).getByRole("listitem").filter({ hasText: "Amara Diallo" })).toContainText("Host AnalystBasic")
-  await expect(main(olive).getByRole("row", { name: /Red Team/ })).toContainText("Host AnalystBasicCertified: Team Lead")
+  await expect(main(olive).getByRole("row", { name: /Red Team/ })).toContainText("Host AnalystBasicCertifications: Team Lead")
   await expect(main(olive).getByRole("region", { name: /Waiting/ })).toHaveCount(0)
   await expect(main(olive).getByRole("button", { name: /team|Edit|Retire/i }).filter({ hasNotText: /people|person/ })).toHaveCount(0) // to look at: what changes it is under Management
   await checkAll(olive, "an Owner's Home")
@@ -282,7 +282,7 @@ test("an Owner sees everybody's place, and nothing of another Organization", asy
   await checkAll(olive, "Management")
   await shots(olive, "org-management")
   await to(olive, "Org", "Qualifications")
-  await expect(main(olive).getByRole("article").filter({ hasText: "Team Lead" })).toContainText("certified2")
+  await expect(main(olive).getByRole("article").filter({ hasText: "Team Lead" })).toContainText("people2")
   // A number opens who is in it at that level.
   await expect(main(olive).getByRole("link", { name: /^Host Analyst, Basic: 5 people, 1 asking/ })).toHaveAttribute("href", `/org/qualifications/${id.host}`)
   await expect(main(olive).getByRole("link", { name: "Host Analyst", exact: true })).toHaveAttribute("href", `/org/qualifications/${id.host}?levels=all`)
@@ -311,7 +311,7 @@ test("an Owner sees everybody's place, and nothing of another Organization", asy
 test("everybody in an Organization looks at it, and changes nothing", async () => {
   await lena.goto("/")
   await to(lena, "Org", "Home")
-  await expect(lena.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([/Home/, /Qualifications/])
+  await expect(lena.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([/Home/, /Qualifications/, /Readiness/])
   await expect(main(lena).getByRole("list", { name: "Right in Red Team" }).getByRole("listitem").filter({ hasText: "Elif Aydin" })).toContainText("Team Lead")
   await expect(main(lena).getByRole("link", { name: /^People/ })).toHaveCount(0)
   await checkAll(lena, "Org as somebody in it")
