@@ -19,7 +19,7 @@ const heading = (p: Page, name: string) => p.getByRole("heading", { level: 1, na
 
 test("Classes come back filtered, as long as they were, on the row that was opened", async () => {
   await nav(page, "Teach", /^Classes/)
-  const rows = page.getByRole("region", { name: "Classes" }).locator("tbody tr")
+  const rows = page.getByRole("list", { name: "Classes" }).locator("> li")
   await expect(rows).toHaveCount(25)
   await page.getByRole("button", { name: "Show 5 more" }).click()
   await expect(rows).toHaveCount(30)

@@ -86,7 +86,7 @@ function One({ w }: { w: RoleWay }) {
           </section>
           {w.history.length > 0 && <section className="panel" aria-labelledby="history">
             <h2 id="history" className="section-title">What was decided</h2>
-            <ol className="chk">{w.history.map((e, i) => <li key={i}><Event e={e} alone /></li>)}</ol>
+            <ol className="chk">{w.history.map((e, i) => <li key={i}><Event e={e} /></li>)}</ol>
           </section>}
         </div>
       </div>

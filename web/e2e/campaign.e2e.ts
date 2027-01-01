@@ -345,8 +345,8 @@ test("assign a Campaign to a Class: its member sees the goal, the first Course, 
   await learner.context().close()
   // Deleting the Class leaves a fixed Campaign that cannot receive another member.
   await page.goto("/teach/classes")
-  await expect(page.getByRole("region", { name: "Classes" })).toContainText(title)
-  await page.getByRole("region", { name: "Classes" }).getByRole("link", { name: /^Night shift/ }).click()
+  await expect(page.getByRole("list", { name: "Classes" })).toContainText(title)
+  await page.getByRole("list", { name: "Classes" }).getByRole("link", { name: /^Night shift/ }).click()
   await page.getByRole("button", { name: "Delete Class" }).click()
   const removeClass = page.getByRole("dialog", { name: "Delete the Class Night shift?" })
   await expect(removeClass).toContainText("open the Campaign and choose Use again")

@@ -206,7 +206,7 @@ function History({ w, p, span }: { w: WorkRole; p: RolePerson; span: number }) {
   return (
     <tr><td colSpan={span}>
       <ReadState query={history} what={`history of ${nameOf(p.email, p.name)}`} />
-      {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email, p.name)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} alone /></li>)}</ol>}
+      {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email, p.name)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} /></li>)}</ol>}
     </td></tr>
   )
 }

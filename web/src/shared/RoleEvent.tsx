@@ -1,4 +1,3 @@
-import { Link } from "react-router"
 import type { RoleEvent } from "@/api/types"
 import { nameOf } from "@/components/ui"
 import { day } from "@/lib/format"
@@ -20,14 +19,13 @@ export function says(kind: string, many = false): [does: string, how?: string] {
   return [many ? MANY.reduce((s, [one, all]) => s.replace(one, all), does) : does, how]
 }
 
-/** One decision about a Work Role, in words. */
-export function Event({ e, alone }: { e: RoleEvent; alone?: boolean }) {
-  const by = e.byEmail ? nameOf(e.byEmail, e.byName) : "", [word, did, how] = SAYS[e.kind] ?? [e.kind, e.kind]
+/** One decision about somebody in a Work Role, in words. */
+export function Event({ e }: { e: RoleEvent }) {
+  const [word, , how] = SAYS[e.kind] ?? [e.kind, e.kind]
   return (
     <span className="min-w-0 [overflow-wrap:anywhere]">
-      {alone ? <b>{word}</b>
-        : <><b>{e.person ? nameOf(e.person.email, e.person.name) : "Somebody"}</b> {did} {e.role && <Link to={`/org/qualifications/${e.role.id}`} className="font-semibold hover:text-accent">{e.role.name}</Link>}</>}
-      <span className="block text-small text-muted">{how && by && <span title={e.byEmail}>{alone ? `by ${by}` : `${how} ${by}`}, </span>}{day(e.at)}{e.reason && <>. “{e.reason}”</>}</span>
+      <b>{word}</b>
+      <span className="block text-small text-muted">{how && e.byEmail && <span title={e.byEmail}>by {nameOf(e.byEmail, e.byName)}, </span>}{day(e.at)}{e.reason && <>. “{e.reason}”</>}</span>
     </span>
   )
 }

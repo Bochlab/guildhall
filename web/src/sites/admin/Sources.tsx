@@ -4,14 +4,16 @@ import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { LibraryItem, LudusAsset, LudusSources } from "@/api/types"
 import { Badge, Button, EmptyState, Loading, PageHeader, ReadError, ReadState } from "@/components/ui"
+import { CARDS } from "@/shared/Art"
 import { useKept } from "@/shared/place"
 import { minute } from "@/lib/format"
 import { found, PAGE, ShowMore } from "@/shared/Listing"
 import { SearchBox } from "@/shared/SearchBox"
+import { themeOf } from "@/lib/theme"
 import { useLibrary } from "./useLibrary"
 
 const types: Record<string, string> = {
-  blueprint: "Blueprint", template: "Template", role: "Local role", collection: "Local collection",
+  blueprint: "Range design", template: "Template", role: "Local role", collection: "Local collection",
   "galaxy-role": "Required role", "galaxy-collection": "Required collection",
 }
 
@@ -105,7 +107,7 @@ function Catalog({ id }: { id: string }) {
           <span role="status" className="text-small text-muted">{Math.min(max, results.length)} of {all.length}</span>
         </div>
         {!results.length && <EmptyState small title="No matching assets" action={<Button variant="normal" size="sm" onClick={() => { setKind(""); setSearch("") }}>Clear filters</Button>} />}
-        <ul className="grid gap-3" aria-label="Assets">
+        <ul className={CARDS} aria-label="Assets">
           {results.slice(0, max).map((a, i) => <Asset key={i} asset={a} inventory={live.isSuccess ? byName : undefined} kinds={kinds} current={list.isSuccess && live.isSuccess} />)}
         </ul>
         <ShowMore shown={Math.min(max, results.length)} total={results.length} step={PAGE} onMore={() => setMax(max + PAGE)} />
@@ -139,9 +141,12 @@ function Asset({ asset: a, inventory, kinds, current }: {
   })
   const attention = requirements.filter(r => r.status && r.status !== "Built" && r.status !== "Installed").length
   const compare = inventoryLink(kind, name)
-  return <li className="panel min-w-0 p-4">
+  const look = themeOf({ tags: name.split(/\W+/), vms: a.requires.map(template => ({ template })) })
+  return <li className={`${kind === "blueprint" ? "bp" : "panel p-4"} min-w-0 [overflow-wrap:anywhere]`}>
+    {kind === "blueprint" && <div className={`art small flex-none hue-${look.hue}`}><img src={look.banner} alt="" /><span className="cat">Range design</span></div>}
+    <div className={kind === "blueprint" ? "p-4 pt-3" : ""}>
     <div className="flex flex-wrap items-center gap-2 text-small text-muted">
-      <span>{types[a.kind]}</span>
+      {kind !== "blueprint" && <span>{types[a.kind]}</span>}
       {a.version && <span>Version {a.version}</span>}
       {attention > 0 && <Badge tone="warn">{attention} {attention === 1 ? "requirement" : "requirements"} to check</Badge>}
       {a.state === "upgrade_available" && <Badge tone="warn">Update available</Badge>}
@@ -183,5 +188,6 @@ function Asset({ asset: a, inventory, kinds, current }: {
         ? "This catalog has no record of installing it. The same name may already exist on Ludus."
         : a.state.replaceAll("_", " ")}{a.installedVersion && " · " + a.installedVersion}</p>
     </details>}
+    </div>
   </li>
 }
