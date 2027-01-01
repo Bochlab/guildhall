@@ -56,13 +56,16 @@ var keyRoutes = []string{
 
 // orgLookRoutes are what a key of somebody who only belongs to an Organization opens: what everybody in it reads.
 // orgKeyRoutes are what a key for the Organizations its person runs opens besides, and orgEditRoutes what one that may change them opens
-// besides. A person alone says who holds power and lets people in: Owners, trainers, answers to requests, invitations.
+// besides. A person alone says who holds power and lets people in: Owners, trainers, answers to requests, signatures, certifications, an approved Skillbook, invitations.
 var (
 	orgLookRoutes = []string{
 		"/mcp",
 		"GET /api/me",
 		"GET /api/org/chart",
 		"GET /api/work-roles/{id}/holders/page",
+		"GET /api/work-roles/{id}/skillbook",
+		"GET /api/work-roles/{id}/skillbook/{number}",
+		"GET /api/org/{id}/readiness",
 	}
 	orgKeyRoutes = []string{
 		"GET /api/org",
@@ -70,6 +73,10 @@ var (
 		"GET /api/org/{id}/people/page",
 		"GET /api/work-roles/{id}",
 		"GET /api/work-roles/{id}/people/{person}",
+		"GET /api/work-roles/{id}/people/{person}/way",
+		"GET /api/org/choices",
+		"GET /api/org/{id}/standings/page",
+		"GET /api/org/{id}/standings/file",
 	}
 	orgEditRoutes = []string{
 		"POST /api/org/{id}",
@@ -78,6 +85,9 @@ var (
 		"POST /api/org/{id}/roles",
 		"POST /api/org/{id}/people",
 		"POST /api/work-roles/{id}",
+		"POST /api/work-roles/{id}/pipeline",
+		"POST /api/work-roles/{id}/skillbook/changes",
+		"POST /api/org/{id}/targets",
 	}
 )
 

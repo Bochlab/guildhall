@@ -118,24 +118,40 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 	id := a.testDeploy(admin, a.publishedDesign(admin, "kali-desktop")["id"])
 	soc := a.organization(admin, "SOC", "ann@example.com")
 	role := soc.role("Analyst")
+	soc.invites(soc.owner, map[string]any{"list": a.me(admin)["email"]}) // who reads the pages is in it too
+	sam, samC := soc.into(role, "sam@example.com")
+	_, tom := soc.trainer("tom@example.com", role)
+	a.publish(tom, soc.owner, role, items(2, "Basics")...)
+	a.openBook(tom, samC, role, sam)
 	fill := map[string]string{
-		"GET /api/org/{id}":                     fmt.Sprint(soc.id),
-		"GET /api/org/{id}/people/page":         fmt.Sprint(soc.id),
-		"GET /api/work-roles/{id}":              fmt.Sprint(role),
-		"GET /api/work-roles/{id}/holders/page": fmt.Sprint(role),
-		"GET /api/teach/simulations/{id}":       "1",
-		"GET /api/learn/simulations/{id}":       "1",
-		"GET /api/ranges/{id}":                  fmt.Sprint(id),
-		"GET /api/people/{id}":                  "1",
-		"GET /api/assignments/{id}":             fmt.Sprint(a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "flags", "classIds": []any{class}}))["id"]),
-		"GET /api/classes/{id}/progress":        fmt.Sprint(class),
-		"GET /api/learn/courses/{slug}":         "flags",
-		"GET /api/forge/projects/{id}/progress": fmt.Sprint(a.projectID("courses/flags")),
-		"GET /api/reviews/{id}/{person}":        fmt.Sprint(course),
+		"GET /api/org/{id}/readiness":                  fmt.Sprint(soc.id),
+		"GET /api/org/{id}/standings/page":             fmt.Sprint(soc.id),
+		"GET /api/org/simulations/{id}/items":          "1",
+		"GET /api/learn/roles/{id}":                    fmt.Sprint(role),
+		"GET /api/work-roles/{id}/skillbook":           fmt.Sprint(role),
+		"GET /api/work-roles/{id}/people/{person}/way": fmt.Sprint(role, "/", sam),
+		"GET /api/org/{id}":                            fmt.Sprint(soc.id),
+		"GET /api/org/{id}/people/page":                fmt.Sprint(soc.id),
+		"GET /api/work-roles/{id}":                     fmt.Sprint(role),
+		"GET /api/work-roles/{id}/holders/page":        fmt.Sprint(role),
+		"GET /api/teach/simulations/{id}":              "1",
+		"GET /api/learn/simulations/{id}":              "1",
+		"GET /api/ranges/{id}":                         fmt.Sprint(id),
+		"GET /api/people/{id}":                         "1",
+		"GET /api/assignments/{id}":                    fmt.Sprint(a.must(201, a.assign(admin, map[string]any{"kind": "course", "slug": "flags", "classIds": []any{class}}))["id"]),
+		"GET /api/classes/{id}/progress":               fmt.Sprint(class),
+		"GET /api/learn/courses/{slug}":                "flags",
+		"GET /api/forge/projects/{id}/progress":        fmt.Sprint(a.projectID("courses/flags")),
+		"GET /api/reviews/{id}/{person}":               fmt.Sprint(course),
 	}
 	for _, route := range server.Watched() {
 		path := strings.TrimPrefix(route, "GET ")
-		path = regexp.MustCompile(`\{\w+\}`).ReplaceAllString(path, fill[route])
+		parts := strings.Split(fill[route], "/")
+		path = regexp.MustCompile(`\{\w+\}`).ReplaceAllStringFunc(path, func(string) string {
+			part := parts[0]
+			parts = append(parts[1:], part)
+			return part
+		})
 		a.queries.take()
 		r := a.do("GET", path, nil, "Cookie", admin)
 		if r.status != 200 && route != "GET /api/launched" && route != "GET /api/reviews/{id}/{person}" {

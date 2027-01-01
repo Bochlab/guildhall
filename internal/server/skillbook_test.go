@@ -3,10 +3,13 @@ package server_test
 import (
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
+	"time"
 )
 
 // book is the Skillbook of a Work Role as cookie reads it.
@@ -559,7 +562,9 @@ func TestTwoAtOnceOnASkillbook(t *testing.T) {
 	}
 	// Both trainers sign all ten: each is signed once.
 	w := a.way(tom, role, sam)
-	sign := func(c string) func() resp { return func() resp { return a.sign(c, role, sam, w, theirs(w, 1, 10), nil) } }
+	sign := func(c string) func() resp {
+		return func() resp { return a.sign(c, role, sam, w, theirs(w, 1, 10), nil) }
+	}
 	if got := together(sign(tom), sign(tia)); got[0] != 200 || got[1] != 200 {
 		t.Errorf("both sign: %v", got)
 	}
@@ -594,7 +599,9 @@ func TestTwoAtOnceOnASkillbook(t *testing.T) {
 	}
 	// One Owner certifies, the other sends back: one of both.
 	page := a.way(o.owner, role, sam)
-	judge := func(c, d string) func() resp { return func() resp { return a.decide(c, role, sam, d, page["revision"], "Because.") } }
+	judge := func(c, d string) func() resp {
+		return func() resp { return a.decide(c, role, sam, d, page["revision"], "Because.") }
+	}
 	if got := together(judge(o.owner, "certify"), judge(ben, "return")); got[0] != 204 || got[1] != 409 {
 		t.Errorf("certify and send back: %v", got)
 	}
@@ -802,4 +809,76 @@ func id2(s string) float64 {
 	var n float64
 	fmt.Sscan(s, &n)
 	return n
+}
+
+// Before Skillbooks there were Organizations, Work Roles and people in them, and Simulations under way: each stays as it
+// was, and nobody is Qualified, certified or approved by the upgrade.
+func TestSkillbooksLeaveAnOlderDatabaseAsItWas(t *testing.T) {
+	t.Parallel()
+	a := newEmptyApp(t)
+	a.open()
+	older, all := fstest.MapFS{}, os.DirFS("../db/schema")
+	files, err := os.ReadDir("../db/schema")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.Name() < "0019" {
+			b, _ := os.ReadFile("../db/schema/" + f.Name())
+			older[f.Name()] = &fstest.MapFile{Data: b}
+		}
+	}
+	a.pool.UseSchema(older)
+	if err := a.pool.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	a.sql("INSERT INTO people (id, email, password_hash) VALUES (1, 'ann@example.com', 'x'), (2, 'tom@example.com', 'x'), (3, 'sam@example.com', 'x')")
+	a.sql("INSERT INTO organizations (id, name, key) VALUES (1, 'SOC', 'soc')")
+	a.sql("INSERT INTO organizations (id, parent_id, name, key) VALUES (2, 1, 'Night shift', 'night shift')")
+	a.sql("INSERT INTO organization_people (organization_id, person_id, owner) VALUES (1, 1, true), (1, 2, false), (1, 3, false), (2, 3, false)")
+	a.sql("INSERT INTO work_roles (id, organization_id, name, key) VALUES (1, 1, 'Analyst', 'analyst')")
+	a.sql("INSERT INTO work_roles (id, organization_id, name, key, kind) VALUES (2, 1, 'Night lead', 'night lead', 'certification')")
+	a.sql("INSERT INTO work_role_trainers (work_role_id, person_id) VALUES (1, 2)")
+	a.sql("INSERT INTO work_role_people (id, work_role_id, person_id, state) VALUES (1, 1, 3, 'active'), (2, 2, 2, 'requested')")
+	a.sql("INSERT INTO work_role_events (role_person_id, kind, by_id, at) VALUES (1, 'assigned', 1, $1)", time.Now())
+	a.sql("INSERT INTO scenarios (id, name, description, blueprint_id) VALUES (1, 'S', '', 1)")
+	a.sql("INSERT INTO simulations (id, scenario_id, instructor_id, name, description, starts_at, state) VALUES (1, 1, 2, 'R', '', $1, 'live')", time.Now())
+	a.sql("INSERT INTO simulation_seats (simulation_id, person_id, last_range) VALUES (1, 3, 7)")
+	a.sql("INSERT INTO api_keys (id, person_id, name, hash, expires_at, opens) VALUES (1, 1, 'ci', 'x', $1, 'org')", time.Now().Add(time.Hour))
+	tables, err := a.pool.Tables(t.Context(), a.pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns := map[string]string{
+		"work_roles":       "id, organization_id, level_id, name, key, description, category, kind, path_id, archived_at, revision",
+		"work_role_people": "id, work_role_id, person_id, state, revision, skillbook, qualified_at",
+		"simulation_seats": "simulation_id, person_id, access, range_id, last_range, problem, retry_at, removal_stalled, feedback, reviewed_at",
+	}
+	rows := func() string {
+		var out []string
+		for _, name := range tables {
+			if name != "schema_version" {
+				cols := columns[name]
+				if cols == "" {
+					cols = "*"
+				}
+				out = append(out, name+": "+strings.Join(slices.Sorted(slices.Values(a.dbRows("SELECT "+cols+" FROM "+name))), "\n"))
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	before := rows()
+	a.pool.UseSchema(all)
+	if err := a.pool.Migrate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if after := rows(); after != before {
+		t.Fatalf("the upgrade changed\n%s\nto\n%s", before, after)
+	}
+	for _, x := range []string{"work_role_people WHERE qualified_at IS NOT NULL OR certified_at IS NOT NULL OR version_id IS NOT NULL OR skillbook <> 'closed'", "simulation_seats WHERE approved_at IS NOT NULL",
+		"work_roles WHERE builds_on IS NOT NULL", "skillbook_versions", "skillbook_items", "skillbook_lines", "skillbook_signatures", "skillbook_editors", "work_role_scenarios", "readiness_targets"} {
+		if n := a.count("SELECT count(*) FROM " + x); n != 0 {
+			t.Errorf("after the upgrade: %d %s", n, x)
+		}
+	}
 }
