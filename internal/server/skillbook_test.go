@@ -500,6 +500,10 @@ func TestNobodySignsOrCertifiesThemself(t *testing.T) {
 	}
 	w = a.way(tom, role, sam)
 	a.must(200, a.sign(tom, role, sam, w, theirs(w, 1, 1), nil))
+	// With all signed again, only the age of the Owner's page is in the way.
+	if r := a.decide(o.owner, role, sam, "certify", page["revision"], ""); r.status != 409 || !strings.Contains(fmt.Sprint(r.body), "changed meanwhile") {
+		t.Errorf("certified on a page from before the last signature: %d %v", r.status, r.body)
+	}
 	// An Owner who is one no more certifies nothing.
 	page = a.way(o.owner, role, sam)
 	own2 := fmt.Sprintf("/api/organizations/%v/owners", o.id)
