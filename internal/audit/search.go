@@ -128,7 +128,8 @@ func (l *Log) search(ctx context.Context, text string, names Names) (*search, er
 	slices.Sort(words)
 	words = slices.Compact(words)
 	var known map[string]bool // every word of a name, of what can happen and of who did something
-	for _, w := range words[:min(len(words), maxWords)] {
+	for _, typed := range words[:min(len(words), maxWords)] {
+		w := stem(typed)
 		as := []string{w}
 		if mayMiss(w) > 0 {
 			if known == nil {
@@ -145,7 +146,7 @@ func (l *Log) search(ctx context.Context, text string, names Names) (*search, er
 				if len(there) == 0 {
 					if close := closest(known, w); len(close) > 0 {
 						as = close
-						s.meant = append(s.meant, Meant{w, close})
+						s.meant = append(s.meant, Meant{typed, close})
 					}
 				}
 			}
@@ -204,6 +205,19 @@ func (l *Log) known(ctx context.Context, names Names) (map[string]bool, error) {
 		add(What(a))
 	}
 	return known, nil
+}
+
+// stem is a word without its ending, so that "certified" finds "certify". What is no plain word stays whole.
+func stem(word string) string {
+	if strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) || strings.HasSuffix(word, "ss") {
+		return word
+	}
+	for _, end := range []string{"ied", "ies", "ing", "ed", "s"} {
+		if s, ok := strings.CutSuffix(word, end); ok && len(s) >= 3 {
+			return s
+		}
+	}
+	return word
 }
 
 // mayMiss is how many letters of a word may be wrong. A short one or a number has to be right.
@@ -305,7 +319,10 @@ func (l *Log) Overview(ctx context.Context, f Filter, zone time.Duration) (Overv
 	if now := time.Now(); out.Until.IsZero() || out.Until.After(now) {
 		out.Until = now
 	}
-	if out.Since.IsZero() || !out.Since.Before(out.Until) {
+	if least := out.Until.Add(-30 * time.Minute); f.Since.IsZero() && out.Since.After(least) || out.Since.IsZero() {
+		out.Since = least // a new audit is no single bar
+	}
+	if !out.Since.Before(out.Until) {
 		out.Since = out.Until.Add(-time.Minute)
 	}
 	start := out.Since

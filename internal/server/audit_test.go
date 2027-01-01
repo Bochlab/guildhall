@@ -502,13 +502,14 @@ func TestTheAuditIsSearchedByWords(t *testing.T) {
 	refused := a.do("GET", "/api/settings", nil, "Cookie", samC)
 
 	for text, want := range map[string]string{
-		"reyes refused": "access.denied",       // the name of who did it, and how it ended
-		"host analyst":  "role.create",         // what it was done to, which the audit keeps as a number
-		"ANALYST  Host": "role.create",         // in any order and case
-		"rename sam":    "",                    // each word has to be there
-		"api/settings":  "access.denied",       // part of what it was done to
-		"harbor create": "organization.create", // what happened
-		"qualification": "role.create",         // the word pages use for it
+		"reyes refused":  "access.denied", // the name of who did it, and how it ended
+		"host analyst":   "role.create",   // what it was done to, which the audit keeps as a number
+		"ANALYST  Host":  "role.create",   // in any order and case
+		"rename sam":     "",              // each word has to be there
+		"api/settings":   "access.denied", // part of what it was done to
+		"reyes accepted": "person.accept_invite",
+		"harbor create":  "organization.create", // what happened
+		"qualification":  "role.create",         // the word pages use for it
 	} {
 		got := actions(a.auditEvents(admin, url.Values{"q": {text}}))
 		if want == "" && len(got) != 0 || want != "" && !slices.Contains(got, want) {

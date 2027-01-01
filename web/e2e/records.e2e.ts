@@ -39,10 +39,10 @@ test("the audit is read a page at a time, and filtered", async () => {
   await expect(events.getByRole("row").nth(1)).toBeVisible()
 
   // Older pages, from answers made for it: the server's own are tested in Go.
-  const event = (id: number) => ({ id, at: "2026-12-01T10:00:00Z", action: "settings.change", principal: "admin@example.com", target: "settings", outcome: "ok", correlation: "c" }) satisfies AuditEvent
+  const event = (id: number) => ({ id, at: "2026-12-01T10:00:00Z", action: "settings.change", principal: "admin@example.com", target: "settings", outcome: "ok", correlation: "c", what: "Settings: change" }) satisfies AuditEvent
   await page.route("**/api/audit?*", (r) => {
     const older = new URL(r.request().url()).searchParams.get("before")
-    return r.fulfill({ json: older ? { events: [{ ...event(1), action: "person.erase", target: "person:7" }], next: 0, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage : { events: [event(3), event(2)], next: 2, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage })
+    return r.fulfill({ json: older ? { events: [{ ...event(1), action: "person.erase", target: "person:7", what: "Person: erase" }], next: 0, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage : { events: [event(3), event(2)], next: 2, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage })
   })
   await page.reload()
   await page.getByRole("button", { name: "Older" }).click()
@@ -91,7 +91,6 @@ test("a misspelled search finds who did it, and the chart narrows the time", asy
   await page.mouse.move(box.x + 4, box.y + 40)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width - 2, box.y + 40, { steps: 5 })
-  await shots(page, "audit-drag")
   await page.mouse.up()
   await expect(page).toHaveURL(/from=.*&to=/)
   await expect(events.getByRole("row").nth(1)).toBeVisible()

@@ -61,6 +61,15 @@ func TestEveryActionHasAKindWithWords(t *testing.T) {
 	}
 }
 
+func TestAWordFindsItsOtherForms(t *testing.T) {
+	for word, want := range map[string]string{"certified": "certif", "refused": "refus", "signing": "sign", "classes": "classe", "access": "access",
+		"saved": "sav", "used": "used", "sam@example.com": "sam@example.com", "range:40": "range:40", "ring": "ring"} {
+		if got := stem(word); got != want {
+			t.Errorf("%s: %s, not %s", word, got, want)
+		}
+	}
+}
+
 func TestAMisspelledWordIsTakenForTheClosest(t *testing.T) {
 	known := map[string]bool{}
 	for _, w := range []string{"olive", "oliver", "hart", "host", "analyst", "skillbook", "certify", "blueprint", "range", "lena", "fischer"} {

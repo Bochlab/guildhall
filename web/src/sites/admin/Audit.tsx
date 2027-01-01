@@ -82,14 +82,14 @@ export function Audit() {
           </div>
         </section>
       )}
-      <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        {o ? (
+      <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:[&>:only-child]:col-span-2">
+        {o && o.kinds.length + o.outcomes.length + o.people.length > 0 ? (
           <div className="panel grid gap-5 sm:max-lg:grid-cols-3">
             <Facet title="Result" all={o.outcomes} picked={outcome} onPick={(k) => set({ outcome: k })} />
             <Facet title="Kind" all={o.kinds} picked={action && `${action}.`} onPick={(k) => set({ action: k.replace(/\.$/, "") })} />
             <Facet title="Who" all={o.people} picked={by} onPick={(k) => set({ by: k })}>{o.otherPeople > 0 && <p className="mt-1.5 text-small text-muted">And {o.otherPeople.toLocaleString("en")} more. Search for one by name.</p>}</Facet>
           </div>
-        ) : <span />}
+        ) : null}
         <div className="min-w-0">
           {page.isError && <ReadError what="The audit" error={page.error} onRetry={() => page.refetch()} retrying={page.isFetching} stale={!!d} className="mb-4" />}
           {page.isPending && <Loading what="the audit" />}
@@ -114,6 +114,7 @@ export function Audit() {
 /** One filter: what it can be, with how many events each would leave. A phone folds the long ones. */
 function Facet({ title, all, picked, onPick, children }: { title: string; all: AuditCount[]; picked: string; onPick: (key: string) => void; children?: ReactNode }) {
   const [whole, setWhole] = useState(false)
+  if (!all.length) return null
   const short = whole ? all : all.filter((x, i) => i < 8 || x.key === picked)
   return (
     <section aria-label={title}>
