@@ -32,7 +32,7 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | What few need of a page or a card | `More`; the one main button stays beside it | `components/more.tsx` |
 | The top of a page about one thing, with its picture | `Hero` | `shared/Art.tsx` |
 | A card somebody has to look at, or one that is out | `.panel.waits`, `.panel.off` | `index.css` |
-| A table | `Table`, `Cell`; `nums` and `num` for a number | `shared/Listing.tsx` |
+| A table | `Table`, `Cell`; `nums` and `num` for a number; `Mailed` around words that may hold an email address | `shared/Listing.tsx` |
 | A long list | `Listing`, `FilterLine`, `ShowMore` | `shared/Listing.tsx` |
 | A field, a search | `Label`, `Input`, `.input`, `SearchBox` | `components/ui.tsx`, `shared/SearchBox.tsx` |
 | Long writing | `ReportEditor` | `shared/ReportEditor.tsx` |

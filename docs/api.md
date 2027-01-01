@@ -448,7 +448,7 @@ hall /api/forge/projects/12/release -d '{"base": 6}'
 
 `GET /api/forge/releases/{id}`
 
-Where it is, and how its Test runs go. `untested` says what they did not show yet, and `problem` why an approved release is not live.
+Where it is, and how its Test runs go. `untested` says what they did not show yet, and `problem` why an approved release is not live. Until it is live, `stops` names the Scenarios on the release that it replaces, which stop being available once this one is published, until somebody makes a revision of them. `waiting` counts a Scenario's Simulations that did not end and can start no Range then, and `trains` says that the training of a Work Role has it.
 
 | `state` | Meaning |
 |---|---|
@@ -467,6 +467,9 @@ hall /api/forge/releases/7
   "id": 7,
   "state": "testing",
   "problem": "",
+  "stops": [
+    {"id": 4, "name": "The intranet is down", "waiting": 1, "trains": true}
+  ],
   "tests": [
     {
       "id": 3,

@@ -4014,6 +4014,10 @@ export interface Release {
    */
   warnings: string[];
   /**
+   * Stops are the Scenarios on the release that is live, which stop being available once this one is published.
+   */
+  stops: ReleaseStop[];
+  /**
    * Untested says what its test runs did not show; empty when they passed.
    */
   untested: string;
@@ -4027,6 +4031,16 @@ export interface Release {
    */
   whyNot: string;
   approvers: string[];
+}
+/**
+ * ReleaseStop is a Scenario that a new release makes unavailable until somebody makes a revision of it. Waiting counts its
+ * Simulations that did not end, which can start no Range then. Trains says that the training of a Work Role has it.
+ */
+export interface ReleaseStop {
+  id: number /* int64 */;
+  name: string;
+  waiting: number /* int32 */;
+  trains: boolean;
 }
 /**
  * ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the

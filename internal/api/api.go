@@ -2930,6 +2930,8 @@ type Release struct {
 	Replaces []string `json:"replaces"`
 	// Warnings are what the approver should know of what it does on the Ludus server and what no test run proved.
 	Warnings []string `json:"warnings"`
+	// Stops are the Scenarios on the release that is live, which stop being available once this one is published.
+	Stops []ReleaseStop `json:"stops"`
 	// Untested says what its test runs did not show; empty when they passed.
 	Untested string    `json:"untested"`
 	Tests    []TestRun `json:"tests"`
@@ -2938,6 +2940,15 @@ type Release struct {
 	// WhyNot says why the person asking may not approve it; empty when they may. Approvers are those who may.
 	WhyNot    string   `json:"whyNot"`
 	Approvers []string `json:"approvers"`
+}
+
+// ReleaseStop is a Scenario that a new release makes unavailable until somebody makes a revision of it. Waiting counts its
+// Simulations that did not end, which can start no Range then. Trains says that the training of a Work Role has it.
+type ReleaseStop struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Waiting int32  `json:"waiting"`
+	Trains  bool   `json:"trains"`
 }
 
 // ProjectProgress is what tells a project's page that it shows an old one: the project as the lists have it, and the

@@ -16404,6 +16404,60 @@ func (q *Queries) SaveRegistration(ctx context.Context, arg SaveRegistrationPara
 	return err
 }
 
+const scenariosOn = `-- name: ScenariosOn :many
+SELECT s.id, s.name, CAST(w.n AS integer) AS waiting, CAST(w.trains AS boolean) AS trains
+FROM (SELECT x.id, x.name, x.description, x.blueprint_id, x.course_id, x.unit, x.previous, x.minutes, x.rules, x.resources, x.guide,
+    (SELECT count(*) FROM simulations m WHERE m.scenario_id = x.id AND m.state <> 'ended') AS n,
+    EXISTS (SELECT 1 FROM work_role_scenarios p JOIN work_roles r ON r.id = p.work_role_id WHERE p.scenario_id = x.id AND r.archived_at IS NULL) AS trains
+    FROM scenarios x) w JOIN scenarios s ON s.id = w.id
+WHERE (EXISTS (SELECT 1 FROM blueprints b WHERE CAST($1 AS text) = 'design' AND b.slug = $2 AND b.status = 'approved' AND b.id = s.blueprint_id AND s.course_id = 0)
+    OR EXISTS (SELECT 1 FROM courses c WHERE CAST($1 AS text) = 'course' AND c.slug = $2 AND c.status = 'approved' AND c.id = s.course_id))
+    AND (w.n > 0 OR w.trains OR NOT EXISTS (SELECT 1 FROM scenarios y WHERE y.previous = s.id))
+ORDER BY s.name, s.id
+`
+
+type ScenariosOnParams struct {
+	Kind string
+	Slug string
+}
+
+type ScenariosOnRow struct {
+	ID      int64
+	Name    string
+	Waiting int32
+	Trains  bool
+}
+
+// The Scenarios that stop being available once another release of a project takes the place of the one that is live. One
+// that was revised since is named only while something still rests on it.
+func (q *Queries) ScenariosOn(ctx context.Context, arg ScenariosOnParams) ([]ScenariosOnRow, error) {
+	rows, err := q.db.QueryContext(ctx, scenariosOn, arg.Kind, arg.Slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScenariosOnRow
+	for rows.Next() {
+		var i ScenariosOnRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Waiting,
+			&i.Trains,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const scheduleSimulation = `-- name: ScheduleSimulation :one
 INSERT INTO simulations (scenario_id,name,description,starts_at) VALUES ($1,$2,$3,$4) RETURNING id
 `

@@ -2126,6 +2126,19 @@ LEFT JOIN releases l ON l.project_id = p.id AND l.id = (SELECT max(x.id) FROM re
 WHERE CAST(@project_id AS bigint) = 0 OR p.id = @project_id
 ORDER BY p.kind, p.slug;
 
+-- name: ScenariosOn :many
+-- The Scenarios that stop being available once another release of a project takes the place of the one that is live. One
+-- that was revised since is named only while something still rests on it.
+SELECT s.id, s.name, CAST(w.n AS integer) AS waiting, CAST(w.trains AS boolean) AS trains
+FROM (SELECT x.*,
+    (SELECT count(*) FROM simulations m WHERE m.scenario_id = x.id AND m.state <> 'ended') AS n,
+    EXISTS (SELECT 1 FROM work_role_scenarios p JOIN work_roles r ON r.id = p.work_role_id WHERE p.scenario_id = x.id AND r.archived_at IS NULL) AS trains
+    FROM scenarios x) w JOIN scenarios s ON s.id = w.id
+WHERE (EXISTS (SELECT 1 FROM blueprints b WHERE CAST(@kind AS text) = 'design' AND b.slug = @slug AND b.status = 'approved' AND b.id = s.blueprint_id AND s.course_id = 0)
+    OR EXISTS (SELECT 1 FROM courses c WHERE CAST(@kind AS text) = 'course' AND c.slug = @slug AND c.status = 'approved' AND c.id = s.course_id))
+    AND (w.n > 0 OR w.trains OR NOT EXISTS (SELECT 1 FROM scenarios y WHERE y.previous = s.id))
+ORDER BY s.name, s.id;
+
 -- name: DesignCards :many
 -- What the list of Range designs says of each: the release people get, else its newest, and what uses the design.
 SELECT l.project_id, b.id, b.tags, CAST(b.banner IS NOT NULL AS boolean) AS banner, b.range_config,

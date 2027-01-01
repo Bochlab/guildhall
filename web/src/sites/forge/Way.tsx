@@ -15,7 +15,7 @@ import { useMe } from "@/shared/me"
 import { SwitchTo } from "@/shared/ViewAs"
 import { type Remarks, toSend } from "./Comments"
 import { useForgeAct } from "./act"
-import { CodeList, Replaces } from "./Code"
+import { CodeList, Replaces, Stops } from "./Code"
 import { Standing } from "./Standing"
 import type { Work } from "./edit/work"
 
@@ -40,6 +40,7 @@ const PUBLISHER_FEEDBACK = "It holds a publisher's cmi5 package, whose activitie
 export const Before = ({ d, r }: { d: ProjectDetail; r: Release }) => (
   <>
     {r.code.length > 0 && <div className="mt-3"><p className="mb-1.5 text-small">It puts new code onto the Ludus server:</p><CodeList code={r.code} /></div>}
+    <Stops of={r.stops} />
     {r.warnings.length > 0 && (
       <Note tone="warn" className="mt-3">
         <b>Before you publish</b>

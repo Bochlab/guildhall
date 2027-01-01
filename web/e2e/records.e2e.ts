@@ -99,6 +99,34 @@ test("a misspelled search finds who did it, and the chart narrows the time", asy
   await page.getByRole("button", { name: "Clear", exact: true }).click()
 })
 
+test("a long email address goes on after its @ on a desktop, and fits a phone", async () => {
+  const long = "maximiliana.oberhauser@securityoperations.example.com"
+  const event = { id: 9, at: "2026-12-01T10:00:00Z", action: "person.invite", principal: long, who: long, target: "person:7", to: `konstantin.${long}`, why: "This link was sent to somebody else before, so a new one was made for the people of the Night Watch and the old one ended.", outcome: "ok", correlation: "c", what: "Organization: invite somebody to a team and its Work Roles" } satisfies AuditEvent
+  await page.route("**/api/audit?*", (r) => r.fulfill({ json: { events: [event], next: 0, oldest: "2026-12-01T10:00:00Z" } satisfies AuditPage }))
+  await page.goto("/admin/audit")
+  const events = page.getByRole("region", { name: "Events" }), size = page.viewportSize()!
+  for (const [width, whole] of [[1440, true], [2560, true], [390, false]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(events.getByText("konstantin.")).toBeVisible()
+    // The letters before and after each place where a line of the row ends between two letters.
+    const broken = await events.getByRole("row").last().evaluate((row) => {
+      const out: string[] = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), r = document.createRange()
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const s = n.textContent!
+        const top = (i: number) => { r.setStart(n!, i); r.setEnd(n!, i + 1); return r.getBoundingClientRect().top }
+        for (let i = 1; i < s.length; i++) if (/\w/.test(s[i - 1]) && /\w/.test(s[i]) && top(i) > top(i - 1) + 4) out.push(`${s.slice(0, i)}|${s.slice(i)}`)
+      }
+      return out
+    })
+    if (whole) expect(broken, `${width} pixels`).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} pixels`).toBeLessThanOrEqual(width)
+  }
+  await page.setViewportSize(size)
+  await checkAll(page, "the audit with long addresses")
+  await shots(page, "audit-addresses")
+  await page.unroute("**/api/audit?*")
+})
+
 test("an export is made, listed and downloaded", async () => {
   await nav(page, "Admin", /^Records/)
   await page.getByRole("link", { name: "Exports" }).click()
