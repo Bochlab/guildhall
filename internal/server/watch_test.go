@@ -260,6 +260,19 @@ func TestAStillScreenIsShownToWhoComesNext(t *testing.T) {
 	}
 }
 
+// Nothing moves on a screen, so nothing is sent for longer than a browser may take to answer. It stays open all the same: the
+// wait for the next look at it is not the browser's.
+func TestAStillScreenStaysOpen(t *testing.T) {
+	t.Parallel()
+	l := newLiveSeat(t)
+	l.desktopCheck, l.desktopAnswer = time.Second, time.Second // as long as each other, as they are outside the tests
+	l.start()
+	alex, _ := l.screen(l.share, l.alex)
+	alex.hears("nobody is there", whoIs(""))
+	time.AfterFunc(2500*time.Millisecond, func() { l.screen(l.seat+"/watch", l.coach) })
+	alex.hears("it is still open when somebody comes", whoIs("coach@example.com watch"))
+}
+
 // One of those who watch takes the keyboard and the pointer at a time, and the participant is told who.
 func TestOnePersonAtATimeHelpsOnAParticipantsScreen(t *testing.T) {
 	t.Parallel()

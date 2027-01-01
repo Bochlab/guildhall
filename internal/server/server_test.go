@@ -262,6 +262,8 @@ type app struct {
 	streamIdle time.Duration
 	// desktopCheck is how often an open remote desktop is looked at again; 0 is the default.
 	desktopCheck time.Duration
+	// desktopAnswer is how long its browser may take to answer; 0 is 20 seconds.
+	desktopAnswer time.Duration
 	// stall is how long a client may leave a connection standing; 0 is the default.
 	stall time.Duration
 	// callWait is how long a large request of an agent may take to arrive; 0 is the default.
@@ -686,7 +688,7 @@ func (a *app) start() {
 		opts = append(opts, server.WithStreamIdle(a.streamIdle))
 	}
 	if a.desktopCheck != 0 {
-		opts = append(opts, server.WithDesktopCheck(a.desktopCheck))
+		opts = append(opts, server.WithDesktopCheck(a.desktopCheck, cmp.Or(a.desktopAnswer, 20*time.Second)))
 	}
 	h, err := server.New(id, lc, cat, a.rg, log, publicURL, ui, opts...)
 	if err != nil {
