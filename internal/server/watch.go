@@ -22,7 +22,8 @@ import (
 // connection at a time, so a second one would throw the participant out: instead the participant's own console page, while
 // it is open and somebody watches, sends the pictures it shows, and takes the keys and the pointer of whoever helps.
 // Pictures pass through memory alone, the last one of a Range is kept only while somebody watches it, and nothing is
-// recorded. The participant's page says who watches and who helps before it sends anything.
+// recorded. The participant's page says who watches and who helps before it sends anything. An Admin can have it leave out
+// who only watches, whose name then never leaves the server; who helps or connects is always told.
 
 const (
 	maxPicture = 4 << 20 // one picture of a screen
@@ -33,8 +34,9 @@ const (
 // watchHub is who shows a screen and who watches it, by Range.
 type watchHub struct {
 	sync.Mutex
-	at   map[int64]*seatScreen
-	news func() // a page that shows who is where is another one now
+	at     map[int64]*seatScreen
+	hidden bool   // participants are not told who only watches
+	news   func() // a page that shows who is where is another one now
 }
 
 type seatScreen struct {
@@ -45,7 +47,7 @@ type seatScreen struct {
 	remote   map[string]int // who has the Workstation open themselves, by name
 	picture  []byte
 	n        int  // counts the pictures
-	told     bool // who is there may be another than before
+	moved    bool // who is there, or what they do, may be another than before
 }
 
 // socket is one browser. What is for it waits in out, so that a slow one holds up nobody.
@@ -53,8 +55,9 @@ type socket struct {
 	name string
 	out  chan message
 	stop context.CancelFunc
-	want bool // a watcher that asked for a picture and has none
-	seen int  // the last picture it was sent
+	want bool          // a watcher that asked for a picture and has none
+	told []api.Watcher // whom a participant's page was told of last; nil before it was told
+	seen int           // the last picture it was sent
 }
 
 type message struct {
@@ -84,8 +87,9 @@ func (h *watchHub) with(id int64, do func(*seatScreen)) {
 		h.at[id] = x
 	}
 	do(x)
-	if x.told {
-		x.told = false
+	if x.moved {
+		x.moved = false
+		h.tell(x)
 		h.news()
 	}
 	if len(x.watchers) == 0 {
@@ -113,15 +117,20 @@ func (h *watchHub) with(id int64, do func(*seatScreen)) {
 	}
 }
 
-// tell says to everybody at a Range who else is there.
-func (x *seatScreen) tell() {
-	x.told = true
-	names := x.names()
+// tell has everybody at a Range told who else is there, once what is done to it is done.
+func (x *seatScreen) tell() { x.moved = true }
+
+// tell says to everybody at a Range who else is there. A participant's page hears nothing when that is the same for it.
+func (h *watchHub) tell(x *seatScreen) {
+	names, told := x.names(), h.toParticipant(x)
 	for _, p := range x.pages {
-		p.send(message{says: api.ShareMessage{Who: names}})
+		if p.told == nil || !slices.Equal(p.told, told) {
+			p.told = told
+			p.send(message{says: api.ShareMessage{Who: told}})
+		}
 	}
 	for _, w := range x.watchers {
-		says := api.WatchMessage{On: len(x.pages) > 0, Mine: x.helper == w}
+		says := api.WatchMessage{On: len(x.pages) > 0, Mine: x.helper == w, Shown: !h.hidden}
 		if x.helper != nil {
 			says.Helper = x.helper.name
 		}
@@ -152,14 +161,32 @@ func (x *seatScreen) names() []api.Watcher {
 	return out
 }
 
-// who is what names says of a Range, for a page that has no console open.
+// toParticipant is what of names the participant is told. It is never nil.
+func (h *watchHub) toParticipant(x *seatScreen) []api.Watcher {
+	return slices.DeleteFunc(x.names(), func(w api.Watcher) bool { return h.hidden && w.Does == "watch" })
+}
+
+// who is what the participant of a Range is told of who is there, for a page that has no console open.
 func (h *watchHub) who(id int64) []api.Watcher {
 	h.Lock()
 	defer h.Unlock()
 	if x := h.at[id]; x != nil {
-		return x.names()
+		return h.toParticipant(x)
 	}
 	return nil
+}
+
+// shows reports whether participants are told who only watches, and show changes it, for everybody who is there now too.
+func (h *watchHub) shows() bool { h.Lock(); defer h.Unlock(); return !h.hidden }
+
+func (h *watchHub) show(watchers bool) {
+	h.Lock()
+	defer h.Unlock()
+	h.hidden = !watchers
+	for _, x := range h.at {
+		h.tell(x)
+	}
+	h.news()
 }
 
 // let ends the help of w, if it helps, and has the participant's page let go of every key.

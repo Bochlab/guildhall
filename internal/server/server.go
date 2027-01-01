@@ -83,6 +83,8 @@ type Server struct {
 	// hub is who watches which participant's screen, and watches counts the screens each person watches or shares.
 	hub     watchHub
 	watches openOf
+	// watchersSet is held while an Admin changes whether participants are shown who watches.
+	watchersSet sync.Mutex
 	// desktopCheck is how often an open one is looked at again (WithDesktopCheck).
 	desktopCheck time.Duration
 	// desktopAnswer is how long the browser may take to answer a ping, or to take what it is sent.
@@ -94,6 +96,11 @@ func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *rang
 	publicURL string, ui fs.FS, opts ...Option) (http.Handler, error) {
 	s := &Server{id: id, ludus: lc, cat: cat, orgs: org.New(cat), ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, desktopAnswer: 20 * time.Second, callWait: 30 * time.Second}
 	s.hub.news = rg.Tell
+	set, err := rg.Settings(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	s.hub.hidden = !set.WatchersShown
 	for _, o := range opts {
 		o(s)
 	}

@@ -76,6 +76,15 @@ var (
 	}
 )
 
+// settingsRoutes are what a key for Guildhall's settings opens, which an Admin has: to read them all, and to change what is
+// no limit of the server and no right of anybody.
+var settingsRoutes = []string{
+	"/mcp",
+	"GET /api/me",
+	"GET /api/settings",
+	"POST /api/settings/watchers",
+}
+
 // opened reports whether a key that opens what reaches the route.
 func opened(what, route string) bool {
 	switch what {
@@ -85,6 +94,8 @@ func opened(what, route string) bool {
 		return slices.Contains(orgKeyRoutes, route) || slices.Contains(orgEditRoutes, route)
 	case identity.OpensOrg:
 		return slices.Contains(orgKeyRoutes, route)
+	case identity.OpensSettings:
+		return slices.Contains(settingsRoutes, route)
 	}
 	return false
 }
@@ -759,7 +770,10 @@ func (s *Server) createKey(w http.ResponseWriter, r *http.Request, p identity.Pe
 	if opens == identity.OpensForge && !catalog.Author(p) {
 		s.forbid(w, r, p, author.refusal)
 		return
-	} else if opens != identity.OpensForge && !l.Owner {
+	} else if opens == identity.OpensSettings && !p.IsAdmin {
+		s.forbid(w, r, p, admin.refusal)
+		return
+	} else if opens != identity.OpensForge && opens != identity.OpensSettings && !l.Owner {
 		s.forbid(w, r, p, owner.refusal)
 		return
 	}

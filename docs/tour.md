@@ -84,7 +84,9 @@ Belonging to an Organization changes no Class, grade or right. To show its peopl
 
 ## Help during a Simulation
 
-This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They always read that you are there, and no picture is kept.
+This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They read that you are there, and no picture is kept.
+
+For an assessment, where that line distracts, an Admin turns off **Participants see who watches their screen** in **Settings > Simulations**. Then they are not told while you only watch, and your page says so. They read before the start that staff may watch, and still see who takes control or connects.
 
 ## Check what learners will see
 

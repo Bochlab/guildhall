@@ -201,6 +201,15 @@ type Settings struct {
 	// InstructorKeys: an Instructor may have the key of their own Ludus user, as an Admin always may. Turned off, the keys
 	// Instructors hold end. A change without it leaves it as it is.
 	InstructorKeys *bool `json:"instructorKeys,omitempty"`
+	// WatchersShown: the participants of a Simulation are shown who watches their screen. It is only read here, and changed
+	// with a WatchersRequest.
+	WatchersShown bool `json:"watchersShown"`
+}
+
+// WatchersRequest says whether participants are shown who watches their screen. Whoever takes control or connects to a
+// Workstation is always shown.
+type WatchersRequest struct {
+	Shown bool `json:"shown"`
 }
 
 // RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
@@ -3032,7 +3041,8 @@ type SourceLink struct {
 type Key struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+	// Opens is what it is for: forge, or org to read its person's Organizations, org-edit to change them too, or settings
+	// for an Admin's: what Guildhall's settings are, and whether participants are shown who watches.
 	Opens     string     `json:"opens"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
@@ -3378,8 +3388,10 @@ type Simulation struct {
 	Slug          string             `json:"slug,omitempty"`
 	Unit          string             `json:"unit,omitempty"`
 	Seats         []SimulationSeat   `json:"seats"`
-	// Watchers is who is at the Workstation of whoever takes part and asks.
-	Watchers []Watcher `json:"watchers,omitempty"`
+	// Watchers is who is at the Workstation of whoever takes part and asks. Who only watches is among them while
+	// WatchersShown, which is there for those who take part.
+	Watchers      []Watcher `json:"watchers,omitempty"`
+	WatchersShown bool      `json:"watchersShown,omitempty"`
 }
 
 // Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
@@ -3409,9 +3421,10 @@ type WatchRequest struct {
 }
 
 // WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
-// messages. mine: whoever is told this is the one who helps.
+// messages. mine: whoever is told this is the one who helps. shown: the participant is shown who only watches.
 type WatchMessage struct {
 	On     bool      `json:"on"`
+	Shown  bool      `json:"shown"`
 	Mine   bool      `json:"mine,omitempty"`
 	Helper string    `json:"helper,omitempty"`
 	Others []Watcher `json:"others,omitempty"`

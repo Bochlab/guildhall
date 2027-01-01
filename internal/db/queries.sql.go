@@ -6248,7 +6248,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, forge_limit_gb, forge_limit_on, instructor_keys FROM settings
+SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, forge_limit_gb, forge_limit_on, instructor_keys, watchers_shown FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -6270,6 +6270,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.ForgeLimitGb,
 		&i.ForgeLimitOn,
 		&i.InstructorKeys,
+		&i.WatchersShown,
 	)
 	return i, err
 }
@@ -16154,6 +16155,18 @@ type SetViewAsParams struct {
 func (q *Queries) SetViewAs(ctx context.Context, arg SetViewAsParams) error {
 	_, err := q.db.ExecContext(ctx, setViewAs, arg.ViewAs, arg.TokenHash)
 	return err
+}
+
+const setWatchersShown = `-- name: SetWatchersShown :execrows
+UPDATE settings SET watchers_shown = $1 WHERE watchers_shown <> $1
+`
+
+func (q *Queries) SetWatchersShown(ctx context.Context, watchersShown bool) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setWatchersShown, watchersShown)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const sharesSeat = `-- name: SharesSeat :one

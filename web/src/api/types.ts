@@ -269,6 +269,18 @@ export interface Settings {
    * Instructors hold end. A change without it leaves it as it is.
    */
   instructorKeys?: boolean;
+  /**
+   * WatchersShown: the participants of a Simulation are shown who watches their screen. It is only read here, and changed
+   * with a WatchersRequest.
+   */
+  watchersShown: boolean;
+}
+/**
+ * WatchersRequest says whether participants are shown who watches their screen. Whoever takes control or connects to a
+ * Workstation is always shown.
+ */
+export interface WatchersRequest {
+  shown: boolean;
 }
 /**
  * RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
@@ -4143,7 +4155,8 @@ export interface Key {
   id: number /* int64 */;
   name: string;
   /**
-   * Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+   * Opens is what it is for: forge, or org to read its person's Organizations, org-edit to change them too, or settings
+   * for an Admin's: what Guildhall's settings are, and whether participants are shown who watches.
    */
   opens: string;
   createdAt: string /* RFC 3339 */;
@@ -4515,9 +4528,11 @@ export interface Simulation {
   unit?: string;
   seats: SimulationSeat[];
   /**
-   * Watchers is who is at the Workstation of whoever takes part and asks.
+   * Watchers is who is at the Workstation of whoever takes part and asks. Who only watches is among them while
+   * WatchersShown, which is there for those who take part.
    */
   watchers?: Watcher[];
+  watchersShown?: boolean;
 }
 /**
  * Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
@@ -4552,10 +4567,11 @@ export interface WatchRequest {
 }
 /**
  * WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
- * messages. mine: whoever is told this is the one who helps.
+ * messages. mine: whoever is told this is the one who helps. shown: the participant is shown who only watches.
  */
 export interface WatchMessage {
   on: boolean;
+  shown: boolean;
   mine?: boolean;
   helper?: string;
   others?: Watcher[];

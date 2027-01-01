@@ -6,7 +6,8 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const all = (text, re) => [...text.matchAll(re)]
 const deployTime = read("internal/catalog/instructions.go").match(/const DeployTime = "(.+)"/)[1]
 const orgTools = read("internal/mcp/org.go")
-const tools = (read("internal/mcp/tools.go") + orgTools).replace('"+catalog.DeployTime+"', deployTime)
+const settingsTools = read("internal/mcp/settings.go")
+const tools = (read("internal/mcp/tools.go") + orgTools + settingsTools).replace('"+catalog.DeployTime+"', deployTime)
 const types = {}
 
 // Read wire names and types together. A tag on an unrelated response cannot
@@ -66,7 +67,7 @@ export const commands = tools.split('newTool("').slice(1).map(part => {
   const [, name, title, hint, description] = part.match(/^(\w+)", "([^"]+)", (\w+), "([^"]+)"/)
   const own = part.match(/^[^\n]*, (\w+)\),?\n/)?.[1]
   const input = own ? tools.match(new RegExp("func " + own + "\\(ask Ask, in (\\w+)\\)"))[1] : part.match(/func\(ask Ask, in (\w+)\)/)[1]
-  return { name, title, hint, description, input, org: orgTools.includes(`newTool("${name}"`) }
+  return { name, title, hint, description, input, org: orgTools.includes(`newTool("${name}"`), settings: settingsTools.includes(`newTool("${name}"`) }
 })
 
 // Scan address lines independently of heading recognition, then require a
@@ -96,7 +97,7 @@ function table(body, name) {
 const routes = read("internal/server/routes.go")
 const forge = read("internal/server/forge.go")
 const listed = (name) => all(forge.split(new RegExp("\\b" + name + " += \\[\\]string\\{"))[1].split(/\n\t?\}/)[0], /"(?:(\w+) )?(\/[^"]+)"/g).map(([, m, path]) => (m ?? "POST") + " " + path)
-const keys = [...new Set(["keyRoutes", "orgKeyRoutes", "orgEditRoutes"].flatMap(listed))]
+const keys = [...new Set(["keyRoutes", "orgKeyRoutes", "orgEditRoutes", "settingsRoutes"].flatMap(listed))]
 const xapi = read("internal/cmi5/lrs.go").split("\nfunc Serve(")[1]
 const launch = read("web/src/App.tsx").replace(/:(\w+)/g, "{$1}")
 const handlers = new Map()

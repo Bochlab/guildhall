@@ -343,7 +343,7 @@ What an Organization lists qualifications under, in its own words, such as Red T
 _Avoid_: Group, department
 
 **Watch, take control, connect**:
-What whoever runs a Simulation does at a participant's Workstation: see its screen, use its keyboard and pointer beside the participant, or open it themself while the participant has not.
+What whoever runs a Simulation does at a participant's Workstation: see its screen, use its keyboard and pointer beside the participant, or open it themself while the participant has not. The last two are always shown to the participant, and the first unless an Admin turned that off.
 _Avoid_: Proctor, spy, shadow, hijack
 
 **Proficiency level**:

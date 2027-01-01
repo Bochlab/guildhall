@@ -25,13 +25,14 @@ const MaxKeyDays = 365
 
 // What a key opens: one thing, so that one that leaks does not open the rest.
 const (
-	OpensForge   = "forge"
-	OpensOrg     = "org"      // reads the Organizations its person runs
-	OpensOrgEdit = "org-edit" // and changes them
+	OpensForge    = "forge"
+	OpensOrg      = "org"      // reads the Organizations its person runs
+	OpensOrgEdit  = "org-edit" // and changes them
+	OpensSettings = "settings" // reads Guildhall's settings, and changes those that are safe to, for an Admin
 )
 
 var (
-	ErrBadKey = errors.New("a key needs a name of at most 60 characters, 1 to 365 days to work, and one thing it opens: forge, org or org-edit")
+	ErrBadKey = errors.New("a key needs a name of at most 60 characters, 1 to 365 days to work, and one thing it opens: forge, org, org-edit or settings")
 	ErrNoKey  = errors.New("this API key is unknown, has ended, or its person may not sign in or has not for 30 days")
 )
 
@@ -47,7 +48,7 @@ func keyHash(key string) []byte {
 // NewKey makes an API key for person that opens one thing for days, and returns it: it is never shown again.
 func (id *Identity) NewKey(ctx context.Context, person int64, name, opens string, days int) (string, db.ApiKey, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\x00\r\n") || days < 1 || days > MaxKeyDays || !slices.Contains([]string{OpensForge, OpensOrg, OpensOrgEdit}, opens) {
+	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\x00\r\n") || days < 1 || days > MaxKeyDays || !slices.Contains([]string{OpensForge, OpensOrg, OpensOrgEdit, OpensSettings}, opens) {
 		return "", db.ApiKey{}, ErrBadKey
 	}
 	key := KeyPrefix + rand.Text() + rand.Text()
@@ -69,7 +70,7 @@ func (id *Identity) ByKey(ctx context.Context, key string) (Login, string, error
 		}
 	}
 	p, err := q.GetPerson(ctx, r.ID)
-	owner := r.Opens != OpensForge && r.Owns
+	owner := (r.Opens == OpensOrg || r.Opens == OpensOrgEdit) && r.Owns
 	return Login{Person: p, Roles: RolesOf(p, owner, false), Owner: owner, Everywhere: owner && p.IsAdmin}, r.Opens, err
 }
 

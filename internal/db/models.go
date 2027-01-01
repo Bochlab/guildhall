@@ -833,6 +833,7 @@ type Setting struct {
 	ForgeLimitGb       int32
 	ForgeLimitOn       bool
 	InstructorKeys     bool
+	WatchersShown      bool
 }
 
 type SignInPlace struct {

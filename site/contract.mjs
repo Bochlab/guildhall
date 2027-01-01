@@ -45,6 +45,8 @@ export const contract = {
   "POST /api/org/{id}/roles": key("Created", { input: "WorkRoleRequest", omit: ["archived", "revision"], optional: ["description", "category", "kind", "levelIds"], status: 201, errors: [400, 404, 409] }),
   "POST /api/work-roles/{id}": key("empty", { input: "WorkRoleRequest", omit: ["levelIds", "kind"], optional: ["category"], status: 204, errors: [400, 404, 409] }),
   "POST /api/org/{id}/people": key("[]Change", { input: "ChangeRequest", optional: ["check"], errors: [400, 404, 409] }),
+  "GET /api/settings": key("Settings"),
+  "POST /api/settings/watchers": key("empty", { input: "WatchersRequest", status: 204, errors: [400] }),
   "POST /mcp": key("RPC", { errors: [400, 404, 405, 408, 413, 503] }),
   "GET /xapi/about": operation("About", { access: "public" }),
   "GET /xapi/statements": operation("Statements", { access: "reader", errors: [400, 404], query: {

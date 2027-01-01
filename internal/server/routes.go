@@ -345,6 +345,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/dependencies/{id}/files", admin, shows(s.catalogErr, s.dependencyFiles)},
 		{"POST /api/dependencies/{id}/install", admin, s.installDependency},
 		{"GET /api/settings", admin, shows(s.rangeErr, s.settings)},
+		{"POST /api/settings/watchers", admin, sent(s.setWatchersShown)},
 		{"POST /api/settings", admin, sent(s.setSettings)},
 		{"GET /api/settings/records", admin, s.recordStore},
 		{"POST /api/settings/records/readers", admin, sent(s.addReader)},

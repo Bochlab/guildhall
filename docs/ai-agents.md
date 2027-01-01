@@ -72,6 +72,8 @@ On your Profile, make a key for **Reading my Organizations** or **Reading and ch
 
 A dashboard or a script uses the same key with the [Organizations API](api.md#organizations-api).
 
+An Admin's key for **Guildhall's settings** lets an agent read the settings, and turn on or off that participants of a Simulation see who watches their screen. It changes nothing else.
+
 ## Skills for an agent that works in a folder
 
 Over MCP the `read_guide` tool has guides for Courses, Range designs and illustrations. An agent that writes files in a folder of its own, such as your content's Git repository, can have the same text as skills. On the Forge's Home, press **Set it up**, make a key, and choose **Download the guides as skills**. Or run this there:

@@ -639,7 +639,13 @@ func (r *Ranges) Settings(ctx context.Context) (api.Settings, error) {
 		RangeLifetimeHours: int(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 		RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
 		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn,
-		InstructorKeys: &s.InstructorKeys}, err
+		InstructorKeys: &s.InstructorKeys, WatchersShown: s.WatchersShown}, err
+}
+
+// SetWatchersShown says whether participants are shown who watches their screen, and reports whether that is new.
+func (r *Ranges) SetWatchersShown(ctx context.Context, shown bool) (bool, error) {
+	n, err := db.New(r.pool).SetWatchersShown(ctx, shown)
+	return n > 0, err
 }
 
 // SetSettings changes the limits. Ranges already held stay, even past a lowered limit,

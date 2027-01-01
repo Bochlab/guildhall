@@ -177,8 +177,8 @@ function Briefing({ run, arena }: { run: Simulation; arena: boolean }) {
           </p>
           <p className="text-ui text-muted">
             Your instructor manages the Range and can see readiness, machines, help requests and results. While you have the
-            Workstation open in the browser, they can watch its screen and help on it: you are told who does, and no picture is
-            kept. Access ends with the session.
+            Workstation open in the browser, they can watch its screen and help on it. {run.watchersShown ? "You are told who watches, helps or connects" : "You are told who helps or connects, and not who only watches"},
+            and no picture is kept. Access ends with the session.
           </p>
         </section>
       </div>

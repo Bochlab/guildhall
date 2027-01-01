@@ -162,6 +162,7 @@ var allowlist = map[string]rule{
 	"key.create":       {key: "key", kind: "key"}, "key.delete": {key: "key", kind: "key"},
 	"settings.second_person_on": {kind: "settings"}, "settings.second_person_off": {kind: "settings"},
 	"settings.instructor_keys_on": {kind: "settings"}, "settings.instructor_keys_off": {kind: "settings"},
+	"settings.watchers_shown_on": {kind: "settings"}, "settings.watchers_shown_off": {kind: "settings"},
 	"catalog.blueprint_visibility": {key: "slug", kind: "blueprint"},
 	"catalog.course_visibility":    {key: "slug", kind: "course"},
 	"catalog.course_scoreboard":    {key: "slug", kind: "course"},
