@@ -5,7 +5,7 @@ import { slug } from "./slug.mjs"
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8")
 const all = (text, re) => [...text.matchAll(re)]
 const deployTime = read("internal/catalog/instructions.go").match(/const DeployTime = "(.+)"/)[1]
-const orgTools = read("internal/mcp/org.go")
+const orgTools = read("internal/mcp/org.go") + read("internal/mcp/skillbook.go")
 const settingsTools = read("internal/mcp/settings.go")
 const tools = (read("internal/mcp/tools.go") + orgTools + settingsTools).replace('"+catalog.DeployTime+"', deployTime)
 const types = {}
@@ -130,6 +130,7 @@ function checkHandler(op, bad) {
     if (source.includes("s.replyRelease(")) source += handlers.get("replyRelease")
     if (source.includes("s.newOrganization(")) source += handlers.get("newOrganization")
     if (source.includes("s.changed(")) source += handlers.get("changed")
+    if (source.includes("standingsPage(")) source += handlers.get("standingsPage")
     if (source.includes("pageOf(")) source += read("internal/server/lists.go")
     const status = source.match(/http\.Status(Created|Accepted|NoContent|OK)\b/)?.[1]
     if ((statusNames[status] ?? 200) !== op.status) bad("handler status")

@@ -32,7 +32,7 @@ An author edits one order. Use Move up and Move down with focus following the mo
 | Drawing | Where | What it uses |
 | --- | --- | --- |
 | The map of a Range | `web/src/shared/RangeMap.tsx`, places in `layout.ts` | own nodes and edges, labels on edges, VMs inside a VLAN (`parentId`), dragging a VM to a VLAN (`getIntersectingNodes`), drawing a rule |
-| The way through a Course or Campaign | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
+| The way through a Course, a Campaign or the training of a Work Role | `web/src/shared/PathMap.tsx`, List or Path in `WayView.tsx` | own nodes that are links, one moving line |
 | The teams of an Organization | `web/src/sites/org/OrgChart.tsx` | own nodes with the people right there, an arrow from what a team is in, the way to the chosen team lit |
 | The diagram of a page, while it is written | `web/src/sites/forge/edit/page/DiagramEdit.tsx`, places in `shared/diagramLayout.ts` | pressing a box or a line, drawing a line |
 

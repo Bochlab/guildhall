@@ -56,7 +56,7 @@ function Of({ id, owner, levels }: { id: number; owner: boolean; levels: number 
 }
 
 /** Ready, on the way and missing beside each other, as parts of what is needed or there, whichever is more. */
-function Stack({ l, label }: { l: ReadyLine; label: string }) {
+export function Stack({ l, label }: { l: ReadyLine; label: string }) {
   const way = onTheWay(l), all = Math.max(1, l.needs, l.ready + way), missing = Math.max(0, l.needs - l.ready - way)
   return (
     <span role="img" aria-label={`${label}: ${l.ready} ready, ${way} on the way${l.needs ? `, ${l.needs} needed` : ""}`} className="flex h-3 w-full gap-px overflow-hidden rounded-sm bg-control">
@@ -64,7 +64,7 @@ function Stack({ l, label }: { l: ReadyLine; label: string }) {
     </span>
   )
 }
-const Legend = () => (
+export const Legend = () => (
   <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-small text-muted">
     {[["Ready", "bg-green"], ["On the way", "bg-gold"], ["Nobody yet", "border border-dashed border-danger"]].map(([word, look]) => <span key={word} className="inline-flex items-center gap-1.5"><i aria-hidden className={`size-3 rounded-sm ${look}`} />{word}</span>)}
   </p>

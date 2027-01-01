@@ -31,6 +31,8 @@ Polish is part of a change, not a later step. A page that works but is hard to r
 
 - **Desktop first.** A page is laid out for 1440 px and uses the room at 2560. The phone gets its own arrangement of what people do there, not a shrunken desktop.
 - **A bar shows how far something is.** One that counts toward done is red below 40%, gold from there and green from 90%. Where more is worse, such as server RAM, it is the other way round. The number stands beside it in words. XP and the steps of a launch say that something moves, and keep their gradient.
+- **Parts of a whole are one stacked bar** (`Stack`): ready green, on the way gold, and what nobody fills yet a dashed red edge, with a legend once and the numbers beside it.
+- **The way through a Work Role is the same everywhere**: `Steps` for its stages side by side, `Training` for what it asks, `HowFar` for one person in a list. Learn and Org take them from `web/src/shared/Standing.tsx`, so a stage has one word and one color.
 - **Headings read as levels.** A page title has the bright bar at its left (`PageHeader`), a section the diamond and the line that runs out (`.section-title`), a part the thin bar at its left (`.part`), and the name of a thing in a list none (`.name`). Never a bare heading, and never two levels that look the same.
 - **A field looks like a field.** It has a border, a label and an accented focus. Long writing gets Tiptap, not a bare box.
 - **Code has the colors of its language**, in a lesson, a review, a report and a command to copy: `Highlight`, with the language from the file's name (`web/src/lib/language.ts`). In a review a changed line shows by its sign, its edge and a tint, and its code keeps its colors. Only a log and what somebody copied stay plain.

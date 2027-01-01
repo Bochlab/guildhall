@@ -29,7 +29,7 @@ Seen on 2.3.11, mostly on the Community tier, and in its source at that tag. Gui
 - `ludus range rm` destroys the VMs. `ludus range rm-range` deletes the Range and its Proxmox pool.
 - A Range number above 154 gives the router an address that does not exist, and the deploy hangs for 15 minutes.
 - Windows hostnames are compared by their first 15 characters, after `{{ range_id }}` was filled in.
-- Several deploys started at the same moment can fail at the router clone. Start them one after another.
+- Several deploys started at the same moment can fail at the router clone: two of them pick the same free VM number, and Proxmox refuses the second with "unable to create VM 126: config file already exists". One of five failed so on a real server when a Simulation prepared five Ranges at once, and all five deployed the next time. Deploying that seat again is the repair.
 - After a snapshot rollback every VM is stopped, but Ludus says it is on: `PUT /range/poweron` with `{"machines": ["all"]}`. Its `poweredOn` is late after every power change. Two reads of one Range at the same moment can find a VM off that is on, so Guildhall reads a Range one at a time.
 - A snapshot of a whole Range without RAM takes 4 to 9 seconds and some megabytes. After a rollback and a start, SSH answers in about 30 seconds and WinRM in a minute, on Windows 11 sometimes after 5.
 - Port 8081 serves only users and the creation and deletion of Ranges. Everything else is on 8080.

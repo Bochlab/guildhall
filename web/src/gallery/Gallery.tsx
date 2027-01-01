@@ -1,6 +1,6 @@
 import { Check, Clock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import type { ChartPerson, ChartTeam } from "@/api/types"
+import type { ChartPerson, ChartTeam, Pipeline, ReadyLine, Standing } from "@/api/types"
 import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge } from "@/components/more"
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
@@ -12,8 +12,20 @@ import { Cell, NoCell, Table } from "@/shared/Listing"
 import PathMap from "@/shared/PathMap"
 import { FaceOf } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
+import { HowFar, Steps, stepsOf, Training } from "@/shared/Standing"
 import OrgChart from "@/sites/org/OrgChart"
 import { Certified, Level, RoleCard } from "@/sites/org/parts"
+import { Legend, Stack } from "@/sites/org/Readiness"
+
+const TRAINING: Pipeline = { pathId: 1, path: "First weeks", hidden: false, steps: [
+  { kind: "course", slug: "linux-basics", title: "Linux basics", status: "passed", at: "2026-12-04T10:00:00Z" }, { kind: "course", title: "Triage a host", status: "in_progress" }, { kind: "simulation", title: "First look around", status: "not_started" },
+] }
+const standing = (stage: string, more: Partial<Standing>): Standing => ({ stage, skillbook: "closed", done: 3, steps: 3, signed: 0, items: 12, version: 1, ...more })
+const STANDINGS: [string, Standing][] = [
+  ["Omar Haddad", standing("training", { done: 1 })], ["Maya Lindholm", standing("signing", { skillbook: "open", signed: 7, qualifiedAt: "2026-12-10T10:00:00Z" })],
+  ["Theo Marsh", standing("submitted", { skillbook: "submitted", signed: 12 })], ["Olive Grant", standing("certified", { skillbook: "certified", signed: 12, certifiedAt: "2026-12-20T10:00:00Z" })],
+]
+const READY: ReadyLine = { roleId: 1, role: 0, training: 1, qualified: 0, signing: 1, submitted: 0, certified: 3, ready: 3, own: 6, needs: 6, missing: 3 }
 
 /** A family of parts: what it is, where it comes from and the rule in one line. The whole contract is docs/dev/design/README.md. */
 function Family({ id, title, from, rule, children }: { id: string; title: string; from: string; rule: ReactNode; children: ReactNode }) {
@@ -175,6 +187,13 @@ export function Gallery() {
       <Family id="drawings" title="Drawings" from="OrgChart in web/src/sites/org; PathMap, NetworkMap and Diagram in web/src/shared; docs/dev/rich-ui.md" rule="React Flow, with arrows that say which way, and nothing over an arrowhead. What a drawing says is on the page in words, too.">
         <OrgChart all={teams} root={teams[0]} on={2} pick={() => {}} />
         <PathMap label="The way through a Course" stops={[{ key: "a", title: "Read the case", says: "Page", kind: "page", state: "done" }, { key: "b", title: "Check yourself", says: "Quiz", kind: "quiz", state: "done" }, { key: "c", title: "Triage the host", says: "Range Unit", kind: "range", state: "here" }, { key: "d", title: "Write the report", says: "Page", kind: "page", state: "locked" }]} />
+      </Family>
+
+      <Family id="way" title="The way through a Work Role" from="Steps, Training and HowFar in web/src/shared/Standing.tsx; Stack in web/src/sites/org/Readiness.tsx" rule="The same words and colors in Learn and in Org. Where somebody is has the accent, what is done the check.">
+        <Steps label="The way to Host Analyst" steps={stepsOf(TRAINING, 12, STANDINGS[1][1])} />
+        <div className="panel"><Training p={TRAINING} person /></div>
+        <div className="grid gap-4 md:grid-cols-4">{STANDINGS.map(([name, s]) => <One key={name} name={name}><HowFar s={s} of={name} /></One>)}</div>
+        <div className="max-w-md"><One name="Stack, parts of what is needed"><div className="w-full"><Stack l={READY} label="Night Watch" /><Legend /></div></One></div>
       </Family>
 
       <Family id="people" title="People" from="Avatar in ui.tsx; FaceOf, PeoplePicker and PersonFinder in web/src/shared/Picker.tsx; web/public/art/avatars" rule="Somebody shows with their picture and name. Whoever chooses people gets the one picker.">
