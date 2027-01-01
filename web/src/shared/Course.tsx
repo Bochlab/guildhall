@@ -3,19 +3,20 @@ import { Archive, RefreshCw, Users } from "lucide-react"
 import { type ReactNode, useEffect, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
-import { Badge, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
+import type { Blueprint, Check as CourseCheck, Course, CourseFiles, CourseMoved, CourseCount, CoursePackage, CourseReach, CourseRow, ScoreboardSwitch as ScoreboardSwitchBody } from "@/api/types"
+import { Badge, Bar, Button, EmptyState, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { StatusBadge, Versions } from "@/components/more"
-import { plural, styleBadge } from "@/lib/course"
+import { plural, styleBadge, topRank } from "@/lib/course"
 import { ruleText } from "@/lib/review"
 import { mayEnter } from "@/lib/sites"
 import { oneEach } from "@/lib/versions"
+import { CARDS, CourseRowArt } from "./Art"
 import { KIND } from "./Attempts"
 import { BringBack, ReplacedNote } from "./BringBack"
 import { CourseMarkdown } from "./CourseMarkdown"
 import { PackageFacts, PackageOutline, SOURCE } from "./CoursePackage"
 import { ForgeLink, isAuthor } from "./ForgeLink"
-import { Cell, Listing, paged, Table } from "./Listing"
+import { Listing, paged } from "./Listing"
 import { usePage } from "./page"
 import { movedText, MoveWindow } from "./MoveRelease"
 import { ConfirmWindow } from "@/components/Window"
@@ -32,8 +33,8 @@ function useCourses() {
   return { list, rank }
 }
 
-/** Every Course that has a release, once, with its versions inside it. base: the address its pages are under. published: only what is or was live. */
-export function CourseList({ base, title, published }: { base: string; title: string; published?: boolean }) {
+/** Every Course with a release, once, as cards with their picture. counts: how many take each, by its slug, where that is told. */
+export function CourseList({ base, title, published, counts }: { base: string; title: string; published?: boolean; counts?: Map<string, CourseCount> }) {
   const me = useMe()
   const l = usePage<CourseRow>("courses", "/api/courses/page", { more: published ? "&published=1" : "" })
   return (
@@ -46,49 +47,42 @@ export function CourseList({ base, title, published }: { base: string; title: st
             Authors make Courses in the Forge. Each shows up here with its first {published ? "published " : ""}release.
           </EmptyState>
         }>
-        <Table label="Courses" head={["Course", "Style", "Range Units", "Sent by", "Status"]}>
-                {l.data?.items.map(({ shown: c, newer, twin, ranks }) => {
-                  const units = c.units.filter((u) => u.kind === "range")
-                  const unapproved = units.some((u) => !ranks[u.blueprint!])
-                  return (
-                    <tr key={c.slug} data-key={c.slug}>
-                      <td>
-                        <Link to={`${base}/${encodeURIComponent(c.slug)}`} className="opens text-ui font-bold hover:text-accent">{c.title}</Link>{" "}
-                        <span className="text-small whitespace-nowrap text-muted">{twin && c.slug + " "}v{c.version}</span>
-                        {/* Under the name, where a phone shows it. */}
-                        {newer && <span className="mt-1 block"><Badge tone="warn">New release coming: v{newer.version}</Badge></span>}
-                      </td>
-                      <Cell label="Style"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span></Cell>
-                      <Cell label="Range Units">
-                        {units.length > 0 ? (
-                          <details className="relative z-1 w-fit text-small">
-                            <summary className="py-1 text-accent">
-                              <span className="mr-1.5 inline-flex gap-1 align-middle" aria-hidden>{units.map((u) => ranks[u.blueprint!] && <RankGem key={u.key} rank={ranks[u.blueprint!]} small decorative />)}</span>
-                              {plural(units.length, "unit")}<span className="sr-only"> in {c.title}</span>
-                            </summary>
-                            <ul className="mt-1 grid gap-1 text-muted [overflow-wrap:anywhere]">
-                              {units.map((u) => <li key={u.key}>{u.title} · {u.blueprint}{ranks[u.blueprint!] && ` · Rank ${ranks[u.blueprint!]}`}</li>)}
-                            </ul>
-                          </details>
-                        ) : (
-                          // A Course with no Range Unit counts what it has instead, as its learners' card does, for every reader.
-                          <span className="text-small text-muted">{activityCount(c) === "-" ? <><span aria-hidden>-</span><span className="sr-only">0 Range Units</span></> : activityCount(c)}</span>
-                        )}
-                      </Cell>
-                      <Cell label="Sent by" className="text-small [overflow-wrap:anywhere]">{c.submittedBy}</Cell>
-                      <Cell label="Status">
-                        <span className="inline-flex flex-wrap items-center gap-1.5">
-                          {c.status !== "approved" && <StatusBadge status={c.status} />}
-                          {c.status !== "candidate" && (c.public ? "Public" : "Private")}
-                          {unapproved && <span className="bdg warn">Range design not approved</span>}
-                        </span>
-                      </Cell>
-                    </tr>
-                  )
-                })}
-        </Table>
+        <ul className={CARDS} aria-label="Courses">{l.data?.items.map((r) => <CourseRowCard key={r.shown.slug} r={r} to={`${base}/${encodeURIComponent(r.shown.slug)}`} count={counts && (counts.get(r.shown.slug) ?? NOBODY)} by={!published} />)}</ul>
       </Listing>
     </>
+  )
+}
+
+const NOBODY = { people: 0, passed: 0, underWay: 0 }
+
+/** A Course for staff: what it is, what is unusual about it, and how far its people are. by: name who sent it. */
+function CourseRowCard({ r, to, count, by }: { r: CourseRow; to: string; count?: Omit<CourseCount, "slug">; by: boolean }) {
+  const { shown: c, newer, twin, ranks } = r
+  const units = c.units.filter((u) => u.kind === "range"), rank = topRank(units.map((u) => ranks[u.blueprint!]))
+  const has = units.length ? plural(units.length, "Range Unit") : activityCount(c)
+  return (
+    <li data-key={c.slug} className="flex">
+      <article className="bp">
+        <CourseRowArt r={r} />
+        <div className="flex flex-1 flex-col gap-2 px-3.5 pt-3 pb-3.5 [overflow-wrap:anywhere]">
+          <div className="flex min-h-9 items-center gap-2"><RankGem rank={rank} /><h2 className="name"><Link to={to} className="opens">{c.title}</Link></h2></div>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted"><span className={`bdg ${styleBadge(c.style)[1]}`}>{styleBadge(c.style)[0]}</span>{has !== "-" && <span>{has}</span>}<span className="ml-auto whitespace-nowrap">{twin && `${c.slug} `}v{c.version}</span></p>
+          {(newer || c.status !== "approved" || !c.public || units.some((u) => !ranks[u.blueprint!])) && (
+            <p className="flex flex-wrap gap-1.5">
+              {c.status !== "approved" && <StatusBadge status={c.status} />}
+              {newer && <Badge tone="warn">New release coming: v{newer.version}</Badge>}
+              {c.status !== "candidate" && !c.public && <Badge tone="dim">Private</Badge>}
+              {units.some((u) => !ranks[u.blueprint!]) && <Badge tone="warn">Range design not approved</Badge>}
+            </p>
+          )}
+          {by && <p className="mt-auto pt-1 text-small text-muted">Sent by {c.submittedBy}</p>}
+          {count && <div className="mt-auto grid gap-1.5 pt-1 text-small text-muted">
+            {count.people > 0 && <Bar label={`People who passed ${c.title}`} value={count.passed} max={count.people} />}
+            <span>{count.people ? <>{count.passed} of {people(count.people)} passed{count.underWay > 0 && `, ${count.underWay} at work`}</> : "Nobody takes it yet"}</span>
+          </div>}
+        </div>
+      </article>
+    </li>
   )
 }
 

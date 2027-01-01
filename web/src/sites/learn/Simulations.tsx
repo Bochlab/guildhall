@@ -12,7 +12,7 @@ import { useSimulations } from "@/shared/SimulationNotice"
 import { outcomes } from "./Results"
 
 const KIND: Record<string, string> = { ctf: "CTF", course: "Lab" }
-const kind = (s: Simulation) => KIND[s.style ?? ""] ?? "Practice"
+const kind = (s: { style?: string }) => KIND[s.style ?? ""] ?? "Practice"
 const long = (s: Simulation) => (s.minutes ? `About ${s.minutes} min` : "Untimed")
 
 /** The Simulations somebody is invited to: the one to join now on top, then what is coming, and what is over. */
@@ -50,10 +50,11 @@ export function Simulations() {
         {cancelled.length > 0 && (
           <section aria-labelledby="cancelled" className="min-w-0">
             <h2 id="cancelled" className="section-title mb-3">Cancelled</h2>
-            <ul className={CARDS}>{cancelled.map((s) => (
-              <li key={s.id} id={`simulation-${s.id}`} tabIndex={-1} className="panel off grid content-start gap-1.5 [overflow-wrap:anywhere]">
-                <span className="flex flex-wrap items-center justify-between gap-2"><b>{s.name}</b><Badge tone="dim">Cancelled</Badge></span>
-                <span className="text-small text-muted">Was planned for {minute(s.startsAt)}. There is nothing to do.</span>
+            <ul className="rows">{cancelled.map((s) => (
+              <li key={s.id} id={`simulation-${s.id}`} tabIndex={-1} className="way scroll-mt-20">
+                <img src={runArt(s)} alt="" className="h-12 w-20 flex-none rounded-sm object-cover object-right opacity-60 [image-rendering:pixelated]" />
+                <span className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]"><b className="name">{s.name}</b><span className="block text-small text-muted">Was planned for {minute(s.startsAt)}. There is nothing to do.</span></span>
+                <Badge tone="dim">Cancelled</Badge>
               </li>
             ))}</ul>
           </section>
@@ -132,12 +133,17 @@ function Past({ quiet }: { quiet: boolean }) {
 
 function PastRun({ x }: { x: LearningResult }) {
   return (
-    <li className="panel relative grid content-start gap-2 [overflow-wrap:anywhere]">
-      <span className="flex flex-wrap items-start justify-between gap-2"><Link className="font-semibold after:absolute after:inset-0 hover:text-accent" to={"/simulations/" + x.activity}>{x.title}</Link>
-        <Badge tone={TONE[x.outcome] ?? "dim"}>{outcomes[x.outcome] ?? x.outcome}</Badge></span>
-      <span className="text-small text-muted">{minute(x.at)}</span>
-      {!!x.total && <span className="grid gap-1 text-small"><Bar label={`Result of ${x.title}`} value={x.points} max={x.total} /><span className="text-muted">{x.points} of {x.total} points</span></span>}
-      {x.feedback && <span className="line-clamp-2 border-l-2 border-line pl-2.5 text-small text-muted">{x.feedback}</span>}
+    <li className="flex">
+      <article className="bp">
+        <div className="art small hue-blue"><img src={runArt(x)} alt="" /><span className="cat">{kind(x)}</span></div>
+        <div className="flex flex-1 flex-col gap-2 p-3.5 [overflow-wrap:anywhere]">
+          <span className="flex flex-wrap items-start justify-between gap-2"><h3 className="name"><Link className="opens" to={"/simulations/" + x.activity}>{x.title}</Link></h3>
+            <Badge tone={TONE[x.outcome] ?? "dim"}>{outcomes[x.outcome] ?? x.outcome}</Badge></span>
+          <span className="text-small text-muted">{minute(x.at)}</span>
+          {x.feedback && <span className="line-clamp-2 border-l-2 border-line pl-2.5 text-small text-muted">{x.feedback}</span>}
+          {!!x.total && <span className="mt-auto grid gap-1 text-small"><Bar label={`Result of ${x.title}`} value={x.points} max={x.total} /><span className="text-muted">{x.points} of {x.total} points</span></span>}
+        </div>
+      </article>
     </li>
   )
 }

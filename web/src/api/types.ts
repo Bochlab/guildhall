@@ -4834,6 +4834,11 @@ export interface LearningResult {
   total?: number /* int */;
   xp?: number /* int */;
   versions?: number /* int */[];
+  /**
+   * Style and Banner choose the picture of a Simulation, as its own do.
+   */
+  style?: string;
+  banner?: number /* int64 */;
 }
 export interface LearningHistory {
   items: LearningResult[];

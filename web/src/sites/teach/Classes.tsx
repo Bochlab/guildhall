@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient, useMutation, type UseQueryResult } from "@tanstack/react-query"
 import { ApiError, api } from "@/api/client"
-import type { Class, Organization, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
+import type { Class, ClassCount, Organization, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
 import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams, Link } from "react-router"
-import { Avatar, Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
+import { Avatar, Badge, Bar, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { Check, ChevronDown, Pencil, Plus, UserPlus } from "lucide-react"
 import { InviteForm } from "@/shared/InviteForm"
 import { plural } from "@/lib/course"
+import { inDays, isoDay, minute } from "@/lib/format"
 import { levelOf } from "@/lib/level"
 import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 import type { Pickable } from "@/lib/pick"
@@ -18,7 +19,9 @@ import { useLive } from "@/shared/live"
 import { PeopleTable, stateOf, Who } from "@/shared/PeopleTable"
 import { useTrail } from "@/shared/trail"
 import { evidenceOf, campaignNext } from "@/lib/home"
+import { useCounts } from "./Courses"
 import { UnitsBar, StandingBadges, ClassMissedItems } from "./Progress"
+import { CARDS } from "@/shared/Art"
 import { useLearn } from "@/shared/ClassesOf"
 import { useKept } from "@/shared/place"
 import { RangeLinks } from "./RangeLinks"
@@ -49,7 +52,7 @@ export function Classes() {
       {classes.isError && <ReadError what="The Classes" error={classes.error} onRetry={() => classes.refetch()} retrying={classes.isFetching} stale={!!classes.data} className="mb-4" />}
       {classes.isPending && <Loading what="the Classes" />}
       <FilterLine what="Classes" total={all.length} shown={Math.min(max, shown.length)} value={search} onChange={(v) => { setSearch(v); setMax(CLASSES) }} />
-      {classes.data && <ClassTable classes={shown.slice(0, max)} none={all.length === 0} onMake={form ? undefined : () => setForm("make")} />}
+      {classes.data && <ClassCards classes={shown.slice(0, max)} none={all.length === 0} onMake={form ? undefined : () => setForm("make")} />}
       <ShowMore shown={Math.min(max, shown.length)} total={shown.length} step={CLASSES} onMore={() => setMax(max + CLASSES)} />
     </>
   )
@@ -115,8 +118,9 @@ function ClassForm({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Every Class, with its members and what is assigned to it. */
-function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean; onMake?: () => void }) {
+/** Every Class as a card: who teaches and learns in it, what it was given and how much of that is passed. */
+function ClassCards({ classes, none, onMake }: { classes: Class[]; none: boolean; onMake?: () => void }) {
+  const counts = useCounts()
   if (none) {
     return (
       <EmptyState art="/art/empty-people.png" title="No Classes yet"
@@ -126,29 +130,38 @@ function ClassTable({ classes, none, onMake }: { classes: Class[]; none: boolean
     )
   }
   if (classes.length === 0) return <EmptyState small title="No Classes match this search" />
+  return <ul className={CARDS} aria-label="Classes">{classes.map((c) => <ClassCard key={c.id} c={c} n={counts?.classes.find((x) => x.id === c.id)} />)}</ul>
+}
+
+function ClassCard({ c, n }: { c: Class; n?: ClassCount }) {
+  const learners = c.members.length, [first, second, ...more] = c.assigned, today = isoDay(new Date())
   return (
-    <Table label="Classes" head={["Class", "Instructors", "Members", "Assigned"]}>
-      {classes.map((c) => {
-        const n = c.members.length
-        return (
-          <tr key={c.id}>
-            <td><Link to={`/teach/classes/${c.id}`} className="opens text-body font-bold hover:text-accent">{c.name}<span className="sr-only">: open its progress</span></Link></td>
-            <Cell label="Instructors">{c.instructors.length ? taughtBy(c.instructors) : <Badge tone="warn">No Instructor</Badge>}</Cell>
-            <Cell label="Members">
-              {n === 0 ? <span className="text-muted">Nobody yet</span> : (
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="flex -space-x-1.5" aria-hidden>
-                    {c.members.slice(0, AVATARS_SHOWN).map((m) => <Avatar key={m.id} email={m.email} avatar={m.avatar} size={24} />)}
-                  </span>
-                  <span>{n} {n === 1 ? "member" : "members"}</span>
-                </span>
-              )}
-            </Cell>
-            {c.assigned.length ? <Cell label="Assigned">{c.assigned.map((a) => a.title).join(", ")}</Cell> : <NoCell />}
-          </tr>
-        )
-      })}
-    </Table>
+    <li className="flex">
+      <article className={`bp gap-3 p-4 [overflow-wrap:anywhere] ${n?.pastDue || !c.instructors.length ? "waits" : ""}`}>
+        <div className="grid gap-0.5">
+          <h2 className="name"><Link to={`/teach/classes/${c.id}`} className="opens">{c.name}<span className="sr-only">: open its progress</span></Link></h2>
+          {c.instructors.length > 0 && <p className="text-small text-muted">Taught by {taughtBy(c.instructors)}</p>}
+        </div>
+        {(!c.instructors.length || !!n?.pastDue) && <p className="flex flex-wrap gap-1.5">
+          {!c.instructors.length && <Badge tone="warn">No Instructor</Badge>}
+          {!!n?.pastDue && <Badge tone="bad">{n.pastDue} past due</Badge>}
+        </p>}
+        <div className="flex min-h-7 flex-wrap items-center gap-2 text-small">
+          {learners === 0 ? <span className="text-muted">Nobody yet</span> : <>
+            <span className="flex -space-x-1.5" aria-hidden>{c.members.slice(0, AVATARS_SHOWN).map((m) => <Avatar key={m.id} email={m.email} avatar={m.avatar} size={28} />)}</span>
+            <span>{plural(learners, "member")}</span>
+          </>}
+        </div>
+        <p className="text-small">{first ? <><span className="text-muted">Given: </span>{[first, second].filter(Boolean).map((a) => a.title).join(", ")}{more.length > 0 && <span className="text-muted"> and {more.length} more</span>}</> : <span className="text-muted">Nothing is assigned to it</span>}</p>
+        <div className="mt-auto grid gap-1.5 border-t border-line pt-3 text-small text-muted">
+          {!!n?.all && <Bar label={`Passed in ${c.name}`} value={n.passed} max={n.all} />}
+          <span className="flex flex-wrap justify-between gap-x-3">
+            <span>{n?.all ? `${Math.round((100 * n.passed) / n.all)}% of its Courses passed` : "No progress to show yet"}</span>
+            {n?.last && <span title={minute(n.last)}>{isoDay(n.last) === today ? "active today" : `last active ${inDays(isoDay(n.last), today)}`}</span>}
+          </span>
+        </div>
+      </article>
+    </li>
   )
 }
 

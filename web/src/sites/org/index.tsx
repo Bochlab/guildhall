@@ -11,6 +11,7 @@ const Qualification = onOpen(() => import("./Qualification"), "Qualification")
 const Skillbook = onOpen(() => import("./Skillbook"), "Skillbook")
 const OnTheWay = onOpen(() => import("./OnTheWay"), "OnTheWay")
 const Readiness = onOpen(() => import("./Readiness"), "Readiness")
+const Profile = onOpen(() => import("./Profile"), "Profile")
 const People = onOpen(() => import("./People"), "People")
 
 // Everybody in an Organization looks at it. Who trains answers requests, and all that changes it is under Management.
@@ -24,6 +25,7 @@ const PAGES: SitePage[] = [
   { path: "/org/qualifications/:id", title: "Qualification", Page: Qualification, wide: true },
   { path: "/org/qualifications/:id/skillbook", title: "Skillbook", Page: Skillbook, wide: true },
   { path: "/org/qualifications/:id/people/:person", title: "On the way", Page: OnTheWay, wide: true },
+  { path: "/org/people/:person", title: "Profile", Page: Profile, wide: true },
   { path: "/org/readiness", title: "Readiness", Page: Readiness, wide: true },
 ]
 const MANAGE: SitePage[] = [

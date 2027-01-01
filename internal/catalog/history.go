@@ -23,7 +23,7 @@ func (c *Catalog) History(ctx context.Context, args db.PersonalHistoryParams) (a
 		if r.RecordKey == "" {
 			continue
 		}
-		x := api.LearningResult{Key: r.RecordKey, Kind: r.Kind, Title: r.DisplayName, At: r.Happened.Time, Outcome: r.Outcome, Release: r.ReleaseID, Version: int(r.Edition), Activity: r.Activity, Attempt: r.Evidence, XP: int(r.Xp)}
+		x := api.LearningResult{Key: r.RecordKey, Kind: r.Kind, Title: r.DisplayName, At: r.Happened.Time, Outcome: r.Outcome, Release: r.ReleaseID, Version: int(r.Edition), Activity: r.Activity, Attempt: r.Evidence, XP: int(r.Xp), Style: r.Style, Banner: r.Banner}
 		if args.Record != "" {
 			x.Feedback = r.ExamNote
 		}

@@ -152,7 +152,7 @@ function Who({ id, roles, teams, levels }: { id: number; roles: ReadyRole[]; tea
         <Table label="Who is how far" head={["Person", "Qualification", "Team", "How far", "Nothing new for", null]}>
           {page.data?.items.map((p) => (
             <tr key={`${p.role.id} ${p.id}`}>
-              <td className="sm:min-w-56"><Person p={p} /></td>
+              <td className="sm:min-w-56"><Person p={p} opens /></td>
               <Cell label="Qualification"><span className="flex flex-wrap items-center gap-x-2">{p.role.name}{p.role.level && <Level name={p.role.level} rank={p.role.rank} of={levels} />}</span></Cell>
               <Cell label="Team">{p.teams.length ? p.teams.map((t) => <span key={t.id} className="block">{t.name}</span>) : <span className="text-muted">-</span>}</Cell>
               <Cell label="How far"><HowFar s={p.standing} of={p.name || p.email} /></Cell>

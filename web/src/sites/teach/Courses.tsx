@@ -2,17 +2,22 @@ import { useQuery } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { Link, useParams } from "react-router"
 import { api } from "@/api/client"
-import type { CourseTrainee } from "@/api/types"
+import type { CourseTrainee, TeachingCounts } from "@/api/types"
 import { Button, Loading, nameOf, ReadError } from "@/components/ui"
 import { CourseContent, CourseHead, CourseList, type OpenCourse, useCourse } from "@/shared/Course"
+import { useLive } from "@/shared/live"
 import { useTrail } from "@/shared/trail"
 import { CourseTrainees } from "./Progress"
 
 const BASE = "/teach/courses"
 
+/** How far people are in each Course and each Class, for the cards. Without it they stand as they are. */
+export const useCounts = () => useLive<TeachingCounts>(["teaching-counts"], "/api/teaching/counts").data
+
 /** The Courses that can be given to people. */
 export function Courses() {
-  return <CourseList base={BASE} published title="Courses" />
+  const counts = useCounts()
+  return <CourseList base={BASE} published title="Courses" counts={counts && new Map(counts.courses.map((c) => [c.slug, c]))} />
 }
 
 const guideTab = (k: OpenCourse) => k.c?.wasLive && k.c.style !== "exam" ? [{ part: "/guide", label: "Instructor guide", here: false }] : []

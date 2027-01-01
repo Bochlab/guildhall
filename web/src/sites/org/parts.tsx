@@ -256,12 +256,17 @@ export function ReasonWindow({ title, line, action, busy, error, onGo, onCancel 
   )
 }
 
-/** Someone, with one line below their name. */
-export function Person({ p, line = p.email }: { p: OrgFace; line?: ReactNode }) {
+/** Where somebody's profile opens, for everybody in the Organization. */
+export const profilePath = (person: number) => `/org/people/${person}`
+/** Somebody's name in a sentence, which opens their profile. */
+export const PersonLink = ({ p }: { p: OrgFace }) => <Link to={profilePath(p.id)} className="font-semibold hover:text-accent" title={p.email}>{nameOf(p.email, p.name)}</Link>
+
+/** Someone, with one line below their name. opens: the name leads to their profile, and so does their whole row. */
+export function Person({ p, line = p.email, opens }: { p: OrgFace; line?: ReactNode; opens?: boolean }) {
   return (
     <span className="flex min-w-0 flex-[1_1_15rem] items-center gap-2.5">
       <Avatar email={p.email} avatar={p.avatar} size={30} />
-      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block" title={p.email}>{nameOf(p.email, p.name)}</b><span className="block text-small text-muted">{line}</span></span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{opens ? <Link to={profilePath(p.id)} className="opens block font-bold hover:text-accent" title={p.email}>{nameOf(p.email, p.name)}</Link> : <b className="block" title={p.email}>{nameOf(p.email, p.name)}</b>}<span className="block text-small text-muted">{line}</span></span>
     </span>
   )
 }

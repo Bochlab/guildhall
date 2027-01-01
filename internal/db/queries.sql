@@ -2853,7 +2853,9 @@ SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT c
  CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
  CAST(coalesce(checks.results,'[]') AS text) AS checks,
  CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
- CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note
+ CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note,
+ CAST(CASE WHEN p.kind='simulation' THEN coalesce((SELECT c.style FROM courses c WHERE c.id=p.release_id),'') ELSE '' END AS text) AS style,
+ CAST(CASE WHEN p.kind='simulation' THEN coalesce((SELECT b.id FROM simulations s JOIN scenarios sc ON sc.id=s.scenario_id JOIN blueprints b ON b.id=sc.blueprint_id WHERE s.id=p.ref AND b.banner IS NOT NULL),0) ELSE 0 END AS bigint) AS banner
 FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
 LEFT JOIN attempts checks ON checks.id=t.id AND checks.person_id = @person
 LEFT JOIN tries counted ON counted.id=t.counted AND counted.course_id=t.course_id AND counted.run=t.run

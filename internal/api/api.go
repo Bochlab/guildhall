@@ -3656,6 +3656,9 @@ type LearningResult struct {
 	Total    int       `json:"total,omitempty"`
 	XP       int       `json:"xp,omitempty"`
 	Versions []int     `json:"versions,omitempty"`
+	// Style and Banner choose the picture of a Simulation, as its own do.
+	Style  string `json:"style,omitempty"`
+	Banner int64  `json:"banner,omitempty"`
 }
 
 type LearningHistory struct {
