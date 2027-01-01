@@ -2,8 +2,10 @@ package server_test
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -104,11 +106,11 @@ func TestAnAgentWorksInAnOrganization(t *testing.T) {
 		return strings.Join(names, " ")
 	}
 	reader, editor := &agent{a: a, key: a.keyFor(soc.owner, "org"), version: newest}, &agent{a: a, key: a.keyFor(soc.owner, "org-edit"), version: newest}
-	const reads = "list_organizations read_organization list_people read_work_role list_holders"
+	const reads = "list_organizations read_organization list_people read_work_role list_holders read_readiness read_skillbook read_way list_standings list_training"
 	if got := tools(reader); got != reads {
 		t.Errorf("a reading key has %s", got)
 	}
-	if got := tools(editor); got != reads+" change_people make_team make_work_role" {
+	if got := tools(editor); got != reads+" change_people make_team make_work_role set_training suggest_line_items set_target" {
 		t.Errorf("a changing key has %s", got)
 	}
 	if _, out := reader.send("tools/call", map[string]any{"name": "make_team", "arguments": map[string]any{"in": soc.id, "name": "x"}}); out["error"] == nil {
@@ -135,4 +137,77 @@ func TestAnAgentWorksInAnOrganization(t *testing.T) {
 	editor.uses("change_people", assign, "kim@example.com", "changed")
 	reader.uses("read_work_role", map[string]any{"work_role": analyst}, "kim@example.com", "active", "owner@example.com")
 	reader.uses("list_people", map[string]any{"organization": soc.id, "work_role": analyst}, "Work Roles: Analyst")
+}
+
+// An agent reads the way through a Work Role and prepares it, and a person alone signs, approves and certifies. One of somebody
+// who only belongs to the Organization reads the sums and the Skillbook in use, and nobody's way.
+func TestAnAgentPreparesASkillbookAndApprovesNone(t *testing.T) {
+	t.Parallel()
+	d := newDrill(t)
+	a := d.app
+	x := d.analysts("SOC")
+	editor := &agent{a: a, key: a.keyFor(x.owner, "org-edit"), version: newest}
+	looker := &agent{a: a, key: a.keyFor(x.learner, "org-look"), version: newest}
+	role := map[string]any{"work_role": x.role}
+	with := func(more map[string]any) map[string]any { m := maps.Clone(role); maps.Copy(m, more); return m }
+
+	editor.uses("list_training", nil, fmt.Sprintf("Scenario %v: Practice", d.scenario))
+	revision := a.must(200, a.do("GET", fmt.Sprintf("/api/work-roles/%v", x.role), nil, "Cookie", x.owner))["revision"]
+	editor.uses("set_training", with(map[string]any{"scenarios": []any{d.scenario}, "revision": revision}), "The training is set.")
+	editor.uses("read_work_role", role, "Training: the Simulation Practice", "in training, training 0 of 1")
+	editor.refused("set_training", with(map[string]any{"revision": revision}), "changed")
+
+	editor.uses("read_skillbook", role, "version_id 0, revision 0")
+	looker.uses("read_skillbook", role, "none yet")
+	editor.uses("suggest_line_items", with(map[string]any{"version_id": 0, "revision": 0, "about": "Any order.", "changes": []any{
+		map[string]any{"section": "On the job", "text": "Read a log."}, map[string]any{"section": "On the job", "scenario": d.scenario, "text": "Name the account."},
+	}}), "A person looks at it")
+	if text := looker.uses("read_skillbook", role, "none yet"); strings.Contains(text, "Read a log") {
+		t.Errorf("a member reads what is being prepared: %s", text)
+	}
+	text := editor.uses("read_skillbook", role, "Version 1, being prepared", "About it: Any order.", "On the job:", "Read a log.", `the Simulation "Practice". Name the account.`)
+	for _, name := range []string{"send", "publish", "return", "drop"} {
+		if r := a.do("POST", fmt.Sprintf("/api/work-roles/%v/skillbook/%s", x.role, name), map[string]any{}, "Authorization", "Bearer "+editor.key); r.status != 403 {
+			t.Errorf("a key does %s: %d", name, r.status)
+		}
+	}
+	a.must(204, a.judge(x.trainer, x.role, "send", showing(a.book(x.trainer, x.role)), ""))
+	a.must(204, a.judge(x.trainer, x.role, "publish", showing(a.book(x.trainer, x.role)), ""))
+
+	a.openBook(x.trainer, x.learner, x.role, x.person)
+	way := a.way(x.trainer, x.role, x.person)
+	a.must(200, a.sign(x.trainer, x.role, x.person, way, theirs(way, 1, 1), map[string]any{"note": "Shown at night."}))
+	editor.uses("read_way", with(map[string]any{"person": x.person}), "Skillbook open, training 0 of 1, signed 1 of 2", "signed ", "soc-trainer@example.com", "Shown at night.", "Training, simulation Practice: not started", "book_opened")
+	editor.uses("list_standings", map[string]any{"organization": x.id, "stage": "signing"}, "soc-person@example.com", "signed 1 of 2")
+	editor.uses("list_standings", map[string]any{"organization": x.id, "stage": "certified"}, "Nobody.")
+
+	// What it changes says whether a signature still counts, and an old page is refused.
+	of := regexp.MustCompile(`version_id (\d+), revision (\d+)`).FindStringSubmatch
+	line := regexp.MustCompile(`Line (\d+), line_revision (\d+): Read a log`).FindStringSubmatch
+	text = editor.uses("read_skillbook", role, "Version 1, in use")
+	v, l := of(text), line(text)
+	if v == nil || l == nil {
+		t.Fatal(text)
+	}
+	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
+	change := map[string]any{"line": number(l[1]), "line_revision": number(l[2]), "text": "Read a log of a week.", "reason": "A day is too short."}
+	suggest := with(map[string]any{"version_id": number(v[1]), "revision": number(v[2]), "changes": []any{change}})
+	editor.refused("suggest_line_items", suggest, "the_same")
+	change["means"] = "something_else"
+	editor.uses("suggest_line_items", suggest, "being prepared")
+	editor.uses("read_skillbook", role, "Version 2, being prepared", "asks for something else now", "A day is too short.", "1 people who are partway for 1 new signatures")
+	change["text"] = "Another."
+	editor.refused("suggest_line_items", suggest, "")
+
+	// Names are for who runs the Organization, the sums for everybody in it.
+	editor.uses("set_target", map[string]any{"team": x.id, "work_role": x.role, "needs": 3, "was": 0}, "It needs 3.")
+	editor.refused("set_target", map[string]any{"team": x.id, "work_role": x.role, "needs": 4, "was": 0}, "")
+	if text := looker.uses("read_readiness", map[string]any{"organization": x.id}, "SOC", "ready 0, on the way 1, needs 3 (of its own 3), missing 3"); strings.Contains(text, "@") {
+		t.Errorf("the sums name somebody: %s", text)
+	}
+	for _, name := range []string{"read_way", "list_standings", "suggest_line_items", "set_target", "set_training", "list_training"} {
+		if _, out := looker.send("tools/call", map[string]any{"name": name, "arguments": map[string]any{}}); out["error"] == nil {
+			t.Errorf("a key that looks has %s: %v", name, out)
+		}
+	}
 }
