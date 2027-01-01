@@ -10,17 +10,21 @@ import { DeployProgress, UnitLaunch, useRangeLaunchPending, useRangeStatus, useW
 import { busy } from "./RangeState"
 import "./learner-activity.css"
 
-export function CourseRanges({ course, locked = false }: { course: OpenCourse; locked?: boolean }) {
+/** Whether the panel is open, kept by a page that shows it in another place once its activity has opened. */
+export type Panel = [open: boolean, setOpen: (open: boolean) => void]
+
+export function CourseRanges({ course, locked = false, panel }: { course: OpenCourse; locked?: boolean; panel?: Panel }) {
   const c = course.data
   if (c.style === "ctf" || !rangeUnits(c.units).length) return null
-  return <RangeShortcut key={`${c.id}/${c.exam?.assignmentId ?? 0}`} course={course} locked={locked} />
+  return <RangeShortcut key={`${c.id}/${c.exam?.assignmentId ?? 0}`} course={course} locked={locked} panel={panel} />
 }
 
-function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean }) {
+function RangeShortcut({ course, locked, panel }: { course: OpenCourse; locked: boolean; panel?: Panel }) {
   const c = course.data
   const units = rangeUnits(c.units)
-  const [open, setOpen] = useState(false)
-  const [used, setUsed] = useState(false)
+  const own = useState(false)
+  const [open, setOpen] = panel ?? own
+  const [used, setUsed] = useState(open)
   const [shownRange, setShownRange] = useState<number>()
   const selectionKey = `guildhall-range-unit/${c.id}/${c.exam?.assignmentId ?? 0}`
   const [selected, setSelected] = useState(() => {
@@ -31,7 +35,7 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const minimize = useRef<HTMLButtonElement>(null)
-  const focusCard = useRef(false)
+  const focusCard = useRef(open)
   const unit = units.find((u) => u.key === selected) ?? units.find((u) => u.range && busy(u.range.state)) ??
     units.find((u) => u.range) ?? units.find((u) => !u.blocked) ?? units[0]
   const r = unit.range
@@ -58,7 +62,7 @@ function RangeShortcut({ course, locked }: { course: OpenCourse; locked: boolean
     }
     document.addEventListener("pointerdown", dismiss)
     return () => document.removeEventListener("pointerdown", dismiss)
-  }, [open])
+  }, [open, setOpen])
   useLayoutEffect(() => {
     if (dialog.current?.open && focusCard.current) {
       focusCard.current = false

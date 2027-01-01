@@ -136,6 +136,26 @@ test("finish the first lesson without launching its optional practice Range", as
   await expect(learner).toHaveURL(/\/courses\/optional-range$/)
 })
 
+test("the Course Ranges opened while an activity still opens stay open", async ({ page: learner }) => {
+  const login = await learner.request.post("/api/login", { data: { email: "learner@example.com", password: "learner horse battery" } })
+  expect(login.ok()).toBe(true)
+  let go = () => {}
+  const held = new Promise<void>((resolve) => { go = resolve })
+  await learner.route("**/api/learn/courses/range-practice/aus/*/launch", async (route) => { await held; await route.continue() })
+  await learner.goto("/courses/range-practice")
+  await learner.getByRole("link", { name: "First lesson", exact: true }).click()
+  await expect(learner.getByRole("heading", { name: "Opening the activity" })).toBeVisible()
+  await learner.getByRole("button", { name: "Range", exact: true }).click()
+  const dialog = learner.getByRole("dialog", { name: "Course Ranges" })
+  await expect(dialog).toBeVisible()
+  go()
+  await expect(learner.getByRole("heading", { name: "First lesson", level: 1 })).toBeVisible()
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Minimize Course Ranges" })).toBeFocused()
+  await learner.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+})
+
 test("launch the chosen Range from the first lesson and grade on its Unit", async ({ page: learner }) => {
   const login = await learner.request.post("/api/login", { data: { email: "learner@example.com", password: "learner horse battery" } })
   expect(login.ok()).toBe(true)
