@@ -3,9 +3,10 @@ package audit
 import (
 	"cmp"
 	"context"
-	"database/sql"
+	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -17,8 +18,9 @@ import (
 // read on either.
 
 const (
-	maxWords = 8      // of one search
-	batch    = 20_000 // events read at a time
+	maxWords = 8      // of one search, and parts of one of them: the bits of a uint hold them all
+	batch    = 20_000 // events one reader reads at a time
+	readers  = 3      // at once, of the four connections that read
 	maxBars  = 90
 	maxFaces = 8 // people counted by name
 	maxMeant = 5 // names one misspelled word may stand for
@@ -124,34 +126,45 @@ func tokens(text string) []string {
 // search makes the search for text. A word that stands nowhere is taken for the closest names that do.
 func (l *Log) search(ctx context.Context, text string, names Names) (*search, error) {
 	s := &search{names: names, memo: map[string]uint{}}
-	words := strings.Fields(strings.ToLower(text))
+	var words []string
+	typed := map[string]string{} // each word as it was written, for Meant
+	for _, w := range strings.Fields(strings.ToLower(text)) {
+		words = append(words, stem(w))
+		typed[stem(w)] = w
+	}
 	slices.Sort(words)
 	words = slices.Compact(words)
 	var known map[string]bool // every word of a name, of what can happen and of who did something
-	for _, typed := range words[:min(len(words), maxWords)] {
-		w := stem(typed)
-		as := []string{w}
-		if mayMiss(w) > 0 {
-			if known == nil {
-				var err error
-				if known, err = l.known(ctx, names); err != nil {
-					return nil, err
-				}
-			}
-			if !holds(known, w) {
-				there, err := l.q.AuditHolds(ctx, w)
-				if err != nil {
-					return nil, err
-				}
-				if len(there) == 0 {
-					if close := closest(known, w); len(close) > 0 {
-						as = close
-						s.meant = append(s.meant, Meant{typed, close})
-					}
-				}
+	for _, w := range words[:min(len(words), maxWords)] {
+		if mayMiss(w) > 0 && known == nil {
+			var err error
+			if known, err = l.known(ctx, names); err != nil {
+				return nil, err
 			}
 		}
-		s.words = append(s.words, as)
+		if mayMiss(w) == 0 || holds(known, w) {
+			s.words = append(s.words, []string{w})
+			continue
+		}
+		there, err := l.q.AuditHolds(ctx, w)
+		if err != nil {
+			return nil, err
+		}
+		if len(there) > 0 {
+			s.words = append(s.words, []string{w})
+			continue
+		}
+		parts := tokens(w)
+		for _, part := range parts[:min(len(parts), maxWords-1)] { // an email or an address has several, and one of them may be wrong
+			as := []string{part}
+			if mayMiss(part) > 0 && !holds(known, part) {
+				if close := closest(known, part); len(close) > 0 {
+					as = close
+					s.meant = append(s.meant, Meant{cmp.Or(typed[part], part), close})
+				}
+			}
+			s.words = append(s.words, as)
+		}
 	}
 	return s, nil
 }
@@ -272,27 +285,63 @@ func wrong(word, name []rune) int {
 	return slices.Min(last)
 }
 
-// each gives the events f selects to do, the newest first, until it says to stop.
-func (l *Log) each(ctx context.Context, f Filter, size int, do func(db.AuditEvent) bool) error {
-	text := func(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
-	at := func(t time.Time) db.Time { return db.Time{Time: t, Valid: !t.IsZero()} }
-	for before := f.Before; ; {
-		rows, err := l.q.AuditEvents(ctx, db.AuditEventsParams{Before: sql.NullInt64{Int64: before, Valid: before > 0},
-			Action: text(f.Action), Principal: text(f.Principal), Target: text(f.Target), Outcome: text(f.Outcome),
-			Correlation: text(f.Correlation), Since: at(f.Since), Until: at(f.Until), Lim: int32(size)})
-		if err != nil {
+// takes reports whether what an event is, who did it and how it ended are as f says, the same as AuditEvents does.
+func (f Filter) takes(r db.AuditEvent) (what, who, how bool) {
+	kind, prefix := strings.CutSuffix(f.Action, ".")
+	what = f.Action == "" || r.Action == f.Action || prefix && (r.Action == kind || strings.HasPrefix(r.Action, f.Action))
+	by := strings.ToLower(f.Principal)
+	who = by == "" || strings.ToLower(r.Principal) == by || strings.ToLower(Person(r.Principal)) == by
+	return what, who, f.Outcome == "" || r.Outcome == f.Outcome
+}
+
+// each gives the events that s finds to do, the newest first, until it says to stop. f narrows them by time, target and
+// request. What, who and how are left to do (takes).
+func (l *Log) each(ctx context.Context, f Filter, s *search, do func(db.AuditEvent) bool) error {
+	span, err := l.q.AuditSpan(ctx)
+	if err != nil || len(span) == 0 {
+		return err
+	}
+	last, until := span[0].Last, f.Until
+	if f.Before > 0 {
+		last = min(last, f.Before-1)
+	}
+	if until.IsZero() {
+		until = time.Now().Add(100 * 365 * 24 * time.Hour)
+	}
+	var parts [readers]*search // each has its own memory of words
+	for i := range parts {
+		p := *s
+		p.memo = map[string]uint{}
+		parts[i] = &p
+	}
+	for last >= span[0].First {
+		var found [readers][]db.AuditEvent
+		var errs [readers]error
+		var wg sync.WaitGroup
+		for i := range parts {
+			upto := last - int64(i)*batch
+			if upto < span[0].First {
+				break
+			}
+			wg.Go(func() {
+				rows, err := l.q.AuditRange(ctx, db.AuditRangeParams{After: upto - batch, Upto: upto, Since: db.At(f.Since), Until: db.At(until), Target: f.Target, Correlation: f.Correlation})
+				found[i], errs[i] = slices.DeleteFunc(rows, func(r db.AuditEvent) bool { return !parts[i].finds(r) }), err
+			})
+		}
+		wg.Wait()
+		if err := errors.Join(errs[:]...); err != nil {
 			return err
 		}
-		for _, r := range rows {
-			if !do(r) {
-				return nil
+		for _, rows := range found {
+			for _, r := range rows {
+				if !do(r) {
+					return nil
+				}
 			}
 		}
-		if len(rows) < size {
-			return nil
-		}
-		before = rows[len(rows)-1].ID
+		last -= readers * batch
 	}
+	return nil
 }
 
 // steps are how long a bar can be. From a day on they begin at midnight.
@@ -336,28 +385,20 @@ func (l *Log) Overview(ctx context.Context, f Filter, zone time.Duration) (Overv
 		out.Bars = append(out.Bars, Bar{At: at.UTC()})
 	}
 
-	// The three filters with a list of their own are left to this loop, so that each can count what the others leave.
-	wide, by := f, strings.ToLower(f.Principal)
-	wide.Action, wide.Principal, wide.Outcome, wide.Before = "", "", "", 0
-	kind, prefix := strings.CutSuffix(f.Action, ".")
+	// Each of the three lists counts what the other filters leave.
 	outcomes, kindsOf, people := map[string]int{}, map[string]int{}, map[string]int{}
-	err = l.each(ctx, wide, batch, func(r db.AuditEvent) bool {
-		if !s.finds(r) {
-			return true
-		}
-		// who and what are the same test as in AuditEvents.
-		person := Person(r.Principal)
-		what := f.Action == "" || r.Action == f.Action || prefix && (r.Action == kind || strings.HasPrefix(r.Action, f.Action))
-		who := by == "" || strings.ToLower(r.Principal) == by || strings.ToLower(person) == by
-		how := f.Outcome == "" || r.Outcome == f.Outcome
+	wide := f
+	wide.Before = 0
+	err = l.each(ctx, wide, s, func(r db.AuditEvent) bool {
+		what, who, how := f.takes(r)
 		if what && who {
 			outcomes[r.Outcome]++
 		}
 		if who && how {
-			kindsOf[Kind(r.Action)+"."]++
+			kindsOf[Kind(r.Action)]++
 		}
 		if what && how {
-			people[person]++
+			people[Person(r.Principal)]++
 		}
 		if !what || !who || !how {
 			return true
@@ -375,11 +416,14 @@ func (l *Log) Overview(ctx context.Context, f Filter, zone time.Duration) (Overv
 		return true
 	})
 	out.Outcomes, out.Kinds, out.People = counts(outcomes), counts(kindsOf), counts(people)
+	for i := range out.Kinds {
+		out.Kinds[i].Key += "."
+	}
 	if n := len(out.People); n > maxFaces {
 		rest := out.People[maxFaces:]
 		out.People = slices.Clone(out.People[:maxFaces])
 		for _, c := range rest { // the one chosen stays in the list
-			if by != "" && strings.ToLower(c.Key) == strings.ToLower(Person(by)) {
+			if f.Principal != "" && strings.EqualFold(c.Key, f.Principal) {
 				out.People = append(out.People, c)
 			}
 		}

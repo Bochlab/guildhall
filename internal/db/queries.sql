@@ -1659,6 +1659,16 @@ WHERE (CAST(sqlc.narg(before) AS bigint) IS NULL OR id < sqlc.narg(before))
 ORDER BY id DESC
 LIMIT @lim;
 
+-- name: AuditSpan :many
+-- The first and last event there is.
+SELECT CAST(min(id) AS bigint) AS first, CAST(max(id) AS bigint) AS last FROM audit_events HAVING count(*) > 0;
+
+-- name: AuditRange :many
+-- The events of a span of ids, for a search, which reads them all: each condition here costs a million times.
+SELECT * FROM audit_events WHERE id > @after AND id <= @upto AND last_at >= @since AND at < @until
+  AND (CAST(@target AS text) = '' OR target = @target) AND (CAST(@correlation AS text) = '' OR correlation = @correlation)
+ORDER BY id DESC;
+
 -- name: AuditPrincipals :many
 SELECT DISTINCT principal FROM audit_events;
 

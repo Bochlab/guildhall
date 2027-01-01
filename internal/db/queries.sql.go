@@ -1854,6 +1854,98 @@ func (q *Queries) AuditPrincipals(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const auditRange = `-- name: AuditRange :many
+SELECT id, at, action, principal, target, outcome, correlation, owner_id, ludus_range_id, reason, times, last_at FROM audit_events WHERE id > $1 AND id <= $2 AND last_at >= $3 AND at < $4
+  AND (CAST($5 AS text) = '' OR target = $5) AND (CAST($6 AS text) = '' OR correlation = $6)
+ORDER BY id DESC
+`
+
+type AuditRangeParams struct {
+	After       int64
+	Upto        int64
+	Since       Time
+	Until       Time
+	Target      string
+	Correlation string
+}
+
+// The events of a span of ids, for a search, which reads them all: each condition here costs a million times.
+func (q *Queries) AuditRange(ctx context.Context, arg AuditRangeParams) ([]AuditEvent, error) {
+	rows, err := q.db.QueryContext(ctx, auditRange,
+		arg.After,
+		arg.Upto,
+		arg.Since,
+		arg.Until,
+		arg.Target,
+		arg.Correlation,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditEvent
+	for rows.Next() {
+		var i AuditEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Action,
+			&i.Principal,
+			&i.Target,
+			&i.Outcome,
+			&i.Correlation,
+			&i.OwnerID,
+			&i.LudusRangeID,
+			&i.Reason,
+			&i.Times,
+			&i.LastAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const auditSpan = `-- name: AuditSpan :many
+SELECT CAST(min(id) AS bigint) AS first, CAST(max(id) AS bigint) AS last FROM audit_events HAVING count(*) > 0
+`
+
+type AuditSpanRow struct {
+	First int64
+	Last  int64
+}
+
+// The first and last event there is.
+func (q *Queries) AuditSpan(ctx context.Context) ([]AuditSpanRow, error) {
+	rows, err := q.db.QueryContext(ctx, auditSpan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditSpanRow
+	for rows.Next() {
+		var i AuditSpanRow
+		if err := rows.Scan(&i.First, &i.Last); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const beginCourse = `-- name: BeginCourse :exec
 INSERT INTO course_starts (person_id, course_id) VALUES ($1, $2)
 ON CONFLICT (person_id, course_id) DO NOTHING

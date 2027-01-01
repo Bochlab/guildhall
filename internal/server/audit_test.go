@@ -530,6 +530,9 @@ func TestTheAuditIsSearchedByWords(t *testing.T) {
 	if got := fmt.Sprint(wrong["meant"]); got != "[map[as:[reyes] word:reyse]]" || len(sliceOf(right["meant"])) != 0 {
 		t.Errorf("taken for: %s, and %v", got, right["meant"])
 	}
+	if o := a.auditOverview(admin, url.Values{"q": {"oilve@example.com"}}); o["total"] != a.auditOverview(admin, url.Values{"q": {"olive@example.com"}})["total"] || o["total"] == 0.0 {
+		t.Errorf("a misspelled email finds %v, taken for %v", o["total"], o["meant"])
+	}
 	if got := actions(a.auditEvents(admin, url.Values{"q": {"reyse refusd"}})); !slices.Equal(got, []string{"access.denied"}) {
 		t.Errorf("two mistakes find %v", got)
 	}

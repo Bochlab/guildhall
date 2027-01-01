@@ -121,24 +121,32 @@ func (l *Log) RecordIn(ctx context.Context, q *db.Queries, e Event) error {
 // List returns the events f selects, newest first, and the time of the oldest event still kept (zero when none):
 // anything older is gone.
 func (l *Log) List(ctx context.Context, f Filter) ([]Event, time.Time, error) {
-	s, err := l.search(ctx, f.Text, f.Names)
+	limit := min(max(f.Limit, 1), MaxPage+1)
+	var rows []db.AuditEvent
+	var err error
+	if f.Text == "" {
+		text := func(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+		at := func(t time.Time) db.Time { return db.Time{Time: t, Valid: !t.IsZero()} }
+		rows, err = l.q.AuditEvents(ctx, db.AuditEventsParams{Before: sql.NullInt64{Int64: f.Before, Valid: f.Before > 0},
+			Action: text(f.Action), Principal: text(f.Principal), Target: text(f.Target), Outcome: text(f.Outcome),
+			Correlation: text(f.Correlation), Since: at(f.Since), Until: at(f.Until), Lim: int32(limit)})
+	} else if s, e := l.search(ctx, f.Text, f.Names); e != nil {
+		err = e
+	} else {
+		err = l.each(ctx, f, s, func(r db.AuditEvent) bool {
+			if what, who, how := f.takes(r); what && who && how {
+				rows = append(rows, r)
+			}
+			return len(rows) < limit
+		})
+	}
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	limit, size := min(max(f.Limit, 1), MaxPage+1), batch
-	if len(s.words) == 0 {
-		size = limit
-	}
-	out := []Event{}
-	err = l.each(ctx, f, size, func(r db.AuditEvent) bool {
-		if s.finds(r) {
-			out = append(out, Event{ID: r.ID, At: r.At.Time.UTC(), Action: r.Action, Principal: r.Principal, Target: r.Target,
-				Outcome: r.Outcome, Correlation: r.Correlation, OwnerID: r.OwnerID.Int64, LudusRangeID: r.LudusRangeID, Reason: r.Reason, Times: r.Times, Last: r.LastAt.Time.UTC()})
-		}
-		return len(out) < limit
-	})
-	if err != nil {
-		return nil, time.Time{}, err
+	out := make([]Event, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Event{ID: r.ID, At: r.At.Time.UTC(), Action: r.Action, Principal: r.Principal, Target: r.Target,
+			Outcome: r.Outcome, Correlation: r.Correlation, OwnerID: r.OwnerID.Int64, LudusRangeID: r.LudusRangeID, Reason: r.Reason, Times: r.Times, Last: r.LastAt.Time.UTC()})
 	}
 	oldest, err := l.q.OldestAuditEvent(ctx)
 	if errors.Is(err, sql.ErrNoRows) {

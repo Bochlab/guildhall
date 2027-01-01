@@ -14,7 +14,7 @@ Read it in **Admin > Records > Audit**, newest first.
 - **Result, Kind and Who** say how many events each would leave, and choose one.
 - **Choose an event** to read it as it is kept, with everything else the same request did.
 
-The address of the page holds the search, so you can keep or share it with another Admin. Searching a full audit takes about a second.
+The address of the page holds the search, so you can keep or share it with another Admin. Searching a full audit of a million events takes about a second, and a little longer with a typing mistake.
 
 A script or a browser you are signed in with reads the same at `<GUILDHALL_URL>/api/audit`, with these filters:
 
