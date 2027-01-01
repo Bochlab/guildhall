@@ -1,11 +1,13 @@
 // Makes the public site in dist/site from the README, the guides and the API reference in docs/ and the pages here: node site/build.mjs
 // Plain files. Every link is relative, so they work at any address and below any path. SITE_URL, when the address is known,
 // adds the picture that a link to the site shows elsewhere. SITE_REF is where its links to files of the repository lead.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { basename, dirname, join, relative } from "node:path"
 import { sections, commands, fields, label as typeLabel, reference } from "./reference.mjs"
 import { operationExamples, toolExamples, formats } from "./examples.mjs"
+import { people, steps } from "./organizations.mjs"
+import { picture, sites } from "./pictures.mjs"
 import { slug } from "./slug.mjs"
 
 process.chdir(join(import.meta.dirname, ".."))
@@ -15,8 +17,13 @@ const { renderToStaticMarkup } = web("react-dom/server")
 const { default: Markdown } = web("react-markdown")
 const { default: gfm } = web("remark-gfm")
 const { default: hljs } = web("highlight.js")
+const { build } = web("vite")
+const { parse } = web("yaml")
+const icons = web("lucide-react")
+const icon = name => renderToStaticMarkup(h(icons[name], { size: 17, "aria-hidden": true }))
 
 const REPO = "https://github.com/Bochlab/guildhall"
+const SITE = "https://guildhall.bochlab.dev/"
 const REF = encodeURI(process.env.SITE_REF || "main").replace(/[?#'&]/g, encodeURIComponent) // the commit, branch or tag this is made from, as an address holds it
 const out = "dist/site"
 const read = (path) => readFileSync(path, "utf8")
@@ -25,6 +32,7 @@ const read = (path) => readFileSync(path, "utf8")
 const groups = {
   Start: [["", "Try it", "Rocket"], ["tour", "Visual tour", "Images"], ["api", "API and MCP", "Cable"]],
   Install: [["install-docker", "Docker", "Container"], ["install-kubernetes", "Kubernetes", "Boxes"], ["install-linux", "Linux", "Terminal"], ["install-proxmox", "Proxmox VE", "Server"]],
+  Organize: [["organizations", "Run an Organization", "Building2"], ["sign-off", "Train and sign off", "BadgeCheck"]],
   Run: [["ludus", "Connect Ludus", "Network"], ["single-sign-on", "Single sign-on", "KeyRound"], ["database", "The database", "Database"], ["proxy", "Behind your own proxy", "Globe"], ["packages", "Publisher packages", "Package"], ["records", "Audit and records", "ScrollText"], ["troubleshooting", "Troubleshooting", "Wrench"]],
   Content: [["first-ctf", "Your first CTF", "Flag"], ["authoring", "Write content", "PenLine"], ["ai-agents", "AI agents and CI", "Bot"], ["windows-checks", "Windows classes", "Monitor"]],
 }
@@ -32,6 +40,7 @@ const guides = Object.values(groups).flat()
 
 /** Where a link in a file of the repository leads from a page of the site. */
 function link(href, from, root) {
+  if (href.startsWith(SITE)) return root + href.slice(SITE.length) // a page that only the site has
   if (from === "docs/api.md" && href.startsWith("#")) return root + destination(href.slice(1))
   if (/^(https?:|#)/.test(href)) return href
   const [path, anchor] = join(dirname(from), href).split("#")
@@ -54,6 +63,14 @@ function Code({ source, language = "", action = "" }) {
     h("div", null, h("span", null, LANGUAGES[language] ?? (language || "Text")), h("button", { type: "button", hidden: true }, "Copy" + action)),
     h("pre", { tabIndex: 0 }, h("code", code)))
 }
+
+/** A picture of the program in a frame of its site's color. Pressing it shows the whole of it. */
+function Shot({ name, alt, root }) {
+  const { site, width, height } = picture(name), file = name + ".webp"
+  copyFileSync("docs/assets/" + file, join(out, file))
+  return h("a", { className: "shot " + site, href: root + file }, h("img", { src: root + file, width, height, alt, loading: "lazy" }), h("span", null, "Enlarge"))
+}
+const shot = (name, alt, root) => renderToStaticMarkup(h(Shot, { name, alt, root }))
 
 /** What the search finds, one entry for each heading: the page, the address from the top of the site, the heading, the text. */
 const index = []
@@ -88,9 +105,7 @@ function render(markdown, from, root, ...plugins) {
       a: ({ href, children }) => h("a", { href: link(href, from, root) }, children),
       img: ({ src, alt }) => {
         if (!/^assets\/[\w-]+\.webp$/.test(src)) throw new Error("Unknown guide image: " + src)
-        const file = basename(src)
-        copyFileSync(join("docs/assets", file), join(out, file))
-        return h("a", { href: root + file }, h("img", { src: root + file, alt, loading: "lazy" }))
+        return h(Shot, { name: basename(src, ".webp"), alt, root })
       },
       pre: ({ children }) => h(Code, { source: text(children).trimEnd(), language: children.props.className?.replace("language-", "") }),
       table: ({ children }) => h("div", { className: "table", tabIndex: 0, role: "region", "aria-label": "Table" }, h("table", null, children)),
@@ -100,7 +115,7 @@ function render(markdown, from, root, ...plugins) {
 }
 
 /** Fills {{name}} in a template, and fails on a name nobody gave. */
-const fill = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+const fill = (template, values) => template.replace(/\{\{icon (\w+)\}\}/g, (_, name) => icon(name)).replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (!(key in values)) throw new Error("the template names " + key + ", which nothing fills")
   return values[key]
 })
@@ -110,11 +125,11 @@ const social = process.env.SITE_URL ? '<meta property="og:image" content="' + ne
 
 const here = (is) => is ? ' aria-current="page"' : ""
 
-function page(path, { title, description, body }) {
+function page(path, { title, description, body, head = "" }) {
   const folder = join(out, path)
   mkdirSync(folder, { recursive: true })
   const root = path ? relative(path, "") + "/" : "./"
-  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, root, social, repo: REPO, ref: REF, docs: here(path.startsWith("docs")), api: here(path.startsWith("api")) }))
+  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, head, root, social, repo: REPO, ref: REF, org: here(path === "organizations"), docs: here(path.startsWith("docs")), api: here(path.startsWith("api")) }))
 }
 
 rmSync(out, { recursive: true, force: true })
@@ -128,16 +143,45 @@ const part = (title) => readme.match(new RegExp("^## " + title + "\\n[\\s\\S]*?(
 const quick = part("Try it")
 
 const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
-const home = fill(read("site/home.html"), {
+const home = fill(read("site/home.html").replace(/<img src="([\w-]+)\.webp" alt="([^"]+)">/g, (_, name, alt) => shot(name, alt, "")), {
   quick: shell(quick),
   proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
-for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?([\w-]+\.(?:webp|png))"/g)) {
+for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?(banner[\w-]*\.(?:webp|png))"/g)) {
   const art = file.endsWith(".png")
   mkdirSync(join(out, "art"), { recursive: true })
   copyFileSync((art ? "web/public/art/" : "docs/assets/") + file, join(out, art ? "art" : "", file))
 }
 page("", { title: "Guildhall - Self-hosted security training", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
+
+// Organizations: the steps and the example teams in the page, and the drawing of the steps, which only this page loads.
+const teams = globSync("starter/organizations/*.yml").sort().map(file => parse(read(file)))
+const levels = ["Basic", "Senior", "Master"] // as a new Organization has them (internal/org)
+const pictures = { "Blue Team": "blue", "Help Desk": "windows", "Networking Team": "network", "Red Team": "ad", SOC: "generic" }
+page("organizations", {
+  title: "Organizations - Guildhall",
+  description: "How a person goes from a first Course to working alone: teams, Work Roles, Skillbooks and readiness in Guildhall.",
+  head: '<link rel="stylesheet" href="../drawing.css">\n  <script type="module" src="../drawing-start.js"></script>',
+  body: fill(read("site/organizations.html"), {
+    steps: steps.map(({ id, title, who, site, picture, alt, text, gets }) => {
+      index.push(["Organizations", "organizations/#" + id, title, text])
+      return '<li id="' + id + '" class="' + site + '"><div><h3>' + escape(title) + '</h3><p class="who"><span>' + icon(people[who]) + who + '</span><span class="area">' + sites[site] + "</span></p><p>" +
+        escape(text) + "</p>" + (gets ? '<p class="gets">' + icon("BadgeCheck") + gets + "</p>" : "") + "</div>" + shot(picture, alt, "../") + "</li>"
+    }).join("\n"),
+    examples: teams.map(({ name, description, qualifications }) =>
+      '<li class="panel"><img loading="lazy" src="../art/banner-' + pictures[name] + '.png" width="384" height="128" alt=""><h3>' + escape(name) + "</h3><p>" + escape(description) + "</p><ul>" +
+      qualifications.map(q => "<li>" + escape(q.name) + " <span>" + (q.kind === "certification" ? "certification" : levels[q.level - 1]) + "</span></li>").join("") + "</ul></li>").join("\n"),
+  }),
+})
+await build({
+  configFile: false, logLevel: "error", root: "web", publicDir: false,
+  resolve: { dedupe: ["react", "react-dom", "@xyflow/react", "lucide-react"] }, // the packages are in web/
+  oxc: { jsx: { runtime: "automatic", importSource: "react" } },
+  define: { "process.env.NODE_ENV": '"production"' },
+  build: { outDir: join(process.cwd(), out), emptyOutDir: false, rolldownOptions: { output: { minify: true } }, lib: { entry: join(process.cwd(), "site/drawing.jsx"), formats: ["es"], fileName: () => "drawing.js" } },
+})
+copyFileSync("site/drawing-start.js", join(out, "drawing-start.js"))
+writeFileSync(join(out, "drawing.css"), readFileSync(web.resolve("@xyflow/react/dist/base.css"), "utf8") + read("site/drawing.css"))
 
 const api = read("docs/api.md")
 const problems = reference(api)
@@ -161,10 +205,8 @@ const overview = ["# API and MCP", "For a home lab, try [a health check](#is-it-
     if (x.address) return "- [" + x.title + "](#" + x.id + ")"
     return (x.title === x.group || !x.group ? "## " : "### ") + x.title + "\n\n" + x.body
   })].join("\n\n")
-const icons = web("lucide-react")
-const icon = name => renderToStaticMarkup(h(icons[name], { size: 17, "aria-hidden": true }))
 const bars = icon("Menu")
-const art = { Start: "generic", Install: "network", Run: "blue", Content: "web" }
+const art = { Start: "generic", Install: "network", Organize: "ad", Run: "blue", Content: "web" }
 for (const name of Object.values(art)) {
   const file = "art/banner-" + name + ".png"
   copyFileSync("web/public/" + file, join(out, file))
@@ -306,4 +348,4 @@ for (const op of [...ops, ...commands]) {
   })
 }
 writeFileSync(join(out, "search.json"), JSON.stringify(index.filter(([, , heading, words]) => heading || words)))
-console.log("Made " + (guides.length + ops.length + commands.length + 1) + " pages in " + out)
+console.log("Made " + (guides.length + ops.length + commands.length + 2) + " pages in " + out)

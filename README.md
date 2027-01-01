@@ -20,7 +20,7 @@
   <a href="docs/ludus.md"><img src="https://img.shields.io/badge/Ludus-2.3.11%20or%20later-2563eb" alt="Works with Ludus 2.3.11 or later"></a>
 </p>
 
-Guildhall is a training platform for a homelab, a team or a whole organization. A learner opens a lesson, launches its Range, works on the machines in the browser and presses Submit. Guildhall then looks at the machines and grades what was done there.
+Guildhall is a training platform for a homelab, a class or a whole organization. Draw a lab, and let people learn on real machines in it. Help them while they work, sign what they can do, and see who is ready.
 
 It is one Go program in one container, without special privileges. It manages your Ludus server from any machine, with a URL and an admin key.
 
@@ -28,38 +28,48 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ## What you can do with it
 
-**Learn.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. Flashcards come up again on Home when they are due, and cheat sheets go with you as text or on paper.
-
-[Take the visual tour](docs/tour.md) to see Course previews, Paths and optional Ranges.
-
-**Follow a Path.** Continue the next lesson from Home or switch to the [Course map](docs/tour.md#follow-a-path) to see what opens next. Keep a private notebook and share a report when you’re ready.
-
-![Two GOAD Courses passed and Course 3 expanded to show the next lesson](docs/assets/path.webp)
-
-**Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
-
-![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of eight people](docs/assets/scoreboard.webp)
-
-**Teach.** See where each learner is in a Class, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
-
-![Eight learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
-
-**Run your organization.** Draw your teams as deep as they go and see who is where. Make a Work Role for each job people train for, with proficiency levels in your own words. Learners ask for a role, and its trainers or an Owner answer. [See how it works](docs/tour.md#run-an-organization). This is new since v0.3.0 and comes with the next release.
-
-![The home of an Organization: an arrow leads to each team, and each box names the people right there with their job and level](docs/assets/teams.webp)
-
-**Make content.** Draw a Range on a map with its YAML beside it, and write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. A Test run proves on a real Range that the Checks tell undone work from done. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
+**Draw the lab.** Draw a Range on a map with its YAML beside it: machines, VLANs, and rules for the traffic you allow. Ludus builds it anew for each person. A Test run proves on real machines that the Checks tell undone work from done.
 
 ![A Range design in the Forge: a map of the internet, the router and three VLANs, with green arrows for tcp 22 and tcp 22 and 80, and beside it the YAML, with the lines of the chosen gateway marked](docs/assets/range-design.webp)
 
-![A page of a Course in the Forge's editor: a console block, and a diagram that is being drawn, with one box chosen and its name to fill in below](docs/assets/editor.webp)
+**Learn in it.** Take Courses made of pages, quizzes and Range Units. Open a Linux or Windows desktop in the browser with the lesson beside it, or use remote desktop over your own WireGuard profile. Every Submit says which Checks passed, and can give a hint for the others. [Paths](docs/tour.md#follow-a-path), flashcards, cheat sheets and a private notebook go with you.
+
+**Help while it happens.** Run a Simulation for a group and see each participant's screen. When somebody is stuck, take control and work on it together. They always [read who helps](docs/tour.md#help-during-a-simulation).
+
+![The participant's console while a trainer helps: a banner says that Amara Diallo helps on your screen and that both have its keyboard and pointer](docs/assets/helped.webp)
+
+**Sign what they can do.** A Work Role is a job people train for. Its Skillbook lists what somebody shows before they work alone. A trainer signs each item, on a phone beside them if they like, and an Owner certifies the whole. [Train and sign off](docs/sign-off.md).
+
+![A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note](docs/assets/skillbook.webp)
+
+**See who is ready.** Draw your teams as deep as they go, and say how many people each one needs. Readiness shows who is ready, who is on the way and how many are missing. [The way through a role](https://guildhall.bochlab.dev/organizations/) shows all of it in nine steps, and [Run an Organization](docs/organizations.md) how to begin.
+
+![Home of an Organization: an arrow leads to each team, and below the chart a table names the people of each team with their role and level](docs/assets/org-home.webp)
+
+![Readiness: each Work Role with the people who are ready, on the way and missing, the same for each team, and below it how far each person is](docs/assets/readiness.webp)
+
+**Teach a Class.** See where each learner is, [compare assignments](docs/tour.md#teach-a-class) and open submitted work from the roster. In a [Campaign](docs/authoring.md#offer-one-course-or-a-campaign), you can review portfolios, share feedback and release grades. An Exam is open on set days with a set number of Submits, and an Instructor signs it off.
+
+**Compete.** Play a CTF in the Arena, with a Scoreboard. Guildhall can write new flags into every Range, so an answer passed on is worth nothing.
+
+**Write your own content.** Write pages as the learner sees them: type / for a console, a table or a diagram, which you draw by hand. The Forge keeps it all as plain files, and you can link a Git repository instead. With self-publishing enabled, you can [publish now or request peer review](docs/authoring.md#publish-or-request-review). An Admin can also require review for the team.
 
 **Bring your own AI agent.** Claude Code, Codex, opencode and others work in the Forge [over MCP](docs/ai-agents.md) with a key that can write drafts and start Test runs, and can never publish. A second kind of key opens your Organizations, for an agent or for [your own programs](docs/api.md).
 
 **Fit in with what you have.** Guildhall is a [cmi5](https://aicc.github.io/CMI-5_Spec_Current/) LMS with its own record store. It plays [packages of other publishers](docs/packages.md), another LMS can launch its Range Units, and other systems can read its records over xAPI. People sign in with a password or through your OpenID Connect provider.
 
+[Take the visual tour](docs/tour.md) to see all of it in pictures.
+
 <details>
-<summary>More pictures of a Range Unit, the Course catalog and the Forge</summary>
+<summary>More pictures of Paths, Classes, the Arena and the Forge</summary>
+
+![Two GOAD Courses passed and Course 3 expanded to show the next lesson](docs/assets/path.webp)
+
+![Eight learners at different stages of a Campaign, with a portfolio ready for review](docs/assets/class.webp)
+
+![The Arena: the CTF Harbor lights with its challenges and a Scoreboard of eight people](docs/assets/scoreboard.webp)
+
+![A page of a Course in the Forge's editor: a console block, and a diagram that is being drawn, with one box chosen and its name to fill in below](docs/assets/editor.webp)
 
 ![MINILAB instructions with a network map control and Launch Range button](docs/assets/range-unit.webp)
 
@@ -116,7 +126,9 @@ To add [20 Courses on Active Directory](courses/README.md) and seven Range desig
 
 | Guide | What it covers |
 | --- | --- |
-| [Visual tour](docs/tour.md) | Courses, Paths, Range controls, portfolios, Organizations and Ludus Sources |
+| [Visual tour](docs/tour.md) | Courses, Ranges, portfolios, Simulations, Organizations and Ludus Sources |
+| [Run an Organization](docs/organizations.md) | for Owners: teams, Work Roles, requests, certifying and readiness |
+| [Train and sign off](docs/sign-off.md) | for trainers: requests, Skillbooks, signatures and Simulations |
 | [Connect Ludus](docs/ludus.md) | the admin user, certificate, tunnel and optional [GOAD Source](docs/ludus.md#browse-sources) |
 | [Single sign-on](docs/single-sign-on.md) | your own identity provider, for Guildhall and for Ludus |
 | [The database](docs/database.md) | SQLite or Postgres, backup, restore, going back |
@@ -133,6 +145,8 @@ To add [20 Courses on Active Directory](courses/README.md) and seven Range desig
 For people who work on Guildhall itself: [contributing](CONTRIBUTING.md), [architecture](docs/dev/architecture.md) and [what is in `docs/dev`](docs/dev).
 
 ## State of the project
+
+This page and the guides beside it describe `main`, which can be ahead of the newest release. [The site](https://guildhall.bochlab.dev/) describes the newest release.
 
 The [newest release](https://github.com/Bochlab/guildhall/releases/latest) says what is new and what its limits are. Guildhall is young: before version 1.0 a new release may change how things work, and its notes say so. Your data moves along with each upgrade. Make a [backup](docs/database.md) before one. What comes next is in the [issues](https://github.com/Bochlab/guildhall/issues).
 

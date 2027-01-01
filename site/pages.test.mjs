@@ -1,8 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { globSync, readFileSync } from "node:fs"
 import { commands } from "./reference.mjs"
 import { contract } from "./contract.mjs"
+import { steps } from "./organizations.mjs"
 
 const read = path => readFileSync("dist/site/" + path, "utf8")
 const index = JSON.parse(read("search.json"))
@@ -49,4 +50,25 @@ test("the guides separate setup steps, warnings and copyable examples", () => {
   const author = read("docs/authoring/index.html")
   assert.match(author, /<pre[^>]*><code>tar czf file-permissions\.tar\.gz <span class="hljs-attr">-C<\/span>/)
   assert.ok(author.includes("learner-view.webp"))
+})
+
+test("every picture of the program has the frame of its site and its size", () => {
+  let found = 0
+  for (const path of globSync("**/*.html", { cwd: "dist/site" })) {
+    for (const [img, name] of read(path).matchAll(/<img[^>]*src="[^"]*?([\w-]+)\.webp"[^>]*>/g)) {
+      if (name === "banner") continue
+      found++
+      assert.match(img, / width="\d+" height="\d+"/, path + " " + name)
+      assert.match(read(path), new RegExp('<a class="shot (learn|arena|teach|org|forge|admin)" href="[^"]*' + name + '\\.webp"><img'), path + " " + name)
+    }
+  }
+  assert.ok(found > 50, String(found))
+})
+
+test("the way through a role is in the page itself, and its drawing loads there alone", () => {
+  const html = read("organizations/index.html")
+  for (const step of steps) assert.match(html, new RegExp('<li id="' + step.id + '" class="' + step.site + '">[\\s\\S]*?' + step.title + "[\\s\\S]*?" + step.who + "[\\s\\S]*?" + step.picture + "\\.webp"))
+  for (const team of ["Blue Team", "Help Desk", "Networking Team", "Red Team", "SOC"]) assert.ok(html.includes("<h3>" + team + "</h3>"), team)
+  const loads = globSync("**/*.html", { cwd: "dist/site" }).filter(path => /drawing/.test(read(path).split("</head>")[0]))
+  assert.deepEqual(loads, ["organizations/index.html"])
 })
