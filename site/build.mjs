@@ -6,7 +6,7 @@ import { createRequire } from "node:module"
 import { basename, dirname, join, relative } from "node:path"
 import { sections, commands, fields, label as typeLabel, reference } from "./reference.mjs"
 import { operationExamples, toolExamples, formats } from "./examples.mjs"
-import { people, readiness, steps } from "./organizations.mjs"
+import { doors, people, readiness, runs, steps } from "./how-it-works.mjs"
 import { picture, sites } from "./pictures.mjs"
 import { slug } from "./slug.mjs"
 
@@ -134,7 +134,7 @@ function page(path, { title, description, body, head = "" }) {
   const folder = join(out, path)
   mkdirSync(folder, { recursive: true })
   const root = path ? relative(path, "") + "/" : "./"
-  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, head, root, social, repo: REPO, ref: REF, org: here(path === "organizations"), docs: here(path.startsWith("docs")), api: here(path.startsWith("api")) }))
+  writeFileSync(join(folder, "index.html"), fill(layout, { title: escape(title), description: escape(description), body, head, root, social, repo: REPO, ref: REF, how: here(path === "how-it-works"), docs: here(path.startsWith("docs")), api: here(path.startsWith("api")) }))
 }
 
 rmSync(out, { recursive: true, force: true })
@@ -148,9 +148,20 @@ const part = (title) => readme.match(new RegExp("^## " + title + "\\n[\\s\\S]*?(
 const quick = part("Try it")
 
 const shell = (text) => renderToStaticMarkup(h(Code, { source: text.match(/```sh\n([\s\S]+?)\n```/)[1], language: "sh" }))
+/** The whole way in one row, for the front page: who acts, the steps and the site of each. A step leads to how-it-works/, which
+ * has the same as a drawing. It is plain HTML, so the front page loads nothing for it. A small screen has the strip instead. */
+function route() {
+  const bands = (key, name, sign) => runs(0, steps.length - 1, key).map(([value, a, b]) =>
+    '<div aria-hidden="true" class="band ' + key + (key === "site" ? " " + value : "") + '" style="grid-column:' + (a + 1) + " / " + (b + 2) + '">' + icon(sign(value)) + name(value) + "</div>").join("")
+  return '<div class="route"><p>Nine steps, from the first team to people who work alone. Press one to see it.</p><div>' + bands("who", (who) => who, (who) => people[who]) +
+    "<ol>" + steps.map(({ id, title, who, site, gets }, i) => '<li style="grid-column:' + (i + 1) + '"><a class="stop" href="how-it-works/#' + id + '"><small aria-hidden="true">' + (i + 1) + "</small><b>" + escape(title) + "</b>" +
+      (gets ? "<em>" + gets + "</em>" : "") + '<span class="said">, ' + who + ", in " + sites[site] + "</span></a></li>").join("") + "</ol>" +
+    bands("site", (site) => sites[site], (site) => doors[site]) + "</div></div>"
+}
 const home = fill(read("site/home.html").replace(/<img src="([\w-]+)\.webp" alt="([^"]+)">/g, (_, name, alt) => shot(name, alt, "")), {
   quick: shell(quick),
   views: views(""),
+  route: route(),
   proxmox: shell(read("docs/install-proxmox.md").split("\n## Quick install\n")[1]),
 })
 for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?(banner[\w-]*\.(?:webp|png))"/g)) {
@@ -160,18 +171,18 @@ for (const [, file] of home.matchAll(/src(?:set)?="(?:art\/)?(banner[\w-]*\.(?:w
 }
 page("", { title: "Guildhall - Self-hosted security training", description: "A self-hosted training platform: people learn by doing, on real virtual machines that Ludus builds.", body: home })
 
-// Organizations: the steps and the example teams in the page, and the drawing of the steps, which only this page loads.
+// How it works: the steps and the example teams in the page, and the drawing of the steps, which only this page loads.
 const teams = globSync("starter/organizations/*.yml").sort().map(file => parse(read(file)))
 const levels = ["Basic", "Senior", "Master"] // as a new Organization has them (internal/org)
 const pictures = { "Blue Team": "blue", "Help Desk": "windows", "Networking Team": "network", "Red Team": "red", SOC: "generic" }
-page("organizations", {
-  title: "Organizations - Guildhall",
+page("how-it-works", {
+  title: "How it works - Guildhall",
   description: "How a person goes from a first Course to working alone: teams, Work Roles, Skillbooks and readiness in Guildhall.",
   head: '<link rel="stylesheet" href="../drawing.css">\n  <script type="module" src="../drawing-start.js"></script>',
-  body: fill(read("site/organizations.html"), {
+  body: fill(read("site/how-it-works.html"), {
     views: views("../"),
     steps: steps.map(({ id, title, who, site, picture, alt, text, gets }) => {
-      index.push(["Organizations", "organizations/#" + id, title, text])
+      index.push(["How it works", "how-it-works/#" + id, title, text])
       return '<li id="' + id + '" class="' + site + '"><div><h3>' + escape(title) + '</h3><p class="who"><span>' + icon(people[who]) + who + '</span><span class="area">' + sites[site] + "</span></p><p>" +
         escape(text) + "</p>" + (gets ? '<p class="gets">' + icon("BadgeCheck") + gets + "</p>" : "") + "</div>" + shot(picture, alt, "../") + "</li>"
     }).join("\n"),

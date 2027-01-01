@@ -26,12 +26,22 @@ export async function interactions(context, base, width) {
     assert.ok(copy.y + copy.height < shot.y || !phone && (copy.x + copy.width <= shot.x || shot.x + shot.width <= copy.x),
       "Home screenshot " + index + " at " + width)
   }
+  // The whole way in one row, where there is room. A step leads to the same one of how-it-works/.
+  await visit("")
+  assert.equal(await page.locator(".route").isVisible(), !phone)
+  assert.equal(await page.locator(".strip").isVisible(), phone)
+  if (!phone) {
+    assert.equal(await page.locator(".route li").count(), 9)
+    await page.getByRole("link", { name: /Certify.*, Owner, in Org$/ }).press("Enter")
+    await page.waitForURL(base + "how-it-works/#certify")
+    await page.getByRole("button", { name: /^Step 8 of 9/, pressed: true }).waitFor()
+  }
   await looks()
   await drawing()
 
   // Readiness is shown in one picture at a time, chosen above it, on both pages and without a script.
   async function looks() {
-    for (const path of ["", "organizations/"]) {
+    for (const path of ["", "how-it-works/"]) {
       await visit(path)
       const choice = page.getByRole("group", { name: "Show as" }), shots = choice.locator("xpath=..").locator("img:visible")
       for (const [name, file] of [["Cards", "readiness.webp"], ["Board", "readiness-board.webp"], ["Team map", "readiness-map.webp"]]) {
@@ -49,7 +59,7 @@ export async function interactions(context, base, width) {
     const asked = []
     const note = request => asked.push(new URL(request.url()).pathname.split("/").at(-1))
     page.on("request", note)
-    await visit("organizations/")
+    await visit("how-it-works/")
     const shown = () => page.locator("#steps > li:visible h3").allInnerTexts()
     const all = await page.locator("#steps > li h3").allTextContents()
     assert.equal(all.length, 9)
@@ -71,7 +81,7 @@ export async function interactions(context, base, width) {
       await step("List").press("Enter")
       assert.deepEqual(await shown(), all)
       await visit("")
-      await visit("organizations/#ready") // a link to one step
+      await visit("how-it-works/#ready") // a link to one step
       await step(/^Step 9 of 9/).waitFor()
       assert.deepEqual(await shown(), ["See who is ready"])
     }

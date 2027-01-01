@@ -310,13 +310,13 @@ flowchart LR
 
 ## The public page
 
-`organizations/` on the public site explains the whole idea to somebody who never saw Guildhall. It is in the menu as **Organizations**.
+`how-it-works/` on the public site explains the whole idea to somebody who never saw Guildhall. It is in the menu as **How it works**, as it shows how Org, the Forge, Learn and Teach fit together. The front page has the same nine steps in one row, as plain HTML, and each leads to its step here.
 
 1. **One React Flow drawing**: nine steps in the middle, who acts above them and the site below. Pressing a step shows its text and a real picture of that page. One button goes on to the next step, and the address names the step, so a link can lead to one.
 2. **The same steps as a list**, one press away. A phone and a browser without JavaScript get the list alone. It is in the HTML, so the page is complete before any script arrives.
 3. **The five examples**, read from `starter/organizations/`, then links to the guides.
 
-The steps are in `site/organizations.mjs`, and both the list and the drawing are made from it, so they cannot differ. The drawing is `site/drawing.jsx`, which `site/build.mjs` bundles with Vite from the packages in `web/`. It weighs about 155 kB packed. Only this page loads it, and only where the window is wide enough to draw in.
+The steps are in `site/how-it-works.mjs`, and the list, the drawing and the row on the front page are made from it, so they cannot differ. The drawing is `site/drawing.jsx`, which `site/build.mjs` bundles with Vite from the packages in `web/`. It weighs about 155 kB packed. Only this page loads it, and only where the window is wide enough to draw in.
 
 Two guides go with it: [Run an Organization](../organizations.md) for Owners, and [Train and sign off](../sign-off.md) for trainers. They belong to the release that has Skillbooks, as the site describes the newest release.
 

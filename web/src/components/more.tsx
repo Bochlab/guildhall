@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, ChevronDown, Copy, Eye, XCircle } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, Copy, Eye, type LucideIcon, XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { minute } from "@/lib/format"
@@ -78,15 +78,23 @@ export const Stats = ({ of, live }: { of: [value: ReactNode, word: string, open?
   <dl className="stats" aria-live={live ? "polite" : undefined}>{of.map(([value, word, open]) => <div key={word}><dt>{word}</dt><dd>{open ? <Link to={open.to} aria-label={open.says}>{value}</Link> : value}</dd></div>)}</dl>
 )
 
-/** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset.
- * picture: a small drawing of it, which stands over its name on a phone. */
-export function Choice({ name, title, checked, disabled, picture, onPick, children }: { name: string; title: string; checked: boolean; disabled?: boolean; picture?: ReactNode; onPick: () => void; children?: ReactNode }) {
+/** One of a few ways to go on, as a card with what it means. The cards of one question share a name and stand in a fieldset. */
+export function Choice({ name, title, checked, disabled, onPick, children }: { name: string; title: string; checked: boolean; disabled?: boolean; onPick: () => void; children?: ReactNode }) {
   return (
-    <label className={`choice ${picture ? "drawn" : ""}`}>
-      {picture}
+    <label className="choice">
       <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onPick} />
-      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className={`text-small text-muted ${picture ? "hidden sm:block" : "block"}`}>{children}</span>}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]"><b className="block">{title}</b>{children && <span className="block text-small text-muted">{children}</span>}</span>
     </label>
+  )
+}
+
+/** How a page shows the same things, such as as a list or as a drawing: a small switch beside what it changes, or in the
+ * header of the page. The browser remembers it (lib/kept.ts). */
+export function Views<T extends string>({ all, on, onPick }: { all: Record<T, readonly [LucideIcon, string]>; on: T; onPick: (view: T) => void }) {
+  return (
+    <div className="pick" role="group" aria-label="Show as">
+      {(Object.keys(all) as T[]).map((k) => { const [Icon, name] = all[k]; return <button key={k} type="button" aria-pressed={on === k} onClick={() => onPick(k)}><Icon aria-hidden /> {name}</button> })}
+    </div>
   )
 }
 

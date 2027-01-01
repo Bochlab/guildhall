@@ -307,8 +307,8 @@ test("Readiness says what each team has and needs, and an Owner reads who is how
   }
   await olive.goto("/org/readiness")
   // As cards at first. One opens its teams, with who is in them.
-  const view = (p: Page, name: string) => main(p).getByRole("group", { name: "Show as" }).getByRole("radio", { name: new RegExp(`^${name}`) })
-  await expect(view(olive, "Cards")).toBeChecked()
+  const view = (p: Page, name: string) => main(p).getByRole("group", { name: "Show as" }).getByRole("button", { name, exact: true })
+  await expect(view(olive, "Cards")).toHaveAttribute("aria-pressed", "true")
   const card = main(olive).getByRole("list", { name: "Qualifications" }).getByRole("button", { name: /^Host Analyst/ }), night = olive.getByRole("dialog").getByRole("region", { name: "Host Analyst, Basic in Night Watch" })
   await card.click()
   await expect(night.getByRole("list", { name: "Who is in it" })).toContainText("Lena FischerCertified")
@@ -327,19 +327,19 @@ test("Readiness says what each team has and needs, and an Owner reads who is how
   await checkAll(olive, "Readiness as cards")
   await shots(olive, "readiness-cards")
   // As a board: every team beside every qualification, and a cell opens below it.
-  await view(olive, "Board").check()
+  await view(olive, "Board").click()
   await main(olive).getByRole("table").first().getByRole("button", { name: /^.*Host Analyst, Basic, Night Watch/ }).click()
   await expect(main(olive).getByRole("region", { name: "Host Analyst, Basic in Night Watch" })).toContainText("Lena Fischer")
   await checkAll(olive, "Readiness as a board")
   await shots(olive, "readiness-board")
   // As the drawing of the teams, which stays the choice when somebody comes back.
-  await view(olive, "Team map").check()
+  await view(olive, "Team map").click()
   await main(olive).getByRole("group", { name: "Teams of Harbor Security Operations" }).getByRole("button", { name: /^.*Day Watch/ }).click()
   await expect(main(olive).getByRole("region", { name: "Day Watch", exact: true })).toContainText("2 nobody yet")
   await checkAll(olive, "Readiness as a map")
   await shots(olive, "readiness-map")
   await olive.reload()
-  await expect(view(olive, "Team map")).toBeChecked()
+  await expect(view(olive, "Team map")).toHaveAttribute("aria-pressed", "true")
   await expect(main(olive).getByRole("group", { name: "Teams of Harbor Security Operations" })).toBeVisible()
   await main(olive).getByLabel("Stage").selectOption("signing")
   await expect(main(olive).getByRole("region", { name: "Who is how far" }).last().getByRole("row").filter({ hasText: "@example.com" })).toHaveCount(3)

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { globSync, readFileSync } from "node:fs"
 import { commands } from "./reference.mjs"
 import { contract } from "./contract.mjs"
-import { steps } from "./organizations.mjs"
+import { steps } from "./how-it-works.mjs"
 
 const read = path => readFileSync("dist/site/" + path, "utf8")
 const index = JSON.parse(read("search.json"))
@@ -66,9 +66,9 @@ test("every picture of the program has the frame of its site and its size", () =
 })
 
 test("the way through a role is in the page itself, and its drawing loads there alone", () => {
-  const html = read("organizations/index.html")
+  const html = read("how-it-works/index.html")
   for (const step of steps) assert.match(html, new RegExp('<li id="' + step.id + '" class="' + step.site + '">[\\s\\S]*?' + step.title + "[\\s\\S]*?" + step.who + "[\\s\\S]*?" + step.picture + "\\.webp"))
   for (const team of ["Blue Team", "Help Desk", "Networking Team", "Red Team", "SOC"]) assert.ok(html.includes("<h3>" + team + "</h3>"), team)
   const loads = globSync("**/*.html", { cwd: "dist/site" }).filter(path => /drawing/.test(read(path).split("</head>")[0]))
-  assert.deepEqual(loads, ["organizations/index.html"])
+  assert.deepEqual(loads, ["how-it-works/index.html"])
 })

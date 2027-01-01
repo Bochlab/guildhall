@@ -32,10 +32,10 @@ export function ReadyBoard({ v, wide }: { v: View; wide: boolean }) {
     <>
       <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2"><h2 className="section-title inline">{rest.length ? "Every team, every qualification" : "Every qualification"}</h2><Legend className="lg:ml-auto" /></div>
       {wide ? (
-        <div className="rows mb-5"><div className="overflow-x-auto" role="region" aria-label="Every team beside every qualification" tabIndex={0}>
+        <div className="rows mb-5"><div className="relative overflow-x-auto" role="region" aria-label="Every team beside every qualification" tabIndex={0}>
           <table className="w-full border-separate border-spacing-0 text-left text-ui">
             <thead><tr>
-              <th scope="col" className="sticky left-0 z-10 bg-panel px-3 py-2.5 align-bottom">Qualification</th>
+              <th scope="col" className="sticky left-0 z-10 min-w-44 bg-panel px-3 py-2.5 align-bottom">Qualification</th>
               <th scope="col" className="min-w-36 px-2 py-2.5 align-bottom">{rest.length ? "All of it" : top.name}</th>
               {rest.map((x) => { const deep = x.within.length - top.within.length > 1; return <th key={x.id} scope="col" className={`min-w-24 px-2 py-2.5 align-bottom leading-tight ${deep ? "border-t-2 border-green/60" : ""}`}>{x.name}{deep && <span className="block text-count font-normal">in {x.within.at(-1)}</span>}</th> })}
             </tr></thead>

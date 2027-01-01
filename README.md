@@ -42,7 +42,7 @@ It is one Go program in one container, without special privileges. It manages yo
 
 ![A trainer signs the Skillbook of Priya Nair: four line items are signed with a name and a date, and a fifth is chosen with a note](docs/assets/skillbook.webp)
 
-**See who is ready.** Draw your teams as deep as they go, and say how many people each one needs. Readiness shows each place as ready, on the way or open: as cards, as a board of every team beside every qualification, or as a map of your teams. [The way through a role](https://guildhall.bochlab.dev/organizations/) shows all of it in nine steps, and [Run an Organization](docs/organizations.md) how to begin.
+**See who is ready.** Draw your teams as deep as they go, and say how many people each one needs. Readiness shows each place as ready, on the way or open: as cards, as a board of every team beside every qualification, or as a map of your teams. [How it works](https://guildhall.bochlab.dev/how-it-works/) shows all of it in nine steps, and [Run an Organization](docs/organizations.md) how to begin.
 
 ![Home of an Organization: an arrow leads to each team, and below the chart a table names the people of each team with their role and level](docs/assets/org-home.webp)
 

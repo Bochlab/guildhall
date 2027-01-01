@@ -28,7 +28,8 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | Places to fill: ready, on the way, nobody yet | `Places`, `Ring` for a sum, `State` for a word, `Legend` once | `sites/org/ready.tsx` |
 | The way through a Work Role, and how far somebody is | `Steps`, `Training`, `HowFar`, `StageBadge`; `Sections`, `Asks`, `SignedBy` for line items | `shared/Standing.tsx` |
 | A few numbers side by side | `Stats`; a number may lead to its list | `components/more.tsx` |
-| One of a few ways to go on, or views of one thing, each with what it means | `Choice` in a fieldset; `picture` for a small drawing of it | `components/more.tsx` |
+| One of a few ways to go on, each with what it means | `Choice` in a fieldset | `components/more.tsx` |
+| The same things shown in another way, such as a list or a drawing | `Views` | `components/more.tsx` |
 | What few need of a page or a card | `More`; the one main button stays beside it | `components/more.tsx` |
 | The top of a page about one thing, with its picture | `Hero` | `shared/Art.tsx` |
 | A card somebody has to look at, or one that is out | `.panel.waits`, `.panel.off` | `index.css` |

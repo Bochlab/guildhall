@@ -1,14 +1,14 @@
-// The drawing of the page organizations/: who acts, the steps, and the site where each one happens. The page is complete
+// The drawing of the page how-it-works/: who acts, the steps, and the site where each one happens. The page is complete
 // without it. With it, the list below shows the step that is chosen.
 import { ConnectionMode, MarkerType, Position, ReactFlow } from "@xyflow/react"
 import { Building2, Crown, GraduationCap, Hammer, PenLine, School, User, UserCheck } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { End } from "../web/src/shared/MapHandles"
-import { people, steps } from "./organizations.mjs"
+import { doors, people, runs, steps } from "./how-it-works.mjs"
 
-const ICONS = { Crown, PenLine, User, UserCheck }
-const SITES = { learn: ["Learn", GraduationCap], teach: ["Teach", School], org: ["Org", Building2], forge: ["Forge", Hammer] }
+const ICONS = { Building2, Crown, GraduationCap, Hammer, PenLine, School, User, UserCheck }
+const SITES = { learn: "Learn", teach: "Teach", org: "Org", forge: "Forge" }
 const list = document.querySelector("#steps")
 const sides = [["left", Position.Left], ["right", Position.Right]]
 
@@ -19,7 +19,7 @@ function Step({ data: { step, n, chosen, choose } }) {
         <small aria-hidden>{n}</small>
         <b><span className="said">Step {n} of {steps.length}: </span>{step.title}</b>
         {step.gets && <em>{step.gets}</em>}
-        <span className="said">, {step.who}, in {SITES[step.site][0]}</span>
+        <span className="said">, {step.who}, in {SITES[step.site]}</span>
       </button>
       {sides.map(([id, side]) => <End key={id} id={id} position={side} />)}
     </>
@@ -29,16 +29,6 @@ function Band({ data: { icon: Icon, name, kind, site, lit } }) {
   return <div aria-hidden className={["band", kind, site, lit && "lit"].filter(Boolean).join(" ")}><Icon size="1.1em" />{name}</div>
 }
 const nodeTypes = { step: Step, band: Band }
-
-/** Neighbors in a row that have the same one of `key`, as [value, first, last]. */
-function runs(from, to, key) {
-  const out = []
-  for (let i = from; i <= to; i++) {
-    if (out.at(-1)?.[0] === steps[i][key]) out.at(-1)[2] = i
-    else out.push([steps[i][key], i, i])
-  }
-  return out
-}
 
 /** Places for a width: one row where the words fit, else two. */
 function places(width, unit, chosen, choose) {
@@ -61,7 +51,7 @@ function places(width, unit, chosen, choose) {
       nodes.push({ id: step.id, type: "step", position: { x: x(i), y: y + band + near }, width: w, height, focusable: false, data: { step, n: i + 1, chosen: chosen === step.id, choose } })
       if (i < to) edges.push({ id: "to-" + steps[i + 1].id, source: step.id, target: steps[i + 1].id, sourceHandle: "right", targetHandle: "left", type: "straight", focusable: false, markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 } })
     }
-    bands("site", y + band + 2 * near + height, (site) => ({ name: SITES[site][0], icon: SITES[site][1], site }))
+    bands("site", y + band + 2 * near + height, (site) => ({ name: SITES[site], icon: ICONS[doors[site]], site }))
   }
   return { nodes, edges, height: 2 * room + rows * tall + (rows - 1) * 2 * room }
 }

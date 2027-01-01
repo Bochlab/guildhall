@@ -1,7 +1,7 @@
-import { Check, Clock, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
+import { Check, Clock, List, Network, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { ChartPerson, ChartTeam, Pipeline, ReadyLine, Standing } from "@/api/types"
-import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge } from "@/components/more"
+import { CheckRow, Choice, CopyButton, More, RankFilter, Stats, StatusBadge, Views } from "@/components/more"
 import { Avatar, AVATARS, Badge, Bar, Button, EmptyState, Input, Label, Loading, Note, PageHeader, RankGem, ReadError } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
 import { RANKS } from "@/lib/course"
@@ -101,8 +101,9 @@ function Buttons() {
   )
 }
 
+const SHOWN_AS = { list: [List, "List"], map: [Network, "Team map"] } as const
 function Fields() {
-  const [search, setSearch] = useState(""), [rank, setRank] = useState(""), [way, setWay] = useState("add")
+  const [search, setSearch] = useState(""), [rank, setRank] = useState(""), [way, setWay] = useState("add"), [view, setView] = useState<keyof typeof SHOWN_AS>("list")
   return (
     <div className="panel grid gap-4 md:grid-cols-2">
       <div><Label htmlFor="g-name" className="mb-1.5">Name</Label><Input id="g-name" placeholder="Day Watch" /></div>
@@ -115,6 +116,7 @@ function Fields() {
         <Choice name="g-way" title="Add only" checked={way === "add"} onPick={() => setWay("add")}>Nothing starts.</Choice>
         <Choice name="g-way" title="Add and deploy" checked={way === "deploy"} onPick={() => setWay("deploy")}>2 more Ranges start now.</Choice>
       </fieldset>
+      <div className="md:col-span-2"><p className="mb-1.5 text-ui font-semibold">Views, the same things shown another way</p><div className="flex"><Views all={SHOWN_AS} on={view} onPick={setView} /></div></div>
     </div>
   )
 }
@@ -173,7 +175,7 @@ export function Gallery() {
         <One name="TimeChart, what happened when"><div className="grid w-full gap-2"><TimeLegend /><TimeChart label="Events over time" bars={DAYS} step={86400} onPick={() => {}} /></div></One>
       </Family>
 
-      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter and Choice in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
+      <Family id="fields" title="Fields" from="Input and Label in ui.tsx; .input; SearchBox; RankFilter, Choice and Views in more.tsx" rule="A border, a label over it and an accented focus. Long writing gets the page editor (ReportEditor), not a bare box."><Fields /></Family>
 
       <Family id="tables" title="Tables" from="Table, Cell and NoCell in web/src/shared/Listing.tsx" rule="A number stands in the middle under its heading (nums, num). A phone shows each row as a card. A name in a list starts with a capital in each word.">
         <Table label="Teams" head={["Team", "People", "Lead", null]} nums={["People"]}>

@@ -107,10 +107,10 @@ for (const width of [390, 1440]) await interactions(context, base, width)
   const plain = await browser.newContext({ javaScriptEnabled: false })
   await plain.route(base + "**", (route) => route.fulfill({ path: site + route.request().url().split("#")[0].slice(base.length).replace(/(^|\/)$/, "$1index.html") }))
   const page = await plain.newPage()
-  await page.goto(base + "organizations/")
+  await page.goto(base + "how-it-works/")
   const steps = await page.locator("#steps > li:visible").count()
-  if (steps !== 9) wrong("organizations/ without JavaScript", "shows " + steps + " of 9 steps")
-  for (const path of ["", "organizations/", "docs/tour/"]) {
+  if (steps !== 9) wrong("how-it-works/ without JavaScript", "shows " + steps + " of 9 steps")
+  for (const path of ["", "how-it-works/", "docs/tour/"]) {
     await page.goto(base + path)
     for (const shot of await page.locator(".shot").all()) {
       const { lines, color } = await shot.evaluate((a) => {

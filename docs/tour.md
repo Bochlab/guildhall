@@ -98,7 +98,7 @@ For an assessment, where that line distracts, an Admin turns off **Participants 
 
 ## Run an Organization
 
-**Org** keeps what comes after the lesson: teams, jobs, signatures and who is ready. [The way through a role](https://guildhall.bochlab.dev/organizations/) shows all of it in nine steps.
+**Org** keeps what comes after the lesson: teams, jobs, signatures and who is ready. [How it works](https://guildhall.bochlab.dev/how-it-works/) shows all of it in nine steps.
 
 **Home** shows everybody in the Organization who is where, in which job and at which level, from the whole of it down to a team of two.
 

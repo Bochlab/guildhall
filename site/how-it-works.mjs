@@ -1,8 +1,11 @@
-// The way through a Work Role, for the page organizations/. The list in its HTML and the drawing (drawing.jsx) are both made
-// from this, so they cannot differ. `text` stands on the page as it is here: plain words.
+// The way through a Work Role, for the page how-it-works/ and the front page. The list, the drawing (drawing.jsx) and the row of
+// steps on the front page are all made from this, so they cannot differ. `text` stands on the page as it is here: plain words.
 
 /** Who acts, with the icon the app has for them (lucide). */
 export const people = { Owner: "Crown", Author: "PenLine", Learner: "User", Trainer: "UserCheck" }
+
+/** The icon the app has for each of its sites. */
+export const doors = { learn: "GraduationCap", teach: "School", org: "Building2", forge: "Hammer" }
 
 /** The views of Readiness, in the order of the app. */
 export const readiness = [
@@ -58,3 +61,13 @@ export const steps = [
     text: "Say how many people a team needs. Readiness shows each place as ready, on the way or open, for each team and for the whole Organization: as cards, as a board or as a map.",
   },
 ]
+
+/** Neighbors in a row that have the same one of `key`, as [value, first, last]. */
+export function runs(from, to, key) {
+  const out = []
+  for (let i = from; i <= to; i++) {
+    if (out.at(-1)?.[0] === steps[i][key]) out.at(-1)[2] = i
+    else out.push([steps[i][key], i, i])
+  }
+  return out
+}
