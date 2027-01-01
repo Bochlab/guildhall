@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 
 const shown = {
-  learn: ["ask", "console", "courses", "helped", "home", "map", "notebook", "path", "paths", "preview", "range-panel", "range-start", "range-unit", "rubric", "way"],
+  learn: ["console", "courses", "helped", "home", "map", "notebook", "path", "paths", "preview", "range-panel", "range-start", "range-unit", "rubric", "way"],
   arena: ["scoreboard"],
   teach: ["class", "compare", "help", "portfolio", "simulation"],
   org: ["certify", "examples", "management", "org-home", "person", "qualifications", "readiness", "readiness-board", "readiness-map", "role", "skillbook", "team"],
