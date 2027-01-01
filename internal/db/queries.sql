@@ -3232,3 +3232,13 @@ WHERE id = @id AND revision = @base AND state = 'active' AND skillbook = @was;
 
 -- name: TouchRolePerson :exec
 UPDATE work_role_people SET revision = revision + 1 WHERE id = $1;
+
+-- name: ListTargets :many
+-- How many people each team needs in each Work Role, itself.
+SELECT * FROM readiness_targets ORDER BY organization_id, work_role_id;
+
+-- name: SetTarget :exec
+INSERT INTO readiness_targets (organization_id, work_role_id, needs) VALUES ($1, $2, $3) ON CONFLICT (organization_id, work_role_id) DO UPDATE SET needs = excluded.needs;
+
+-- name: ClearTarget :exec
+DELETE FROM readiness_targets WHERE organization_id = $1 AND work_role_id = $2;

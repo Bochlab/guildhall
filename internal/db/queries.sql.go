@@ -2877,6 +2877,20 @@ func (q *Queries) ClearSimulationStaff(ctx context.Context, simulationID int64) 
 	return err
 }
 
+const clearTarget = `-- name: ClearTarget :exec
+DELETE FROM readiness_targets WHERE organization_id = $1 AND work_role_id = $2
+`
+
+type ClearTargetParams struct {
+	OrganizationID int64
+	WorkRoleID     int64
+}
+
+func (q *Queries) ClearTarget(ctx context.Context, arg ClearTargetParams) error {
+	_, err := q.db.ExecContext(ctx, clearTarget, arg.OrganizationID, arg.WorkRoleID)
+	return err
+}
+
 const closeReport = `-- name: CloseReport :execrows
 UPDATE unit_reports SET closed_at = now(), closed_by = $3, reason = $4 WHERE id = $1 AND course = $2 AND closed_at IS NULL
 `
@@ -11803,6 +11817,34 @@ func (q *Queries) ListStartedAssignments(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listTargets = `-- name: ListTargets :many
+SELECT organization_id, work_role_id, needs FROM readiness_targets ORDER BY organization_id, work_role_id
+`
+
+// How many people each team needs in each Work Role, itself.
+func (q *Queries) ListTargets(ctx context.Context) ([]ReadinessTarget, error) {
+	rows, err := q.db.QueryContext(ctx, listTargets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadinessTarget
+	for rows.Next() {
+		var i ReadinessTarget
+		if err := rows.Scan(&i.OrganizationID, &i.WorkRoleID, &i.Needs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTestRuns = `-- name: ListTestRuns :many
 SELECT t.id, t.release_id, t.unit, t.range_id, t.person, t.email, t.state, t.problem, t.workstation, t.drift, t.answers, t.untouched, t.solved, t.created_at, CAST(NOT EXISTS (SELECT 1 FROM ranges r WHERE r.id = t.range_id AND r.state NOT IN ('failed', 'destroying')) AS boolean) AS gone, g.look_until,
     CAST(coalesce(g.number, 0) AS integer) AS range_number
@@ -16957,6 +16999,21 @@ type SetStartedParams struct {
 // The person goes on with release id, which the package they were launched from names.
 func (q *Queries) SetStarted(ctx context.Context, arg SetStartedParams) error {
 	_, err := q.db.ExecContext(ctx, setStarted, arg.PersonID, arg.Slug, arg.CourseID)
+	return err
+}
+
+const setTarget = `-- name: SetTarget :exec
+INSERT INTO readiness_targets (organization_id, work_role_id, needs) VALUES ($1, $2, $3) ON CONFLICT (organization_id, work_role_id) DO UPDATE SET needs = excluded.needs
+`
+
+type SetTargetParams struct {
+	OrganizationID int64
+	WorkRoleID     int64
+	Needs          int32
+}
+
+func (q *Queries) SetTarget(ctx context.Context, arg SetTargetParams) error {
+	_, err := q.db.ExecContext(ctx, setTarget, arg.OrganizationID, arg.WorkRoleID, arg.Needs)
 	return err
 }
 

@@ -4173,6 +4173,68 @@ type RoleEvent struct {
 	Role   *RoleName `json:"role,omitempty"`
 }
 
+// Readiness is how many people an Organization or team has and needs in its Work Roles (GET /api/org/{id}/readiness), in sums
+// and without a name: for everybody in the Organization.
+type Readiness struct {
+	ID    int64       `json:"id"`
+	Name  string      `json:"name"`
+	Roles []ReadyRole `json:"roles"`
+	// Teams are the Organization or team itself and then those in it, each before what is in it.
+	Teams []ReadyTeam `json:"teams"`
+}
+
+// ReadyRole is a Work Role at one level, or a certification. Rank is its level from 1.
+type ReadyRole struct {
+	RoleName `tstype:",extends"`
+	Level    string `json:"level"`
+	Rank     int    `json:"rank"`
+	Kind     string `json:"kind"`
+}
+
+// ReadyTeam is one team with what it has and needs. Owner is true when whoever asks sets its targets.
+type ReadyTeam struct {
+	RoleName `tstype:",extends"`
+	ParentID int64       `json:"parentId"`
+	Within   []string    `json:"within"`
+	People   int         `json:"people"`
+	Owner    bool        `json:"owner"`
+	Counts   []ReadyLine `json:"counts"`
+}
+
+// ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
+// what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
+// with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+type ReadyLine struct {
+	RoleID    int64 `json:"roleId"`
+	Role      int   `json:"role"`
+	Training  int   `json:"training"`
+	Qualified int   `json:"qualified"`
+	Signing   int   `json:"signing"`
+	Submitted int   `json:"submitted"`
+	Certified int   `json:"certified"`
+	Ready     int   `json:"ready"`
+	Own       int   `json:"own"`
+	Needs     int   `json:"needs"`
+	Missing   int   `json:"missing"`
+}
+
+// TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the
+// page showed.
+type TargetRequest struct {
+	RoleID int64 `json:"roleId"`
+	Needs  int   `json:"needs"`
+	Was    int   `json:"was"`
+}
+
+// PersonStanding is how far one person is in one Work Role, for an Owner (GET /api/org/{id}/standings/page). Since is the last thing decided or done.
+type PersonStanding struct {
+	OrgFace  `tstype:",extends"`
+	Role     ReadyRole  `json:"role"`
+	Teams    []RoleName `json:"teams"`
+	Standing Standing   `json:"standing"`
+	Since    time.Time  `json:"since"`
+}
+
 // LevelsRequest sets the proficiency levels of an Organization, the lowest first. One with an ID keeps its Work Roles under
 // a new name or place, one with 0 is new, and one left out goes, unless a Work Role has it.
 type LevelsRequest struct {

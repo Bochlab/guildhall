@@ -5437,6 +5437,73 @@ export interface RoleEvent {
   role?: RoleName;
 }
 /**
+ * Readiness is how many people an Organization or team has and needs in its Work Roles (GET /api/org/{id}/readiness), in sums
+ * and without a name: for everybody in the Organization.
+ */
+export interface Readiness {
+  id: number /* int64 */;
+  name: string;
+  roles: ReadyRole[];
+  /**
+   * Teams are the Organization or team itself and then those in it, each before what is in it.
+   */
+  teams: ReadyTeam[];
+}
+/**
+ * ReadyRole is a Work Role at one level, or a certification. Rank is its level from 1.
+ */
+export interface ReadyRole extends RoleName {
+  level: string;
+  rank: number /* int */;
+  kind: string;
+}
+/**
+ * ReadyTeam is one team with what it has and needs. Owner is true when whoever asks sets its targets.
+ */
+export interface ReadyTeam extends RoleName {
+  parentId: number /* int64 */;
+  within: string[];
+  people: number /* int */;
+  owner: boolean;
+  counts: ReadyLine[];
+}
+/**
+ * ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
+ * what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
+ * with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+ */
+export interface ReadyLine {
+  roleId: number /* int64 */;
+  role: number /* int */;
+  training: number /* int */;
+  qualified: number /* int */;
+  signing: number /* int */;
+  submitted: number /* int */;
+  certified: number /* int */;
+  ready: number /* int */;
+  own: number /* int */;
+  needs: number /* int */;
+  missing: number /* int */;
+}
+/**
+ * TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the
+ * page showed.
+ */
+export interface TargetRequest {
+  roleId: number /* int64 */;
+  needs: number /* int */;
+  was: number /* int */;
+}
+/**
+ * PersonStanding is how far one person is in one Work Role, for an Owner (GET /api/org/{id}/standings/page). Since is the last thing decided or done.
+ */
+export interface PersonStanding extends OrgFace {
+  role: ReadyRole;
+  teams: RoleName[];
+  standing: Standing;
+  since: string /* RFC 3339 */;
+}
+/**
  * LevelsRequest sets the proficiency levels of an Organization, the lowest first. One with an ID keeps its Work Roles under
  * a new name or place, one with 0 is new, and one left out goes, unless a Work Role has it.
  */
