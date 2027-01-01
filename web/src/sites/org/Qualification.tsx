@@ -3,7 +3,7 @@ import { Archive, BookOpen, ChevronDown, Pencil, UserPlus } from "lucide-react"
 import { Fragment, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
-import type { ChartRole, Holder, HolderLevel, Holders, Organization, OrgFace, OrgSite, RoleBrief, RoleEvent, RolePerson, TrainerRequest, WorkRole, WorkRoleRequest } from "@/api/types"
+import type { ChartRole, Holder, HolderLevel, Holders, LearnRoles, Organization, OrgFace, OrgSite, RoleBrief, RoleEvent, RolePerson, TrainerRequest, WorkRole, WorkRoleRequest } from "@/api/types"
 import { ShowToo } from "@/components/more"
 import { Badge, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { ConfirmWindow, FormWindow } from "@/components/Window"
@@ -18,6 +18,9 @@ import { PersonFinder } from "@/shared/Picker"
 import { useTrail } from "@/shared/trail"
 import { useAgain } from "@/shared/again"
 import { Asking, bookPath, CategoryField, Certified, KIND, Level, Person, qualificationPath, ReasonWindow, useDecide, useOrg, useRoleChoices, wayPath } from "./parts"
+import { AskWindow } from "@/shared/asking"
+import { titleOf } from "@/lib/roles"
+import { GiveWindow, useSaid } from "./change"
 import { Event } from "@/shared/RoleEvent"
 import { HowFar } from "@/shared/Standing"
 import { RoleRuns } from "./RoleRuns"
@@ -48,7 +51,8 @@ export function Qualification() {
 const brief = (site: OrgSite | undefined, id: number): RoleBrief | undefined => site?.organizations.flatMap((o) => o.roles).find((r) => r.id === id)
 
 function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: ReturnType<typeof usePage<Holder, Holders>>; all: boolean; w?: WorkRole; site?: OrgSite; team: number; setTeam: (id: number) => void }) {
-  const [doing, setDoing] = useState<"edit" | "archive" | "back">()
+  const [doing, setDoing] = useState<"edit" | "archive" | "back" | "give" | "ask">(), [said, say] = useSaid()
+  const learns = useLive<LearnRoles>(["learn-roles"], "/api/learn/roles", { enabled: !all && !w?.owner }).data?.roles.find((r) => r.id === h.id)
   const cert = h.kind === "certification", level = all ? undefined : h.levels.find((l) => l.id === h.id)
   const asking = w && !all ? w.people.filter((p) => p.state === "requested") : []
   const books = w && !all ? w.people.filter((p) => p.state === "active" && (p.standing.skillbook === "requested" || p.standing.stage === "submitted" && w.certifies)) : []
@@ -57,10 +61,14 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
       <PageHeader title={h.name} line={<>{h.description && <span className="block">{h.description}</span>}<span className="block text-small">{KIND[h.kind]}. {h.category && `${h.category}. Of `}{h.organization}{level?.name && `, level ${level.name}`}</span></>}>
         {h.archived && !all && <Badge tone="dim">Archived</Badge>}
         {h.book > 0 && !all && !w && <Button asChild variant="normal"><Link to={bookPath(h.id)}><BookOpen aria-hidden /> Skillbook</Link></Button>}
-        {w?.owner && !all && !w.archived && <Button asChild><Link to={`/org/people?org=${w.organizationId}&for=${w.id}`}><UserPlus aria-hidden /> {cert ? "Give it to people" : "Put people in it"}</Link></Button>}
+        {w?.owner && !all && !w.archived && <Button type="button" onClick={() => setDoing("give")}><UserPlus aria-hidden /> Give to people</Button>}
+        {learns?.open && !w?.owner && <Button type="button" onClick={() => setDoing("ask")}>Ask for it</Button>}
+        {learns?.state === "requested" && <Badge tone="warn">You asked for it</Badge>}
+        {learns?.state === "active" && <Button asChild variant="normal"><Link to={`/qualifications/${h.id}`}>Your way through it</Link></Button>}
         {w?.owner && <Button type="button" variant="edit" onClick={() => setDoing("edit")}><Pencil aria-hidden /> Edit</Button>}
         {w?.owner && !all && <Button type="button" variant={w.archived ? "add" : "danger"} onClick={() => setDoing(w.archived ? "back" : "archive")}>{w.archived ? "Bring back" : <><Archive aria-hidden /> Archive</>}</Button>}
       </PageHeader>
+      {said}
       {h.levels.length > 1 && (
         <nav aria-label="Proficiency levels" className="mb-5 flex flex-wrap gap-1.5">
           <Link to={qualificationPath(h.id, true)} className="chip" aria-current={all ? "page" : undefined}>Every level<span className="n">{h.levels.reduce((n, l) => n + l.people, 0)}</span></Link>
@@ -94,6 +102,8 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
         {w && !all && <Left w={w} />}
         {w && !all && !cert && <RoleRuns of={w.id} />}
       </div>
+      {w && doing === "give" && <GiveWindow role={w.id} name={titleOf(w)} org={w.organizationId} onDone={say} onClose={() => setDoing(undefined)} />}
+      {learns && doing === "ask" && <AskWindow x={learns} step="ask" onClose={() => setDoing(undefined)} />}
       {w && doing === "edit" && <Edit w={w} all={site?.organizations ?? []} onClose={() => setDoing(undefined)} />}
       {w && (doing === "archive" || doing === "back") && <ArchiveRole w={w} onClose={() => setDoing(undefined)} />}
     </>
@@ -184,14 +194,14 @@ function LeftRow({ w, p }: { w: WorkRole; p: RolePerson }) {
 const Since = ({ p }: { p: RolePerson }) => <Cell label="Since"><span className="whitespace-nowrap">{day(p.last.at)}</span>{p.last.byEmail && <span className="block text-small text-muted" title={p.last.byEmail}>by {nameOf(p.last.byEmail, p.last.byName)}</span>}{p.last.reason && <span className="block text-small text-muted [overflow-wrap:anywhere]">“{p.last.reason}”</span>}</Cell>
 
 function Acts({ w, p, open, setOpen }: { w: WorkRole; p: RolePerson; open: boolean; setOpen: (on: boolean) => void }) {
-  const me = useMe(), decide = useDecide()
+  const decide = useDecide()
   const [ending, setEnding] = useState(false)
   return (
     <>
       <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
         {p.state === "active" && <Button asChild variant="normal" size="sm"><Link to={wayPath(w.id, p.id)}>Open<span className="sr-only"> {nameOf(p.email, p.name)}</span></Link></Button>}
         <Button type="button" variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>History<ChevronDown aria-hidden className={open ? "rotate-180" : ""} /><span className="sr-only"> of {nameOf(p.email, p.name)}</span></Button>
-        {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="danger" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
+        {w.owner && p.state === "active" && <Button type="button" variant="danger" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
       </span>
       {ending && (
         <ReasonWindow title={`End ${w.name} for ${nameOf(p.email, p.name)}?`} line="They no longer have it. The record of it stays, and they can ask again." action="End" busy={decide.isPending} error={decide.error}
@@ -218,8 +228,8 @@ function Trainers({ w }: { w: WorkRole }) {
   const [off, setOff] = useState<OrgFace>()
   const set = useMutation({ mutationFn: (req: TrainerRequest) => api(`/api/work-roles/${w.id}/trainers`, req), onSuccess: () => { setAdding(false); setOff(undefined) }, onSettled: again })
   const choices = useRoleChoices(w.id, adding)
-  const others = choices.data?.map((p) => ({ ...p, why: p.why || (p.email === me?.email ? "Nobody marks themself" : w.trainers.some((t) => t.id === p.id) ? "Trainer already" : undefined) }))
-  const active = w.people.filter((p) => p.state === "active" && !w.trainers.some((t) => t.id === p.id) && p.email !== me?.email)
+  const others = choices.data?.map((p) => ({ ...p, why: p.why || (p.email === me?.email && !w.owner ? "An Owner marks you" : w.trainers.some((t) => t.id === p.id) ? "Trainer already" : undefined) }))
+  const active = w.people.filter((p) => p.state === "active" && !w.trainers.some((t) => t.id === p.id) && (w.owner || p.email !== me?.email))
   return (
     <section className="panel" aria-labelledby="trainers">
       <h2 id="trainers" className="section-title">Trainers <span className="count">{w.trainers.length}</span></h2>

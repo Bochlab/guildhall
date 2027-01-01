@@ -163,6 +163,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/org/simulations", trainer, s.onReach(s.roleRuns)},
 		{"GET /api/org/{id}", owner, s.onReach(s.orgPage)},
 		{"GET /api/org/{id}/people/page", owner, s.onReach(s.orgPeople)},
+		{"GET /api/org/{id}/accounts", owner, s.onReach(s.orgAccounts)},
 		{"POST /api/org/{id}/people", owner, sent(s.changeOrgPeople)},
 		{"POST /api/org/{id}/invites", owner, sent(s.orgInvite)},
 		{"POST /api/org/{id}/roles", owner, sent(s.createRole)},

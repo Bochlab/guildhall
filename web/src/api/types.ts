@@ -2169,6 +2169,10 @@ export interface InviteList {
 export interface Invited {
   email: string;
   /**
+   * ID is theirs once they belong to the Organization asked for.
+   */
+  id?: number /* int64 */;
+  /**
    * State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
    * one), disabled (before they used their invite) or deleting.
    */
@@ -2226,8 +2230,8 @@ export interface ChangeRequest {
   people: Chosen[];
   check: boolean;
   /**
-   * Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
-   * unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+   * Do is what happens to each. In an Organization or a team: add (who has an account, from OrgAccounts), assign (TargetID is the Work Role),
+   * learn and unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
    */
   do: string;
   targetId?: number /* int64 */;
@@ -2257,6 +2261,10 @@ export interface Change {
    */
   done: boolean;
   failed: boolean;
+  /**
+   * Refused is true when it cannot be done for them, for the reason in Why, also while it is only looked at.
+   */
+  refused?: boolean;
 }
 /**
  * WrongLine is a line of the list nobody can be invited from.
@@ -5236,6 +5244,10 @@ export interface PersonRole extends RoleName {
    * From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
    */
   from: string;
+  /**
+   * Revision is what a decision about it names (RoleDecision).
+   */
+  revision: number /* int64 */;
 }
 /**
  * WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
@@ -5761,15 +5773,23 @@ export interface LearnRole {
   level: string;
   kind: string; // role or certification
   description: string;
+  category: string;
   organization: string;
   archived: boolean;
   state: string;
   revision: number /* int64 */;
   last?: RoleEvent;
   /**
-   * Open is true when they can ask for it now.
+   * Team is the team or Organization it is of, and Yours that they are in that team.
+   */
+  team: string;
+  yours: boolean;
+  /**
+   * Open is true when they can ask for it now. Then Steps is how much its training asks, and Book that it has a Skillbook.
    */
   open: boolean;
+  steps?: number /* int */;
+  book?: boolean;
   /**
    * Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
    */

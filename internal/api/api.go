@@ -1536,6 +1536,8 @@ type InviteList struct {
 // Invited is one person of the list.
 type Invited struct {
 	Email string `json:"email"`
+	// ID is theirs once they belong to the Organization asked for.
+	ID int64 `json:"id,omitempty"`
 	// State is how they were found: new, open (their earlier invite still works), expired (it ran out), account (they have
 	// one), disabled (before they used their invite) or deleting.
 	State string `json:"state"`
@@ -1571,8 +1573,8 @@ type Chosen struct {
 type ChangeRequest struct {
 	People []Chosen `json:"people"`
 	Check  bool     `json:"check"`
-	// Do is what happens to each. In an Organization or a team: assign (TargetID is the Work Role), learn and
-	// unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
+	// Do is what happens to each. In an Organization or a team: add (who has an account, from OrgAccounts), assign (TargetID is the Work Role),
+	// learn and unlearn (the Class), join and move (the team), own, disown and remove. In a Class: learn and unlearn.
 	Do       string `json:"do"`
 	TargetID int64  `json:"targetId,omitempty"`
 	Reason   string `json:"reason,omitempty"`
@@ -1594,6 +1596,8 @@ type Change struct {
 	// Done is true once it is made, and Failed when it was not, for the reason in Why.
 	Done   bool `json:"done"`
 	Failed bool `json:"failed"`
+	// Refused is true when it cannot be done for them, for the reason in Why, also while it is only looked at.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // WrongLine is a line of the list nobody can be invited from.
@@ -3987,6 +3991,8 @@ type PersonRole struct {
 	State    string `json:"state"`
 	// From is what the team is in and has this role, which only whoever runs that changes. It is empty for a role from here.
 	From string `json:"from"`
+	// Revision is what a decision about it names (RoleDecision).
+	Revision int64 `json:"revision"`
 }
 
 // WorkRole is a job somebody is trained for, in one Organization and at one proficiency level, with its people and trainers.
@@ -4445,13 +4451,19 @@ type LearnRole struct {
 	Level        string     `json:"level"`
 	Kind         string     `json:"kind"` // role or certification
 	Description  string     `json:"description"`
+	Category     string     `json:"category"`
 	Organization string     `json:"organization"`
 	Archived     bool       `json:"archived"`
 	State        string     `json:"state"`
 	Revision     int64      `json:"revision"`
 	Last         *RoleEvent `json:"last,omitempty"`
-	// Open is true when they can ask for it now.
-	Open bool `json:"open"`
+	// Team is the team or Organization it is of, and Yours that they are in that team.
+	Team  string `json:"team"`
+	Yours bool   `json:"yours"`
+	// Open is true when they can ask for it now. Then Steps is how much its training asks, and Book that it has a Skillbook.
+	Open  bool `json:"open"`
+	Steps int  `json:"steps,omitempty"`
+	Book  bool `json:"book,omitempty"`
 	// Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
 	Standing *Standing `json:"standing,omitempty"`
 	AskBook  bool      `json:"askBook"`

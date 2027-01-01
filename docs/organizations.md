@@ -20,13 +20,30 @@ They are yours to change. To take them out again, choose **Management > Remove e
 
 ## Draw the teams
 
-1. In **Management > Teams**, choose **New team**. A team can have teams in it, as deep as you need. Whoever is in a team also belongs to everything it is in.
-2. Choose the Organization or the team at the top, then **Invite people**, and paste their email addresses. **Check the list** says what happens to each. Whoever has an account already is added at once. Everybody else gets a link that you hand over yourself, as Guildhall sends no email. The links show only once, so copy them before you close the window.
-3. In **Management > People**, tick people and choose **What to do**: add them to a team, move them, give them a qualification, name an Owner. **See what changes** lists each of them before anything happens.
+In **Management > Teams**, choose **New team**. A team can have teams in it, as deep as you need. Whoever is in a team also belongs to everything it is in. Open a team to see who is in it, add people, take them out, rename it or retire it. Whoever leaves a team stays in the Organization and keeps their qualifications.
 
 An Owner of a team runs that team and every team in it, and nothing beside or above it.
 
-**Home** then shows all of it to everybody in the Organization: who is where, in which job and at which level.
+## Add people
+
+**Add people** is on **Management**, on **People** and on each team. Choose a team and a qualification in the same window, if they get one.
+
+- **They have an account.** Find them by name, tick them and choose **Add**. You find whoever is in your Organization and whoever is in none. An Admin finds everybody. Somebody of another Organization comes by their email address, as below.
+- **They are new here.** Paste their email addresses and choose **Make the links**. Hand each link over yourself, as Guildhall sends no email. The links show only once, so copy them before you close the window. If an address needs a look first, such as one already invited, you see the whole list before anything happens.
+
+## Look after somebody
+
+Open anybody in **Management > People**. Their page has their qualifications with how far they are, their teams, their Classes and what they train. Change all of it there: **Give a qualification**, add them to a team or a Class, or take them out. **More** makes them an Owner or removes them from the Organization.
+
+![Somebody in Management: their qualifications with how far they are, and beside them their teams and what they train](assets/person.webp)
+
+A team opens the same way.
+
+![The SOC team: who is in it with their qualifications, and beside them what the team qualifies people for and the teams in it](assets/team.webp)
+
+To do one thing for several people, tick them on **People** and choose **What to do**. What takes something away lists each of them before it happens.
+
+**Home** shows all of this to everybody in the Organization: who is where, in which job and at which level.
 
 ![Home of Harbor Security Operations: an arrow leads to each team, and below the chart a table names the people of each team with their role and level](assets/org-home.webp)
 
@@ -46,7 +63,7 @@ A qualification can leave out the training, the Skillbook or both. Without a Ski
 
 ## Answer requests
 
-People ask for a qualification in **Learn > Qualifications**, and say why. What waits for you is on **Management**, with a number in the menu:
+Everybody in the Organization sees every qualification of every team, with its training and its Skillbook. They ask for one in **Learn > Qualifications** or on its page in Org, and can say why. What waits for you is on **Management**, with a number in the menu:
 
 - **Somebody asks for a role or a Skillbook.** You or one of its trainers approves it, or declines it with a reason that they read.
 - **Somebody wants to be certified.** Only an Owner decides that.
@@ -55,7 +72,9 @@ People ask for a qualification in **Learn > Qualifications**, and say why. What 
 
 ![Management: four things wait for an answer, beside the Owners and the proficiency levels](assets/management.webp)
 
-To put people in a role without a request, choose **Put people in it** on its page. Nobody answers or certifies for themself. Your own request goes to somebody else.
+To give a qualification without a request, choose **Give to people** on its page, or **Give a qualification** on somebody's. They need not be in the team it is of.
+
+You can give one to yourself and answer your own request. How you do in it is for somebody else to say: nobody signs, qualifies or certifies themself. A trainer who is no Owner does not answer their own request either.
 
 ## Certify somebody
 

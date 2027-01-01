@@ -8,6 +8,7 @@ import { Button, Note, ReadState } from "@/components/ui"
 import { Window } from "@/components/Window"
 import { plural } from "@/lib/course"
 import { useAgain } from "@/shared/again"
+import { teamPath } from "./parts"
 import { useLive } from "@/shared/live"
 
 /** The example teams of an Organization, for whoever runs all of it: those to add while it has nothing of its own, and those
@@ -26,7 +27,7 @@ export function Examples({ top }: { top: Organization }) {
       <ReadState query={all} what="example teams" />
       {here.length > 0 ? <>
         <p className="mb-3 text-small text-muted">They came with Guildhall. Change what you like: what you change, or what somebody joins, stays when you remove the examples.</p>
-        <ul className="grid gap-1.5 text-small">{here.map((x) => <li key={x.key}><Link to={`/org/people?org=${x.teamId}`} className="font-semibold hover:text-accent">{x.name}</Link>{x.kept && <span className="block text-muted">Stays. {x.kept}</span>}</li>)}</ul>
+        <ul className="grid gap-1.5 text-small">{here.map((x) => <li key={x.key}><Link to={teamPath(x.teamId ?? 0)} className="font-semibold hover:text-accent">{x.name}</Link>{x.kept && <span className="block text-muted">Stays. {x.kept}</span>}</li>)}</ul>
       </> : more.length > 0 && <p className="text-small text-muted">See how teams, Work Roles, training and a Skillbook belong together, with five teams that you can change or remove again.</p>}
       {(here.length > 0 || more.length > 0) && <span className="mt-3.5 flex flex-wrap gap-2">
         {more.length > 0 && <Button type="button" variant="add" size="sm" onClick={() => add(true)}><Plus aria-hidden /> Add examples</Button>}

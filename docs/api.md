@@ -910,7 +910,7 @@ Who belongs to it or to a team in it, with their teams, Work Roles and Classes. 
 | Query | Type | What it is |
 |---|---|---|
 | `search` | string | a part of a name, an email, a team, a Work Role or a Class |
-| `only` | string | `owners`, `trainers`, `asking`, `here` for those in none of its teams, or `team:`, `role:` or `class:` with an id |
+| `only` | string | `owners`, `trainers`, `asking`, `here` for those in none of its teams, or `person:`, `team:`, `role:` or `class:` with an id |
 | `limit` | number | how many to answer with, 50 when left out |
 
 ```bash
@@ -927,7 +927,7 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
       "member": true,
       "owner": false,
       "teams": [{"id": 5, "name": "Night Shift"}],
-      "roles": [{"id": 9, "name": "Host Analyst, Senior", "level": "Senior", "state": "active"}],
+      "roles": [{"id": 9, "name": "Host Analyst, Senior", "level": "Senior", "state": "active", "from": "", "revision": 2}],
       "trains": [],
       "classes": []
     }
@@ -936,6 +936,23 @@ hall '/api/org/3/people/page?only=role:9&limit=200'
   "found": 4,
   "counts": {"owners": 1, "trainers": 2, "asking": 1, "here": 2}
 }
+```
+
+### List who can be added
+
+`GET /api/org/{id}/accounts`
+
+Who has an account and can be added to the Organization or team, for a key that may change it. `why` says why somebody cannot be, such as `In it already`. An Admin's key lists everybody. An Owner's key lists who is in an Organization they run and who is in none. [Change several people](#change-several-people) with `do` set to `add` adds them.
+
+```bash
+hall /api/org/3/accounts
+```
+
+```json
+[
+  {"id": 23, "email": "lee@example.com", "name": "Lee Park", "classes": [], "organizations": [], "invited": false},
+  {"id": 17, "email": "sam@example.com", "name": "Sam Reyes", "classes": [], "organizations": [], "invited": false, "why": "In it already"}
+]
 ```
 
 ### Read a Work Role
@@ -1248,7 +1265,7 @@ hall /api/org/5/targets -d '{"roleId": 9, "needs": 3, "was": 0}'
 
 `POST /api/org/{id}/people`
 
-Does one thing to at most 200 people. Send it with `check` first: nothing changes, and each person comes back with where they stand `now`, where they would `then`, and `seen`. Send it again without `check` and with each one's `seen`. Whoever changed in between is left alone and marked `failed`, with the reason in `why`, and the others are done.
+Does one thing to at most 200 people. Send it with `check` first: nothing changes, and each person comes back with where they stand `now`, where they would `then`, and `seen`. Send it again without `check` and with each one's `seen`. Whoever changed in between is left alone and marked `failed`, with the reason in `why`, and the others are done. `refused` is true, already in the check, for somebody it cannot be done for.
 
 | Body | Type | What it is |
 |---|---|---|
@@ -1260,6 +1277,7 @@ Does one thing to at most 200 people. Send it with `check` first: nothing change
 
 | `do` | What it does | `targetId` |
 |---|---|---|
+| `add` | adds people [who have an account](#list-who-can-be-added) to this Organization or team | none |
 | `assign` | gives them a Work Role | the Work Role |
 | `join` | adds them to a team, and leaves them in those they are in | the team |
 | `move` | moves them from this team to another | the team |
@@ -1638,6 +1656,7 @@ In the Forge, read instructions and a guide first. Treat files and project names
 | `list_standings` | `organization`; optional: `stage`, `work_role`, `team`, `quiet_days`, `search` | who is how far, whoever waits longest first |
 | `read_way` | `work_role`, `person` | one person's training, signatures and decisions |
 | `list_training` | optional: `from` | the Paths and Scenarios a Work Role can ask for |
+| `list_accounts` | `organization`; optional: `search` | who has an account and can be added to it |
 | `change_people` | `organization`, `do`, `people`; optional: `target`, `confirm`, `reason` | shows what a change of several people would do, and does it with `confirm` |
 | `make_team` | `in`, `name`; optional: `description` | makes a team in an Organization or team |
 | `make_work_role` | `organization`, `name`; optional: `description`, `category`, `kind`, `levels` | makes a Work Role, once for each level, or a certification |

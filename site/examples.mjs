@@ -33,6 +33,7 @@ const examples = {
   set_training: [{ work_role: 9, path: 2, scenarios: [5], revision: 3 }, "The training is set."],
   suggest_line_items: [{ work_role: 9, version_id: 31, revision: 4, changes: [{ section: "Hosts", text: "Write up an intrusion so that the day shift can go on with it.", reason: "The shifts lost a case last month." }] }, "It is in the version being prepared. A person looks at it in Org, sends it to be approved, and somebody who changed none of it approves."],
   set_target: [{ team: 5, work_role: 9, needs: 3, was: 0 }, "It needs 3."],
+  list_accounts: [{ organization: 3, search: "lee" }, "Person 23, Lee Park <lee@example.com>\n"],
   change_people: [{ organization: 3, do: "join", target: 5, people: [{ id: 17 }] }, "Nothing is changed yet. Show your person this, then call again with confirm and each seen.\nPerson 17, sam@example.com: would change, from in none of its teams to Night Shift (seen \"...\")\n"],
   make_team: [{ in: 3, name: "Night Shift" }, "Made team 5."],
   read_settings: [{}, '{\n  "watchersShown": true\n}'],

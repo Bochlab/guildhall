@@ -179,19 +179,20 @@ function TraineeHome({ me, home, returning, simulations, ranges, progress, failu
 }
 
 /** What the person can do now for a qualification of theirs: one that came back or can be submitted, and, while nothing else
- * waits for them, one to go on with. quiet: something else does. */
+ * waits for them, one to go on with. One just given shows in any case, until its training is begun. quiet: something else waits. */
 function RoleNext({ quiet }: { quiet: boolean }) {
   const roles = useLive<LearnRoles>(["learn-roles"], "/api/learn/roles").data?.roles ?? []
   const x = byNeed(roles.filter((r) => r.state === "active"))[0]
-  if (!x?.standing || !(x.returned || x.submit) && (quiet || !todo(x) && !["signing", "training"].includes(x.standing.stage))) return null
+  const fresh = x?.standing?.stage === "training" && !x.standing.done
+  if (!x?.standing || !(x.returned || x.submit || fresh) && (quiet || !todo(x) && !["signing", "training"].includes(x.standing.stage))) return null
   const s = x.standing
   return <li className="way main min-w-0">
     <div className="min-w-[min(100%,14rem)] flex-1 [overflow-wrap:anywhere]">
-      <p className="text-small font-semibold text-accent">{x.kind === "certification" ? "Your certification" : "Your Work Role"}</p>
+      <p className="text-small font-semibold text-accent">{x.kind === "certification" ? "Your certification" : "Your Work Role"}{fresh && ", new"}</p>
       <h2 className="name">{titleOf(x)}</h2>
       <p className="text-small text-muted">{todo(x) || (s.stage === "signing" ? `${s.signed} of ${s.items} signed. Show the next one to a trainer.` : `${s.done} of ${plural(s.steps, "step")} of the training done.`)}</p>
     </div>
-    <Button asChild variant="normal"><Link to={`/qualifications/${x.id}`}>{x.returned ? "See what is missing" : x.submit ? "Submit it" : "Go on"}<span className="sr-only">: {titleOf(x)}</span></Link></Button>
+    <Button asChild variant="normal"><Link to={`/qualifications/${x.id}`}>{x.returned ? "See what is missing" : x.submit ? "Submit it" : fresh ? "Begin" : "Go on"}<span className="sr-only">: {titleOf(x)}</span></Link></Button>
   </li>
 }
 

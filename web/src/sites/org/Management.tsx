@@ -10,7 +10,7 @@ import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
 import { Examples } from "./Examples"
 import { Lately } from "./Lately"
-import { pathOf, Person, Switch, topOf, WithOrg } from "./parts"
+import { pathOf, PersonLink, Switch, teamPath, topOf, WithOrg } from "./parts"
 import { Waits } from "./Waits"
 
 /** What an Owner answers and looks after: who waits, who owns it, its proficiency levels and its history. */
@@ -24,7 +24,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
   const [naming, setNaming] = useState(false)
   return (
     <>
-      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&invite=1`}><UserPlus aria-hidden /> Invite people</Link></Button></PageHeader>
+      <PageHeader title="Management" line={`Of ${pathOf(one)}.`}><Switch all={all} one={one} go={go} /><Button asChild variant="add"><Link to={`/org/people?org=${one.id}&add=1`}><UserPlus aria-hidden /> Add people</Link></Button></PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           <Waits one={one} site={site} />
@@ -37,8 +37,8 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <section className="panel" aria-labelledby="owners">
             <h2 id="owners" className="section-title">Owners</h2>
-            {one.owners.length ? <ul className="grid gap-2.5">{one.owners.map((p) => <li key={p.id}><Person p={p} /></li>)}</ul> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
-            <Button asChild variant="edit" size="sm" className="mt-3.5"><Link to={`/org/people?org=${one.id}`}><Pencil aria-hidden /> Change under People</Link></Button>
+            {one.owners.length ? <ul className="grid gap-2.5">{one.owners.map((p) => <li key={p.id}><PersonLink p={p} /></li>)}</ul> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
+            <Button asChild variant="edit" size="sm" className="mt-3.5"><Link to={teamPath(one.id)}><Pencil aria-hidden /> Change who owns it</Link></Button>
           </section>
           <section className="panel" aria-labelledby="levels">
             <h2 id="levels" className="section-title">Proficiency levels</h2>

@@ -16,7 +16,8 @@ test("an Owner's pages", () => everyPage("owner", [
   "/qualifications/:role",
   "/org/people",
   "/org/people/:person",
-  "/org/people?org=:org&invite=1",
+  "/org/people?org=:org&add=1",
+  "/org/teams/:org",
   "/profile",
   "/teach",
 ]))

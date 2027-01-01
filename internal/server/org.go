@@ -133,7 +133,7 @@ func (s *Server) roleHolders(r *http.Request, reach org.Reach) (any, error) {
 	return out, nil
 }
 
-// orgPeople is a page of the people of an Organization. ?only= is owners, trainers, asking, here, team:ID, role:ID or class:ID, and nobody
+// orgPeople is a page of the people of an Organization. ?only= is owners, trainers, asking, here, person:ID, team:ID, role:ID or class:ID, and nobody
 // who only learns in one of its Classes shows but for that Class.
 func (s *Server) orgPeople(r *http.Request, reach org.Reach) (any, error) {
 	list, err := s.orgs.People(r.Context(), reach, pathID(r))
@@ -170,6 +170,8 @@ func (s *Server) orgPeople(r *http.Request, reach org.Reach) (any, error) {
 			return len(p.Trains) > 0
 		case name == "asking":
 			return slices.ContainsFunc(p.Roles, func(w api.PersonRole) bool { return w.State == "requested" })
+		case kind == "person":
+			return p.ID == id
 		case kind == "team":
 			return slices.ContainsFunc(p.Teams, func(x api.RoleName) bool { return x.ID == id })
 		case kind == "role":
@@ -186,6 +188,11 @@ func (s *Server) orgInvite(w http.ResponseWriter, r *http.Request, p identity.Pe
 	s.inviteTo(w, r, p, req, s.orgs.Acting(s.asker(r)), pathID(r))
 }
 
+// orgAccounts is whom an Owner finds to add, by name.
+func (s *Server) orgAccounts(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Accounts(r.Context(), reach, pathID(r))
+}
+
 // changeOrgPeople changes several people of an Organization, or only says what that would do.
 func (s *Server) changeOrgPeople(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest) {
 	if byKey(r) && (req.Do == "own" || req.Do == "disown") {
@@ -199,7 +206,7 @@ func (s *Server) changeOrgPeople(w http.ResponseWriter, r *http.Request, p ident
 // changed answers for a change of several people, with an audit line for each one it did change.
 func (s *Server) changed(w http.ResponseWriter, r *http.Request, p identity.Person, req api.ChangeRequest, organization int64, out []api.Change, err error) {
 	action, why := map[string]string{"learn": "class.add_learner", "unlearn": "class.remove_learner", "assign": "role.assign",
-		"join": "organization.add_person", "move": "organization.move_person", "own": "organization.add_owner", "disown": "organization.remove_owner", "remove": "organization.remove_person"}[req.Do], fmt.Sprintf("organization:%d", organization)
+		"add": "organization.add_person", "join": "organization.add_person", "move": "organization.move_person", "own": "organization.add_owner", "disown": "organization.remove_owner", "remove": "organization.remove_person"}[req.Do], fmt.Sprintf("organization:%d", organization)
 	switch req.Do {
 	case "learn", "unlearn":
 		why = fmt.Sprintf("class:%d", req.TargetID)

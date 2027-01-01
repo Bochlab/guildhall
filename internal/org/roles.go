@@ -159,14 +159,20 @@ func (o *Orgs) History(ctx context.Context, r Reach, role, person int64) ([]api.
 	return out, err
 }
 
-// Choices are the members of the Organization, for whoever puts people in the Work Role or marks its trainers. A trainer
-// reads their names here and nothing else of them.
+// Choices are the members of the whole Organization, for whoever puts people in the Work Role or marks its trainers. A
+// trainer reads their names here and nothing else of them.
 func (o *Orgs) Choices(ctx context.Context, r Reach, role int64) ([]api.PickPerson, error) {
 	q := db.Or(ctx, o.pool)
 	_, og, err := o.role(ctx, q, r, role)
 	if err != nil {
 		return nil, err
 	}
+	orgs, err := q.ListOrganizations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	top := up(orgs, og.ID)
+	og = top[len(top)-1]
 	rows, err := q.ListOrganizationPeople(ctx, og.ID)
 	out := []api.PickPerson{}
 	for _, m := range rows {
@@ -279,7 +285,7 @@ func (o *Orgs) ChangeRole(ctx context.Context, who Asker, id int64, req api.Work
 }
 
 // SetTrainer ticks a member as a trainer of a Work Role, or unticks them. Whoever runs the Organization or trains the role
-// ticks, never themself, and only whoever runs the Organization unticks. It says whether anything changed, and for whom.
+// ticks, a trainer never themself, and only whoever runs the Organization unticks. It says whether anything changed, and for whom.
 func (o *Orgs) SetTrainer(ctx context.Context, who Asker, role int64, req api.TrainerRequest) (p db.Person, changed bool, err error) {
 	err = o.act(ctx, who, func(ctx context.Context, q *db.Queries, r Reach) error {
 		w, _, err := o.role(ctx, q, r, role)
@@ -288,7 +294,7 @@ func (o *Orgs) SetTrainer(ctx context.Context, who Asker, role int64, req api.Tr
 			return err
 		case !req.Trains && !r.Runs(w.OrganizationID):
 			return ErrOwnersOnly
-		case req.Trains && req.PersonID == r.ID:
+		case req.Trains && req.PersonID == r.ID && !r.Runs(w.OrganizationID):
 			return ErrYourself
 		case req.Trains && w.ArchivedAt.Valid:
 			return ErrNotFound
@@ -301,7 +307,7 @@ func (o *Orgs) SetTrainer(ctx context.Context, who Asker, role int64, req api.Tr
 			changed = n > 0
 			return err
 		}
-		if err := o.member(ctx, q, w.OrganizationID, p.ID); err != nil {
+		if err := o.belongs(ctx, q, w.OrganizationID, p.ID); err != nil {
 			return err
 		}
 		if err := may(p); err != nil {
@@ -319,8 +325,22 @@ func (o *Orgs) member(ctx context.Context, q *db.Queries, organization, person i
 	return db.NoRow(err, ErrNoMember)
 }
 
+// belongs asks whether a person is in the Organization that a team is in, in whichever team: its qualifications are open to
+// everybody in it.
+func (o *Orgs) belongs(ctx context.Context, q *db.Queries, team, person int64) error {
+	orgs, err := q.ListOrganizations(ctx)
+	if err != nil {
+		return err
+	}
+	path := up(orgs, team)
+	if len(path) == 0 {
+		return ErrNoMember
+	}
+	return o.member(ctx, q, path[len(path)-1].ID, person)
+}
+
 // Decide approves or declines what a person asked for, or ends their Work Role, and decides about their Skillbook
-// (decideBook). Nobody decides about themself.
+// (decideBook). Whoever runs the Organization answers what they asked for themself, and nobody says of themself how they did.
 func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decision string, req api.RoleDecision) (p db.Person, err error) {
 	reason, err := text("A reason", req.Reason, maxReason, false)
 	if err != nil {
@@ -343,7 +363,7 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 			return err
 		case decision == "end" && !r.Runs(w.OrganizationID):
 			return ErrOwnersOnly
-		case person == r.ID:
+		case person == r.ID && !(r.Runs(w.OrganizationID) && slices.Contains(ownAnswers, decision)):
 			return ErrYourself
 		case reason == "" && (decision == "decline" || decision == "end"):
 			return ErrReason
@@ -362,7 +382,7 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 			return ErrChanged
 		}
 		if decision == "approve" {
-			if err := o.member(ctx, q, w.OrganizationID, person); err != nil {
+			if err := o.belongs(ctx, q, w.OrganizationID, person); err != nil {
 				return err
 			}
 		}
@@ -370,6 +390,10 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 	})
 	return p, err
 }
+
+// ownAnswers are the decisions that let somebody begin or stop, which whoever runs the Organization also takes for themself.
+// Qualified by hand, sent back and certified say how somebody did: another person says that.
+var ownAnswers = []string{"approve", "decline", "end", "open-skillbook", "decline-skillbook"}
 
 // move gives a person another place in a Work Role and keeps who decided it, when and why. In a Tx.
 func (o *Orgs) move(ctx context.Context, q *db.Queries, at db.WorkRolePerson, to, kind string, by int64, reason string) error {
@@ -399,7 +423,7 @@ func stands(ctx context.Context, q *db.Queries, role, person int64) (db.WorkRole
 	return at, err
 }
 
-// Learn is the Work Roles of a person and those of their Organizations, which they can ask for.
+// Learn is the Work Roles of a person and those of their Organizations, in whichever team, which they can ask for.
 func (o *Orgs) Learn(ctx context.Context, person db.Person) (api.LearnRoles, error) {
 	out := api.LearnRoles{Organizations: []string{}, Roles: []api.LearnRole{}}
 	q := db.Or(ctx, o.pool)
@@ -407,9 +431,9 @@ func (o *Orgs) Learn(ctx context.Context, person db.Person) (api.LearnRoles, err
 	if err != nil {
 		return out, err
 	}
-	in := map[int64]bool{}
+	theirs := map[int64]bool{} // the teams they are in
 	for _, x := range belongs {
-		in[x.ID] = true
+		theirs[x.ID] = true
 		out.Organizations = append(out.Organizations, x.Name)
 	}
 	held, err := q.RolesOf(ctx, person.ID)
@@ -440,13 +464,22 @@ func (o *Orgs) Learn(ctx context.Context, person db.Person) (api.LearnRoles, err
 	if err != nil {
 		return out, err
 	}
+	all, err := q.BookVersions(ctx, 0)
+	if err != nil {
+		return out, err
+	}
+	in := map[int64]bool{} // all of the Organizations they are in
+	for _, og := range orgs {
+		path := up(orgs, og.ID)
+		in[og.ID] = theirs[path[len(path)-1].ID] && !og.RetiredAt.Valid
+	}
 	orgs, names := nested(orgs)
 	for _, og := range orgs {
 		for _, w := range roles {
 			if w.OrganizationID != og.ID {
 				continue
 			}
-			x := api.LearnRole{ID: w.ID, Name: w.Name, Level: levels.of(w), Kind: w.Kind, Description: w.Description, Organization: strings.Join(append(names[og.ID], og.Name), ", "), Archived: w.ArchivedAt.Valid || og.RetiredAt.Valid}
+			x := api.LearnRole{ID: w.ID, Name: w.Name, Level: levels.of(w), Kind: w.Kind, Description: w.Description, Category: w.Category, Team: og.Name, Yours: theirs[og.ID], Organization: strings.Join(append(names[og.ID], og.Name), ", "), Archived: w.ArchivedAt.Valid || og.RetiredAt.Valid}
 			if i := slices.IndexFunc(held, func(h db.WorkRolePerson) bool { return h.WorkRoleID == w.ID }); i >= 0 {
 				x.State, x.Revision = held[i].State, held[i].Revision
 				if e, ok := last[at{w.ID, person.ID}]; ok {
@@ -460,6 +493,10 @@ func (o *Orgs) Learn(ctx context.Context, person db.Person) (api.LearnRoles, err
 				}
 			}
 			x.Open = in[og.ID] && !x.Archived && x.State != active && x.State != requested
+			if x.Open {
+				_, x.Steps = ways.Done(w, person.ID)
+				x.Book = slices.ContainsFunc(all, func(v db.BookVersionsRow) bool { return v.WorkRoleID == w.ID && v.State == "published" })
+			}
 			if x.State != "" || x.Open {
 				out.Roles = append(out.Roles, x)
 			}
@@ -506,7 +543,7 @@ func (o *Orgs) Ask(ctx context.Context, who Asker, role int64, step string, req 
 		default:
 			return ErrNotOpen
 		}
-		if err := o.member(ctx, q, w.OrganizationID, r.ID); err != nil {
+		if err := o.belongs(ctx, q, w.OrganizationID, r.ID); err != nil {
 			return db.NoRow(err, ErrNotOpen)
 		}
 		switch {
@@ -536,6 +573,9 @@ func (o *Orgs) Several(ctx context.Context, who Asker, organization int64, req a
 			if err == nil && !r.Runs(organization) {
 				err = ErrNotFound
 			}
+			if err == nil {
+				err = o.knows(ctx, q, r, p)
+			}
 			if err != nil {
 				return api.Change{}, nil, err
 			}
@@ -558,6 +598,11 @@ func (o *Orgs) Several(ctx context.Context, who Asker, organization int64, req a
 			if in, err := o.inside(ctx, q, organization); err != nil || !in[co.OrganizationID.Int64] {
 				return cmp.Or(err, ErrNotFound)
 			}
+			if r, err := o.now(ctx, who); err != nil {
+				return err
+			} else if err := o.knows(ctx, q, r, p); err != nil {
+				return err
+			}
 			if req.Do == "unlearn" { // who learns in a Class of theirs need not belong
 				return nil
 			}
@@ -575,6 +620,10 @@ func (o *Orgs) Several(ctx context.Context, who Asker, organization int64, req a
 		return run(func(ctx context.Context, q *db.Queries, r Reach, p db.Person) (api.Change, func() error, error) {
 			return o.assign(ctx, q, r, organization, req.TargetID, p, reason)
 		})
+	case "add":
+		return run(func(ctx context.Context, q *db.Queries, r Reach, p db.Person) (api.Change, func() error, error) {
+			return o.add(ctx, q, r, organization, p)
+		})
 	case "join":
 		return run(func(ctx context.Context, q *db.Queries, r Reach, p db.Person) (api.Change, func() error, error) {
 			return o.join(ctx, q, organization, req.TargetID, p)
@@ -591,7 +640,7 @@ func (o *Orgs) Several(ctx context.Context, who Asker, organization int64, req a
 	return nil, ErrNotFound
 }
 
-// assign plans to give p a Work Role without a request, which nobody does for themself.
+// assign plans to give p a Work Role without a request. Whoever runs its Organization does so, for themself too.
 func (o *Orgs) assign(ctx context.Context, q *db.Queries, r Reach, organization, role int64, p db.Person, reason string) (api.Change, func() error, error) {
 	w, og, err := o.role(ctx, q, r, role)
 	if err != nil {
@@ -614,11 +663,8 @@ func (o *Orgs) assign(ctx context.Context, q *db.Queries, r Reach, organization,
 		line.Why = "Has it already."
 		return line, nil, nil
 	}
-	if p.ID == r.ID {
-		return line, nil, ErrYourself
-	}
-	if err := o.member(ctx, q, w.OrganizationID, p.ID); errors.Is(err, ErrNoMember) {
-		return line, nil, catalog.Refuse("They do not belong to %s. Put them there first.", og.Name)
+	if err := o.belongs(ctx, q, w.OrganizationID, p.ID); errors.Is(err, ErrNoMember) {
+		return line, nil, catalog.Refuse("They are not in the Organization of %s. Add them to it first.", og.Name)
 	} else if err != nil {
 		return line, nil, err
 	}
@@ -714,8 +760,8 @@ func (o *Orgs) transfer(ctx context.Context, q *db.Queries, r Reach, organizatio
 }
 
 // place plans to make p an Owner or no more, or to take them out of the Organization or team and every team
-// in it. Whoever leaves trains none of its Work Roles, and the ones they have or ask for end; their Classes, seats, grades and
-// what they have elsewhere stay, as does their place in what a team is in.
+// in it. Whoever leaves a team leaves that alone. Whoever leaves the Organization trains none of its Work Roles, and the ones
+// they have or ask for end; their Classes, seats, grades and what they have elsewhere stay.
 func (o *Orgs) place(ctx context.Context, q *db.Queries, r Reach, organization int64, p db.Person, do string) (api.Change, func() error, error) {
 	m, err := q.GetOrganizationPerson(ctx, db.GetOrganizationPersonParams{OrganizationID: organization, PersonID: p.ID})
 	if err != nil {
@@ -759,6 +805,9 @@ func (o *Orgs) place(ctx context.Context, q *db.Queries, r Reach, organization i
 	if err != nil {
 		return line, nil, err
 	}
+	if og.ParentID.Valid { // the qualifications of a team are open to everybody in the Organization
+		held = nil
+	}
 	levels, err := o.levels(ctx, q)
 	if err != nil {
 		return line, nil, err
@@ -790,8 +839,10 @@ func (o *Orgs) place(ctx context.Context, q *db.Queries, r Reach, organization i
 			}
 		}
 		for id := range in {
-			if _, err := q.RemoveOrganizationTrainer(ctx, db.RemoveOrganizationTrainerParams{PersonID: p.ID, OrganizationID: id}); err != nil {
-				return err
+			if !og.ParentID.Valid {
+				if _, err := q.RemoveOrganizationTrainer(ctx, db.RemoveOrganizationTrainerParams{PersonID: p.ID, OrganizationID: id}); err != nil {
+					return err
+				}
 			}
 			if _, err := q.RemoveOrganizationPerson(ctx, db.RemoveOrganizationPersonParams{OrganizationID: id, PersonID: p.ID}); err != nil {
 				return err

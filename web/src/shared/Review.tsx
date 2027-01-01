@@ -29,8 +29,8 @@ export function Review({ title, line, action, url, req, chosen, reason, refresh,
   const { mutate: read } = plan
   useEffect(() => { read(who) }, [read, who])
   const list = go.data ?? plan.data
-  const ready = plan.data?.filter((c) => c.changes && !c.failed) ?? [], failed = go.data?.filter((c) => c.failed) ?? []
-  const done = go.data?.filter((c) => c.done).length ?? 0, same = plan.data?.filter((c) => !c.changes && !c.failed).length ?? 0, cannot = plan.data?.filter((c) => c.failed).length ?? 0
+  const ready = plan.data?.filter((c) => c.changes && !c.refused) ?? [], failed = go.data?.filter((c) => c.failed) ?? []
+  const done = go.data?.filter((c) => c.done).length ?? 0, same = plan.data?.filter((c) => !c.changes && !c.refused).length ?? 0, cannot = plan.data?.filter((c) => c.refused).length ?? 0
   const again = () => { setWho(failed.map((c) => c.id)); go.reset() }
   return (
     <Window big title={title} busy={go.isPending} onClose={onClose} line={line}>
@@ -52,7 +52,7 @@ export function Review({ title, line, action, url, req, chosen, reason, refresh,
                   <td><Who email={c.email || "erased person"} avatar={c.avatar} name={c.email ? nameOf(c.email, c.name) : "Nobody"} /></td>
                   <Cell label="Now"><span className="text-muted">{c.now || "-"}</span></Cell>
                   <Cell label={go.data ? "Result" : "Then"}>
-                    {c.failed ? <Badge tone="bad">{go.data ? "Not changed" : "Cannot"}</Badge> : go.data ? c.done ? <Badge tone="ok">{c.then}</Badge> : <span className="text-muted">Unchanged</span> : c.changes ? <b>{c.then}</b> : <span className="text-muted">Unchanged</span>}
+                    {c.failed || c.refused ? <Badge tone="bad">{go.data ? "Not changed" : "Cannot"}</Badge> : go.data ? c.done ? <Badge tone="ok">{c.then}</Badge> : <span className="text-muted">Unchanged</span> : c.changes ? <b>{c.then}</b> : <span className="text-muted">Unchanged</span>}
                   </Cell>
                   {c.why ? <Cell label="Note">{c.why[0].toUpperCase() + c.why.slice(1)}</Cell> : <NoCell />}
                 </tr>

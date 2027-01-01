@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
-import { Archive, Crown, Pencil, Plus } from "lucide-react"
+import { Archive, Crown, Pencil, Plus, UserPlus } from "lucide-react"
 import { useState } from "react"
+import { useNavigate } from "react-router"
 import { api } from "@/api/client"
 import type { Organization, OrganizationRequest, OrgPage, RetiredTeam } from "@/api/types"
 import { Button, Input, Label, nameOf, Note, PageHeader } from "@/components/ui"
@@ -9,34 +10,36 @@ import { people, plural } from "@/lib/course"
 import { Cell, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { useAgain } from "@/shared/again"
-import { below, Num, OrgSelect, Switch, TeamCell, topOf, WithOrg } from "./parts"
+import { AddPeople, useSaid } from "./change"
+import { below, Num, OrgSelect, Switch, TeamCell, teamPath, topOf, WithOrg } from "./parts"
 
-type Doing = { make: Organization } | { change: Organization } | { retire: Organization }
+type Doing = { add: Organization } | { make: Organization } | { change: Organization } | { retire: Organization }
 
-/** The teams, to make, rename, retire and bring back. Who is in them is on People, and how it all looks on Home. */
+/** The teams, to open, make, rename, retire and bring back. How it all looks is on Home. */
 export function Teams() {
   return <WithOrg owned>{(one, site, go) => <Hierarchy one={one} all={site.organizations.filter((o) => o.owner)} go={go} />}</WithOrg>
 }
 
 function Hierarchy({ one, all, go }: { one: Organization; all: Organization[]; go: (id: number) => void }) {
-  const [doing, setDoing] = useState<Doing>()
-  const close = () => setDoing(undefined), top = topOf(all, one)
+  const [doing, setDoing] = useState<Doing>(), [said, say] = useSaid()
+  const navigate = useNavigate(), close = () => setDoing(undefined), top = topOf(all, one)
   const page = useLive<OrgPage>(["org-page", top.id], `/api/org/${top.id}`)
   return (
     <>
-      <PageHeader title="Teams" line="Teams nest as deep as you need. Whoever is in a team also belongs to everything it is in.">
+      <PageHeader title="Teams" line="Open a team to see who is in it, add people and give them a qualification. Whoever is in a team also belongs to everything it is in.">
         <Switch all={all} one={one} go={go} />
         <Button type="button" onClick={() => setDoing({ make: one })}><Plus aria-hidden /> New team</Button>
       </PageHeader>
+      {said}
       <Table label="Teams" head={["Team", "People here", "With teams below", null]} nums={["People here", "With teams below"]}>
         {below(all, top).map((o) => (
-          <tr key={o.id}>
-            <td><TeamCell t={o} top={top}>{o.owners.length > 0 && <span className="mt-0.5 flex items-start gap-1.5 text-small"><Crown className="mt-0.5 size-3.5 flex-none text-gold" aria-hidden /><span><span className="text-gold">{o.owners.length === 1 ? "Owner" : "Owners"}</span> {o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</span></span>}</TeamCell></td>
+          <tr key={o.id} className="relative">
+            <td><TeamCell t={o} top={top} row>{o.owners.length > 0 && <span className="mt-0.5 flex items-start gap-1.5 text-small"><Crown className="mt-0.5 size-3.5 flex-none text-gold" aria-hidden /><span><span className="text-gold">{o.owners.length === 1 ? "Owner" : "Owners"}</span> {o.owners.map((p) => nameOf(p.email, p.name)).join(", ")}</span></span>}</TeamCell></td>
             <Cell label="People here" num><Num n={o.here} tone="text-green" /></Cell>
             <Cell label="With teams below" num><Num n={o.people} tone="text-blue" /></Cell>
             <td>
               <span className="flex justify-end gap-1.5 whitespace-nowrap max-sm:justify-start">
-                <Button type="button" variant="add" size="sm" onClick={() => setDoing({ make: o })}><Plus aria-hidden /> Team<span className="sr-only"> in {o.name}</span></Button>
+                <Button type="button" variant="add" size="sm" onClick={() => setDoing({ add: o })}><UserPlus aria-hidden /> Add people<span className="sr-only"> to {o.name}</span></Button>
                 {o.edits && <Button type="button" variant="edit" size="sm" onClick={() => setDoing({ change: o })}><Pencil aria-hidden /> Edit<span className="sr-only"> {o.name}</span></Button>}
                 {o.edits && o.parentId > 0 && <Button type="button" variant="danger" size="sm" onClick={() => setDoing({ retire: o })}><Archive aria-hidden /> Retire<span className="sr-only"> {o.name}</span></Button>}
               </span>
@@ -50,7 +53,8 @@ function Hierarchy({ one, all, go }: { one: Organization; all: Organization[]; g
           <ul className="panel chk">{page.data.retired.map((t) => <BringBack key={t.id} t={t} />)}</ul>
         </section>
       )}
-      {doing && "make" in doing && <TeamForm all={all} parent={doing.make} onClose={close} onMade={go} />}
+      {doing && "add" in doing && <AddPeople all={all} into={doing.add} onDone={say} onClose={close} />}
+      {doing && "make" in doing && <TeamForm all={all} parent={doing.make} onClose={close} onMade={(id) => void navigate(teamPath(id))} />}
       {doing && "change" in doing && <TeamForm all={all} team={doing.change} onClose={close} />}
       {doing && "retire" in doing && <Retire team={doing.retire} inside={below(all, doing.retire).length - 1} onClose={close} onDone={() => go(doing.retire.parentId)} />}
     </>
@@ -63,13 +67,13 @@ function useChange(id: number, done: () => void) {
 }
 
 /** Makes a team, or changes what it is called. */
-function TeamForm({ all, parent, team, onClose, onMade }: { all: Organization[]; parent?: Organization; team?: Organization; onClose: () => void; onMade?: (id: number) => void }) {
+export function TeamForm({ all, parent, team, onClose, onMade }: { all: Organization[]; parent?: Organization; team?: Organization; onClose: () => void; onMade?: (id: number) => void }) {
   const [into, setInto] = useState(parent?.id ?? 0)
   const change = useChange(team?.id ?? 0, onClose), again = useAgain()
   const make = useMutation({ mutationFn: (req: OrganizationRequest) => api<{ id: number }>(`/api/org/${into}/teams`, req), onSuccess: ({ id }) => { again(); onClose(); onMade?.(id) } })
   const m = team ? change : make
   return (
-    <FormWindow title={team ? `Edit ${team.name}` : "New team"} line={team ? "People, qualifications and records stay as they are." : "Add people to it afterwards, on People."} action={team ? "Save" : "Make team"} busy={m.isPending} error={m.error}
+    <FormWindow title={team ? `Edit ${team.name}` : "New team"} line={team ? "People, qualifications and records stay as they are." : "It opens next, and there you add its people."} action={team ? "Save" : "Make team"} busy={m.isPending} error={m.error}
       onSubmit={(v) => m.mutate({ name: v.name, description: v.description, retired: false })} onCancel={onClose}>
       <Label htmlFor="team-name" className="mt-3 mb-1.5 text-small font-semibold">Name</Label>
       <Input id="team-name" name="name" required maxLength={80} autoComplete="off" defaultValue={team?.name} />
@@ -83,7 +87,7 @@ function TeamForm({ all, parent, team, onClose, onMade }: { all: Organization[];
   )
 }
 
-function Retire({ team, inside, onClose, onDone }: { team: Organization; inside: number; onClose: () => void; onDone: () => void }) {
+export function Retire({ team, inside, onClose, onDone }: { team: Organization; inside: number; onClose: () => void; onDone: () => void }) {
   const m = useChange(team.id, () => { onClose(); onDone() })
   return (
     <ConfirmWindow title={`Retire ${team.name}?`} action="Retire team" busy={m.isPending} onConfirm={() => m.mutate({ name: team.name, description: team.description, retired: true })} onCancel={onClose}>

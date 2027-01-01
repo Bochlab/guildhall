@@ -393,7 +393,7 @@ test("a name opens a short profile, which tells a colleague less than an Owner",
   await expect(main(lena).getByText("Everybody in the Organization sees", { exact: false })).toBeVisible()
   await shots(lena, "profile-own")
   await olive.goto(`/org/people/${id.chen}`)
-  await expect(badge(olive)).toBeVisible()
+  await expect(main(olive).getByRole("region", { name: /^Qualifications/ }).getByText("Skillbook open")).toBeVisible()
   await checkAll(olive, "a profile for an Owner")
   await shots(olive, "profile-owner")
   await olive.goto("/org/people/999999")

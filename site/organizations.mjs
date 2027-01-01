@@ -8,7 +8,7 @@ export const steps = [
   {
     id: "teams", title: "Draw the teams", who: "Owner", site: "org", picture: "org-home",
     alt: "Home of Harbor Security Operations: an arrow leads to each team, and below the chart a table names the people of each team with their role and level",
-    text: "An Admin makes the Organization and names its first Owner. The Owner adds the teams, as deep as they go, and invites people. Everybody in the Organization sees who is where.",
+    text: "An Admin makes the Organization and names its first Owner. The Owner adds the teams, as deep as they go, and adds people: by name who has an account, and by a link who is new. Everybody in the Organization sees who is where.",
   },
   {
     id: "role", title: "Say what a job asks", who: "Owner", site: "org", picture: "role",
@@ -22,8 +22,8 @@ export const steps = [
   },
   {
     id: "ask", title: "Ask for the role", who: "Learner", site: "learn", picture: "ask",
-    alt: "Qualifications in Learn: a request for SOC Analyst waits for an answer, and the next level can be asked for",
-    text: "A learner asks for a role and says why. One of its trainers or an Owner answers. An Owner can also put people in a role, many at once.",
+    alt: "Qualifications in Learn: a request for SOC Analyst waits for an answer, and below it is a card for each other job of the Organization, to ask for",
+    text: "Everybody sees every role of the Organization and can ask for it. One of its trainers or an Owner answers. An Owner can also give a role to people, many at once.",
   },
   {
     id: "learn", title: "Learn on real machines", who: "Learner", site: "learn", picture: "console",

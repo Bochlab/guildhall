@@ -129,6 +129,9 @@ func (c *Catalog) inviteOne(ctx context.Context, q *db.Queries, who Acting, emai
 		i.Name = p.Name
 	}
 	i.State = inviteState(p, time.Now())
+	if i.Member {
+		i.ID = p.ID
+	}
 	ended := false // with the right to invite of whoever made it: then it is anyone's to make again
 	if i.State == "open" || i.State == "expired" {
 		holds, err := q.MayStillInvite(ctx, p.InvitedBy.Int64)
@@ -172,6 +175,7 @@ func (c *Catalog) inviteOne(ctx context.Context, q *db.Queries, who Acting, emai
 		if err := Enter(ctx, q, to.OrganizationID, p.ID); err != nil {
 			return i, err
 		}
+		i.ID = p.ID
 	}
 	if i.Joins {
 		if _, err := join(ctx, q, p, to.ClassID); err != nil {

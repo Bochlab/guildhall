@@ -134,6 +134,7 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 		"GET /api/org/{id}":                            fmt.Sprint(soc.id),
 		"GET /api/org/{id}/examples":                   fmt.Sprint(soc.id),
 		"GET /api/org/{id}/people/page":                fmt.Sprint(soc.id),
+		"GET /api/org/{id}/accounts":                   fmt.Sprint(soc.id),
 		"GET /api/work-roles/{id}":                     fmt.Sprint(role),
 		"GET /api/work-roles/{id}/holders/page":        fmt.Sprint(role),
 		"GET /api/teach/simulations/{id}":              "1",

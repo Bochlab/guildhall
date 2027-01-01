@@ -7,7 +7,7 @@ import type { ChartPerson, ChartTeam, Organization } from "@/api/types"
 import { Avatar, Badge, Button, nameOf } from "@/components/ui"
 import { people, plural } from "@/lib/course"
 import { End } from "@/shared/MapHandles"
-import { Certified, Level, rolesIn, standing } from "./parts"
+import { Certified, Level, rolesIn, standing, teamPath } from "./parts"
 
 // In rem, as the letters in the boxes: on a very wide window both are larger.
 const W = 18, GAP = 1.5, DROP = 3.75, ROOM = 1.75
@@ -43,7 +43,7 @@ function TeamNode({ data: { o, on, pick } }: NodeProps<Node<Team>>) {
         </ul>
         <div className="flex flex-none items-center gap-2 border-t border-line px-3 text-small text-muted" style={{ height: `${FOOT}rem` }}>
           {roles > 0 && <><BadgeCheck className="size-4 flex-none" aria-hidden /><span className="whitespace-nowrap">{plural(roles, "qualification")}</span></>}
-          {o.owner && <Link to={`/org/people?org=${o.id}`} className="nopan ml-auto text-accent hover:underline">People<span className="sr-only"> of {o.name}</span></Link>}
+          {o.owner && <Link to={teamPath(o.id)} className="nopan ml-auto text-accent hover:underline">People<span className="sr-only"> of {o.name}</span></Link>}
         </div>
       </div>
       <End id="top" position={Position.Top} /><End id="bottom" position={Position.Bottom} />

@@ -43,6 +43,7 @@ export const contract = {
   "GET /api/work-roles/{id}/skillbook/{number}": key("BookVersion", { errors: [404] }),
   "GET /api/org/{id}": key("OrgPage", { errors: [404] }),
   "GET /api/org/{id}/people/page": key("OrgPeople", { query: { search: "string", only: "string", limit: "number" }, errors: [404] }),
+  "GET /api/org/{id}/accounts": key("[]PickPerson", { errors: [404] }),
   "GET /api/work-roles/{id}": key("WorkRole", { errors: [404] }),
   "GET /api/work-roles/{id}/people/{person}": key("[]RoleEvent", { errors: [404] }),
   "GET /api/work-roles/{id}/people/{person}/way": key("RoleWay", { errors: [404] }),

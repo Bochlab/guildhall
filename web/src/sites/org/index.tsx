@@ -2,6 +2,7 @@ import { BadgeCheck, ClipboardList, Gauge } from "lucide-react"
 import type { Me } from "@/api/types"
 import { type MenuEntry, onOpen, type SitePage, SiteRoutes } from "@/shared/Frame"
 import { Home } from "./Home"
+import { runsOne } from "./parts"
 
 const Management = onOpen(() => import("./Management"), "Management")
 const Requests = onOpen(() => import("./Requests"), "Requests")
@@ -12,6 +13,7 @@ const Skillbook = onOpen(() => import("./Skillbook"), "Skillbook")
 const OnTheWay = onOpen(() => import("./OnTheWay"), "OnTheWay")
 const Readiness = onOpen(() => import("./Readiness"), "Readiness")
 const Profile = onOpen(() => import("./Profile"), "Profile")
+const Team = onOpen(() => import("./Team"), "Team")
 const People = onOpen(() => import("./People"), "People")
 
 // Everybody in an Organization looks at it. Who trains answers requests, and all that changes it is under Management.
@@ -32,11 +34,12 @@ const MANAGE: SitePage[] = [
   { path: "/org/manage", title: "Management", Page: Management, wide: true },
   { path: "/org/people", title: "People", Page: People, wide: true },
   { path: "/org/teams", title: "Teams", Page: Teams, wide: true },
+  { path: "/org/teams/:id", title: "Team", Page: Team, wide: true },
 ]
 const ANSWER: SitePage[] = [{ path: "/org/manage", title: "Requests", Page: Requests, wide: true }]
 
 export default function Org({ me }: { me: Me }) {
-  const works = (role: string) => (me.viewAs ? me.viewAs === role || me.viewAs === "admin" : me.roles.includes(role))
-  const [menu, more] = works("owner") ? [OWNER, MANAGE] : works("trainer") ? [TRAINER, ANSWER] : [LOOK, []]
+  const trains = me.viewAs ? me.viewAs === "trainer" : me.roles.includes("trainer")
+  const [menu, more] = runsOne(me) ? [OWNER, MANAGE] : trains ? [TRAINER, ANSWER] : [LOOK, []]
   return <SiteRoutes me={me} site="org" menu={menu} pages={[...PAGES, ...more]} />
 }
