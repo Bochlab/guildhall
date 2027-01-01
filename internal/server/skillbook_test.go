@@ -210,6 +210,10 @@ func TestANewVersionKeepsWhatWasSigned(t *testing.T) {
 	if r := a.sign(tom, role, half, before, theirs(before, 90, 90), nil); r.status != 409 {
 		t.Errorf("signed on the old version: %d", r.status)
 	}
+	fresh := a.way(tom, role, half)
+	if r := a.sign(tom, role, half, fresh, []any{map[string]any{"id": line(2), "meaning": 1}}, nil); r.status != 409 {
+		t.Errorf("signed for what the line asked before: %d", r.status)
+	}
 	// What was signed for the other meaning shows, and counts no more.
 	for _, x := range sliceOf(a.myWay(halfC, role)["items"]) {
 		if x := x.(map[string]any); x["id"] == line(2) && (x["signature"] != nil || len(sliceOf(x["before"])) != 1) {
@@ -479,6 +483,9 @@ func TestNobodySignsOrCertifiesThemself(t *testing.T) {
 		t.Errorf("withdrawn by an Owner who is no trainer: %d", r.status)
 	}
 	a.must(204, a.do("POST", back, map[string]any{"reason": "Wrong person."}, "Cookie", tom))
+	if a.way(o.owner, role, sam)["revision"] == page["revision"] {
+		t.Error("the Owner's page is not told that a signature was withdrawn")
+	}
 	if r := a.decide(o.owner, role, sam, "certify", page["revision"], ""); r.status != 409 {
 		t.Errorf("certified on a page from before: %d", r.status)
 	}
@@ -661,6 +668,13 @@ func TestQualifiedByWhatSomebodyDid(t *testing.T) {
 	if r := approve(x.trainer, x.person); r.status != 409 {
 		t.Errorf("approved twice: %d", r.status)
 	}
+	ian, ianC := d.person("ian", true)
+	own := d.run(ianC, "Together", map[string]any{"by": "named"}, ian)
+	d.up(ianC, own)
+	if r := a.do("POST", own+"/approve", map[string]any{"personId": ian, "approve": true}, "Cookie", ianC); r.status != 403 {
+		t.Errorf("whoever runs it approves their own part: %d %v", r.status, r.body)
+	}
+	a.must(200, d.act(ianC, own, "end", nil))
 	user := fmt.Sprintf("guildhallp%v", x.person)
 	a.must(200, d.act(x.trainer, run, "end", nil))
 	eventually(t, "the Range gone", func() bool { return d.seat(run, x.person)["rangeId"] == nil })
@@ -725,6 +739,9 @@ func TestQualifiedByWhatSomebodyDid(t *testing.T) {
 	sueID := a.personID(d.admin, "sue@example.com")
 	if r := a.decideNow(x.trainer, x.role, sueID, "qualify", ""); r.status != 400 {
 		t.Errorf("recorded without a reason: %d", r.status)
+	}
+	if r := a.decide(x.trainer, x.role, sueID, "qualify", 99, "On an old page."); r.status != 409 {
+		t.Errorf("recorded on an old page: %d", r.status)
 	}
 	a.must(204, a.decideNow(x.trainer, x.role, sueID, "qualify", "Did it at another Organization."))
 	if s := a.myWay(sue, x.role)["standing"].(map[string]any); s["stage"] != "qualified" {
