@@ -115,7 +115,7 @@ func (c *Catalog) hold(ctx context.Context, q *db.Queries, id int64) (*held, err
 }
 
 // save keeps the registration's progress and its launch's session, and ends the launch once the session is over. A
-// Course satisfied now may complete a Campaign: its receipt is written in the same transaction.
+// Course satisfied now may complete a Campaign or the pipeline of a Work Role: that is written in the same transaction.
 func (h *held) save(ctx context.Context) error {
 	b, err := json.Marshal(h.Progress)
 	if err != nil {
@@ -135,7 +135,10 @@ func (h *held) save(ctx context.Context) error {
 	if !h.Satisfied || h.was || h.sitting != 0 {
 		return nil
 	}
-	return recordReceipts(ctx, h.q, h.person, localDay())
+	if err := recordReceipts(ctx, h.q, h.person, localDay()); err != nil {
+		return err
+	}
+	return RecordQualified(ctx, h.q, h.person, 0)
 }
 
 // end ends the open session with no outcome: Guildhall says terminated for an AU it plays itself, and as the LMS

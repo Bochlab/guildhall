@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
+	"github.com/Bochlab/guildhall/internal/api"
 	"net/http"
 	"time"
 
@@ -94,6 +96,15 @@ func (s *Server) assistSimulation(w http.ResponseWriter, r *http.Request, p iden
 	if s.simulationOK(w, s.cat.Assist(r.Context(), s.simulationActor(r, p), id, req.PersonID, req.Action, req.Feedback, req.Previous, req.Requested)) {
 		s.audit(r, "simulation."+req.Action, p.Email, "simulation", id, "participant", req.PersonID)
 		reply(w, 200, struct{}{})
+	}
+}
+
+// approveSeat approves what a participant did, which counts for the Work Roles that ask for this Simulation.
+func (s *Server) approveSeat(w http.ResponseWriter, r *http.Request, p identity.Person, req api.SeatApproval) {
+	who, err := s.cat.ApproveSeat(r.Context(), s.simulationActor(r, p), pathID(r), req.PersonID, req.Approve)
+	if s.simulationOK(w, err) {
+		s.audit(r, map[bool]string{true: "simulation.approve", false: "simulation.take_back_approval"}[req.Approve], p.Email, "person", who.Email, "reason", fmt.Sprintf("simulation:%d", pathID(r)))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

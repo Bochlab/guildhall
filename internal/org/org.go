@@ -267,6 +267,8 @@ func (o *Orgs) Site(ctx context.Context, r Reach) (api.OrgSite, error) {
 	return out, err
 }
 
+// waiting is what r may answer now, the longest wait first: who asks for a Work Role or for its Skillbook, who is to be
+// certified, and each version of a Skillbook to approve. Nothing of their own.
 func (o *Orgs) waiting(ctx context.Context, r Reach, orgs []api.Organization) ([]api.RoleRequest, error) {
 	out := []api.RoleRequest{}
 	if len(orgs) == 0 {
@@ -277,8 +279,25 @@ func (o *Orgs) waiting(ctx context.Context, r Reach, orgs []api.Organization) ([
 	if err != nil {
 		return nil, err
 	}
-	rows = slices.DeleteFunc(rows, func(x db.ListRolePeopleRow) bool { return x.State != "requested" || x.Deleting || x.ID == r.ID })
-	if len(rows) == 0 {
+	kind := func(x db.ListRolePeopleRow) string {
+		switch {
+		case x.Deleting || x.ID == r.ID:
+		case x.State == requested:
+			return "role"
+		case x.State == active && x.Skillbook == requested:
+			return "skillbook"
+		case x.State == active && x.Skillbook == submitted:
+			return "certify"
+		}
+		return ""
+	}
+	rows = slices.DeleteFunc(rows, func(x db.ListRolePeopleRow) bool { return kind(x) == "" })
+	versions, err := q.BookVersions(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	versions = slices.DeleteFunc(versions, func(v db.BookVersionsRow) bool { return v.State != review })
+	if len(rows)+len(versions) == 0 {
 		return out, nil
 	}
 	last, err := o.lastEvents(ctx, q, 0, 0)
@@ -286,14 +305,43 @@ func (o *Orgs) waiting(ctx context.Context, r Reach, orgs []api.Organization) ([
 		return nil, err
 	}
 	for _, og := range orgs {
-		for _, w := range og.Roles {
+		for _, b := range og.Roles {
+			if b.Archived {
+				continue
+			}
+			w := db.WorkRole{ID: b.ID, OrganizationID: og.ID}
+			one := api.RoleRequest{RoleID: b.ID, Role: titled(b.Name, b.Level), OrganizationID: og.ID, Organization: og.Name}
 			for _, x := range rows {
-				if x.WorkRoleID != w.ID || w.Archived {
+				if x.WorkRoleID != b.ID {
 					continue
 				}
-				e := last[at{w.ID, x.ID}]
-				out = append(out, api.RoleRequest{Person: face(x.ID, x.Email, x.Name, x.Avatar), RoleID: w.ID, Role: titled(w.Name, w.Level), OrganizationID: og.ID, Organization: og.Name,
-					At: e.At, Reason: e.Reason, Revision: x.Revision})
+				k := kind(x)
+				if k == "certify" {
+					if may, err := o.certifies(ctx, q, r, w); err != nil {
+						return nil, err
+					} else if !may {
+						continue
+					}
+				}
+				e, v := last[at{b.ID, x.ID}], one
+				v.Kind, v.Person, v.At, v.Reason, v.Revision = k, face(x.ID, x.Email, x.Name, x.Avatar), e.At, e.Reason, x.Revision
+				out = append(out, v)
+			}
+			for _, x := range versions {
+				if x.WorkRoleID != b.ID {
+					continue
+				}
+				editors, err := o.editors(ctx, q, x.ID)
+				if err != nil {
+					return nil, err
+				}
+				if may, err := o.approves(ctx, q, r, w, editors); err != nil {
+					return nil, err
+				} else if may {
+					v := one
+					v.Kind, v.Person, v.At, v.Revision = "version", face(x.SentBy.Int64, x.SentEmail, x.SentName, x.SentAvatar), x.SentAt.Time, x.Revision
+					out = append(out, v)
+				}
 			}
 		}
 	}

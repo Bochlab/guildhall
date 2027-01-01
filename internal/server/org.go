@@ -63,11 +63,11 @@ func (s *Server) orgErr(w http.ResponseWriter, r *http.Request, p identity.Perso
 		fail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, org.ErrNotFound), errors.Is(err, org.ErrNoMember):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself):
+	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself), errors.Is(err, org.ErrTrainersOnly), errors.Is(err, org.ErrCertify), errors.Is(err, org.ErrEditor):
 		s.forbid(w, r, p, err.Error())
-	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen):
+	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen), errors.Is(err, org.ErrNotSigning), errors.Is(err, org.ErrUnsigned), errors.Is(err, org.ErrNoBook):
 		fail(w, http.StatusConflict, err.Error())
-	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen):
+	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen), errors.Is(err, catalog.ErrPipeline):
 		fail(w, http.StatusBadRequest, err.Error())
 	default:
 		return s.classErr(w, err)
@@ -276,8 +276,85 @@ func (s *Server) decideRole(w http.ResponseWriter, r *http.Request, p identity.P
 	}
 }
 
+// roleWay is one person's way through a Work Role, for whoever decides in it.
+func (s *Server) roleWay(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Way(r.Context(), reach, pathID(r), pathPerson(r))
+}
+
+// signItems signs line items of somebody's Skillbook.
+func (s *Server) signItems(w http.ResponseWriter, r *http.Request, p identity.Person, req api.SignRequest) {
+	n, who, err := s.orgs.Sign(r.Context(), s.asker(r), pathID(r), pathPerson(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	if n > 0 {
+		s.audit(r, "skillbook.sign", p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d, %d line items", pathID(r), n))
+	}
+	reply(w, http.StatusOK, api.SignReply{Signed: n})
+}
+
+// withdrawSignature takes back a signature given by mistake.
+func (s *Server) withdrawSignature(w http.ResponseWriter, r *http.Request, p identity.Person, req api.WithdrawRequest) {
+	id, _ := strconv.ParseInt(r.PathValue("signature"), 10, 64)
+	who, err := s.orgs.Withdraw(r.Context(), s.asker(r), pathID(r), pathPerson(r), id, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "skillbook.withdraw_signature", p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d, signature:%d", pathID(r), id))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// runItems are the line items that participants of a Simulation can have signed on it.
+func (s *Server) runItems(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.RunItems(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) pipelineChoices(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.PipelineChoices(r.Context(), reach)
+}
+
+func (s *Server) setPipeline(w http.ResponseWriter, r *http.Request, p identity.Person, req api.PipelineRequest) {
+	if s.orgErr(w, r, p, s.orgs.Pipeline(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "role.pipeline", p.Email, "role", pathID(r))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) skillbook(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Skillbook(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) skillbookVersion(r *http.Request, reach org.Reach) (any, error) {
+	n, _ := strconv.Atoi(r.PathValue("number"))
+	return s.orgs.BookVersion(r.Context(), reach, pathID(r), n)
+}
+
+// changeSkillbook suggests changes, which gather in the version being prepared.
+func (s *Server) changeSkillbook(w http.ResponseWriter, r *http.Request, p identity.Person, req api.BookChanges) {
+	if s.orgErr(w, r, p, s.orgs.ChangeBook(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "skillbook.change", p.Email, "role", pathID(r), "reason", fmt.Sprintf("%d changes", len(req.Changes)))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) decideSkillbook(w http.ResponseWriter, r *http.Request, p identity.Person, req api.BookDecision) {
+	decision := r.PathValue("decision")
+	number, err := s.orgs.DecideBook(r.Context(), s.asker(r), pathID(r), decision, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "skillbook."+decision, p.Email, "role", pathID(r), "reason", fmt.Sprintf("version %d", number))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// learnRole is the way of the person through one Work Role.
+func (s *Server) learnRole(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	v, err := s.orgs.LearnWay(r.Context(), p, pathID(r))
+	if s.orgErr(w, r, p, err) {
+		reply(w, http.StatusOK, v)
+	}
+}
+
 func (s *Server) learnRoles(r *http.Request, p identity.Person) (any, error) {
-	return s.orgs.Learn(r.Context(), p.ID)
+	return s.orgs.Learn(r.Context(), p)
 }
 
 // askRole has the person ask for a Work Role, or take that back.

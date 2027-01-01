@@ -24,7 +24,9 @@ func (s *Server) simulationOK(w http.ResponseWriter, err error) bool {
 		fail(w, 400, err.Error())
 	case errors.Is(err, catalog.ErrLeave):
 		reply(w, 400, api.Error{Error: err.Error(), Code: "leave"})
-	case errors.Is(err, catalog.ErrSimulation):
+	case errors.Is(err, catalog.ErrApproveSelf):
+		fail(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, catalog.ErrSimulation), errors.Is(err, catalog.ErrApprove):
 		fail(w, 409, err.Error())
 	default:
 		return s.catalogErr(w, err)

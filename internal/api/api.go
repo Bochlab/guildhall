@@ -3457,9 +3457,11 @@ type SimulationAttempt struct {
 	Results []CheckResult `json:"results,omitempty"`
 }
 type SimulationSeat struct {
-	Help       *SimulationHelp     `json:"help,omitempty"`
-	Feedback   string              `json:"feedback,omitempty"`
-	ReviewedAt *time.Time          `json:"reviewedAt,omitempty"`
+	Help       *SimulationHelp `json:"help,omitempty"`
+	Feedback   string          `json:"feedback,omitempty"`
+	ReviewedAt *time.Time      `json:"reviewedAt,omitempty"`
+	// ApprovedAt is when whoever runs it approved what they did: it counts for the Work Roles that ask for this Simulation.
+	ApprovedAt *time.Time          `json:"approvedAt,omitempty"`
 	Attempts   []SimulationAttempt `json:"attempts,omitempty"`
 	Counted    int64               `json:"counted,omitempty"`
 	Best       int64               `json:"best,omitempty"`
@@ -3765,6 +3767,8 @@ type RoleRequest struct {
 	At             time.Time `json:"at"`
 	Reason         string    `json:"reason"`
 	Revision       int64     `json:"revision"`
+	// Kind is role, skillbook to open it, certify, or version for one of a Skillbook to approve, which Person changed last.
+	Kind string `json:"kind"`
 }
 
 // OrgPage is what an Owner reads of their Organization besides its people (GET /api/org/{id}).
@@ -3842,6 +3846,307 @@ type WorkRole struct {
 	Owner    bool         `json:"owner"`
 	People   []RolePerson `json:"people"`
 	Trainers []OrgFace    `json:"trainers"`
+	Pipeline Pipeline     `json:"pipeline"`
+	// BuildsOn is the Work Role a certification usually stands on, at its least level.
+	BuildsOn *RoleName `json:"buildsOn,omitempty"`
+	// Certifies is true for an Owner of the Organization, and not for an Admin who is none.
+	Certifies bool `json:"certifies"`
+	// Book is the Skillbook in use, and Preparing the version being prepared.
+	Book      *BookBrief `json:"book,omitempty"`
+	Preparing *BookBrief `json:"preparing,omitempty"`
+}
+
+// BookBrief is one version of a Skillbook without its line items. State is draft, review, published or replaced.
+type BookBrief struct {
+	ID          int64      `json:"id"`
+	Number      int        `json:"number"`
+	State       string     `json:"state"`
+	Items       int        `json:"items"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	ByEmail     string     `json:"byEmail,omitempty"`
+	ByName      string     `json:"byName,omitempty"`
+}
+
+// Standing is where somebody is on the way through a Work Role. Stage is role for one that asks nothing now, training,
+// qualified, signing, submitted or certified.
+type Standing struct {
+	Stage string `json:"stage"`
+	// Skillbook is closed, requested, open, submitted or certified.
+	Skillbook   string     `json:"skillbook"`
+	QualifiedAt *time.Time `json:"qualifiedAt,omitempty"`
+	CertifiedAt *time.Time `json:"certifiedAt,omitempty"`
+	// Done of Steps of the pipeline, and Signed of Items of their Skillbook at Version: the one they submitted, else the one
+	// in use. Version is 0 without a Skillbook.
+	Done    int `json:"done"`
+	Steps   int `json:"steps"`
+	Signed  int `json:"signed"`
+	Items   int `json:"items"`
+	Version int `json:"version"`
+}
+
+// RoleWay is one person's way through a Work Role: for whoever decides in it (GET /api/work-roles/{id}/people/{person}/way)
+// and for the person (GET /api/learn/roles/{id}), who reads no more than they do.
+type RoleWay struct {
+	ID             int64      `json:"id"`
+	OrganizationID int64      `json:"organizationId"`
+	Organization   string     `json:"organization"`
+	Name           string     `json:"name"`
+	Level          string     `json:"level"`
+	Kind           string     `json:"kind"`
+	Description    string     `json:"description"`
+	Archived       bool       `json:"archived"`
+	Person         OrgFace    `json:"person"`
+	State          string     `json:"state"`
+	Revision       int64      `json:"revision"`
+	Standing       Standing   `json:"standing"`
+	Pipeline       Pipeline   `json:"pipeline"`
+	BuildsOn       *BuildsOn  `json:"buildsOn,omitempty"`
+	VersionID      int64      `json:"versionId"`
+	Intro          string     `json:"intro"`
+	Items          []BookItem `json:"items"`
+	// Trainers sign, and Last is why the Skillbook was sent back, until it is submitted again.
+	Trainers []OrgFace   `json:"trainers"`
+	Returned *RoleEvent  `json:"returned,omitempty"`
+	History  []RoleEvent `json:"history"`
+	// What whoever asks may do now: answer requests, sign, certify, and for the person ask for the role or the Skillbook and
+	// submit.
+	Answers   bool `json:"answers"`
+	Signs     bool `json:"signs"`
+	Certifies bool `json:"certifies"`
+	Open      bool `json:"open"`
+	AskBook   bool `json:"askBook"`
+	Submit    bool `json:"submit"`
+}
+
+// BuildsOn is the Work Role a certification usually stands on. Has is whether the person has it, at that level or above.
+type BuildsOn struct {
+	RoleName `tstype:",extends"`
+	Has      bool `json:"has"`
+}
+
+// BookItem is a line item of somebody's Skillbook. Meaning is what a signature is given for. One with a ScenarioID is a
+// Simulation, with the Runs of it the person took part in. Before are signatures that count no more.
+type BookItem struct {
+	ID         int64         `json:"id"`
+	Section    string        `json:"section"`
+	Text       string        `json:"text"`
+	Meaning    int           `json:"meaning"`
+	ScenarioID int64         `json:"scenarioId,omitempty"`
+	Scenario   string        `json:"scenario,omitempty"`
+	Signature  *Signature    `json:"signature,omitempty"`
+	Before     []Signature   `json:"before,omitempty"`
+	Runs       []PipelineRun `json:"runs,omitempty"`
+}
+
+// Signature is who signed a line item, when and why it was withdrawn if it was. ByEmail is empty once whoever signed was
+// erased: the signature counts on.
+type Signature struct {
+	ID             int64      `json:"id"`
+	At             time.Time  `json:"at"`
+	ByEmail        string     `json:"byEmail"`
+	ByName         string     `json:"byName"`
+	ByAvatar       string     `json:"byAvatar"`
+	Note           string     `json:"note,omitempty"`
+	SimulationID   int64      `json:"simulationId,omitempty"`
+	Simulation     string     `json:"simulation,omitempty"`
+	WithdrawnAt    *time.Time `json:"withdrawnAt,omitempty"`
+	WithdrawnEmail string     `json:"withdrawnEmail,omitempty"`
+	WithdrawnName  string     `json:"withdrawnName,omitempty"`
+	Reason         string     `json:"reason,omitempty"`
+}
+
+// SignRequest signs line items of the version the page showed, each for what it asked then. One that is a Simulation is
+// signed on the run it rests on.
+type SignRequest struct {
+	VersionID    int64      `json:"versionId"`
+	Items        []SignItem `json:"items"`
+	Note         string     `json:"note"`
+	SimulationID int64      `json:"simulationId"`
+}
+
+// RunItem is a line item that somebody who took part in a Simulation can have signed on it, for a trainer of their Work Role
+// (GET /api/org/simulations/{id}/items).
+type RunItem struct {
+	Person    OrgFace `json:"person"`
+	RoleID    int64   `json:"roleId"`
+	Role      string  `json:"role"`
+	VersionID int64   `json:"versionId"`
+	SignItem  `tstype:",extends"`
+	Section   string `json:"section"`
+	Text      string `json:"text"`
+	Signed    bool   `json:"signed"`
+}
+
+// SeatApproval approves what a participant did in a Simulation, or takes that back.
+type SeatApproval struct {
+	PersonID int64 `json:"personId"`
+	Approve  bool  `json:"approve"`
+}
+
+// SignItem is a line item and its meaning.
+type SignItem struct {
+	ID      int64 `json:"id"`
+	Meaning int   `json:"meaning"`
+}
+
+// SignReply says how many were signed now. What somebody else signed first stays theirs.
+type SignReply struct {
+	Signed int `json:"signed"`
+}
+
+// WithdrawRequest takes back a signature, with why.
+type WithdrawRequest struct {
+	Reason string `json:"reason"`
+}
+
+// Skillbook is that of a Work Role (GET /api/work-roles/{id}/skillbook): the version in use and, for whoever decides in the
+// role, the one being prepared.
+type Skillbook struct {
+	ID             int64        `json:"id"`
+	OrganizationID int64        `json:"organizationId"`
+	Organization   string       `json:"organization"`
+	Name           string       `json:"name"`
+	Level          string       `json:"level"`
+	Kind           string       `json:"kind"`
+	Archived       bool         `json:"archived"`
+	Answers        bool         `json:"answers"`
+	Owner          bool         `json:"owner"`
+	Published      *BookVersion `json:"published,omitempty"`
+	Preparing      *BookVersion `json:"preparing,omitempty"`
+	// Versions are all that were published, the newest first.
+	Versions []BookBrief `json:"versions"`
+}
+
+// BookVersion is one version with its line items in order. Of one being prepared it says who changed it, why it was sent
+// back, what publishing it means, and whether whoever asks may approve it or why not.
+type BookVersion struct {
+	BookBrief `tstype:",extends"`
+	Intro     string      `json:"intro"`
+	Revision  int64       `json:"revision"`
+	Lines     []BookLine  `json:"lines"`
+	Returned  string      `json:"returned,omitempty"`
+	Editors   []OrgFace   `json:"editors,omitempty"`
+	Changes   int         `json:"changes,omitempty"`
+	NewIntro  bool        `json:"newIntro,omitempty"`
+	Impact    *BookImpact `json:"impact,omitempty"`
+	Approve   bool        `json:"approve,omitempty"`
+	Why       string      `json:"why,omitempty"`
+}
+
+// BookLine is a line item in one version. Change says what it is beside the version before: new, asks when it asks for
+// something else, words, moved or removed, with its Was text, who suggested it and why.
+type BookLine struct {
+	ID         int64  `json:"id"`
+	Section    string `json:"section"`
+	Text       string `json:"text"`
+	Meaning    int    `json:"meaning"`
+	ScenarioID int64  `json:"scenarioId,omitempty"`
+	Scenario   string `json:"scenario,omitempty"`
+	Revision   int64  `json:"revision"`
+	Change     string `json:"change,omitempty"`
+	Was        string `json:"was,omitempty"`
+	ByEmail    string `json:"byEmail,omitempty"`
+	ByName     string `json:"byName,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+}
+
+// BookImpact is what publishing a version means for people: who is partway, how many signatures of theirs it asks for anew,
+// who waits to be certified on the version they submitted, and who is certified and stays so.
+type BookImpact struct {
+	Partway    int `json:"partway"`
+	Signatures int `json:"signatures"`
+	Submitted  int `json:"submitted"`
+	Certified  int `json:"certified"`
+}
+
+// BookChanges suggests changes to a Skillbook, which gather in the version being prepared. VersionID is the version the page
+// showed, and 0 when there was none. A new Intro is for its Revision.
+type BookChanges struct {
+	VersionID int64        `json:"versionId"`
+	Revision  int64        `json:"revision"`
+	Intro     *string      `json:"intro,omitempty"`
+	Changes   []BookChange `json:"changes"`
+}
+
+// BookChange changes one line item at the Revision the page showed, or with an ID of 0 adds one at the end of its section.
+// Asks is true when it asks for something else, so that a signature for it is needed anew. With Before it goes in front of
+// that line item of its section, and with 0 to its end. Undo takes back what the version being prepared changed in it.
+type BookChange struct {
+	ID         int64  `json:"id"`
+	Revision   int64  `json:"revision"`
+	Section    string `json:"section"`
+	Text       string `json:"text"`
+	ScenarioID int64  `json:"scenarioId"`
+	Asks       bool   `json:"asks"`
+	Removed    bool   `json:"removed"`
+	Undo       bool   `json:"undo"`
+	Before     *int64 `json:"before,omitempty"`
+	Reason     string `json:"reason"`
+}
+
+// BookDecision sends the version being prepared to be approved, sends it back, publishes or drops it, at the revision the page
+// showed.
+type BookDecision struct {
+	VersionID int64  `json:"versionId"`
+	Revision  int64  `json:"revision"`
+	Reason    string `json:"reason"`
+}
+
+// Pipeline is what a Work Role asks before Qualified: a Path and any Simulations. It gives no access. Path is the title, and
+// empty when whoever reads may not see each of its Courses. Nobody finishes it while the Path is Hidden.
+type Pipeline struct {
+	PathID int64          `json:"pathId"`
+	Path   string         `json:"path"`
+	Hidden bool           `json:"hidden"`
+	Steps  []PipelineStep `json:"steps"`
+}
+
+// PipelineStep is one Course of the Path or one Simulation. A Course without a Title is one whoever reads may not see.
+// Blocked says why nobody new can do it now. Status (not_started, in_progress or passed), At and Runs are of one person.
+type PipelineStep struct {
+	Kind       string        `json:"kind"` // course or simulation
+	Slug       string        `json:"slug,omitempty"`
+	ScenarioID int64         `json:"scenarioId,omitempty"`
+	Title      string        `json:"title"`
+	Blocked    string        `json:"blocked,omitempty"`
+	Status     string        `json:"status,omitempty"`
+	At         *time.Time    `json:"at,omitempty"`
+	Runs       []PipelineRun `json:"runs,omitempty"`
+	// Has are those in the Work Role who have done it, for whoever decides in it.
+	Has []int64 `json:"has,omitempty"`
+}
+
+// PipelineRun is a Simulation somebody takes or took part in. Took is true once they had a Range in it.
+type PipelineRun struct {
+	ID         int64      `json:"id"`
+	ScenarioID int64      `json:"scenarioId"`
+	Name       string     `json:"name"`
+	State      string     `json:"state"`
+	StartsAt   time.Time  `json:"startsAt"`
+	Took       bool       `json:"took"`
+	ApprovedAt *time.Time `json:"approvedAt,omitempty"`
+}
+
+// PipelineRequest sets the pipeline of a Work Role, with 0 for no Path. BuildsOn is the Work Role, at its least level, that a
+// certification usually stands on: a hint to whoever certifies.
+type PipelineRequest struct {
+	PathID      int64   `json:"pathId"`
+	ScenarioIDs []int64 `json:"scenarioIds"`
+	BuildsOn    int64   `json:"buildsOn"`
+	Revision    int64   `json:"revision"`
+}
+
+// PipelineChoices are the Paths and Scenarios an Owner can choose for a pipeline.
+type PipelineChoices struct {
+	Paths     []PathChoice `json:"paths"`
+	Scenarios []RoleName   `json:"scenarios"`
+}
+
+// PathChoice is a published Path with the titles of its Courses.
+type PathChoice struct {
+	ID      int64    `json:"id"`
+	Title   string   `json:"title"`
+	Courses []string `json:"courses"`
 }
 
 // RolePerson is a person who has, had or asks for a Work Role, with the last decision about them.
@@ -3851,10 +4156,12 @@ type RolePerson struct {
 	Revision int64     `json:"revision"`
 	Trainer  bool      `json:"trainer"`
 	Last     RoleEvent `json:"last"`
+	Standing Standing  `json:"standing"`
 }
 
 // RoleEvent is one decision about a person in a Work Role: who, when and why. Kind is requested, withdrawn, approved,
-// declined, assigned or ended. ByEmail is empty once whoever decided was erased.
+// declined, assigned or ended, qualified, book_requested, book_withdrawn, book_opened or book_declined for the Skillbook, and
+// submitted, returned or certified. ByEmail is empty once whoever decided was erased, and for who is Qualified by what they did.
 type RoleEvent struct {
 	Kind    string    `json:"kind"`
 	At      time.Time `json:"at"`
@@ -3897,6 +4204,8 @@ type TrainerRequest struct {
 type RoleDecision struct {
 	Reason   string `json:"reason"`
 	Revision int64  `json:"revision"`
+	// VersionID is the version of the Skillbook the page showed, to submit it.
+	VersionID int64 `json:"versionId,omitempty"`
 }
 
 // LearnRoles are the Work Roles of a person, and those they can ask for (GET /api/learn/roles).
@@ -3920,6 +4229,11 @@ type LearnRole struct {
 	Last         *RoleEvent `json:"last,omitempty"`
 	// Open is true when they can ask for it now.
 	Open bool `json:"open"`
+	// Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
+	Standing *Standing `json:"standing,omitempty"`
+	AskBook  bool      `json:"askBook"`
+	Submit   bool      `json:"submit"`
+	Returned bool      `json:"returned"`
 }
 
 // OrganizationRequest makes or changes an Organization, by an Admin, or a team, by whoever runs what it is in.
