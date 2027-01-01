@@ -12,7 +12,8 @@ import (
 
 // What a key for its person's Organizations opens is written out here on purpose, as the tools of agents are.
 var (
-	orgKeyReads   = []string{"/mcp", "GET /api/me", "GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/people/{person}"}
+	orgLookReads  = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/work-roles/{id}/holders/page"}
+	orgKeyReads   = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/work-roles/{id}/holders/page", "GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/people/{person}"}
 	orgKeyChanges = []string{"POST /api/org/{id}", "POST /api/org/{id}/teams", "POST /api/org/{id}/levels", "POST /api/org/{id}/roles", "POST /api/org/{id}/people", "POST /api/work-roles/{id}"}
 )
 
@@ -25,7 +26,7 @@ func TestAnOrganizationsKeyOpensItsOwnListAlone(t *testing.T) {
 	soc.trainer("trainer@example.com", soc.role("Analyst"))
 	_, member := soc.member("member@example.com")
 
-	for opens, cookies := range map[string][]string{"org": {a.signIn("trainer@example.com"), member, a.author("author@example.com")}, "forge": {soc.owner}, "all": {admin}} {
+	for opens, cookies := range map[string][]string{"org": {a.signIn("trainer@example.com"), member, a.author("author@example.com")}, "org-edit": {member}, "forge": {soc.owner}, "all": {admin}} {
 		for _, c := range cookies {
 			if s := a.do("POST", "/api/me/keys", map[string]any{"name": "x", "days": 1, "opens": opens}, "Cookie", c).status; s != 403 && s != 400 {
 				t.Errorf("a key for %q is made by who has no such right: %d", opens, s)
@@ -34,7 +35,8 @@ func TestAnOrganizationsKeyOpensItsOwnListAlone(t *testing.T) {
 	}
 
 	read, edit := "Bearer "+a.keyFor(soc.owner, "org"), "Bearer "+a.keyFor(soc.owner, "org-edit")
-	for key, list := range map[string][]string{read: orgKeyReads, edit: append(slices.Clone(orgKeyReads), orgKeyChanges...)} {
+	look := "Bearer " + a.keyFor(member, "org-look")
+	for key, list := range map[string][]string{look: orgLookReads, read: orgKeyReads, edit: append(slices.Clone(orgKeyReads), orgKeyChanges...)} {
 		for _, route := range server.Routes() {
 			method, at, ok := strings.Cut(route, " ")
 			if !ok {
@@ -101,7 +103,7 @@ func TestAnAgentWorksInAnOrganization(t *testing.T) {
 		return strings.Join(names, " ")
 	}
 	reader, editor := &agent{a: a, key: a.keyFor(soc.owner, "org"), version: newest}, &agent{a: a, key: a.keyFor(soc.owner, "org-edit"), version: newest}
-	const reads = "list_organizations read_organization list_people read_work_role"
+	const reads = "list_organizations read_organization list_people read_work_role list_holders"
 	if got := tools(reader); got != reads {
 		t.Errorf("a reading key has %s", got)
 	}

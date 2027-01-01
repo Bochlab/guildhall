@@ -92,6 +92,38 @@ func (s *Server) orgPage(r *http.Request, reach org.Reach) (any, error) {
 	return s.orgs.Page(r.Context(), reach, pathID(r))
 }
 
+// roleHolders is who has a qualification, for everybody in its Organization. ?only= is level:ID, team:ID or both, with a
+// comma between them.
+func (s *Server) roleHolders(r *http.Request, reach org.Reach) (any, error) {
+	out, people, err := s.orgs.Holders(r.Context(), reach, pathID(r))
+	if err != nil {
+		return nil, err
+	}
+	out.People = pageOf(r, people, func(p api.Holder) []string {
+		texts := []string{p.Email, p.Name, p.Role.Level}
+		for _, t := range p.Teams {
+			texts = append(texts, t.Name)
+		}
+		for _, w := range p.Others {
+			texts = append(texts, w.Name)
+		}
+		return texts
+	}, nil, func(p api.Holder, only string) bool {
+		for name := range strings.SplitSeq(only, ",") {
+			kind, target, _ := strings.Cut(name, ":")
+			id, _ := strconv.ParseInt(target, 10, 64)
+			switch {
+			case kind == "level" && p.Role.ID == id:
+			case kind == "team" && slices.ContainsFunc(out.Teams, func(t api.HolderTeam) bool { return t.ID == id && slices.Contains(t.Has, p.ID) }):
+			default:
+				return false
+			}
+		}
+		return true
+	})
+	return out, nil
+}
+
 // orgPeople is a page of the people of an Organization. ?only= is owners, trainers, asking, here, team:ID, role:ID or class:ID, and nobody
 // who only learns in one of its Classes shows but for that Class.
 func (s *Server) orgPeople(r *http.Request, reach org.Reach) (any, error) {

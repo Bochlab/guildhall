@@ -3661,6 +3661,53 @@ type ChartRole struct {
 	Rank     int    `json:"rank"`
 }
 
+// Holders is a qualification with everybody who has it, at all its levels, as everybody in the Organization may read it.
+type Holders struct {
+	ID             int64  `json:"id"`
+	OrganizationID int64  `json:"organizationId"`
+	Organization   string `json:"organization"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Category       string `json:"category"` // what it is listed under, empty for what has it
+	Kind           string `json:"kind"`     // role or certification
+	Archived       bool   `json:"archived"`
+	// Answers is true when whoever asks decides who gets it, and so may open the rest of it.
+	Answers bool `json:"answers"`
+	// Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
+	Levels []HolderLevel `json:"levels"`
+	Steps  int           `json:"steps"`
+	// Teams are those somebody who has it is in, at any level.
+	Teams  []HolderTeam `json:"teams"`
+	People Page[Holder] `json:"people"`
+}
+
+// HolderLevel is one level of a qualification, which has an id of its own, and how many have it.
+type HolderLevel struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Rank   int    `json:"rank"`
+	People int    `json:"people"`
+}
+
+// HolderTeam is a team to narrow the list to, with how many of the list are in it or in a team of it.
+type HolderTeam struct {
+	ID     int64    `json:"id"`
+	Name   string   `json:"name"`
+	Within []string `json:"within"` // the names of all it is in, the Organization first
+	People int      `json:"people"`
+	Has    []int64  `json:"-"`
+}
+
+// Holder is somebody who has a qualification, at one of its levels, with the teams they are right in and their other
+// qualifications. Whoever has it at two levels is there twice.
+type Holder struct {
+	OrgFace  `tstype:",extends"`
+	Role     ChartRole   `json:"role"`
+	Teams    []RoleName  `json:"teams"`
+	Others   []ChartRole `json:"others"`
+	Disabled bool        `json:"disabled"` // cannot sign in; only those who answer for it read of them
+}
+
 // Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
 // teams in it.
 type Organization struct {

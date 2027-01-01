@@ -78,7 +78,7 @@ This is new since v0.3.0 and comes with the next release. An Admin makes an Orga
 
 ![Home of Harbor Security Operations: an arrow leads to each team, and each box names the people right there with their job, their level and their certifications](assets/teams.webp)
 
-In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
+In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first. Everybody in the Organization can press a card in **Qualifications** to read who has it, at which level and in which team.
 
 Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
 

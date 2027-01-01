@@ -52,7 +52,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, _ identity.Person) 
 		r.Body = io.NopCloser(bytes.NewReader(body))
 	}
 	ctx := context.WithValue(r.Context(), keyLogin{}, nil) // nobody yet: the key is asked again
-	set := map[string]mcp.Set{identity.OpensForge: mcp.Forge, identity.OpensOrg: mcp.Org, identity.OpensOrgEdit: mcp.OrgEdit, identity.OpensSettings: mcp.Settings}[key.opens]
+	set := map[string]mcp.Set{identity.OpensForge: mcp.Forge, identity.OpensOrgLook: mcp.OrgLook, identity.OpensOrg: mcp.Org, identity.OpensOrgEdit: mcp.OrgEdit, identity.OpensSettings: mcp.Settings}[key.opens]
 	mcp.Serve(w, r, set, func(method, path string, body []byte) (int, []byte) {
 		ask, err := http.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
 		if err != nil {

@@ -30,9 +30,10 @@ type Set struct {
 	tools []tool
 }
 
-// Forge, Org, OrgEdit and Settings are the sets.
+// Forge, OrgLook, Org, OrgEdit and Settings are the sets.
 var (
 	Forge    = Set{aboutForge, tools}
+	OrgLook  = Set{aboutOrgLook, lookTools}
 	Org      = Set{aboutOrg, orgTools}
 	OrgEdit  = Set{aboutOrg + aboutOrgEdit, append(slices.Clone(orgTools), orgEditTools...)}
 	Settings = Set{aboutSettings, settingsTools}

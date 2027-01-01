@@ -251,7 +251,7 @@ A release deployed on a real Range before review: every Check of a Range Unit mu
 _Avoid_: Test deploy, dry run, Attempt
 
 **API key**:
-A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in their Organizations, to read them or also to change them.
+A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in Organizations, to look at those they are in, or to read or also change those they run.
 _Avoid_: Token, password
 
 ## Catalog

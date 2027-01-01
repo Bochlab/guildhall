@@ -137,7 +137,7 @@ function LudusKeyCard() {
 }
 
 /** The kinds of API key the person may make in the role they work in now. */
-const keyKinds = (me: Me) => [...(isAuthor(me) ? ["forge"] : []), ...((me.viewAs ? ["owner", "admin"].includes(me.viewAs) : me.roles.includes("owner")) ? ["org", "org-edit"] : []), ...(me.isAdmin && (!me.viewAs || me.viewAs === "admin") ? ["settings"] : [])]
+const keyKinds = (me: Me) => [...(isAuthor(me) ? ["forge"] : []), ...((me.viewAs ? ["owner", "admin"].includes(me.viewAs) : me.roles.includes("owner")) ? ["org", "org-edit"] : me.sites.includes("org") ? ["org-look"] : []), ...(me.isAdmin && (!me.viewAs || me.viewAs === "admin") ? ["settings"] : [])]
 
 /** A person's API keys, which #keys in the address shows: for an AI agent or a script that works for them. */
 function KeysCard({ kinds }: { kinds: string[] }) {

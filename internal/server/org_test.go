@@ -1333,6 +1333,7 @@ func TestOrganizationsLeaveAnOlderDatabaseAsItWas(t *testing.T) {
 	a.sql("INSERT INTO api_keys (id, person_id, name, hash, expires_at) VALUES (1, 2, 'ci', 'x', $1)", time.Now().Add(time.Hour))
 	columns := map[string]string{"people": "id, email, password_hash, is_admin, is_instructor, is_author, disabled, avatar", "classes": "id, name, key",
 		"api_keys":    "id, person_id, name, hash, created_at, expires_at, used_at",
+		"settings":    "id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, forge_limit_gb, forge_limit_on, instructor_keys",
 		"simulations": "id, scenario_id, instructor_id, name, description, starts_at, state, schedule_revision, previous_start, cancelled", "simulation_seats": "simulation_id, person_id, range_id, last_range, problem, retry_at, removal_stalled, feedback, reviewed_at"}
 	rows := func() string {
 		tables, err := a.pool.Tables(t.Context(), a.pool)
@@ -1370,6 +1371,9 @@ func TestOrganizationsLeaveAnOlderDatabaseAsItWas(t *testing.T) {
 	}
 	if n := a.count("SELECT count(*) FROM classes WHERE organization_id IS NULL"); n != 1 {
 		t.Error("the Class belongs to somebody")
+	}
+	if n := a.count("SELECT count(*) FROM settings WHERE watchers_shown"); n != 1 {
+		t.Error("participants are no longer shown who watches")
 	}
 	if n := a.count("SELECT count(*) FROM api_keys WHERE opens = 'forge'"); n != 1 {
 		t.Error("an API key from before does not open what it opened")

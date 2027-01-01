@@ -51,6 +51,8 @@ function matches(type, value) {
   if (type.startsWith("*")) return value === null || matches(type.slice(1), value)
   if (type === "json.RawMessage") return matches("ResultRow", value)
   if (type.startsWith("[]") && type !== "[]byte") return Array.isArray(value) && value.every(v => matches(type.slice(2), v))
+  const page = type.match(/^Page\[(\w+)\]$/)?.[1]
+  if (page) return matches("[]" + page, value.items) && matches("map[string]int", value.counts) && [value.total, value.found].every(Number.isSafeInteger)
   if (/^int/.test(type)) return Number.isSafeInteger(value)
   if (label(type) !== "object") return typeof value === label(type)
   if (!value || Array.isArray(value) || typeof value !== "object") return false
@@ -97,7 +99,7 @@ function table(body, name) {
 const routes = read("internal/server/routes.go")
 const forge = read("internal/server/forge.go")
 const listed = (name) => all(forge.split(new RegExp("\\b" + name + " += \\[\\]string\\{"))[1].split(/\n\t?\}/)[0], /"(?:(\w+) )?(\/[^"]+)"/g).map(([, m, path]) => (m ?? "POST") + " " + path)
-const keys = [...new Set(["keyRoutes", "orgKeyRoutes", "orgEditRoutes", "settingsRoutes"].flatMap(listed))]
+const keys = [...new Set(["keyRoutes", "orgLookRoutes", "orgKeyRoutes", "orgEditRoutes", "settingsRoutes"].flatMap(listed))]
 const xapi = read("internal/cmi5/lrs.go").split("\nfunc Serve(")[1]
 const launch = read("web/src/App.tsx").replace(/:(\w+)/g, "{$1}")
 const handlers = new Map()

@@ -36,7 +36,7 @@ Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; 
 What is offered has, together:
 
 1. an operation in the [API reference](../api.md), with an example that `site/reference.mjs` checks against the types and handlers. Offer the answer somebody needs in one read, not the pieces a page is drawn from;
-2. a kind of API key that opens it: `keyRoutes`, `orgKeyRoutes`, `orgEditRoutes` or `settingsRoutes` in `internal/server/forge.go`. A key opens one area, acts as its person with fewer rights, and reading and changing are separate where somebody would want to only read;
+2. a kind of API key that opens it: `keyRoutes`, `orgLookRoutes`, `orgKeyRoutes`, `orgEditRoutes` or `settingsRoutes` in `internal/server/forge.go`. A key opens one area, acts as its person with fewer rights, and reading and changing are separate where somebody would want to only read;
 3. an MCP tool where an agent would use it (`internal/mcp`). A tool sends the same requests with the same key, so it can do nothing the API cannot. One that changes several things shows what it would do first.
 
 ## Decisions
@@ -62,7 +62,7 @@ For facts instead of decisions, see [What Ludus does](ludus.md) and [Testing](te
 
 - Apache-2.0. Go with an embedded React UI, generated API types and SQL, and as few dependencies as possible. Each one that ends up in the binary has its reason [below](#dependencies); a new one needs one there.
 - **The site** (`site/`) is plain files made by one Node script, with the Markdown and highlighting packages the web app already has, and the app's own fonts, tokens and art. Every link in it is relative, so it works at any address and below any path, and it loads nothing from elsewhere. The search reads one file of the site, `search.json`, when a visitor first opens it. `site/check.mjs` holds the links, anchors and pictures of the README, the docs and the site, the version they name, the search, and axe at 390, 1024 and 1440 px. A push of text to `main` publishes it until there is a release, and then each release does (`.github/workflows/pages.yml`).
-- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, `orgKeyRoutes`, `orgEditRoutes` and `settingsRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go` and `internal/mcp/org.go`. Update field meanings, limits and examples with their handlers.
+- **What programs may rely on** is the [API reference](../api.md). The site compares the public operations in `site/contract.mjs` with `keyRoutes`, `orgLookRoutes`, `orgKeyRoutes`, `orgEditRoutes` and `settingsRoutes`, the other routes marked `// reference`, xAPI reader resources and the LMS launch page. The marker grants no access. Internal UI routes stay private by default. Pages, navigation and search use those operations and the tools declared in `internal/mcp/tools.go` and `internal/mcp/org.go`. Update field meanings, limits and examples with their handlers.
 
 ## Dependencies
 

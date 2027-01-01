@@ -35,6 +35,8 @@ export const contract = {
   "GET /api/forge/scenarios/choices": key("[]Scenario"),
   "POST /api/forge/scenarios": key("Created", { input: "Scenario", omit: ["id", "target", "vms", "ram", "pilot", "style", "task"], errors: [400] }),
   "GET /api/org": key("OrgSite"),
+  "GET /api/org/chart": key("OrgChart"),
+  "GET /api/work-roles/{id}/holders/page": key("Holders", { query: { search: "string", only: "string", limit: "number" }, errors: [404] }),
   "GET /api/org/{id}": key("OrgPage", { errors: [404] }),
   "GET /api/org/{id}/people/page": key("OrgPeople", { query: { search: "string", only: "string", limit: "number" }, errors: [404] }),
   "GET /api/work-roles/{id}": key("WorkRole", { errors: [404] }),

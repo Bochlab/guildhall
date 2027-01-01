@@ -415,7 +415,7 @@
   .cards :is(th, td) { padding: 0.5rem 0.625rem; }
   .cards tr { position: relative; }
   /* What opens the row takes a press anywhere in it. */
-  :is(.cards, .way) .opens::after { content: ""; position: absolute; inset: 0; }
+  :is(.cards, .way, .bp) .opens::after { content: ""; position: absolute; inset: 0; }
   .cards td :is(a, button, select, input):not(.opens) { position: relative; z-index: 1; }
   @media (width >= 640px) {
     .cards .lbl { display: none; }
@@ -482,9 +482,10 @@
   .panel.off { border-style: dashed; }
 
   /* A card: its art, then what it is */
-  .bp { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--fill); text-align: left; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+  .bp { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--fill); text-align: left; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
   .bp:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--lift); }
   .bp.on { border-color: var(--accent); }
+  .bp .stats > div:has(a) { z-index: 1; } /* a number of a card that opens whole goes its own way */
 
   /* The frame: the sites along the top, the pages of the one that is open on the left, and on a phone at the bottom */
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0.875rem; min-height: var(--top); padding: 0 1.625rem 0 1.125rem; border-bottom: 1px solid; border-image: var(--rule) 1; background: var(--bar); }

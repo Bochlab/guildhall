@@ -54,12 +54,17 @@ var keyRoutes = []string{
 	"POST /api/forge/scenarios",
 }
 
-// orgKeyRoutes are what a key for its person's Organizations opens, and orgEditRoutes what one that may change them opens
+// orgLookRoutes are what a key of somebody who only belongs to an Organization opens: what everybody in it reads.
+// orgKeyRoutes are what a key for the Organizations its person runs opens besides, and orgEditRoutes what one that may change them opens
 // besides. A person alone says who holds power and lets people in: Owners, trainers, answers to requests, invitations.
 var (
-	orgKeyRoutes = []string{
+	orgLookRoutes = []string{
 		"/mcp",
 		"GET /api/me",
+		"GET /api/org/chart",
+		"GET /api/work-roles/{id}/holders/page",
+	}
+	orgKeyRoutes = []string{
 		"GET /api/org",
 		"GET /api/org/{id}",
 		"GET /api/org/{id}/people/page",
@@ -91,9 +96,11 @@ func opened(what, route string) bool {
 	case identity.OpensForge:
 		return slices.Contains(keyRoutes, route)
 	case identity.OpensOrgEdit:
-		return slices.Contains(orgKeyRoutes, route) || slices.Contains(orgEditRoutes, route)
+		return slices.Contains(orgEditRoutes, route) || opened(identity.OpensOrg, route)
 	case identity.OpensOrg:
-		return slices.Contains(orgKeyRoutes, route)
+		return slices.Contains(orgKeyRoutes, route) || opened(identity.OpensOrgLook, route)
+	case identity.OpensOrgLook:
+		return slices.Contains(orgLookRoutes, route)
 	case identity.OpensSettings:
 		return slices.Contains(settingsRoutes, route)
 	}
@@ -767,14 +774,12 @@ func (s *Server) createKey(w http.ResponseWriter, r *http.Request, p identity.Pe
 		return
 	}
 	opens := cmp.Or(req.Opens, identity.OpensForge)
-	if opens == identity.OpensForge && !catalog.Author(p) {
-		s.forbid(w, r, p, author.refusal)
-		return
-	} else if opens == identity.OpensSettings && !p.IsAdmin {
-		s.forbid(w, r, p, admin.refusal)
-		return
-	} else if opens != identity.OpensForge && opens != identity.OpensSettings && !l.Owner {
-		s.forbid(w, r, p, owner.refusal)
+	who := map[string]*guard{identity.OpensForge: author, identity.OpensSettings: admin, identity.OpensOrgLook: member}[opens]
+	if who == nil {
+		who = owner // of any other, NewKey says that there is no such key
+	}
+	if !who.lets(l) {
+		s.forbid(w, r, p, who.refusal)
 		return
 	}
 	key, row, err := s.id.NewKey(r.Context(), p.ID, req.Name, opens, req.Days)

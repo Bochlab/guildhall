@@ -4833,6 +4833,61 @@ export interface ChartRole extends RoleName {
   rank: number /* int */;
 }
 /**
+ * Holders is a qualification with everybody who has it, at all its levels, as everybody in the Organization may read it.
+ */
+export interface Holders {
+  id: number /* int64 */;
+  organizationId: number /* int64 */;
+  organization: string;
+  name: string;
+  description: string;
+  category: string; // what it is listed under, empty for what has it
+  kind: string; // role or certification
+  archived: boolean;
+  /**
+   * Answers is true when whoever asks decides who gets it, and so may open the rest of it.
+   */
+  answers: boolean;
+  /**
+   * Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
+   */
+  levels: HolderLevel[];
+  steps: number /* int */;
+  /**
+   * Teams are those somebody who has it is in, at any level.
+   */
+  teams: HolderTeam[];
+  people: Page<Holder>;
+}
+/**
+ * HolderLevel is one level of a qualification, which has an id of its own, and how many have it.
+ */
+export interface HolderLevel {
+  id: number /* int64 */;
+  name: string;
+  rank: number /* int */;
+  people: number /* int */;
+}
+/**
+ * HolderTeam is a team to narrow the list to, with how many of the list are in it or in a team of it.
+ */
+export interface HolderTeam {
+  id: number /* int64 */;
+  name: string;
+  within: string[]; // the names of all it is in, the Organization first
+  people: number /* int */;
+}
+/**
+ * Holder is somebody who has a qualification, at one of its levels, with the teams they are right in and their other
+ * qualifications. Whoever has it at two levels is there twice.
+ */
+export interface Holder extends OrgFace {
+  role: ChartRole;
+  teams: RoleName[];
+  others: ChartRole[];
+  disabled: boolean; // cannot sign in; only those who answer for it read of them
+}
+/**
  * Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the
  * teams in it.
  */

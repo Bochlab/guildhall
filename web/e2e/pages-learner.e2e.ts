@@ -23,6 +23,7 @@ test("a learner's pages", () => everyPage("learner", [
   "/teach",
   "/org",
   "/org/qualifications",
+  "/org/qualifications/:role",
   "/forge",
   "/admin",
 ]))

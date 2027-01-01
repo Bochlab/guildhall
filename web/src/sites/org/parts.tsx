@@ -171,18 +171,21 @@ export function together(roles: RoleBrief[]) {
   return [...by.values()]
 }
 
-/** A qualification as a card: what it is, and how many are in it at each level. under: its category. opens: whoever looks
- * answers for it, so each level opens. */
-export function RoleCard({ levels, under, of, opens = true }: { levels: RoleBrief[]; under: string; of?: string; opens?: boolean }) {
-  const [first] = levels, cert = first.kind === "certification", Icon = cert ? Award : IdCard
-  const untrained = opens ? levels.filter((r) => !r.trainers && !r.archived) : [], asking = levels.reduce((n, r) => n + r.asking, 0)
+/** Where a qualification opens: at one of its levels, or with everybody who has it at any. */
+export const qualificationPath = (id: number, all?: boolean) => `/org/qualifications/${id}${all ? "?levels=all" : ""}`
+
+/** A qualification as a card, which opens everybody who has it: what it is, and how many are in it at each level, which
+ * opens that level. under: its category. answers: whoever looks decides who gets it, and is told what it lacks. */
+export function RoleCard({ levels, under, of, answers = true }: { levels: RoleBrief[]; under: string; of?: string; answers?: boolean }) {
+  const [first] = levels, several = levels.length > 1, cert = first.kind === "certification", Icon = cert ? Award : IdCard
+  const untrained = answers ? levels.filter((r) => !r.trainers && !r.archived) : [], asking = levels.reduce((n, r) => n + r.asking, 0)
   const word = (r: RoleBrief) => r.level || (cert ? "certified" : r.people === 1 ? "person" : "people")
   return (
     <li className="flex">
       <article className="bp">
         <QualificationArt q={first} under={under} />
         <div className="flex flex-1 flex-col gap-2 p-3 [overflow-wrap:anywhere]">
-          <h2 className="name" title={first.name}>{first.name}</h2>
+          <h2 className="name"><Link to={qualificationPath(first.id, several)} className="opens">{first.name}</Link></h2>
           <p className="-mt-1.5 flex items-center gap-1.5 text-count text-muted"><Icon aria-hidden className={`size-3.5 flex-none ${cert ? "text-gold" : ""}`} /><span className="min-w-0 truncate" title={of}>{KIND[first.kind]}{of && ` of ${of}`}</span></p>
           {first.description && <p className="line-clamp-2 text-small text-muted" title={first.description}>{first.description}</p>}
           {(asking > 0 || untrained.length > 0 || levels.every((r) => r.archived)) && (
@@ -192,7 +195,7 @@ export function RoleCard({ levels, under, of, opens = true }: { levels: RoleBrie
               {levels.every((r) => r.archived) && <Badge tone="dim">Archived</Badge>}
             </p>
           )}
-          <div className="mt-auto"><Stats of={levels.map((r) => [r.people, word(r), opens ? { to: `/org/qualifications/${r.id}`, says: `${r.level ? `${first.name}, ${r.level}` : first.name}: ${people(r.people)}${r.asking ? `, ${r.asking} asking` : ""}` } : undefined])} /></div>
+          <div className="mt-auto"><Stats of={levels.map((r) => [r.people, word(r), several ? { to: qualificationPath(r.id), says: `${first.name}, ${r.level}: ${people(r.people)}${r.asking ? `, ${r.asking} asking` : ""}` } : undefined])} /></div>
         </div>
       </article>
     </li>

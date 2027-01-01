@@ -12989,7 +12989,8 @@ func (q *Queries) PersonMade(ctx context.Context, arg PersonMadeParams) (PersonM
 const personOfKey = `-- name: PersonOfKey :one
 SELECT p.id, k.id AS key_id, k.used_at, k.opens,
     CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
-        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > $2 AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > $3)
@@ -13002,15 +13003,16 @@ type PersonOfKeyParams struct {
 }
 
 type PersonOfKeyRow struct {
-	ID     int64
-	KeyID  int64
-	UsedAt Time
-	Opens  string
-	Owns   bool
+	ID      int64
+	KeyID   int64
+	UsedAt  Time
+	Opens   string
+	Owns    bool
+	Belongs bool
 }
 
 // Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
-// since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+// since @sso_since: the identity provider tells Guildhall of nobody who left. owns and belongs are those of GetSessionPerson.
 func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (PersonOfKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, personOfKey, arg.Hash, arg.Now, arg.SsoSince)
 	var i PersonOfKeyRow
@@ -13020,6 +13022,7 @@ func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (Perso
 		&i.UsedAt,
 		&i.Opens,
 		&i.Owns,
+		&i.Belongs,
 	)
 	return i, err
 }

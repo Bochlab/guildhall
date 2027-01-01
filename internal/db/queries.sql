@@ -2392,10 +2392,11 @@ DELETE FROM api_keys WHERE person_id = $1;
 
 -- name: PersonOfKey :one
 -- Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
--- since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+-- since @sso_since: the identity provider tells Guildhall of nobody who left. owns and belongs are those of GetSessionPerson.
 SELECT p.id, k.id AS key_id, k.used_at, k.opens,
     CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
-        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > @sso_since);
