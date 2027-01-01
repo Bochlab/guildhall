@@ -39,7 +39,7 @@ Every page is made of the same parts, so that six sites look like one app. The c
 | Code, a review of files | `Highlight` with `languageOf`, `Changes` | `shared/`, `lib/language.ts` |
 | A window | `Window`, `FormWindow`, `ConfirmWindow` | `components/Window.tsx` |
 | One thing done to people of an Organization | `useSeveral` with `Outcome` at one press; `Review` first when it takes something away | `sites/org/change.tsx`, `shared/Review.tsx` |
-| People | `Avatar`, `FaceOf`, `PeoplePicker`, `PersonFinder` | `components/ui.tsx`, `shared/Picker.tsx` |
+| People | `Avatar`, `FaceOf`, `Stacked` for several in one line, `PeoplePicker`, `PersonFinder` | `components/ui.tsx`, `shared/Picker.tsx` |
 | A read that waits, failed or is empty | `ReadState`, `ReadError`, `Loading`, `EmptyState` | `components/ui.tsx` |
 | A drawing | `OrgChart`, `PathMap`, `NetworkMap` as examples, on React Flow | [docs/dev/rich-ui.md](../../../docs/dev/rich-ui.md) |
 | Cards that people look through, with art | the grid `SMALL_CARDS` and `QualificationArt`; one grid, with filters in place of a heading per group | `shared/Art.tsx` |

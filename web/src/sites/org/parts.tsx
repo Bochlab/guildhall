@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Award, Check, IdCard, X } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
 import type { ChartPerson, ChartRole, ChartTeam, Me, Organization, OrgChart, OrgFace, OrgSite, PickPerson, RoleBrief, RoleDecision, RoleRequest } from "@/api/types"
@@ -267,6 +267,12 @@ export const teamPath = (id: number) => `/org/teams/${id}`
 export const profilePath = (person: number) => `/org/people/${person}`
 /** Somebody's name in a sentence, which opens their profile. */
 export const PersonLink = ({ p }: { p: OrgFace }) => <Link to={profilePath(p.id)} className="font-semibold hover:text-accent" title={p.email}>{nameOf(p.email, p.name)}</Link>
+
+/** Things in a sentence: one, another and a third. */
+export const listed = (parts: ReactNode[]) => parts.map((x, i) => <Fragment key={i}>{i > 0 && (i === parts.length - 1 ? " and " : ", ")}{x}</Fragment>)
+const NAMED = 6 // as many as a sentence still reads well with
+/** People in a sentence, each leading to their profile, and how many more. */
+export const Names = ({ who }: { who: OrgFace[] }) => <>{listed([...who.slice(0, NAMED).map((p) => <PersonLink key={p.id} p={p} />), ...(who.length > NAMED ? [`${who.length - NAMED} more`] : [])])}</>
 
 /** Someone, with one line below their name. opens: the name leads to their profile, and so does their whole row. */
 export function Person({ p, line = p.email, opens }: { p: OrgFace; line?: ReactNode; opens?: boolean }) {

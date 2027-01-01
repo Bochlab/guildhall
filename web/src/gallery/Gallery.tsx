@@ -10,7 +10,7 @@ import Changes from "@/shared/Changes"
 import Highlight from "@/shared/Highlight"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 import PathMap from "@/shared/PathMap"
-import { FaceOf } from "@/shared/Picker"
+import { FaceOf, Stacked } from "@/shared/Picker"
 import { SearchBox } from "@/shared/SearchBox"
 import { HowFar, Steps, stepsOf, Training } from "@/shared/Standing"
 import { TimeChart, TimeLegend } from "@/shared/TimeChart"
@@ -199,8 +199,9 @@ export function Gallery() {
         <div className="max-w-md"><One name="Stack, parts of what is needed"><div className="w-full"><Stack l={READY} label="Night Watch" /><Legend /></div></One></div>
       </Family>
 
-      <Family id="people" title="People" from="Avatar in ui.tsx; FaceOf, PeoplePicker and PersonFinder in web/src/shared/Picker.tsx; web/public/art/avatars" rule="Somebody shows with their picture and name. Whoever chooses people gets the one picker.">
+      <Family id="people" title="People" from="Avatar in ui.tsx; FaceOf, Stacked, PeoplePicker and PersonFinder in web/src/shared/Picker.tsx; web/public/art/avatars" rule="Somebody shows with their picture and name. Whoever chooses people gets the one picker.">
         <div className="grid gap-4 md:grid-cols-3">{people.slice(0, 3).map((p) => <FaceOf key={p.id} p={p} />)}</div>
+        <One name="Stacked, for several in one line with their names"><span className="flex items-center gap-2.5"><Stacked who={people} /><span><b>Amara Osei</b>, <b>Chen Li</b> and 4 more</span></span></One>
         <div className="flex flex-wrap gap-2.5">{AVATARS.map((a) => <span key={a} title={a}><Avatar email="" avatar={a} size={44} /></span>)}</div>
       </Family>
 

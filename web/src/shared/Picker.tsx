@@ -22,6 +22,11 @@ export function FaceOf({ p, line = p.email, size = 30, children }: { p: Face; li
   )
 }
 
+/** A few pictures, each over the edge of the one before. Whose they are stands beside it in words. */
+export const Stacked = ({ who, max = 3, size = 28 }: { who: Omit<Face, "name">[]; max?: number; size?: number }) => (
+  <span className="flex flex-none -space-x-2" aria-hidden>{who.slice(0, max).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={size} />)}</span>
+)
+
 /** Who is chosen, by account: the same person is there once, and stays through a search, a filter, another page of the list
  * and Back. name: which selection of the page it is. */
 export function useSelection(name = "selected") {

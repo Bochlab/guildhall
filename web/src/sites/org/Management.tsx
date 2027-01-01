@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, UserPlus } from "lucide-react"
+import { ArrowDown, ArrowUp, Crown, Pencil, Plus, Trash2, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router"
 import { api } from "@/api/client"
@@ -8,9 +8,10 @@ import { Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/
 import { Window } from "@/components/Window"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
+import { Stacked } from "@/shared/Picker"
 import { Examples } from "./Examples"
 import { Lately } from "./Lately"
-import { pathOf, PersonLink, Switch, teamPath, topOf, WithOrg } from "./parts"
+import { Names, pathOf, Switch, teamPath, topOf, WithOrg } from "./parts"
 import { Waits } from "./Waits"
 
 /** What an Owner answers and looks after: who waits, who owns it, its proficiency levels and its history. */
@@ -37,7 +38,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <section className="panel" aria-labelledby="owners">
             <h2 id="owners" className="section-title">Owners</h2>
-            {one.owners.length ? <ul className="grid gap-2.5">{one.owners.map((p) => <li key={p.id}><PersonLink p={p} /></li>)}</ul> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
+            {one.owners.length ? <div className="flex items-start gap-2.5"><Crown className="mt-1 size-5 flex-none text-gold" aria-hidden /><Stacked who={one.owners} /><span className="mt-0.5 min-w-0 [overflow-wrap:anywhere]"><Names who={one.owners} /></span></div> : <p className="text-small text-muted">{one.within.length ? `Nobody but the Owners of ${one.within.at(-1)}.` : "Nobody yet. An Admin names the first."}</p>}
             <Button asChild variant="edit" size="sm" className="mt-3.5"><Link to={teamPath(one.id)}><Pencil aria-hidden /> Change who owns it</Link></Button>
           </section>
           <section className="panel" aria-labelledby="levels">

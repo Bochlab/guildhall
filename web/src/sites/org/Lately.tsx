@@ -1,13 +1,13 @@
 import { Award, BadgeCheck, BookOpen, CircleX, Clock, LogOut, type LucideIcon, MessageCircleQuestion, Send, Undo2, UserCheck } from "lucide-react"
-import { Fragment, type ReactNode } from "react"
 import { Link } from "react-router"
 import type { RoleEvent } from "@/api/types"
-import { Avatar, nameOf } from "@/components/ui"
+import { nameOf } from "@/components/ui"
 import { day, inDays, isoDay, minute } from "@/lib/format"
 import { ShowMore } from "@/shared/Listing"
+import { Stacked } from "@/shared/Picker"
 import { useKept } from "@/shared/place"
 import { says } from "@/shared/RoleEvent"
-import { PersonLink, qualificationPath } from "./parts"
+import { listed, Names, qualificationPath } from "./parts"
 
 const LINES = 8 // what shows at first
 
@@ -36,7 +36,6 @@ export function folded(events: RoleEvent[]) {
 
 /** Each thing once, in the order they came. */
 const once = <T extends { id: number }>(list: (T | undefined)[]) => [...new Map(list.flatMap((x) => x ?? []).map((x) => [x.id, x])).values()]
-const listed = (parts: ReactNode[]) => parts.map((x, i) => <Fragment key={i}>{i > 0 && (i === parts.length - 1 ? " and " : ", ")}{x}</Fragment>)
 
 /** What was decided in the Work Roles of an Organization, day by day, the last first. */
 export function Lately({ events }: { events: RoleEvent[] }) {
@@ -60,13 +59,13 @@ export function Lately({ events }: { events: RoleEvent[] }) {
 
 function Line({ line }: { line: RoleEvent[] }) {
   const [e] = line, who = once(line.map((x) => x.person)), roles = once(line.map((x) => x.role)), [does, how] = says(e.kind, who.length > 1)
-  const [Icon, color] = SIGN[e.kind] ?? [Clock, "text-muted"], rest = who.length - 6
+  const [Icon, color] = SIGN[e.kind] ?? [Clock, "text-muted"]
   return (
     <li className="way flex-nowrap items-start">
       <Icon className={`mt-1 size-5 flex-none ${color}`} aria-hidden />
-      {who.length > 0 && <span className="flex flex-none -space-x-2" aria-hidden>{who.slice(0, 3).map((p) => <Avatar key={p.id} email={p.email} avatar={p.avatar} size={28} />)}</span>}
+      {who.length > 0 && <Stacked who={who} />}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {who.length ? listed([...who.slice(0, 6).map((p) => <PersonLink key={p.id} p={p} />), ...(rest > 0 ? [`${rest} more`] : [])]) : <b>Somebody</b>} {does}{" "}
+        {who.length ? <Names who={who} /> : <b>Somebody</b>} {does}{" "}
         {listed(roles.map((r) => <Link key={r.id} to={qualificationPath(r.id)} className="font-semibold hover:text-accent">{r.name}</Link>))}
         {how && e.byEmail && <span className="text-small text-muted">, {how} {nameOf(e.byEmail, e.byName)}</span>}
         {e.reason && <q className="mt-1 block border-l-2 border-border pl-2.5 text-small text-muted [quotes:none]">{e.reason}</q>}

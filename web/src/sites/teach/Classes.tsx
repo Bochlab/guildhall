@@ -3,7 +3,7 @@ import { ApiError, api } from "@/api/client"
 import type { Class, ClassCount, Organization, ClassInstructor, ClassMember, Person, ClassRequest, ClassProgress, ClassMemberProgress, ClassCourse, ClassCampaign, CampaignProgress, CourseStanding } from "@/api/types"
 import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams, Link } from "react-router"
-import { Avatar, Badge, Bar, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
+import { Badge, Bar, Button, EmptyState, Input, Label, Loading, nameOf, Note, PageHeader, ReadError, ReadState } from "@/components/ui"
 import { Check, ChevronDown, Pencil, Plus, UserPlus } from "lucide-react"
 import { InviteForm } from "@/shared/InviteForm"
 import { plural } from "@/lib/course"
@@ -11,7 +11,7 @@ import { inDays, isoDay, minute } from "@/lib/format"
 import { levelOf } from "@/lib/level"
 import { ConfirmWindow, FormWindow, Window } from "@/components/Window"
 import type { Pickable } from "@/lib/pick"
-import { PeoplePicker, PersonFinder, usePickable, useSelection } from "@/shared/Picker"
+import { PeoplePicker, PersonFinder, Stacked, usePickable, useSelection } from "@/shared/Picker"
 import { Review } from "@/shared/Review"
 import { Cell, FilterLine, found, Listing, NoCell, paged, ShowMore, Table } from "@/shared/Listing"
 import { usePage } from "@/shared/page"
@@ -148,7 +148,7 @@ function ClassCard({ c, n }: { c: Class; n?: ClassCount }) {
         </p>}
         <div className="flex min-h-7 flex-wrap items-center gap-2 text-small">
           {learners === 0 ? <span className="text-muted">Nobody yet</span> : <>
-            <span className="flex -space-x-1.5" aria-hidden>{c.members.slice(0, AVATARS_SHOWN).map((m) => <Avatar key={m.id} email={m.email} avatar={m.avatar} size={28} />)}</span>
+            <Stacked who={c.members} max={AVATARS_SHOWN} />
             <span>{plural(learners, "member")}</span>
           </>}
         </div>
