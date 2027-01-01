@@ -465,7 +465,7 @@ func (s *Server) carryDesktop(w http.ResponseWriter, r *http.Request, p identity
 	go func() {
 		defer cancel()
 		s.whileMay(ctx, in.may, func() error {
-			alive, done := context.WithTimeout(ctx, desktopAnswer)
+			alive, done := context.WithTimeout(ctx, s.desktopAnswer)
 			defer done()
 			return c.Ping(alive)
 		})
@@ -481,11 +481,10 @@ func (s *Server) carryDesktop(w http.ResponseWriter, r *http.Request, p identity
 // maxDesktops is how many remote desktops a person may have open at once: each holds a connection through the tunnel.
 const maxDesktops = 5
 
-// desktopAnswer is how long the browser may take to answer a ping.
-const desktopAnswer = 20 * time.Second
-
-// WithDesktopCheck sets how often an open remote desktop is looked at again.
-func WithDesktopCheck(d time.Duration) Option { return func(s *Server) { s.desktopCheck = d } }
+// WithDesktopCheck sets how often an open remote desktop is looked at again, and how long its browser may take to answer.
+func WithDesktopCheck(every, answer time.Duration) Option {
+	return func(s *Server) { s.desktopCheck, s.desktopAnswer = every, answer }
+}
 
 // rdp downloads a .rdp file for the Range's Workstation. It holds no password.
 func (s *Server) rdp(w http.ResponseWriter, r *http.Request, p identity.Person, id int64) {

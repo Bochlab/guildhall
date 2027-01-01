@@ -85,12 +85,14 @@ type Server struct {
 	watches openOf
 	// desktopCheck is how often an open one is looked at again (WithDesktopCheck).
 	desktopCheck time.Duration
+	// desktopAnswer is how long the browser may take to answer a ping, or to take what it is sent.
+	desktopAnswer time.Duration
 }
 
 // New returns the HTTP handler. publicURL is GUILDHALL_URL; ui is the built UI and may be nil.
 func New(id *identity.Identity, lc *ludus.Client, cat *catalog.Catalog, rg *ranges.Ranges, log *slog.Logger,
 	publicURL string, ui fs.FS, opts ...Option) (http.Handler, error) {
-	s := &Server{id: id, ludus: lc, cat: cat, orgs: org.New(cat), ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, callWait: 30 * time.Second}
+	s := &Server{id: id, ludus: lc, cat: cat, orgs: org.New(cat), ranges: rg, log: log, url: publicURL, imports: make(chan struct{}, 2), calls: make(chan struct{}, 2), looks: make(chan struct{}, 2), streamIdle: defaultStreamIdle, desktopCheck: 20 * time.Second, desktopAnswer: 20 * time.Second, callWait: 30 * time.Second}
 	s.hub.news = rg.Tell
 	for _, o := range opts {
 		o(s)

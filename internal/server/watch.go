@@ -192,25 +192,32 @@ func (s *Server) converse(w http.ResponseWriter, r *http.Request, name string, s
 		every := time.NewTicker(s.desktopCheck)
 		defer every.Stop()
 		for {
-			at, done := context.WithTimeout(ctx, desktopAnswer)
-			var err error
+			var m message
+			looked := false
 			select {
 			case <-ctx.Done():
-			case m := <-me.out:
-				if m.picture != nil {
-					err = c.Write(at, websocket.MessageBinary, m.picture)
-				} else if b, bad := json.Marshal(m.says); bad == nil {
-					err = c.Write(at, websocket.MessageText, b)
-				}
+				return
+			case m = <-me.out:
 			case <-every.C:
-				if !still(ctx) {
-					err = context.Canceled
-				} else {
-					err = c.Ping(at)
+				if looked = true; !still(ctx) {
+					return
+				}
+			}
+			at, done := context.WithTimeout(ctx, s.desktopAnswer) // from now: the wait above is not the browser's
+			var err error
+			switch {
+			case looked:
+				err = c.Ping(at)
+			case m.picture != nil:
+				err = c.Write(at, websocket.MessageBinary, m.picture)
+			default:
+				var b []byte
+				if b, err = json.Marshal(m.says); err == nil {
+					err = c.Write(at, websocket.MessageText, b)
 				}
 			}
 			done()
-			if err != nil || ctx.Err() != nil {
+			if err != nil {
 				return
 			}
 		}
