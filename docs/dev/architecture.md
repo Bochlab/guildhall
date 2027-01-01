@@ -28,8 +28,8 @@ Known limits: one replica; grading needs UDP to the Ludus WireGuard port 51820; 
 
 | | What | Today |
 | --- | --- | --- |
-| 1 | **Results to read**: where people stand, for a dashboard, a report or another system | what people did in Courses, as [xAPI statements](../api.md#learning-records), and an Organization's people, teams and Work Roles. Next: standing in a Course and a Class, and readiness |
-| 2 | **Work that repeats or comes in bulk** | content in the Forge; people, teams and Work Roles of an Organization |
+| 1 | **Results to read**: where people stand, for a dashboard, a report or another system | what people did in Courses, as [xAPI statements](../api.md#learning-records), and an Organization's people, teams, Work Roles, Skillbooks and readiness, with how far each person is. Next: standing in a Course and a Class that belong to no Work Role |
+| 2 | **Work that repeats or comes in bulk** | content in the Forge; people, teams, Work Roles, their training, Skillbook drafts and targets of an Organization |
 | 3 | **Things done now and then** | only when somebody has a use for it |
 | never | signing in, naming who holds power, letting people in, approving, signing, publishing, erasing, and a learner's own work | a person does these |
 

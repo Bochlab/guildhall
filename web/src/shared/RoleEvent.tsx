@@ -3,17 +3,22 @@ import type { RoleEvent } from "@/api/types"
 import { nameOf } from "@/components/ui"
 import { day } from "@/lib/format"
 
-const DID: Record<string, string> = { requested: "asked for", withdrawn: "took back the request for", approved: "is in", assigned: "is in", declined: "was declined for", ended: "left" }
-const HOW: Record<string, string> = { approved: "approved by", assigned: "put there by", declined: "by", ended: "ended by" }
+/** Each decision as its own line says it, as a sentence about somebody does, and what comes before whoever decided. */
+const SAYS: Record<string, [alone: string, did: string, how?: string]> = {
+  requested: ["Asked for it", "asked for"], withdrawn: ["Took back the request", "took back the request for"], approved: ["Approved", "is in", "approved by"], assigned: ["Put in the role", "is in", "put there by"],
+  declined: ["Declined", "was declined for", "by"], ended: ["Ended", "left", "ended by"], qualified: ["Qualified", "is Qualified as", "recorded by"],
+  book_requested: ["Asked for the Skillbook", "asked for the Skillbook of"], book_withdrawn: ["Took back asking for the Skillbook", "no longer asks for the Skillbook of"], book_opened: ["Skillbook opened", "works on the Skillbook of", "opened by"],
+  book_declined: ["Skillbook not opened yet", "has to wait for the Skillbook of", "said by"], submitted: ["Submitted", "submitted the Skillbook of"], returned: ["Sent back", "got back the Skillbook of", "sent by"], certified: ["Certified", "is certified as", "by"],
+}
 
 /** One decision about a Work Role, in words. */
 export function Event({ e, alone }: { e: RoleEvent; alone?: boolean }) {
-  const by = e.byEmail ? nameOf(e.byEmail, e.byName) : ""
+  const by = e.byEmail ? nameOf(e.byEmail, e.byName) : "", [word, did, how] = SAYS[e.kind] ?? [e.kind, e.kind]
   return (
     <span className="min-w-0 [overflow-wrap:anywhere]">
-      {alone ? <b>{({ requested: "Asked for it", withdrawn: "Took back the request", approved: "Approved", assigned: "Put in the role", declined: "Declined", ended: "Ended" } as Record<string, string>)[e.kind] ?? e.kind}</b>
-        : <><b>{e.person ? nameOf(e.person.email, e.person.name) : "Somebody"}</b> {DID[e.kind] ?? e.kind} {e.role && <Link to={`/org/qualifications/${e.role.id}`} className="font-semibold hover:text-accent">{e.role.name}</Link>}</>}
-      <span className="block text-small text-muted">{HOW[e.kind] && by && <span title={e.byEmail}>{alone ? `by ${by}` : `${HOW[e.kind]} ${by}`}, </span>}{day(e.at)}{e.reason && <>. “{e.reason}”</>}</span>
+      {alone ? <b>{word}</b>
+        : <><b>{e.person ? nameOf(e.person.email, e.person.name) : "Somebody"}</b> {did} {e.role && <Link to={`/org/qualifications/${e.role.id}`} className="font-semibold hover:text-accent">{e.role.name}</Link>}</>}
+      <span className="block text-small text-muted">{how && by && <span title={e.byEmail}>{alone ? `by ${by}` : `${how} ${by}`}, </span>}{day(e.at)}{e.reason && <>. “{e.reason}”</>}</span>
     </span>
   )
 }

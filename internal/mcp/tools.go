@@ -55,6 +55,8 @@ func schema(t reflect.Type) map[string]any {
 	switch t.Kind() {
 	case reflect.String:
 		return map[string]any{"type": "string"}
+	case reflect.Pointer: // one that is told apart when left out
+		return schema(t.Elem())
 	case reflect.Slice:
 		return map[string]any{"type": "array", "items": schema(t.Elem())}
 	case reflect.Map:

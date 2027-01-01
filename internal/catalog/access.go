@@ -21,6 +21,11 @@ type Viewer struct {
 	LMS   bool   // an account of another LMS: it has the Courses it was launched into from there, and nothing else
 }
 
+// ViewerOf is p as the access rule sees them today.
+func ViewerOf(p db.Person) Viewer {
+	return Viewer{ID: p.ID, Staff: p.IsAdmin || p.IsInstructor, LMS: p.LmsID.Valid, Today: localDay()}
+}
+
 // ClosedError refuses a launch through an Assignment whose window does not hold today.
 type ClosedError struct{ Reason string }
 

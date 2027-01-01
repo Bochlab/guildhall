@@ -1,6 +1,6 @@
 # Organizations, Work Roles and Skillbooks
 
-**Batches 1 and 2 are built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker; then who runs a Simulation, and people who come late, pause, leave or need another Range. Skillbooks and readiness are still a plan. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
+**Batches 1 to 3 are built**: Organizations with their teams, proficiency levels, Work Roles, trainers, requests, and the people picker; then who runs a Simulation, and people who come late, pause, leave or need another Range; then the way through a Work Role, with its training, Skillbook, signatures and certification, and how ready the teams are. Examples and the public page are still a plan. The [build order](#build-order) says what each batch brings. A batch that ships changes this page in the same pull request, and its words move to the [glossary](glossary.md).
 
 An organization uses Guildhall to bring people into a work role: first training, then supervised work signed off by somebody who knows the job, then a certification that says they can work alone. The organization decides what a role asks for. Guildhall sets no deadlines, no minimum numbers and no requirements for trainers.
 
@@ -20,10 +20,10 @@ flowchart TD
 
 - **A Skillbook never opens by itself.** The learner asks for it, even before the pipeline is finished. Whoever approves sees what is unfinished and decides.
 - **A role can leave stages out.** One without a pipeline starts at the Skillbook. One without a Skillbook ends at Qualified.
-- **Qualified** is recorded once the pipeline is done. An Owner or a trainer can also record it with a reason, for somebody who learned the job elsewhere.
+- **Qualified** is recorded once, when the Path is passed and every Simulation of the pipeline is approved, in any order and through whichever Class or Campaign. An Owner or a trainer can also record it with a reason, for somebody who learned the job elsewhere. The date stays when the Path, a Course or a grade changes later.
 - **Certified is for good.** No new version, changed Path or changed Course reopens it or takes it away.
 - **A person can hold any number of roles**, in one Organization or several.
-- **A certification stands on top of a role**, such as Team Lead for a senior penetration tester who leads the engagements and agrees them with the client. It is no job of its own and has no levels: somebody has it or not. Otherwise it is what a role is, with requests, trainers and later a Skillbook, so it is the same row with another `kind`, which is fixed when it is made. The pages call both **qualifications**. The code, the tables and the API say work role. That a certification asks for a role and a level first is planned with Skillbooks: until then whoever approves decides.
+- **A certification stands on top of a role**, such as Team Lead for a senior penetration tester who leads the engagements and agrees them with the client. It is no job of its own and has no levels: somebody has it or not. Otherwise it is what a role is, with requests, trainers and a Skillbook, so it is the same row with another `kind`, which is fixed when it is made. The pages call both **qualifications**. The code, the tables and the API say work role. A certification can name the role and level it usually stands on. That is a hint to whoever certifies and refuses nobody, as an Owner may know better.
 - **A qualification has a category**, in the Organization's own words, such as Red Team, made on the spot. Without one it is under what has it, a certification under Certifications. A category is a word: it gives no right, and it is gone when nothing has it. All levels of a role share it.
 - **A role can have proficiency levels.** Each level is a role of its own, with its own people, trainers and way through it. An Organization starts with Basic, Senior and Master, and names its own. A role can also have none.
 
@@ -34,7 +34,7 @@ flowchart TD
 | Organization | A company, a department or a command with its own Owners, people and Work Roles. One Guildhall can hold many. |
 | Team | A part of an Organization, or of another team, to any depth. Whoever is in a team belongs to all it is in, and people can be at any level. |
 | Proficiency level | How far somebody is in a Work Role, in the Organization's own words. |
-| Readiness target | *Planned.* How many people a team needs in a Work Role at a level. |
+| Readiness target | How many people a team needs in a Work Role at a level. |
 | Owner | Runs one Organization or more, or a team, with every team in it. It is not a server role: an Owner reads no server settings. |
 | Qualification | What somebody can have in an Organization: a Work Role or a certification. |
 | Work Role | A job somebody is trained for, in one Organization. It gives no access to a site or a private Course. |
@@ -83,7 +83,7 @@ flowchart LR
 
 **Nobody approves, signs, marks or certifies themself**, whatever else they are. An Admin who must certify is first named an Owner, which the audit keeps. A Skillbook change is the one exception: a sole Owner can approve their own, as otherwise it could never be published.
 
-**Everybody in an Organization looks at it**: its teams, who is right where, and their qualifications with the level, as in the chart of a company. `GET /api/org/chart` reads that, and `GET /api/work-roles/{id}/holders/page` who has one qualification, at every level. They give no request, no trainer, no Class and nobody of another Organization, and say who has not come yet only to whoever runs that team. Whoever is disabled or being deleted is not in them, but for those who answer for the qualification. Everything else in Org asks `internal/org` for an Owner or a trainer, so nobody changes anything by looking.
+**Everybody in an Organization looks at it**: its teams, who is right where, and their qualifications with the level, as in the chart of a company. `GET /api/org/chart` reads that, and `GET /api/work-roles/{id}/holders/page` who has one qualification, at every level. They give no request, no trainer, no Class and nobody of another Organization, and say who has not come yet only to whoever runs that team. Whoever is disabled or being deleted is not in them, but for those who answer for the qualification. The Skillbook in use and the sums of Readiness are theirs to read too. Everything else in Org asks `internal/org` for an Owner or a trainer, so nobody changes anything by looking.
 
 A trainer opens Org with *Requests* for the Work Roles they train, and Teach with Simulations alone: no Classes, no grades and no Simulation but those of their roles. An Owner opens Org with their Organizations and manages the learners of the Classes these own. Neither gains grades, other Classes or people's records elsewhere.
 
@@ -91,21 +91,21 @@ A trainer opens Org with *Requests* for the Work Roles they train, and Teach wit
 
 | Site | What is new |
 | --- | --- |
-| **Org**, the sixth site | For everybody in an Organization, *Home*: its teams as a drawing and a table with who is where, in which Work Role, how far and with which certifications; and *Qualifications*: a card for each with its art, its category and how many are at each level. A card opens everybody who has it, by level, with their team and what else they have. Nothing there changes anything. A trainer also has *Requests*. An Owner has *Management* instead, and all that changes something is in it: what waits, invites, Owners, proficiency levels and what was decided lately on its first page, then *People* and *Teams*. For whoever answers for a qualification, its page also has who asks, what was decided, its trainers and its Simulations. One switch at the top goes to another Organization or team. *Planned:* the pipeline and Skillbook of a role, people ready to certify, and *Readiness*, which everybody in the Organization may view. |
-| **Learn** | *Qualifications* in the menu: those a person has, those they asked for and those they can ask for. *Planned:* a role opens on its way, its Skillbook and its history, and **Submit for certification** appears there and as the next action on Home. |
-| **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. A Simulation says who can run it. |
+| **Org**, the sixth site | For everybody in an Organization, *Home*: its teams as a drawing and a table with who is where, in which Work Role, how far and with which certifications; and *Qualifications*: a card for each with its art, its category and how many are at each level. A card opens everybody who has it, by level, with their team and what else they have. Nothing there changes anything. A trainer also has *Requests*. An Owner has *Management* instead, and all that changes something is in it: what waits, invites, Owners, proficiency levels and what was decided lately on its first page, then *People* and *Teams*. For whoever answers for a qualification, its page also has who asks or waits, its training, its Skillbook, how far each person is, its trainers and its Simulations. A person there opens their way: what they did, what is signed and what comes next, where a trainer signs and an Owner certifies. *Readiness* is for everybody in the Organization. One switch at the top goes to another Organization or team. |
+| **Learn** | *Qualifications* in the menu: those a person has, those they asked for and those they can ask for. Each opens on its way, its Skillbook and its history. What needs the person comes first, there and on Home: a Skillbook that was sent back, one to submit, one to ask for. |
+| **Teach** | One people picker for Classes and Simulations, with filters for Class and Organization. A Class can belong to an Organization. A Campaign can start from a Path. A Simulation says who can run it. Whoever runs one approves what a participant did, and a trainer signs the line items it showed from there. |
 | **Forge** | Nothing new. Paths and Scenarios are made there as today, and a Work Role points at them. |
 | **Admin** | People > Organizations: make or retire one and name its first Owner. Accounts, their names and server rights stay here. |
 
 Org is built for a desktop: lists with filters, a person's Skillbook beside their details, sections that fold. A phone gets what is done standing beside somebody: sign an item, approve a request, look somebody up.
 
-One React Flow drawing shows the way through a role, from the same parts as the map of a Path (`PathMap.tsx`). It is in Learn, in the role's editor and on the public site, with the list beside it. Line items stay a list, as 100 boxes say nothing.
+One React Flow drawing shows the way through a role, from the same parts as the map of a Path (`PathMap.tsx`). It shows the training, in Learn and in Org, and a list of the same is one press away. The stages themselves are five steps in a line (`Steps` in `web/src/shared/Standing.tsx`). Line items stay a list, as 100 boxes say nothing.
 
 A line item's text and a Skillbook's introduction are written with the Tiptap editor of the notebook, with the same safe subset of Markdown. No new editor is needed.
 
 ## The tables
 
-Every change is an addition. No released table is rebuilt, and an installation without Organizations works as before. A draft of these tables was run on SQLite and Postgres, over a database with a live run, with a Skillbook of 100 items changed partway. Files 0001 to 0016 stay as they are.
+Every change is an addition. No released table is rebuilt, and an installation without Organizations works as before. A draft of these tables was run on SQLite and Postgres, over a database with a live run, with a Skillbook of 100 items changed partway. A released file never changes.
 
 `people`, `classes`, `study_paths`, `scenarios`, `simulations` and `simulation_seats` exist today. The other tables are new.
 
@@ -136,7 +136,7 @@ erDiagram
 | `classes.organization_id` | new column: the Organization whose Owners may manage the Class. Empty for every Class of today. |
 | `work_roles` | Organization or team, name, level if it has one, description, its Path, archived date, revision. The levels of one role are rows of one name. |
 | `work_role_trainers` | one row for each ticked checkbox |
-| `work_role_people` | one row for a person in a role: state, Qualified date, state of the Skillbook, and the version they submitted |
+| `work_role_people` | one row for a person in a role: state, Qualified and Certified dates, state of the Skillbook, and the version they submitted |
 | `work_role_events` | each request, decision, Qualified and Certified, with who, when and why. It stays, while the audit is cut after its retention time. |
 
 ### `0016`: who can run a Simulation
@@ -174,7 +174,7 @@ Whoever schedules one says who can run it, and can change it later. A trainer wh
 
 `work_roles.category` and `work_roles.kind` (`role` or `certification`). What is there becomes a `role` without a category.
 
-### Skillbooks, in a file of their own
+### `0019`: Skillbooks, signatures and targets
 
 ```mermaid
 erDiagram
@@ -186,17 +186,23 @@ erDiagram
     simulations |o--o{ skillbook_signatures : "shown in"
     work_roles ||--o{ work_role_scenarios : "pipeline"
     scenarios ||--o{ work_role_scenarios : "used in"
+    work_roles ||--o{ readiness_targets : "needed in"
+    organizations ||--o{ readiness_targets : "needs"
 ```
 
 | Table | Holds |
 | --- | --- |
-| `work_role_scenarios` | the Simulations of a pipeline |
+| `work_role_scenarios` | the Simulations of a pipeline. Its Path is `work_roles.path_id` |
+| `work_roles.builds_on` | the Work Role a certification usually stands on, at its least level |
+| `simulation_seats.approved_at` | when whoever runs the Simulation approved what the participant did. `approved_by` says who |
 | `skillbook_versions` | number, state (`draft`, `review`, `published`, `replaced`), who published it and when. One is published and at most one is being changed. |
 | `skillbook_items` | the identity of a line item, which outlives its wording and place |
 | `skillbook_lines` | a line item in one version: section, place, text, meaning number, Scenario if it is a Simulation, and who changed or removed it and why |
-| `skillbook_signatures` | person in the role, line item, **meaning number**, trainer, date, note, the Simulation it rests on, and why it was withdrawn if it was |
+| `skillbook_editors` | everybody who changed the version being prepared. None of them approves it, but for a sole Owner |
+| `skillbook_signatures` | person in the role, line item, **meaning number**, trainer, date, note, the Simulation it rests on, and why it was withdrawn if it was. An index lets one count for an item and meaning, so two trainers at once sign it once |
+| `readiness_targets` | how many people a team needs in a Work Role, besides the teams in it |
 
-Who signed or decided is a link to `people`, never a copied email. So erasing a person needs no new step for these tables: the link empties and the page says "erased person". `people.name` goes with its row. `TestErasingLeavesNoName` has to prove both.
+Who signed or decided is a link to `people`, never a copied email. So erasing a person needs no step for these tables: the link empties, the signature counts on, and the page says "somebody who is gone". `people.name` goes with its row. `TestErasingLeavesNoName` and `TestWhatAnErasedTrainerSignedStays` prove both.
 
 ## How a Skillbook changes
 
@@ -212,7 +218,9 @@ stateDiagram-v2
 
 A trainer opens a line item and suggests new text, its removal or a new one, with a reason. The change goes into the one version being prepared. The published version stays in use until the next one is approved.
 
-A change says whether it alters **what must be shown** or only the wording. The first raises the meaning number of the line. A signature counts while its meaning number is the one in the published version. Publishing therefore copies and rewrites no signatures.
+A change says whether it alters **what must be shown** or only the wording. The first raises the meaning number of the line. A signature counts while its meaning number is the one in the published version. Publishing therefore copies and rewrites no signatures. Before somebody approves a version they read how many people are partway, and how many new signatures it asks of them.
+
+Each line item has a revision of its own, so two trainers work on different items at once, and the second to change the same one reads that it changed. A version waits with its changes and their reasons beside the text in use. Every published version stays readable, for everybody in the Organization.
 
 | Somebody is | A new version is published |
 | --- | --- |
@@ -228,24 +236,25 @@ A signature given by mistake can be withdrawn with a reason until the person is 
 - A right is read when it is used. Unticking a trainer or removing an Owner ends what they had open. Each request and each live answer asks again (`Orgs.act` in `internal/org`), so nothing has to be closed for it. `accessEnds` in `internal/db/grants.go` matches the statements that take a Simulation away, so that open pages and screens are asked again at once.
 - **View as** offers Owner and Trainer beside the other roles, and still only takes rights away.
 - Every decision names the revision it was made on. An old page cannot certify, sign or publish what has changed since.
+- A pipeline gives no access. A Course that whoever looks may not see is there without its name, and neither is its Path named.
 - An Owner sees names, emails, stages, signatures and dates for their own Organization. They see no answers, private notes or unreleased feedback, and nothing of a person's roles elsewhere.
 - A key of somebody who only belongs to an Organization reads what everybody in it does (`orgLookRoutes`).
-- An Owner's API key reads their Organizations, or also changes teams, roles and people in them, over the API and MCP. It names no Owner or trainer, invites nobody and answers no request: a person does. Skillbooks keep to that: a person signs and certifies.
+- An Owner's API key reads their Organizations, or also changes teams, roles and people in them, sets training and targets, and suggests line items, over the API and MCP. It names no Owner or trainer, invites nobody and answers no request. It signs nothing, approves no Skillbook and certifies nobody: a person does.
 - What was decided goes to `work_role_events`, and to the audit as well.
 
 ## The API
 
 Org's pages use `/api/org` and `/api/work-roles`, and Learn's `/api/learn/roles`. What a program may rely on is the [Organizations API](../api.md#organizations-api), by the order in [Programs come first](architecture.md#programs-come-first).
 
-## Readiness, in batch 3
+## Readiness
 
-A leader asks: do I have the people I need, and how far are the others? This is a plan. It comes with Skillbooks, because "Certified" is what it counts.
+A leader asks: do I have the people I need, and how far are the others? **Org > Readiness** answers it for an Organization or any team in it.
 
-- **A readiness target** is a number for a team, a Work Role and a level: this team needs 5 Penetration Testers at Senior and 3 Host Analysts at Basic. An Owner sets it for their team. It is a number to look at, never a rule: it blocks nothing.
-- **The Readiness page** shows for each target how many are certified, how many are on the way and how many are missing, as bars and a chart for the whole team. The Organization adds up every team below, so whoever leads several teams sees the total and which team is short. Pressing a number opens the people behind it.
-- **Beside it**: who is at which level of which role, how far each is in their Skillbook, and what waits longest.
-- **A report to take along**: the page as a file for a spreadsheet and one to print.
-- **For other programs from the first day**: one read in the API with the targets, the counts and each person's standing for a team and all below it, the same as an MCP tool, both with the key that only reads an Organization. A dashboard that a department already has can show it without a person opening Guildhall. With it comes the read of where somebody stands in a Course and a Class.
+- **Somebody is ready** once they are certified. While a role has no Skillbook, whoever has nothing more to do in it is. A level counts for itself: who is certified as a Senior fills no place for a Basic.
+- **A readiness target** is a number for a team, a Work Role and a level. An Owner sets it for their team, besides what the teams in it need, and the numbers add up to the top. It is a number to look at, never a rule: it blocks nothing.
+- **Somebody in two teams fills a place in each, and one place in what both are in.** Otherwise the sum would promise a person twice. `internal/org/readiness.go` counts the lowest teams first for that.
+- **Everybody in the Organization reads the sums.** Only its Owners read who is how far, with filters for role, stage, team and how long nothing happened, whoever waits longest first. They take the same along as a file for a spreadsheet, and the audit keeps each one.
+- **Programs read the same**: `GET /api/org/{id}/readiness` and its people over the [API](../api.md#read-how-ready-the-teams-are) and MCP, with the key that only reads and the rights of the page.
 
 The statements of what people did in Courses can be read today, by a [record reader](../api.md#learning-records).
 
@@ -272,7 +281,7 @@ flowchart LR
 | --- | --- | --- |
 | 1. Org, built | [#247](https://github.com/Bochlab/guildhall/issues/247), [#207](https://github.com/Bochlab/guildhall/issues/207), [#208](https://github.com/Bochlab/guildhall/issues/208), [#209](https://github.com/Bochlab/guildhall/issues/209), [#210](https://github.com/Bochlab/guildhall/issues/210), [#248](https://github.com/Bochlab/guildhall/issues/248), [#229](https://github.com/Bochlab/guildhall/issues/229), [#249](https://github.com/Bochlab/guildhall/issues/249) | an Owner builds teams and roles, marks a trainer, and a learner asks for a role and gets it |
 | 2. Simulations, built | [#176](https://github.com/Bochlab/guildhall/issues/176), [#250](https://github.com/Bochlab/guildhall/issues/250), [#211](https://github.com/Bochlab/guildhall/issues/211), [#212](https://github.com/Bochlab/guildhall/issues/212), [#213](https://github.com/Bochlab/guildhall/issues/213), [#214](https://github.com/Bochlab/guildhall/issues/214), [#257](https://github.com/Bochlab/guildhall/issues/257), [#258](https://github.com/Bochlab/guildhall/issues/258) | a trainer who is no Instructor runs a Simulation, adds somebody late and hands it over |
-| 3. Skillbooks | [#263](https://github.com/Bochlab/guildhall/issues/263), [#265](https://github.com/Bochlab/guildhall/issues/265) and [#266](https://github.com/Bochlab/guildhall/issues/266), built; then [#227](https://github.com/Bochlab/guildhall/issues/227), [#230](https://github.com/Bochlab/guildhall/issues/230), [#226](https://github.com/Bochlab/guildhall/issues/226), [#231](https://github.com/Bochlab/guildhall/issues/231), [#232](https://github.com/Bochlab/guildhall/issues/232), [#234](https://github.com/Bochlab/guildhall/issues/234), [#251](https://github.com/Bochlab/guildhall/issues/251), [#233](https://github.com/Bochlab/guildhall/issues/233) | one person goes from asking for a role to Certified, with the Skillbook changed on the way, and a leader reads how ready the teams are |
+| 3. Skillbooks, built | [#263](https://github.com/Bochlab/guildhall/issues/263), [#265](https://github.com/Bochlab/guildhall/issues/265) and [#266](https://github.com/Bochlab/guildhall/issues/266); then [#227](https://github.com/Bochlab/guildhall/issues/227), [#230](https://github.com/Bochlab/guildhall/issues/230), [#226](https://github.com/Bochlab/guildhall/issues/226), [#231](https://github.com/Bochlab/guildhall/issues/231), [#232](https://github.com/Bochlab/guildhall/issues/232), [#234](https://github.com/Bochlab/guildhall/issues/234), [#251](https://github.com/Bochlab/guildhall/issues/251), [#233](https://github.com/Bochlab/guildhall/issues/233) | one person goes from asking for a role to Certified, with the Skillbook changed on the way, and a leader reads how ready the teams are |
 | 4. Explain it | [#252](https://github.com/Bochlab/guildhall/issues/252), [#253](https://github.com/Bochlab/guildhall/issues/253) | somebody new adds the examples and understands them from the public page |
 | 5. Forge | #215 to #225, #235 to #239 | as those issues say. Questions are no longer matched to requirements. |
 | 6. Final pass | #240 to #243, then #244 and #245 if wanted | the whole way works across all six sites |

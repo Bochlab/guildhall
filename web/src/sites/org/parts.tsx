@@ -43,7 +43,7 @@ export const standing = (p: ChartPerson) => ({ roles: p.roles.filter((r) => r.ki
 
 /** The certifications somebody has, by name. */
 export const Certified = ({ list, className = "" }: { list: ChartRole[]; className?: string }) => (
-  <span className={`flex min-w-0 items-center gap-1 text-count text-gold ${className}`}><Award aria-hidden className="size-3.5 flex-none" /><span className="sr-only">Certified: </span><span className="min-w-0 truncate" title={list.map((r) => r.name).join("\n")}>{list.map((r) => r.name).join(", ")}</span></span>
+  <span className={`flex min-w-0 items-center gap-1 text-count text-gold ${className}`}><Award aria-hidden className="size-3.5 flex-none" /><span className="sr-only">Certifications: </span><span className="min-w-0 truncate" title={list.map((r) => r.name).join("\n")}>{list.map((r) => r.name).join(", ")}</span></span>
 )
 
 /** A proficiency level: its name, and how far up it is as steps. */
@@ -179,7 +179,7 @@ export const qualificationPath = (id: number, all?: boolean) => `/org/qualificat
 export function RoleCard({ levels, under, of, answers = true }: { levels: RoleBrief[]; under: string; of?: string; answers?: boolean }) {
   const [first] = levels, several = levels.length > 1, cert = first.kind === "certification", Icon = cert ? Award : IdCard
   const untrained = answers ? levels.filter((r) => !r.trainers && !r.archived) : [], asking = levels.reduce((n, r) => n + r.asking, 0)
-  const word = (r: RoleBrief) => r.level || (cert ? "certified" : r.people === 1 ? "person" : "people")
+  const word = (r: RoleBrief) => r.level || (r.people === 1 ? "person" : "people")
   return (
     <li className="flex">
       <article className="bp">
@@ -202,32 +202,45 @@ export function RoleCard({ levels, under, of, answers = true }: { levels: RoleBr
   )
 }
 
-/** Approves or declines a request, or ends a Work Role. */
+/** What whoever decides can do about somebody in a Work Role. */
+export type Deciding = "approve" | "decline" | "end" | "qualify" | "open-skillbook" | "decline-skillbook" | "certify" | "return"
 export function useDecide() {
   const again = useAgain()
   return useMutation({
-    mutationFn: ({ role, person, decision, ...req }: RoleDecision & { role: number; person: number; decision: "approve" | "decline" | "end" }) => api(`/api/work-roles/${role}/people/${person}/${decision}`, req satisfies RoleDecision),
+    mutationFn: ({ role, person, decision, ...req }: RoleDecision & { role: number; person: number; decision: Deciding }) => api(`/api/work-roles/${role}/people/${person}/${decision}`, req satisfies RoleDecision),
     onSettled: again,
   })
 }
 
-/** Somebody who asks for a Work Role, with the two answers. more: name the Organization too. */
+/** Where one person's way through a Work Role opens, and its Skillbook. */
+export const wayPath = (role: number, person: number) => `/org/qualifications/${role}/people/${person}`
+export const bookPath = (role: number, version?: number) => `/org/qualifications/${role}/skillbook${version ? `?version=${version}` : ""}`
+
+/** What somebody waits for: a Work Role, its Skillbook, to be certified, or that a new version of a Skillbook is approved. The
+ * first two are answered here, the others after a look at all of it. more: name the Organization too. */
 export function Asking({ a, role, more }: { a: RoleRequest; role?: boolean; more?: boolean }) {
-  const decide = useDecide(), own = useMe()?.email === a.person.email
+  const decide = useDecide(), own = useMe()?.email === a.person.email, book = a.kind === "skillbook"
   const [declining, setDeclining] = useState(false)
   const name = nameOf(a.person.email, a.person.name)
+  const link = <Link to={`/org/qualifications/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>, where = more && ` in ${a.organization}`
+  const does = ({ skillbook: "asks for the Skillbook of ", certify: "submitted the Skillbook of ", version: "changed the Skillbook of " } as Record<string, string>)[a.kind] ?? "asks for "
+  const [yes, no] = book ? ["open-skillbook", "decline-skillbook"] as const : ["approve", "decline"] as const
+  const look = a.kind === "certify" ? ["Look and certify", wayPath(a.roleId, a.person.id)] : a.kind === "version" ? ["Look and approve", bookPath(a.roleId)] : undefined
   return (
     <li className="way">
-      <Person p={a.person} line={<>{role && <>asks for <Link to={`/org/qualifications/${a.roleId}`} className="font-semibold text-ink hover:text-accent">{a.role}</Link>{more && ` in ${a.organization}`}, </>}{day(a.at)}</>} />
+      <Person p={a.person} line={<>{role || a.kind !== "role" ? <>{does}{link}{where}, </> : null}{day(a.at)}</>} />
       {a.reason && <q className="min-w-0 flex-[1_1_16rem] border-l-2 border-border pl-3 text-muted [overflow-wrap:anywhere] [quotes:none]">{a.reason}</q>}
-      {own ? <span className="text-small text-muted">Yours: somebody else answers it.</span> : <span className="acts">
-        <Button type="button" variant="add" size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ role: a.roleId, person: a.person.id, decision: "approve", reason: "", revision: a.revision })}><Check aria-hidden /> Approve<span className="sr-only"> {name} for {a.role}</span></Button>
-        <Button type="button" variant="danger" size="sm" disabled={decide.isPending} onClick={() => { decide.reset(); setDeclining(true) }}><X aria-hidden /> Decline<span className="sr-only"> {name} for {a.role}</span></Button>
-      </span>}
+      {own && a.kind !== "version" ? <span className="text-small text-muted">Yours: somebody else answers it.</span>
+        : look ? <span className="acts"><Button asChild variant="normal" size="sm"><Link to={look[1]}>{look[0]}<span className="sr-only">: {name}, {a.role}</span></Link></Button></span>
+        : <span className="acts">
+          {book && <Button asChild variant="plain" size="sm"><Link to={wayPath(a.roleId, a.person.id)}>How far they are<span className="sr-only">: {name}</span></Link></Button>}
+          <Button type="button" variant="add" size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ role: a.roleId, person: a.person.id, decision: yes, reason: "", revision: a.revision })}><Check aria-hidden /> Approve<span className="sr-only"> {name} for {book && "the Skillbook of "}{a.role}</span></Button>
+          <Button type="button" variant="danger" size="sm" disabled={decide.isPending} onClick={() => { decide.reset(); setDeclining(true) }}><X aria-hidden /> Decline<span className="sr-only"> {name} for {book && "the Skillbook of "}{a.role}</span></Button>
+        </span>}
       {decide.isError && !declining && <Note tone="bad" role="alert" className="w-full">{decide.error.message}</Note>}
       {declining && (
-        <ReasonWindow title={`Decline ${name}?`} line={`They stay out of ${a.role}, read your reason and can ask again.`} action="Decline" busy={decide.isPending} error={decide.error}
-          onGo={(reason) => decide.mutate({ role: a.roleId, person: a.person.id, decision: "decline", reason, revision: a.revision }, { onSuccess: () => setDeclining(false) })} onCancel={() => setDeclining(false)} />
+        <ReasonWindow title={`Decline ${name}?`} line={book ? "Their Skillbook stays closed. They read your reason and can ask again." : `They stay out of ${a.role}, read your reason and can ask again.`} action="Decline" busy={decide.isPending} error={decide.error}
+          onGo={(reason) => decide.mutate({ role: a.roleId, person: a.person.id, decision: no, reason, revision: a.revision }, { onSuccess: () => setDeclining(false) })} onCancel={() => setDeclining(false)} />
       )}
     </li>
   )

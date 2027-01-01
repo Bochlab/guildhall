@@ -251,7 +251,7 @@ A release deployed on a real Range before review: every Check of a Range Unit mu
 _Avoid_: Test deploy, dry run, Attempt
 
 **API key**:
-A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in Organizations, to look at those they are in, or to read or also change those they run.
+A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in Organizations, to look at those they are in, or to read or also change those they run. It never signs, approves or certifies.
 _Avoid_: Token, password
 
 ## Catalog
@@ -351,8 +351,36 @@ How far somebody is in a Work Role, such as Basic, Senior and Master. Each Organ
 _Avoid_: Level (alone: that is of XP), grade, rank
 
 **Trainer**:
-A checkbox on a person for one qualification, at one level: they answer who asks for it. They need not be an Instructor.
+A checkbox on a person for one qualification, at one level: they answer who asks for it, sign its line items and suggest changes to its Skillbook. They need not be an Instructor.
 _Avoid_: Mentor, evaluator
+
+**Pipeline**:
+What a qualification asks for before Qualified: a Path, Scenarios to take part in, both or nothing. The pages say **training**. It opens no Course to anybody.
+_Avoid_: Curriculum, requirements
+
+**Qualified**:
+The day somebody finished the training of a Work Role, or an Owner or trainer recorded with a reason that they know the job. They work with supervision. It is recorded once and stays.
+_Avoid_: Passed, certified
+
+**Skillbook**:
+What somebody shows a trainer before they are certified in a qualification, as numbered line items in sections. It comes in versions: one is in use, and at most one is being prepared. Somebody asks for it, and an Owner or trainer opens it.
+_Avoid_: Checklist, logbook
+
+**Line item**:
+One thing in a Skillbook to show and have signed. It can be a Simulation to take part in.
+_Avoid_: Task, requirement, step
+
+**Signature**:
+A trainer's word, with the date, that somebody showed a line item. It counts while the line item asks for the same, whatever its wording. One given by mistake is withdrawn with a reason, and both stay.
+_Avoid_: Sign-off, approval
+
+**Certified**:
+An Owner decided that somebody may work alone in a qualification, on the version of the Skillbook they submitted. It is for good.
+_Avoid_: Qualified, certification (that is a kind of qualification)
+
+**Readiness target**:
+How many people a team needs in a Work Role at a level, besides what the teams in it need. It blocks nothing.
+_Avoid_: Quota, requirement
 
 **Class**:
 A named group of Trainees that can receive Assignments together. A person learns in as many Classes as they are put in. Joining one gives them what it was assigned, and leaving it takes only that. A Class has one or more Instructors, who choose its people; an Admin does so in every Class. Staff may learn in a Class too.

@@ -1340,7 +1340,7 @@ func TestOrganizationsLeaveAnOlderDatabaseAsItWas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		added := regexp.MustCompile(`^(organization|work_role|proficiency_level|simulation_staff)`)
+		added := regexp.MustCompile(`^(organization|work_role|proficiency_level|simulation_staff|skillbook|readiness)`)
 		var out []string
 		for _, name := range tables {
 			if name != "schema_version" && !added.MatchString(name) {
@@ -1361,7 +1361,7 @@ func TestOrganizationsLeaveAnOlderDatabaseAsItWas(t *testing.T) {
 	if after := rows(); after != before {
 		t.Fatalf("the upgrade changed\n%s\nto\n%s", before, after)
 	}
-	for _, name := range []string{"organizations", "organization_people", "proficiency_levels", "work_roles", "work_role_trainers", "work_role_people", "work_role_events"} {
+	for _, name := range []string{"organizations", "organization_people", "proficiency_levels", "work_roles", "work_role_trainers", "work_role_people", "work_role_events", "work_role_scenarios", "skillbook_versions", "readiness_targets"} {
 		if n := a.count("SELECT count(*) FROM " + name); n != 0 {
 			t.Errorf("%s starts with %d rows", name, n)
 		}

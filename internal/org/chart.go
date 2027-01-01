@@ -148,6 +148,13 @@ func (o *Orgs) Holders(ctx context.Context, r Reach, id int64) (api.Holders, []a
 	x := w.list[i]
 	out = api.Holders{ID: id, OrganizationID: x.ID, Organization: x.Name, Name: role.Name, Description: role.Description, Category: role.Category, Kind: role.Kind,
 		Archived: role.ArchivedAt.Valid, Answers: answers, Steps: len(x.Levels), Levels: []api.HolderLevel{}, Teams: []api.HolderTeam{}}
+	books, err := db.Or(ctx, o.pool).BookVersions(ctx, id)
+	if err != nil {
+		return out, nil, err
+	}
+	if v := version(books, db.WorkRolePerson{}); v != nil {
+		out.Book = int(v.Number)
+	}
 	top, people := w.top(x.ID), []api.Holder{}
 	for _, b := range x.Roles {
 		if b.Name != role.Name || b.Archived && b.ID != id {

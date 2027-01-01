@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Archive, ChevronDown, Pencil, UserPlus } from "lucide-react"
+import { Archive, BookOpen, ChevronDown, Pencil, UserPlus } from "lucide-react"
 import { Fragment, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
@@ -17,9 +17,11 @@ import { useKept } from "@/shared/place"
 import { PersonFinder } from "@/shared/Picker"
 import { useTrail } from "@/shared/trail"
 import { useAgain } from "@/shared/again"
-import { Asking, CategoryField, Certified, KIND, Level, Person, qualificationPath, ReasonWindow, useDecide, useOrg, useRoleChoices } from "./parts"
+import { Asking, bookPath, CategoryField, Certified, KIND, Level, Person, qualificationPath, ReasonWindow, useDecide, useOrg, useRoleChoices, wayPath } from "./parts"
 import { Event } from "@/shared/RoleEvent"
+import { HowFar } from "@/shared/Standing"
 import { RoleRuns } from "./RoleRuns"
+import { WayThrough } from "./WayThrough"
 
 /** One qualification: everybody who has it, at all its levels or at one, for whoever is in the Organization. Who decides in
  * that level also reads who asks and who had it, and works with its trainers. */
@@ -49,10 +51,12 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
   const [doing, setDoing] = useState<"edit" | "archive" | "back">()
   const cert = h.kind === "certification", level = all ? undefined : h.levels.find((l) => l.id === h.id)
   const asking = w && !all ? w.people.filter((p) => p.state === "requested") : []
+  const books = w && !all ? w.people.filter((p) => p.state === "active" && (p.standing.skillbook === "requested" || p.standing.stage === "submitted" && w.certifies)) : []
   return (
     <>
       <PageHeader title={h.name} line={<>{h.description && <span className="block">{h.description}</span>}<span className="block text-small">{KIND[h.kind]}. {h.category && `${h.category}. Of `}{h.organization}{level?.name && `, level ${level.name}`}</span></>}>
         {h.archived && !all && <Badge tone="dim">Archived</Badge>}
+        {h.book > 0 && !all && !w && <Button asChild variant="normal"><Link to={bookPath(h.id)}><BookOpen aria-hidden /> Skillbook</Link></Button>}
         {w?.owner && !all && !w.archived && <Button asChild><Link to={`/org/people?org=${w.organizationId}&for=${w.id}`}><UserPlus aria-hidden /> {cert ? "Give it to people" : "Put people in it"}</Link></Button>}
         {w?.owner && <Button type="button" variant="edit" onClick={() => setDoing("edit")}><Pencil aria-hidden /> Edit</Button>}
         {w?.owner && !all && <Button type="button" variant={w.archived ? "add" : "danger"} onClick={() => setDoing(w.archived ? "back" : "archive")}>{w.archived ? "Bring back" : <><Archive aria-hidden /> Archive</>}</Button>}
@@ -67,19 +71,28 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
         </nav>
       )}
       {h.archived && !all && <Note tone="info" className="mb-5">Nobody can ask for it or be put in it. Everybody in it stays, with the whole record.</Note>}
-      <div className={w && !all ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]" : undefined}>
-        <div className="grid min-w-0 gap-6">
-          {w && asking.length > 0 && (
-            <section aria-labelledby="asking">
-              <h2 id="asking" className="section-title mb-3">Asking for it <span className="count">{asking.length}</span></h2>
-              <ul className="rows">{asking.map((p) => <Asking key={p.id} a={{ person: p, roleId: w.id, role: w.level ? `${w.name}, ${w.level}` : w.name, organizationId: w.organizationId, organization: w.organization, at: p.last.at, reason: p.last.reason, revision: p.revision }} />)}</ul>
-            </section>
-          )}
-          <Who h={h} page={page} level={level} w={all ? undefined : w} team={team} setTeam={setTeam} />
-          {w && !all && <Left w={w} />}
-          {w && !all && !cert && <RoleRuns of={w.id} />}
-        </div>
-        {w && !all && <Trainers w={w} />}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        {w && asking.length > 0 && (
+          <section aria-labelledby="asking">
+            <h2 id="asking" className="section-title mb-3">Asking for it <span className="count">{asking.length}</span></h2>
+            <ul className="rows">{asking.map((p) => <Asking key={p.id} a={{ person: p, roleId: w.id, role: w.level ? `${w.name}, ${w.level}` : w.name, organizationId: w.organizationId, organization: w.organization, at: p.last.at, reason: p.last.reason, revision: p.revision, kind: "role" }} />)}</ul>
+          </section>
+        )}
+        {w && !all && books.length > 0 && (
+          <section aria-labelledby="asking-book">
+            <h2 id="asking-book" className="section-title mb-3">Skillbooks to answer <span className="count">{books.length}</span></h2>
+            <ul className="rows">{books.map((p) => <Asking key={p.id} a={{ person: p, roleId: w.id, role: w.level ? `${w.name}, ${w.level}` : w.name, organizationId: w.organizationId, organization: w.organization, at: p.last.at, reason: p.last.reason, revision: p.revision, kind: p.standing.stage === "submitted" ? "certify" : "skillbook" }} />)}</ul>
+          </section>
+        )}
+        {w && !all && (
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)]">
+            <WayThrough w={w} />
+            <Trainers w={w} />
+          </div>
+        )}
+        <Who h={h} page={page} level={level} w={all ? undefined : w} team={team} setTeam={setTeam} />
+        {w && !all && <Left w={w} />}
+        {w && !all && !cert && <RoleRuns of={w.id} />}
       </div>
       {w && doing === "edit" && <Edit w={w} all={site?.organizations ?? []} onClose={() => setDoing(undefined)} />}
       {w && (doing === "archive" || doing === "back") && <ArchiveRole w={w} onClose={() => setDoing(undefined)} />}
@@ -92,7 +105,7 @@ function One({ h, page, all, w, site, team, setTeam }: { h: Holders; page: Retur
 function Who({ h, page, level, w, team, setTeam }: { h: Holders; page: ReturnType<typeof usePage<Holder, Holders>>; level?: HolderLevel; w?: WorkRole; team: number; setTeam: (id: number) => void }) {
   const cert = h.kind === "certification", beside = cert ? "Work Role" : "Also has"
   const total = level ? level.people : h.levels.reduce((n, l) => n + l.people, 0), narrowed = team > 0 || page.search !== ""
-  const head = ["Person", "Team", beside, ...(w ? ["Since", null] : [])]
+  const head = ["Person", "Team", beside, ...(w ? ["How far", "Since", null] : [])]
   const list = page.data?.items ?? []
   return (
     <section aria-labelledby="people">
@@ -130,9 +143,9 @@ function HolderRow({ p, beside, list, steps, w, is }: { p: Holder; beside: strin
         <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{p.disabled && <> <Badge tone="bad">Disabled</Badge></>}</>} /></td>
         {p.teams.length ? <Cell label="Team">{p.teams.map((t) => <span key={t.id} className="block">{t.name}</span>)}</Cell> : <NoCell />}
         {list.length ? <Cell label={beside}>{roles.map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={steps} />}</span>)}{certifications.length > 0 && <Certified list={certifications} />}</Cell> : <NoCell />}
-        {w && (is ? <><Since p={is} /><td><Acts w={w} p={is} open={open} setOpen={setOpen} /></td></> : <><NoCell /><td /></>)}
+        {w && (is ? <><Cell label="How far"><HowFar s={is.standing} returned={is.last.kind === "returned"} of={nameOf(is.email, is.name)} /></Cell><Since p={is} /><td><Acts w={w} p={is} open={open} setOpen={setOpen} /></td></> : <><NoCell /><NoCell /><td /></>)}
       </tr>
-      {w && is && open && <History w={w} p={is} span={5} />}
+      {w && is && open && <History w={w} p={is} span={6} />}
     </>
   )
 }
@@ -176,6 +189,7 @@ function Acts({ w, p, open, setOpen }: { w: WorkRole; p: RolePerson; open: boole
   return (
     <>
       <span className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
+        {p.state === "active" && <Button asChild variant="normal" size="sm"><Link to={wayPath(w.id, p.id)}>Open<span className="sr-only"> {nameOf(p.email, p.name)}</span></Link></Button>}
         <Button type="button" variant="plain" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>History<ChevronDown aria-hidden className={open ? "rotate-180" : ""} /><span className="sr-only"> of {nameOf(p.email, p.name)}</span></Button>
         {w.owner && p.state === "active" && p.email !== me?.email && <Button type="button" variant="danger" size="sm" onClick={() => { decide.reset(); setEnding(true) }}>End<span className="sr-only"> for {nameOf(p.email, p.name)}</span></Button>}
       </span>
@@ -210,7 +224,7 @@ function Trainers({ w }: { w: WorkRole }) {
     <section className="panel" aria-labelledby="trainers">
       <h2 id="trainers" className="section-title">Trainers <span className="count">{w.trainers.length}</span></h2>
       <p className="mb-3 text-small text-muted">Whoever is ticked answers requests for it{w.level && ` at the level ${w.level}`}, and sees nothing else of the Organization's requests. A trainer can tick others. {w.owner ? "" : "Only an Owner or an Admin unticks one."}</p>
-      <ul className="grid gap-2">
+      <ul className="-m-1 grid max-h-96 gap-2 overflow-y-auto p-1">
         {[...w.trainers.map((p) => ({ p, on: true })), ...active.map((p) => ({ p, on: false }))].map(({ p, on }) => (
           <li key={p.id}>
             <label className="way cursor-pointer flex-nowrap px-3 py-2 has-checked:bg-active has-disabled:cursor-default">

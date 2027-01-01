@@ -3,7 +3,7 @@ import { Ban, Monitor, Play, RefreshCw, Trash2, Undo2, UserMinus } from "lucide-
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { api } from "@/api/client"
-import type { AddParticipants, Scenario, SeatChange, Simulation, SimulationSeat, Status } from "@/api/types"
+import type { AddParticipants, RunItem, Scenario, SeatChange, Simulation, SimulationSeat, Status } from "@/api/types"
 import { Choice, More, Stats } from "@/components/more"
 import { Badge, Bar, Button, Label, Loading, nameOf, Note, type Tone } from "@/components/ui"
 import { ConfirmWindow, Window } from "@/components/Window"
@@ -12,6 +12,7 @@ import { useMe } from "@/shared/me"
 import { FaceOf, PeoplePicker, usePickable, useSelection } from "@/shared/Picker"
 import { Evidence } from "@/shared/SimulationWork"
 import { useRunnerChoices } from "@/shared/WhoRuns"
+import { Approval, useRunItems } from "./SeatApproval"
 import { base } from "./SimulationList"
 import { estimate } from "./schedule"
 
@@ -52,8 +53,8 @@ export type Change = "suspend" | "remove" | "restore" | "readmit" | "destroy" | 
 type Ask = { op: Change; seat: SimulationSeat; review?: string }
 
 /** One participant: who they are, how their Range is, how far they are, and what can be done for them. */
-function Seat({ sim, seat, busy, shown, show, repair, ask }: {
-  sim: Simulation; seat: SimulationSeat; busy: boolean; shown: boolean; show: () => void; repair: () => void; ask: (op: Change) => void
+function Seat({ sim, seat, items, busy, shown, show, repair, ask }: {
+  sim: Simulation; seat: SimulationSeat; items: RunItem[]; busy: boolean; shown: boolean; show: () => void; repair: () => void; ask: (op: Change) => void
 }) {
   const [params] = useSearchParams()
   const ended = sim.state === "ended", isOpen = open(seat), ready = seat.readiness === "ready"
@@ -86,6 +87,7 @@ function Seat({ sim, seat, busy, shown, show, repair, ask }: {
         <Evidence seat={seat} />
         {ended && !sim.cancelled && <Review sim={sim} seat={seat} />}
       </div>}
+      {(sim.state === "live" || ended) && !sim.cancelled && <Approval sim={sim} seat={seat} items={items} />}
       {(seat.cleanup === "retrying" || seat.retryAt) && <p className="text-small">Automatic retry scheduled for {until(seat.retryAt!)}. {ended ? "Access stays closed." : "A new Range has to wait for it."}</p>}
       {seat.cleanup === "stalled" && <Note tone="warn">{seat.cleanupId ? "Automatic removal stopped. Open the cleanup job to review and retry." : "Automatic removal stopped. Ask an Admin to review this participant’s cleanup job."}</Note>}
       {seat.cleanup === "replaced" && <Note tone="warn">The original Range could not be verified. Ask an Admin to check the inventory.</Note>}
@@ -178,10 +180,10 @@ function SeatWindow({ sim, scenario, ask, close }: { sim: Simulation; scenario?:
 export function Seats({ sim, scenario, seats, busy, shown, show, repair }: {
   sim: Simulation; scenario?: Scenario; seats: SimulationSeat[]; busy: boolean; shown?: number; show: (range?: number) => void; repair: (s: SimulationSeat) => void
 }) {
-  const [ask, setAsk] = useState<Ask>()
+  const [ask, setAsk] = useState<Ask>(), items = useRunItems(sim)
   return <>
     <ul aria-label="Participants" className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(19rem,100%),1fr))] gap-3.5">
-      {seats.map((s) => <Seat key={s.personId} sim={sim} seat={s} busy={busy} shown={!!s.rangeId && s.rangeId === shown} show={() => show(s.rangeId === shown ? undefined : s.rangeId)}
+      {seats.map((s) => <Seat key={s.personId} sim={sim} seat={s} items={items.filter((x) => x.person.id === s.personId)} busy={busy} shown={!!s.rangeId && s.rangeId === shown} show={() => show(s.rangeId === shown ? undefined : s.rangeId)}
         repair={() => repair(s)} ask={(op) => setAsk({ op, seat: s, review: sim.review })} />)}
     </ul>
     {ask && <SeatWindow key={ask.op + ask.seat.personId} sim={sim} scenario={scenario} ask={ask} close={() => setAsk(undefined)} />}

@@ -80,6 +80,19 @@ This is new since v0.3.0 and comes with the next release. An Admin makes an Orga
 
 In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first. Everybody in the Organization can press a card in **Qualifications** to read who has it, at which level and in which team.
 
+### From asking for a role to Certified
+
+A Work Role can ask for more than a yes. Open it in **Qualifications**:
+
+1. **Set the training**: a Path, Simulations or both. Whoever finishes all of it is **Qualified** from that day, and works with supervision. It opens no Course, so assign those through a Class as before.
+2. **Write the Skillbook**: what somebody shows a trainer before they work alone, as line items in sections. An Owner approves it, or a trainer who changed none of it.
+3. The learner follows both in **Learn > Qualifications**, and asks for the Skillbook there. A trainer opens it, and signs one item or several at once, also on a phone beside them, or on the Simulation that showed it.
+4. When everything is signed, the learner submits it. An Owner looks at the signatures and **certifies** them, or sends it back with a reason.
+
+Certified is for good. When the work changes, a trainer changes the line item and says whether it still asks for the same. If it does, every signature on it stays. Before you approve the new version, you read how many people are partway and how many signatures it asks of them.
+
+**Readiness** shows who is ready in each Work Role, who is on the way and how many are missing. Set how many people a team needs, and the numbers add up over the teams above it. Everybody in the Organization reads the sums. Only its Owners see who is how far, and can take that along as a file.
+
 Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
 
 ## Help during a Simulation

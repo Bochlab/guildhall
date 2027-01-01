@@ -194,6 +194,60 @@ func (q *Queries) AddBoardArchiveMembers(ctx context.Context, arg AddBoardArchiv
 	return err
 }
 
+const addBookEditor = `-- name: AddBookEditor :exec
+INSERT INTO skillbook_editors (version_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddBookEditorParams struct {
+	VersionID int64
+	PersonID  int64
+}
+
+func (q *Queries) AddBookEditor(ctx context.Context, arg AddBookEditorParams) error {
+	_, err := q.db.ExecContext(ctx, addBookEditor, arg.VersionID, arg.PersonID)
+	return err
+}
+
+const addBookItem = `-- name: AddBookItem :one
+INSERT INTO skillbook_items (work_role_id) VALUES ($1) RETURNING id
+`
+
+func (q *Queries) AddBookItem(ctx context.Context, workRoleID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, addBookItem, workRoleID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const addBookLine = `-- name: AddBookLine :exec
+INSERT INTO skillbook_lines (version_id, item_id, position, section, text, scenario_id, changed_by, reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type AddBookLineParams struct {
+	VersionID  int64
+	ItemID     int64
+	Position   int32
+	Section    string
+	Text       string
+	ScenarioID sql.NullInt64
+	ChangedBy  sql.NullInt64
+	Reason     string
+}
+
+func (q *Queries) AddBookLine(ctx context.Context, arg AddBookLineParams) error {
+	_, err := q.db.ExecContext(ctx, addBookLine,
+		arg.VersionID,
+		arg.ItemID,
+		arg.Position,
+		arg.Section,
+		arg.Text,
+		arg.ScenarioID,
+		arg.ChangedBy,
+		arg.Reason,
+	)
+	return err
+}
+
 const addCampaignCourse = `-- name: AddCampaignCourse :exec
 INSERT INTO campaign_courses (assignment_id, position, slug, course_id) VALUES ($1, $2, $3, $4)
 `
@@ -712,6 +766,20 @@ func (q *Queries) AddOrganizationPerson(ctx context.Context, arg AddOrganization
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const addPipelineScenario = `-- name: AddPipelineScenario :exec
+INSERT INTO work_role_scenarios (work_role_id, scenario_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddPipelineScenarioParams struct {
+	WorkRoleID int64
+	ScenarioID int64
+}
+
+func (q *Queries) AddPipelineScenario(ctx context.Context, arg AddPipelineScenarioParams) error {
+	_, err := q.db.ExecContext(ctx, addPipelineScenario, arg.WorkRoleID, arg.ScenarioID)
+	return err
 }
 
 const addProject = `-- name: AddProject :one
@@ -1373,6 +1441,35 @@ func (q *Queries) ApproveRelease(ctx context.Context, arg ApproveReleaseParams) 
 	return result.RowsAffected()
 }
 
+const approveSeat = `-- name: ApproveSeat :execrows
+UPDATE simulation_seats SET approved_at = $1, approved_by = $2
+WHERE simulation_id = $3 AND person_id = $4 AND last_range <> 0 AND (approved_at IS NULL) = CAST($5 AS boolean)
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = $3 AND s.state IN ('live', 'ended') AND NOT s.cancelled)
+`
+
+type ApproveSeatParams struct {
+	ApprovedAt   Time
+	ApprovedBy   sql.NullInt64
+	SimulationID int64
+	PersonID     int64
+	Fresh        bool
+}
+
+// Only what somebody did with equipment of their own can be approved.
+func (q *Queries) ApproveSeat(ctx context.Context, arg ApproveSeatParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveSeat,
+		arg.ApprovedAt,
+		arg.ApprovedBy,
+		arg.SimulationID,
+		arg.PersonID,
+		arg.Fresh,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const approvedBlueprint = `-- name: ApprovedBlueprint :one
 SELECT id, slug, digest, version, name, description, tags, range_config, requirements, workstation, status, created_at, rank, approved_at, submitted_by, banner FROM blueprints WHERE slug = $1 AND status = 'approved' ORDER BY id DESC LIMIT 1
 `
@@ -1911,6 +2008,330 @@ func (q *Queries) BoardsToArchive(ctx context.Context, arg BoardsToArchiveParams
 	return items, nil
 }
 
+const bookEditors = `-- name: BookEditors :many
+SELECT e.version_id, p.id, p.email, p.name, p.avatar FROM skillbook_editors e JOIN people p ON p.id = e.person_id JOIN skillbook_versions v ON v.id = e.version_id
+WHERE v.state IN ('draft', 'review') ORDER BY e.version_id, p.email
+`
+
+type BookEditorsRow struct {
+	VersionID int64
+	ID        int64
+	Email     string
+	Name      string
+	Avatar    string
+}
+
+func (q *Queries) BookEditors(ctx context.Context) ([]BookEditorsRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookEditors)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookEditorsRow
+	for rows.Next() {
+		var i BookEditorsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Avatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bookLines = `-- name: BookLines :many
+SELECT l.version_id, l.item_id, l.position, l.section, l.text, l.meaning, l.scenario_id, l.removed, l.revision, l.changed_by, l.reason, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name FROM skillbook_lines l LEFT JOIN people p ON p.id = l.changed_by
+WHERE l.version_id = $1 ORDER BY l.position, l.item_id
+`
+
+type BookLinesRow struct {
+	VersionID  int64
+	ItemID     int64
+	Position   int32
+	Section    string
+	Text       string
+	Meaning    int32
+	ScenarioID sql.NullInt64
+	Removed    bool
+	Revision   int64
+	ChangedBy  sql.NullInt64
+	Reason     string
+	ByEmail    string
+	ByName     string
+}
+
+// The line items of one version in their order, also those it removed.
+func (q *Queries) BookLines(ctx context.Context, versionID int64) ([]BookLinesRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookLines, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookLinesRow
+	for rows.Next() {
+		var i BookLinesRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.ItemID,
+			&i.Position,
+			&i.Section,
+			&i.Text,
+			&i.Meaning,
+			&i.ScenarioID,
+			&i.Removed,
+			&i.Revision,
+			&i.ChangedBy,
+			&i.Reason,
+			&i.ByEmail,
+			&i.ByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bookPeople = `-- name: BookPeople :many
+SELECT r.id, r.person_id, r.skillbook FROM work_role_people r WHERE r.work_role_id = $1 AND r.state = 'active' AND r.skillbook IN ('open', 'submitted', 'certified') ORDER BY r.id
+`
+
+type BookPeopleRow struct {
+	ID        int64
+	PersonID  int64
+	Skillbook string
+}
+
+// Where everybody in a Work Role is with its Skillbook.
+func (q *Queries) BookPeople(ctx context.Context, workRoleID int64) ([]BookPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookPeople, workRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookPeopleRow
+	for rows.Next() {
+		var i BookPeopleRow
+		if err := rows.Scan(&i.ID, &i.PersonID, &i.Skillbook); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bookSignatures = `-- name: BookSignatures :many
+SELECT s.id, s.role_person_id, s.item_id, s.meaning, s.signed_by, s.signed_at, s.note, s.simulation_id, s.withdrawn_at, s.withdrawn_by, s.withdrawn_reason, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name, CAST(coalesce(p.avatar, '') AS text) AS by_avatar,
+    CAST(coalesce(x.email, '') AS text) AS withdrawn_email, CAST(coalesce(x.name, '') AS text) AS withdrawn_name, CAST(coalesce(m.name, '') AS text) AS simulation
+FROM skillbook_signatures s LEFT JOIN people p ON p.id = s.signed_by LEFT JOIN people x ON x.id = s.withdrawn_by LEFT JOIN simulations m ON m.id = s.simulation_id
+WHERE s.role_person_id = $1 ORDER BY s.id DESC
+`
+
+type BookSignaturesRow struct {
+	ID              int64
+	RolePersonID    int64
+	ItemID          int64
+	Meaning         int32
+	SignedBy        sql.NullInt64
+	SignedAt        Time
+	Note            string
+	SimulationID    sql.NullInt64
+	WithdrawnAt     Time
+	WithdrawnBy     sql.NullInt64
+	WithdrawnReason string
+	ByEmail         string
+	ByName          string
+	ByAvatar        string
+	WithdrawnEmail  string
+	WithdrawnName   string
+	Simulation      string
+}
+
+// Every signature somebody has in a Work Role, also those withdrawn, the last first.
+func (q *Queries) BookSignatures(ctx context.Context, rolePersonID int64) ([]BookSignaturesRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookSignatures, rolePersonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookSignaturesRow
+	for rows.Next() {
+		var i BookSignaturesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RolePersonID,
+			&i.ItemID,
+			&i.Meaning,
+			&i.SignedBy,
+			&i.SignedAt,
+			&i.Note,
+			&i.SimulationID,
+			&i.WithdrawnAt,
+			&i.WithdrawnBy,
+			&i.WithdrawnReason,
+			&i.ByEmail,
+			&i.ByName,
+			&i.ByAvatar,
+			&i.WithdrawnEmail,
+			&i.WithdrawnName,
+			&i.Simulation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bookStandings = `-- name: BookStandings :many
+SELECT r.id, v.id AS version_id, v.number, count(*) AS items, count(s.id) AS signed
+FROM work_role_people r JOIN skillbook_versions v ON v.id = coalesce(r.version_id, (SELECT p.id FROM skillbook_versions p WHERE p.work_role_id = r.work_role_id AND p.state = 'published'))
+JOIN skillbook_lines l ON l.version_id = v.id AND NOT l.removed
+LEFT JOIN skillbook_signatures s ON s.role_person_id = r.id AND s.item_id = l.item_id AND s.meaning = l.meaning AND s.withdrawn_at IS NULL
+WHERE (CAST($1 AS bigint) = 0 OR r.work_role_id = $1) AND (CAST($2 AS bigint) = 0 OR r.person_id = $2)
+GROUP BY r.id, v.id, v.number
+`
+
+type BookStandingsParams struct {
+	WorkRoleID int64
+	PersonID   int64
+}
+
+type BookStandingsRow struct {
+	ID        int64
+	VersionID int64
+	Number    int32
+	Items     int64
+	Signed    int64
+}
+
+// How many line items of their Skillbook each person in a Work Role has signed: of the version they submitted, else of the one
+// in use. Of one Work Role and one person, or with 0 of all.
+func (q *Queries) BookStandings(ctx context.Context, arg BookStandingsParams) ([]BookStandingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookStandings, arg.WorkRoleID, arg.PersonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookStandingsRow
+	for rows.Next() {
+		var i BookStandingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VersionID,
+			&i.Number,
+			&i.Items,
+			&i.Signed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bookVersions = `-- name: BookVersions :many
+SELECT v.id, v.work_role_id, v.number, v.state, v.intro, v.sent_at, v.sent_by, v.returned, v.revision, v.published_at, v.published_by, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name,
+    CAST(coalesce(x.email, '') AS text) AS sent_email, CAST(coalesce(x.name, '') AS text) AS sent_name, CAST(coalesce(x.avatar, '') AS text) AS sent_avatar
+FROM skillbook_versions v LEFT JOIN people p ON p.id = v.published_by LEFT JOIN people x ON x.id = v.sent_by
+WHERE CAST($1 AS bigint) = 0 OR v.work_role_id = $1 ORDER BY v.work_role_id, v.number DESC
+`
+
+type BookVersionsRow struct {
+	ID          int64
+	WorkRoleID  int64
+	Number      int32
+	State       string
+	Intro       string
+	SentAt      Time
+	SentBy      sql.NullInt64
+	Returned    string
+	Revision    int64
+	PublishedAt Time
+	PublishedBy sql.NullInt64
+	ByEmail     string
+	ByName      string
+	SentEmail   string
+	SentName    string
+	SentAvatar  string
+}
+
+// The versions of the Skillbook of a Work Role, or with 0 of all, the newest first.
+func (q *Queries) BookVersions(ctx context.Context, workRoleID int64) ([]BookVersionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookVersions, workRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookVersionsRow
+	for rows.Next() {
+		var i BookVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkRoleID,
+			&i.Number,
+			&i.State,
+			&i.Intro,
+			&i.SentAt,
+			&i.SentBy,
+			&i.Returned,
+			&i.Revision,
+			&i.PublishedAt,
+			&i.PublishedBy,
+			&i.ByEmail,
+			&i.ByName,
+			&i.SentEmail,
+			&i.SentName,
+			&i.SentAvatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bringBackBlueprint = `-- name: BringBackBlueprint :execrows
 UPDATE blueprints SET status = 'approved' WHERE id = $1 AND status = 'retired'
 `
@@ -2150,6 +2571,38 @@ type CarryLMSStatementParams struct {
 // A later launch sends the statement before its own.
 func (q *Queries) CarryLMSStatement(ctx context.Context, arg CarryLMSStatementParams) error {
 	_, err := q.db.ExecContext(ctx, carryLMSStatement, arg.SessionID, arg.ID)
+	return err
+}
+
+const changeBookLine = `-- name: ChangeBookLine :exec
+UPDATE skillbook_lines SET section = $1, text = $2, meaning = $3, scenario_id = $4, removed = $5, changed_by = $6, reason = $7, revision = revision + 1
+WHERE version_id = $8 AND item_id = $9
+`
+
+type ChangeBookLineParams struct {
+	Section    string
+	Text       string
+	Meaning    int32
+	ScenarioID sql.NullInt64
+	Removed    bool
+	ChangedBy  sql.NullInt64
+	Reason     string
+	VersionID  int64
+	ItemID     int64
+}
+
+func (q *Queries) ChangeBookLine(ctx context.Context, arg ChangeBookLineParams) error {
+	_, err := q.db.ExecContext(ctx, changeBookLine,
+		arg.Section,
+		arg.Text,
+		arg.Meaning,
+		arg.ScenarioID,
+		arg.Removed,
+		arg.ChangedBy,
+		arg.Reason,
+		arg.VersionID,
+		arg.ItemID,
+	)
 	return err
 }
 
@@ -2406,12 +2859,35 @@ func (q *Queries) ClearLMSToken(ctx context.Context, arg ClearLMSTokenParams) er
 	return err
 }
 
+const clearPipelineScenarios = `-- name: ClearPipelineScenarios :exec
+DELETE FROM work_role_scenarios WHERE work_role_id = $1
+`
+
+func (q *Queries) ClearPipelineScenarios(ctx context.Context, workRoleID int64) error {
+	_, err := q.db.ExecContext(ctx, clearPipelineScenarios, workRoleID)
+	return err
+}
+
 const clearSimulationStaff = `-- name: ClearSimulationStaff :exec
 DELETE FROM simulation_staff WHERE simulation_id = $1
 `
 
 func (q *Queries) ClearSimulationStaff(ctx context.Context, simulationID int64) error {
 	_, err := q.db.ExecContext(ctx, clearSimulationStaff, simulationID)
+	return err
+}
+
+const clearTarget = `-- name: ClearTarget :exec
+DELETE FROM readiness_targets WHERE organization_id = $1 AND work_role_id = $2
+`
+
+type ClearTargetParams struct {
+	OrganizationID int64
+	WorkRoleID     int64
+}
+
+func (q *Queries) ClearTarget(ctx context.Context, arg ClearTargetParams) error {
+	_, err := q.db.ExecContext(ctx, clearTarget, arg.OrganizationID, arg.WorkRoleID)
 	return err
 }
 
@@ -2565,6 +3041,22 @@ func (q *Queries) Contributors(ctx context.Context, arg ContributorsParams) ([]C
 		return nil, err
 	}
 	return items, nil
+}
+
+const copyBookLines = `-- name: CopyBookLines :exec
+INSERT INTO skillbook_lines (version_id, item_id, position, section, text, meaning, scenario_id, revision)
+SELECT CAST($1 AS bigint), l.item_id, l.position, l.section, l.text, l.meaning, l.scenario_id, l.revision FROM skillbook_lines l WHERE l.version_id = $2 AND NOT l.removed
+`
+
+type CopyBookLinesParams struct {
+	ToVersion   int64
+	FromVersion int64
+}
+
+// The next version starts as the one in use, without what that removed.
+func (q *Queries) CopyBookLines(ctx context.Context, arg CopyBookLinesParams) error {
+	_, err := q.db.ExecContext(ctx, copyBookLines, arg.ToVersion, arg.FromVersion)
+	return err
 }
 
 const copyDue = `-- name: CopyDue :many
@@ -3959,6 +4451,37 @@ func (q *Queries) DropBlueprint(ctx context.Context, id int64) error {
 	return err
 }
 
+const dropBook = `-- name: DropBook :execrows
+DELETE FROM skillbook_versions WHERE id = $1 AND revision = $2 AND state IN ('draft', 'review')
+`
+
+type DropBookParams struct {
+	ID   int64
+	Base int64
+}
+
+func (q *Queries) DropBook(ctx context.Context, arg DropBookParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dropBook, arg.ID, arg.Base)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const dropBookLine = `-- name: DropBookLine :exec
+DELETE FROM skillbook_lines WHERE version_id = $1 AND item_id = $2
+`
+
+type DropBookLineParams struct {
+	VersionID int64
+	ItemID    int64
+}
+
+func (q *Queries) DropBookLine(ctx context.Context, arg DropBookLineParams) error {
+	_, err := q.db.ExecContext(ctx, dropBookLine, arg.VersionID, arg.ItemID)
+	return err
+}
+
 const dropCopyQueue = `-- name: DropCopyQueue :exec
 DELETE FROM lrs_copy_queue
 `
@@ -4010,6 +4533,16 @@ DELETE FROM project_files WHERE project_files.project_id = $1 AND project_files.
 // The files of a project that no revision of it holds.
 func (q *Queries) DropLooseFiles(ctx context.Context, projectID int64) error {
 	_, err := q.db.ExecContext(ctx, dropLooseFiles, projectID)
+	return err
+}
+
+const dropLooseItems = `-- name: DropLooseItems :exec
+DELETE FROM skillbook_items WHERE work_role_id = $1 AND NOT EXISTS (SELECT 1 FROM skillbook_lines l WHERE l.item_id = skillbook_items.id)
+`
+
+// Line items that no version has.
+func (q *Queries) DropLooseItems(ctx context.Context, workRoleID int64) error {
+	_, err := q.db.ExecContext(ctx, dropLooseItems, workRoleID)
 	return err
 }
 
@@ -6130,7 +6663,7 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Revis
 }
 
 const getRolePerson = `-- name: GetRolePerson :one
-SELECT id, work_role_id, person_id, state, skillbook, qualified_at, revision FROM work_role_people WHERE work_role_id = $1 AND person_id = $2
+SELECT id, work_role_id, person_id, state, skillbook, qualified_at, revision, version_id, certified_at FROM work_role_people WHERE work_role_id = $1 AND person_id = $2
 `
 
 type GetRolePersonParams struct {
@@ -6149,6 +6682,8 @@ func (q *Queries) GetRolePerson(ctx context.Context, arg GetRolePersonParams) (W
 		&i.Skillbook,
 		&i.QualifiedAt,
 		&i.Revision,
+		&i.VersionID,
+		&i.CertifiedAt,
 	)
 	return i, err
 }
@@ -6364,7 +6899,7 @@ func (q *Queries) GetTestRun(ctx context.Context, id int64) (TestRun, error) {
 }
 
 const getWorkRole = `-- name: GetWorkRole :one
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind, builds_on FROM work_roles WHERE id = $1
 `
 
 func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
@@ -6382,6 +6917,7 @@ func (q *Queries) GetWorkRole(ctx context.Context, id int64) (WorkRole, error) {
 		&i.ArchivedAt,
 		&i.Category,
 		&i.Kind,
+		&i.BuildsOn,
 	)
 	return i, err
 }
@@ -10145,6 +10681,57 @@ func (q *Queries) ListPersonReleases(ctx context.Context, arg ListPersonReleases
 	return items, nil
 }
 
+const listPersonRuns = `-- name: ListPersonRuns :many
+SELECT z.person_id, z.simulation_id, s.scenario_id, s.name, s.state, s.starts_at, z.access, z.last_range, z.approved_at FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+WHERE NOT s.cancelled AND (CAST($1 AS bigint) = 0 OR z.person_id = $1) ORDER BY s.starts_at DESC, s.id DESC
+`
+
+type ListPersonRunsRow struct {
+	PersonID     int64
+	SimulationID int64
+	ScenarioID   int64
+	Name         string
+	State        string
+	StartsAt     Time
+	Access       string
+	LastRange    int64
+	ApprovedAt   Time
+}
+
+// The Simulations a person takes or took part in, or with 0 everybody, those cancelled left out.
+func (q *Queries) ListPersonRuns(ctx context.Context, personID int64) ([]ListPersonRunsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPersonRuns, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPersonRunsRow
+	for rows.Next() {
+		var i ListPersonRunsRow
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.SimulationID,
+			&i.ScenarioID,
+			&i.Name,
+			&i.State,
+			&i.StartsAt,
+			&i.Access,
+			&i.LastRange,
+			&i.ApprovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPersonStates = `-- name: ListPersonStates :many
 SELECT r.course_id, d.activity, d.content FROM registrations r JOIN cmi5_documents d ON d.registration_id = r.id
 WHERE r.person_id = $1 AND r.sitting = 0 AND d.resource = 'activities/state' AND d.doc_id = $2
@@ -10962,7 +11549,7 @@ func (q *Queries) ListRoleEvents(ctx context.Context, arg ListRoleEventsParams) 
 }
 
 const listRolePeople = `-- name: ListRolePeople :many
-SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
+SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, r.skillbook, r.qualified_at, r.certified_at, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
 FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id JOIN people p ON p.id = r.person_id
 WHERE CAST($1 AS bigint) = 0 OR w.organization_id = $1 ORDER BY p.email, w.key
 `
@@ -10973,6 +11560,9 @@ type ListRolePeopleRow struct {
 	OrganizationID int64
 	State          string
 	Revision       int64
+	Skillbook      string
+	QualifiedAt    Time
+	CertifiedAt    Time
 	ID             int64
 	Email          string
 	Name           string
@@ -10997,6 +11587,9 @@ func (q *Queries) ListRolePeople(ctx context.Context, organizationID int64) ([]L
 			&i.OrganizationID,
 			&i.State,
 			&i.Revision,
+			&i.Skillbook,
+			&i.QualifiedAt,
+			&i.CertifiedAt,
 			&i.ID,
 			&i.Email,
 			&i.Name,
@@ -11214,6 +11807,34 @@ func (q *Queries) ListStartedAssignments(ctx context.Context) ([]int64, error) {
 			return nil, err
 		}
 		items = append(items, assignment_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTargets = `-- name: ListTargets :many
+SELECT organization_id, work_role_id, needs FROM readiness_targets ORDER BY organization_id, work_role_id
+`
+
+// How many people each team needs in each Work Role, itself.
+func (q *Queries) ListTargets(ctx context.Context) ([]ReadinessTarget, error) {
+	rows, err := q.db.QueryContext(ctx, listTargets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadinessTarget
+	for rows.Next() {
+		var i ReadinessTarget
+		if err := rows.Scan(&i.OrganizationID, &i.WorkRoleID, &i.Needs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -11594,7 +12215,7 @@ func (q *Queries) ListVersionScores(ctx context.Context, courseID int64) ([]List
 }
 
 const listWorkRoles = `-- name: ListWorkRoles :many
-SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
+SELECT id, organization_id, level_id, name, key, description, path_id, revision, archived_at, category, kind, builds_on FROM work_roles WHERE CAST($1 AS bigint) = 0 OR organization_id = $1
 ORDER BY key, coalesce((SELECT l.place FROM proficiency_levels l WHERE l.id = work_roles.level_id), -1), id
 `
 
@@ -11620,6 +12241,7 @@ func (q *Queries) ListWorkRoles(ctx context.Context, organizationID int64) ([]Wo
 			&i.ArchivedAt,
 			&i.Category,
 			&i.Kind,
+			&i.BuildsOn,
 		); err != nil {
 			return nil, err
 		}
@@ -12123,6 +12745,37 @@ func (q *Queries) MayStillInvite(ctx context.Context, id int64) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const moveBook = `-- name: MoveBook :execrows
+UPDATE skillbook_versions SET state = $1, returned = $2, sent_at = $3, sent_by = $4, revision = revision + 1 WHERE id = $5 AND revision = $6 AND state = $7
+`
+
+type MoveBookParams struct {
+	State    string
+	Returned string
+	SentAt   Time
+	SentBy   sql.NullInt64
+	ID       int64
+	Base     int64
+	Was      string
+}
+
+// Sends a version to be approved, or back.
+func (q *Queries) MoveBook(ctx context.Context, arg MoveBookParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveBook,
+		arg.State,
+		arg.Returned,
+		arg.SentAt,
+		arg.SentBy,
+		arg.ID,
+		arg.Base,
+		arg.Was,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const moveRange = `-- name: MoveRange :execrows
@@ -12673,6 +13326,41 @@ func (q *Queries) OwnedOrganizations(ctx context.Context, personID int64) ([]int
 			return nil, err
 		}
 		items = append(items, organization_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const partwaySignatures = `-- name: PartwaySignatures :many
+SELECT s.role_person_id, s.item_id, s.meaning FROM skillbook_signatures s JOIN work_role_people r ON r.id = s.role_person_id
+WHERE r.work_role_id = $1 AND r.state = 'active' AND r.skillbook = 'open' AND s.withdrawn_at IS NULL
+`
+
+type PartwaySignaturesRow struct {
+	RolePersonID int64
+	ItemID       int64
+	Meaning      int32
+}
+
+// What counts for whoever has the Skillbook of a Work Role open.
+func (q *Queries) PartwaySignatures(ctx context.Context, workRoleID int64) ([]PartwaySignaturesRow, error) {
+	rows, err := q.db.QueryContext(ctx, partwaySignatures, workRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PartwaySignaturesRow
+	for rows.Next() {
+		var i PartwaySignaturesRow
+		if err := rows.Scan(&i.RolePersonID, &i.ItemID, &i.Meaning); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -13526,6 +14214,66 @@ func (q *Queries) PersonalStarts(ctx context.Context, personID int64) ([]int64, 
 	return items, nil
 }
 
+const pipelineScenarios = `-- name: PipelineScenarios :many
+SELECT work_role_id, scenario_id FROM work_role_scenarios WHERE CAST($1 AS bigint) = 0 OR work_role_id = $1 ORDER BY work_role_id, scenario_id
+`
+
+// The Simulations of the pipeline of a Work Role, or with 0 of all.
+func (q *Queries) PipelineScenarios(ctx context.Context, workRoleID int64) ([]WorkRoleScenario, error) {
+	rows, err := q.db.QueryContext(ctx, pipelineScenarios, workRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkRoleScenario
+	for rows.Next() {
+		var i WorkRoleScenario
+		if err := rows.Scan(&i.WorkRoleID, &i.ScenarioID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const placeBookLine = `-- name: PlaceBookLine :exec
+UPDATE skillbook_lines SET position = $1 WHERE version_id = $2 AND item_id = $3 AND position <> $1
+`
+
+type PlaceBookLineParams struct {
+	Position  int32
+	VersionID int64
+	ItemID    int64
+}
+
+func (q *Queries) PlaceBookLine(ctx context.Context, arg PlaceBookLineParams) error {
+	_, err := q.db.ExecContext(ctx, placeBookLine, arg.Position, arg.VersionID, arg.ItemID)
+	return err
+}
+
+const prepareBook = `-- name: PrepareBook :one
+INSERT INTO skillbook_versions (work_role_id, number, state, intro) VALUES ($1, $2, 'draft', $3) RETURNING id
+`
+
+type PrepareBookParams struct {
+	WorkRoleID int64
+	Number     int32
+	Intro      string
+}
+
+func (q *Queries) PrepareBook(ctx context.Context, arg PrepareBookParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, prepareBook, arg.WorkRoleID, arg.Number, arg.Intro)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const projectFile = `-- name: ProjectFile :one
 SELECT data FROM project_files WHERE project_id = $1 AND sha256 = $2
 `
@@ -13665,6 +14413,30 @@ func (q *Queries) PruneOutsideRanges(ctx context.Context, seen string) error {
 	return err
 }
 
+const publishBook = `-- name: PublishBook :execrows
+UPDATE skillbook_versions SET state = 'published', published_at = $1, published_by = $2, revision = revision + 1 WHERE id = $3 AND revision = $4 AND state = 'review'
+`
+
+type PublishBookParams struct {
+	At   Time
+	ByID sql.NullInt64
+	ID   int64
+	Base int64
+}
+
+func (q *Queries) PublishBook(ctx context.Context, arg PublishBookParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, publishBook,
+		arg.At,
+		arg.ByID,
+		arg.ID,
+		arg.Base,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const publishRelease = `-- name: PublishRelease :execrows
 UPDATE releases SET state = 'published', problem = '', published_at = now() WHERE id = $1 AND state = 'approved'
 `
@@ -13778,6 +14550,24 @@ func (q *Queries) PutOffJob(ctx context.Context, arg PutOffJobParams) (int64, er
 		arg.Target,
 		arg.Asked,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const qualify = `-- name: Qualify :execrows
+UPDATE work_role_people SET qualified_at = $1, revision = revision + 1 WHERE id = $2 AND state = 'active' AND qualified_at IS NULL
+`
+
+type QualifyParams struct {
+	At Time
+	ID int64
+}
+
+// Once: what changes later leaves the day as it is.
+func (q *Queries) Qualify(ctx context.Context, arg QualifyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, qualify, arg.At, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -14528,6 +15318,15 @@ func (q *Queries) RenameWorkRoles(ctx context.Context, arg RenameWorkRolesParams
 	return err
 }
 
+const replaceBook = `-- name: ReplaceBook :exec
+UPDATE skillbook_versions SET state = 'replaced' WHERE work_role_id = $1 AND state = 'published'
+`
+
+func (q *Queries) ReplaceBook(ctx context.Context, workRoleID int64) error {
+	_, err := q.db.ExecContext(ctx, replaceBook, workRoleID)
+	return err
+}
+
 const replaceLiveBlueprints = `-- name: ReplaceLiveBlueprints :many
 UPDATE blueprints SET status = 'replaced' WHERE slug = $1 AND id < $2 AND status = 'approved' RETURNING id, version
 `
@@ -14966,26 +15765,30 @@ func (q *Queries) RoleSimulations(ctx context.Context) ([]RoleSimulationsRow, er
 }
 
 const rolesOf = `-- name: RolesOf :many
-SELECT r.work_role_id, r.state, r.revision FROM work_role_people r WHERE r.person_id = $1
+SELECT id, work_role_id, person_id, state, skillbook, qualified_at, revision, version_id, certified_at FROM work_role_people WHERE person_id = $1
 `
 
-type RolesOfRow struct {
-	WorkRoleID int64
-	State      string
-	Revision   int64
-}
-
 // What one person has, had or asked for in the Work Roles in use.
-func (q *Queries) RolesOf(ctx context.Context, personID int64) ([]RolesOfRow, error) {
+func (q *Queries) RolesOf(ctx context.Context, personID int64) ([]WorkRolePerson, error) {
 	rows, err := q.db.QueryContext(ctx, rolesOf, personID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []RolesOfRow
+	var items []WorkRolePerson
 	for rows.Next() {
-		var i RolesOfRow
-		if err := rows.Scan(&i.WorkRoleID, &i.State, &i.Revision); err != nil {
+		var i WorkRolePerson
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkRoleID,
+			&i.PersonID,
+			&i.State,
+			&i.Skillbook,
+			&i.QualifiedAt,
+			&i.Revision,
+			&i.VersionID,
+			&i.CertifiedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -15445,6 +16248,20 @@ func (q *Queries) SetBlueprintPublic(ctx context.Context, arg SetBlueprintPublic
 	return result.RowsAffected()
 }
 
+const setBookIntro = `-- name: SetBookIntro :exec
+UPDATE skillbook_versions SET intro = $2 WHERE id = $1
+`
+
+type SetBookIntroParams struct {
+	ID    int64
+	Intro string
+}
+
+func (q *Queries) SetBookIntro(ctx context.Context, arg SetBookIntroParams) error {
+	_, err := q.db.ExecContext(ctx, setBookIntro, arg.ID, arg.Intro)
+	return err
+}
+
 const setCommitEmails = `-- name: SetCommitEmails :exec
 UPDATE revisions SET commit_emails = $2 WHERE id = $1
 `
@@ -15844,6 +16661,30 @@ func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (int64
 	return result.RowsAffected()
 }
 
+const setPipeline = `-- name: SetPipeline :execrows
+UPDATE work_roles SET path_id = $1, builds_on = $2, revision = revision + 1 WHERE id = $3 AND revision = $4
+`
+
+type SetPipelineParams struct {
+	PathID   sql.NullInt64
+	BuildsOn sql.NullInt64
+	ID       int64
+	Base     int64
+}
+
+func (q *Queries) SetPipeline(ctx context.Context, arg SetPipelineParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPipeline,
+		arg.PathID,
+		arg.BuildsOn,
+		arg.ID,
+		arg.Base,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setRangeCreated = `-- name: SetRangeCreated :exec
 UPDATE ranges SET created = true WHERE id = $1
 `
@@ -16114,6 +16955,36 @@ func (q *Queries) SetSimulationRunners(ctx context.Context, arg SetSimulationRun
 	return err
 }
 
+const setSkillbook = `-- name: SetSkillbook :execrows
+UPDATE work_role_people SET skillbook = $1, version_id = $2, certified_at = $3, revision = revision + 1
+WHERE id = $4 AND revision = $5 AND state = 'active' AND skillbook = $6
+`
+
+type SetSkillbookParams struct {
+	Skillbook   string
+	VersionID   sql.NullInt64
+	CertifiedAt Time
+	ID          int64
+	Base        int64
+	Was         string
+}
+
+// The Skillbook of somebody in a Work Role: asked for, open, submitted on a version, sent back or certified.
+func (q *Queries) SetSkillbook(ctx context.Context, arg SetSkillbookParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSkillbook,
+		arg.Skillbook,
+		arg.VersionID,
+		arg.CertifiedAt,
+		arg.ID,
+		arg.Base,
+		arg.Was,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setStarted = `-- name: SetStarted :exec
 INSERT INTO course_people (person_id, slug, course_id) VALUES ($1, $2, $3)
 ON CONFLICT (person_id, slug) DO UPDATE SET course_id = EXCLUDED.course_id
@@ -16128,6 +16999,21 @@ type SetStartedParams struct {
 // The person goes on with release id, which the package they were launched from names.
 func (q *Queries) SetStarted(ctx context.Context, arg SetStartedParams) error {
 	_, err := q.db.ExecContext(ctx, setStarted, arg.PersonID, arg.Slug, arg.CourseID)
+	return err
+}
+
+const setTarget = `-- name: SetTarget :exec
+INSERT INTO readiness_targets (organization_id, work_role_id, needs) VALUES ($1, $2, $3) ON CONFLICT (organization_id, work_role_id) DO UPDATE SET needs = excluded.needs
+`
+
+type SetTargetParams struct {
+	OrganizationID int64
+	WorkRoleID     int64
+	Needs          int32
+}
+
+func (q *Queries) SetTarget(ctx context.Context, arg SetTargetParams) error {
+	_, err := q.db.ExecContext(ctx, setTarget, arg.OrganizationID, arg.WorkRoleID, arg.Needs)
 	return err
 }
 
@@ -16187,6 +17073,38 @@ func (q *Queries) SharesSeat(ctx context.Context, arg SharesSeatParams) (bool, e
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const signItem = `-- name: SignItem :execrows
+INSERT INTO skillbook_signatures (role_person_id, item_id, meaning, signed_by, signed_at, note, simulation_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (role_person_id, item_id, meaning) WHERE withdrawn_at IS NULL DO NOTHING
+`
+
+type SignItemParams struct {
+	RolePersonID int64
+	ItemID       int64
+	Meaning      int32
+	SignedBy     sql.NullInt64
+	SignedAt     Time
+	Note         string
+	SimulationID sql.NullInt64
+}
+
+// Once for what an item asks: whoever signs at the same moment changes nothing.
+func (q *Queries) SignItem(ctx context.Context, arg SignItemParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, signItem,
+		arg.RolePersonID,
+		arg.ItemID,
+		arg.Meaning,
+		arg.SignedBy,
+		arg.SignedAt,
+		arg.Note,
+		arg.SimulationID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const signOffExam = `-- name: SignOffExam :execrows
@@ -16478,7 +17396,7 @@ func (q *Queries) SimulationPlace(ctx context.Context, arg SimulationPlaceParams
 
 const simulationRoster = `-- name: SimulationRoster :many
 SELECT s.id, s.scenario_id, s.instructor_id, s.name, s.description, s.starts_at, s.state, s.schedule_revision, s.previous_start, s.cancelled, s.run_by, s.class_id, s.work_role_id, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email, p.name AS person_name, p.avatar AS person_avatar, r.state_since,
- z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
+ z.feedback,z.reviewed_at,z.approved_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
  sc.minutes, sc.rules, sc.resources, CAST(coalesce(c.style,'') AS text) AS style,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
@@ -16533,6 +17451,7 @@ type SimulationRosterRow struct {
 	StateSince       Time
 	Feedback         string
 	ReviewedAt       Time
+	ApprovedAt       Time
 	Requested        Time
 	Acknowledged     Time
 	Resolved         Time
@@ -16590,6 +17509,7 @@ func (q *Queries) SimulationRoster(ctx context.Context, arg SimulationRosterPara
 			&i.StateSince,
 			&i.Feedback,
 			&i.ReviewedAt,
+			&i.ApprovedAt,
 			&i.Requested,
 			&i.Acknowledged,
 			&i.Resolved,
@@ -17012,6 +17932,24 @@ func (q *Queries) TestRunRange(ctx context.Context, arg TestRunRangeParams) erro
 	return err
 }
 
+const touchBook = `-- name: TouchBook :exec
+UPDATE skillbook_versions SET revision = revision + 1 WHERE id = $1
+`
+
+func (q *Queries) TouchBook(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, touchBook, id)
+	return err
+}
+
+const touchRolePerson = `-- name: TouchRolePerson :exec
+UPDATE work_role_people SET revision = revision + 1 WHERE id = $1
+`
+
+func (q *Queries) TouchRolePerson(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, touchRolePerson, id)
+	return err
+}
+
 const trackingOutside = `-- name: TrackingOutside :one
 SELECT track_outside_ranges FROM settings
 `
@@ -17056,6 +17994,23 @@ func (q *Queries) TrainedRoles(ctx context.Context, personID int64) ([]TrainedRo
 		return nil, err
 	}
 	return items, nil
+}
+
+const trainsRole = `-- name: TrainsRole :one
+SELECT CAST(EXISTS (SELECT 1 FROM work_role_trainers t WHERE t.work_role_id = $1 AND t.person_id = $2) AS boolean)
+`
+
+type TrainsRoleParams struct {
+	WorkRoleID int64
+	PersonID   int64
+}
+
+// Whether somebody is ticked as a trainer of a Work Role, whatever else they may do.
+func (q *Queries) TrainsRole(ctx context.Context, arg TrainsRoleParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, trainsRole, arg.WorkRoleID, arg.PersonID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const ungradedSubmit = `-- name: UngradedSubmit :one
@@ -17158,6 +18113,48 @@ UPDATE projects SET source_id = NULL WHERE source_id = $1
 func (q *Queries) UnlinkProjects(ctx context.Context, sourceID sql.NullInt64) error {
 	_, err := q.db.ExecContext(ctx, unlinkProjects, sourceID)
 	return err
+}
+
+const unqualified = `-- name: Unqualified :many
+SELECT r.id, r.work_role_id, r.person_id FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id
+WHERE r.state = 'active' AND r.qualified_at IS NULL AND w.archived_at IS NULL
+AND (w.path_id IS NOT NULL OR EXISTS (SELECT 1 FROM work_role_scenarios s WHERE s.work_role_id = w.id))
+AND (CAST($1 AS bigint) = 0 OR r.person_id = $1) AND (CAST($2 AS bigint) = 0 OR r.work_role_id = $2) ORDER BY r.id
+`
+
+type UnqualifiedParams struct {
+	PersonID   int64
+	WorkRoleID int64
+}
+
+type UnqualifiedRow struct {
+	ID         int64
+	WorkRoleID int64
+	PersonID   int64
+}
+
+// Who is in a Work Role in use that has a pipeline and is not Qualified yet: one person or with 0 all, in one role or with 0 all.
+func (q *Queries) Unqualified(ctx context.Context, arg UnqualifiedParams) ([]UnqualifiedRow, error) {
+	rows, err := q.db.QueryContext(ctx, unqualified, arg.PersonID, arg.WorkRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnqualifiedRow
+	for rows.Next() {
+		var i UnqualifiedRow
+		if err := rows.Scan(&i.ID, &i.WorkRoleID, &i.PersonID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const unsentLMSSessions = `-- name: UnsentLMSSessions :many
@@ -17635,6 +18632,32 @@ func (q *Queries) WaitingReleases(ctx context.Context, now Time) ([]int64, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const withdrawSignature = `-- name: WithdrawSignature :execrows
+UPDATE skillbook_signatures SET withdrawn_at = $1, withdrawn_by = $2, withdrawn_reason = $3 WHERE id = $4 AND role_person_id = $5 AND withdrawn_at IS NULL
+`
+
+type WithdrawSignatureParams struct {
+	At           Time
+	ByID         sql.NullInt64
+	Reason       string
+	ID           int64
+	RolePersonID int64
+}
+
+func (q *Queries) WithdrawSignature(ctx context.Context, arg WithdrawSignatureParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, withdrawSignature,
+		arg.At,
+		arg.ByID,
+		arg.Reason,
+		arg.ID,
+		arg.RolePersonID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const writeGuide = `-- name: WriteGuide :execrows

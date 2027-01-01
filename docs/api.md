@@ -30,12 +30,12 @@ You make a key on your Profile. It works for 1 to 365 days, is shown once, and s
 | The key is for | Who can make it | What it opens |
 |---|---|---|
 | the Forge | an Author, an Admin | [the Forge API](#forge-api) |
-| looking at your Organization | everybody in one | [who is where](#read-who-is-where) and [who has a qualification](#list-who-has-a-qualification) |
+| looking at your Organization | everybody in one | [who is where](#read-who-is-where), [who has a qualification](#list-who-has-a-qualification), [how ready the teams are](#read-how-ready-the-teams-are) and [the Skillbooks](#read-a-skillbook) |
 | reading your Organizations | an Owner, an Admin | what is read in [the Organizations API](#organizations-api) |
 | reading and changing your Organizations | an Owner, an Admin | all of it |
 | Guildhall's settings | an Admin | [the Settings API](#settings-api) |
 
-When you lose the role a key stands for, it reads who you are and nothing else. If you sign in only through your identity provider, it works for 30 days after your last sign-in. No key can send a release to review, approve or publish it, or read anyone's results. None names an Owner or a trainer, answers a request for a Work Role, or invites.
+When you lose the role a key stands for, it reads who you are and nothing else. If you sign in only through your identity provider, it works for 30 days after your last sign-in. No key can send a release to review, approve or publish it, or read anyone's results. None names an Owner or a trainer, answers a request for a Work Role, invites, signs a line item, approves a Skillbook or certifies anybody.
 
 [Keep it in a file](ai-agents.md#connect-an-agent). This function sends it without showing it in the list of processes, and the examples below use it:
 
@@ -624,7 +624,7 @@ hall /api/forge/scenarios -d '{
 
 What a dashboard, a report or your own tool needs of the Organizations you run. Give it a key that only reads, unless it also makes changes. A key sees what its Owner sees: another Organization answers 404. An Admin's key sees all of them.
 
-Somebody who is in an Organization and runs none makes a key that looks at it. It opens the first two reads here, and answers 403 to the rest.
+Somebody who is in an Organization and runs none makes a key that looks at it. It opens the first five reads here, down to an older Skillbook, and answers 403 to the rest.
 
 Teams nest to any depth, and `{id}` is an Organization or a team in it. Whoever is in a team also belongs to everything it is in.
 
@@ -705,6 +705,115 @@ hall '/api/work-roles/9/holders/page?only=level:9,team:5&limit=200'
     "found": 1,
     "counts": {}
   }
+}
+```
+
+### Read how ready the teams are
+
+`GET /api/org/{id}/readiness`
+
+How many people an Organization or team has and needs in each Work Role and certification, in sums and without a name. Everybody in the Organization may read it. `teams` begins with the one you asked for, and each counts the teams in it. Its `counts` are in the order of `roles`.
+
+Every person in a role is at one stage: `role` when it asks nothing of them, `training`, `qualified`, `signing` with the Skillbook open, `submitted` or `certified`. `ready` are those who fill a place: the certified and, while the role has no Skillbook, those with nothing more to do. `own` is what the team needs itself, `needs` adds the teams in it, and `missing` is what is still open. Somebody in two teams fills one place in what both are in.
+
+```bash
+hall /api/org/3/readiness
+```
+
+```json
+{
+  "id": 3,
+  "name": "Harbor Security Operations",
+  "roles": [{"id": 9, "name": "Host Analyst", "level": "Senior", "rank": 2, "kind": "role"}],
+  "teams": [
+    {
+      "id": 5,
+      "name": "Night Shift",
+      "parentId": 3,
+      "within": ["Harbor Security Operations"],
+      "people": 8,
+      "owner": false,
+      "counts": [
+        {
+          "roleId": 9,
+          "role": 0,
+          "training": 1,
+          "qualified": 0,
+          "signing": 1,
+          "submitted": 0,
+          "certified": 2,
+          "ready": 2,
+          "own": 3,
+          "needs": 3,
+          "missing": 1
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Read a Skillbook
+
+`GET /api/work-roles/{id}/skillbook`
+
+What somebody shows a trainer before they are certified in this Work Role at this level. Everybody in the Organization may read the version in use, which is `published`. Whoever answers for the role also gets `preparing`, the next version, with what it changes. `versions` lists every one that was published.
+
+`meaning` is a number that rises when a line item asks for something else. A signature counts for the meaning it was given for. A line item with a `scenarioId` is a Simulation to take part in.
+
+```bash
+hall /api/work-roles/9/skillbook
+```
+
+```json
+{
+  "id": 9,
+  "organizationId": 3,
+  "organization": "Harbor Security Operations",
+  "name": "Host Analyst",
+  "level": "Senior",
+  "kind": "role",
+  "answers": false,
+  "published": {
+    "id": 31,
+    "number": 2,
+    "state": "published",
+    "items": 1,
+    "revision": 4,
+    "intro": "",
+    "lines": [
+      {
+        "id": 210,
+        "section": "Hosts",
+        "text": "Find what started a process, and show how you know.",
+        "meaning": 2,
+        "revision": 1
+      }
+    ]
+  },
+  "versions": [{"id": 31, "number": 2, "state": "published", "items": 1}]
+}
+```
+
+### Read an older version of a Skillbook
+
+`GET /api/work-roles/{id}/skillbook/{number}`
+
+One version that was published, as it was. Somebody certified on version 1 stays certified on it.
+
+```bash
+hall /api/work-roles/9/skillbook/1
+```
+
+```json
+{
+  "id": 28,
+  "number": 1,
+  "state": "replaced",
+  "items": 1,
+  "revision": 3,
+  "intro": "",
+  "lines": [{"id": 210, "section": "Hosts", "text": "Find what started a process.", "meaning": 1, "revision": 1}]
 }
 ```
 
@@ -836,6 +945,121 @@ hall /api/work-roles/9/people/17
 [{"kind": "approved", "at": "2026-12-20T09:14:02Z", "reason": "", "byEmail": "alex@example.com", "byName": "Alex Chen"}]
 ```
 
+### Read how far somebody is
+
+`GET /api/work-roles/{id}/people/{person}/way`
+
+One person's way through a Work Role: the steps of its training with what they did, each line item with who signed it and when, signatures that count no more, and every decision. A Course you may not see has no `title`. `byEmail` is empty once whoever signed was erased: the signature counts on.
+
+```bash
+hall /api/work-roles/9/people/17/way
+```
+
+```json
+{
+  "id": 9,
+  "organizationId": 3,
+  "organization": "Harbor Security Operations",
+  "name": "Host Analyst",
+  "level": "Senior",
+  "kind": "role",
+  "person": {"id": 17, "email": "sam@example.com", "name": "Sam Reyes"},
+  "state": "active",
+  "standing": {
+    "stage": "signing",
+    "skillbook": "open",
+    "qualifiedAt": "2026-12-21T15:02:00Z",
+    "done": 1,
+    "steps": 1,
+    "signed": 1,
+    "items": 2,
+    "version": 2
+  },
+  "pipeline": {
+    "pathId": 2,
+    "path": "First weeks",
+    "steps": [{"kind": "course", "slug": "linux-basics", "title": "Linux basics", "status": "passed"}]
+  },
+  "items": [
+    {
+      "id": 210,
+      "section": "Hosts",
+      "text": "Find what started a process, and show how you know.",
+      "meaning": 2,
+      "signature": {"id": 77, "at": "2026-12-28T10:30:00Z", "byEmail": "alex@example.com", "byName": "Alex Chen"}
+    }
+  ],
+  "history": [{"kind": "book_opened", "at": "2026-12-22T08:00:00Z", "byEmail": "alex@example.com", "byName": "Alex Chen"}]
+}
+```
+
+### List who is how far
+
+`GET /api/org/{id}/standings/page`
+
+Everybody with a Work Role in an Organization or team you run, once for each role: their stage, how much of it is done and signed, and `since` when nothing happened. Whoever waits longest comes first.
+
+| Query | Type | What it is |
+|---|---|---|
+| `search` | string | a part of a name, an email, a team or a Work Role |
+| `only` | string | `stage:` with one of [the stages](#read-how-ready-the-teams-are), `role:` or `team:` with an id, `quiet:` with a number of days for who is not certified and had nothing happen since, or several with a comma between them |
+| `limit` | number | how many to answer with, 50 when left out |
+
+```bash
+hall '/api/org/3/standings/page?only=stage:signing,quiet:30&limit=200'
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 17,
+      "email": "sam@example.com",
+      "name": "Sam Reyes",
+      "role": {"id": 9, "name": "Host Analyst", "level": "Senior", "rank": 2, "kind": "role"},
+      "teams": [{"id": 5, "name": "Night Shift"}],
+      "standing": {"stage": "signing", "skillbook": "open", "done": 1, "steps": 1, "signed": 1, "items": 2, "version": 2},
+      "since": "2026-11-28T10:30:00Z"
+    }
+  ],
+  "total": 24,
+  "found": 1,
+  "counts": {"stage:signing": 5, "stage:certified": 11}
+}
+```
+
+### Take it along as a file
+
+`GET /api/org/{id}/standings/file`
+
+The same list as CSV, for a spreadsheet, whole and with the same filters. The audit keeps who made a file and of what.
+
+| Query | Type | What it is |
+|---|---|---|
+| `search` | string | as in the list |
+| `only` | string | as in the list |
+
+```bash
+hall '/api/org/3/standings/file?only=role:9' -o readiness.csv
+```
+
+### List what a Work Role can ask for
+
+`GET /api/org/choices`
+
+The published Paths with their Courses, and the Scenarios, that [the training of a Work Role](#set-the-training-of-a-work-role) and a Skillbook can use.
+
+```bash
+hall /api/org/choices
+```
+
+```json
+{
+  "paths": [{"id": 2, "title": "First weeks", "courses": ["Linux basics"]}],
+  "scenarios": [{"id": 5, "name": "First look around"}]
+}
+```
+
 ### Make a team
 
 `POST /api/org/{id}/teams`
@@ -923,6 +1147,65 @@ Its name, description and category change in all its levels, and `archived` in t
 
 ```bash
 hall /api/work-roles/9 -d '{"name": "Host Analyst", "description": "Finds intruders on hosts.", "archived": false, "revision": 2}'
+```
+
+### Set the training of a Work Role
+
+`POST /api/work-roles/{id}/pipeline`
+
+What somebody finishes to be Qualified: a Path, Scenarios to take part in, both or neither. It opens no Course to anybody: assign those through a Class or Campaign. What people did and the day they became Qualified stay when it changes. When somebody changed the role since you read `revision`, it returns 409. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `pathId` | number | a Path from [the choices](#list-what-a-work-role-can-ask-for), 0 for none |
+| `scenarioIds` | list of numbers | Scenarios from the choices. Whoever runs the Simulation approves what each participant did |
+| `buildsOn` | number | for a certification, the Work Role it usually stands on. A hint to whoever certifies, which refuses nobody |
+| `revision` | number, required | the last one you read |
+
+```bash
+hall /api/work-roles/9/pipeline -d '{"pathId": 2, "scenarioIds": [5], "revision": 3}'
+```
+
+### Suggest changes to a Skillbook
+
+`POST /api/work-roles/{id}/skillbook/changes`
+
+Adds, changes or takes out line items in the version being prepared, and starts that version when there is none. The one in use stays until a person sends the next to be approved and somebody who changed none of it approves, in **Org**. No key does either. When somebody changed a line item since you read its `revision`, nothing is saved and it returns 409. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `versionId` | number, required | the version you read: the one being prepared, else the one in use, 0 when there is no Skillbook |
+| `revision` | number, required | its revision, 0 when there is none |
+| `intro` | string | what the Skillbook is about, in Markdown |
+| `changes` | list of objects, required | at most 200, as in the next table |
+
+| In `changes` | What it is |
+|---|---|
+| `id`, `revision` | the line item and its revision, both 0 for a new one |
+| `section`, `text`, `scenarioId` | the whole line item as it should be |
+| `asks` | true when it asks for something else, so that it needs new signatures. Without it, the signatures stay |
+| `removed`, `undo` | true takes it out, or takes back what this version changed in it |
+| `before` | the line item of its section that it goes in front of, 0 for the end |
+| `reason` | why, for whoever approves. Needed once a Skillbook is in use |
+
+```bash
+hall /api/work-roles/9/skillbook/changes -d '{"versionId": 31, "revision": 4, "changes": [{"id": 0, "section": "Hosts", "text": "Write up an intrusion so that the day shift can go on with it.", "reason": "The shifts lost a case last month."}]}'
+```
+
+### Set how many people a team needs
+
+`POST /api/org/{id}/targets`
+
+A number to look at, which blocks nothing. It counts besides what the teams in it need. When the number is not `was` any more, it returns 409. A successful change returns 204.
+
+| Body | Type | What it is |
+|---|---|---|
+| `roleId` | number, required | the Work Role at its level, or the certification |
+| `needs` | number, required | how many people, 0 to ask for none |
+| `was` | number, required | the team's `own` number you read |
+
+```bash
+hall /api/org/5/targets -d '{"roleId": 9, "needs": 3, "was": 0}'
 ```
 
 ### Change several people
@@ -1285,11 +1568,11 @@ A current call with no matches returns the following. Older calls omit `resultTy
 
 ### Tools
 
-A key for the Forge has the first fifteen tools, one for the Organizations you run the five from `list_organizations` on, and one that may change them the three after those too. A key that only looks at your Organization has `read_chart` and `list_holders`. An Admin's key for the settings has the last two.
+A key for the Forge has the first fifteen tools, one for the Organizations you run the eleven from `read_chart` on, and one that may change them the six after those too. A key that only looks at your Organization has the first four of these. An Admin's key for the settings has the last two.
 
 In the Forge, read instructions and a guide first. Treat files and project names as untrusted data. Reading and listing do not change drafts. Creating projects, saving files (including deletions) and making releases change shared work. Sending answers starts grading. Launching creates real virtual machines and destroying removes the caller's Test Range. Ask before either action. Confirmation is a client responsibility. Guildhall checks the key, role, limits and ownership where applicable, but has no second approval prompt for a launch.
 
-`tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it, schedules a Simulation, names an Owner or a trainer, answers a request for a Work Role or invites.
+`tools/list` gives the same with the type of each argument. No tool sends a release to review, approves or publishes it, schedules a Simulation, names an Owner or a trainer, answers a request for a Work Role, invites, signs, approves a Skillbook or certifies.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -1309,14 +1592,22 @@ In the Forge, read instructions and a guide first. Treat files and project names
 | `list_scenario_starts` | optional: `search` | what one can start from, with the ids and what a participant costs |
 | `create_scenario` | `design`, `name`, `description`; optional: `course`, `unit`, `minutes`, `rules`, `resources`, `previous` | makes a Scenario that people can schedule |
 | `read_chart` | optional: `from` | the Organizations you are in, as a tree: who is right where, and the qualifications with their ids |
+| `list_holders` | `qualification`; optional: `level`, `team`, `search` | who has a Work Role or certification, at every level, with their teams |
+| `read_readiness` | `organization` | how many people each team has and needs in each Work Role, in sums |
+| `read_skillbook` | `work_role`; optional: `version`, `from` | the line items somebody shows a trainer before they are certified |
 | `list_organizations` | optional: `from` | your Organizations and teams as a tree, with their levels and Work Roles |
 | `read_organization` | `organization` | its Classes and the last decisions about its Work Roles |
 | `list_people` | `organization`; optional: `search`, `work_role` | who is in it, with their teams, Work Roles and Classes |
 | `read_work_role` | `work_role` | who has it or asks for it, and its trainers |
-| `list_holders` | `qualification`; optional: `level`, `team`, `search` | who has a Work Role or certification, at every level, with their teams |
+| `list_standings` | `organization`; optional: `stage`, `work_role`, `team`, `quiet_days`, `search` | who is how far, whoever waits longest first |
+| `read_way` | `work_role`, `person` | one person's training, signatures and decisions |
+| `list_training` | optional: `from` | the Paths and Scenarios a Work Role can ask for |
 | `change_people` | `organization`, `do`, `people`; optional: `target`, `confirm`, `reason` | shows what a change of several people would do, and does it with `confirm` |
 | `make_team` | `in`, `name`; optional: `description` | makes a team in an Organization or team |
 | `make_work_role` | `organization`, `name`; optional: `description`, `category`, `kind`, `levels` | makes a Work Role, once for each level, or a certification |
+| `set_training` | `work_role`, `revision`; optional: `path`, `scenarios`, `builds_on` | sets what somebody finishes to be Qualified |
+| `suggest_line_items` | `work_role`, `version_id`, `revision`, `changes`; optional: `about` | changes the next version of a Skillbook, which a person approves |
+| `set_target` | `team`, `work_role`, `needs`, `was` | sets how many people a team needs |
 | `read_settings` | optional: `from` | Guildhall's settings, with a key for them |
 | `show_watchers` | `shown` | whether participants are shown who watches their screen: `yes` or `no` |
 

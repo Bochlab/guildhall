@@ -64,12 +64,13 @@ Any other agent that speaks MCP over HTTP needs the address and the header `Auth
 
 ## An agent for your Organization
 
-On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night Shift has no Work Role yet?" or "Make a table of everybody who is a Host Analyst, by team".
+On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night Shift has no Work Role yet?" "Make a table of everybody who is a Host Analyst, by team" or "Who has waited longest for a signature?".
 
 - It reads the record of the Organizations you are an Owner of. Of one you are only in, it sees what everybody in it does.
-- If you run none, your key is for **Looking at my Organization**: who is where, and who has which qualification.
+- If you run none, your key is for **Looking at my Organization**: who is where, who has which qualification, its Skillbook, and how ready the teams are.
 - With a key that may change them, it shows you what a change would do to each person before it does it. Ask your client to wait for your confirmation before `change_people`.
-- You name Owners and trainers, answer requests and invite people yourself. No key does.
+- It can draft a Skillbook: give it your list of what a Host Analyst has to show, and ask for line items a trainer can judge by. What it suggests waits in **Org** as the next version. You read it there and send it to be approved.
+- You name Owners and trainers, answer requests, invite people, sign, approve a Skillbook and certify yourself. No key does.
 
 A dashboard or a script uses the same key with the [Organizations API](api.md#organizations-api).
 

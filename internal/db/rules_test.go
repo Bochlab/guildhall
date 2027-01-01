@@ -58,7 +58,7 @@ func TestEveryWriteThatCanEndAccessIsMatched(t *testing.T) {
 		"AddAssignmentPeople": "gives", "AddAssignmentClasses": "gives", "AddCampaignCourse": "gives",
 		"InsertCourse": "a Candidate, which nobody plays", "DropCourse": "a Candidate, which nobody plays", "ApproveCourse": "gives",
 		"RetireCourse": "who started it goes on", "BringBackCourse": "gives back", "ReplaceLiveCourse": "who started it goes on", "DeleteProjectCourses": "refused while anyone used it",
-		"SetCourseScoreboard": "the scoreboard only", "TakeExam": "begins one", "SignOffExam": "the result only", "KeepStaffSittings": "a note for the signer",
+		"SetCourseScoreboard": "the scoreboard only", "TakeExam": "begins one", "SignOffExam": "the result only", "KeepStaffSittings": "a note for the signer", "ApproveSeat": "a word on a part that is over",
 	}
 	all := queries(t)
 	// Sharing a review cannot change the participant, equipment or grants.

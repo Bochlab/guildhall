@@ -4607,6 +4607,10 @@ export interface SimulationSeat {
   help?: SimulationHelp;
   feedback?: string;
   reviewedAt?: string /* RFC 3339 */;
+  /**
+   * ApprovedAt is when whoever runs it approved what they did: it counts for the Work Roles that ask for this Simulation.
+   */
+  approvedAt?: string /* RFC 3339 */;
   attempts?: SimulationAttempt[];
   counted?: number /* int64 */;
   best?: number /* int64 */;
@@ -4849,6 +4853,10 @@ export interface Holders {
    */
   answers: boolean;
   /**
+   * Book is the number of its Skillbook's version in use, 0 without one.
+   */
+  book: number /* int */;
+  /**
    * Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
    */
   levels: HolderLevel[];
@@ -4961,6 +4969,10 @@ export interface RoleRequest {
   at: string /* RFC 3339 */;
   reason: string;
   revision: number /* int64 */;
+  /**
+   * Kind is role, skillbook to open it, certify, or version for one of a Skillbook to approve, which Person changed last.
+   */
+  kind: string;
 }
 /**
  * OrgPage is what an Owner reads of their Organization besides its people (GET /api/org/{id}).
@@ -5059,6 +5071,347 @@ export interface WorkRole {
   owner: boolean;
   people: RolePerson[];
   trainers: OrgFace[];
+  pipeline: Pipeline;
+  /**
+   * BuildsOn is the Work Role a certification usually stands on, at its least level.
+   */
+  buildsOn?: RoleName;
+  /**
+   * Certifies is true for an Owner of the Organization, and not for an Admin who is none.
+   */
+  certifies: boolean;
+  /**
+   * Book is the Skillbook in use, and Preparing the version being prepared.
+   */
+  book?: BookBrief;
+  preparing?: BookBrief;
+}
+/**
+ * BookBrief is one version of a Skillbook without its line items. State is draft, review, published or replaced.
+ */
+export interface BookBrief {
+  id: number /* int64 */;
+  number: number /* int */;
+  state: string;
+  items: number /* int */;
+  publishedAt?: string /* RFC 3339 */;
+  byEmail?: string;
+  byName?: string;
+}
+/**
+ * Standing is where somebody is on the way through a Work Role. Stage is role for one that asks nothing now, training,
+ * qualified, signing, submitted or certified.
+ */
+export interface Standing {
+  stage: string;
+  /**
+   * Skillbook is closed, requested, open, submitted or certified.
+   */
+  skillbook: string;
+  qualifiedAt?: string /* RFC 3339 */;
+  certifiedAt?: string /* RFC 3339 */;
+  /**
+   * Done of Steps of the pipeline, and Signed of Items of their Skillbook at Version: the one they submitted, else the one
+   * in use. Version is 0 without a Skillbook.
+   */
+  done: number /* int */;
+  steps: number /* int */;
+  signed: number /* int */;
+  items: number /* int */;
+  version: number /* int */;
+}
+/**
+ * RoleWay is one person's way through a Work Role: for whoever decides in it (GET /api/work-roles/{id}/people/{person}/way)
+ * and for the person (GET /api/learn/roles/{id}), who reads no more than they do.
+ */
+export interface RoleWay {
+  id: number /* int64 */;
+  organizationId: number /* int64 */;
+  organization: string;
+  name: string;
+  level: string;
+  kind: string;
+  description: string;
+  archived: boolean;
+  person: OrgFace;
+  state: string;
+  revision: number /* int64 */;
+  standing: Standing;
+  pipeline: Pipeline;
+  buildsOn?: BuildsOn;
+  versionId: number /* int64 */;
+  intro: string;
+  items: BookItem[];
+  /**
+   * Trainers sign, and Last is why the Skillbook was sent back, until it is submitted again.
+   */
+  trainers: OrgFace[];
+  returned?: RoleEvent;
+  history: RoleEvent[];
+  /**
+   * What whoever asks may do now: answer requests, sign, certify, and for the person ask for the role or the Skillbook and
+   * submit.
+   */
+  answers: boolean;
+  signs: boolean;
+  certifies: boolean;
+  open: boolean;
+  askBook: boolean;
+  submit: boolean;
+}
+/**
+ * BuildsOn is the Work Role a certification usually stands on. Has is whether the person has it, at that level or above.
+ */
+export interface BuildsOn extends RoleName {
+  has: boolean;
+}
+/**
+ * BookItem is a line item of somebody's Skillbook. Meaning is what a signature is given for. One with a ScenarioID is a
+ * Simulation, with the Runs of it the person took part in. Before are signatures that count no more.
+ */
+export interface BookItem {
+  id: number /* int64 */;
+  section: string;
+  text: string;
+  meaning: number /* int */;
+  scenarioId?: number /* int64 */;
+  scenario?: string;
+  signature?: Signature;
+  before?: Signature[];
+  runs?: PipelineRun[];
+}
+/**
+ * Signature is who signed a line item, when and why it was withdrawn if it was. ByEmail is empty once whoever signed was
+ * erased: the signature counts on.
+ */
+export interface Signature {
+  id: number /* int64 */;
+  at: string /* RFC 3339 */;
+  byEmail: string;
+  byName: string;
+  byAvatar: string;
+  note?: string;
+  simulationId?: number /* int64 */;
+  simulation?: string;
+  withdrawnAt?: string /* RFC 3339 */;
+  withdrawnEmail?: string;
+  withdrawnName?: string;
+  reason?: string;
+}
+/**
+ * SignRequest signs line items of the version the page showed, each for what it asked then. One that is a Simulation is
+ * signed on the run it rests on.
+ */
+export interface SignRequest {
+  versionId: number /* int64 */;
+  items: SignItem[];
+  note: string;
+  simulationId: number /* int64 */;
+}
+/**
+ * RunItem is a line item that somebody who took part in a Simulation can have signed on it, for a trainer of their Work Role
+ * (GET /api/org/simulations/{id}/items).
+ */
+export interface RunItem extends SignItem {
+  person: OrgFace;
+  roleId: number /* int64 */;
+  role: string;
+  versionId: number /* int64 */;
+  section: string;
+  text: string;
+  signed: boolean;
+}
+/**
+ * SeatApproval approves what a participant did in a Simulation, or takes that back.
+ */
+export interface SeatApproval {
+  personId: number /* int64 */;
+  approve: boolean;
+}
+/**
+ * SignItem is a line item and its meaning.
+ */
+export interface SignItem {
+  id: number /* int64 */;
+  meaning: number /* int */;
+}
+/**
+ * SignReply says how many were signed now. What somebody else signed first stays theirs.
+ */
+export interface SignReply {
+  signed: number /* int */;
+}
+/**
+ * WithdrawRequest takes back a signature, with why.
+ */
+export interface WithdrawRequest {
+  reason: string;
+}
+/**
+ * Skillbook is that of a Work Role (GET /api/work-roles/{id}/skillbook): the version in use and, for whoever decides in the
+ * role, the one being prepared.
+ */
+export interface Skillbook {
+  id: number /* int64 */;
+  organizationId: number /* int64 */;
+  organization: string;
+  name: string;
+  level: string;
+  kind: string;
+  archived: boolean;
+  answers: boolean;
+  owner: boolean;
+  published?: BookVersion;
+  preparing?: BookVersion;
+  /**
+   * Versions are all that were published, the newest first.
+   */
+  versions: BookBrief[];
+}
+/**
+ * BookVersion is one version with its line items in order. Of one being prepared it says who changed it, why it was sent
+ * back, what publishing it means, and whether whoever asks may approve it or why not.
+ */
+export interface BookVersion extends BookBrief {
+  intro: string;
+  revision: number /* int64 */;
+  lines: BookLine[];
+  returned?: string;
+  editors?: OrgFace[];
+  changes?: number /* int */;
+  newIntro?: boolean;
+  impact?: BookImpact;
+  approve?: boolean;
+  why?: string;
+}
+/**
+ * BookLine is a line item in one version. Change says what it is beside the version before: new, asks when it asks for
+ * something else, words, moved or removed, with its Was text, who suggested it and why.
+ */
+export interface BookLine {
+  id: number /* int64 */;
+  section: string;
+  text: string;
+  meaning: number /* int */;
+  scenarioId?: number /* int64 */;
+  scenario?: string;
+  revision: number /* int64 */;
+  change?: string;
+  was?: string;
+  byEmail?: string;
+  byName?: string;
+  reason?: string;
+}
+/**
+ * BookImpact is what publishing a version means for people: who is partway, how many signatures of theirs it asks for anew,
+ * who waits to be certified on the version they submitted, and who is certified and stays so.
+ */
+export interface BookImpact {
+  partway: number /* int */;
+  signatures: number /* int */;
+  submitted: number /* int */;
+  certified: number /* int */;
+}
+/**
+ * BookChanges suggests changes to a Skillbook, which gather in the version being prepared. VersionID is the version the page
+ * showed, and 0 when there was none. A new Intro is for its Revision.
+ */
+export interface BookChanges {
+  versionId: number /* int64 */;
+  revision: number /* int64 */;
+  intro?: string;
+  changes: BookChange[];
+}
+/**
+ * BookChange changes one line item at the Revision the page showed, or with an ID of 0 adds one at the end of its section.
+ * Asks is true when it asks for something else, so that a signature for it is needed anew. With Before it goes in front of
+ * that line item of its section, and with 0 to its end. Undo takes back what the version being prepared changed in it.
+ */
+export interface BookChange {
+  id: number /* int64 */;
+  revision: number /* int64 */;
+  section: string;
+  text: string;
+  scenarioId: number /* int64 */;
+  asks: boolean;
+  removed: boolean;
+  undo: boolean;
+  before?: number /* int64 */;
+  reason: string;
+}
+/**
+ * BookDecision sends the version being prepared to be approved, sends it back, publishes or drops it, at the revision the page
+ * showed.
+ */
+export interface BookDecision {
+  versionId: number /* int64 */;
+  revision: number /* int64 */;
+  reason: string;
+}
+/**
+ * Pipeline is what a Work Role asks before Qualified: a Path and any Simulations. It gives no access. Path is the title, and
+ * empty when whoever reads may not see each of its Courses. Nobody finishes it while the Path is Hidden.
+ */
+export interface Pipeline {
+  pathId: number /* int64 */;
+  path: string;
+  hidden: boolean;
+  steps: PipelineStep[];
+}
+/**
+ * PipelineStep is one Course of the Path or one Simulation. A Course without a Title is one whoever reads may not see.
+ * Blocked says why nobody new can do it now. Status (not_started, in_progress or passed), At and Runs are of one person.
+ */
+export interface PipelineStep {
+  kind: string; // course or simulation
+  slug?: string;
+  scenarioId?: number /* int64 */;
+  title: string;
+  blocked?: string;
+  status?: string;
+  at?: string /* RFC 3339 */;
+  runs?: PipelineRun[];
+  /**
+   * Has are those in the Work Role who have done it, for whoever decides in it.
+   */
+  has?: number /* int64 */[];
+}
+/**
+ * PipelineRun is a Simulation somebody takes or took part in. Took is true once they had a Range in it.
+ */
+export interface PipelineRun {
+  id: number /* int64 */;
+  scenarioId: number /* int64 */;
+  name: string;
+  state: string;
+  startsAt: string /* RFC 3339 */;
+  took: boolean;
+  approvedAt?: string /* RFC 3339 */;
+}
+/**
+ * PipelineRequest sets the pipeline of a Work Role, with 0 for no Path. BuildsOn is the Work Role, at its least level, that a
+ * certification usually stands on: a hint to whoever certifies.
+ */
+export interface PipelineRequest {
+  pathId: number /* int64 */;
+  scenarioIds: number /* int64 */[];
+  buildsOn: number /* int64 */;
+  revision: number /* int64 */;
+}
+/**
+ * PipelineChoices are the Paths and Scenarios an Owner can choose for a pipeline.
+ */
+export interface PipelineChoices {
+  paths: PathChoice[];
+  scenarios: RoleName[];
+}
+/**
+ * PathChoice is a published Path with the titles of its Courses.
+ */
+export interface PathChoice {
+  id: number /* int64 */;
+  title: string;
+  courses: string[];
 }
 /**
  * RolePerson is a person who has, had or asks for a Work Role, with the last decision about them.
@@ -5068,10 +5421,12 @@ export interface RolePerson extends OrgFace {
   revision: number /* int64 */;
   trainer: boolean;
   last: RoleEvent;
+  standing: Standing;
 }
 /**
  * RoleEvent is one decision about a person in a Work Role: who, when and why. Kind is requested, withdrawn, approved,
- * declined, assigned or ended. ByEmail is empty once whoever decided was erased.
+ * declined, assigned or ended, qualified, book_requested, book_withdrawn, book_opened or book_declined for the Skillbook, and
+ * submitted, returned or certified. ByEmail is empty once whoever decided was erased, and for who is Qualified by what they did.
  */
 export interface RoleEvent {
   kind: string;
@@ -5084,6 +5439,73 @@ export interface RoleEvent {
    */
   person?: OrgFace;
   role?: RoleName;
+}
+/**
+ * Readiness is how many people an Organization or team has and needs in its Work Roles (GET /api/org/{id}/readiness), in sums
+ * and without a name: for everybody in the Organization.
+ */
+export interface Readiness {
+  id: number /* int64 */;
+  name: string;
+  roles: ReadyRole[];
+  /**
+   * Teams are the Organization or team itself and then those in it, each before what is in it.
+   */
+  teams: ReadyTeam[];
+}
+/**
+ * ReadyRole is a Work Role at one level, or a certification. Rank is its level from 1.
+ */
+export interface ReadyRole extends RoleName {
+  level: string;
+  rank: number /* int */;
+  kind: string;
+}
+/**
+ * ReadyTeam is one team with what it has and needs. Owner is true when whoever asks sets its targets.
+ */
+export interface ReadyTeam extends RoleName {
+  parentId: number /* int64 */;
+  within: string[];
+  people: number /* int */;
+  owner: boolean;
+  counts: ReadyLine[];
+}
+/**
+ * ReadyLine is a Work Role in one team with the teams in it: how many there are at each Stage, and how many it needs. Own is
+ * what the team needs besides the teams in it. Ready are those certified and, while the role has no Skillbook in use, those
+ * with nothing more to do in it: they fill the places needed, and Missing is how many stay open.
+ */
+export interface ReadyLine {
+  roleId: number /* int64 */;
+  role: number /* int */;
+  training: number /* int */;
+  qualified: number /* int */;
+  signing: number /* int */;
+  submitted: number /* int */;
+  certified: number /* int */;
+  ready: number /* int */;
+  own: number /* int */;
+  needs: number /* int */;
+  missing: number /* int */;
+}
+/**
+ * TargetRequest sets how many people a team needs in a Work Role besides the teams in it. 0 asks for none. Was is what the
+ * page showed.
+ */
+export interface TargetRequest {
+  roleId: number /* int64 */;
+  needs: number /* int */;
+  was: number /* int */;
+}
+/**
+ * PersonStanding is how far one person is in one Work Role, for an Owner (GET /api/org/{id}/standings/page). Since is the last thing decided or done.
+ */
+export interface PersonStanding extends OrgFace {
+  role: ReadyRole;
+  teams: RoleName[];
+  standing: Standing;
+  since: string /* RFC 3339 */;
 }
 /**
  * LevelsRequest sets the proficiency levels of an Organization, the lowest first. One with an ID keeps its Work Roles under
@@ -5125,6 +5547,10 @@ export interface TrainerRequest {
 export interface RoleDecision {
   reason: string;
   revision: number /* int64 */;
+  /**
+   * VersionID is the version of the Skillbook the page showed, to submit it.
+   */
+  versionId?: number /* int64 */;
 }
 /**
  * LearnRoles are the Work Roles of a person, and those they can ask for (GET /api/learn/roles).
@@ -5154,6 +5580,13 @@ export interface LearnRole {
    * Open is true when they can ask for it now.
    */
   open: boolean;
+  /**
+   * Standing is theirs, once they are in it. AskBook and Submit say what they can do next, and Returned that it was sent back.
+   */
+  standing?: Standing;
+  askBook: boolean;
+  submit: boolean;
+  returned: boolean;
 }
 /**
  * OrganizationRequest makes or changes an Organization, by an Admin, or a team, by whoever runs what it is in.

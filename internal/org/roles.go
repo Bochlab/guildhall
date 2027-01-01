@@ -71,12 +71,62 @@ func (o *Orgs) Role(ctx context.Context, r Reach, id int64) (api.WorkRole, error
 	if err != nil {
 		return out, err
 	}
+	ways, err := o.cat.Ways(ctx, catalog.ViewerOf(r.Person), 0)
+	if err != nil {
+		return out, err
+	}
+	signed, err := books(ctx, q, id, 0)
+	if err != nil {
+		return out, err
+	}
+	in := []int64{}
 	for _, p := range people {
 		if p.WorkRoleID == id {
-			out.People = append(out.People, api.RolePerson{OrgFace: face(p.ID, p.Email, p.Name, p.Avatar), State: p.State, Revision: p.Revision, Trainer: trains[p.ID], Last: last[at{id, p.ID}]})
+			x := api.RolePerson{OrgFace: face(p.ID, p.Email, p.Name, p.Avatar), State: p.State, Revision: p.Revision, Trainer: trains[p.ID], Last: last[at{id, p.ID}]}
+			if x.Standing = standing(w, place(p), ways, signed[p.RolePersonID]); p.State == active {
+				in = append(in, p.ID)
+			}
+			out.People = append(out.People, x)
+		}
+	}
+	out.Pipeline = ways.Among(w, in)
+	if w.BuildsOn.Valid {
+		if i := slices.IndexFunc(roles, func(x db.WorkRole) bool { return x.ID == w.BuildsOn.Int64 }); i >= 0 {
+			out.BuildsOn = &api.RoleName{ID: roles[i].ID, Name: levels.title(roles[i])}
+		} else if on, err := q.GetWorkRole(ctx, w.BuildsOn.Int64); err != nil {
+			return out, err
+		} else {
+			out.BuildsOn = &api.RoleName{ID: on.ID, Name: levels.title(on)}
+		}
+	}
+	if out.Certifies, err = o.certifies(ctx, q, r, w); err != nil {
+		return out, err
+	}
+	versions, err := q.BookVersions(ctx, id)
+	if err != nil {
+		return out, err
+	}
+	for _, v := range versions {
+		if v.State == "replaced" {
+			continue
+		}
+		b := briefOf(v)
+		lines, err := linesOf(ctx, q, v.ID)
+		if err != nil {
+			return out, err
+		}
+		if b.Items = len(lines); v.State == published {
+			out.Book = b
+		} else {
+			out.Preparing = b
 		}
 	}
 	return out, nil
+}
+
+// place is a row of ListRolePeople as the place in the Work Role that it is.
+func place(p db.ListRolePeopleRow) db.WorkRolePerson {
+	return db.WorkRolePerson{ID: p.RolePersonID, WorkRoleID: p.WorkRoleID, PersonID: p.ID, State: p.State, Revision: p.Revision, Skillbook: p.Skillbook, QualifiedAt: p.QualifiedAt, CertifiedAt: p.CertifiedAt}
 }
 
 // role reads a Work Role that r decides in, and its Organization.
@@ -269,7 +319,8 @@ func (o *Orgs) member(ctx context.Context, q *db.Queries, organization, person i
 	return db.NoRow(err, ErrNoMember)
 }
 
-// Decide approves or declines what a person asked for, or ends their Work Role. Nobody decides about themself.
+// Decide approves or declines what a person asked for, or ends their Work Role, and decides about their Skillbook
+// (decideBook). Nobody decides about themself.
 func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decision string, req api.RoleDecision) (p db.Person, err error) {
 	reason, err := text("A reason", req.Reason, maxReason, false)
 	if err != nil {
@@ -277,7 +328,7 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 	}
 	from, to, kind := requested, active, "approved"
 	switch decision {
-	case "approve":
+	case "approve", "qualify", "open-skillbook", "decline-skillbook", "certify", "return":
 	case "decline":
 		to, kind = declined, "declined"
 	case "end":
@@ -294,7 +345,7 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 			return ErrOwnersOnly
 		case person == r.ID:
 			return ErrYourself
-		case reason == "" && decision != "approve":
+		case reason == "" && (decision == "decline" || decision == "end"):
 			return ErrReason
 		}
 		if p, err = q.GetPerson(ctx, person); err != nil {
@@ -303,6 +354,9 @@ func (o *Orgs) Decide(ctx context.Context, who Asker, role, person int64, decisi
 		at, err := q.GetRolePerson(ctx, db.GetRolePersonParams{WorkRoleID: role, PersonID: person})
 		if err != nil {
 			return db.NoRow(err, ErrChanged)
+		}
+		if decision != "approve" && decision != "decline" && decision != "end" {
+			return o.decideBook(ctx, q, r, w, at, decision, req, reason)
 		}
 		if at.State != from || at.Revision != req.Revision {
 			return ErrChanged
@@ -330,7 +384,10 @@ func (o *Orgs) move(ctx context.Context, q *db.Queries, at db.WorkRolePerson, to
 	} else if n == 0 {
 		return ErrChanged
 	}
-	return q.AddRoleEvent(ctx, db.AddRoleEventParams{RolePersonID: at.ID, Kind: kind, ByID: sql.NullInt64{Int64: by, Valid: true}, At: db.At(clock.Now()), Reason: reason})
+	if err := q.AddRoleEvent(ctx, db.AddRoleEventParams{RolePersonID: at.ID, Kind: kind, ByID: sql.NullInt64{Int64: by, Valid: true}, At: db.At(clock.Now()), Reason: reason}); err != nil || to != active {
+		return err
+	}
+	return catalog.RecordQualified(ctx, q, at.PersonID, at.WorkRoleID) // with what they did before
 }
 
 // stands is a person's place in a Work Role, with an ID of 0 when they never had to do with it.
@@ -343,10 +400,10 @@ func stands(ctx context.Context, q *db.Queries, role, person int64) (db.WorkRole
 }
 
 // Learn is the Work Roles of a person and those of their Organizations, which they can ask for.
-func (o *Orgs) Learn(ctx context.Context, person int64) (api.LearnRoles, error) {
+func (o *Orgs) Learn(ctx context.Context, person db.Person) (api.LearnRoles, error) {
 	out := api.LearnRoles{Organizations: []string{}, Roles: []api.LearnRole{}}
 	q := db.Or(ctx, o.pool)
-	belongs, err := q.OrganizationsOf(ctx, person)
+	belongs, err := q.OrganizationsOf(ctx, person.ID)
 	if err != nil {
 		return out, err
 	}
@@ -355,11 +412,19 @@ func (o *Orgs) Learn(ctx context.Context, person int64) (api.LearnRoles, error) 
 		in[x.ID] = true
 		out.Organizations = append(out.Organizations, x.Name)
 	}
-	held, err := q.RolesOf(ctx, person)
+	held, err := q.RolesOf(ctx, person.ID)
 	if err != nil || len(belongs)+len(held) == 0 {
 		return out, err
 	}
-	last, err := o.lastEvents(ctx, q, 0, person)
+	ways, err := o.cat.Ways(ctx, catalog.ViewerOf(person), person.ID)
+	if err != nil {
+		return out, err
+	}
+	signed, err := books(ctx, q, 0, person.ID)
+	if err != nil {
+		return out, err
+	}
+	last, err := o.lastEvents(ctx, q, 0, person.ID)
 	if err != nil {
 		return out, err
 	}
@@ -382,10 +447,16 @@ func (o *Orgs) Learn(ctx context.Context, person int64) (api.LearnRoles, error) 
 				continue
 			}
 			x := api.LearnRole{ID: w.ID, Name: w.Name, Level: levels.of(w), Kind: w.Kind, Description: w.Description, Organization: strings.Join(append(names[og.ID], og.Name), ", "), Archived: w.ArchivedAt.Valid || og.RetiredAt.Valid}
-			if i := slices.IndexFunc(held, func(h db.RolesOfRow) bool { return h.WorkRoleID == w.ID }); i >= 0 {
+			if i := slices.IndexFunc(held, func(h db.WorkRolePerson) bool { return h.WorkRoleID == w.ID }); i >= 0 {
 				x.State, x.Revision = held[i].State, held[i].Revision
-				if e, ok := last[at{w.ID, person}]; ok {
+				if e, ok := last[at{w.ID, person.ID}]; ok {
 					x.Last = &e
+				}
+				if x.State == active {
+					s := standing(w, held[i], ways, signed[held[i].ID])
+					x.Standing = &s
+					x.AskBook, x.Submit = next(held[i], !x.Archived, s)
+					x.Returned = held[i].Skillbook == opened && x.Last != nil && x.Last.Kind == "returned"
 				}
 			}
 			x.Open = in[og.ID] && !x.Archived && x.State != active && x.State != requested
@@ -397,7 +468,8 @@ func (o *Orgs) Learn(ctx context.Context, person int64) (api.LearnRoles, error) 
 	return out, nil
 }
 
-// Ask has a person ask for a Work Role, or with step withdraw takes that back. To ask twice is to ask once.
+// Ask has a person ask for a Work Role, or with step withdraw takes that back, and go on with its Skillbook (askBook). To ask
+// twice is to ask once.
 func (o *Orgs) Ask(ctx context.Context, who Asker, role int64, step string, req api.RoleDecision) (changed bool, err error) {
 	reason, err := text("A reason", req.Reason, maxReason, false)
 	if err != nil {
@@ -423,7 +495,15 @@ func (o *Orgs) Ask(ctx context.Context, who Asker, role int64, step string, req 
 		if err != nil {
 			return err
 		}
-		if step != "ask" || w.ArchivedAt.Valid || og.RetiredAt.Valid {
+		if w.ArchivedAt.Valid || og.RetiredAt.Valid {
+			return ErrNotOpen
+		}
+		switch step {
+		case "ask":
+		case "ask-skillbook", "withdraw-skillbook", "submit":
+			changed = true
+			return o.askBook(ctx, q, w, at, step, req, reason)
+		default:
 			return ErrNotOpen
 		}
 		if err := o.member(ctx, q, w.OrganizationID, r.ID); err != nil {

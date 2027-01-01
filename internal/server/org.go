@@ -2,15 +2,19 @@ package server
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 	"github.com/Bochlab/guildhall/internal/catalog"
+	"github.com/Bochlab/guildhall/internal/clock"
 	"github.com/Bochlab/guildhall/internal/identity"
 	"github.com/Bochlab/guildhall/internal/org"
 )
@@ -63,11 +67,11 @@ func (s *Server) orgErr(w http.ResponseWriter, r *http.Request, p identity.Perso
 		fail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, org.ErrNotFound), errors.Is(err, org.ErrNoMember):
 		fail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself):
+	case errors.Is(err, org.ErrOwnersOnly), errors.Is(err, org.ErrYourself), errors.Is(err, org.ErrTrainersOnly), errors.Is(err, org.ErrCertify), errors.Is(err, org.ErrEditor):
 		s.forbid(w, r, p, err.Error())
-	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen):
+	case errors.Is(err, org.ErrLastOwner), errors.Is(err, org.ErrChanged), errors.Is(err, org.ErrNotYet), errors.Is(err, org.ErrTaken), errors.Is(err, org.ErrLevelUsed), errors.Is(err, org.ErrNotOpen), errors.Is(err, org.ErrNotSigning), errors.Is(err, org.ErrUnsigned), errors.Is(err, org.ErrNoBook):
 		fail(w, http.StatusConflict, err.Error())
-	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen):
+	case errors.As(err, &bad), errors.Is(err, org.ErrReason), errors.Is(err, catalog.ErrTooManyChosen), errors.Is(err, catalog.ErrPipeline):
 		fail(w, http.StatusBadRequest, err.Error())
 	default:
 		return s.classErr(w, err)
@@ -276,8 +280,169 @@ func (s *Server) decideRole(w http.ResponseWriter, r *http.Request, p identity.P
 	}
 }
 
+// roleWay is one person's way through a Work Role, for whoever decides in it.
+func (s *Server) roleWay(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Way(r.Context(), reach, pathID(r), pathPerson(r))
+}
+
+// signItems signs line items of somebody's Skillbook.
+func (s *Server) signItems(w http.ResponseWriter, r *http.Request, p identity.Person, req api.SignRequest) {
+	n, who, err := s.orgs.Sign(r.Context(), s.asker(r), pathID(r), pathPerson(r), req)
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	if n > 0 {
+		s.audit(r, "skillbook.sign", p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d, %d line items", pathID(r), n))
+	}
+	reply(w, http.StatusOK, api.SignReply{Signed: n})
+}
+
+// withdrawSignature takes back a signature given by mistake.
+func (s *Server) withdrawSignature(w http.ResponseWriter, r *http.Request, p identity.Person, req api.WithdrawRequest) {
+	id, _ := strconv.ParseInt(r.PathValue("signature"), 10, 64)
+	who, err := s.orgs.Withdraw(r.Context(), s.asker(r), pathID(r), pathPerson(r), id, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "skillbook.withdraw_signature", p.Email, "person", who.Email, "reason", fmt.Sprintf("role:%d, signature:%d", pathID(r), id))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// readiness is what an Organization has and needs, in sums.
+func (s *Server) readiness(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Readiness(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) setTarget(w http.ResponseWriter, r *http.Request, p identity.Person, req api.TargetRequest) {
+	if s.orgErr(w, r, p, s.orgs.SetTarget(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "organization.target", p.Email, "organization", pathID(r), "reason", fmt.Sprintf("role:%d, needs %d", req.RoleID, req.Needs))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// standings is a page of who is how far. ?only= is stage:NAME, role:ID, team:ID, quiet:DAYS or several with a comma.
+func (s *Server) standings(r *http.Request, reach org.Reach) (any, error) {
+	all, err := s.orgs.Standings(r.Context(), reach, pathID(r))
+	if err != nil {
+		return nil, err
+	}
+	return standingsPage(r, all), nil
+}
+
+func standingsPage(r *http.Request, all []api.PersonStanding) api.Page[api.PersonStanding] {
+	return pageOf(r, all, func(p api.PersonStanding) []string {
+		texts := []string{p.Email, p.Name, p.Role.Name, p.Role.Level}
+		for _, t := range p.Teams {
+			texts = append(texts, t.Name)
+		}
+		return texts
+	}, []string{"stage:role", "stage:training", "stage:qualified", "stage:signing", "stage:submitted", "stage:certified"}, func(p api.PersonStanding, only string) bool {
+		for name := range strings.SplitSeq(only, ",") {
+			kind, target, _ := strings.Cut(name, ":")
+			id, _ := strconv.ParseInt(target, 10, 64)
+			switch {
+			case kind == "stage" && p.Standing.Stage == target:
+			case kind == "role" && p.Role.ID == id:
+			case kind == "team" && slices.ContainsFunc(p.Teams, func(t api.RoleName) bool { return t.ID == id }):
+			case kind == "quiet" && id > 0 && p.Standing.Stage != "certified" && clock.Now().Sub(p.Since) > time.Duration(id)*24*time.Hour:
+			default:
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// standingsFile is the same as a CSV file, with everybody that the filters leave. Each one is audited.
+func (s *Server) standingsFile(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	reach, ok := s.reach(w, r)
+	if !ok {
+		return
+	}
+	all, err := s.orgs.Standings(r.Context(), reach, pathID(r))
+	if !s.orgErr(w, r, p, err) {
+		return
+	}
+	every := r.Clone(r.Context())
+	every.Form = url.Values{"search": {r.FormValue("search")}, "only": {r.FormValue("only")}, "limit": {strconv.Itoa(len(all))}}
+	s.audit(r, "organization.export", p.Email, "organization", pathID(r))
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="readiness.csv"`)
+	w.Header().Set("Cache-Control", "private, no-store")
+	out := csv.NewWriter(w)
+	_ = out.Write([]string{"Name", "Email", "Work Role", "Level", "Stage", "Steps done", "Steps", "Signed", "Line items", "Skillbook version", "Last change", "Qualified", "Certified"})
+	day := func(t *time.Time) string {
+		if t == nil || t.IsZero() {
+			return ""
+		}
+		return t.Format(time.DateOnly)
+	}
+	for _, x := range standingsPage(every, all).Items {
+		st := x.Standing
+		_ = out.Write([]string{cell(x.Name), cell(x.Email), cell(x.Role.Name), cell(x.Role.Level), st.Stage, strconv.Itoa(st.Done), strconv.Itoa(st.Steps), strconv.Itoa(st.Signed), strconv.Itoa(st.Items), strconv.Itoa(st.Version), day(&x.Since), day(st.QualifiedAt), day(st.CertifiedAt)})
+	}
+	out.Flush()
+}
+
+// cell is text that a spreadsheet does not take for a formula.
+func cell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
+
+// runItems are the line items that participants of a Simulation can have signed on it.
+func (s *Server) runItems(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.RunItems(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) pipelineChoices(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.PipelineChoices(r.Context(), reach)
+}
+
+func (s *Server) setPipeline(w http.ResponseWriter, r *http.Request, p identity.Person, req api.PipelineRequest) {
+	if s.orgErr(w, r, p, s.orgs.Pipeline(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "role.pipeline", p.Email, "role", pathID(r))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) skillbook(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Skillbook(r.Context(), reach, pathID(r))
+}
+
+func (s *Server) skillbookVersion(r *http.Request, reach org.Reach) (any, error) {
+	n, _ := strconv.Atoi(r.PathValue("number"))
+	return s.orgs.BookVersion(r.Context(), reach, pathID(r), n)
+}
+
+// changeSkillbook suggests changes, which gather in the version being prepared.
+func (s *Server) changeSkillbook(w http.ResponseWriter, r *http.Request, p identity.Person, req api.BookChanges) {
+	if s.orgErr(w, r, p, s.orgs.ChangeBook(r.Context(), s.asker(r), pathID(r), req)) {
+		s.audit(r, "skillbook.change", p.Email, "role", pathID(r), "reason", fmt.Sprintf("%d changes", len(req.Changes)))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) decideSkillbook(w http.ResponseWriter, r *http.Request, p identity.Person, req api.BookDecision) {
+	decision := r.PathValue("decision")
+	number, err := s.orgs.DecideBook(r.Context(), s.asker(r), pathID(r), decision, req)
+	if s.orgErr(w, r, p, err) {
+		s.audit(r, "skillbook."+decision, p.Email, "role", pathID(r), "reason", fmt.Sprintf("version %d", number))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// learnRole is the way of the person through one Work Role.
+func (s *Server) learnRole(w http.ResponseWriter, r *http.Request, p identity.Person) {
+	v, err := s.orgs.LearnWay(r.Context(), p, pathID(r))
+	if s.orgErr(w, r, p, err) {
+		reply(w, http.StatusOK, v)
+	}
+}
+
 func (s *Server) learnRoles(r *http.Request, p identity.Person) (any, error) {
-	return s.orgs.Learn(r.Context(), p.ID)
+	return s.orgs.Learn(r.Context(), p)
 }
 
 // askRole has the person ask for a Work Role, or take that back.

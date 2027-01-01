@@ -697,6 +697,12 @@ type RangeCheck struct {
 	Source   string
 }
 
+type ReadinessTarget struct {
+	OrganizationID int64
+	WorkRoleID     int64
+	Needs          int32
+}
+
 type RecordExport struct {
 	ID        int64
 	Kind      string
@@ -891,11 +897,65 @@ type SimulationSeat struct {
 	Feedback       string
 	ReviewedAt     Time
 	Access         string
+	ApprovedAt     Time
+	ApprovedBy     sql.NullInt64
 }
 
 type SimulationStaff struct {
 	SimulationID int64
 	PersonID     int64
+}
+
+type SkillbookEditor struct {
+	VersionID int64
+	PersonID  int64
+}
+
+type SkillbookItem struct {
+	ID         int64
+	WorkRoleID int64
+}
+
+type SkillbookLine struct {
+	VersionID  int64
+	ItemID     int64
+	Position   int32
+	Section    string
+	Text       string
+	Meaning    int32
+	ScenarioID sql.NullInt64
+	Removed    bool
+	Revision   int64
+	ChangedBy  sql.NullInt64
+	Reason     string
+}
+
+type SkillbookSignature struct {
+	ID              int64
+	RolePersonID    int64
+	ItemID          int64
+	Meaning         int32
+	SignedBy        sql.NullInt64
+	SignedAt        Time
+	Note            string
+	SimulationID    sql.NullInt64
+	WithdrawnAt     Time
+	WithdrawnBy     sql.NullInt64
+	WithdrawnReason string
+}
+
+type SkillbookVersion struct {
+	ID          int64
+	WorkRoleID  int64
+	Number      int32
+	State       string
+	Intro       string
+	SentAt      Time
+	SentBy      sql.NullInt64
+	Returned    string
+	Revision    int64
+	PublishedAt Time
+	PublishedBy sql.NullInt64
 }
 
 type Source struct {
@@ -975,6 +1035,7 @@ type WorkRole struct {
 	ArchivedAt     Time
 	Category       string
 	Kind           string
+	BuildsOn       sql.NullInt64
 }
 
 type WorkRoleEvent struct {
@@ -994,6 +1055,13 @@ type WorkRolePerson struct {
 	Skillbook   string
 	QualifiedAt Time
 	Revision    int64
+	VersionID   sql.NullInt64
+	CertifiedAt Time
+}
+
+type WorkRoleScenario struct {
+	WorkRoleID int64
+	ScenarioID int64
 }
 
 type WorkRoleTrainer struct {

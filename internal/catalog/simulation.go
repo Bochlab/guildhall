@@ -494,6 +494,9 @@ func (c *Catalog) Simulations(ctx context.Context, by identity.Login, learn bool
 				seat.ReviewedAt = &r.ReviewedAt.Time
 				seat.Feedback = r.Feedback
 			}
+			if r.ApprovedAt.Valid {
+				seat.ApprovedAt = &r.ApprovedAt.Time
+			}
 		}
 		if !learn {
 			seat.Readiness = readiness(r)

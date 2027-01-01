@@ -4,7 +4,7 @@ import type { AuditEvent } from "@/api/types"
 export const GROUPS: [prefix: string, one: string, all: string][] = [
   ["login", "Sign-in", "Sign-ins"], ["logout", "Sign-out", "Sign-outs"], ["sessions", "Sign-ins", "Signing everyone out"], ["setup", "Setup", "Setup"],
   ["person", "Person", "People"], ["class", "Class", "Classes"], ["assignment", "Assignment", "Assignments"], ["exam", "Exam", "Exams"],
-  ["organization", "Organization", "Organizations"], ["role", "Qualification", "Qualifications"],
+  ["organization", "Organization", "Organizations"], ["role", "Qualification", "Qualifications"], ["skillbook", "Skillbook", "Skillbooks"],
   ["campaign", "Campaign", "Campaign assessments"],
   ["scenario", "Scenario", "Scenarios"], ["simulation", "Simulation", "Simulations"],
   ["path", "Path", "Paths"], ["guide", "Instructor guide", "Instructor guides"],

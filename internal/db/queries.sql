@@ -2702,7 +2702,7 @@ WHERE r.id = @range_id AND r.person_id = @person_id AND r.person_id = z.person_i
 
 -- name: SimulationRoster :many
 SELECT s.*, z.person_id, z.range_id, z.last_range, z.problem, z.access, p.email, p.name AS person_name, p.avatar AS person_avatar, r.state_since,
- z.feedback,z.reviewed_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
+ z.feedback,z.reviewed_at,z.approved_at,help.requested,help.acknowledged,help.resolved,CAST(coalesce(help.task,'') AS text) AS current_task,
  sc.minutes, sc.rules, sc.resources, CAST(coalesce(c.style,'') AS text) AS style,
  CAST(coalesce(m.observation,'') AS text) AS removal,
  z.retry_at, z.removal_stalled,
@@ -3045,7 +3045,7 @@ DELETE FROM work_role_trainers WHERE work_role_id = $1 AND person_id = $2;
 
 -- name: ListRolePeople :many
 -- Everyone who has or had a Work Role of an Organization, or with 0 of any.
-SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
+SELECT r.id AS role_person_id, r.work_role_id, w.organization_id, r.state, r.revision, r.skillbook, r.qualified_at, r.certified_at, p.id, p.email, p.name, p.avatar, p.disabled, p.deleting
 FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id JOIN people p ON p.id = r.person_id
 WHERE CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization_id ORDER BY p.email, w.key;
 
@@ -3079,9 +3079,166 @@ WHERE (CAST(@organization_id AS bigint) = 0 OR w.organization_id = @organization
 
 -- name: RolesOf :many
 -- What one person has, had or asked for in the Work Roles in use.
-SELECT r.work_role_id, r.state, r.revision FROM work_role_people r WHERE r.person_id = $1;
+SELECT * FROM work_role_people WHERE person_id = $1;
 
 -- name: OrganizationsOf :many
 -- The Organizations a person belongs to, those not retired.
 SELECT o.* FROM organizations o JOIN organization_people m ON m.organization_id = o.id
 WHERE m.person_id = $1 AND o.retired_at IS NULL ORDER BY o.key;
+
+-- name: PipelineScenarios :many
+-- The Simulations of the pipeline of a Work Role, or with 0 of all.
+SELECT * FROM work_role_scenarios WHERE CAST(@work_role_id AS bigint) = 0 OR work_role_id = @work_role_id ORDER BY work_role_id, scenario_id;
+
+-- name: AddPipelineScenario :exec
+INSERT INTO work_role_scenarios (work_role_id, scenario_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: ClearPipelineScenarios :exec
+DELETE FROM work_role_scenarios WHERE work_role_id = $1;
+
+-- name: SetPipeline :execrows
+UPDATE work_roles SET path_id = sqlc.narg(path_id), builds_on = sqlc.narg(builds_on), revision = revision + 1 WHERE id = @id AND revision = @base;
+
+-- name: ListPersonRuns :many
+-- The Simulations a person takes or took part in, or with 0 everybody, those cancelled left out.
+SELECT z.person_id, z.simulation_id, s.scenario_id, s.name, s.state, s.starts_at, z.access, z.last_range, z.approved_at FROM simulation_seats z JOIN simulations s ON s.id = z.simulation_id
+WHERE NOT s.cancelled AND (CAST(@person_id AS bigint) = 0 OR z.person_id = @person_id) ORDER BY s.starts_at DESC, s.id DESC;
+
+-- name: ApproveSeat :execrows
+-- Only what somebody did with equipment of their own can be approved.
+UPDATE simulation_seats SET approved_at = sqlc.narg(approved_at), approved_by = sqlc.narg(approved_by)
+WHERE simulation_id = @simulation_id AND person_id = @person_id AND last_range <> 0 AND (approved_at IS NULL) = CAST(@fresh AS boolean)
+AND EXISTS (SELECT 1 FROM simulations s WHERE s.id = @simulation_id AND s.state IN ('live', 'ended') AND NOT s.cancelled);
+
+-- name: Unqualified :many
+-- Who is in a Work Role in use that has a pipeline and is not Qualified yet: one person or with 0 all, in one role or with 0 all.
+SELECT r.id, r.work_role_id, r.person_id FROM work_role_people r JOIN work_roles w ON w.id = r.work_role_id
+WHERE r.state = 'active' AND r.qualified_at IS NULL AND w.archived_at IS NULL
+AND (w.path_id IS NOT NULL OR EXISTS (SELECT 1 FROM work_role_scenarios s WHERE s.work_role_id = w.id))
+AND (CAST(@person_id AS bigint) = 0 OR r.person_id = @person_id) AND (CAST(@work_role_id AS bigint) = 0 OR r.work_role_id = @work_role_id) ORDER BY r.id;
+
+-- name: Qualify :execrows
+-- Once: what changes later leaves the day as it is.
+UPDATE work_role_people SET qualified_at = @at, revision = revision + 1 WHERE id = @id AND state = 'active' AND qualified_at IS NULL;
+
+-- name: BookVersions :many
+-- The versions of the Skillbook of a Work Role, or with 0 of all, the newest first.
+SELECT v.*, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name,
+    CAST(coalesce(x.email, '') AS text) AS sent_email, CAST(coalesce(x.name, '') AS text) AS sent_name, CAST(coalesce(x.avatar, '') AS text) AS sent_avatar
+FROM skillbook_versions v LEFT JOIN people p ON p.id = v.published_by LEFT JOIN people x ON x.id = v.sent_by
+WHERE CAST(@work_role_id AS bigint) = 0 OR v.work_role_id = @work_role_id ORDER BY v.work_role_id, v.number DESC;
+
+-- name: BookLines :many
+-- The line items of one version in their order, also those it removed.
+SELECT l.*, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name FROM skillbook_lines l LEFT JOIN people p ON p.id = l.changed_by
+WHERE l.version_id = $1 ORDER BY l.position, l.item_id;
+
+-- name: BookEditors :many
+SELECT e.version_id, p.id, p.email, p.name, p.avatar FROM skillbook_editors e JOIN people p ON p.id = e.person_id JOIN skillbook_versions v ON v.id = e.version_id
+WHERE v.state IN ('draft', 'review') ORDER BY e.version_id, p.email;
+
+-- name: AddBookEditor :exec
+INSERT INTO skillbook_editors (version_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: PrepareBook :one
+INSERT INTO skillbook_versions (work_role_id, number, state, intro) VALUES ($1, $2, 'draft', $3) RETURNING id;
+
+-- name: CopyBookLines :exec
+-- The next version starts as the one in use, without what that removed.
+INSERT INTO skillbook_lines (version_id, item_id, position, section, text, meaning, scenario_id, revision)
+SELECT CAST(@to_version AS bigint), l.item_id, l.position, l.section, l.text, l.meaning, l.scenario_id, l.revision FROM skillbook_lines l WHERE l.version_id = @from_version AND NOT l.removed;
+
+-- name: AddBookItem :one
+INSERT INTO skillbook_items (work_role_id) VALUES ($1) RETURNING id;
+
+-- name: AddBookLine :exec
+INSERT INTO skillbook_lines (version_id, item_id, position, section, text, scenario_id, changed_by, reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: ChangeBookLine :exec
+UPDATE skillbook_lines SET section = @section, text = @text, meaning = @meaning, scenario_id = sqlc.narg(scenario_id), removed = @removed, changed_by = sqlc.narg(changed_by), reason = @reason, revision = revision + 1
+WHERE version_id = @version_id AND item_id = @item_id;
+
+-- name: PlaceBookLine :exec
+UPDATE skillbook_lines SET position = @position WHERE version_id = @version_id AND item_id = @item_id AND position <> @position;
+
+-- name: DropBookLine :exec
+DELETE FROM skillbook_lines WHERE version_id = $1 AND item_id = $2;
+
+-- name: DropLooseItems :exec
+-- Line items that no version has.
+DELETE FROM skillbook_items WHERE work_role_id = $1 AND NOT EXISTS (SELECT 1 FROM skillbook_lines l WHERE l.item_id = skillbook_items.id);
+
+-- name: SetBookIntro :exec
+UPDATE skillbook_versions SET intro = $2 WHERE id = $1;
+
+-- name: TouchBook :exec
+UPDATE skillbook_versions SET revision = revision + 1 WHERE id = $1;
+
+-- name: MoveBook :execrows
+-- Sends a version to be approved, or back.
+UPDATE skillbook_versions SET state = @state, returned = @returned, sent_at = sqlc.narg(sent_at), sent_by = sqlc.narg(sent_by), revision = revision + 1 WHERE id = @id AND revision = @base AND state = @was;
+
+-- name: ReplaceBook :exec
+UPDATE skillbook_versions SET state = 'replaced' WHERE work_role_id = $1 AND state = 'published';
+
+-- name: PublishBook :execrows
+UPDATE skillbook_versions SET state = 'published', published_at = @at, published_by = @by_id, revision = revision + 1 WHERE id = @id AND revision = @base AND state = 'review';
+
+-- name: DropBook :execrows
+DELETE FROM skillbook_versions WHERE id = @id AND revision = @base AND state IN ('draft', 'review');
+
+-- name: BookStandings :many
+-- How many line items of their Skillbook each person in a Work Role has signed: of the version they submitted, else of the one
+-- in use. Of one Work Role and one person, or with 0 of all.
+SELECT r.id, v.id AS version_id, v.number, count(*) AS items, count(s.id) AS signed
+FROM work_role_people r JOIN skillbook_versions v ON v.id = coalesce(r.version_id, (SELECT p.id FROM skillbook_versions p WHERE p.work_role_id = r.work_role_id AND p.state = 'published'))
+JOIN skillbook_lines l ON l.version_id = v.id AND NOT l.removed
+LEFT JOIN skillbook_signatures s ON s.role_person_id = r.id AND s.item_id = l.item_id AND s.meaning = l.meaning AND s.withdrawn_at IS NULL
+WHERE (CAST(@work_role_id AS bigint) = 0 OR r.work_role_id = @work_role_id) AND (CAST(@person_id AS bigint) = 0 OR r.person_id = @person_id)
+GROUP BY r.id, v.id, v.number;
+
+-- name: BookSignatures :many
+-- Every signature somebody has in a Work Role, also those withdrawn, the last first.
+SELECT s.*, CAST(coalesce(p.email, '') AS text) AS by_email, CAST(coalesce(p.name, '') AS text) AS by_name, CAST(coalesce(p.avatar, '') AS text) AS by_avatar,
+    CAST(coalesce(x.email, '') AS text) AS withdrawn_email, CAST(coalesce(x.name, '') AS text) AS withdrawn_name, CAST(coalesce(m.name, '') AS text) AS simulation
+FROM skillbook_signatures s LEFT JOIN people p ON p.id = s.signed_by LEFT JOIN people x ON x.id = s.withdrawn_by LEFT JOIN simulations m ON m.id = s.simulation_id
+WHERE s.role_person_id = $1 ORDER BY s.id DESC;
+
+-- name: PartwaySignatures :many
+-- What counts for whoever has the Skillbook of a Work Role open.
+SELECT s.role_person_id, s.item_id, s.meaning FROM skillbook_signatures s JOIN work_role_people r ON r.id = s.role_person_id
+WHERE r.work_role_id = $1 AND r.state = 'active' AND r.skillbook = 'open' AND s.withdrawn_at IS NULL;
+
+-- name: SignItem :execrows
+-- Once for what an item asks: whoever signs at the same moment changes nothing.
+INSERT INTO skillbook_signatures (role_person_id, item_id, meaning, signed_by, signed_at, note, simulation_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (role_person_id, item_id, meaning) WHERE withdrawn_at IS NULL DO NOTHING;
+
+-- name: WithdrawSignature :execrows
+UPDATE skillbook_signatures SET withdrawn_at = @at, withdrawn_by = @by_id, withdrawn_reason = @reason WHERE id = @id AND role_person_id = @role_person_id AND withdrawn_at IS NULL;
+
+-- name: BookPeople :many
+-- Where everybody in a Work Role is with its Skillbook.
+SELECT r.id, r.person_id, r.skillbook FROM work_role_people r WHERE r.work_role_id = $1 AND r.state = 'active' AND r.skillbook IN ('open', 'submitted', 'certified') ORDER BY r.id;
+
+-- name: TrainsRole :one
+-- Whether somebody is ticked as a trainer of a Work Role, whatever else they may do.
+SELECT CAST(EXISTS (SELECT 1 FROM work_role_trainers t WHERE t.work_role_id = $1 AND t.person_id = $2) AS boolean);
+
+-- name: SetSkillbook :execrows
+-- The Skillbook of somebody in a Work Role: asked for, open, submitted on a version, sent back or certified.
+UPDATE work_role_people SET skillbook = @skillbook, version_id = sqlc.narg(version_id), certified_at = sqlc.narg(certified_at), revision = revision + 1
+WHERE id = @id AND revision = @base AND state = 'active' AND skillbook = @was;
+
+-- name: TouchRolePerson :exec
+UPDATE work_role_people SET revision = revision + 1 WHERE id = $1;
+
+-- name: ListTargets :many
+-- How many people each team needs in each Work Role, itself.
+SELECT * FROM readiness_targets ORDER BY organization_id, work_role_id;
+
+-- name: SetTarget :exec
+INSERT INTO readiness_targets (organization_id, work_role_id, needs) VALUES ($1, $2, $3) ON CONFLICT (organization_id, work_role_id) DO UPDATE SET needs = excluded.needs;
+
+-- name: ClearTarget :exec
+DELETE FROM readiness_targets WHERE organization_id = $1 AND work_role_id = $2;
