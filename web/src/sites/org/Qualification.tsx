@@ -127,7 +127,7 @@ function HolderRow({ p, beside, list, steps, w, is }: { p: Holder; beside: strin
   return (
     <>
       <tr>
-        <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{p.disabled && <> <Badge tone="dim">Disabled</Badge></>}</>} /></td>
+        <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{p.disabled && <> <Badge tone="bad">Disabled</Badge></>}</>} /></td>
         {p.teams.length ? <Cell label="Team">{p.teams.map((t) => <span key={t.id} className="block">{t.name}</span>)}</Cell> : <NoCell />}
         {list.length ? <Cell label={beside}>{roles.map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={steps} />}</span>)}{certifications.length > 0 && <Certified list={certifications} />}</Cell> : <NoCell />}
         {w && (is ? <><Since p={is} /><td><Acts w={w} p={is} open={open} setOpen={setOpen} /></td></> : <><NoCell /><td /></>)}

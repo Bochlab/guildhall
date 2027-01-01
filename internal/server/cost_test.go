@@ -117,10 +117,12 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 	class := a.newClass(admin, "Night shift").body["id"]
 	id := a.testDeploy(admin, a.publishedDesign(admin, "kali-desktop")["id"])
 	soc := a.organization(admin, "SOC", "ann@example.com")
+	role := soc.role("Analyst")
 	fill := map[string]string{
 		"GET /api/org/{id}":                     fmt.Sprint(soc.id),
 		"GET /api/org/{id}/people/page":         fmt.Sprint(soc.id),
-		"GET /api/work-roles/{id}":              fmt.Sprint(soc.role("Analyst")),
+		"GET /api/work-roles/{id}":              fmt.Sprint(role),
+		"GET /api/work-roles/{id}/holders/page": fmt.Sprint(role),
 		"GET /api/teach/simulations/{id}":       "1",
 		"GET /api/learn/simulations/{id}":       "1",
 		"GET /api/ranges/{id}":                  fmt.Sprint(id),
