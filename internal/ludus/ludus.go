@@ -483,7 +483,9 @@ func (c *Client) AllRanges(ctx context.Context) ([]Range, error) {
 // in both so the call reads the same as every other Range call.
 func (c *Client) CreateRange(ctx context.Context, userID, rangeID, name string, number int) error {
 	body, _ := json.Marshal(map[string]any{"rangeID": rangeID, "name": name, "rangeNumber": number, "userID": []string{userID}})
-	return c.once(ctx, http.MethodPost, "/ranges/create"+rangeQuery(userID, ""), "application/json", bytes.NewReader(body))
+	return c.alone(ctx, 0, func(ctx context.Context) error {
+		return c.once(ctx, http.MethodPost, "/ranges/create"+rangeQuery(userID, ""), "application/json", bytes.NewReader(body))
+	}, userID)
 }
 
 // GetRange returns one Range as userID sees it.
@@ -620,23 +622,39 @@ func (c *Client) Logs(ctx context.Context, userID, rangeID string, cursor int) (
 	return out.Result, out.Cursor, err
 }
 
-// Assign grants userID access to the Range. The router must be up or never deployed yet (409 otherwise).
+// Assign grants userID access to the Range. The router must be up or never deployed yet (409 otherwise). Ludus saves
+// the user at its start, and once more when it fails, which can be many seconds later: only other changes wait for that.
 func (c *Client) Assign(ctx context.Context, userID, rangeID string) error {
-	return c.Do(ctx, http.MethodPost, "/ranges/assign/"+url.PathEscape(userID)+"/"+url.PathEscape(rangeID), "", nil, nil)
+	return c.alone(ctx, saves, func(ctx context.Context) error {
+		return c.Do(ctx, http.MethodPost, "/ranges/assign/"+url.PathEscape(userID)+"/"+url.PathEscape(rangeID), "", nil, nil)
+	}, "", userID)
 }
 
-// Revoke removes userID's access to the Range. Like Assign, it needs the router up.
+// Revoke removes userID's access to the Range. Like Assign, it needs the router up, or no router at all: then it takes a
+// second. Ludus saves the user as it does for Assign.
 func (c *Client) Revoke(ctx context.Context, userID, rangeID string) error {
-	return c.Do(ctx, http.MethodDelete, "/ranges/revoke/"+url.PathEscape(userID)+"/"+url.PathEscape(rangeID), "", nil, nil)
+	return c.alone(ctx, saves, func(ctx context.Context) error {
+		return c.Do(ctx, http.MethodDelete, "/ranges/revoke/"+url.PathEscape(userID)+"/"+url.PathEscape(rangeID), "", nil, nil)
+	}, "", userID)
 }
 
 // ErrNotSent means the client failed before writing the request.
 var ErrNotSent = errors.New("the call to Ludus was not sent")
 
-// DeleteRange removes the Range and its VMs. Ludus deletes synchronously and
-// can outlast the client timeout; it carries on regardless, so callers poll GetRange.
-func (c *Client) DeleteRange(ctx context.Context, userID, rangeID string) error {
-	return c.once(ctx, http.MethodDelete, "/range"+rangeQuery(userID, rangeID)+"&force=true", "", nil)
+// RemoveVMs removes every VM of the Range and keeps the Range, whose state is DESTROYING meanwhile and DESTROYED after.
+// Ludus answers once it is done and can outlast the client timeout; it carries on regardless (DeleteRangeVMs in
+// api_range_management.go at 2.3.11). Sending it again does no harm.
+func (c *Client) RemoveVMs(ctx context.Context, userID, rangeID string) error {
+	return c.once(ctx, http.MethodDelete, "/range/"+url.PathEscape(rangeID)+"/vms"+rangeQuery(userID, rangeID), "", nil)
+}
+
+// DeleteRange removes the Range, and VMs that are still there. Ludus deletes synchronously and
+// can outlast the client timeout; it carries on regardless, so callers poll GetRange. Nothing else saves the owner
+// meanwhile, and nobody in with: whoever else still has access to the Range, "" being the key's own user.
+func (c *Client) DeleteRange(ctx context.Context, userID, rangeID string, with ...string) error {
+	return c.alone(ctx, 0, func(ctx context.Context) error {
+		return c.once(ctx, http.MethodDelete, "/range"+rangeQuery(userID, rangeID)+"&force=true", "", nil)
+	}, append(with, userID)...)
 }
 
 // once sends a call that must not be repeated blindly: a failure before it was written is ErrNotSent.

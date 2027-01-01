@@ -440,6 +440,9 @@ SELECT * FROM settings;
 -- name: SetSecondPerson :exec
 UPDATE settings SET second_person = $1;
 
+-- name: SetWatchersShown :execrows
+UPDATE settings SET watchers_shown = $1 WHERE watchers_shown <> $1;
+
 -- name: SetSettings :exec
 UPDATE settings SET range_limit = $1, server_budget_gb = $2, max_deploys = $3, range_lifetime_hours = $4, range_extension = $5,
     range_limit_on = $6, server_budget_on = $7, max_deploys_on = $8, range_lifetime_on = $9, track_outside_ranges = $10, second_person = $11, forge_limit_gb = $12, forge_limit_on = $13, instructor_keys = $14;
@@ -2389,10 +2392,11 @@ DELETE FROM api_keys WHERE person_id = $1;
 
 -- name: PersonOfKey :one
 -- Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
--- since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+-- since @sso_since: the identity provider tells Guildhall of nobody who left. owns and belongs are those of GetSessionPerson.
 SELECT p.id, k.id AS key_id, k.used_at, k.opens,
     CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
-        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > @now AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > @sso_since);

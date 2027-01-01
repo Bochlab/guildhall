@@ -15,7 +15,7 @@ import { useMe } from "@/shared/me"
 import { below, byCategory, CategoryField, OrgSelect, RoleCard, Switch, useOrg, WithChart } from "./parts"
 
 /** What people of an Organization can qualify in: its Work Roles and its certifications, under their categories. Everybody in
- * it sees them, and who answers for one opens it. */
+ * it sees them and opens each. */
 export function Qualifications() {
   const me = useMe(), works = me?.viewAs ? me.viewAs !== "learner" : me?.roles.some((r) => r === "owner" || r === "trainer")
   const site = useOrg(!!works)
@@ -54,7 +54,7 @@ function List({ one, all, go, site }: { one: ChartTeam; all: ChartTeam[]; go: (i
       {cards.length === 0 && (every.length
         ? <EmptyState title="No qualification fits">Choose another category, or clear the search.</EmptyState>
         : <EmptyState title="No qualification yet">{one.owner ? "Make one for each job people train for, and for what stands beside a job. People can ask for it, and its trainers answer." : "An Owner makes them."}</EmptyState>)}
-      <ul className={SMALL_CARDS} aria-label="Qualifications">{cards.map(({ o, levels, title }) => <RoleCard key={levels[0].id} levels={levels} under={title} of={o.name === title ? undefined : o.name} opens={mine.has(levels[0].id)} />)}</ul>
+      <ul className={SMALL_CARDS} aria-label="Qualifications">{cards.map(({ o, levels, title }) => <RoleCard key={levels[0].id} levels={levels} under={title} of={o.name === title ? undefined : o.name} answers={mine.has(levels[0].id)} />)}</ul>
       {making && one.owner && <New all={all.filter((o) => o.owner)} one={one} onClose={() => make(false)} />}
     </>
   )

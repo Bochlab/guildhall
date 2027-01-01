@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight } from "lucide-react"
+import { useState } from "react"
 import { Link, Navigate, useParams, useSearchParams } from "react-router"
 import { api, ApiError } from "@/api/client"
 import type { Launch, LearnUnit } from "@/api/types"
@@ -46,6 +47,7 @@ function CourseActivity() {
   const course = useLearnCourse(slug)
   const qc = useQueryClient()
   const c = course.data
+  const [ranges, setRanges] = useState("") // the unit whose Range panel is open
   const outline = outlineUnits(c?.units ?? [])
   const u = outline.find((x) => x.key === unit)
   const elsewhere = useOwnSite(c)
@@ -92,5 +94,5 @@ function CourseActivity() {
     path: (r) => unitHref(c, u, r, c.id),
   }
   return <Player key={`${c.id}/${unit}/${review}`} review={review} target={target}
-    rangeShortcut={(locked) => <CourseRanges course={{ ...course, data: c }} locked={locked} />} />
+    rangeShortcut={(locked) => <CourseRanges course={{ ...course, data: c }} locked={locked} panel={[ranges === unit, (open) => setRanges(open ? unit : "")]} />} />
 }

@@ -64,8 +64,8 @@ var (
 	// catalog says (RunsOf). chooser says who runs one: whoever may run it, and the Owners of its Work Role.
 	runner  = &guard{works: func(l identity.Login) bool { return staff(l.Person) || l.Trainer }, refusal: "only Instructors, trainers and Admins run Simulations"}
 	chooser = &guard{works: func(l identity.Login) bool { return runner.lets(l) || l.Owner }, refusal: "only those who run Simulations and Owners of an Organization can do this"}
-	// holder is who may have an API key: for the Forge or for their Organizations.
-	holder = &guard{works: func(l identity.Login) bool { return l.Owner || catalog.Author(l.Person) }, refusal: "only Authors, Owners of an Organization and Admins have API keys"}
+	// holder is who may have an API key: for the Forge, or for the Organizations they run or only look at.
+	holder = &guard{works: func(l identity.Login) bool { return member.lets(l) || catalog.Author(l.Person) }, refusal: "only Authors, people of an Organization and Admins have API keys"}
 	// worker is whoever something waits for: they have a site besides Learn and Arena.
 	worker = &guard{works: func(l identity.Login) bool { return trainer.lets(l) || content.lets(l) }, refusal: "only people who work in Teach, Org or the Forge can do this"}
 )
@@ -168,6 +168,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"POST /api/org/{id}", owner, sent(s.changeOrganization)},
 		{"GET /api/work-roles/{id}", trainer, s.onReach(s.workRole)},
 		{"POST /api/work-roles/{id}", owner, sent(s.changeRole)},
+		{"GET /api/work-roles/{id}/holders/page", member, s.onReach(s.roleHolders)},
 		{"GET /api/work-roles/{id}/choices", trainer, s.onReach(s.roleChoices)},
 		{"POST /api/work-roles/{id}/trainers", trainer, sent(s.setTrainer)},
 		{"GET /api/work-roles/{id}/people/{person}", trainer, s.onReach(s.roleHistory)},
@@ -345,6 +346,7 @@ func (s *Server) routes(ui fs.FS) []endpoint {
 		{"GET /api/dependencies/{id}/files", admin, shows(s.catalogErr, s.dependencyFiles)},
 		{"POST /api/dependencies/{id}/install", admin, s.installDependency},
 		{"GET /api/settings", admin, shows(s.rangeErr, s.settings)},
+		{"POST /api/settings/watchers", admin, sent(s.setWatchersShown)},
 		{"POST /api/settings", admin, sent(s.setSettings)},
 		{"GET /api/settings/records", admin, s.recordStore},
 		{"POST /api/settings/records/readers", admin, sent(s.addReader)},

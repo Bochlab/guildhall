@@ -35,6 +35,8 @@ export const contract = {
   "GET /api/forge/scenarios/choices": key("[]Scenario"),
   "POST /api/forge/scenarios": key("Created", { input: "Scenario", omit: ["id", "target", "vms", "ram", "pilot", "style", "task"], errors: [400] }),
   "GET /api/org": key("OrgSite"),
+  "GET /api/org/chart": key("OrgChart"),
+  "GET /api/work-roles/{id}/holders/page": key("Holders", { query: { search: "string", only: "string", limit: "number" }, errors: [404] }),
   "GET /api/org/{id}": key("OrgPage", { errors: [404] }),
   "GET /api/org/{id}/people/page": key("OrgPeople", { query: { search: "string", only: "string", limit: "number" }, errors: [404] }),
   "GET /api/work-roles/{id}": key("WorkRole", { errors: [404] }),
@@ -45,6 +47,8 @@ export const contract = {
   "POST /api/org/{id}/roles": key("Created", { input: "WorkRoleRequest", omit: ["archived", "revision"], optional: ["description", "category", "kind", "levelIds"], status: 201, errors: [400, 404, 409] }),
   "POST /api/work-roles/{id}": key("empty", { input: "WorkRoleRequest", omit: ["levelIds", "kind"], optional: ["category"], status: 204, errors: [400, 404, 409] }),
   "POST /api/org/{id}/people": key("[]Change", { input: "ChangeRequest", optional: ["check"], errors: [400, 404, 409] }),
+  "GET /api/settings": key("Settings"),
+  "POST /api/settings/watchers": key("empty", { input: "WatchersRequest", status: 204, errors: [400] }),
   "POST /mcp": key("RPC", { errors: [400, 404, 405, 408, 413, 503] }),
   "GET /xapi/about": operation("About", { access: "public" }),
   "GET /xapi/statements": operation("Statements", { access: "reader", errors: [400, 404], query: {

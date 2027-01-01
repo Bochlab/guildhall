@@ -24,6 +24,7 @@ test("an Admin's pages", () => everyPage("admin", [
   "/admin/library/jobs",
   "/admin/settings",
   "/admin/settings/forge",
+  "/admin/settings/simulations",
   "/admin/settings/records",
   "/admin/settings/lms",
   "/admin/audit",

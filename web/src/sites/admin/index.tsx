@@ -14,6 +14,7 @@ const Jobs = onOpen(() => import("./Library"), "Jobs")
 const Ranges = onOpen(() => import("./Ranges"), "Ranges")
 const Limits = onOpen(() => import("./Settings"), "LaunchLimits")
 const Publishing = onOpen(() => import("./Settings"), "Publishing")
+const Simulations = onOpen(() => import("./Settings"), "Simulations")
 const Records = onOpen(() => import("./Records"), "Records")
 const Audit = onOpen(() => import("./Audit"), "Audit")
 const Exports = onOpen(() => import("./Exports"), "Exports")
@@ -29,7 +30,7 @@ const MENU: MenuEntry[] = [
     { path: "/admin/library/sources", label: "Sources" },
     { path: "/admin/library/jobs", label: "Jobs" },
   ] },
-  { path: "/admin/settings", label: "Settings", icon: SlidersHorizontal, tabs: [{ path: "/admin/settings", label: "Limits" }, { path: "/admin/settings/forge", label: "Publishing" }, { path: "/admin/settings/records", label: "Learning records" }, { path: "/admin/settings/lms", label: "Other LMSs" }] },
+  { path: "/admin/settings", label: "Settings", icon: SlidersHorizontal, tabs: [{ path: "/admin/settings", label: "Limits" }, { path: "/admin/settings/forge", label: "Publishing" }, { path: "/admin/settings/simulations", label: "Simulations" }, { path: "/admin/settings/records", label: "Learning records" }, { path: "/admin/settings/lms", label: "Other LMSs" }] },
   { path: "/admin/audit", label: "Records", icon: ScrollText, tabs: [{ path: "/admin/audit", label: "Audit" }, { path: "/admin/audit/exports", label: "Exports" }] },
   { path: "/admin/health", label: "Health", icon: Activity },
 ]
@@ -48,6 +49,7 @@ const PAGES: SitePage[] = [
   { path: "/admin/library/jobs", title: "Jobs", Page: Jobs, wide: true },
   { path: "/admin/settings", title: "Settings", Page: Limits },
   { path: "/admin/settings/forge", title: "Publishing", Page: Publishing },
+  { path: "/admin/settings/simulations", title: "Simulations", Page: Simulations },
   { path: "/admin/settings/records", title: "Learning records", Page: Records },
   { path: "/admin/settings/lms", title: "Other LMSs", Page: LMSs },
   { path: "/admin/audit", title: "Audit", Page: Audit, wide: true },

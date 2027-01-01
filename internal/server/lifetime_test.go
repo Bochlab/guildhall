@@ -96,9 +96,10 @@ func TestARangeIsWarnedExtendedAndDestroyedAtTheEndOfItsLifetime(t *testing.T) {
 		t.Fatal("destroyed before the end it was extended to again")
 	}
 	before := len(a.ludus.Calls())
+	lr := rangeOf(t, a.ludus, "guildhallp2")
 	a.advance(time.Hour)
 	a.waitGone(owner, id)
-	if got := changes(a.ludus.Calls()[before:]); !slices.Equal(got, []string{"DELETE /range"}) {
+	if got := changes(a.ludus.Calls()[before:]); !slices.Equal(got, []string{"DELETE /range/" + lr.RangeID + "/vms", "DELETE /ranges/revoke/guildhall/" + lr.RangeID, "DELETE /range"}) {
 		t.Fatalf("destroy calls: %v", got)
 	}
 	acts := a.auditActions()

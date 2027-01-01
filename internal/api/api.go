@@ -201,6 +201,15 @@ type Settings struct {
 	// InstructorKeys: an Instructor may have the key of their own Ludus user, as an Admin always may. Turned off, the keys
 	// Instructors hold end. A change without it leaves it as it is.
 	InstructorKeys *bool `json:"instructorKeys,omitempty"`
+	// WatchersShown: the participants of a Simulation are shown who watches their screen. It is only read here, and changed
+	// with a WatchersRequest.
+	WatchersShown bool `json:"watchersShown"`
+}
+
+// WatchersRequest says whether participants are shown who watches their screen. Whoever takes control or connects to a
+// Workstation is always shown.
+type WatchersRequest struct {
+	Shown bool `json:"shown"`
 }
 
 // RecordStore is what of the record store reaches outside Guildhall: who may read it, and the copy to another one.
@@ -3032,7 +3041,8 @@ type SourceLink struct {
 type Key struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Opens is what it is for: forge, or org to read its person's Organizations, or org-edit to change them too.
+	// Opens is what it is for: forge, or org to read its person's Organizations, org-edit to change them too, or settings
+	// for an Admin's: what Guildhall's settings are, and whether participants are shown who watches.
 	Opens     string     `json:"opens"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt"`
@@ -3378,8 +3388,10 @@ type Simulation struct {
 	Slug          string             `json:"slug,omitempty"`
 	Unit          string             `json:"unit,omitempty"`
 	Seats         []SimulationSeat   `json:"seats"`
-	// Watchers is who is at the Workstation of whoever takes part and asks.
-	Watchers []Watcher `json:"watchers,omitempty"`
+	// Watchers is who is at the Workstation of whoever takes part and asks. Who only watches is among them while
+	// WatchersShown, which is there for those who take part.
+	Watchers      []Watcher `json:"watchers,omitempty"`
+	WatchersShown bool      `json:"watchersShown,omitempty"`
 }
 
 // Watcher is somebody at a participant's Workstation besides the participant: does is watch, control, or remote for who has
@@ -3409,9 +3421,10 @@ type WatchRequest struct {
 }
 
 // WatchMessage is who is at that Workstation. on: the participant has it open, so there are pictures, which come as binary
-// messages. mine: whoever is told this is the one who helps.
+// messages. mine: whoever is told this is the one who helps. shown: the participant is shown who only watches.
 type WatchMessage struct {
 	On     bool      `json:"on"`
+	Shown  bool      `json:"shown"`
 	Mine   bool      `json:"mine,omitempty"`
 	Helper string    `json:"helper,omitempty"`
 	Others []Watcher `json:"others,omitempty"`
@@ -3646,6 +3659,53 @@ type ChartRole struct {
 	Kind     string `json:"kind"` // role or certification
 	Level    string `json:"level"`
 	Rank     int    `json:"rank"`
+}
+
+// Holders is a qualification with everybody who has it, at all its levels, as everybody in the Organization may read it.
+type Holders struct {
+	ID             int64  `json:"id"`
+	OrganizationID int64  `json:"organizationId"`
+	Organization   string `json:"organization"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Category       string `json:"category"` // what it is listed under, empty for what has it
+	Kind           string `json:"kind"`     // role or certification
+	Archived       bool   `json:"archived"`
+	// Answers is true when whoever asks decides who gets it, and so may open the rest of it.
+	Answers bool `json:"answers"`
+	// Levels are those it has, the lowest first, or one without a name. Steps is how many the Organization has.
+	Levels []HolderLevel `json:"levels"`
+	Steps  int           `json:"steps"`
+	// Teams are those somebody who has it is in, at any level.
+	Teams  []HolderTeam `json:"teams"`
+	People Page[Holder] `json:"people"`
+}
+
+// HolderLevel is one level of a qualification, which has an id of its own, and how many have it.
+type HolderLevel struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Rank   int    `json:"rank"`
+	People int    `json:"people"`
+}
+
+// HolderTeam is a team to narrow the list to, with how many of the list are in it or in a team of it.
+type HolderTeam struct {
+	ID     int64    `json:"id"`
+	Name   string   `json:"name"`
+	Within []string `json:"within"` // the names of all it is in, the Organization first
+	People int      `json:"people"`
+	Has    []int64  `json:"-"`
+}
+
+// Holder is somebody who has a qualification, at one of its levels, with the teams they are right in and their other
+// qualifications. Whoever has it at two levels is there twice.
+type Holder struct {
+	OrgFace  `tstype:",extends"`
+	Role     ChartRole   `json:"role"`
+	Teams    []RoleName  `json:"teams"`
+	Others   []ChartRole `json:"others"`
+	Disabled bool        `json:"disabled"` // cannot sign in; only those who answer for it read of them
 }
 
 // Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the

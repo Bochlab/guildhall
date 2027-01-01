@@ -23,7 +23,7 @@ export function LiveScreen({ at, open, name }: { at: string; open: string; name:
         <Button asChild variant="normal" size="sm"><a href={open} target="_blank" rel="noopener"><ExternalLink aria-hidden /> Open in console</a></Button>
         {!why && <Badge tone="ok">Live</Badge>}
       </div>
-      <p className="text-small text-muted">They are told that you watch. In the console you can take control{watch.now?.on ? "" : ", or connect to the machine yourself"}.</p>
+      <p className="text-small text-muted">{watch.now && (watch.now.shown ? "They are told that you watch. " : "They are not told that you watch. ")}In the console you can take control{watch.now?.on ? "" : ", or connect to the machine yourself"}.</p>
     </div>
   )
 }

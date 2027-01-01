@@ -23,8 +23,12 @@ const examples = {
   read_organization: [{ organization: 3 }, "Class 4: Autumn Intake, learners 12\n2026-12-20 assigned Host Analyst, Basic for Person 17, Sam Reyes <sam@example.com> by olive@example.com\n"],
   list_people: [{ organization: 3, work_role: 9 }, "Person 17, Sam Reyes <sam@example.com>. Teams: Night Shift. Work Roles: Host Analyst, Basic\n"],
   read_work_role: [{ work_role: 9 }, "Work Role 9: Host Analyst, Basic, in Harbor Security Operations. Reads what happens on a computer.\nTrainer: Person 21, Theo Marsh <theo@example.com>\nPerson 17, Sam Reyes <sam@example.com>: active, 2026-12-20 assigned by olive@example.com\n"],
+  read_chart: [{}, "Organization 3: Harbor Security Operations, people 24\n  - Work Role 9: Host Analyst, Senior, people 4\n  Team 5: Night Shift, people 8\n    Person 17, Sam Reyes <sam@example.com>. Has: Host Analyst, Senior\n"],
+  list_holders: [{ qualification: 9, team: 5 }, "Work Role Host Analyst, in Harbor Security Operations\nLevel 8: Basic, people 6\nLevel 9: Senior, people 4\nPerson 17, Sam Reyes <sam@example.com>, Senior. Teams: Night Shift. Also has: Team Lead\n"],
   change_people: [{ organization: 3, do: "join", target: 5, people: [{ id: 17 }] }, "Nothing is changed yet. Show your person this, then call again with confirm and each seen.\nPerson 17, sam@example.com: would change, from in none of its teams to Night Shift (seen \"...\")\n"],
   make_team: [{ in: 3, name: "Night Shift" }, "Made team 5."],
+  read_settings: [{}, '{\n  "watchersShown": true\n}'],
+  show_watchers: [{ shown: "no" }, "Participants are no longer shown who only watches their screen."],
   make_work_role: [{ organization: 3, name: "Host Analyst", description: "Reads what happens on a computer.", levels: [1, 2] }, "Made Work Role 9. list_organizations shows each of its levels."],
 }
 

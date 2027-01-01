@@ -221,7 +221,9 @@ function permissions(op) {
   if (op.access === "reader") return "Record reader using HTTP Basic and X-Experience-API-Version: 1.0.3. Use the records helper."
   if (op.access === "LMS") return "Browser launch from an LMS configured by an Admin."
   if (op.address === "GET /api/me") return "Bearer API key or signed-in session. The hall helper sends the key."
+  if (["GET /api/org/chart", "GET /api/work-roles/{id}/holders/page"].includes(op.address) || ["read_chart", "list_holders"].includes(op.name)) return "Anybody in the Organization, or an Admin · Bearer API key for Organizations."
   if (op.org || op.group === "Organizations API") return "Owner of the Organization, or an Admin · Bearer API key for Organizations" + (op.hint === "adds" || /^(POST|PUT|DELETE)/.test(op.address) ? " that may change them." : ".")
+  if (op.settings || op.group === "Settings API") return "Admin · Bearer API key for Guildhall's settings."
   if (op.access === "key" || op.name) return "Author or Admin · Bearer API key." + (op.name || op === transport ? "" : " Use the hall helper.")
   if (op.address.includes("/learn/")) return "Your own signed-in learner session."
   if (op.group === "Campaign portfolios") return "Admin or Class Instructor session. Reviewers must be outside the Class learner roster."

@@ -40,7 +40,7 @@ var rights = map[string]string{
 	"POST /api/launched/leave": "o o o o o x o o o",
 	"/api/":                    "o o o o o x x o o",
 	// An agent's way in, which takes a key and no login.
-	"/mcp": "- x x - - o x - x",
+	"/mcp": "- x x - - o x - -",
 	// Another system's own credential, which none of these is.
 	"/xapi/{resource...}": "- - - - - x - - -",
 	// Learn: everyone signed in.
@@ -146,6 +146,7 @@ var rights = map[string]string{
 	"POST /api/org/{id}":                                   "- x x x o x x o x",
 	"GET /api/work-roles/{id}":                             "- x x x o x x o o",
 	"POST /api/work-roles/{id}":                            "- x x x o x x o x",
+	"GET /api/work-roles/{id}/holders/page":                "- x x x o x x o o",
 	"GET /api/work-roles/{id}/choices":                     "- x x x o x x o o",
 	"POST /api/work-roles/{id}/trainers":                   "- x x x o x x o o",
 	"GET /api/work-roles/{id}/people/{person}":             "- x x x o x x o o",
@@ -199,8 +200,8 @@ var rights = map[string]string{
 	"GET /api/blueprints/page":              "- x o o o x x x x",
 	"GET /api/courses/{id}/export":          "- x o o o x x x x",
 	// The Forge: Authors and Admins. An API key works on drafts, their Check and test runs only.
-	"GET /api/me/keys":                                        "- x x o o x x o x",
-	"POST /api/me/keys":                                       "- x x o o x x o x",
+	"GET /api/me/keys":                                        "- x x o o x x o o",
+	"POST /api/me/keys":                                       "- x x o o x x o o",
 	"GET /api/forge":                                          "- x x o o o x x x",
 	"GET /api/forge/instructions":                             "- x x o o o x x x",
 	"GET /api/forge/skills":                                   "- x x o o o x x x",
@@ -298,6 +299,7 @@ var rights = map[string]string{
 	"POST /api/dependencies/{id}/install":            "- x x x o x x x x",
 	"GET /api/settings":                              "- x x x o x x x x",
 	"POST /api/settings":                             "- x x x o x x x x",
+	"POST /api/settings/watchers":                    "- x x x o x x x x",
 	"GET /api/settings/records":                      "- x x x o x x x x",
 	"POST /api/settings/records/readers":             "- x x x o x x x x",
 	"POST /api/settings/records/readers/{id}/delete": "- x x x o x x x x",

@@ -173,6 +173,19 @@ test("whoever runs it watches a participant's screen, helps on it, and the parti
   await expect(all.getByRole("img", { name: "Screen of Lena Fischer" })).toBeVisible()
   await expect(all.getByRole("button", { name: "Connect to it" })).toHaveCount(0) // it would take the screen from them
   await look(all, "watch")
+  // An Admin turns it off that participants see who watches: it goes from the pages that are open, and help is still shown.
+  await page.goto("/admin/settings/simulations")
+  const told = page.getByRole("switch", { name: "Participants see who watches their screen" })
+  await expect(told).toBeChecked()
+  await told.press("Space")
+  await expect(told).not.toBeChecked()
+  await look(page, "settings-simulations")
+  await expect(all.getByText(/Lena Fischer is not told that you watch/)).toBeVisible()
+  await expect(beside.getByText(/They are not told that you watch/)).toBeVisible()
+  await expect(main(p.lena).getByText("Ines Moreau watches your screen.")).toHaveCount(0, { timeout: 15_000 })
+  await expect(main(p.lena).getByText(/they can watch its screen and help on it\. You are told who helps or connects, and not who only watches/)).toBeVisible()
+  await look(all, "watch-untold")
+  await look(p.lena, "learner-untold")
   await all.getByRole("button", { name: "Take control" }).click()
   await expect(all.getByRole("application", { name: "Screen of Lena Fischer" })).toBeFocused()
   const box_ = (await all.getByRole("application").boundingBox())!
@@ -186,6 +199,10 @@ test("whoever runs it watches a participant's screen, helps on it, and the parti
   await look(p.lena, "learner-watched")
   await all.getByRole("button", { name: "Stop helping" }).click()
   await expect.poll(async () => (await did()).at(-1)).toBe("release")
+  await expect(main(p.lena).getByText(/Ines Moreau (watches|helps)/)).toHaveCount(0, { timeout: 15_000 })
+  await told.press("Space")
+  await expect(told).toBeChecked()
+  await expect(main(p.lena).getByText("Ines Moreau watches your screen.")).toBeVisible({ timeout: 15_000 })
   // Lena leaves, and Ines may connect: said first, as it signs in on their machine.
   await p.lena.evaluate(() => (window as unknown as { ws: WebSocket }).ws.close())
   await all.getByRole("button", { name: "Connect to it" }).click()

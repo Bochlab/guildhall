@@ -129,6 +129,9 @@ func (s *Server) simulationList(learn bool) asked {
 			err = s.ranges.SimulationProgress(r.Context(), list)
 		}
 		for i := range list {
+			if learn {
+				list[i].WatchersShown = s.hub.shows()
+			}
 			if learn && len(list[i].Seats) > 0 && list[i].Seats[0].RangeID != 0 {
 				list[i].Watchers = s.hub.who(list[i].Seats[0].RangeID)
 			}

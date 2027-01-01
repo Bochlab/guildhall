@@ -85,6 +85,22 @@ func (s *Server) setSettings(w http.ResponseWriter, r *http.Request, p identity.
 	}
 }
 
+// setWatchersShown counts at once: on the pages that are open too.
+func (s *Server) setWatchersShown(w http.ResponseWriter, r *http.Request, p identity.Person, req api.WatchersRequest) {
+	s.watchersSet.Lock() // two Admins at once leave the pages as the database has it
+	defer s.watchersSet.Unlock()
+	changed, err := s.ranges.SetWatchersShown(r.Context(), req.Shown)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if changed {
+		s.audit(r, map[bool]string{true: "settings.watchers_shown_on", false: "settings.watchers_shown_off"}[req.Shown], p.Email)
+	}
+	s.hub.show(req.Shown)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) listRanges(r *http.Request, p identity.Person) (any, error) {
 	list, err := s.ranges.List(r.Context(), p)
 	if err == nil {

@@ -8,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -217,7 +216,7 @@ func TestAKillAfterAnyLaterStepIsFinishedAtTheNextStart(t *testing.T) {
 	t.Parallel()
 	for _, step := range [][2]string{
 		{"POST", "/api/v2/snapshots/rollback"}, {"PUT", "/api/v2/range/poweron"},
-		{"DELETE", "/api/v2/range"}, {"DELETE", "/api/v2/user"},
+		{"DELETE", "/api/v2/range/*/vms"}, {"DELETE", "/api/v2/ranges/revoke"}, {"DELETE", "/api/v2/range"}, {"DELETE", "/api/v2/user"},
 	} {
 		t.Run(step[0]+" "+step[1], func(t *testing.T) {
 			t.Parallel()
@@ -282,7 +281,7 @@ func TestADestroyDuringAnyStepOfALaunchLeavesNothing(t *testing.T) {
 			defer release()
 			var once sync.Once
 			a.ludus.During(func(call string) {
-				if k := step[0] + " " + step[1]; call == k || strings.HasPrefix(call, k+"/") {
+				if fakeludus.Is(call, step[0]+" "+step[1]) {
 					once.Do(func() { close(arrived); <-let })
 				}
 			})
@@ -325,7 +324,7 @@ func TestADestroyStopsTheDeployFirst(t *testing.T) {
 			refuse(a, rangeID)
 			return goOn
 		}, 1, 1},
-		{"the delete refused once", func(a *app, _ float64, rangeID string) func() { a.ludus.FailDeleteOnce(rangeID); return goOn }, 2, 2},
+		{"the delete refused once", func(a *app, _ float64, rangeID string) func() { a.ludus.FailDeleteOnce(rangeID); return goOn }, 1, 2}, // its VMs are gone by then, and no deploy to stop
 		{"killed after the abort", func(a *app, _ float64, _ string) func() {
 			died := a.dieAfter("POST", abort)
 			return func() { died(); a.restart() }
@@ -514,10 +513,10 @@ func TestNoLudusCallHoldsAConnection(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	for _, step := range append(slices.Clone(launchSteps), [][2]string{{"POST", "/api/v2/snapshots/rollback"}, {"PUT", "/api/v2/range/poweron"},
-		{"DELETE", "/api/v2/range"}, {"DELETE", "/api/v2/user"}, {"GET", "/api/v2/user/apikey"},
+		{"DELETE", "/api/v2/range/*/vms"}, {"DELETE", "/api/v2/ranges/revoke"}, {"DELETE", "/api/v2/range"}, {"DELETE", "/api/v2/user"}, {"GET", "/api/v2/user/apikey"},
 		{"PUT", "/api/v2/templates"}, {"POST", "/api/v2/templates"}, {"DELETE", "/api/v2/template"}}...) {
 		k := step[0] + " " + step[1]
-		if !seen[k] && !slices.ContainsFunc(slices.Collect(maps.Keys(seen)), func(c string) bool { return strings.HasPrefix(c, k+"/") }) {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(seen)), func(c string) bool { return fakeludus.Is(c, k) }) {
 			t.Errorf("the test never saw %s", k)
 		}
 	}

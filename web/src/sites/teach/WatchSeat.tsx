@@ -65,7 +65,7 @@ function Seat({ name, title, run, at }: { name: string; title?: string; run: str
             {remote && <Button variant="normal" onClick={() => setRemote(false)}>Leave the machine</Button>}
           </header>
           <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-4">
-            <p className="text-small text-muted">{remote ? `${name} reads that you are connected.` : mine ? `Your keyboard and pointer go to ${name}'s screen while it has the focus. Theirs work too.` : `${name} reads that you watch. No picture is kept.`}</p>
+            <p className="text-small text-muted">{remote ? `${name} reads that you are connected.` : mine ? `Your keyboard and pointer go to ${name}'s screen while it has the focus. Theirs work too, and they read that you help.` : !now ? "No picture is kept." : now.shown ? `${name} reads that you watch. No picture is kept.` : `${name} is not told that you watch, only when you help or connect. No picture is kept.`}</p>
             {!!now?.others?.length && <p className="text-small">Also here: {now.others.map((o) => o.name).join(", ")}</p>}
             <h3 className="part">Machines</h3>
             <MachineList query={machines} />

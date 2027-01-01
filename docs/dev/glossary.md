@@ -251,7 +251,7 @@ A release deployed on a real Range before review: every Check of a Range Unit mu
 _Avoid_: Test deploy, dry run, Attempt
 
 **API key**:
-A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in their Organizations, to read them or also to change them.
+A secret with which an agent or a program works as its person in one area: in the Forge on drafts and Test runs, or in Organizations, to look at those they are in, or to read or also change those they run.
 _Avoid_: Token, password
 
 ## Catalog
@@ -343,7 +343,7 @@ What an Organization lists qualifications under, in its own words, such as Red T
 _Avoid_: Group, department
 
 **Watch, take control, connect**:
-What whoever runs a Simulation does at a participant's Workstation: see its screen, use its keyboard and pointer beside the participant, or open it themself while the participant has not.
+What whoever runs a Simulation does at a participant's Workstation: see its screen, use its keyboard and pointer beside the participant, or open it themself while the participant has not. The last two are always shown to the participant, and the first unless an Admin turned that off.
 _Avoid_: Proctor, spy, shadow, hijack
 
 **Proficiency level**:

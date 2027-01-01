@@ -165,6 +165,8 @@ type Ranges struct {
 	sent sync.Map
 	// read is how many lines of a running deploy's log were read, by Range: after a restart it is read from the start.
 	read sync.Map
+	// cleared is when Ludus was asked to remove the VMs of a Range, by Range.
+	cleared sync.Map
 }
 
 // Ephemeral are the tables whose rows of a person are working state, not learning history: logins and where they came from, Ranges (destroyed
@@ -637,7 +639,13 @@ func (r *Ranges) Settings(ctx context.Context) (api.Settings, error) {
 		RangeLifetimeHours: int(s.RangeLifetimeHours), RangeExtension: s.RangeExtension,
 		RangeLimitOn: s.RangeLimitOn, ServerBudgetOn: s.ServerBudgetOn, MaxDeploysOn: s.MaxDeploysOn, RangeLifetimeOn: s.RangeLifetimeOn,
 		TrackOutsideRanges: s.TrackOutsideRanges, SecondPerson: &s.SecondPerson, ForgeLimitGB: int(s.ForgeLimitGb), ForgeLimitOn: &s.ForgeLimitOn,
-		InstructorKeys: &s.InstructorKeys}, err
+		InstructorKeys: &s.InstructorKeys, WatchersShown: s.WatchersShown}, err
+}
+
+// SetWatchersShown says whether participants are shown who watches their screen, and reports whether that is new.
+func (r *Ranges) SetWatchersShown(ctx context.Context, shown bool) (bool, error) {
+	n, err := db.New(r.pool).SetWatchersShown(ctx, shown)
+	return n > 0, err
 }
 
 // SetSettings changes the limits. Ranges already held stay, even past a lowered limit,
@@ -1579,8 +1587,8 @@ func (r *Ranges) queued(ctx context.Context, row db.Range) (o outcome, err error
 	return o, err
 }
 
-// neverDeployed is Ludus's state for a Range no deploy was started on.
-const neverDeployed = "NEVER DEPLOYED"
+// neverDeployed is Ludus's state for a Range no deploy was started on, and vmsRemoved for one whose VMs it removed.
+const neverDeployed, vmsRemoved = "NEVER DEPLOYED", "DESTROYED"
 
 // grant gives the admin key's Ludus user, whose tunnel the grader goes through, access to the Range's network. Being an
 // admin gives none. granted is false when it had it already.
@@ -1597,6 +1605,27 @@ func (r *Ranges) grant(ctx context.Context, row db.Range) (granted bool, err err
 	}
 	r.audit("ludus.grant_grader", "range_id", row.LudusRangeID, "user_id", me.UserID)
 	return true, nil
+}
+
+// ungrant takes the grader's access to the Range away again, so that its delete changes nothing in the record of the user
+// every other call of Guildhall saves. When Ludus refuses, it names that user, and the delete has to run alone.
+func (r *Ranges) ungrant(ctx context.Context, row db.Range) (with []string, err error) {
+	me, err := r.ludus.Self(ctx)
+	if err != nil {
+		return nil, &readError{"cannot tell whose the admin key is", err}
+	}
+	var refused *ludus.StatusError
+	switch err := r.ludus.Revoke(ctx, me.UserID, row.LudusRangeID); {
+	case conflict(err, "does not have access"):
+		return nil, nil
+	case errors.As(err, &refused) && !r.linkDown(ctx, err):
+		r.log.Warn("Ludus did not take the grader's access to a Range away", "range_id", row.LudusRangeID, "err", err)
+		return []string{""}, nil
+	case err != nil:
+		return nil, err
+	}
+	r.audit("ludus.revoke_grader", "range_id", row.LudusRangeID, "user_id", me.UserID)
+	return nil, nil
 }
 
 func (r *Ranges) launch(ctx context.Context, row db.Range, owner db.Person) (outcome, error) {
@@ -1732,6 +1761,13 @@ func (r *Ranges) mayRun(at db.Time, limit time.Duration) bool {
 		return time.Since(sent.(time.Time)) < limit
 	}
 	return time.Since(at.Time) < limit
+}
+
+// removing reports whether Ludus may still be removing the VMs of a Range it says it is destroying. Guildhall keeps only in
+// memory when it asked, and after a restart counts from its first look.
+func (r *Ranges) removing(id int64) bool {
+	at, _ := r.cleared.LoadOrStore(id, time.Now())
+	return time.Since(at.(time.Time)) < deleteLimit
 }
 
 const (
@@ -2055,9 +2091,11 @@ func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (ou
 	// Another Range made since under the same ID, after ours was removed in Ludus, is someone's own work: Guildhall
 	// forgets its Range and touches nothing in Ludus. Checked again right before the delete.
 	var deploy string // the state of its last deploy
+	empty := false    // Ludus has no VM of it
 	settled := func() (o outcome, handled bool, err error) {
 		id, lr, err := r.identify(ctx, row)
 		deploy = lr.RangeState
+		empty = deploy == vmsRemoved || deploy == neverDeployed && len(lr.VMs) == 0
 		switch {
 		case err != nil:
 			return wait, true, err
@@ -2107,6 +2145,26 @@ func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (ou
 			r.audit("ludus.abort_deploy", "range_id", row.LudusRangeID, "user_id", userID)
 		}
 	}
+	// The VMs go first, which takes minutes. What follows is over in a second or two, and only that needs the record of a
+	// Ludus user to itself (internal/ludus/record.go).
+	if !empty {
+		if deploy == "DESTROYING" && r.removing(row.ID) {
+			return wait, nil
+		}
+		r.cleared.Store(row.ID, time.Now())
+		switch err := r.ludus.RemoveVMs(ctx, userID, row.LudusRangeID); {
+		case err == nil:
+			r.audit("ludus.remove_vms", "range_id", row.LudusRangeID, "user_id", userID)
+		case ludus.Uncertain(err):
+			return wait, nil // Ludus carries on, and says on the Range when it is done
+		default:
+			return wait, err
+		}
+	}
+	with, err := r.ungrant(ctx, row)
+	if err != nil {
+		return wait, err
+	}
 	if ok, err := r.mark(ctx, func(q *db.Queries, at db.Time) (int64, error) {
 		return q.MarkDestroyAttempt(ctx, db.MarkDestroyAttemptParams{ID: row.ID, At: at})
 	}); err != nil || !ok {
@@ -2125,7 +2183,7 @@ func (r *Ranges) destroy(ctx context.Context, row db.Range, owner db.Person) (ou
 		return o, err
 	}
 	var se *ludus.StatusError
-	err := r.ludus.DeleteRange(ctx, userID, row.LudusRangeID)
+	err = r.ludus.DeleteRange(ctx, userID, row.LudusRangeID, with...)
 	if err != nil && !ludus.Uncertain(err) {
 		clear()
 		return wait, err
@@ -2184,7 +2242,7 @@ func (e *readError) Unwrap() error { return e.err }
 func (r *Ranges) linkDown(ctx context.Context, err error) bool {
 	var se *ludus.StatusError
 	if !errors.As(err, &se) || se.Status != http.StatusForbidden {
-		return ludus.Unready(err) || (se != nil && se.Status == http.StatusUnauthorized)
+		return ludus.Unready(err) || errors.Is(err, ludus.ErrRecord) || (se != nil && se.Status == http.StatusUnauthorized)
 	}
 	me, err := r.ludus.Self(ctx)
 	return err != nil || !me.IsAdmin
@@ -2260,6 +2318,7 @@ func (r *Ranges) finish(ctx context.Context, q *db.Queries, id int64, action str
 	if err != nil {
 		return err
 	}
+	r.cleared.Delete(id)
 	return r.observe(ctx, q, row, action, audit.OK)
 }
 

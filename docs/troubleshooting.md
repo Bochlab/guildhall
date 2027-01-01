@@ -161,6 +161,51 @@ pct exec 105 -- /usr/local/bin/guildhall reset-link admin@example.com
 - **Cause**: the message names it. "Not the Ludus API" is mostly the Proxmox port, 8006, in place of 8080. The ROOT key does not work. The stored key cannot be read after the data folder was replaced, or `GUILDHALL_SECRET_KEY` or `LUDUS_URL` changed.
 - **Fix**: enter the URL and the key again on the Admin page Ludus. For "another Ludus server", see [Move to another server](ludus.md#move-to-another-server).
 
+### Ludus answers every call with "Error saving user"
+
+Health shows **stale record** at Ludus, and the rest of the answer is "Failed to find all relation records with the provided ids". Nothing launches, and nothing is graded or removed.
+
+- **Cause**: Ludus 2.3.11 keeps the Ranges of a user in the user's record and saves all of that record with every call. When a call overlaps the removal of one of those Ranges, the removed one is written back, and from then on Ludus refuses everything that user asks. Guildhall keeps its own calls apart, so the other call came from elsewhere: the `ludus` CLI, the Ludus web page or a script with the key of the same user. Give Guildhall an admin key of a [Ludus user of its own](ludus.md#make-an-admin-user-for-guildhall).
+- **Fix**: take the missing Range out of the record, on the Ludus host as root. This uses [Ludus's own database API](https://docs.ludus.cloud/docs/administration/pocketbase) and prints no key. Without a user ID it only lists who is affected:
+
+  ```sh
+  cat > /root/ludus-stale.py <<'EOF'
+  import json, ssl, sys, urllib.request
+  context = ssl._create_unverified_context()  # this host's own certificate
+  token = ""
+
+  def call(path, data=None, method=None):
+      body = None if data is None else json.dumps(data).encode()
+      headers = {"Content-Type": "application/json", "Authorization": token}
+      request = urllib.request.Request("https://127.0.0.1:8080/api/collections/" + path, body, headers, method=method)
+      return json.load(urllib.request.urlopen(request, context=context, timeout=20))
+
+  def records(name):
+      page, all = 1, []
+      while True:
+          got = call(f"{name}/records?perPage=500&page={page}")
+          all += got["items"]
+          if page >= got["totalPages"]:
+              return all
+          page += 1
+
+  key = open("/opt/ludus/install/root-api-key").read().strip()
+  token = call("_superusers/auth-with-password", {"identity": "root@ludus.internal", "password": key})["token"]
+  there = {r["id"] for r in records("ranges")}
+  for user in records("users"):
+      gone = [r for r in user.get("ranges") or [] if r not in there]
+      if gone:
+          print(user["userID"], "names", len(gone), "Range(s) that are gone")
+      if gone and user["userID"] in sys.argv[1:]:
+          call("users/records/" + user["id"], {"ranges-": gone}, "PATCH")
+          print("  taken out")
+  EOF
+  python3 /root/ludus-stale.py             # who is affected
+  python3 /root/ludus-stale.py <user ID>   # repair that one
+  ```
+
+- **Check**: the script lists nobody, and Ludus is green in Health within a minute. What waited goes on by itself.
+
 ### "Tunnel into Ranges" is down, or a Submit waits
 
 - **Cause**: launches still work, but Guildhall cannot reach the VMs to grade. The console shows the plain screen of the VM, without a shared clipboard. The row says which:

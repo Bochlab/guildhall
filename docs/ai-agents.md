@@ -66,11 +66,14 @@ Any other agent that speaks MCP over HTTP needs the address and the header `Auth
 
 On your Profile, make a key for **Reading my Organizations** or **Reading and changing my Organizations**, then connect your agent with the lines above. Ask it things such as "Who in Night Shift has no Work Role yet?" or "Make a table of everybody who is a Host Analyst, by team".
 
-- It sees the Organizations you are an Owner of, and nothing of others.
+- It reads the record of the Organizations you are an Owner of. Of one you are only in, it sees what everybody in it does.
+- If you run none, your key is for **Looking at my Organization**: who is where, and who has which qualification.
 - With a key that may change them, it shows you what a change would do to each person before it does it. Ask your client to wait for your confirmation before `change_people`.
 - You name Owners and trainers, answer requests and invite people yourself. No key does.
 
 A dashboard or a script uses the same key with the [Organizations API](api.md#organizations-api).
+
+An Admin's key for **Guildhall's settings** lets an agent read the settings, and turn on or off that participants of a Simulation see who watches their screen. It changes nothing else.
 
 ## Skills for an agent that works in a folder
 

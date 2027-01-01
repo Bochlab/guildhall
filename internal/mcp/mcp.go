@@ -30,11 +30,13 @@ type Set struct {
 	tools []tool
 }
 
-// Forge, Org and OrgEdit are the sets.
+// Forge, OrgLook, Org, OrgEdit and Settings are the sets.
 var (
-	Forge   = Set{aboutForge, tools}
-	Org     = Set{aboutOrg, orgTools}
-	OrgEdit = Set{aboutOrg + aboutOrgEdit, append(slices.Clone(orgTools), orgEditTools...)}
+	Forge    = Set{aboutForge, tools}
+	OrgLook  = Set{aboutOrgLook, lookTools}
+	Org      = Set{aboutOrg, orgTools}
+	OrgEdit  = Set{aboutOrg + aboutOrgEdit, append(slices.Clone(orgTools), orgEditTools...)}
+	Settings = Set{aboutSettings, settingsTools}
 )
 
 const aboutForge = "Tools to draft Courses, Range designs and Scenarios in Guildhall, a cyber range learning platform. Call read_instructions first: it has the rules and the next steps. Then read_guide, on how to make a good one. " +

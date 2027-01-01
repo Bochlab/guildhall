@@ -19,8 +19,10 @@ export function useMakeKey() {
 /** What a key can be for, by the role that may make it. */
 export const OPENS: Record<string, { name: string; can: string }> = {
   forge: { name: "Making content", can: "It reads and changes drafts, makes a release and starts a Test run on real machines. It can never approve or publish." },
+  "org-look": { name: "Looking at my Organization", can: "It reads what everybody in it does: the teams, who is where, and who has which qualification. It changes nothing." },
   org: { name: "Reading my Organizations", can: "It reads the people, teams and qualifications of the Organizations you own, and changes nothing. Good for a dashboard or a report." },
   "org-edit": { name: "Reading and changing my Organizations", can: "It also makes teams and qualifications and puts people in them, in your name. It invites nobody, names no Owner or trainer and answers no request." },
+  settings: { name: "Guildhall's settings", can: "It reads the settings, and changes whether participants are shown who watches their screen. It changes no limit and nobody's rights." },
 }
 
 /** Whom the key is for is a choice where the person may make several kinds. */

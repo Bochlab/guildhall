@@ -18,15 +18,14 @@ const OWNER: MenuEntry[] = [...LOOK, { path: "/org/manage", label: "Management",
 const PAGES: SitePage[] = [
   { path: "/org", title: "Org", Page: Home, wide: true },
   { path: "/org/qualifications", title: "Qualifications", Page: Qualifications, wide: true },
+  { path: "/org/qualifications/:id", title: "Qualification", Page: Qualification, wide: true },
 ]
-const ONE: SitePage = { path: "/org/qualifications/:id", title: "Qualification", Page: Qualification, wide: true }
 const MANAGE: SitePage[] = [
-  ONE,
   { path: "/org/manage", title: "Management", Page: Management, wide: true },
   { path: "/org/people", title: "People", Page: People, wide: true },
   { path: "/org/teams", title: "Teams", Page: Teams, wide: true },
 ]
-const ANSWER: SitePage[] = [ONE, { path: "/org/manage", title: "Requests", Page: Requests, wide: true }]
+const ANSWER: SitePage[] = [{ path: "/org/manage", title: "Requests", Page: Requests, wide: true }]
 
 export default function Org({ me }: { me: Me }) {
   const works = (role: string) => (me.viewAs ? me.viewAs === role || me.viewAs === "admin" : me.roles.includes(role))

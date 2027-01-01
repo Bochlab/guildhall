@@ -6248,7 +6248,7 @@ func (q *Queries) GetSessionPerson(ctx context.Context, arg GetSessionPersonPara
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, forge_limit_gb, forge_limit_on, instructor_keys FROM settings
+SELECT id, range_limit, server_budget_gb, max_deploys, range_lifetime_hours, range_extension, range_limit_on, server_budget_on, max_deploys_on, range_lifetime_on, track_outside_ranges, second_person, forge_limit_gb, forge_limit_on, instructor_keys, watchers_shown FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -6270,6 +6270,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.ForgeLimitGb,
 		&i.ForgeLimitOn,
 		&i.InstructorKeys,
+		&i.WatchersShown,
 	)
 	return i, err
 }
@@ -12988,7 +12989,8 @@ func (q *Queries) PersonMade(ctx context.Context, arg PersonMadeParams) (PersonM
 const personOfKey = `-- name: PersonOfKey :one
 SELECT p.id, k.id AS key_id, k.used_at, k.opens,
     CAST((p.is_admin AND EXISTS (SELECT 1 FROM organizations o WHERE o.retired_at IS NULL))
-        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns
+        OR EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND m.owner AND o.retired_at IS NULL) AS boolean) AS owns,
+    CAST(EXISTS (SELECT 1 FROM organization_people m JOIN organizations o ON o.id = m.organization_id WHERE m.person_id = p.id AND o.retired_at IS NULL) AS boolean) AS belongs
 FROM api_keys k JOIN people p ON p.id = k.person_id
 WHERE k.hash = $1 AND k.expires_at > $2 AND NOT p.disabled AND NOT p.deleting
     AND (p.password_hash <> '' OR p.oidc_subject IS NULL OR p.sso_at > $3)
@@ -13001,15 +13003,16 @@ type PersonOfKeyParams struct {
 }
 
 type PersonOfKeyRow struct {
-	ID     int64
-	KeyID  int64
-	UsedAt Time
-	Opens  string
-	Owns   bool
+	ID      int64
+	KeyID   int64
+	UsedAt  Time
+	Opens   string
+	Owns    bool
+	Belongs bool
 }
 
 // Who holds this key, while it and they are good. Someone who has no password but signs in with single sign-on has done so
-// since @sso_since: the identity provider tells Guildhall of nobody who left. owns is that of GetSessionPerson.
+// since @sso_since: the identity provider tells Guildhall of nobody who left. owns and belongs are those of GetSessionPerson.
 func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (PersonOfKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, personOfKey, arg.Hash, arg.Now, arg.SsoSince)
 	var i PersonOfKeyRow
@@ -13019,6 +13022,7 @@ func (q *Queries) PersonOfKey(ctx context.Context, arg PersonOfKeyParams) (Perso
 		&i.UsedAt,
 		&i.Opens,
 		&i.Owns,
+		&i.Belongs,
 	)
 	return i, err
 }
@@ -16154,6 +16158,18 @@ type SetViewAsParams struct {
 func (q *Queries) SetViewAs(ctx context.Context, arg SetViewAsParams) error {
 	_, err := q.db.ExecContext(ctx, setViewAs, arg.ViewAs, arg.TokenHash)
 	return err
+}
+
+const setWatchersShown = `-- name: SetWatchersShown :execrows
+UPDATE settings SET watchers_shown = $1 WHERE watchers_shown <> $1
+`
+
+func (q *Queries) SetWatchersShown(ctx context.Context, watchersShown bool) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setWatchersShown, watchersShown)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const sharesSeat = `-- name: SharesSeat :one

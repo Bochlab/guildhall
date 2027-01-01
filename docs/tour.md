@@ -78,13 +78,15 @@ This is new since v0.3.0 and comes with the next release. An Admin makes an Orga
 
 ![Home of Harbor Security Operations: an arrow leads to each team, and each box names the people right there with their job, their level and their certifications](assets/teams.webp)
 
-In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first.
+In **Qualifications**, make a Work Role for each job people train for and choose its levels, and a certification for what comes on top of a job, such as Team Lead. Tick a trainer, who then answers requests for it. Learners ask in **Learn > Qualifications** and read the answer there. In **Management > People**, tick several people and put them in a role or a team at once. You see what changes for each of them first. Everybody in the Organization can press a card in **Qualifications** to read who has it, at which level and in which team.
 
 Belonging to an Organization changes no Class, grade or right. To show its people and teams in another program, or to let your own agent work on them, [make an API key](api.md#make-an-api-key).
 
 ## Help during a Simulation
 
-This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They always read that you are there, and no picture is kept.
+This is new since v0.3.0 and comes with the next release. In **Teach > Simulations**, open a live one and choose **View Range** beside a participant. While they have the Workstation open in the browser, you see their screen. **Open in console** shows it large, and **Take control** lets you type and click on it beside them. When they are not there, **Connect to it** opens the machine for you. They read that you are there, and no picture is kept.
+
+For an assessment, where that line distracts, an Admin turns off **Participants see who watches their screen** in **Settings > Simulations**. Then they are not told while you only watch, and your page says so. They read before the start that staff may watch, and still see who takes control or connects.
 
 ## Check what learners will see
 

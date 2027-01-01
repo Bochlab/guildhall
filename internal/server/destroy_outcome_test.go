@@ -592,7 +592,7 @@ func TestPowerFinishesBeforeDestroyRecordsItsSend(t *testing.T) {
 	var resume func()
 	deleted := make(chan struct{})
 	a.ludus.During(func(call string) {
-		if call == "DELETE /api/v2/range" || strings.HasPrefix(call, "DELETE /api/v2/range/") {
+		if call == "DELETE /api/v2/range" {
 			sent, resume = a.holdQuery("turn")
 			close(deleted)
 		}

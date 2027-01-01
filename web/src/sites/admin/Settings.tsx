@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Save } from "lucide-react"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { api } from "@/api/client"
-import type { OutsideRange, RangesPage, Settings as Limits, Status } from "@/api/types"
+import type { OutsideRange, RangesPage, Settings as Limits, Status, WatchersRequest } from "@/api/types"
 import { Bar, Button, Input, Note, PageHeader, ReadState } from "@/components/ui"
 import { timeLeft } from "@/lib/countdown"
 import { useLive } from "@/shared/live"
@@ -57,6 +57,25 @@ export function Publishing() {
       <PageHeader title="Settings" />
       <ReadState query={settings} what="settings" />
       {settings.data && <SecondPerson s={settings.data} locked={settings.isError} />}
+    </>
+  )
+}
+
+/** What participants of a Simulation are shown. */
+export function Simulations() {
+  const settings = useSettings(), qc = useQueryClient()
+  const set = useMutation({ mutationFn: (shown: boolean) => api("/api/settings/watchers", { shown } satisfies WatchersRequest), onSettled: () => qc.invalidateQueries({ queryKey: ["settings"] }) })
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <ReadState query={settings} what="settings" />
+      {settings.data && (
+        <section className="panel max-w-3xl" aria-labelledby="simulations-title">
+          <h2 id="simulations-title" className="section-title mb-2">Simulations</h2>
+          <ul><Setting id="watchersShown" label="Participants see who watches their screen" hint="When off, a participant is not shown who only watches, so that nothing distracts them during an assessment. They read before the start that staff may watch, and always see who takes control or connects. The change counts at once, in every Simulation." on={set.isPending ? set.variables : settings.data.watchersShown} disabled={settings.isError || set.isPending} set={set.mutate} /></ul>
+          {set.isError && <Note tone="bad" role="alert" className="mt-3">{set.error.message}</Note>}
+        </section>
+      )}
     </>
   )
 }
