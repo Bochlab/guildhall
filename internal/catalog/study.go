@@ -144,6 +144,103 @@ func (c *Catalog) ActiveCourses(ctx context.Context, viewer db.Person, today str
 	return out, nil
 }
 
+// TeachingCounts is how far everybody is in each Course and Class, in sums, from one projection.
+func (c *Catalog) TeachingCounts(ctx context.Context, today string) (api.TeachingCounts, error) {
+	out := api.TeachingCounts{Courses: []api.CourseCount{}, Classes: []api.ClassCount{}}
+	q := db.Or(ctx, c.pool)
+	p, err := project(ctx, q, 0, today)
+	if err != nil {
+		return out, err
+	}
+	people, err := q.ListPeople(ctx)
+	if err != nil {
+		return out, err
+	}
+	at := map[string]int{}
+	for slug := range p.face {
+		at[slug] = len(out.Courses)
+		out.Courses = append(out.Courses, api.CourseCount{Slug: slug})
+	}
+	for _, x := range people {
+		if x.Deleting {
+			continue
+		}
+		for slug, i := range at {
+			if !p.taking(taker{x.ID, slug}) {
+				continue
+			}
+			n := &out.Courses[i]
+			n.People++
+			switch p.staff(x.ID, p.face[slug]).Status {
+			case "passed":
+				n.Passed++
+			case "in_progress":
+				n.UnderWay++
+			}
+		}
+	}
+	slices.SortFunc(out.Courses, func(a, b api.CourseCount) int { return cmp.Compare(a.Slug, b.Slug) })
+	classes, err := q.ListClasses(ctx)
+	if err != nil {
+		return out, err
+	}
+	members, err := q.ListClassMembers(ctx)
+	if err != nil {
+		return out, err
+	}
+	named, err := q.ListAssignmentClasses(ctx)
+	if err != nil {
+		return out, err
+	}
+	steps, err := q.ListCampaignCourses(ctx)
+	if err != nil {
+		return out, err
+	}
+	given := map[int64]map[string]bool{} // the Courses of each Class
+	for _, n := range named {
+		if given[n.ID] == nil {
+			given[n.ID] = map[string]bool{}
+		}
+		if a, ok := p.asg[n.AssignmentID]; ok && a.Kind == "course" {
+			given[n.ID][a.Slug] = true
+		}
+		for _, s := range steps {
+			if s.AssignmentID == n.AssignmentID {
+				given[n.ID][s.Slug] = true
+			}
+		}
+	}
+	for _, x := range classes {
+		n := api.ClassCount{ID: x.ID, Courses: len(given[x.ID])}
+		for _, m := range members {
+			if m.ClassID != x.ID || m.Deleting {
+				continue
+			}
+			late := false
+			for slug := range given[x.ID] {
+				face, ok := p.face[slug]
+				if !ok {
+					continue
+				}
+				s := p.staff(m.ID, face)
+				n.All++
+				if s.Status == "passed" {
+					n.Passed++
+				}
+				late = late || s.PastDue
+				if w, ok := p.work(m.ID, s.version, s.sitting); ok && w.LastAt.Valid && (n.Last == nil || w.LastAt.Time.After(*n.Last)) {
+					n.Last = &w.LastAt.Time
+				}
+			}
+			if late {
+				n.PastDue++
+			}
+		}
+		out.Classes = append(out.Classes, n)
+	}
+	return out, nil
+}
+
 var ErrChangedStudy = errors.New("This changed since you opened it. Reload and review the latest version.")
 
 func guideCourse(ctx context.Context, q *db.Queries, id int64) (db.Course, error) {

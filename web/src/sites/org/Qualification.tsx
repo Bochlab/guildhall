@@ -140,7 +140,7 @@ function HolderRow({ p, beside, list, steps, w, is }: { p: Holder; beside: strin
   return (
     <>
       <tr>
-        <td className="sm:min-w-56"><Person p={p} line={<>{p.email}{p.disabled && <> <Badge tone="bad">Disabled</Badge></>}</>} /></td>
+        <td className="sm:min-w-56"><Person p={p} opens line={<>{p.email}{p.disabled && <> <Badge tone="bad">Disabled</Badge></>}</>} /></td>
         {p.teams.length ? <Cell label="Team">{p.teams.map((t) => <span key={t.id} className="block">{t.name}</span>)}</Cell> : <NoCell />}
         {list.length ? <Cell label={beside}>{roles.map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={steps} />}</span>)}{certifications.length > 0 && <Certified list={certifications} />}</Cell> : <NoCell />}
         {w && (is ? <><Cell label="How far"><HowFar s={is.standing} returned={is.last.kind === "returned"} of={nameOf(is.email, is.name)} /></Cell><Since p={is} /><td><Acts w={w} p={is} open={open} setOpen={setOpen} /></td></> : <><NoCell /><NoCell /><td /></>)}
@@ -170,7 +170,7 @@ function LeftRow({ w, p }: { w: WorkRole; p: RolePerson }) {
   return (
     <>
       <tr>
-        <td><Person p={p} /></td>
+        <td><Person p={p} opens /></td>
         <Cell label="State"><Badge tone="dim">{STATE[p.state] ?? p.state}</Badge></Cell>
         <Since p={p} />
         <td><Acts w={w} p={p} open={open} setOpen={setOpen} /></td>
@@ -206,7 +206,7 @@ function History({ w, p, span }: { w: WorkRole; p: RolePerson; span: number }) {
   return (
     <tr><td colSpan={span}>
       <ReadState query={history} what={`history of ${nameOf(p.email, p.name)}`} />
-      {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email, p.name)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} alone /></li>)}</ol>}
+      {history.data && <ol className="chk pl-3" aria-label={`History of ${nameOf(p.email, p.name)}`}>{history.data.map((e, i) => <li key={i}><Event e={e} /></li>)}</ol>}
     </td></tr>
   )
 }

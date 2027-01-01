@@ -87,6 +87,11 @@ func (s *Server) orgChart(r *http.Request, reach org.Reach) (any, error) {
 	return s.orgs.Chart(r.Context(), reach)
 }
 
+// orgProfile is somebody of an Organization whoever asks belongs to.
+func (s *Server) orgProfile(r *http.Request, reach org.Reach) (any, error) {
+	return s.orgs.Profile(r.Context(), reach, pathID(r))
+}
+
 // roleRuns are the Simulations of the Work Roles whoever asks answers for, with who may run each.
 func (s *Server) roleRuns(r *http.Request, reach org.Reach) (any, error) {
 	return s.cat.RoleRuns(r.Context(), reach.Login, reach.Runs)

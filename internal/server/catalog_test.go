@@ -76,7 +76,7 @@ func TestAReleaseMakesACandidateAndTheSameContentAgainMakesNone(t *testing.T) {
 	if kali["projectId"] != float64(a.projectID("blueprints/kali-desktop")) {
 		t.Fatalf("the project of a release: %v", kali["projectId"])
 	}
-	if len(bs) != 1 || kali["id"] != r.body["blueprintId"] || kali["status"] != "candidate" || kali["version"] != "1.0.0" ||
+	if len(bs) != 1 || kali["id"] != r.body["blueprintId"] || kali["status"] != "candidate" || kali["version"] != "1.0.1" ||
 		kali["submittedBy"] != adminEmail || !strings.Contains(kali["rangeConfig"].(string), "guildhall_xrdp") {
 		t.Fatalf("Range designs: %v", bs)
 	}
@@ -185,7 +185,7 @@ func TestOnlyAuthorsWorkInTheForgeAndTraineesSeeNoCandidates(t *testing.T) {
 	if status := forge(author); status != 200 {
 		t.Fatalf("Author Forge: %d", status)
 	}
-	a.editContent(map[string]func(string) string{"blueprints/ad-basic/blueprint.yml": func(s string) string { return strings.Replace(s, "version: 1.0.0", "version: 1.1.0", 1) }})
+	a.editContent(map[string]func(string) string{"blueprints/ad-basic/blueprint.yml": func(s string) string { return strings.Replace(s, "version: 1.0.1", "version: 1.1.0", 1) }})
 	if r := a.submit(author, "ad-basic"); r.status != 200 || r.body["state"] != "review" {
 		t.Fatalf("Author submit: %d %v", r.status, r.body)
 	}
@@ -684,17 +684,18 @@ func TestABlueprintFolderMayBringItsOwnBannerFrozenAtSubmit(t *testing.T) {
 	cookie := a.adminCookie()
 	trainee := a.addPerson("trainee@example.com", false, false)
 	a.writeBlueprint("bannered", "debian-13-x64-server-template")
+	a.writeBlueprint("plain", "debian-13-x64-server-template")
 	banner := filepath.Join(a.content, "blueprints", "bannered", "banner.png")
 	first := pngOf(t, 384, 128, color.RGBA{0x4d, 0xa3, 0xff, 0xff})
 	checkFixture(t, os.WriteFile(banner, first, 0o644))
 	if r := a.submit(cookie, "bannered"); r.status != 200 || r.body["state"] != "review" {
 		t.Fatalf("submit: %d %v", r.status, r.body)
 	}
-	a.submit(cookie, "ad-basic")
+	a.submit(cookie, "plain")
 	_, bs := a.blueprints(cookie)
 	b := bs["bannered"]
-	if b["banner"] != true || bs["ad-basic"]["banner"] != false {
-		t.Fatalf("banner: %v, and with no banner.png: %v", b["banner"], bs["ad-basic"]["banner"])
+	if b["banner"] != true || bs["plain"]["banner"] != false {
+		t.Fatalf("banner: %v, and with no banner.png: %v", b["banner"], bs["plain"]["banner"])
 	}
 	path := fmt.Sprintf("/api/blueprints/%d/banner", int64(b["id"].(float64)))
 	if status, body, h := a.raw("GET", path, cookie); status != 200 || h.Get("Content-Type") != "image/png" || body != string(first) {

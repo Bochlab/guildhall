@@ -59,7 +59,7 @@ function useZip(name: string) {
   copyFileSync(`${process.env.GUILDHALL_FIXTURES}/${name}.zip`, `${dir()}/cmi5.zip`)
 }
 
-const rows = (p: Page) => p.getByRole("region", { name: "Courses", exact: true }).locator("tbody tr")
+const rows = (p: Page) => p.getByRole("list", { name: "Courses", exact: true }).locator("> li")
 
 test.beforeAll(async () => {
   browser = await chromium.launch()
@@ -110,12 +110,12 @@ test("a new version from a publisher's ZIP stays one Course, and nothing in it r
   useZip("review-v1")
   await inReview(staff, `courses/${slug}`)
   await page.goto("/teach/courses")
-  await expect(page.locator(`tr[data-key="${slug}"]`)).toHaveCount(1)
+  await expect(page.locator(`li[data-key="${slug}"]`)).toHaveCount(1)
   const keys = ((await json(await staff.get("/api/courses"), 200)) as { slug: string }[]).map((c) => c.slug)
   await expect(rows(page)).toHaveCount(new Set(keys).size)
   await page.getByLabel("Search Courses").fill(slug)
   await expect(page.getByText(`Showing 1 of ${new Set(keys).size}`)).toBeVisible()
-  const row = page.locator(`tr[data-key="${slug}"]`)
+  const row = page.locator(`li[data-key="${slug}"]`)
   await expect(row.getByText("New release coming")).toBeVisible()
 
   // Nothing of the package runs or loads while staff read it: no request leaves for the publisher site or content.

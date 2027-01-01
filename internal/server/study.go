@@ -22,6 +22,9 @@ func (s *Server) startCourse(w http.ResponseWriter, r *http.Request, _ identity.
 func (s *Server) activeCourses(r *http.Request, p identity.Person) (any, error) {
 	return s.cat.ActiveCourses(r.Context(), p, s.viewer(p).Today)
 }
+func (s *Server) teachingCounts(r *http.Request, p identity.Person) (any, error) {
+	return s.cat.TeachingCounts(r.Context(), s.viewer(p).Today)
+}
 func (s *Server) guide(w http.ResponseWriter, r *http.Request, p identity.Person) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	id := pathID(r)

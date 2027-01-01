@@ -14050,7 +14050,9 @@ SELECT CAST((SELECT count(*) FROM named) AS bigint) AS available, CAST((SELECT c
  CAST(coalesce((SELECT max(x.id) FROM tries x WHERE x.course_id=t.course_id AND x.unit=t.unit AND x.run=t.run),0) AS bigint) AS latest,
  CAST(coalesce(checks.results,'[]') AS text) AS checks,
  CAST(coalesce(cp.mark,'null') AS text) AS released_mark,
- CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note
+ CAST(CASE WHEN e.signed_at IS NOT NULL AND p.display_name<>'Unavailable release' THEN e.note ELSE '' END AS text) AS exam_note,
+ CAST(CASE WHEN p.kind='simulation' THEN coalesce((SELECT c.style FROM courses c WHERE c.id=p.release_id),'') ELSE '' END AS text) AS style,
+ CAST(CASE WHEN p.kind='simulation' THEN coalesce((SELECT b.id FROM simulations s JOIN scenarios sc ON sc.id=s.scenario_id JOIN blueprints b ON b.id=sc.blueprint_id WHERE s.id=p.ref AND b.banner IS NOT NULL),0) ELSE 0 END AS bigint) AS banner
 FROM (SELECT 1 AS seed) seed LEFT JOIN part p ON true LEFT JOIN tries t ON t.id=p.evidence
 LEFT JOIN attempts checks ON checks.id=t.id AND checks.person_id = $1
 LEFT JOIN tries counted ON counted.id=t.counted AND counted.course_id=t.course_id AND counted.run=t.run
@@ -14094,6 +14096,8 @@ type PersonalHistoryRow struct {
 	Checks       string
 	ReleasedMark string
 	ExamNote     string
+	Style        string
+	Banner       int64
 }
 
 // Resolve ownership and redact withdrawn titles before search, counts and paging.
@@ -14139,6 +14143,8 @@ func (q *Queries) PersonalHistory(ctx context.Context, arg PersonalHistoryParams
 			&i.Checks,
 			&i.ReleasedMark,
 			&i.ExamNote,
+			&i.Style,
+			&i.Banner,
 		); err != nil {
 			return nil, err
 		}
@@ -17158,12 +17164,13 @@ func (q *Queries) SignedInFrom(ctx context.Context, arg SignedInFromParams) (Tim
 }
 
 const simulationDirectory = `-- name: SimulationDirectory :many
-SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,z.range_id,z.last_range,z.problem,z.access,
+SELECT s.id,s.name,s.starts_at,s.state,s.cancelled,CAST(coalesce(c.style,'') AS text) AS style,CAST(CASE WHEN bp.banner IS NULL THEN 0 ELSE bp.id END AS bigint) AS banner,z.range_id,z.last_range,z.problem,z.access,
  EXISTS (SELECT 1 FROM simulation_help h WHERE h.simulation_id=s.id AND h.person_id=z.person_id AND h.resolved IS NULL) AS needs_help,
  CAST(coalesce(m.observation,'') AS text) AS removal, z.retry_at,z.removal_stalled,
  CAST(p.disabled OR p.deleting OR p.lms_id IS NOT NULL OR p.invite_hash IS NOT NULL AS boolean) AS unavailable,
  CAST(coalesce(r.state,'') AS text) AS range_state
-FROM simulations s JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
+FROM simulations s JOIN scenarios sc ON sc.id=s.scenario_id JOIN blueprints bp ON bp.id=sc.blueprint_id LEFT JOIN courses c ON c.id=sc.course_id
+JOIN simulation_seats z ON z.simulation_id=s.id JOIN people p ON p.id=z.person_id
 LEFT JOIN ranges r ON r.id=z.range_id AND r.person_id=z.person_id
 LEFT JOIN simulation_removals m ON m.range_id=z.last_range AND m.person_id=z.person_id AND m.simulation_id=z.simulation_id
 ORDER BY s.id DESC
@@ -17175,6 +17182,8 @@ type SimulationDirectoryRow struct {
 	StartsAt       Time
 	State          string
 	Cancelled      bool
+	Style          string
+	Banner         int64
 	RangeID        sql.NullInt64
 	LastRange      int64
 	Problem        string
@@ -17203,6 +17212,8 @@ func (q *Queries) SimulationDirectory(ctx context.Context) ([]SimulationDirector
 			&i.StartsAt,
 			&i.State,
 			&i.Cancelled,
+			&i.Style,
+			&i.Banner,
 			&i.RangeID,
 			&i.LastRange,
 			&i.Problem,

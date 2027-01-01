@@ -327,11 +327,11 @@ func TestAnInstallReviewedBeforeAnApprovalUnderTheSameLabelIsRefused(t *testing.
 	t.Parallel()
 	a := newApp(t)
 	admin := a.adminCookie()
-	a.approvedKali(admin) // Kali desktop v1.0.0 on role version 1, installed
+	a.approvedKali(admin) // Kali desktop v1.0.1 on role version 1, installed
 	a.editContent(map[string]func(string) string{"blueprints/kali-desktop/range-config.yml": func(s string) string { return s + "\n# changed\n" }})
 	changed := a.submit(admin, "kali-desktop").body["blueprintId"]
 	v2 := a.newXrdpVersionElsewhere(admin, "Two")
-	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.0"}) {
+	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("v2 affects: %v", got)
 	}
 	if r := a.approveBlueprint(admin, changed, "E"); r.status != 200 {

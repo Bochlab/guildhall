@@ -183,7 +183,7 @@ func TestABlueprintOnASkippedVersionRunsTheInstalledOne(t *testing.T) {
 	}
 	v1 := a.dependencyRows(admin, "role", "guildhall_xrdp")[0]
 	v2 := a.newXrdpVersionElsewhere(admin, "Two")
-	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.0"}) {
+	if got := toStrings(v2["affects"]); !slices.Equal(got, []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("installing v2 affects: %v", got)
 	}
 	if r := a.do("POST", fmt.Sprintf("/api/dependencies/%v/install", v2["id"]), reviewedBody(v2), "Cookie", admin); r.status != 204 {

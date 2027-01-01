@@ -51,7 +51,7 @@ function Row({ x }: { x: LearnRole }) {
         {now ? <p className="mt-1 font-semibold text-gold">{now}</p> : x.description && <p className="mt-1 line-clamp-2 text-small">{x.description}</p>}
       </div>
       {x.standing ? <div className="flex-[0_1_18rem]"><HowFar s={x.standing} returned={x.returned} of={name} /></div>
-        : x.last && <div className="flex-[0_1_18rem] text-small"><Event e={x.last} alone /></div>}
+        : x.last && <div className="flex-[0_1_18rem] text-small"><Event e={x.last} /></div>}
       {x.state === "requested" && <Button type="button" variant="normal" size="sm" aria-label={`Take it back: ${name}`} disabled={back.isPending} onClick={() => back.mutate({})}>Take it back</Button>}
       {x.open && <Button type="button" variant="normal" size="sm" aria-label={`Ask for it: ${name}`} onClick={() => setAsking(true)}>Ask for it</Button>}
       {back.isError && <Note tone="bad" role="alert" className="w-full">{back.error.message}</Note>}

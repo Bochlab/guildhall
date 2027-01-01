@@ -38,9 +38,9 @@ func WithStreamIdle(d time.Duration) Option { return func(s *Server) { s.streamI
 // watched are the answers a page may follow with GET /api/events. They read the database only, never Ludus, and write
 // nothing.
 var watched = []string{
-	"GET /api/learn/history/page", "GET /api/home", "GET /api/learn/simulations", "GET /api/learn/simulations/{id}", "GET /api/teach/simulations", "GET /api/teach/simulations/page", "GET /api/teach/simulations/{id}", "GET /api/teaching/active", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people/page", "GET /api/people/{id}",
+	"GET /api/learn/history/page", "GET /api/home", "GET /api/learn/simulations", "GET /api/learn/simulations/{id}", "GET /api/teach/simulations", "GET /api/teach/simulations/page", "GET /api/teach/simulations/{id}", "GET /api/teaching/active", "GET /api/teaching/counts", "GET /api/ranges", "GET /api/ranges/{id}", "GET /api/waiting", "GET /api/launched", "GET /api/people/page", "GET /api/people/{id}",
 	"GET /api/assignments/page", "GET /api/ranges/page", "GET /api/courses/page", "GET /api/blueprints/page", "GET /api/teach", "GET /api/assignments/{id}", "GET /api/classes/{id}/progress", "GET /api/outside-ranges", "GET /api/settings/records",
-	"GET /api/org", "GET /api/org/chart", "GET /api/org/simulations", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/holders/page", "GET /api/learn/roles",
+	"GET /api/org", "GET /api/org/chart", "GET /api/org/people/{id}/profile", "GET /api/org/simulations", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/holders/page", "GET /api/learn/roles",
 	"GET /api/learn/roles/{id}", "GET /api/work-roles/{id}/people/{person}/way", "GET /api/work-roles/{id}/skillbook", "GET /api/org/{id}/readiness", "GET /api/org/{id}/standings/page", "GET /api/org/simulations/{id}/items",
 	"GET /api/learn/courses/{slug}", "GET /api/reviews/{id}/{person}", "GET /api/forge/projects/{id}/progress",
 }

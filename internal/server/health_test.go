@@ -583,8 +583,9 @@ func TestARefusedCertificateShowsAndRecovers(t *testing.T) {
 	}
 	other, otherKey := certificate(t, until.Add(time.Hour))
 	put(other, key)
-	row := shows("degraded", until.Format(time.RFC3339))
-	if detail := row["detail"].(string); !strings.Contains(detail, "does not match") || row["recovery"] == nil || row["recovery"] == "" {
+	// A look between the two writes, or within one, is refused for another reason first.
+	row := shows("degraded", "does not match")
+	if detail := row["detail"].(string); !strings.Contains(detail, until.Format(time.RFC3339)) || row["recovery"] == nil || row["recovery"] == "" {
 		t.Fatalf("a key of another certificate: %v", row)
 	}
 	put(other, otherKey)

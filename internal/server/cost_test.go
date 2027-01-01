@@ -125,6 +125,7 @@ func TestNoPageShowsWhatTellsNobody(t *testing.T) {
 	a.openBook(tom, samC, role, sam)
 	fill := map[string]string{
 		"GET /api/org/{id}/readiness":                  fmt.Sprint(soc.id),
+		"GET /api/org/people/{id}/profile":             fmt.Sprint(sam),
 		"GET /api/org/{id}/standings/page":             fmt.Sprint(soc.id),
 		"GET /api/org/simulations/{id}/items":          "1",
 		"GET /api/learn/roles/{id}":                    fmt.Sprint(role),

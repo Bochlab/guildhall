@@ -30,7 +30,7 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   // A newer Kali desktop, with its xrdp role changed too, beside the Approved one; then another, which replaces it.
   editContent("ansible/roles/guildhall_xrdp/tasks/main.yml", (s) => `${s}\n- name: One more step\n  ansible.builtin.debug: {}\n`)
   let kali = { id: 0, digest: "" }
-  for (const v of ["1.0.1", "1.0.2"]) {
+  for (const v of ["1.0.2", "1.0.3"]) {
     editContent("blueprints/kali-desktop/blueprint.yml", (s) => s.replace(/^version: .*$/m, `version: ${v}`))
     kali = await inReview(page.request, "blueprints/kali-desktop")
   }
@@ -47,10 +47,10 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await page.getByRole("group", { name: "Status" }).getByRole("button", { name: /^All/ }).click()
   await card.click()
   const drawer = page.getByRole("main")
-  await expect(drawer.getByText("kali-desktop v1.0.0")).toBeVisible()
+  await expect(drawer.getByText("kali-desktop v1.0.1")).toBeVisible()
   const versions = drawer.getByRole("list", { name: "Versions" })
-  await versions.getByRole("button", { name: "Open v1.0.2" }).click()
-  await expect(drawer.getByText("kali-desktop v1.0.2")).toBeVisible()
+  await versions.getByRole("button", { name: "Open v1.0.3" }).click()
+  await expect(drawer.getByText("kali-desktop v1.0.3")).toBeVisible()
   await expect(drawer.getByText("tested and reviewed in the Forge")).toBeVisible()
   await expect(drawer.getByRole("link", { name: "Open in the Forge" })).toHaveAttribute("href", /\/forge\/projects\/\d+$/)
   await expect(versions.getByRole("listitem")).toHaveCount(3)
@@ -58,13 +58,13 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await checkAll(page, "Range design drawer with its versions")
   await shots(page, "design-versions")
   // Any other version opens in the same drawer, as it was recorded. A replaced one changes nothing live.
-  await versions.getByRole("button", { name: "Open v1.0.1" }).click()
-  await expect(drawer.getByText("kali-desktop v1.0.1")).toBeVisible()
+  await versions.getByRole("button", { name: "Open v1.0.2" }).click()
+  await expect(drawer.getByText("kali-desktop v1.0.2")).toBeVisible()
   await expect(drawer.getByText("These hold for every version")).toBeVisible()
   await expect(drawer.getByRole("group", { name: "Visibility" })).toHaveCount(0)
   await checkAll(page, "replaced Range design version")
-  await versions.getByRole("button", { name: "Open v1.0.0" }).click()
-  await expect(drawer.getByText("kali-desktop v1.0.0")).toBeVisible()
+  await versions.getByRole("button", { name: "Open v1.0.1" }).click()
+  await expect(drawer.getByText("kali-desktop v1.0.1")).toBeVisible()
   await expect(drawer.getByRole("button", { name: "Retire" })).toBeVisible()
   await page.goto("/teach/designs")
   await page.getByRole("button", { name: "Table" }).click()
@@ -80,9 +80,9 @@ test("a Range design, Course, or Dependency shows once, with its other versions 
   await nav(page, "Teach", /^Courses/)
   await expect(page.getByText("No Courses yet")).toBeVisible()
   await nav(page, "Forge", /^Courses/, /^All versions/)
-  const submitted = page.getByRole("region", { name: "Courses", exact: true })
-  await expect(submitted.locator("tbody tr").first()).toBeVisible()
-  await once(submitted.locator("tbody tr"), keysOf("/api/courses", (c) => c.slug), "the Courses table")
+  const submitted = page.getByRole("list", { name: "Courses", exact: true })
+  await expect(submitted.locator("li[data-key]").first()).toBeVisible()
+  await once(submitted.locator("li[data-key]"), keysOf("/api/courses", (c) => c.slug), "the Courses list")
   const units = submitted.locator("summary").first()
   await units.press("Enter")
   await expect(submitted.locator("details[open] li").first()).toBeVisible()

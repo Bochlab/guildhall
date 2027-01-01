@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react"
-import type { Blueprint, LearnCourse, RoleBrief, Simulation } from "@/api/types"
+import type { Blueprint, CourseRow, LearnCourse, RoleBrief } from "@/api/types"
 import { themeForTags, themeOf, themeOfQualification } from "@/lib/theme"
 
 /** The grid that cards stand in. */
@@ -27,10 +27,16 @@ export function BlueprintArt({ b, src, className = "", category }: { b: Pick<Blu
 
 /** The picture of a Course: its own, else that of the first Range it launches, else one for all. */
 export function CourseArt({ c, src, className = "", showCourseTag = false }: { c?: LearnCourse; src?: string; className?: string; showCourseTag?: boolean }) {
-  const first = c?.units.find((u) => u.blueprint)?.blueprint
-  const banner = src ?? (c?.banner ? `/api/courses/${c.id}/files/banner.png` : undefined)
-  const category = showCourseTag && c?.tags ? themeForTags(c.tags)?.label : undefined
-  return first ? <BlueprintArt b={first} src={banner} className={className} category={category} />
+  return <Cover design={c?.units.find((u) => u.blueprint)?.blueprint} src={src ?? (c?.banner ? ownBanner(c.id) : undefined)} className={className} category={showCourseTag && c?.tags ? themeForTags(c.tags)?.label : undefined} />
+}
+
+/** The same for a Course in the lists of Teach and the Forge. */
+export const CourseRowArt = ({ r }: { r: CourseRow }) => <Cover design={r.design} src={r.banner ? ownBanner(r.shown.id) : undefined} category={themeForTags(r.tags)?.label} />
+
+const ownBanner = (course: number) => `/api/courses/${course}/files/banner.png`
+
+function Cover({ design, src: banner, className = "", category }: { design?: Parameters<typeof BlueprintArt>[0]["b"]; src?: string; className?: string; category?: string }) {
+  return design ? <BlueprintArt b={design} src={banner} className={className} category={category} />
     : <div className={`art hue-gray flex-none ${className}`} aria-hidden={category ? undefined : true}>
       <img src={banner ?? "/art/banner-generic.png"} alt="" />
       {category && <span className="cat">{category}</span>}
@@ -50,4 +56,4 @@ export function Hero({ src, className = "", children }: { src: string; className
 
 /** The picture of a Simulation: that of its Range design where it has one of its own, else one for its kind, which tells
  * nothing about what is inside before it starts. */
-export const runArt = (s: Pick<Simulation, "banner" | "style">) => (s.banner ? `/api/blueprints/${s.banner}/banner` : `/art/banner-${s.style === "ctf" ? "red" : s.style === "course" ? "blue" : "network"}.png`)
+export const runArt = (s: { banner?: number; style?: string }) => (s.banner ? `/api/blueprints/${s.banner}/banner` : `/art/banner-${s.style === "ctf" ? "red" : s.style === "course" ? "blue" : "network"}.png`)

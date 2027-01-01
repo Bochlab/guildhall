@@ -103,7 +103,7 @@ function Frame({ me, site, home, menu: entries, pages }: { me: Me; site: Site; h
   const goBack = useReturn()
   // The Range Lifetime warning shows on every page, for the person's own Ranges.
   const ranges = useLive<Range[]>(["ranges"], "/api/ranges")
-  const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.sites.some((s) => s !== "learn" && s !== "arena") })
+  const waiting = useLive<Waiting>(["waiting"], "/api/waiting", { enabled: me.viewAs ? me.viewAs !== "learner" : me.roles.some((r) => r !== "learner") })
   // What is left of the limits follows the Ranges, and the lists of what waits follow their count.
   const qc = useQueryClient()
   useNews(ranges.data, () => qc.invalidateQueries({ queryKey: ["status"] }))

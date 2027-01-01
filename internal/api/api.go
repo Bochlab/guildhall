@@ -1645,6 +1645,45 @@ type CourseRow struct {
 	Twin bool `json:"twin"`
 	// Ranks are those its Range Units launch at, by Range design: the published version's, and none until there is one.
 	Ranks map[string]string `json:"ranks"`
+	// Banner is true when the version shown brought a picture of its own. Tags are its own, and Design is the published
+	// Range design it launches first, whose picture stands for it otherwise.
+	Banner bool          `json:"banner"`
+	Tags   []string      `json:"tags"`
+	Design *CourseDesign `json:"design,omitempty"`
+}
+
+// CourseDesign is what the picture of a Range design is chosen by.
+type CourseDesign struct {
+	ID     int64    `json:"id"`
+	Banner bool     `json:"banner"`
+	Tags   []string `json:"tags"`
+	VMs    []VM     `json:"vms"`
+}
+
+// TeachingCounts is how far people are in each Course and each Class, in sums (GET /api/teaching/counts): what the cards of
+// Teach show besides what their lists hold.
+type TeachingCounts struct {
+	Courses []CourseCount `json:"courses"`
+	Classes []ClassCount  `json:"classes"`
+}
+
+// CourseCount is how many take a Course, and how many of them passed or are at work in it.
+type CourseCount struct {
+	Slug     string `json:"slug"`
+	People   int    `json:"people"`
+	Passed   int    `json:"passed"`
+	UnderWay int    `json:"underWay"`
+}
+
+// ClassCount is what a Class was assigned, its Campaigns' Courses among it, taken once for each member: Passed of All, and
+// how many members are past due in one of them. Last is when one of them last worked on it.
+type ClassCount struct {
+	ID      int64      `json:"id"`
+	Courses int        `json:"courses"`
+	Passed  int        `json:"passed"`
+	All     int        `json:"all"`
+	PastDue int        `json:"pastDue"`
+	Last    *time.Time `json:"last,omitempty"`
 }
 
 // DesignRow is a Range design in the list of them, as CourseRow is a Course.
@@ -3581,7 +3620,10 @@ type SeatChange struct {
 }
 
 type SimulationRow struct {
-	Lead *OrgFace `json:"lead,omitempty"`
+	// Style and Banner choose its picture, as a Simulation's.
+	Style  string   `json:"style"`
+	Banner int64    `json:"banner,omitempty"`
+	Lead   *OrgFace `json:"lead,omitempty"`
 	// Nobody is true when only an Admin may run it any more.
 	Nobody       bool      `json:"nobody,omitempty"`
 	Cancelled    bool      `json:"cancelled,omitempty"`
@@ -3614,6 +3656,9 @@ type LearningResult struct {
 	Total    int       `json:"total,omitempty"`
 	XP       int       `json:"xp,omitempty"`
 	Versions []int     `json:"versions,omitempty"`
+	// Style and Banner choose the picture of a Simulation, as its own do.
+	Style  string `json:"style,omitempty"`
+	Banner int64  `json:"banner,omitempty"`
 }
 
 type LearningHistory struct {
@@ -3710,6 +3755,32 @@ type Holder struct {
 	Teams    []RoleName  `json:"teams"`
 	Others   []ChartRole `json:"others"`
 	Disabled bool        `json:"disabled"` // cannot sign in; only those who answer for it read of them
+}
+
+// OrgProfile is somebody as the others in their Organization see them (GET /api/org/people/{id}/profile): what the chart says of them, in
+// one place. How far they are is there for the person and for whoever decides in that qualification.
+type OrgProfile struct {
+	OrgFace  `tstype:",extends"`
+	Disabled bool          `json:"disabled"` // cannot sign in; only those who run it read of them
+	Places   []ProfileTeam `json:"places"`
+	Roles    []ProfileRole `json:"roles"`
+}
+
+// ProfileTeam is an Organization or team somebody is right in.
+type ProfileTeam struct {
+	RoleName `tstype:",extends"`
+	Within   []string `json:"within"`
+	Owner    bool     `json:"owner"`
+}
+
+// ProfileRole is a qualification somebody has. Opens is true when whoever asks may open their way through it.
+type ProfileRole struct {
+	ChartRole    `tstype:",extends"`
+	Category     string    `json:"category"`
+	Organization string    `json:"organization"`
+	Steps        int       `json:"steps"` // how many proficiency levels the Organization has
+	Standing     *Standing `json:"standing,omitempty"`
+	Opens        bool      `json:"opens"`
 }
 
 // Organization is a department with its own Owners, people and Work Roles, or a team in one. A list has each before the

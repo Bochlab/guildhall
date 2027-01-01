@@ -8,7 +8,7 @@ import { Badge, Button, Input, Note, PageHeader, ReadState } from "@/components/
 import { Window } from "@/components/Window"
 import { useAgain } from "@/shared/again"
 import { useLive } from "@/shared/live"
-import { Event } from "@/shared/RoleEvent"
+import { Lately } from "./Lately"
 import { pathOf, Person, Switch, topOf, WithOrg } from "./parts"
 import { Waits } from "./Waits"
 
@@ -30,7 +30,7 @@ function Manage({ one, site, go }: { one: Organization; site: OrgSite; go: (id: 
           <section aria-labelledby="lately">
             <h2 id="lately" className="section-title mb-3">Lately</h2>
             <ReadState query={page} what={`history of ${pathOf(one)}`} />
-            {page.data && (page.data.lately.length ? <ul className="panel chk">{page.data.lately.map((e, i) => <li key={i}><Event e={e} /></li>)}</ul> : <p className="panel none">Nothing was decided yet.</p>)}
+            {page.data && (page.data.lately.length ? <Lately events={page.data.lately} /> : <p className="panel none">Nothing was decided yet.</p>)}
           </section>
         </div>
         <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">

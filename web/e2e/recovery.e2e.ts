@@ -238,11 +238,11 @@ test("staff read what counts: each unit's mark, each activity's result and the v
 
   await boss.goto("/teach/courses")
   // The publisher's Course counts its AUs, where it showed a dash.
-  const geo = boss.locator(`tr[data-key="${pub}"]`)
+  const geo = boss.locator(`li[data-key="${pub}"]`)
   await expect(geo.getByText(/^\d+ activit(y|ies)$/)).toBeVisible()
-  // Every reader gets it: the cell's accessible name is the count shown.
+  // Every reader gets it: what shows is not hidden from one.
   const shown = await geo.getByText(/^\d+ activit(y|ies)$/).textContent()
-  await expect(geo.getByRole("cell", { name: shown!, exact: true })).toBeVisible()
+  await expect(geo.getByRole("paragraph").filter({ hasText: shown! })).toBeVisible()
   await shots(boss, "manage-courses-activities")
   await boss.getByRole("link", { name: "Recovery", exact: true }).click()
   const drawer = boss.getByRole("main")

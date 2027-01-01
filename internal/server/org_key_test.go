@@ -14,8 +14,8 @@ import (
 
 // What a key for its person's Organizations opens is written out here on purpose, as the tools of agents are.
 var (
-	orgLookReads = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/work-roles/{id}/holders/page", "GET /api/work-roles/{id}/skillbook", "GET /api/work-roles/{id}/skillbook/{number}", "GET /api/org/{id}/readiness"}
-	orgKeyReads  = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/work-roles/{id}/holders/page", "GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/people/{person}",
+	orgLookReads = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/org/people/{id}/profile", "GET /api/work-roles/{id}/holders/page", "GET /api/work-roles/{id}/skillbook", "GET /api/work-roles/{id}/skillbook/{number}", "GET /api/org/{id}/readiness"}
+	orgKeyReads  = []string{"/mcp", "GET /api/me", "GET /api/org/chart", "GET /api/org/people/{id}/profile", "GET /api/work-roles/{id}/holders/page", "GET /api/org", "GET /api/org/{id}", "GET /api/org/{id}/people/page", "GET /api/work-roles/{id}", "GET /api/work-roles/{id}/people/{person}",
 		"GET /api/work-roles/{id}/skillbook", "GET /api/work-roles/{id}/skillbook/{number}", "GET /api/org/{id}/readiness", "GET /api/work-roles/{id}/people/{person}/way", "GET /api/org/choices", "GET /api/org/{id}/standings/page", "GET /api/org/{id}/standings/file"}
 	orgKeyChanges = []string{"POST /api/org/{id}", "POST /api/org/{id}/teams", "POST /api/org/{id}/levels", "POST /api/org/{id}/roles", "POST /api/org/{id}/people", "POST /api/work-roles/{id}", "POST /api/work-roles/{id}/pipeline", "POST /api/work-roles/{id}/skillbook/changes", "POST /api/org/{id}/targets"}
 )

@@ -357,11 +357,11 @@ func TestANewerSeedMakesANewCandidateAndLeavesTheApprovedVersion(t *testing.T) {
 	if old["id"] != bs["kali-desktop"]["id"] || old["status"] != "approved" || old["rank"] != "D" || old["rangeConfig"] != bs["kali-desktop"]["rangeConfig"] {
 		t.Fatalf("the approved version changed: %v", old)
 	}
-	if next["status"] != "candidate" || next["version"] != "1.0.0" || next["rangeConfig"] == old["rangeConfig"] {
+	if next["status"] != "candidate" || next["version"] != "1.0.1" || next["rangeConfig"] == old["rangeConfig"] {
 		t.Fatalf("new Candidate: %v", next)
 	}
 	warns := strings.Join(toStrings(next["warnings"]), " ")
-	if !strings.Contains(warns, "role guildhall_xrdp") || !strings.Contains(warns, "Kali desktop v1.0.0") {
+	if !strings.Contains(warns, "role guildhall_xrdp") || !strings.Contains(warns, "Kali desktop v1.0.1") {
 		t.Fatalf("warnings: %s", warns)
 	}
 	var newRole map[string]any
@@ -370,7 +370,7 @@ func TestANewerSeedMakesANewCandidateAndLeavesTheApprovedVersion(t *testing.T) {
 			newRole = d
 		}
 	}
-	if newRole["status"] != "candidate" || !slices.Equal(toStrings(newRole["affects"]), []string{"Kali desktop v1.0.0"}) {
+	if newRole["status"] != "candidate" || !slices.Equal(toStrings(newRole["affects"]), []string{"Kali desktop v1.0.1"}) {
 		t.Fatalf("the new role version: %v", newRole)
 	}
 
@@ -574,7 +574,7 @@ func TestAFolderRoleNamedLikeARoleAlreadyOnTheServerWarnsFirst(t *testing.T) {
 	a.submit(cookie, "kali-desktop")
 	next := a.blueprintVersions(cookie, "kali-desktop")[1]
 	warns = strings.Join(toStrings(next["warnings"]), " ")
-	if onServer(next) != true || strings.Contains(warns, "No Approved Range design here uses it") || !strings.Contains(warns, "Kali desktop v1.0.0") {
+	if onServer(next) != true || strings.Contains(warns, "No Approved Range design here uses it") || !strings.Contains(warns, "Kali desktop v1.0.1") {
 		t.Fatalf("the next version: %v", warns)
 	}
 }

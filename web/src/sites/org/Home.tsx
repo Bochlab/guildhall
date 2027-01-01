@@ -7,7 +7,7 @@ import { people, plural } from "@/lib/course"
 import { Cell, NoCell, Table } from "@/shared/Listing"
 import { useLive } from "@/shared/live"
 import { useMe } from "@/shared/me"
-import { below, Certified, Level, Num, rolesIn, standing, Switch, TeamCell, topOf, WithChart } from "./parts"
+import { below, Certified, Level, Num, PersonLink, rolesIn, standing, Switch, TeamCell, topOf, WithChart } from "./parts"
 
 const OrgChart = lazy(() => import("./OrgChart"))
 
@@ -62,7 +62,7 @@ function Faces({ list, levels }: { list: ChartPerson[]; levels: number }) {
         return (
           <span key={p.id} className="flex min-w-0 items-start gap-2">
             <Avatar email={p.email} avatar={p.avatar} size={26} />
-            <span className="min-w-0"><span className="block" title={p.email}>{nameOf(p.email, p.name)}</span>
+            <span className="min-w-0"><span className="block"><PersonLink p={p} /></span>
               {roles.map((r) => <span key={r.id} className="flex flex-wrap items-center gap-x-2 text-count text-muted">{r.name}{r.level && <Level name={r.level} rank={r.rank} of={levels} />}</span>)}
               {certifications.length > 0 && <Certified list={certifications} />}
             </span>

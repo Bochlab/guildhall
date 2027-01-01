@@ -44,7 +44,7 @@ const (
 	maxName        = 80
 	maxDescription = 2000
 	maxReason      = 500
-	maxLately      = 12
+	maxLately      = 40
 )
 
 // Orgs works on the Organizations of the database that cat uses.
