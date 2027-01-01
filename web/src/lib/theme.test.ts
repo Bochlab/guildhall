@@ -7,7 +7,7 @@ const bp = (tags: string[], templates: string[] = [], ramGB = 8) =>
 
 describe("themeOf", () => {
   it("picks Active Directory over the Kali and Windows tags beside it", () => {
-    expect(themeOf(bp(["windows", "active-directory", "kali"]))).toMatchObject({ banner: "/art/banner-ad.png", label: "Active Directory" })
+    expect(themeOf(bp(["windows", "active-directory", "kali"]))).toMatchObject({ banner: "/art/banner-domain.png", label: "Active Directory" })
   })
   it("picks Kali for a Linux desktop with Kali", () => {
     expect(themeOf(bp(["linux", "desktop", "kali"]))).toMatchObject({ banner: "/art/banner-kali.png", label: "Kali" })

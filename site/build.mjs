@@ -157,7 +157,7 @@ page("", { title: "Guildhall - Self-hosted security training", description: "A s
 // Organizations: the steps and the example teams in the page, and the drawing of the steps, which only this page loads.
 const teams = globSync("starter/organizations/*.yml").sort().map(file => parse(read(file)))
 const levels = ["Basic", "Senior", "Master"] // as a new Organization has them (internal/org)
-const pictures = { "Blue Team": "blue", "Help Desk": "windows", "Networking Team": "network", "Red Team": "ad", SOC: "generic" }
+const pictures = { "Blue Team": "blue", "Help Desk": "windows", "Networking Team": "network", "Red Team": "red", SOC: "generic" }
 page("organizations", {
   title: "Organizations - Guildhall",
   description: "How a person goes from a first Course to working alone: teams, Work Roles, Skillbooks and readiness in Guildhall.",
@@ -206,8 +206,8 @@ const overview = ["# API and MCP", "For a home lab, try [a health check](#is-it-
     return (x.title === x.group || !x.group ? "## " : "### ") + x.title + "\n\n" + x.body
   })].join("\n\n")
 const bars = icon("Menu")
-const art = { Start: "generic", Install: "network", Organize: "ad", Run: "blue", Content: "web" }
-for (const name of Object.values(art)) {
+const art = { Start: "generic", Install: "network", Organize: "domain", Run: "blue", Content: "web" }
+for (const name of [...Object.values(art), ...Object.values(pictures)]) {
   const file = "art/banner-" + name + ".png"
   copyFileSync("web/public/" + file, join(out, file))
 }

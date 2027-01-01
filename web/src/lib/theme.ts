@@ -6,7 +6,7 @@ type Hue = "blue" | "vio" | "teal" | "gold" | "hot" | "gray"
 
 // First match wins, so a domain lab with a Kali box reads as Active Directory.
 const THEMES: { tags: string[]; template?: RegExp; theme: Theme }[] = [
-  { tags: ["active-directory", "ad", "kerberos", "adcs"], theme: { banner: "ad", hue: "blue", label: "Active Directory" } },
+  { tags: ["active-directory", "ad", "kerberos", "adcs"], theme: { banner: "domain", hue: "blue", label: "Active Directory" } },
   { tags: ["web", "sqli", "xss", "owasp"], theme: { banner: "web", hue: "vio", label: "Web" } },
   { tags: ["blue-team", "soc", "detection", "forensics", "elastic", "dfir"], theme: { banner: "blue", hue: "teal", label: "Blue team" } },
   { tags: ["red-team", "c2", "pivoting"], theme: { banner: "red", hue: "hot", label: "Red team" } },

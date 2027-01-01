@@ -37,7 +37,7 @@
 }
 .home-next-art {
   background: linear-gradient(90deg, var(--panel) 0 52%, color-mix(in srgb, var(--panel) 75%, transparent) 68%, transparent 82%),
-    url('/art/banner-ad.png') right center / auto 100% no-repeat, var(--art);
+    url('/art/banner-domain.png') right center / auto 100% no-repeat, var(--art);
   box-shadow: inset 0 -3px var(--active);
 }
 .home-next-copy { max-inline-size: 68%; }
@@ -140,7 +140,7 @@ button.home-date::after {
   .home-next h2 { font-size: var(--text-lead); }
   .home-next-art {
     background: linear-gradient(90deg, var(--panel) 0 42%, transparent 90%),
-      url('/art/banner-ad.png') right top / auto 5.25rem no-repeat, var(--art);
+      url('/art/banner-domain.png') right top / auto 5.25rem no-repeat, var(--art);
   }
   .home-next-art .home-next-actions { max-inline-size: none; }
   .home-assignment {

@@ -51,7 +51,7 @@ const SURFACES = ["bg", "panel", "control", "hover", "active", "window", "bar", 
 const INKS = ["ink", "muted", "accent", "primary", "green", "gold", "danger", "blue", "violet", "pink", "orange"]
 const SITES = [["learn", "Learn"], ["arena", "Arena"], ["teach", "Teach"], ["org", "Org"], ["forge", "Forge"], ["admin", "Admin"]]
 const SIZES = [["text-title font-display", "A page's title"], ["text-lead", "A line that leads"], ["text-read", "A lesson to read"], ["text-body", "What most pages say"], ["text-ui", "A button or a label"], ["text-small", "A hint or a detail"], ["text-count", "A count or a tag"]]
-const BANNERS = ["ad", "blue", "certified", "engineer", "forensics", "generic", "host", "intel", "kali", "lead", "linux", "network", "red", "role", "web", "windows"]
+const BANNERS = ["blue", "certified", "domain", "engineer", "forensics", "generic", "host", "intel", "kali", "lead", "linux", "network", "red", "role", "web", "windows"]
 const EMPTY = ["blueprints", "deps", "people", "ranges", "search"]
 
 const LEVELS = ["Basic", "Senior", "Master"].map((name, i) => ({ id: i + 1, name }))
