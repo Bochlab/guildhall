@@ -1,6 +1,6 @@
 # Run an Organization
 
-For Owners. An Organization is a company, a department or a school with its own teams, jobs and trainers. In it you see who is where, what each job asks, and who is ready for it. Trainers read [Train and sign off](sign-off.md).
+For Owners. An Organization is a company, a department or any group with its own teams, jobs and trainers. In it you see who is where, what each job asks, and who is ready for it. Trainers read [Train and sign off](sign-off.md).
 
 An Owner works in **Org**. You need no other role in Guildhall for it, and it opens no grades, no answers and no other Organization to you.
 

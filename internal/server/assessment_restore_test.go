@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
+	"time"
 
 	"github.com/Bochlab/guildhall/internal/api"
 )
@@ -55,7 +55,13 @@ func TestAssessmentRestore(t *testing.T) {
 	if before[1]["previous"] == nil || before[0]["sharedFeedback"] == nil || before[3]["drafts"] != float64(1) || before[3]["grades"] != float64(1) || before[3]["submissions"] != float64(2) {
 		t.Fatal("incomplete fixture")
 	}
-	receipts := a.receiptsOf(c.person)
+	receiptsOf := func(app *app) (out []string) {
+		for id, r := range app.receiptsOf(c.person) {
+			out = append(out, fmt.Sprintf("%v: %s at %s", id, r.versions, r.at.UTC().Format(time.RFC3339Nano)))
+		}
+		return out
+	}
+	receipts := receiptsOf(a)
 	if len(receipts) != 1 {
 		t.Fatal("missing receipt")
 	}
@@ -74,6 +80,7 @@ func TestAssessmentRestore(t *testing.T) {
 	if !reflect.DeepEqual(before, views(a, c.learner, c.admin)) {
 		t.Fatal("failed restore affected source")
 	}
+	same := func(was, is any) bool { return reflect.DeepEqual(plain(t, was), plain(t, is)) }
 	restore := func(data []byte, sqlite bool) *app {
 		t.Helper()
 		b := newEmptyApp(t)
@@ -95,73 +102,103 @@ func TestAssessmentRestore(t *testing.T) {
 			t.Fatal("restored credentials")
 		}
 		learner, admin := b.signIn("writer@example.com"), b.signIn(adminEmail)
-		if !reflect.DeepEqual(before, views(b, learner, admin)) || !reflect.DeepEqual(receipts, b.receiptsOf(c.person)) {
+		if !same(before, views(b, learner, admin)) || !same(receipts, receiptsOf(b)) {
 			t.Fatal("assessment changed during restore")
 		}
 		b.must(404, b.do("GET", c.submit, nil, "Cookie", b.signIn("former@example.com")))
 		b.must(403, b.do("GET", c.review, nil, "Cookie", learner))
 		return b
 	}
-	// A release rehearsal supplies an independently verified earlier executable.
-	// Make its backup before the upgrade and keep it untouched for rollback.
-	if previous := os.Getenv("GUILDHALL_TEST_PREVIOUS"); previous != "" {
-		old := func(target *app, action string, input []byte) []byte {
-			t.Helper()
-			cmd := exec.CommandContext(t.Context(), previous, action)
-			cmd.Env = []string{"GUILDHALL_DATA_DIR=" + target.dataDir, "DATABASE_URL=" + target.dbURL, "GUILDHALL_FENCED=true", "TMPDIR=" + os.TempDir()}
-			cmd.Stdin = bytes.NewReader(input)
-			out, err := cmd.Output()
-			if err != nil {
-				t.Fatalf("previous release %s failed: %v", action, err)
-			}
-			return out
-		}
-		original := newEmptyApp(t)
-		// The v0.2.0 CLI accepts schema 4. Seed it with the same synthetic
-		// records, omitting only the empty table added by migration 5.
-		// The pre-upgrade backup and rollback below use its original bytes.
-		seed := file
-		if string(bytes.TrimSpace(old(original, "version", nil))) == "v0.2.0" {
-			if a.count("SELECT count(*) FROM release_reviewers") != 0 {
-				t.Fatal("unexpected reviewer in seed")
-			}
-			seed = rewrite(t, file, func(name string, body []byte) (string, []byte) {
-				if name != "manifest.json" {
-					return name, body
-				}
-				var m struct {
-					Format int              `json:"format"`
-					Schema int              `json:"schema"`
-					Made   json.RawMessage  `json:"made"`
-					Tables []map[string]any `json:"tables"`
-				}
-				if err := json.Unmarshal(body, &m); err != nil || m.Schema != 5 {
-					t.Fatalf("expected schema 5 seed: %v", err)
-				}
-				m.Schema = 4
-				m.Tables = slices.DeleteFunc(m.Tables, func(row map[string]any) bool { return row["name"] == "release_reviewers" })
-				data, err := json.Marshal(m)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return name, data
-			})
-		}
-		old(original, "restore", seed)
-		preUpgrade := old(original, "backup", nil)
-		upgraded := restore(preUpgrade, false)
-		save(upgraded, upgraded.signIn("writer@example.com"), 1)
-		rollback := newEmptyApp(t)
-		old(rollback, "restore", preUpgrade)
-		restore(old(rollback, "backup", nil), false)
-		t.Log("verified pre-upgrade backup and rollback with", string(old(rollback, "version", nil)))
-	}
-	same := restore(file, false)
-	save(same, same.signIn("writer@example.com"), 1)
+	copied := restore(file, false)
+	save(copied, copied.signIn("writer@example.com"), 1)
 	if a.pool.Postgres() {
 		sqlite := restore(file, true)
 		pg := restore(backup(sqlite), false)
 		save(sqlite, sqlite.signIn("writer@example.com"), 1)
 		save(pg, pg.signIn("writer@example.com"), 1)
 	}
+	// A release rehearsal. This test of the release before keeps its records in a file, and its verified program makes the backup
+	// before the upgrade, which stays as it is for going back.
+	if keep := os.Getenv("GUILDHALL_TEST_KEEP"); keep != "" {
+		data, err := json.Marshal(assessed{c.submit, c.review, c.base, c.person, version, before, receipts, file})
+		checkFixture(t, err)
+		checkFixture(t, os.WriteFile(keep, data, 0600))
+	}
+	previous := os.Getenv("GUILDHALL_TEST_PREVIOUS")
+	if previous == "" {
+		return
+	}
+	data, err := os.ReadFile(os.Getenv("GUILDHALL_TEST_PREVIOUS_RECORDS"))
+	checkFixture(t, err)
+	var was assessed
+	checkFixture(t, json.Unmarshal(data, &was))
+	c.submit, c.review, c.base, c.person, version, before, receipts = was.Submit, was.Review, was.Base, was.Person, was.Version, was.Views, was.Receipts
+	same = func(was, is any) bool { // a newer release may say more, and nothing else
+		lost := missing("", plain(t, was), plain(t, is))
+		for _, l := range lost {
+			t.Error(l)
+		}
+		return len(lost) == 0
+	}
+	old := func(target *app, action string, input []byte) []byte {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), previous, action)
+		cmd.Env = []string{"GUILDHALL_DATA_DIR=" + target.dataDir, "DATABASE_URL=" + target.dbURL, "GUILDHALL_FENCED=true", "TMPDIR=" + os.TempDir()}
+		cmd.Stdin = bytes.NewReader(input)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("previous release %s failed: %v", action, err)
+		}
+		return out
+	}
+	original := newEmptyApp(t)
+	old(original, "restore", was.File)
+	preUpgrade := old(original, "backup", nil)
+	upgraded := restore(preUpgrade, false)
+	save(upgraded, upgraded.signIn("writer@example.com"), 1)
+	rollback := newEmptyApp(t)
+	old(rollback, "restore", preUpgrade)
+	restore(old(rollback, "backup", nil), false)
+	t.Log("verified pre-upgrade backup and rollback with", string(old(rollback, "version", nil)))
+}
+
+// assessed is what one release recorded, for the next one to find again.
+type assessed struct {
+	Submit, Review, Base string
+	Person, Version      any
+	Views                []map[string]any
+	Receipts             []string
+	File                 []byte
+}
+
+// plain is v as its JSON reads.
+func plain(t *testing.T, v any) (out any) {
+	t.Helper()
+	data, err := json.Marshal(v)
+	checkFixture(t, err)
+	checkFixture(t, json.Unmarshal(data, &out))
+	return out
+}
+
+// missing names each value of was that is not in is. What only is has is new.
+func missing(at string, was, is any) (out []string) {
+	switch w := was.(type) {
+	case map[string]any:
+		i, _ := is.(map[string]any)
+		for k, v := range w {
+			out = append(out, missing(at+"."+k, v, i[k])...)
+		}
+		return out
+	case []any:
+		if i, _ := is.([]any); len(i) == len(w) {
+			for n := range w {
+				out = append(out, missing(fmt.Sprintf("%s[%d]", at, n), w[n], i[n])...)
+			}
+			return out
+		}
+	}
+	if !reflect.DeepEqual(was, is) {
+		out = append(out, fmt.Sprintf("%s was %v and is %v", at, was, is))
+	}
+	return out
 }

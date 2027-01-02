@@ -1,6 +1,6 @@
 # Single sign-on
 
-People can sign in to Guildhall through your organisation's identity provider, over OpenID Connect. The same provider can sign them in to Ludus. You need any provider that sends an ID token with a verified email, such as Keycloak, Authentik or Entra ID.
+People can sign in to Guildhall through your organization's identity provider, over OpenID Connect. The same provider can sign them in to Ludus. You need any provider that sends an ID token with a verified email, such as Keycloak, Authentik or Entra ID.
 
 Most people need only the first part. Guildhall makes a Ludus user for whoever launches a Range and works with it for them, with the admin key you entered, so learners never sign in to Ludus. The second part is for staff who work in Ludus itself.
 

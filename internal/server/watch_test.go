@@ -286,7 +286,7 @@ func TestOnePersonAtATimeHelpsOnAParticipantsScreen(t *testing.T) {
 	pressed := func(m map[string]any) bool { return m["input"] != nil }
 
 	coach.hears("the screen is there", alone)
-	coach.says(key("KeyA")) // without taking control it goes nowhere
+	coach.says(key("KeyA"))                                                 // without taking control it goes nowhere
 	learn := l.follow(strings.Replace(l.path, "teach", "learn", 1), l.alex) // the page the participant has beside it, or instead
 	waitEvent(t, learn, `"does":"watch"`)
 	coach.says(map[string]any{"control": true})
